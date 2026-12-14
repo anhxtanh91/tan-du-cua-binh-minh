@@ -82,7 +82,7 @@ func _spawn_villagers() -> void:
 	# Nữ tu Lyra: ban ngày cầu nguyện & chữa thương trước Nhà Thờ, ban đêm tự nhốt trong hầm
 	var lyra := VILLAGER.new()
 	lyra.npc_name = "Nữ tu Lyra"
-	lyra.anims = {"idle": [[9, 10], 1.2, true], "walk": [[12, 13], 4, true], "heal": [[11], 1, true]}
+	lyra.anims = {"idle": [[9, 26], 1.6, true], "walk": [[28, 29, 30, 31], 6, true], "heal": [[11], 1, true]}
 	lyra.day_points = [Vector2(428, 808), Vector2(488, 820), Vector2(372, 820)]
 	lyra.home = Vector2(428, 784)
 	lyra.night_text = "Cửa nhà thờ khoá trái. Từ dưới hầm vọng lên tiếng thở dốc... và một thứ ánh sáng tím le lói."
@@ -102,7 +102,7 @@ func _spawn_villagers() -> void:
 	# Thương nhân lữ hành: chỉ đi lại trên đường ban ngày
 	var merchant := VILLAGER.new()
 	merchant.npc_name = "Thương nhân lữ hành"
-	merchant.anims = {"idle": [[21], 1, true], "walk": [[21, 22], 4, true]}
+	merchant.anims = {"idle": [[21, 37], 1.6, true], "walk": [[38, 39, 40, 41], 6, true]}
 	merchant.day_points = [Vector2(1040, 808), Vector2(1360, 808), Vector2(1640, 808)]
 	merchant.home = Vector2(880, 808)
 	merchant.walk_speed = 18.0
@@ -114,11 +114,11 @@ func _spawn_villagers() -> void:
 	ysort.add_child(merchant)
 	# Cụ già trong làng
 	var elders := [
-		["Ông lão", {"idle": [[23], 1, true], "walk": [[23], 1, true]}, [Vector2(660, 880), Vector2(600, 940), Vector2(780, 860)], Vector2(820, 1200), [
+		["Ông lão", {"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}, [Vector2(660, 880), Vector2(600, 940), Vector2(780, 860)], Vector2(820, 1200), [
 			"Mười năm trước cả làng hát mừng khi cậu trở về. Giờ thì... đến chim cũng không dám hót ban đêm.",
 			"Ta nhớ hồi trẻ, đêm chỉ là đêm. Không có thứ gì bò lên từ lòng đất cả.",
 		]],
-		["Bà lão", {"idle": [[24], 1, true], "walk": [[24], 1, true]}, [Vector2(560, 1120), Vector2(660, 1160), Vector2(720, 1080)], Vector2(820, 1200), [
+		["Bà lão", {"idle": [[24, 47], 1.4, true], "walk": [[48, 49, 50, 51], 4, true]}, [Vector2(560, 1120), Vector2(660, 1160), Vector2(720, 1080)], Vector2(820, 1200), [
 			"Lyra là đứa trẻ ngoan. Nhưng đêm nào bà cũng nghe tiếng gào từ nhà thờ...",
 			"Cậu Kael, nhớ ăn uống đầy đủ. Trông cậu tiều tuỵ quá.",
 		]],

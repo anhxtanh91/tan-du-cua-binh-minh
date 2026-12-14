@@ -20,7 +20,10 @@ const SPRITE_KINDS := {
 
 ## Sprite đung đưa theo gió: tên texture -> biên độ (pixel ở đỉnh)
 const SWAY := {"fern": 1.5, "flower": 1.8, "tuft_day0": 1.6, "tuft_day1": 1.8, "tuft_day2": 1.4,
-		"tuft_night0": 1.6, "tuft_night1": 1.8, "tuft_night2": 1.4, "bush": 0.7, "thorns": 0.8}
+		"tuft_night0": 1.6, "tuft_night1": 1.8, "tuft_night2": 1.4, "bush": 0.7, "thorns": 0.8,
+		# cây: tán lắc nhẹ, gốc đứng yên
+		"tree_oak": 1.2, "tree_pine": 1.0, "tree_fruit": 1.2, "tree_birch": 1.3, "tree_willow": 1.5,
+		"tree_void": 0.8, "tree_dead": 0.6}
 static var _sway_mats := {}
 
 

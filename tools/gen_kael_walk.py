@@ -22,7 +22,7 @@ def body_up(a, n=1):
     return b
 
 
-def lift(a, left, n=2):
+def lift(a, left, n=3):
     b = a.copy()
     al = a[..., 3] > 0
     xs = np.where(al.any(0))[0]
@@ -48,8 +48,31 @@ for src, base in ((1, 28), (2, 32)):
     save(body_up(lift(a, True)), base + 1)
     save(a, base + 2)
     save(body_up(lift(a, False)), base + 3)
+def together(a, k=0.5):
+    """Tư thế chân lướt qua nhau (passing): bóp phần chân theo chiều ngang về giữa, nhấc chân sau 2px."""
+    b = a.copy()
+    seg = a[LEG:]
+    al = seg[..., 3] > 0
+    xs = np.where(al.any(0))[0]
+    cx = (xs.min() + xs.max()) / 2
+    W = a.shape[1]
+    new = np.zeros_like(seg)
+    for x in range(W):
+        sx = int(round(cx + (x - cx) / k))
+        if 0 <= sx < W:
+            new[:, x] = seg[:, sx]
+    # nhấc chân sau (nửa trái khi quay phải) lên 2px
+    back = new[:, :int(cx)].copy()
+    lifted = np.zeros_like(back)
+    lifted[:-2] = back[2:]
+    lifted[:2][back[:2, :, 3] > 0] = back[:2][back[:2, :, 3] > 0]
+    new[:, :int(cx)] = lifted
+    b[LEG:] = new
+    return body_up(b)
+
+
 s1, s2 = load(4), load(6)
 save(s1, 36)
-save(body_up(s1), 37)
+save(together(s1), 37)
 save(s2, 38)
-save(body_up(s2), 39)
+save(together(s2), 39)

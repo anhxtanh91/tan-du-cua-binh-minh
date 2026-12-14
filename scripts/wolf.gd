@@ -43,7 +43,7 @@ func _ready() -> void:
 	patrol_target = anchor
 	GS.phase_changed.connect(_on_phase_changed)
 	sprite = SU.make_sprite("res://assets/monsters", {
-		"idle": [[1], 1, true],
+		"idle": [[1, 25], 1.6, true],
 		"walk": [[1, 3], 5, true],
 		"walk_down": [[2], 1, true],
 		"howl": [[4, 5], 4, false],

@@ -9,23 +9,43 @@ var _t := 0.0
 var _talks := 0
 const SU := preload("res://scripts/sprite_util.gd")
 var sprite: AnimatedSprite2D
+## Ban ngày đi tuần ngắn dọc hàng rào quanh vị trí gác
+var _post := Vector2.ZERO
+var _pace_target := Vector2.ZERO
+var _pace_wait := 0.0
 
 
 func _ready() -> void:
 	add_to_group("interactable")
 	sprite = SU.make_sprite("res://assets/npc", {
-		"watch": [[1, 2, 1, 3], 1.2, true],
+		"watch": [[1, 25, 1, 25, 2, 1, 25, 3], 1.6, true],
 		"alert": [[8], 1, true],
 		"open": [[7], 1, true],
+		"walk": [[53, 54, 55, 56], 5, true],
 	}, Vector2(-16, -37))
 	sprite.flip_h = true
 	add_child(sprite)
+	_post = position
+	_pace_target = position
+	_pace_wait = randf_range(4.0, 7.0)
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	if not GS.is_night:
-		SU.play(sprite, "watch")
+		var d := _pace_target - position
+		if d.length() > 0.5:
+			position = position.move_toward(_pace_target, 16.0 * delta)
+			SU.play(sprite, "walk")
+		else:
+			SU.play(sprite, "watch")
+			_pace_wait -= delta
+			if _pace_wait <= 0.0:
+				_pace_wait = randf_range(5.0, 9.0)
+				_pace_target = _post + Vector2(0, randf_range(-28, 28)) if _pace_target == _post else _post
+	elif position.distance_to(_post) > 0.5:
+		position = position.move_toward(_post, 30.0 * delta)
+		SU.play(sprite, "walk")
 	elif gate != null and gate.open_timer > 0.0:
 		SU.play(sprite, "open")
 	else:

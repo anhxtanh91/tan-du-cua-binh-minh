@@ -23,8 +23,8 @@ func _ready() -> void:
 	add_to_group("interactable")
 	sprite = SU.make_sprite("res://assets/npc", {
 		"hammer": [[17, 18], 4, true],
-		"walk": [[19, 20], 5, true],
-		"idle": [[19], 1, true],
+		"walk": [[33, 34, 35, 36], 6, true],
+		"idle": [[19, 32], 1.6, true],
 	}, Vector2(-16, -37))
 	add_child(sprite)
 	current_slot = _slot()

@@ -129,3 +129,9 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 ## v17: di chuyển + lửa trại
 - Chu kỳ đi 4 frame tự tạo cho 3 hướng (`tools/gen_kael_walk.py`, f28–f39). Khi đi, Kael quay theo hướng di chuyển chứ không theo chuột.
 - Lửa trại cắt lại 11 ô 48px (`tools/slice_campfire.py`), hết bị trôi/cắt đôi.
+
+## v18: hoạt cảnh cho mọi thứ + va chạm
+- Bước chân rõ hơn: đi ngang có tư thế hai chân lướt qua nhau; đi lên/xuống nhấc chân 3px.
+- Dân làng (Lyra, Garan, thương nhân, ông/bà lão, lính gác) có chu kỳ đi 4 frame + thở khi đứng (`tools/gen_motion.py`, npc f25–f56). Lính gác đi tuần ngắn ban ngày. Sói thở khi đứng.
+- Cây lắc tán theo gió; khói bốc từ ống khói nhà Kael, lò rèn, nhà dân.
+- Va chạm theo chân đế: giếng, bia mộ, đuốc, biển, đá, ghế, lửa trại.

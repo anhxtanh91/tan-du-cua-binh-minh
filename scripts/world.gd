@@ -123,7 +123,19 @@ func _add_prop(kind: String, pos: Vector2, sz := Vector2(16, 16), variant := 0, 
 	p.variant = variant
 	p.label = label
 	ysort.add_child(p)
+	# vật rắn: chặn theo chân đế của sprite
+	var solid := {"tomb": 0.35, "torch": 0.15, "sign": 0.15, "rock": 0.45, "rock2": 0.45}
+	if solid.has(kind):
+		var k: Array = PROP.SPRITE_KINDS[kind]
+		var tsz: Vector2 = load(ENV + k[0] + ".png").get_size()
+		var w: float = tsz.x * (0.7 if kind in ["tomb", "rock", "rock2"] else 0.35)
+		_footprint(pos, w, tsz.y * solid[kind])
 	return p
+
+
+## Vùng va chạm ở chân đế: rộng w, sâu d tính từ đáy sprite lên (người đi phía sau phần trên vẫn được)
+func _footprint(bottom_center: Vector2, w: float, d: float) -> void:
+	_static_rect(Rect2(bottom_center.x - w / 2.0, bottom_center.y - d, w, maxf(d - 1.0, 4.0)))
 
 
 func _add_sprite(day: String, pos: Vector2, night := "", night_only := false) -> Node2D:
@@ -177,17 +189,23 @@ func _build_village() -> void:
 	_static_rect(Rect2(736, 1180, 168, 76))
 	_add_light(Vector2(840, 1200), 44, Color(1, 0.8, 0.45), 0.7, 0.05)
 	_add_sprite("well", Vector2(720, 940))
-	_static_circle(Vector2(720, 928), 18)
+	_footprint(Vector2(720, 940), 54, 30)
 	_add_sprite("stall", Vector2(600, 1050))
 	_static_rect(Rect2(573, 1028, 54, 22))
 	_add_sprite("crates", Vector2(524, 1224))
 	_static_rect(Rect2(488, 1203, 72, 21))
 	_add_sprite("hay", Vector2(848, 600))
 	_static_rect(Rect2(812, 579, 72, 21))
+	# Khói ống khói (toạ độ = đỉnh ống khói trên sprite)
+	_add_smoke(Vector2(240, 500) + Vector2(40, -175), 1.0)
+	_add_smoke(Vector2(600, 500) + Vector2(36, -169), 1.6)
+	_add_smoke(Vector2(820, 1260) + Vector2(47, -225), 1.0)
 	# Lửa trại của lính gác (sáng về đêm)
 	_add_campfire(Vector2(880, 912))
 	_add_light(Vector2(880, 900), 60, Color(1, 0.6, 0.3), 1.0, 0.3)
+	_footprint(Vector2(880, 912), 22, 10)
 	_add_sprite("bench", Vector2(880, 944))
+	_footprint(Vector2(880, 944), 46, 12)
 	# Xe ngựa ngoài cổng
 	_add_sprite("wagon", Vector2(1096, 912))
 	_static_rect(Rect2(1057, 891, 78, 21))
@@ -218,6 +236,34 @@ func _build_pond() -> void:
 	var pond: Node2D = POND_SCRIPT.new()
 	pond.position = POND
 	add_child(pond)
+
+
+## Khói bốc lên từ ống khói: hạt vuông kiểu pixel, trôi theo gió nhẹ rồi tan
+func _add_smoke(pos: Vector2, amount: float) -> void:
+	var p := CPUParticles2D.new()
+	p.position = pos
+	p.z_index = 3
+	p.amount = int(10 * amount)
+	p.lifetime = 3.2
+	p.preprocess = 3.0
+	p.direction = Vector2(0.25, -1)
+	p.spread = 12.0
+	p.gravity = Vector2(4, -4)
+	p.initial_velocity_min = 7.0
+	p.initial_velocity_max = 12.0
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(3, 1)
+	p.scale_amount_min = 2.0
+	p.scale_amount_max = 3.0
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.6))
+	sc.add_point(Vector2(1, 1.6))
+	p.scale_amount_curve = sc
+	var g := Gradient.new()
+	g.set_color(0, Color(0.55, 0.52, 0.5, 0.75))
+	g.set_color(1, Color(0.75, 0.73, 0.72, 0.0))
+	p.color_ramp = g
+	add_child(p)
 
 
 ## Lửa trại động (11 frame 48x48 từ sprite sheet campfire bạn gửi, cắt bằng tools/slice_campfire.py)
