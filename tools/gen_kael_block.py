@@ -51,7 +51,9 @@ for y0, x0 in zip(*np.nonzero(al)):
     sizes[k] = n
 big = max(sizes, key=sizes.get)
 side[lab != big] = 0
-side[:20, 35:] = 0  # tia lửa dính sát mép khiên
+side[:17, 37:] = 0  # tia lửa dính sát mép phải vành khiên (vành khiên ở x 34-37 giữ nguyên)
+side[13, 36] = 0
+side[17:19, 38:] = 0
 Image.fromarray(side).save(f"{root}/f41.png")
 
 # Mặt khiên ở frame ngang cùng tông nâu với đường đất nên trông như bị thủng:
