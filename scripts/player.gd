@@ -158,7 +158,7 @@ func _ready() -> void:
 		"walk_side": [[36, 37, 38, 39], 8, true],
 		"run_down": [[28, 29, 30, 31], 12, true],
 		"run_up": [[32, 33, 34, 35], 12, true],
-		"run_side": [[15, 42, 17, 43], 10, true],
+		"run_side": [[42, 43, 44, 45], 11, true],
 		"attack": [[7, 8, 9, 10, 11, 12], 1, false],
 		"dash": [[18, 16, 17], 14, false],
 		"block_down": [[19], 1, true],
