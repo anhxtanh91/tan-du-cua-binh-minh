@@ -156,9 +156,9 @@ func _ready() -> void:
 		"walk_down": [[28, 29, 30, 31], 8, true],
 		"walk_up": [[32, 33, 34, 35], 8, true],
 		"walk_side": [[36, 37, 38, 39], 8, true],
-		"run_down": [[28, 29, 30, 31], 14, true],
-		"run_up": [[32, 33, 34, 35], 14, true],
-		"run_side": [[36, 37, 38, 39], 14, true],
+		"run_down": [[28, 29, 30, 31], 12, true],
+		"run_up": [[32, 33, 34, 35], 12, true],
+		"run_side": [[15, 42, 17, 43], 10, true],
 		"attack": [[7, 8, 9, 10, 11, 12], 1, false],
 		"dash": [[18, 16, 17], 14, false],
 		"block_down": [[19], 1, true],
@@ -763,12 +763,9 @@ func _update_sprite() -> void:
 	if state == S.VAULT:
 		var t := 1.0 - clampf(state_timer / 0.4, 0.0, 1.0)
 		hop = -sin(t * PI) * 14.0
-	if running and state == S.IDLE and moving:
-		# nhịp chạy: bật lên mỗi bước + nghiêng người về phía trước
-		hop -= absf(sin(Time.get_ticks_msec() / 1000.0 * 14.0 * PI / 2.0)) * 2.0
-		sprite.skew = -0.12 * signf(facing.x) if absf(facing.x) > 0.3 else 0.0
-	else:
-		sprite.skew = 0.0
+	if running and state == S.IDLE and moving and _dir_name(facing) != "side":
+		# chạy lên/xuống: bật nảy mỗi bước (chạy ngang đã có tư thế chạy riêng)
+		hop -= absf(sin(Time.get_ticks_msec() / 1000.0 * 12.0 * PI / 2.0)) * 2.0
 	if dust != null:
 		dust.emitting = running and state == S.IDLE and moving
 	sprite.position.y = hop
