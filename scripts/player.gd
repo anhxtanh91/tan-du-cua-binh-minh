@@ -59,8 +59,7 @@ var run_locked := false
 var dust: CPUParticles2D
 ## Thời điểm (ms) Kael bắt đầu đứng yên; -1 khi đang di chuyển/hành động
 var idle_since := -1
-const IDLE_TURN_FRONT := 0.35  # giây đứng yên trước khi quay mặt ra trước
-const IDLE_LOOK_PERIOD := 8.0  # chu kỳ hoạt cảnh nhìn quanh khi nhàn rỗi
+
 var aim := Vector2.RIGHT
 ## Ngắm theo chuột: tắt theo yêu cầu (mọi đòn đánh theo hướng Kael đang quay). Chuột vẫn bấm để đánh/đỡ.
 var use_mouse := false
@@ -681,35 +680,10 @@ func _set_frame(anim_name: String, sheet_frame: int) -> void:
 	sprite.frame = idx
 
 
-## Đứng yên: thở nhẹ; sau một nhịp quay mặt ra trước; thỉnh thoảng nhìn quanh trái/phải.
-func _update_idle_sprite(look: Vector2) -> void:
-	var now := Time.get_ticks_msec()
-	if idle_since < 0:
-		idle_since = now
-	var t := (now - idle_since) / 1000.0
-	if t < IDLE_TURN_FRONT:
-		var dir := "side"
-		if not (abs(look.x) >= abs(look.y) * 0.8):
-			dir = "up" if look.y < 0.0 else "down"
-		SU.play(sprite, "idle_" + dir)
-		return
-	var cyc := fmod(t, IDLE_LOOK_PERIOD)
-	if t > 4.0 and cyc >= 5.0 and cyc < 5.7:
-		sprite.flip_h = true
-		SU.play(sprite, "idle_side")
-	elif t > 4.0 and cyc >= 6.3 and cyc < 7.0:
-		sprite.flip_h = false
-		SU.play(sprite, "idle_side")
-	else:
-		sprite.flip_h = false
-		SU.play(sprite, "idle_down")
-
-
-## "side" / "up" / "down" theo hướng vector (ưu tiên ngang khi chéo)
-func _dir_name(v: Vector2) -> String:
-	if abs(v.x) >= abs(v.y) * 0.8:
-		return "side"
-	return "up" if v.y < 0.0 else "down"
+## Đứng yên = dáng chuẩn: đứng thẳng, nhìn ra trước mặt (thở nhẹ 1px). Hướng đánh vẫn giữ theo hướng đi cuối.
+func _update_idle_sprite(_look: Vector2) -> void:
+	sprite.flip_h = false
+	SU.play(sprite, "idle_down")
 
 
 func _update_sprite() -> void:

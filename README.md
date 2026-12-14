@@ -154,3 +154,6 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 
 ## v24: dáng chạy mới
 - Chạy ngang: f17 (sải) và f15 (khép) của sheet, xen kẽ đổi sáng tối hai chân để thấy chân trái/phải (f42–f45, `tools/gen_kael_run.py`) + nảy theo nhịp.
+
+## v29: dáng chuẩn
+- Đứng yên = đứng thẳng nhìn ra trước mặt ngay lập tức (thở nhẹ 1px), bỏ hoạt cảnh liếc trái/phải.
