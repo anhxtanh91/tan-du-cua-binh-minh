@@ -147,9 +147,9 @@ func _ready() -> void:
 		"idle_down": [[1, 25], 1.6, true],
 		"idle_up": [[2, 26], 1.6, true],
 		"idle_side": [[4, 27], 1.6, true],
-		"walk_down": [[1, 14], 6, true],
-		"walk_up": [[2, 3], 6, true],
-		"walk_side": [[4, 5, 6, 5], 8, true],
+		"walk_down": [[28, 29, 30, 31], 8, true],
+		"walk_up": [[32, 33, 34, 35], 8, true],
+		"walk_side": [[36, 37, 38, 39], 8, true],
 		"attack": [[7, 8, 9, 10, 11, 12], 1, false],
 		"dash": [[18, 16, 17], 14, false],
 		"block": [[19], 1, true],
@@ -676,7 +676,8 @@ func _update_idle_sprite(look: Vector2) -> void:
 func _update_sprite() -> void:
 	var side: bool = abs(aim.x) >= abs(aim.y) * 0.8
 	var moving := velocity.length() > 5.0
-	var look := facing if not use_mouse else aim
+	# Đi lại: hướng sprite theo hướng di chuyển (không theo chuột), tránh "đi giật lùi"
+	var look := facing if (moving or not use_mouse) else aim
 	if state in [S.ATTACK, S.SKILL, S.DASH, S.PARRY, S.BLOCK, S.PARRY_RECOVERY]:
 		sprite.flip_h = (dash_dir.x if state == S.DASH else aim.x) < 0.0
 	elif abs(look.x) > 0.1:

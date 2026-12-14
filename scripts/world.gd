@@ -220,12 +220,12 @@ func _build_pond() -> void:
 	add_child(pond)
 
 
-## Lửa trại động (12 frame từ sprite sheet campfire bạn gửi)
+## Lửa trại động (11 frame 48x48 từ sprite sheet campfire bạn gửi, cắt bằng tools/slice_campfire.py)
 func _add_campfire(pos: Vector2) -> void:
 	var sf := SpriteFrames.new()
 	sf.set_animation_speed("default", 10)
 	sf.set_animation_loop("default", true)
-	for i in range(12):
+	for i in range(11):
 		sf.add_frame("default", load(ENV + "campfire_anim/f%02d.png" % i))
 	var s := AnimatedSprite2D.new()
 	preload("res://scripts/sprite_util.gd").apply_pixel_perfect(s)

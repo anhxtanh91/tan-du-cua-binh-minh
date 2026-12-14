@@ -125,3 +125,7 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 
 ## v16: sửa đi ngang bị ngược
 - Sheet gốc có f05, f06 quay trái trong khi f04 quay phải; đã lật f05/f06 (`tools/fix_kael_side.py`, chỉ chạy một lần).
+
+## v17: di chuyển + lửa trại
+- Chu kỳ đi 4 frame tự tạo cho 3 hướng (`tools/gen_kael_walk.py`, f28–f39). Khi đi, Kael quay theo hướng di chuyển chứ không theo chuột.
+- Lửa trại cắt lại 11 ô 48px (`tools/slice_campfire.py`), hết bị trôi/cắt đôi.

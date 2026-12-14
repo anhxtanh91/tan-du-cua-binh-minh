@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cfun4txit7324"
-path="res://.godot/imported/f11.png-f6bf2c5c40b666dba0c999e3e4a6b9b3.ctex"
+uid="uid://cbkrs7440qheb"
+path="res://.godot/imported/f34.png-e37aad9eaf9140132b0cb0e672813406.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/env/campfire_anim/f11.png"
-dest_files=["res://.godot/imported/f11.png-f6bf2c5c40b666dba0c999e3e4a6b9b3.ctex"]
+source_file="res://assets/kael/f34.png"
+dest_files=["res://.godot/imported/f34.png-e37aad9eaf9140132b0cb0e672813406.ctex"]
 
 [params]
 
