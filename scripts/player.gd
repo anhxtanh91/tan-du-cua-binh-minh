@@ -159,6 +159,8 @@ func _ready() -> void:
 		"run_up": [[32, 33, 34, 35], 12, true],
 		"run_side": [[42, 43, 44, 45], 10, true],
 		"attack": [[7, 8, 9, 10, 11, 12], 1, false],
+		"attack_down": [[19, 7], 1, false],
+		"attack_up": [[40], 1, false],
 		"dash": [[18, 16, 17], 14, false],
 		"block_down": [[19], 1, true],
 		"block_up": [[40], 1, true],
@@ -686,11 +688,14 @@ func _update_idle_sprite(_look: Vector2) -> void:
 	SU.play(sprite, "idle_down")
 
 
-## "side" / "up" / "down" theo hướng vector (ưu tiên ngang khi chéo)
+## 8 hướng -> bộ frame: lên & chéo lên = "up" (lưng, lật theo x), chéo xuống & ngang = "side", xuống thẳng = "down"
 func _dir_name(v: Vector2) -> String:
-	if abs(v.x) >= abs(v.y) * 0.8:
-		return "side"
-	return "up" if v.y < 0.0 else "down"
+	var n := v.normalized()
+	if n.y < -0.38:
+		return "up"
+	if n.y > 0.38 and abs(n.x) < 0.38:
+		return "down"
+	return "side"
 
 
 func _update_sprite() -> void:
@@ -706,13 +711,21 @@ func _update_sprite() -> void:
 		idle_since = -1
 	match state:
 		S.ATTACK:
-			var fr: Array = ATTACK_FRAMES[combo]
 			var k := 0
 			if phase == Phase.ACTIVE:
 				k = 1
 			elif phase == Phase.RECOVERY:
 				k = 2
-			_set_frame("attack", fr[k])
+			match _dir_name(aim):
+				"up":
+					# chém lên: quay lưng, giơ kiếm (f40); vệt chém vẽ theo hướng thật
+					_set_frame("attack_up", 40)
+				"down":
+					# chém xuống: giơ kiếm (f19) rồi bổ xuống (f07)
+					_set_frame("attack_down", 19 if k == 0 else 7)
+				_:
+					var fr: Array = ATTACK_FRAMES[combo]
+					_set_frame("attack", fr[k])
 		S.SKILL:
 			var nm := "skill_q" if _skill_pending == "q" else "skill_e"
 			_set_frame(nm, (20 if _skill_pending == "q" else 23) if phase == Phase.STARTUP else (21 if _skill_pending == "q" else 24))
@@ -732,10 +745,7 @@ func _update_sprite() -> void:
 		_:
 			if moving:
 				idle_since = -1
-				var dir := "side"
-				if not (abs(look.x) >= abs(look.y) * 0.8):
-					dir = "up" if look.y < 0.0 else "down"
-				SU.play(sprite, ("run_" if running else "walk_") + dir)
+				SU.play(sprite, ("run_" if running else "walk_") + _dir_name(look))
 			else:
 				_update_idle_sprite(look)
 	if side:

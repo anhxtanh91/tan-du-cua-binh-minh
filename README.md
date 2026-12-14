@@ -163,3 +163,7 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - Khúc gỗ, gốc cây, đá trang trí chặn đường.
 - NPC có thân va chạm (tắt khi NPC về nhà); NPC đứng chờ nếu Kael chắn đường.
 - Garan rèn: căn lại frame để cái đe không nhảy.
+
+## v31: hướng chéo
+- Di chuyển/chạy/chém/đỡ 8 hướng. Chéo lên dùng dáng lưng, chéo xuống dùng dáng ngang.
+- Chém lên dùng f40, chém xuống f19→f07. Vùng chém và vệt chém xoay theo đúng góc chéo.
