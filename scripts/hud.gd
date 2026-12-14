@@ -1,0 +1,483 @@
+extends CanvasLayer
+## Giao diện: thanh máu/thể lực, kỹ năng, đồng hồ, túi đồ, mục tiêu, hộp thoại, menu rèn, thông báo.
+
+const FONT_S := 8
+const FONT_M := 9
+
+var hp_bar: ColorRect
+var hp_bg: ColorRect
+var st_bar: ColorRect
+var clock_label: Label
+var day_label: Label
+var clock_arrow: TextureRect
+var inv_label: Label
+var obj_label: Label
+var prompt_label: Label
+var q_box: Control
+var e_box: Control
+var toast_box: VBoxContainer
+var dialog_panel: PanelContainer
+var dialog_name: Label
+var dialog_text: Label
+var menu_panel: PanelContainer
+var menu_title: Label
+var menu_desc: Label
+var menu_list: VBoxContainer
+var boss_root: Control
+var boss_bar: ColorRect
+var help_panel: PanelContainer
+var victory_panel: PanelContainer
+var vignette: ColorRect
+
+var _dialog_lines: Array = []
+var _dialog_idx := 0
+var _dialog_done: Callable
+var _menu_opts: Array = []
+var _closed_at := 0
+var _victory_done := false
+
+
+func _ready() -> void:
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	GS.hud = self
+	GS.toast.connect(toast)
+	GS.objectives_changed.connect(_refresh_objectives)
+	GS.inventory_changed.connect(_refresh_objectives)
+	_build()
+	_refresh_objectives()
+
+
+# ------------------------------------------------------------ dựng UI
+func _clock_label(pos: Vector2) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.size = Vector2(47, 14)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", FONT_M)
+	l.add_theme_color_override("font_color", Color("#7a3326"))
+	return l
+
+
+func _label(text: String, size := FONT_S, color := Color.WHITE) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	l.add_theme_constant_override("outline_size", 3)
+	return l
+
+
+func _panel(bg := Color(0.06, 0.06, 0.1, 0.88), border := Color("#c9a24a")) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(1)
+	sb.set_content_margin_all(5)
+	p.add_theme_stylebox_override("panel", sb)
+	return p
+
+
+func _build() -> void:
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	# Viền tối ban đêm (vignette nhẹ)
+	vignette = ColorRect.new()
+	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+uniform float strength = 0.0;
+void fragment(){
+	vec2 d = UV - vec2(0.5);
+	float v = smoothstep(0.35, 0.75, length(d * vec2(1.4, 1.0)));
+	COLOR = vec4(0.02, 0.02, 0.06, v * strength);
+}"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	vignette.material = mat
+	root.add_child(vignette)
+
+	# Máu / thể lực
+	var name_l := _label("KAEL", FONT_S, Color("#e8d8b0"))
+	name_l.position = Vector2(6, 59)
+	root.add_child(name_l)
+	hp_bg = ColorRect.new()
+	hp_bg.color = Color(0, 0, 0, 0.7)
+	hp_bg.position = Vector2(30, 62)
+	hp_bg.size = Vector2(82, 7)
+	root.add_child(hp_bg)
+	hp_bar = ColorRect.new()
+	hp_bar.color = Color("#c8323a")
+	hp_bar.position = Vector2(31, 63)
+	hp_bar.size = Vector2(80, 5)
+	root.add_child(hp_bar)
+	var st_bg := ColorRect.new()
+	st_bg.color = Color(0, 0, 0, 0.7)
+	st_bg.position = Vector2(30, 70)
+	st_bg.size = Vector2(62, 5)
+	root.add_child(st_bg)
+	st_bar = ColorRect.new()
+	st_bar.color = Color("#d8c84a")
+	st_bar.position = Vector2(31, 71)
+	st_bar.size = Vector2(60, 3)
+	root.add_child(st_bar)
+
+	# Kỹ năng Q / E
+	q_box = _skill_box("Q", "Nhát Chém")
+	q_box.position = Vector2(6, 236)
+	root.add_child(q_box)
+	e_box = _skill_box("E", "Phong Ấn")
+	e_box.position = Vector2(46, 236)
+	root.add_child(e_box)
+
+	# Đồng hồ + túi đồ + mục tiêu (đồng hồ góc trái, túi đồ + mục tiêu góc phải)
+	# Đồng hồ ngày/đêm (day-night-cycle-ui.aseprite của bạn: khung + bánh xe, kim quay quanh chốt giữa)
+	var clock := Control.new()
+	clock.position = Vector2(2, 2)
+	root.add_child(clock)
+	var wheel := TextureRect.new()
+	wheel.texture = load("res://assets/ui/daynight_wheel.png")
+	wheel.position = Vector2(0, 0)  # ảnh đã đệm 1px cho viền
+	clock.add_child(wheel)
+	clock_arrow = TextureRect.new()
+	clock_arrow.texture = load("res://assets/ui/daynight_arrow.png")
+	clock_arrow.pivot_offset = Vector2(2, 3.5)  # +1px viền
+	clock_arrow.position = Vector2(52, 22) - clock_arrow.pivot_offset
+	clock.add_child(clock_arrow)
+	day_label = _clock_label(Vector2(3, 4))
+	clock.add_child(day_label)
+	clock_label = _clock_label(Vector2(3, 25))
+	clock.add_child(clock_label)
+	inv_label = _label("", FONT_S)
+	inv_label.position = Vector2(250, 4)
+	inv_label.size = Vector2(224, 10)
+	inv_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(inv_label)
+	obj_label = _label("", FONT_S, Color("#e0e6ff"))
+	obj_label.position = Vector2(280, 16)
+	obj_label.size = Vector2(194, 60)
+	obj_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(obj_label)
+
+	# Gợi ý tương tác
+	prompt_label = _label("", FONT_S, Color("#ffe08a"))
+	prompt_label.position = Vector2(140, 200)
+	prompt_label.size = Vector2(200, 10)
+	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(prompt_label)
+
+	# Thông báo
+	toast_box = VBoxContainer.new()
+	toast_box.position = Vector2(100, 118)
+	toast_box.size = Vector2(280, 60)
+	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_box.add_theme_constant_override("separation", 1)
+	root.add_child(toast_box)
+
+	# Thanh máu boss
+	boss_root = Control.new()
+	boss_root.position = Vector2(140, 24)
+	boss_root.visible = false
+	root.add_child(boss_root)
+	var bn := _label("KỴ SĨ HƯ KHÔNG", FONT_S, Color("#c9b8ff"))
+	bn.size = Vector2(200, 10)
+	bn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_root.add_child(bn)
+	var bb := ColorRect.new()
+	bb.color = Color(0, 0, 0, 0.75)
+	bb.position = Vector2(0, 11)
+	bb.size = Vector2(200, 5)
+	boss_root.add_child(bb)
+	boss_bar = ColorRect.new()
+	boss_bar.color = Color("#7a4bff")
+	boss_bar.position = Vector2(1, 12)
+	boss_bar.size = Vector2(198, 3)
+	boss_root.add_child(boss_bar)
+
+	# Hộp thoại
+	dialog_panel = _panel()
+	dialog_panel.position = Vector2(40, 196)
+	dialog_panel.custom_minimum_size = Vector2(400, 64)
+	dialog_panel.size = Vector2(400, 64)
+	dialog_panel.visible = false
+	var dv := VBoxContainer.new()
+	dv.add_theme_constant_override("separation", 2)
+	dialog_name = _label("", FONT_M, Color("#ffd27a"))
+	dialog_text = _label("", FONT_S)
+	dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialog_text.custom_minimum_size = Vector2(388, 36)
+	var hint := _label("[F / Enter / Chuột trái] tiếp tục", 7, Color(0.7, 0.7, 0.8))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	dv.add_child(dialog_name)
+	dv.add_child(dialog_text)
+	dv.add_child(hint)
+	dialog_panel.add_child(dv)
+	root.add_child(dialog_panel)
+
+	# Menu rèn
+	menu_panel = _panel()
+	menu_panel.position = Vector2(80, 70)
+	menu_panel.custom_minimum_size = Vector2(320, 100)
+	menu_panel.visible = false
+	var mv := VBoxContainer.new()
+	mv.add_theme_constant_override("separation", 3)
+	menu_title = _label("", FONT_M, Color("#ffd27a"))
+	menu_desc = _label("", FONT_S, Color(0.8, 0.85, 1))
+	menu_list = VBoxContainer.new()
+	var mh := _label("[1] [2] [3] chọn  ·  [Esc / F] đóng", 7, Color(0.7, 0.7, 0.8))
+	mv.add_child(menu_title)
+	mv.add_child(menu_desc)
+	mv.add_child(menu_list)
+	mv.add_child(mh)
+	menu_panel.add_child(mv)
+	root.add_child(menu_panel)
+
+	# Bảng điều khiển
+	help_panel = _panel(Color(0.04, 0.04, 0.08, 0.85), Color("#6a7aa0"))
+	help_panel.position = Vector2(6, 26)
+	var hl := _label(
+		"ĐIỀU KHIỂN  (H: ẩn/hiện)\n" +
+		"WASD / mũi tên: di chuyển\n" +
+		"Chuột trái / J: chém (combo 3 đòn)\n" +
+		"Space / K: Bước Nhảy Hư Không\n" +
+		"Chuột phải / L: đỡ (bấm đúng lúc = Parry)\n" +
+		"Q / 1: Nhát Chém Tàn Dư\n" +
+		"E / 2: Ấn Chú Phong Ấn\n" +
+		"F: tương tác  ·  F5: +1 giờ  ·  T: tua x20", 7, Color(0.85, 0.9, 1))
+	help_panel.add_child(hl)
+	root.add_child(help_panel)
+	get_tree().create_timer(40.0).timeout.connect(func(): help_panel.visible = false)
+
+	# Chiến thắng
+	victory_panel = _panel(Color(0.08, 0.06, 0.02, 0.92), Color("#ffd27a"))
+	victory_panel.position = Vector2(90, 60)
+	victory_panel.custom_minimum_size = Vector2(300, 120)
+	victory_panel.visible = false
+	var vl := _label(
+		"BẢN CHƠI THỬ HOÀN THÀNH\n\n" +
+		"Kael đã sống sót qua đêm, hạ Kỵ Sĩ Hư Không\n" +
+		"và rèn được Kiếm Xương Đêm.\n\n" +
+		"Mảnh vương miện trong tay lạnh buốt...\n" +
+		"Giáo phái đang thu thập những mảnh còn lại.\n\n" +
+		"[F] tiếp tục chơi tự do", FONT_S, Color("#fff2c0"))
+	vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	victory_panel.add_child(vl)
+	root.add_child(victory_panel)
+
+
+func _skill_box(key: String, title: String) -> Control:
+	var c := Control.new()
+	c.size = Vector2(24, 30)
+	var bg := ColorRect.new()
+	bg.color = Color(0.05, 0.05, 0.1, 0.85)
+	bg.size = Vector2(24, 24)
+	c.add_child(bg)
+	var icon := TextureRect.new()
+	icon.name = "Icon"
+	icon.texture = load("res://assets/icons/skill_q.png") if key == "Q" else load("res://assets/icons/skill_e.png")
+	icon.position = Vector2(2, 2)
+	icon.size = Vector2(20, 20)
+	c.add_child(icon)
+	var cd := ColorRect.new()
+	cd.name = "CD"
+	cd.color = Color(0, 0, 0, 0.7)
+	cd.position = Vector2(0, 0)
+	cd.size = Vector2(24, 0)
+	c.add_child(cd)
+	var kl := _label(key, FONT_S)
+	kl.position = Vector2(1, 13)
+	c.add_child(kl)
+	var tl := _label(title, 6, Color(0.85, 0.85, 0.9))
+	tl.position = Vector2(-2, 23)
+	c.add_child(tl)
+	return c
+
+
+# ------------------------------------------------------------ cập nhật
+func _process(delta: float) -> void:
+	var p = GS.player
+	if p != null:
+		hp_bar.size.x = 80.0 * clampf(p.hp / p.max_hp, 0.0, 1.0)
+		st_bar.size.x = 60.0 * clampf(p.stamina / p.max_stamina, 0.0, 1.0)
+		_update_cd(q_box, p.q_cd / p.Q_COOLDOWN)
+		_update_cd(e_box, p.e_cd / p.E_COOLDOWN)
+		var it = p.nearest_interactable() if not get_tree().paused else null
+		prompt_label.text = ("[F] " + it.interact_text()) if it != null else ""
+	var phase := "ĐÊM" if GS.is_night else "NGÀY"
+	if GS.in_hours(5, 7) or GS.in_hours(17, 19):
+		phase = "HOÀNG HÔN" if GS.in_hours(17, 19) else "BÌNH MINH"
+	day_label.text = "Ngày %d" % GS.day
+	clock_label.text = GS.time_string()
+	# kim: lên trên = nửa đêm, nằm ngang = 06:00/18:00, xuống dưới = giữa trưa
+	clock_arrow.rotation = -cos(GS.hour_f() / 24.0 * TAU) * PI * 0.5
+	(vignette.material as ShaderMaterial).set_shader_parameter("strength", GS.darkness() * 0.85)
+	_update_boss()
+	for t in toast_box.get_children():
+		var life: float = t.get_meta("life") - delta
+		t.set_meta("life", life)
+		t.modulate.a = clampf(life, 0.0, 1.0)
+		if life <= 0.0:
+			t.queue_free()
+
+
+func _update_cd(box: Control, frac: float) -> void:
+	var cd: ColorRect = box.get_node("CD")
+	cd.size.y = 24.0 * clampf(frac, 0.0, 1.0)
+
+
+func _update_boss() -> void:
+	var show := false
+	for b in get_tree().get_nodes_in_group("boss"):
+		if is_instance_valid(b) and not b.dead and b.engaged and GS.player != null and b.global_position.distance_to(GS.player.global_position) < 260:
+			show = true
+			boss_bar.size.x = 198.0 * clampf(b.hp / b.max_hp, 0.0, 1.0)
+	boss_root.visible = show
+
+
+func _refresh_objectives() -> void:
+	inv_label.text = "Pha Lê %d   Tro Hư Không %d   Mảnh Vương Miện %d" % [GS.crystals, GS.ash, GS.crown_shards]
+	var q := ""
+	match GS.quest_state:
+		0:
+			q = "Nói chuyện với thợ rèn Garan"
+		1:
+			q = "Thép Từ Xương Đêm: Tro %d/3, gặp Garan ở nghĩa địa 00–03h" % min(GS.ash, 3)
+		2:
+			q = "Thép Từ Xương Đêm"
+	obj_label.text = "MỤC TIÊU\n%s Sống sót qua một đêm\n%s Hạ Kỵ Sĩ Hư Không (rừng trống phía đông, đêm)\n%s %s" % [
+		"[x]" if GS.survived_night else "[ ]",
+		"[x]" if GS.boss_defeated else "[ ]",
+		"[x]" if GS.quest_state == 2 else "[ ]", q]
+	if GS.check_victory() and not _victory_done:
+		_victory_done = true
+		get_tree().create_timer(1.5, true, false, true).timeout.connect(_show_victory)
+
+
+func _show_victory() -> void:
+	if dialog_panel.visible or menu_panel.visible:
+		get_tree().create_timer(1.0, true, false, true).timeout.connect(_show_victory)
+		return
+	victory_panel.visible = true
+	get_tree().paused = true
+
+
+# ------------------------------------------------------------ API
+func toast(text: String) -> void:
+	var l := _label(text, FONT_S, Color("#fff2c0"))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(280, 0)
+	l.set_meta("life", 4.5)
+	toast_box.add_child(l)
+	while toast_box.get_child_count() > 4:
+		var c := toast_box.get_child(0)
+		toast_box.remove_child(c)
+		c.queue_free()
+
+
+## lines: Array của [người nói, nội dung]
+func show_dialog(lines: Array, on_done := Callable()) -> void:
+	menu_panel.visible = false
+	_dialog_lines = lines
+	_dialog_idx = 0
+	_dialog_done = on_done
+	dialog_panel.visible = true
+	_show_line()
+	get_tree().paused = true
+
+
+func _show_line() -> void:
+	var ln: Array = _dialog_lines[_dialog_idx]
+	dialog_name.text = ln[0]
+	dialog_text.text = ln[1]
+
+
+func _advance_dialog() -> void:
+	_dialog_idx += 1
+	if _dialog_idx >= _dialog_lines.size():
+		dialog_panel.visible = false
+		_close_ui()
+		if _dialog_done.is_valid():
+			var cb := _dialog_done
+			_dialog_done = Callable()
+			cb.call()
+	else:
+		_show_line()
+
+
+## options: Array của {text, enabled, cb}
+func show_menu(title: String, desc: String, options: Array) -> void:
+	dialog_panel.visible = false
+	menu_title.text = title
+	menu_desc.text = desc
+	_menu_opts = options
+	for c in menu_list.get_children():
+		c.queue_free()
+	for i in range(options.size()):
+		var o: Dictionary = options[i]
+		var col := Color.WHITE if o["enabled"] else Color(0.5, 0.5, 0.55)
+		menu_list.add_child(_label("[%d] %s" % [i + 1, o["text"]], FONT_S, col))
+	menu_panel.visible = true
+	get_tree().paused = true
+
+
+func _choose(i: int) -> void:
+	if i >= _menu_opts.size():
+		return
+	var o: Dictionary = _menu_opts[i]
+	if not o["enabled"]:
+		return
+	var cb: Callable = o["cb"]
+	if cb.is_valid():
+		menu_panel.visible = false
+		_close_ui()
+		cb.call()
+
+
+func _close_ui() -> void:
+	_closed_at = Time.get_ticks_msec()
+	if not dialog_panel.visible and not menu_panel.visible and not victory_panel.visible:
+		get_tree().paused = false
+
+
+func recently_closed() -> bool:
+	return Time.get_ticks_msec() - _closed_at < 200
+
+
+func is_busy() -> bool:
+	return dialog_panel.visible or menu_panel.visible or victory_panel.visible
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_H:
+		help_panel.visible = not help_panel.visible
+		return
+	if victory_panel.visible:
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_close"):
+			victory_panel.visible = false
+			_close_ui()
+			get_viewport().set_input_as_handled()
+		return
+	if dialog_panel.visible:
+		if event.is_action_pressed("interact") or event.is_action_pressed("attack") or event.is_action_pressed("ui_close"):
+			get_viewport().set_input_as_handled()
+			_advance_dialog()
+		return
+	if menu_panel.visible:
+		if event.is_action_pressed("menu_1"):
+			_choose(0)
+		elif event.is_action_pressed("menu_2"):
+			_choose(1)
+		elif event.is_action_pressed("menu_3"):
+			_choose(2)
+		elif event.is_action_pressed("ui_close") or event.is_action_pressed("interact"):
+			menu_panel.visible = false
+			_close_ui()
+		get_viewport().set_input_as_handled()

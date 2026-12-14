@@ -1,0 +1,113 @@
+# Tàn Dư Của Bình Minh (Ashes of the Dawn): Prototype / Vertical Slice
+
+Action-RPG 2D top-down, pixel art, có chu kỳ ngày/đêm thời gian thực. Đây là bản chơi thử 10–15 phút: **1 ngôi làng + 1 khu rừng**.
+
+## Mở game
+1. Tải **Godot 4.3** (bản Standard, không cần .NET): https://godotengine.org/download
+2. Giải nén zip, mở Godot, chọn **Import** rồi trỏ tới file `project.godot`.
+3. Nhấn **F5** (Run Project).
+
+**Hình ảnh:** Kael, Sói Bờm Nắng, Bóng Ma Không Mặt và Kỵ Sĩ Hư Không dùng các frame cắt từ 3 sprite sheet của dự án (`assets/source/`). Nền đã được xoá và mỗi frame thu nhỏ thành pixel art (Kael 47x40, quái 42x32, boss 57x48). Icon kỹ năng Q/E, Mảnh Pha Lê và Tro Hư Không cũng lấy từ sheet. Cây cối, bụi, thảm thực vật, hàng rào, cổng, biển, đèn đường, đá và nền (cỏ, đường đất, đá lát, cỏ đêm, nền nứt Hư Không) lấy từ sheet môi trường. Lưới ô vuông trên texture nền đã được xoá. **Ban đêm, cây ngày dần biến thành cây Rừng Hư Không** (sồi thành cây tím, thông và bạch dương thành cây chết, cây ăn quả thành liễu tím), nền cỏ chuyển sang cỏ đêm, và gai, pha lê tím mọc lên. Nhà cửa (nhà Kael, lò rèn, nhà thờ, nhà dân), giếng, quầy chợ, xe, lửa trại lấy từ sheet kiến trúc. NPC (lính gác, Garan, Lyra, thương nhân, ông/bà lão) lấy từ sheet NPC. Chỉ còn bia mộ là vẽ bằng code.
+
+## Mục tiêu chơi thử
+- [ ] Sống sót qua một đêm (không gục ngã từ 18:00 đến 06:00)
+- [ ] Hạ mini-boss **Kỵ Sĩ Hư Không** ở khoảng rừng trống phía đông (xuất hiện từ 19:30)
+- [ ] Nhiệm vụ phụ **Thép Từ Xương Đêm**: nói chuyện với Garan ban ngày, gom 3 Tro Hư Không, gặp ông ở nghĩa địa lúc 00:00–03:00
+
+## Điều khiển
+| Phím | Hành động |
+|---|---|
+| WASD / mũi tên | Di chuyển 8 hướng (100 px/s) |
+| Chuột trái / J | Chém, combo 3 đòn (hướng theo chuột, hoặc hướng đang nhìn nếu dùng J) |
+| Space / K | Bước Nhảy Hư Không: lướt 60 px/0.15s, 0.1s bất tử, tốn 25 thể lực |
+| Chuột phải / L | Giữ để đỡ (giảm 70%). Bấm đúng lúc (0.2s) để Parry: ngày phản sóng ánh sáng, đêm hút 15% HP |
+| Q / 1 | Nhát Chém Tàn Dư: sóng kiếm, ngày thêm sát thương lửa, đêm để lại vệt sáng 3s. CD 5s |
+| E / 2 | Ấn Chú Phong Ấn: trói 2.5s, ngắt chiêu hồi máu/phân thân. CD 8s |
+| F / Enter | Tương tác / nói chuyện |
+| H | Ẩn/hiện bảng điều khiển |
+| **F5** | (debug) tua +1 giờ |
+| **T** | (debug) tua thời gian x20 |
+
+## Thế giới
+- **Đồng hồ:** 12 phút thực = 24 giờ (6 phút ngày, 6 phút đêm). Bắt đầu 07:00.
+- **Ánh sáng:** CanvasModulate `#FFF8E7` (ngày), chuyển `#FF9E6D` sang `#2A2D43` lúc bình minh/hoàng hôn, `#141626` ban đêm. Đèn lồng PointLight2D bán kính 72 px (~4.5 tile).
+- **Làng:** nhà Kael, lò rèn Garan (Vị trí A), nhà thờ, giếng, nghĩa địa (Vị trí B), cổng phía đông có lính gác, **rào thấp phía bắc** (F để trèo qua).
+- **Rừng:** 4 bầy Sói Bờm Nắng (ban ngày), Bóng Ma Không Mặt (ban đêm), đấu trường boss.
+- **Ao nước** (đông nam, quanh (600, 604)): vẽ bằng shader nước bạn gửi (`shaders/water.gdshader` là đoạn GLSL xuất nguyên từ `WaterShader.tres`, thông số lấy y hệt `WaterMaterial.tres`). Kênh R của `assets/water/pond_mask.png` = độ gần bờ, tạo bọt sóng. Tileset nước không dùng, vì ao chỉ là một khối nên dùng mặt nạ cho gọn; noise bọt `noiseTexture-6.png` không có trong bộ file nên mình tự sinh `foam_noise.png`.
+- **Tỉ lệ (v7):** bản đồ 2048x1408, gấp đôi bản cũ. Nhà cửa x2, đạo cụ x1.5 so với bản trước để cửa nhà cao hơn Kael (~35 px). Cây x2,5, cắt lại từ sheet gốc nên vẫn giữ nét. Màu cỏ tươi hơn.
+- **Nền cỏ (v9):** quay lại cỏ chi tiết, nhưng ghép thành một tấm 2048x1408 không lặp (`assets/env/ground_grass_big.png`). Tấm này lấy khối 16px ngẫu nhiên kèm lật, có khoảng 34 nghìn mảng hình bất định đè lên che đường ghép, thêm các mảng đậm nhạt tần thấp. Script tạo nằm ngoài repo, có thể chạy lại khi cần.
+- **Hàng rào (v8):** dùng `fences.png` (4x4 ô), tự nối ngang/dọc. Đoạn rào thấp phía bắc là các cọc đơn.
+- **Ngày/đêm (v9):** màu môi trường lấy từ `assets/daynight/daynightcycle-gradient-texture.tres` của bạn (0 = nửa đêm, 0.5 = 06:00/18:00, 1 = giữa trưa), thay cho bộ màu trong spec cũ. Đồng hồ góc phải dùng `day-night-cycle-ui.aseprite`: ô trên ghi ngày, ô dưới ghi giờ, kim quay lên mặt trăng lúc nửa đêm và xuống mặt trời lúc giữa trưa.
+- **Âm thanh (v9):** tiếng rừng ban ngày và nền rùng rợn ban đêm trộn chéo theo độ tối. Gà gáy lúc bình minh. Sói tru (âm thanh 2D có vị trí) khi bầy phát hiện Kael hoặc bỏ chạy lúc hoàng hôn.
+- **Pixel-perfect (v9):** mọi nhân vật, quái, đạo cụ, cây dùng `shaders/pixelperfect.gdshader` của bạn (filter Linear). Shader gió cũng dùng cùng cách lấy mẫu.
+- **Đồng bộ đồ hoạ (v11):** mọi sprite, cây, nhà, đạo cụ, nền cỏ, hàng rào, UI được ánh xạ về chung một bảng 64 màu (k-means trong không gian Lab, rút từ chính toàn bộ asset). Bia mộ vẽ lại thành sprite có viền và đổ bóng như các đạo cụ khác. Cổng làng khi đóng dùng đoạn rào từ fences.png. Nghĩa địa bỏ khung chữ nhật, thay bằng nấm đất. Asset trước khi đồng bộ có thể lấy lại từ bản v10.
+- **Viền đồng bộ (v12):** nhân vật, quái, boss, NPC, cây, đạo cụ đều có viền ngoài 1px màu nâu đen giống viền nhà. Màu viền lấy 28% màu pixel kề bên trộn với nâu đen rồi đưa về bảng màu chung. Không viền quanh hiệu ứng phát sáng (vệt chém, quả cầu sáng, lửa). Slime và bia mộ vốn đã có viền nên giữ nguyên.
+- **Nền (v13):** đường, quảng trường, đấu trường và nấm mộ gộp vào một lớp `ground_paths.png`. Lớp này có mép răng cưa tự nhiên, viền tối 1px giống sprite, đất ghép ngẫu nhiên không lặp, và đã đưa về bảng màu chung. Đồng hồ ngày/đêm cũng có viền như các sprite.
+- **Gió:** cỏ, hoa, dương xỉ, bụi cây đung đưa nhờ `shaders/sway.gdshader` (lệch đỉnh sprite theo sóng sin, pha theo vị trí, có đợt gió chạy ngang bản đồ). Có thêm 320 cụm cỏ nhỏ rải khắp bản đồ (ban đêm chuyển màu Hư Không). Texture nền cỏ thu còn 1/2.
+- **Lửa trại** cạnh lính gác dùng 12 frame từ sprite sheet campfire, 10 fps.
+
+## Thực thể
+**Sói Bờm Nắng** (06–18h, HP 60, ST 15): `Patrol` → `Alert` (gầm 0.5s) → `Chase` (130 px/s, NavigationAgent2D) → `LungeAttack` (ở tầm 45 px, lao 260 px/s, hitbox 0.2s, khựng 0.4s). `FleeDespawn` có ưu tiên cao nhất, chạy lúc 18:00: bỏ người chơi, chạy về bụi gần nhất, mờ dần. Đi theo bầy 2 con (một con thấy là cả bầy cảnh giác), giữ lãnh thổ (không đuổi xa quá 180 px, không vào làng), tự hồi máu dưới nắng (Phong Ấn chặn việc hồi máu). Rơi Mảnh Pha Lê.
+
+**Bóng Ma Không Mặt** (18–06h, HP 80, ST 25, 90 px/s): `LightSensor` (Area2D) đếm `light_exposure_count` từ các Area2D thuộc layer `LightSource`: đèn lồng Kael, sóng kiếm Q, vệt sáng Q, đuốc trong làng. Khi bằng 0 thì mờ 15% và Hurtbox tắt; khi lớn hơn 0 thì hiện 100% và Hurtbox bật. Săn chủ động, vây quanh theo nhóm, bay xuyên tường. 22:00 có 2 con lọt vào làng. Rơi Tro Hư Không.
+
+**Kỵ Sĩ Hư Không** (mini-boss, HP 450): Chém quạt (parry được), Lao kích (né bằng dash), Phân Thân (niệm 1.6s rồi gọi 2 Bóng Ma; dùng Phong Ấn để ngắt). Dưới 50% máu thì nổi cuồng nộ 1.2s (frame 20–21), sau đó nhanh hơn. Đến bình minh nếu chưa chết thì rút lui.
+
+**Slime Đầm Lầy** (quanh ao, cả ngày lẫn đêm, HP 35, ST 8): `Wander` nhảy quanh ao → `Chase` (nhảy theo nhịp, 48 px/s) → `Windup` 0.3s → `Leap` 0.4s (140 px/s, hitbox bật) → `Land` 0.55s. Bị Phong Ấn/choáng thì huỷ cú nhảy. Tối đa 3 con, cứ 40s hồi lại 1 con nếu Kael ở xa. Ngày rơi Pha Lê, đêm rơi Tro (nhuốm tím). Sprite: 3 hướng (xuống, ngang, lên), các hàng idle 0–2, di chuyển 3–5, nhảy 6–8, bị đánh 9–11, chết 12.
+
+**Garan:** 06–18h ở lò rèn (nâng kiếm bằng Pha Lê). 18–00h và 03–06h ngủ (gõ cửa sẽ hiện "Đã đóng cửa"). 00–03h ở nghĩa địa (nhiệm vụ phụ + Lò Rèn Bóng Tối nâng Q/E bằng Tro). Ông đi bộ giữa các địa điểm.
+
+**Nữ tu Lyra:** 06–18h cầu nguyện trước Nhà Thờ, nói chuyện để hồi đầy HP. Đêm thì khoá trái cửa, gõ cửa chỉ nghe tiếng thở dốc dưới hầm (mở đường cho chuỗi nhiệm vụ thuốc giải).
+
+**Thương nhân lữ hành:** chỉ đi lại trên đường ngoài cổng vào ban ngày. **Ông lão, bà lão:** dạo quanh quảng trường, đêm về nhà.
+
+**Lính gác:** ngày thì thư giãn, cổng mở. Đêm thì cổng đóng, nói chuyện để mở 10 giây.
+
+## Kiến trúc combat của Kael (`scripts/player.gd`)
+- Ưu tiên trạng thái: `HURT/DEAD` > `PARRY/DASH` > `SKILL` > `ATTACK` > `IDLE/MOVE` (xem `_can_enter()`).
+- Mỗi đòn combo là một Animation trong **AnimationPlayer** (tạo bằng code), có **Call Method Track** chia pha:
+  - Startup (0.10s): chưa có sát thương, cho ngắt bằng Dash/Parry
+  - Active (0.08s): bật Hitbox (Area2D hình quạt), khoá ngắt
+  - Recovery (0.20s): tắt Hitbox, `can_cancel = true`, được nối đòn tiếp, Dash hoặc Parry. Bấm chém trong pha Active sẽ được lưu (buffer) và tự nối đòn.
+  - Đòn 3: 0.13 / 0.10 / 0.28s, x1.6 sát thương, đẩy lùi.
+- Parry trượt (whiff) bị khựng 0.25s, không ngắt bằng Dash được. Parry trúng mở khoá ngay Attack/Dash.
+- Perfect Dash: bị đánh trong i-frame ở 0.2s đầu của cú lướt thì hồi 30 thể lực và làm chậm thời gian 1s.
+
+## Cấu trúc
+```
+project.godot           480x270, stretch canvas_items, 60 FPS physics
+scenes/Main.tscn
+scripts/game_state.gd   autoload GS: đồng hồ, màu môi trường, túi đồ, nhiệm vụ, input map
+scripts/main.gd         dựng scene, bake NavigationPolygon, sinh quái ngày/đêm
+scripts/world.gd        bản đồ, va chạm, đạo cụ, đèn
+scripts/player.gd       Kael
+scripts/enemy_base.gd   Hurtbox/Hitbox/Phong Ấn/rơi đồ/NavigationAgent2D
+scripts/wolf.gd, ghost.gd, void_knight.gd, slime.gd
+scripts/pond.gd         ao nước (shader nước + bờ bùn + va chạm)
+shaders/water.gdshader, sway.gdshader
+scripts/npc_garan.gd, npc_guard.gd, hud.gd ...
+scripts/sprite_util.gd  dựng SpriteFrames từ assets/kael/fXX.png, assets/monsters/fXX.png
+assets/                 frame đã cắt + icon + sprite sheet gốc (assets/env: cây, nền, đạo cụ)
+tests/autotest.gd       kiểm thử tự động: godot --path . -- --autotest  (thêm --pond để thử ao/slime/cỏ)
+```
+
+## Ghi chú về những chỗ khác spec
+- Sói có thêm pha "thu mình" 0.15s ngay trước cú lao để người chơi kịp nhìn thấy mà Parry.
+- Đuốc trong làng cũng là `LightSource` nên làm lộ Bóng Ma.
+- Kael có 100 HP (spec chưa nêu).
+
+## Bảng frame sprite
+| Thực thể | Trạng thái | Frame trong sheet |
+|---|---|---|
+| Kael | đứng / đi xuống, lên, ngang | 1 (+14) / 2–3 / 4–6 |
+| Kael | combo 1, 2, 3 (Startup / Active / Recovery) | 8-9-12, 11-9-12, 7-10-12 |
+| Kael | dash (i-frame / sau đó) | 18 / 16 |
+| Kael | đỡ / parry / Q / E | 19 / 22 / 20→21 / 23→24 |
+| Sói | tuần tra / gầm / đuổi / lao / bị đánh / bỏ chạy | 1,3 (2 khi đi xuống) / 4–5 / 6,3 / 7–8 / 10 / 11 |
+| Kỵ Sĩ Hư Không | đứng / hành quân / niệm phân thân | 1–2 / 3–5 / 6 |
+| Kỵ Sĩ Hư Không | chém (vung / chém / thu) | 7–8 / 11–12 / 12 |
+| Kỵ Sĩ Hư Không | lao kích (gồng / lao / dập đất sau khi lao) | 13 / 14–15 / 16–17 |
+| Kỵ Sĩ Hư Không | bị Phong Ấn / bị đánh / cuồng nộ / chết | 18 / 19 / 20–21 / 22–24 |
+| Bóng Ma | trôi / thu mình / vồ / choáng / bị đánh / tan biến | 13–15 / 18 / 19–20 / 17 / 21–22 / 23–24 |
+
+Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều. Muốn thay frame nào thì chỉ cần ghi đè file PNG cùng tên.
