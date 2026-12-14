@@ -142,3 +142,8 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 ## v20: tỉ lệ NPC + phím tương tác trên đầu
 - NPC cắt lại từ sheet với hệ số riêng từng người để cao ngang Kael (`tools/rescale_npcs.py`, khung 44x48, offset (-22,-46)).
 - Gần NPC/vật có thể tương tác: hiện nút [F] và tên hành động trên đầu.
+
+## v21: chạy (Shift), nút [F] vuông, đỡ theo mọi hướng
+- Giữ Shift: chạy 165 px/s, tốn 16 thể lực/giây (cạn phải hồi tới 25), người nghiêng tới trước, bụi dưới chân.
+- Nút [F] vuông 14px, chữ to hơn.
+- Đỡ/Parry (chuột phải / L) có frame cho 3 hướng: trước f19, ngang f41 (f22 bỏ tia lửa), sau lưng f40 (`tools/gen_kael_block.py`).

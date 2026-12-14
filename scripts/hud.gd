@@ -179,26 +179,28 @@ void fragment(){
 	prompt_label.visible = false
 	head_prompt = Control.new()
 	head_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var key := PanelContainer.new()
+	# nút phím vuông kiểu pixel 14x14
+	var key := Panel.new()
 	var ks := StyleBoxFlat.new()
 	ks.bg_color = Color("#2a1d16")
 	ks.border_color = Color("#ffe08a")
 	ks.set_border_width_all(1)
-	ks.border_width_bottom = 2
-	ks.set_corner_radius_all(2)
-	ks.content_margin_left = 2
-	ks.content_margin_right = 2
-	ks.content_margin_top = -1
-	ks.content_margin_bottom = 0
+	ks.border_width_bottom = 3
 	key.add_theme_stylebox_override("panel", ks)
-	var kl := _label("F", FONT_S, Color("#ffe08a"))
+	key.size = Vector2(14, 14)
+	key.position = Vector2(-7, -15)
+	var kl := _label("F", FONT_M + 1, Color("#ffe08a"))
 	kl.add_theme_constant_override("outline_size", 0)
+	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	kl.position = Vector2(0, -4)
+	kl.clip_text = false
+	kl.size = Vector2(14, 14)
 	key.add_child(kl)
-	key.position = Vector2(-5, -12)
 	head_prompt.add_child(key)
-	head_text = _label("", FONT_S, Color("#fff4d6"))
-	head_text.position = Vector2(-60, -24)
-	head_text.size = Vector2(120, 10)
+	head_text = _label("", FONT_M, Color("#fff4d6"))
+	head_text.position = Vector2(-80, -29)
+	head_text.size = Vector2(160, 12)
 	head_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	head_prompt.add_child(head_text)
 	head_prompt.visible = false
@@ -275,7 +277,7 @@ void fragment(){
 	help_panel.position = Vector2(6, 26)
 	var hl := _label(
 		"ĐIỀU KHIỂN  (H: ẩn/hiện)\n" +
-		"WASD / mũi tên: di chuyển\n" +
+		"WASD / mũi tên: di chuyển  ·  giữ Shift: chạy\n" +
 		"Chuột trái / J: chém (combo 3 đòn)\n" +
 		"Space / K: Bước Nhảy Hư Không\n" +
 		"Chuột phải / L: đỡ (bấm đúng lúc = Parry)\n" +

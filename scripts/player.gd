@@ -18,6 +18,8 @@ enum Phase { NONE, STARTUP, ACTIVE, RECOVERY }
 
 # --- thông số (theo spec prototype)
 const SPEED := 100.0
+const RUN_SPEED := 165.0       # giữ Shift để chạy
+const RUN_STAMINA := 16.0      # thể lực tiêu hao mỗi giây khi chạy
 const DASH_DIST := 60.0
 const DASH_TIME := 0.15
 const DASH_IFRAMES := 0.1
@@ -52,6 +54,9 @@ var stamina_regen_delay := 0.0
 var q_cd := 0.0
 var e_cd := 0.0
 var facing := Vector2.RIGHT
+var running := false
+var run_locked := false
+var dust: CPUParticles2D
 ## Thời điểm (ms) Kael bắt đầu đứng yên; -1 khi đang di chuyển/hành động
 var idle_since := -1
 const IDLE_TURN_FRONT := 0.35  # giây đứng yên trước khi quay mặt ra trước
@@ -151,16 +156,42 @@ func _ready() -> void:
 		"walk_down": [[28, 29, 30, 31], 8, true],
 		"walk_up": [[32, 33, 34, 35], 8, true],
 		"walk_side": [[36, 37, 38, 39], 8, true],
+		"run_down": [[28, 29, 30, 31], 14, true],
+		"run_up": [[32, 33, 34, 35], 14, true],
+		"run_side": [[36, 37, 38, 39], 14, true],
 		"attack": [[7, 8, 9, 10, 11, 12], 1, false],
 		"dash": [[18, 16, 17], 14, false],
-		"block": [[19], 1, true],
-		"parry": [[22], 1, true],
+		"block_down": [[19], 1, true],
+		"block_up": [[40], 1, true],
+		"block_side": [[41], 1, true],
+		"parry_down": [[19], 1, true],
+		"parry_up": [[40], 1, true],
+		"parry_side": [[22], 1, true],
 		"skill_q": [[20, 21], 1, false],
 		"skill_e": [[23, 24], 1, false],
 		"vault": [[15], 1, true],
 		"hurt": [[13], 1, true],
 	}, Vector2(-23, -38))
 	add_child(sprite)
+	# bụi dưới chân khi chạy
+	dust = CPUParticles2D.new()
+	dust.emitting = false
+	dust.amount = 10
+	dust.lifetime = 0.45
+	dust.position = Vector2(0, 0)
+	dust.direction = Vector2(0, -1)
+	dust.spread = 70.0
+	dust.gravity = Vector2(0, 20)
+	dust.initial_velocity_min = 8.0
+	dust.initial_velocity_max = 18.0
+	dust.scale_amount_min = 1.0
+	dust.scale_amount_max = 2.0
+	var dg := Gradient.new()
+	dg.set_color(0, Color(0.78, 0.66, 0.5, 0.8))
+	dg.set_color(1, Color(0.78, 0.66, 0.5, 0.0))
+	dust.color_ramp = dg
+	dust.show_behind_parent = true
+	add_child(dust)
 	overlay = Node2D.new()
 	overlay.z_index = 1
 	overlay.draw.connect(_draw_overlay)
@@ -399,7 +430,16 @@ func _process_state(delta: float) -> void:
 	var mv := _move_input()
 	match state:
 		S.IDLE:
-			velocity = mv * SPEED
+			# chạy: giữ Shift, tốn thể lực; cạn thì phải hồi tới 25 mới chạy lại được
+			if stamina <= 1.0:
+				run_locked = true
+			elif stamina >= 25.0:
+				run_locked = false
+			running = mv != Vector2.ZERO and Input.is_physical_key_pressed(KEY_SHIFT) and not run_locked
+			if running:
+				stamina = maxf(0.0, stamina - RUN_STAMINA * delta)
+				stamina_regen_delay = maxf(stamina_regen_delay, 0.4)
+			velocity = mv * (RUN_SPEED if running else SPEED)
 			if mv != Vector2.ZERO:
 				walk_t += delta * 10.0
 		S.ATTACK:
@@ -665,6 +705,13 @@ func _update_idle_sprite(look: Vector2) -> void:
 		SU.play(sprite, "idle_down")
 
 
+## "side" / "up" / "down" theo hướng vector (ưu tiên ngang khi chéo)
+func _dir_name(v: Vector2) -> String:
+	if abs(v.x) >= abs(v.y) * 0.8:
+		return "side"
+	return "up" if v.y < 0.0 else "down"
+
+
 func _update_sprite() -> void:
 	var side: bool = abs(aim.x) >= abs(aim.y) * 0.8
 	var moving := velocity.length() > 5.0
@@ -694,9 +741,9 @@ func _update_sprite() -> void:
 			else:
 				_set_frame("dash", 16)
 		S.PARRY:
-			SU.play(sprite, "parry")
+			SU.play(sprite, "parry_" + _dir_name(aim))
 		S.BLOCK, S.PARRY_RECOVERY:
-			SU.play(sprite, "block")
+			SU.play(sprite, "block_" + _dir_name(aim))
 		S.VAULT:
 			SU.play(sprite, "vault")
 		S.HURT, S.DEAD:
@@ -707,7 +754,7 @@ func _update_sprite() -> void:
 				var dir := "side"
 				if not (abs(look.x) >= abs(look.y) * 0.8):
 					dir = "up" if look.y < 0.0 else "down"
-				SU.play(sprite, "walk_" + dir)
+				SU.play(sprite, ("run_" if running else "walk_") + dir)
 			else:
 				_update_idle_sprite(look)
 	if side:
@@ -716,6 +763,14 @@ func _update_sprite() -> void:
 	if state == S.VAULT:
 		var t := 1.0 - clampf(state_timer / 0.4, 0.0, 1.0)
 		hop = -sin(t * PI) * 14.0
+	if running and state == S.IDLE and moving:
+		# nhịp chạy: bật lên mỗi bước + nghiêng người về phía trước
+		hop -= absf(sin(Time.get_ticks_msec() / 1000.0 * 14.0 * PI / 2.0)) * 2.0
+		sprite.skew = -0.12 * signf(facing.x) if absf(facing.x) > 0.3 else 0.0
+	else:
+		sprite.skew = 0.0
+	if dust != null:
+		dust.emitting = running and state == S.IDLE and moving
 	sprite.position.y = hop
 	var m := Color(1, 1, 1, 0.6 if iframe_timer > 0.0 else 1.0)
 	if hurt_flash > 0.0:
