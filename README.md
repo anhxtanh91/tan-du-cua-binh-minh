@@ -135,3 +135,6 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - Dân làng (Lyra, Garan, thương nhân, ông/bà lão, lính gác) có chu kỳ đi 4 frame + thở khi đứng (`tools/gen_motion.py`, npc f25–f56). Lính gác đi tuần ngắn ban ngày. Sói thở khi đứng.
 - Cây lắc tán theo gió; khói bốc từ ống khói nhà Kael, lò rèn, nhà dân.
 - Va chạm theo chân đế: giếng, bia mộ, đuốc, biển, đá, ghế, lửa trại.
+
+## v19: bỏ ngắm theo chuột
+- Mọi đòn đánh/kỹ năng/lướt theo hướng Kael đang quay (phím di chuyển). Chuột chỉ còn để bấm chém (trái) và đỡ (phải).

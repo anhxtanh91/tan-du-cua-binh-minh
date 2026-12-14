@@ -57,7 +57,8 @@ var idle_since := -1
 const IDLE_TURN_FRONT := 0.35  # giây đứng yên trước khi quay mặt ra trước
 const IDLE_LOOK_PERIOD := 8.0  # chu kỳ hoạt cảnh nhìn quanh khi nhàn rỗi
 var aim := Vector2.RIGHT
-var use_mouse := true
+## Ngắm theo chuột: tắt theo yêu cầu (mọi đòn đánh theo hướng Kael đang quay). Chuột vẫn bấm để đánh/đỡ.
+var use_mouse := false
 var hurt_flash := 0.0
 var knockback := Vector2.ZERO
 var swing_vis := 0.0
@@ -278,15 +279,6 @@ func _update_aim() -> void:
 			aim = m.normalized()
 	else:
 		aim = facing
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion or event is InputEventMouseButton:
-		use_mouse = true
-	elif event is InputEventKey and event.pressed:
-		if event.physical_keycode in [KEY_J, KEY_K, KEY_L, KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
-			if event.physical_keycode in [KEY_J, KEY_L]:
-				use_mouse = false
 
 
 func _move_input() -> Vector2:
