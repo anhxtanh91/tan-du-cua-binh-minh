@@ -153,4 +153,4 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - Mặt khiên ở frame đỡ ngang đổi sang gỗ đỏ sẫm + núm kim loại để không lẫn với đường đất.
 
 ## v24: dáng chạy mới
-- Chạy ngang: thân từ tư thế chạy f15 của sheet, chân vẽ lại bằng code 4 pha (f42–f45, `tools/gen_kael_run.py`).
+- Chạy ngang: 2 tư thế chạy thật của sheet (f15, f17) + nảy theo nhịp. Bản chân vẽ bằng code (f42–f45, `tools/gen_kael_run.py`) bị chê xấu nên không dùng; chờ sheet chạy thật.

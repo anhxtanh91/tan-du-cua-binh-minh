@@ -158,7 +158,7 @@ func _ready() -> void:
 		"walk_side": [[36, 37, 38, 39], 8, true],
 		"run_down": [[28, 29, 30, 31], 12, true],
 		"run_up": [[32, 33, 34, 35], 12, true],
-		"run_side": [[42, 43, 44, 45], 11, true],
+		"run_side": [[15, 15, 17, 17], 11, true],
 		"attack": [[7, 8, 9, 10, 11, 12], 1, false],
 		"dash": [[18, 16, 17], 14, false],
 		"block_down": [[19], 1, true],
@@ -763,9 +763,9 @@ func _update_sprite() -> void:
 	if state == S.VAULT:
 		var t := 1.0 - clampf(state_timer / 0.4, 0.0, 1.0)
 		hop = -sin(t * PI) * 14.0
-	if running and state == S.IDLE and moving and _dir_name(facing) != "side":
-		# chạy lên/xuống: bật nảy mỗi bước (chạy ngang đã có tư thế chạy riêng)
-		hop -= absf(sin(Time.get_ticks_msec() / 1000.0 * 12.0 * PI / 2.0)) * 2.0
+	if running and state == S.IDLE and moving:
+		# bật nảy mỗi bước chạy
+		hop -= absf(sin(Time.get_ticks_msec() / 1000.0 * 11.0 * PI / 2.0)) * 2.0
 	if dust != null:
 		dust.emitting = running and state == S.IDLE and moving
 	sprite.position.y = hop
