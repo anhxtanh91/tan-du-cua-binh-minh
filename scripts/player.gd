@@ -686,6 +686,13 @@ func _update_idle_sprite(_look: Vector2) -> void:
 	SU.play(sprite, "idle_down")
 
 
+## "side" / "up" / "down" theo hướng vector (ưu tiên ngang khi chéo)
+func _dir_name(v: Vector2) -> String:
+	if abs(v.x) >= abs(v.y) * 0.8:
+		return "side"
+	return "up" if v.y < 0.0 else "down"
+
+
 func _update_sprite() -> void:
 	var side: bool = abs(aim.x) >= abs(aim.y) * 0.8
 	var moving := velocity.length() > 5.0
