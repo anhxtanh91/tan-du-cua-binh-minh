@@ -93,3 +93,18 @@ for args in (["1", "25"], ["9", "26"], ["12", "27", "walk"], ["19", "32", "walk"
              ["23", "42", "walk"], ["24", "47", "walk"], ["1", "52", "walk"]):
     subprocess.run([sys.executable, g, OUT] + args, check=True)
 print("npc frames", n)
+
+
+# Garan rèn: sheet vẽ cái đe lệch chỗ giữa 2 frame (f17, f18) -> dịch f18 cho đe đứng yên
+def anvil_x(f):
+    """tâm chân đe = tâm hàng thấp nhất của hình"""
+    al = np.array(Image.open(f"{OUT}/f{f:02d}.png").convert("RGBA"))[..., 3] > 0
+    y = np.where(al.any(1))[0].max()
+    xs = np.where(al[y])[0]
+    return (xs.min() + xs.max()) / 2.0
+
+
+dx = int(round(anvil_x(17) - anvil_x(18)))
+a18 = np.array(Image.open(f"{OUT}/f18.png").convert("RGBA"))
+Image.fromarray(np.roll(a18, dx, axis=1)).save(f"{OUT}/f18.png")
+print("garan f18 shift", dx)

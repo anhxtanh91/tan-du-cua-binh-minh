@@ -25,6 +25,7 @@ func _ready() -> void:
 	}, Vector2(-22, -46))
 	sprite.flip_h = true
 	add_child(sprite)
+	_add_body()
 	_post = position
 	_pace_target = position
 	_pace_wait = randf_range(4.0, 7.0)
@@ -35,7 +36,8 @@ func _process(delta: float) -> void:
 	if not GS.is_night:
 		var d := _pace_target - position
 		if d.length() > 0.5:
-			position = position.move_toward(_pace_target, 16.0 * delta)
+			if not _blocked_by_player(_pace_target):
+				position = position.move_toward(_pace_target, 16.0 * delta)
 			SU.play(sprite, "walk")
 		else:
 			SU.play(sprite, "watch")
@@ -81,3 +83,26 @@ func interact() -> void:
 
 func _draw() -> void:
 	draw_circle(Vector2(0, -1), 6, Color(0, 0, 0, 0.3))
+
+
+## Thân va chạm ở chân để Kael không đi xuyên NPC
+func _add_body() -> void:
+	var body := StaticBody2D.new()
+	var cs := CollisionShape2D.new()
+	var c := CircleShape2D.new()
+	c.radius = 6
+	cs.shape = c
+	cs.position = Vector2(0, -3)
+	body.add_child(cs)
+	add_child(body)
+	# NPC ẩn (về nhà ban đêm) thì không chặn đường
+	visibility_changed.connect(func(): cs.set_deferred("disabled", not is_visible_in_tree()))
+
+
+## Kael đứng chắn ngay phía trước thì đứng chờ, không đi đè lên
+func _blocked_by_player(to: Vector2) -> bool:
+	var p = GS.player
+	if p == null:
+		return false
+	var rel: Vector2 = p.global_position - global_position
+	return rel.length() < 18.0 and rel.dot(to - global_position) > 0.0

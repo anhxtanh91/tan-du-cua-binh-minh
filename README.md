@@ -157,3 +157,9 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 
 ## v29: dáng chuẩn
 - Đứng yên = đứng thẳng nhìn ra trước mặt ngay lập tức (thở nhẹ 1px), bỏ hoạt cảnh liếc trái/phải.
+
+## v30: va chạm
+- Nhà và đạo cụ lớn: va chạm tự tính từ phần đặc của sprite ở dải đáy (`_auto_footprint`, sâu 42% với nhà), hết đi xuyên mép tường.
+- Khúc gỗ, gốc cây, đá trang trí chặn đường.
+- NPC có thân va chạm (tắt khi NPC về nhà); NPC đứng chờ nếu Kael chắn đường.
+- Garan rèn: căn lại frame để cái đe không nhảy.

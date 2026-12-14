@@ -133,6 +133,29 @@ func _add_prop(kind: String, pos: Vector2, sz := Vector2(16, 16), variant := 0, 
 	return p
 
 
+## Va chạm tự tính từ hình: bề ngang = phần đặc của sprite ở dải đáy, sâu = depth_frac chiều cao (tính từ đáy).
+## Dùng cho nhà và đạo cụ lớn để mép tường/mái hiên không bị đi xuyên.
+func _auto_footprint(tex_name: String, bottom_center: Vector2, depth_frac: float, inset := 2) -> void:
+	var img: Image = load(ENV + tex_name + ".png").get_image()
+	if img.is_compressed():
+		img.decompress()
+	var w := img.get_width()
+	var h := img.get_height()
+	var d := int(h * depth_frac)
+	var x0 := w
+	var x1 := -1
+	for y in range(h - d, h):
+		for x in range(w):
+			if img.get_pixel(x, y).a > 0.5:
+				x0 = mini(x0, x)
+				x1 = maxi(x1, x)
+	if x1 < 0:
+		return
+	var left: float = bottom_center.x - floor(w / 2.0) + x0 + inset
+	var right: float = bottom_center.x - floor(w / 2.0) + x1 + 1 - inset
+	_static_rect(Rect2(left, bottom_center.y - d, right - left, d - 2))
+
+
 ## Vùng va chạm ở chân đế: rộng w, sâu d tính từ đáy sprite lên (người đi phía sau phần trên vẫn được)
 func _footprint(bottom_center: Vector2, w: float, d: float) -> void:
 	_static_rect(Rect2(bottom_center.x - w / 2.0, bottom_center.y - d, w, maxf(d - 1.0, 4.0)))
@@ -164,19 +187,19 @@ func _build_village() -> void:
 	# Toạ độ làng = bố cục cũ x2. Nhà x2, đạo cụ x1.5 (theo tỉ lệ Kael ~35 px).
 	# Nhà Kael (Farmer's Cottage)
 	_add_sprite("bld_cottage", Vector2(240, 500))
-	_static_rect(Rect2(170, 432, 140, 68))
+	_auto_footprint("bld_cottage", Vector2(240, 500), 0.42)
 	_add_light(Vector2(264, 470), 44, Color(1, 0.8, 0.45), 0.7, 0.05)
 	# Lò rèn của Garan (Blacksmith Forge) + đe + giá vũ khí
 	_add_sprite("bld_forge", Vector2(600, 500))
-	_static_rect(Rect2(516, 420, 168, 64))
+	_auto_footprint("bld_forge", Vector2(600, 500), 0.42)
 	_add_light(Vector2(624, 460), 70, Color(1, 0.55, 0.25), 1.1, 0.2)
 	_add_sprite("weapon_rack", Vector2(800, 492))
-	_static_rect(Rect2(779, 477, 42, 15))
+	_auto_footprint("weapon_rack", Vector2(800, 492), 0.4)
 	_add_sprite("cart", Vector2(412, 500))
-	_static_rect(Rect2(382, 482, 60, 18))
+	_auto_footprint("cart", Vector2(412, 500), 0.45)
 	# Nhà Thờ Ánh Sáng
 	_add_sprite("bld_church", Vector2(428, 772))
-	_static_rect(Rect2(356, 684, 144, 88))
+	_auto_footprint("bld_church", Vector2(428, 772), 0.42)
 	_add_light(Vector2(428, 730), 56, Color(0.7, 0.85, 1.0), 0.8, 0.02)
 	var chapel_sign := INTERACT.new()
 	chapel_sign.position = Vector2(428, 784)
@@ -186,16 +209,16 @@ func _build_village() -> void:
 	add_child(chapel_sign)
 	# Nhà dân, chợ, giếng
 	_add_sprite("bld_house", Vector2(820, 1260))
-	_static_rect(Rect2(736, 1180, 168, 76))
+	_auto_footprint("bld_house", Vector2(820, 1260), 0.42)
 	_add_light(Vector2(840, 1200), 44, Color(1, 0.8, 0.45), 0.7, 0.05)
 	_add_sprite("well", Vector2(720, 940))
-	_footprint(Vector2(720, 940), 54, 30)
+	_auto_footprint("well", Vector2(720, 940), 0.5)
 	_add_sprite("stall", Vector2(600, 1050))
-	_static_rect(Rect2(573, 1028, 54, 22))
+	_auto_footprint("stall", Vector2(600, 1050), 0.45)
 	_add_sprite("crates", Vector2(524, 1224))
-	_static_rect(Rect2(488, 1203, 72, 21))
+	_auto_footprint("crates", Vector2(524, 1224), 0.5)
 	_add_sprite("hay", Vector2(848, 600))
-	_static_rect(Rect2(812, 579, 72, 21))
+	_auto_footprint("hay", Vector2(848, 600), 0.5)
 	# Khói ống khói (toạ độ = đỉnh ống khói trên sprite)
 	_add_smoke(Vector2(240, 500) + Vector2(40, -175), 1.0)
 	_add_smoke(Vector2(600, 500) + Vector2(36, -169), 1.6)
@@ -205,10 +228,10 @@ func _build_village() -> void:
 	_add_light(Vector2(880, 900), 60, Color(1, 0.6, 0.3), 1.0, 0.3)
 	_footprint(Vector2(880, 912), 22, 10)
 	_add_sprite("bench", Vector2(880, 944))
-	_footprint(Vector2(880, 944), 46, 12)
+	_auto_footprint("bench", Vector2(880, 944), 0.6)
 	# Xe ngựa ngoài cổng
 	_add_sprite("wagon", Vector2(1096, 912))
-	_static_rect(Rect2(1057, 891, 78, 21))
+	_auto_footprint("wagon", Vector2(1096, 912), 0.45)
 	# Nghĩa địa
 	for i in range(5):
 		for j in range(3):
@@ -366,7 +389,10 @@ func _build_forest() -> void:
 		if _rng.randf() < 0.3:
 			_add_sprite("", p, DECOR_NIGHT[_rng.randi() % DECOR_NIGHT.size()], true)
 		else:
-			_add_sprite(DECOR_DAY[_rng.randi() % DECOR_DAY.size()], p)
+			var dk: String = DECOR_DAY[_rng.randi() % DECOR_DAY.size()]
+			_add_sprite(dk, p)
+			if dk in ["log", "stump", "stone"]:
+				_auto_footprint(dk, p, 0.45)
 	# vài khóm hoa trong làng
 	for i in range(40):
 		var p := Vector2(_rng.randf_range(VILLAGE.position.x + 12, VILLAGE.end.x - 12), _rng.randf_range(VILLAGE.position.y + 12, VILLAGE.end.y - 12))
