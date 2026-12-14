@@ -122,3 +122,6 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 ## v15: Kael đứng yên
 - Đứng yên 0.35s thì quay mặt ra trước; thở nhẹ (thân trên nhún 1px, frame f25–f27 tạo bằng `tools/gen_kael_idle.py`).
 - Đứng lâu hơn 4s thì cứ 8s lại liếc trái rồi phải.
+
+## v16: sửa đi ngang bị ngược
+- Sheet gốc có f05, f06 quay trái trong khi f04 quay phải; đã lật f05/f06 (`tools/fix_kael_side.py`, chỉ chạy một lần).
