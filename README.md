@@ -111,3 +111,10 @@ tests/autotest.gd       kiểm thử tự động: godot --path . -- --autotest 
 | Bóng Ma | trôi / thu mình / vồ / choáng / bị đánh / tan biến | 13–15 / 18 / 19–20 / 17 / 21–22 / 23–24 |
 
 Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều. Muốn thay frame nào thì chỉ cần ghi đè file PNG cùng tên.
+
+## Bản web (v14)
+- Preset "Web" trong `export_presets.cfg` (Godot 4.3, không dùng thread nên không cần header COOP/COEP).
+- Build: `godot --headless --path . --export-release "Web" build/web/index.html`, rồi trong `build/web`:
+  `gzip -9 -c index.wasm | base64 -w0 > index.wasm.gz.b64.txt && base64 -w0 index.pck > index.pck.b64.txt && rm index.wasm index.pck`
+  (trang host Claude chỉ nhận một số đuôi file và tối đa 32 MiB mỗi file; đoạn script trong head_include tự giải mã lại).
+- Chạy local: `python3 -m http.server` trong `build/web`.
