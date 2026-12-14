@@ -82,7 +82,7 @@ func _spawn_villagers() -> void:
 	# Nữ tu Lyra: ban ngày cầu nguyện & chữa thương trước Nhà Thờ, ban đêm tự nhốt trong hầm
 	var lyra := VILLAGER.new()
 	lyra.npc_name = "Nữ tu Lyra"
-	lyra.anims = {"idle": [[9, 26], 1.6, true], "walk": [[28, 29, 30, 31], 6, true], "heal": [[11], 1, true]}
+	lyra.anims = {"idle": [[12, 27], 1.6, true], "walk": [[28, 29, 30, 31], 6, true], "heal": [[11], 1, true]}
 	lyra.day_points = [Vector2(428, 808), Vector2(488, 820), Vector2(372, 820)]
 	lyra.home = Vector2(428, 784)
 	lyra.night_text = "Cửa nhà thờ khoá trái. Từ dưới hầm vọng lên tiếng thở dốc... và một thứ ánh sáng tím le lói."

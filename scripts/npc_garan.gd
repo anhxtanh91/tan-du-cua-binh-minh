@@ -25,7 +25,7 @@ func _ready() -> void:
 		"hammer": [[17, 18], 4, true],
 		"walk": [[33, 34, 35, 36], 6, true],
 		"idle": [[19, 32], 1.6, true],
-	}, Vector2(-16, -37))
+	}, Vector2(-22, -46))
 	add_child(sprite)
 	current_slot = _slot()
 	_snap_to_slot()

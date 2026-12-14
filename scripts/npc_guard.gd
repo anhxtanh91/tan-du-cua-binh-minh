@@ -22,7 +22,7 @@ func _ready() -> void:
 		"alert": [[8], 1, true],
 		"open": [[7], 1, true],
 		"walk": [[53, 54, 55, 56], 5, true],
-	}, Vector2(-16, -37))
+	}, Vector2(-22, -46))
 	sprite.flip_h = true
 	add_child(sprite)
 	_post = position

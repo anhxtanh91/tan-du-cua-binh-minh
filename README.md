@@ -138,3 +138,7 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 
 ## v19: bỏ ngắm theo chuột
 - Mọi đòn đánh/kỹ năng/lướt theo hướng Kael đang quay (phím di chuyển). Chuột chỉ còn để bấm chém (trái) và đỡ (phải).
+
+## v20: tỉ lệ NPC + phím tương tác trên đầu
+- NPC cắt lại từ sheet với hệ số riêng từng người để cao ngang Kael (`tools/rescale_npcs.py`, khung 44x48, offset (-22,-46)).
+- Gần NPC/vật có thể tương tác: hiện nút [F] và tên hành động trên đầu.

@@ -13,6 +13,10 @@ var clock_arrow: TextureRect
 var inv_label: Label
 var obj_label: Label
 var prompt_label: Label
+## Phím tương tác hiện trên đầu NPC/vật (nút "F" + chữ hành động)
+var head_prompt: Control
+var head_text: Label
+var _prompt_t := 0.0
 var q_box: Control
 var e_box: Control
 var toast_box: VBoxContainer
@@ -172,6 +176,33 @@ void fragment(){
 	prompt_label.size = Vector2(200, 10)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(prompt_label)
+	prompt_label.visible = false
+	head_prompt = Control.new()
+	head_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var key := PanelContainer.new()
+	var ks := StyleBoxFlat.new()
+	ks.bg_color = Color("#2a1d16")
+	ks.border_color = Color("#ffe08a")
+	ks.set_border_width_all(1)
+	ks.border_width_bottom = 2
+	ks.set_corner_radius_all(2)
+	ks.content_margin_left = 2
+	ks.content_margin_right = 2
+	ks.content_margin_top = -1
+	ks.content_margin_bottom = 0
+	key.add_theme_stylebox_override("panel", ks)
+	var kl := _label("F", FONT_S, Color("#ffe08a"))
+	kl.add_theme_constant_override("outline_size", 0)
+	key.add_child(kl)
+	key.position = Vector2(-5, -12)
+	head_prompt.add_child(key)
+	head_text = _label("", FONT_S, Color("#fff4d6"))
+	head_text.position = Vector2(-60, -24)
+	head_text.size = Vector2(120, 10)
+	head_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head_prompt.add_child(head_text)
+	head_prompt.visible = false
+	root.add_child(head_prompt)
 
 	# Thông báo
 	toast_box = VBoxContainer.new()
@@ -308,8 +339,15 @@ func _process(delta: float) -> void:
 		st_bar.size.x = 60.0 * clampf(p.stamina / p.max_stamina, 0.0, 1.0)
 		_update_cd(q_box, p.q_cd / p.Q_COOLDOWN)
 		_update_cd(e_box, p.e_cd / p.E_COOLDOWN)
-		var it = p.nearest_interactable() if not get_tree().paused else null
-		prompt_label.text = ("[F] " + it.interact_text()) if it != null else ""
+		var it = p.nearest_interactable() if not get_tree().paused and not dialog_panel.visible else null
+		head_prompt.visible = it != null
+		if it != null:
+			_prompt_t += delta
+			# hiện ngay trên đầu NPC / trên đỉnh vật
+			var lift := -50.0
+			var sp: Vector2 = it.get_viewport().get_canvas_transform() * (it.global_position + Vector2(0, lift))
+			head_prompt.position = sp.round() + Vector2(0, round(sin(_prompt_t * 4.0)))
+			head_text.text = it.interact_text()
 	var phase := "ĐÊM" if GS.is_night else "NGÀY"
 	if GS.in_hours(5, 7) or GS.in_hours(17, 19):
 		phase = "HOÀNG HÔN" if GS.in_hours(17, 19) else "BÌNH MINH"

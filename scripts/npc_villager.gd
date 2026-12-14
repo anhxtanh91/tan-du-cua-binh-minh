@@ -26,7 +26,7 @@ var _talks := 0
 
 func _ready() -> void:
 	add_to_group("interactable")
-	sprite = SU.make_sprite("res://assets/npc", anims, Vector2(-16, -37))
+	sprite = SU.make_sprite("res://assets/npc", anims, Vector2(-22, -46))
 	add_child(sprite)
 	target = position
 	_refresh_schedule(true)
