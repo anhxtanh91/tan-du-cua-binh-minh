@@ -1,4 +1,4 @@
-"""Frame đỡ (chuột phải / L) quay lưng cho Kael: sheet gốc chỉ có đỡ quay trước (f19) và nghiêng ngang (f22).
+"""CHỈ CHẠY MỘT LẦN (sửa thẳng f22). Frame đỡ (chuột phải / L) quay lưng cho Kael: sheet gốc chỉ có đỡ quay trước (f19) và nghiêng ngang (f22).
 f40 = đỡ quay lưng: thân f02 (sau lưng), khiên và kiếm lấy từ f19, lật ngang, tối đi (mặt sau),
 chỉ vẽ vào chỗ trống quanh thân (khiên/kiếm nằm phía trước Kael, bị thân che), nhô lên 3px."""
 import sys
@@ -53,3 +53,19 @@ big = max(sizes, key=sizes.get)
 side[lab != big] = 0
 side[:20, 35:] = 0  # tia lửa dính sát mép khiên
 Image.fromarray(side).save(f"{root}/f41.png")
+
+# Mặt khiên ở frame ngang cùng tông nâu với đường đất nên trông như bị thủng:
+# tối và đỏ hơn phần gỗ bên trong vành khiên, thêm núm kim loại ở giữa (áp cho f22 và f41).
+for f in (22, 41):
+    a = np.array(Image.open(f"{root}/f{f:02d}.png").convert("RGBA"))
+    reg = (slice(15, 30), slice(27, 35))
+    sub = a[reg].astype(int)
+    r, g, b = sub[..., 0], sub[..., 1], sub[..., 2]
+    wood = (sub[..., 3] > 0) & (r > g + 8) & (g >= b - 4) & (r > 70)
+    sub[..., 0] = np.where(wood, r * 0.72 + 6, r)
+    sub[..., 1] = np.where(wood, g * 0.58, g)
+    sub[..., 2] = np.where(wood, b * 0.55, b)
+    a[reg] = np.clip(sub, 0, 255).astype(np.uint8)
+    a[21:23, 30:32, :3] = (150, 150, 158)
+    a[21, 30, :3] = (205, 205, 212)
+    Image.fromarray(a).save(f"{root}/f{f:02d}.png")

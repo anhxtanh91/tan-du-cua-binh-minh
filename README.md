@@ -147,3 +147,7 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - Giữ Shift: chạy 165 px/s, tốn 16 thể lực/giây (cạn phải hồi tới 25), người nghiêng tới trước, bụi dưới chân.
 - Nút [F] vuông 14px, chữ to hơn.
 - Đỡ/Parry (chuột phải / L) có frame cho 3 hướng: trước f19, ngang f41 (f22 bỏ tia lửa), sau lưng f40 (`tools/gen_kael_block.py`).
+
+## v22: lấp lỗ sprite, mặt khiên
+- `tools/fill_holes.py`: lấp các lỗ trong suốt kín bên trong sprite (<=40px) cho Kael, NPC, quái, boss.
+- Mặt khiên ở frame đỡ ngang đổi sang gỗ đỏ sẫm + núm kim loại để không lẫn với đường đất.
