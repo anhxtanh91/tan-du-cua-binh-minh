@@ -118,3 +118,7 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
   `gzip -9 -c index.wasm | base64 -w0 > index.wasm.gz.b64.txt && base64 -w0 index.pck > index.pck.b64.txt && rm index.wasm index.pck`
   (trang host Claude chỉ nhận một số đuôi file và tối đa 32 MiB mỗi file; đoạn script trong head_include tự giải mã lại).
 - Chạy local: `python3 -m http.server` trong `build/web`.
+
+## v15: Kael đứng yên
+- Đứng yên 0.35s thì quay mặt ra trước; thở nhẹ (thân trên nhún 1px, frame f25–f27 tạo bằng `tools/gen_kael_idle.py`).
+- Đứng lâu hơn 4s thì cứ 8s lại liếc trái rồi phải.

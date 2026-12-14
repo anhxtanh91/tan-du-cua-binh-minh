@@ -52,6 +52,10 @@ var stamina_regen_delay := 0.0
 var q_cd := 0.0
 var e_cd := 0.0
 var facing := Vector2.RIGHT
+## Thời điểm (ms) Kael bắt đầu đứng yên; -1 khi đang di chuyển/hành động
+var idle_since := -1
+const IDLE_TURN_FRONT := 0.35  # giây đứng yên trước khi quay mặt ra trước
+const IDLE_LOOK_PERIOD := 8.0  # chu kỳ hoạt cảnh nhìn quanh khi nhàn rỗi
 var aim := Vector2.RIGHT
 var use_mouse := true
 var hurt_flash := 0.0
@@ -140,9 +144,9 @@ func _ready() -> void:
 
 	# Sprite Kael (cắt từ sprite sheet 24 frame)
 	sprite = SU.make_sprite("res://assets/kael", {
-		"idle_down": [[1], 1, true],
-		"idle_up": [[2], 1, true],
-		"idle_side": [[4], 1, true],
+		"idle_down": [[1, 25], 1.6, true],
+		"idle_up": [[2, 26], 1.6, true],
+		"idle_side": [[4, 27], 1.6, true],
 		"walk_down": [[1, 14], 6, true],
 		"walk_up": [[2, 3], 6, true],
 		"walk_side": [[4, 5, 6, 5], 8, true],
@@ -645,6 +649,30 @@ func _set_frame(anim_name: String, sheet_frame: int) -> void:
 	sprite.frame = idx
 
 
+## Đứng yên: thở nhẹ; sau một nhịp quay mặt ra trước; thỉnh thoảng nhìn quanh trái/phải.
+func _update_idle_sprite(look: Vector2) -> void:
+	var now := Time.get_ticks_msec()
+	if idle_since < 0:
+		idle_since = now
+	var t := (now - idle_since) / 1000.0
+	if t < IDLE_TURN_FRONT:
+		var dir := "side"
+		if not (abs(look.x) >= abs(look.y) * 0.8):
+			dir = "up" if look.y < 0.0 else "down"
+		SU.play(sprite, "idle_" + dir)
+		return
+	var cyc := fmod(t, IDLE_LOOK_PERIOD)
+	if t > 4.0 and cyc >= 5.0 and cyc < 5.7:
+		sprite.flip_h = true
+		SU.play(sprite, "idle_side")
+	elif t > 4.0 and cyc >= 6.3 and cyc < 7.0:
+		sprite.flip_h = false
+		SU.play(sprite, "idle_side")
+	else:
+		sprite.flip_h = false
+		SU.play(sprite, "idle_down")
+
+
 func _update_sprite() -> void:
 	var side: bool = abs(aim.x) >= abs(aim.y) * 0.8
 	var moving := velocity.length() > 5.0
@@ -653,6 +681,8 @@ func _update_sprite() -> void:
 		sprite.flip_h = (dash_dir.x if state == S.DASH else aim.x) < 0.0
 	elif abs(look.x) > 0.1:
 		sprite.flip_h = look.x < 0.0
+	if state != S.IDLE:
+		idle_since = -1
 	match state:
 		S.ATTACK:
 			var fr: Array = ATTACK_FRAMES[combo]
@@ -679,10 +709,14 @@ func _update_sprite() -> void:
 		S.HURT, S.DEAD:
 			SU.play(sprite, "hurt")
 		_:
-			var dir := "side"
-			if not (abs(look.x) >= abs(look.y) * 0.8):
-				dir = "up" if look.y < 0.0 else "down"
-			SU.play(sprite, ("walk_" if moving else "idle_") + dir)
+			if moving:
+				idle_since = -1
+				var dir := "side"
+				if not (abs(look.x) >= abs(look.y) * 0.8):
+					dir = "up" if look.y < 0.0 else "down"
+				SU.play(sprite, "walk_" + dir)
+			else:
+				_update_idle_sprite(look)
 	if side:
 		pass
 	var hop := 0.0
