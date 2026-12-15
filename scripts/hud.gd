@@ -225,21 +225,25 @@ void fragment(){
 	# nhãn kiểu ảnh mẫu: khung tối bo góc, ô phím [F] viền sáng + chữ hành động trên một dòng
 	head_bg = Panel.new()
 	var bs := StyleBoxFlat.new()
-	bs.bg_color = Color(0.09, 0.07, 0.06, 0.78)
-	bs.border_color = Color(0, 0, 0, 0.6)
-	bs.set_border_width_all(1)
+	bs.bg_color = Color(0.13, 0.13, 0.12, 0.86)   # xám than như ảnh mẫu
 	bs.set_corner_radius_all(3)
+	bs.anti_aliasing = false
 	head_bg.add_theme_stylebox_override("panel", bs)
 	head_prompt.add_child(head_bg)
+	var bold := FontVariation.new()
+	bold.base_font = ThemeDB.fallback_font
+	bold.variation_embolden = 0.7
 	head_key = Panel.new()
 	var ks := StyleBoxFlat.new()
-	ks.bg_color = Color(0.16, 0.13, 0.11, 1)
-	ks.border_color = Color("#e8e2d6")
+	ks.bg_color = Color(0, 0, 0, 0)
+	ks.border_color = Color("#f2f0ec")
 	ks.set_border_width_all(1)
 	ks.set_corner_radius_all(2)
+	ks.anti_aliasing = false
 	head_key.add_theme_stylebox_override("panel", ks)
 	head_key.size = Vector2(11, 11)
-	var kl := _label("F", FONT_M, Color("#f4efe6"))
+	var kl := _label("F", FONT_M, Color("#f2f0ec"))
+	kl.add_theme_font_override("font", bold)
 	kl.add_theme_constant_override("outline_size", 0)
 	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -247,7 +251,8 @@ void fragment(){
 	kl.size = Vector2(11, 13)
 	head_key.add_child(kl)
 	head_prompt.add_child(head_key)
-	head_text = _label("", FONT_M, Color("#f4efe6"))
+	head_text = _label("", FONT_M + 1, Color("#f2f0ec"))
+	head_text.add_theme_font_override("font", bold)
 	head_text.add_theme_constant_override("outline_size", 0)
 	head_text.size = Vector2(200, 12)
 	head_prompt.add_child(head_text)
@@ -490,12 +495,12 @@ func _process(delta: float) -> void:
 				txt = "Nói chuyện"
 			if head_text.text != txt:
 				head_text.text = txt
-				var tw := head_text.get_theme_font("font").get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_M).x
-				var w := ceilf(tw) + 22.0
-				head_bg.size = Vector2(w, 15)
-				head_bg.position = Vector2(-roundf(w / 2.0), -17)
-				head_key.position = head_bg.position + Vector2(3, 2)
-				head_text.position = head_bg.position + Vector2(17, 0)
+				var tw := head_text.get_theme_font("font").get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_M + 1).x
+				var w := ceilf(tw) + 24.0
+				head_bg.size = Vector2(w, 17)
+				head_bg.position = Vector2(-roundf(w / 2.0), -19)
+				head_key.position = head_bg.position + Vector2(4, 3)
+				head_text.position = head_bg.position + Vector2(19, -1)
 	(vignette.material as ShaderMaterial).set_shader_parameter("strength", GS.darkness() * 0.85)
 	_update_boss()
 	for t in toast_box.get_children():

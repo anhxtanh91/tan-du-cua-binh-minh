@@ -123,9 +123,10 @@ def degreen(sub, a):
     return ndi.binary_opening(a, iterations=1)
 
 
-def shrink(rgb, a):
+def shrink(rgb, a, sc=None):
+    sc = SC if sc is None else sc
     h, w = a.shape
-    nw, nh = max(1, round(w * SC)), max(1, round(h * SC))
+    nw, nh = max(1, round(w * sc)), max(1, round(h * sc))
     af = a.astype(np.float32)
     pm = rgb.astype(np.float32) * af[..., None]
     pm_s = cv2.resize(pm, (nw, nh), interpolation=cv2.INTER_AREA)
@@ -141,7 +142,7 @@ GABLE_M = {"h_ren": {"c": 88, "L": 28, "R": 146, "k": 0.62, "front": 5, "chim": 
            "h_tr": {"c": 132, "L": 65, "R": 190, "k": 0.6, "front": 18, "wing": (186, 251, 14, 7)}}
 
 
-def roof_fix(rgba, E=13):
+def roof_fix(rgba, E=13, ins=0.75):
     """Ảnh gốc cắt mất nóc nhà ở mép trên: nối mái lên thêm E hàng, thu dần hai đầu (mái chóp),
     lát bằng mẫu ngói lấy từ chính mái, trên cùng có bờ nóc + viền sẫm."""
     a = rgba[..., 3] > 0
@@ -175,7 +176,7 @@ def roof_fix(rgba, E=13):
         mean = pat.reshape(-1, 3).mean(0)
         for k in range(E):
             yy = E + top - 1 - k            # hàng mới (đi lên)
-            inset = (k * 3) // 4            # mái chóp: thu vào dần
+            inset = int(k * ins)            # mái chóp: thu vào dần
             x0, x1 = l + inset, r - inset
             if x1 - x0 < 4:
                 break
@@ -247,7 +248,7 @@ def gable_fix(rgba, g):
     # sống nóc: từ đỉnh hồi trước chạy thẳng về sau (lên trên màn hình)
     fa = g.get("front", 6)
     ridge = out[T - h:T - fa, c - 1:c + 2, :3]
-    tile = out[T + 2, L + 6:L + 12, :3].astype(int).mean(0)
+    tile = out[T + 2, c - 12:c - 6, :3].astype(int).mean(0)
     out[T - h:T - fa, c - 1, :3] = np.clip(tile * 0.55, 0, 255)
     out[T - h:T - fa, c, :3] = np.clip(tile * 1.2, 0, 255)
     out[T - h:T - fa, c + 1, :3] = np.clip(tile * 0.8, 0, 255)
@@ -370,6 +371,8 @@ def plate(im, gmask):
 LAYOUT = "scripts/market_layout.gd"
 FILL_SCALE = 1.0   # >1: thu nhỏ texture lấp lỗ (đá lát thành phố nhỏ hơn)
 EXTRA_GD = ""
+KIND_SC = {}   # tỉ lệ riêng theo loại (người/thú giữ cỡ Kael khi nhà phóng to)
+ROOF_INS = {}
 ROOF_E = {}   # số hàng mái vẽ bù theo từng nhà
 
 
@@ -398,7 +401,8 @@ def main():
         sy1 = min(bot, a.shape[0])
         canvas[0:sy1 - top, sx0 - L:sx1 - L] = sub[top:sy1, sx0:sx1]
         am[0:sy1 - top, sx0 - L:sx1 - L] = a[top:sy1, sx0:sx1]
-        rgba = outline(shrink(canvas, am))
+        ssc = KIND_SC.get(kind, SC)
+        rgba = outline(shrink(canvas, am, ssc))
         if y0 == 0 and os.environ.get("DUMP_TOP"):
             Image.fromarray(rgba).save("/tmp/raw_" + name + ".png")
         if name in PRE:
@@ -408,10 +412,10 @@ def main():
         elif name in GABLE and y0 == 0:
             rgba = gable_fix(rgba, GABLE[name])
         elif name in ROOF_FIX and y0 == 0:
-            rgba = roof_fix(rgba, ROOF_E.get(name, 13))
+            rgba = roof_fix(rgba, ROOF_E.get(name, 13), ROOF_INS.get(name, 0.75))
         # chân ở sát đáy ảnh: chừa phần viền dưới, dịch 1px
         Image.fromarray(rgba).save(os.path.join(OUT, name + ".png"))
-        below = (bot - fy) * SC   # phần ảnh nằm dưới chân
+        below = (bot - fy) * ssc   # phần ảnh nằm dưới chân
         off = ((foot[0] - ORIGIN[0]) * K * SC, (foot[1] - ORIGIN[1]) * K * SC + below)
         rows.append((name, kind, off, rgba.shape[1], rgba.shape[0]))
         print(name, rgba.shape[1], "x", rgba.shape[0], "off", tuple(round(v) for v in off))

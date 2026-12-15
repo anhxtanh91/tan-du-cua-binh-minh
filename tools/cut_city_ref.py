@@ -5,10 +5,19 @@ Toạ độ: ảnh hiển thị 2000x1125. Gốc = (1040, 420) = tâm thành ph�
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cut_market_ref as M
+import numpy as np
+from scipy import ndimage as ndi
 
 M.SRC = os.path.join(M.ROOT, "assets/source/city_ref_aethelport.png")
 M.OUT = os.path.join(M.ROOT, "assets/env/cref")
-M.SC = 0.28
+M.SC = 0.40          # nhà/nền phố: cửa cao hơn Kael rõ (người dùng: nhà bé quá)
+M.KIND_SC = {k: 0.28 for k in ("villager", "guard", "dog", "bird")}   # người, thú giữ cỡ Kael
+R = M.SC / 0.28
+
+
+def S(v):
+    return int(round(v * R))
+
 M.ORIGIN = (1040, 420)
 M.LAYOUT = "scripts/city_layout.gd"
 
@@ -72,19 +81,63 @@ M.OBJ.update({
     "th_phai": o((1696, 436, 1892, 746), "house", None, [], [(1708, 480, 1880, 735)]),
 })
 M.ROOF_FIX = {"c_inn"}
-M.ROOF_E = {"c_inn": 16}
-M.GABLE = {"c_thuoc": {"c": 37, "L": 1, "R": 79, "k": 0.62, "front": 14, "chim": (57, 68, 9)}}
-M.VEXT = {"c_hq": (12, 6, 12, 16)}
+M.ROOF_E = {"c_inn": S(30), "c_hq": S(34)}       # mái dốc cao tới sống nóc
+M.ROOF_INS = {"c_inn": 0.55, "c_hq": 0.9}
+M.GABLE = {"c_thuoc": {"c": S(37), "L": 1, "R": S(79), "k": 0.62, "front": S(14), "chim": (S(57), S(68), S(9))}}
 
 
 def _inn_pre(a):
     # thanh HP của ảnh đè lên mái nhà trọ: phủ bằng ngói + cửa mái chép từ bên phải
     a = a.copy()
-    a[12:44, 0:52] = a[12:44, 60:112]
+    a[S(12):S(44), 0:S(52)] = a[S(12):S(44), S(60):S(112)]
     return a
 
 
-M.PRE = {"c_inn": _inn_pre}
+def _hq_pre(a):
+    """Sở chỉ huy là toà thành: khối đá giữa là tháp, ảnh cắt mất đỉnh -> xây tiếp tường đá lên
+    và đặt răng cưa (lấy từ lan can răng cưa phía dưới của chính toà nhà); hai sườn mái đá phiến
+    thu dần vào chân tháp."""
+    tx0, tx1 = S(26), S(105)          # mép khung tháp (đã gồm viền xám)
+    E, MH = S(22), S(10)               # cao thêm của tháp, cao răng cưa
+    H, W = a.shape[:2]
+    out = np.zeros((H + E + MH, W, 4), np.uint8)
+    out[E + MH:] = a
+    T = E + MH                          # hàng viền cũ
+    out[T] = out[T + 1]
+    pat = a[2:S(10), tx0:tx1 + 1]
+    for y in range(MH, T):
+        out[y, tx0:tx1 + 1] = pat[(T - y - 1) % pat.shape[0]][::1] if False else pat[pat.shape[0] - 1 - ((T - 1 - y) % pat.shape[0])]
+    # răng cưa: dải lan can dưới cùng của toà nhà
+    py0 = S(36.5)
+    # một nhịp răng cưa không dính cửa mái, lát lặp cho đủ bề ngang tháp
+    unit = a[py0:py0 + MH + 2, S(51):S(68)]
+    par = np.concatenate([unit] * ((tx1 - tx0 + 1) // unit.shape[1] + 2), 1)[:, :tx1 - tx0 + 1].copy()
+    slate = (par[..., 2].astype(int) > par[..., 0].astype(int) + 4)
+    par[slate] = 0
+    out[0:MH + 2, tx0:tx1 + 1] = np.where(par[..., 3:4] > 0, par, out[0:MH + 2, tx0:tx1 + 1])
+    out[0:MH + 2, tx0:tx1 + 1][~(par[..., 3] > 0)] = 0
+    # hai sườn mái
+    edges = [(int(np.nonzero(a[1, :, 3])[0].min()), tx0 - 1, -1), (int(np.nonzero(a[1, :, 3])[0].max()), tx1 + 1, 1)]
+    for e, inner, d in edges:
+        for k in range(1, T):
+            y = T - k
+            xo = e - d * k                 # mép ngoài thu vào
+            if (inner - xo) * (-d) <= 0 if d == -1 else (xo - inner) <= 0:
+                break
+            rng = range(xo, inner + 1) if d == -1 else range(inner, xo + 1)
+            for x in rng:
+                out[y, x] = out[y + 1, x + d * -1] if 0 <= x - d < W else out[y + 1, x]
+            out[y, xo, :3] = M.DARK
+            out[y, xo, 3] = 255
+    # viền ngoài tháp
+    al = out[..., 3] > 0
+    grow = ndi.binary_dilation(al) & ~al
+    grow[T:] = False
+    out[grow] = (*M.DARK, 255)
+    return out
+
+
+M.PRE = {"c_inn": _inn_pre, "c_hq": _hq_pre}
 # lính gác + thùng đã nằm sẵn trong khối nhà (không cắt riêng kẻo bị đôi)
 for _n in ("hq_g1", "hq_g2", "barrel4"):
     M.OBJ.pop(_n, None)

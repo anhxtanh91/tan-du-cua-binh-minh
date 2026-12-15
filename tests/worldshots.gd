@@ -56,7 +56,7 @@ func _run() -> void:
 				continue
 			raws.append(j[0] + Vector2(0, -150 if "--north" in OS.get_cmdline_user_args() else 60))
 	if "--city" in OS.get_cmdline_user_args():
-		raws = [Vector2(4728, 8720), Vector2(4728 - 250, 8720 - 40), Vector2(4728 + 260, 8720 + 60), Vector2(4728 + 40, 8720 + 180)]
+		raws = [Vector2(4728, 8720), Vector2(4728 - 300, 8720 - 40), Vector2(4728 + 330, 8720 + 60), Vector2(5030, 9180)]
 	if "--wide" in OS.get_cmdline_user_args():
 		for c in GS.player.get_children():
 			if c is Camera2D:

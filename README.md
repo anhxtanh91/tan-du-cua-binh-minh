@@ -244,3 +244,9 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - Phần thành phố ngoài ảnh dùng nhà phố cắt từ ảnh (th_xanh, th_do, th_ren, th_phai) cùng tỉ lệ, thay cho nhà làng cỡ lớn.
 - Nhãn [F] kiểu ảnh mẫu: khung tối bo góc + ô phím; với người hiện "Nói chuyện".
 - Test nhãn: --worldshots --roads --city --prompt → tests/shots/wprompt.png
+
+### v0.44
+- Aethelport phóng to: nhà và nền phố cắt ở tỉ lệ 0.40 (cửa cao ~1.4 lần Kael); người/thú vẫn 0.28 (KIND_SC trong tools/cut_market_ref.py).
+- Mái: nhà trọ là mái chóp cao có sống nóc; sở chỉ huy là toà thành, khối đá giữa được xây tiếp thành tháp có răng cưa; tiệm thuốc mái đầu hồi.
+- Cảng thông biển: HARBORS trong tools/world_def.py khoét mặt nước từ bến trong ảnh ra biển phía nam (chạy lại tools/gen_world.py).
+- Nhãn [F]: nền xám than, phím viền trắng, chữ đậm như ảnh mẫu.

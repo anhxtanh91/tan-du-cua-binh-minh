@@ -124,6 +124,8 @@ ring = ellipse_mask(((cx, cy), rx, ry)) & ~ellipse_mask(((cx, cy), rx - 3, ry - 
 for gx, gy in CITY_GATES:
     ring &= ~ellipse_mask(((gx, gy), 7, 7))
 bio[ring & land] = WALL
+for hp in HARBORS:   # bến cảng thông biển
+    bio[poly_mask(hp)] = SEA
 
 pre_roads = bio.copy()
 for rd in ROADS:
