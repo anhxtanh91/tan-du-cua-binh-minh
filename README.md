@@ -203,3 +203,6 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 ## v0.37 — Chợ ngay ngắn
 - Quảng trường chợ bán kính 170 px. Sạp chọn tham lam trên vòng quanh giếng (36 góc), không chắn nhánh đường, không chồng nhau; mỗi sạp có một người bán (npc_villager đứng yên, bấm F mở cửa hàng, tối về nhà).
 - Bỏ thùng/rơm ngẫu nhiên của làng khi có chợ gần; đèn không đặt sát sạp; không đặt sạp sát tháp/công trình.
+
+## v0.38 — Người bán đứng sau quầy
+- tools/gen_stall_layers.py tách sạp thành stall_front.png (mái nâng 14px, quầy) và stall_back.png (vách trong). _market_stall vẽ 3 lớp: vách -> người bán -> quầy.

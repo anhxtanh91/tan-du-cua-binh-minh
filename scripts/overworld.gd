@@ -723,23 +723,9 @@ func _build_junction(j: Array, rng: RandomNumberGenerator) -> void:
 				[{"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}, Color(0.95, 0.95, 1.0)]]
 			var gi := int(absf(c.x + c.y)) % goods.size()
 			for k in slots.size():
-				var q: Vector2 = slots[k]
-				_building("stall", q, 0.3)
 				var g: Array = goods[(gi + k) % goods.size()]
 				var lk: Array = looks[(gi + k) % looks.size()]
-				var v: Node2D = VILLAGER.new()
-				v.npc_name = g[0]
-				v.anims = lk[0]
-				v.modulate = lk[1]
-				v.position = q + Vector2(46, 4)   # đứng cạnh quầy, nhìn ra
-				v.day_points = [v.position]
-				v.home = v.position
-				v.walk_speed = 0.0
-				v.reach = 42.0
-				v.lines = [g[1]]
-				var nm: String = g[0]
-				v.on_talk = func(): GS.main.open_shop(nm, g[1])
-				_add(v)
+				_market_stall(slots[k], g, lk)
 			# đèn ở mép quảng trường, giữa các nhánh đường
 			for k in mini(gaps.size(), 4):
 				var lq: Vector2 = (c + dir.call(k) * (r - 6.0) * Vector2(1.0, 0.85)).floor()
@@ -765,3 +751,33 @@ func _build_junction(j: Array, rng: RandomNumberGenerator) -> void:
 			var sq: Vector2 = (c + dir.call(0) * (r - 6.0)).floor()
 			if not is_blocked(sq):
 				_sign(sq, text)
+
+
+## Sạp chợ 3 lớp: vách trong -> người bán -> mái + quầy phía trước (người bán đứng sau quầy)
+func _market_stall(q: Vector2, g: Array, lk: Array) -> void:
+	var box := Node2D.new()
+	box.position = q
+	_add(box)
+	var back: Node2D = PROP.new()
+	back.kind = "sprite"
+	back.tex_day = load(ENV + "stall_back.png")
+	box.add_child(back)
+	var v: Node2D = VILLAGER.new()
+	v.npc_name = g[0]
+	v.anims = lk[0]
+	v.modulate = lk[1]
+	v.position = Vector2(0, -20)
+	v.day_points = [v.position]
+	v.home = v.position
+	v.walk_speed = 0.0
+	v.reach = 44.0
+	v.lines = [g[1]]
+	var nm: String = g[0]
+	var note: String = g[1]
+	v.on_talk = func(): GS.main.open_shop(nm, note)
+	box.add_child(v)
+	var front: Node2D = PROP.new()
+	front.kind = "sprite"
+	front.tex_day = load(ENV + "stall_front.png")
+	box.add_child(front)
+	_rect(Rect2(q.x - 30, q.y - 30, 60, 28))
