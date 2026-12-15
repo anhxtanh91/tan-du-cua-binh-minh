@@ -73,7 +73,7 @@ def blk(box):
 
 
 M.OBJ.update({
-    "c_inn": blk((366, 0, 676, 372)), "c_thuoc": blk((676, 0, 880, 372)), "c_hq": blk((1126, 0, 1466, 374)),
+    "c_inn": blk((366, 0, 676, 372)), "c_thuoc": blk((676, 0, 880, 372)), "c_hq": blk((1126, 0, 1466, 407)),
     # nhà phố dùng lại cho phần thành phố ngoài ảnh (cùng tỉ lệ)
     "th_xanh": o((128, 424, 318, 772), "house", None, [], [(140, 470, 305, 760)]),
     "th_do": o((316, 440, 494, 772), "house", None, [(320, 735, 420, 772)], [(328, 480, 482, 730)]),
@@ -155,12 +155,70 @@ COLLIDE = [
     (0, 434, 705, 770), (698, 438, 852, 795), (1698, 458, 2000, 800),
     (0, 958, 1000, 1125), (748, 920, 928, 1125), (78, 920, 252, 1125), (238, 988, 342, 1125),
     (1178, 745, 1422, 800), (1852, 745, 2000, 800), (1178, 795, 1196, 915), (1195, 798, 1455, 862),
-    (1195, 862, 1455, 1125), (1540, 880, 1760, 1125), (1850, 880, 2000, 1125),
-    (1455, 985, 1540, 1125), (1760, 985, 1850, 1125),
 ]
+# nhà bị mép ảnh cắt: đặt đè bản sao căn nguyên vẹn trong ảnh (chân nhà, toạ độ hiển thị)
+COPIES = [("th_do", 1972, 772), ("th_do", 12, 772), ("th_phai", 1905, 342)]
+_ORIG_FOOT = {"th_do": (405, 769), "th_phai": (1794, 743)}
 f = M.K * M.SC
 M.EXTRA_GD = "const PLATE_SIZE := Vector2(%d, %d)\nconst COLLIDE := [\n" % (round(2720 * M.SC), round(1530 * M.SC)) + "".join(
     "\tRect2(%d, %d, %d, %d),\n" % (round((x0 - M.ORIGIN[0]) * f), round((y0 - M.ORIGIN[1]) * f),
                                     round((x1 - x0) * f), round((y1 - y0) * f)) for x0, y0, x1, y1 in COLLIDE) + "]\n"
+M.OBJ["boat"] = ((1855, 752, 2000, 946), (1945, 940), "prop", [], [
+    ("p", [(1860, 886), (1880, 880), (2000, 876), (2000, 936), (1890, 942), (1866, 906)]),  # thân thuyền
+    ("p", [(1943, 784), (1879, 893), (1942, 893)]),                              # buồm tam giác
+    ("p", [(1941, 762), (1950, 762), (1950, 880), (1941, 880)]),                 # cột buồm
+    ("p", [(1946, 788), (1964, 786), (1962, 832), (1950, 836)]),                 # buồm cuộn
+    ("p", [(1944, 800), (1984, 755), (1989, 760), (1948, 807)]),                 # sào
+    ("p", [(1955, 868), (2000, 866), (2000, 885), (1955, 885)]),                 # mui
+], True)
+
+
+def _boat_pre(a):
+    # thuyền buồm bị mép ảnh cắt: mũi thuyền vẽ bù bằng cách lật đối xứng qua cột buồm
+    h, w = a.shape[:2]
+    pad = S(14)
+    out = np.zeros((h, w + 2 * pad, 4), np.uint8)
+    out[:, pad:pad + w] = a
+    cx = (w + 2 * pad) // 2
+    mast = cx + int(round((1945 - 1945) * M.K * M.SC))
+    cut = pad + int(np.nonzero(a[..., 3].any(0))[0].max())
+    hull0 = int(h * 0.62)
+    for x in range(cut - 1, w + 2 * pad):
+        src = 2 * mast - x
+        if 0 <= src < out.shape[1]:
+            out[hull0:, x] = out[hull0:, src]
+    return out
+
+
+M.PRE["boat"] = _boat_pre
+M.NOERASE = {"boat"}
 M.main()
+
+# va chạm mặt nước tự động: ô 6px của nền phố có >= 60% điểm nước (xanh ngọc) -> chặn; thuyền giữa nước cũng chặn
+from PIL import Image as _I
+_pl = np.array(_I.open(os.path.join(M.OUT, "plate.png"))).astype(int)
+_wat = (_pl[..., 2] > _pl[..., 0] + 18) & (_pl[..., 1] > _pl[..., 0] + 8) & (_pl[..., 3] > 0)
+_wat = ndi.binary_opening(_wat, iterations=1)
+_C = 6
+_gh, _gw = _wat.shape[0] // _C, _wat.shape[1] // _C
+_cell = _wat[:_gh * _C, :_gw * _C].reshape(_gh, _C, _gw, _C).mean((1, 3)) >= 0.6
+_cell = ndi.binary_fill_holes(_cell)
+_po = (-round(M.ORIGIN[0] * M.K * M.SC), -round(M.ORIGIN[1] * M.K * M.SC))
+_rects = []
+for _y in range(_gh):
+    _x = 0
+    while _x < _gw:
+        if _cell[_y, _x]:
+            _x0 = _x
+            while _x < _gw and _cell[_y, _x]:
+                _x += 1
+            _rects.append((_po[0] + _x0 * _C, _po[1] + _y * _C, (_x - _x0) * _C, _C))
+        _x += 1
+_f = M.K * M.SC
+_th = [r for r in open(os.path.join(M.ROOT, M.LAYOUT)) if r.strip().startswith('["th_do"')][0]
+with open(os.path.join(M.ROOT, M.LAYOUT), "a") as _fh:
+    _fh.write("const WATER_COLLIDE := [\n" + "".join("\tRect2(%d, %d, %d, %d),\n" % r for r in _rects) + "]\n")
+    _fh.write("## bản sao nhà nguyên căn đè lên nhà bị mép ảnh cắt: [tên, độ dời x so với vị trí gốc của nó]\n")
+    _fh.write("const COPIES := [\n" + "".join('\t["%s", Vector2(%d, %d)],\n' % (n, round((fx - _ORIG_FOOT[n][0]) * _f), round((fy - _ORIG_FOOT[n][1]) * _f)) for n, fx, fy in COPIES) + "]\n")
+print("water rects", len(_rects))
 

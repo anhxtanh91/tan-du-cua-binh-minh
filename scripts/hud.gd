@@ -254,7 +254,8 @@ void fragment(){
 	head_text = _label("", FONT_M + 1, Color("#f2f0ec"))
 	head_text.add_theme_font_override("font", bold)
 	head_text.add_theme_constant_override("outline_size", 0)
-	head_text.size = Vector2(200, 12)
+	head_text.size = Vector2(200, 17)
+	head_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	head_prompt.add_child(head_text)
 	head_prompt.visible = false
 	root.add_child(head_prompt)
@@ -500,7 +501,8 @@ func _process(delta: float) -> void:
 				head_bg.size = Vector2(w, 17)
 				head_bg.position = Vector2(-roundf(w / 2.0), -19)
 				head_key.position = head_bg.position + Vector2(4, 3)
-				head_text.position = head_bg.position + Vector2(19, -1)
+				head_text.position = head_bg.position + Vector2(19, 0)
+				head_text.size = Vector2(tw + 4.0, 17)
 	(vignette.material as ShaderMaterial).set_shader_parameter("strength", GS.darkness() * 0.85)
 	_update_boss()
 	for t in toast_box.get_children():

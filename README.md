@@ -250,3 +250,9 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - Mái: nhà trọ là mái chóp cao có sống nóc; sở chỉ huy là toà thành, khối đá giữa được xây tiếp thành tháp có răng cưa; tiệm thuốc mái đầu hồi.
 - Cảng thông biển: HARBORS trong tools/world_def.py khoét mặt nước từ bến trong ảnh ra biển phía nam (chạy lại tools/gen_world.py).
 - Nhãn [F]: nền xám than, phím viền trắng, chữ đậm như ảnh mẫu.
+
+### v0.45
+- Nhà bị mép ảnh cắt (mép trái, mép phải, góc trên phải) được đè bằng bản sao căn nhà nguyên vẹn có trong ảnh (COPIES trong tools/cut_city_ref.py).
+- Thuyền buồm: cắt bằng đa giác (thân, buồm, cột, sào), mũi thuyền bị cắt được vẽ bù đối xứng qua cột buồm.
+- Va chạm mặt nước tự động từ màu nước của nền phố (WATER_COLLIDE, ô 6px); bến tàu vẫn đi được.
+- Sở chỉ huy: khối lấy thêm tới chân lính gác. Chữ nhãn [F] cân giữa.

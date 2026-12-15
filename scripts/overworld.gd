@@ -717,9 +717,15 @@ func _build_city(c: Vector2) -> void:
 	for r in CLAYOUT.COLLIDE:
 		var rr: Rect2 = r
 		_rect(Rect2(c + rr.position, rr.size))
+	for r in CLAYOUT.WATER_COLLIDE:
+		var wr: Rect2 = r
+		_rect(Rect2(c + wr.position, wr.size))
 	for it in CLAYOUT.ITEMS:
 		var p: Vector2 = (c + it[2]).floor()
 		_ref_item(it[0], it[1], p, it[3], load(CREF + it[0] + ".png"), CREF_STALL, CREF_NPC)
+		for cp in CLAYOUT.COPIES:
+			if cp[0] == it[0]:
+				_ref_item(it[0], it[1], (p + cp[1]).floor(), it[3], load(CREF + it[0] + ".png"), CREF_STALL, CREF_NPC)
 
 
 func _in_city_plate(p: Vector2, pad: float) -> bool:

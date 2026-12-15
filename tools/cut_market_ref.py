@@ -70,6 +70,12 @@ def cut(im, name, box, bgs, fgs, only=False):
     if y0 == 0:   # nóc nhà bị cắt mép ảnh: mép trên vẫn là vật
         m[:b, b:-b] = cv2.GC_PR_FGD
     for r in fgs:
+        if r[0] == "p":   # đa giác (toạ độ hiển thị)
+            pm = np.zeros((h, w), np.uint8)
+            pts = np.array([[(px * K - x0), (py * K - y0)] for px, py in r[1]], np.int32)
+            cv2.fillPoly(pm, [pts], 1)
+            m[pm > 0] = cv2.GC_FGD
+            continue
         if r[0] == "e":
             yy, xx = np.mgrid[0:h, 0:w]
             cx, cy, rx, ry = [v * K for v in r[1:]]
@@ -371,6 +377,7 @@ def plate(im, gmask):
 LAYOUT = "scripts/market_layout.gd"
 FILL_SCALE = 1.0   # >1: thu nhỏ texture lấp lỗ (đá lát thành phố nhỏ hơn)
 EXTRA_GD = ""
+NOERASE = set()   # vật giữ nguyên trong nền (sprite chỉ đè lên, vd. thuyền trên nước)
 KIND_SC = {}   # tỉ lệ riêng theo loại (người/thú giữ cỡ Kael khi nhà phóng to)
 ROOF_INS = {}
 ROOF_E = {}   # số hàng mái vẽ bù theo từng nhà
@@ -384,7 +391,8 @@ def main():
     for name, spec in OBJ.items():
         box, foot, kind, bgs, fgs = spec[:5]
         sub, a, (x0, y0) = cut(np.ascontiguousarray(im), name, box, bgs, fgs, len(spec) > 5)
-        gmask[y0:y0 + a.shape[0], x0:x0 + a.shape[1]] |= ndi.binary_dilation(a, iterations=4)
+        if name not in NOERASE:
+            gmask[y0:y0 + a.shape[0], x0:x0 + a.shape[1]] |= ndi.binary_dilation(a, iterations=4)
         # đặt chân ở giữa đáy: đệm ảnh cho cân hai bên
         fx = foot[0] * K - x0
         fy = foot[1] * K - y0
