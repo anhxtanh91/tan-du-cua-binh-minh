@@ -6,6 +6,31 @@ const BENCH := preload("res://scripts/bench.gd")
 const REF_NPC := preload("res://scripts/ref_npc.gd")
 const MLAYOUT := preload("res://scripts/market_layout.gd")
 const MREF := "res://assets/env/mref/"
+const CLAYOUT := preload("res://scripts/city_layout.gd")
+const CREF := "res://assets/env/cref/"
+const CREF_STALL := {"st_sach": "sach", "st_ca": "ca", "st_vai": "vai"}
+const CREF_NPC := {
+	"walker": ["Người qua đường", "Cổng tây dẫn ra đồng bằng. Đêm thì cổng đóng.", 30.0, true],
+	"noble": ["Quý bà", "Nhà Trọ Cảng Biển có rượu ngon nhất Aethelport.", 0.0, true],
+	"oldman": ["Ông cụ", "Tàu từ phương xa mang về toàn chuyện lạ...", 16.0, true],
+	"mage": ["Pháp sư già", "Tiệm Thuốc & Ma Thuật có bán nước thánh. Đừng ra ngoài thành ban đêm mà thiếu nó.", 10.0, true],
+	"knight": ["Hiệp sĩ tuần tra", "Ta tuần phố này. Có chuyện gì cứ báo Sở Chỉ Huy Vệ Binh.", 40.0, true],
+	"ranger": ["Thợ săn", "Rừng phía bắc dạo này nhiều sói lạ lắm.", 20.0, true],
+	"hq_g1": ["Lính gác Sở Chỉ Huy", "Không phận sự miễn vào.", 0.0, true],
+	"hq_g2": ["Lính gác Sở Chỉ Huy", "Đội trưởng đang bận.", 0.0, true],
+	"lord": ["Thương gia", "Hàng từ bến cảng lên giá cả rồi.", 0.0, true],
+	"lady": ["Phu nhân thương gia", "Mua vải ở sạp kia đi, đẹp lắm.", 0.0, true],
+	"pg1": ["Lính gác bến", "Bến cảng đóng khi trời tối.", 0.0, true],
+	"pg2": ["Lính gác bến", "Đừng đứng gần mép nước.", 0.0, true],
+	"kid": ["Cậu bé", "Em muốn làm thủy thủ!", 24.0, true],
+	"grandma": ["Bà cụ", "Bọn trẻ cứ chạy quanh đài nước suốt.", 10.0, true],
+	"boy1": ["Bé trai", "Đuổi bắt đi!", 30.0, true],
+	"boy2": ["Bé gái", "Không bắt được em đâu!", 30.0, true],
+	"bard": ["Người hát rong", "♪ Bình minh tàn, tro bay khắp chốn... ♪", 0.0, true],
+	"sage": ["Học giả", "Ta đang chép lại bản đồ cảng. Đừng làm phiền.", 0.0, true],
+	"porter": ["Phu khuân vác", "Hàng nặng quá! Tàu vừa cập bến xong.", 30.0, true],
+	"shopper": ["Khách mua vải", "Tấm vải tím này đẹp thật.", 0.0, true],
+}
 ## Sạp trong ảnh mẫu -> chủ đề bán hàng
 const MREF_STALL := {"st_nongsan": "nongsan", "st_vukhi": "vukhi", "st_duoclieu": "duoclieu", "st_ca": "ca", "st_vai": "vai"}
 ## Dân chợ trong ảnh mẫu: tên, câu thoại, đi lại (bán kính px), hướng nhìn gốc của ảnh
@@ -27,6 +52,7 @@ const MARKET_THEMES := [
 	["vukhi", "VŨ KHÍ & GIÁP", "Lão bán đồ sắt", "Hôm nay có hàng mới! Kiếm, khiên, rìu... toàn đồ rèn tay.", {"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}],
 	["duoclieu", "DƯỢC LIỆU", "Người bán thuốc", "Thuốc hồi máu, dầu đèn, nước thánh. Đi đường đêm thì phải có.", {"idle": [[21, 37], 1.6, true], "walk": [[38, 39, 40, 41], 6, true]}],
 	["ca", "CÁ & THỰC PHẨM", "Ông bán cá", "Cá từ Bến Thuyền Gió đây. Tươi lắm, còn giãy!", {"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}],
+	["sach", "SÁCH & BẢN ĐỒ", "Người bán sách", "Bản đồ, sách cổ... và vài lọ thuốc cho người đi xa.", {}],
 	["vai", "VẢI & TRANG BỊ", "Cô bán vải", "Vải từ Thành Phố Cảng, dệt tay cả đấy.", {"idle": [[24, 47], 1.4, true], "walk": [[48, 49, 50, 51], 4, true]}],
 ]
 ## Thế giới mở Aethelgard bao quanh khối làng cũ. Dữ liệu sinh từ bản đồ của bạn (tools/gen_world.py):
@@ -501,6 +527,8 @@ func _build_place(pl: Array, rng: RandomNumberGenerator) -> void:
 	var kind: String = pl[2]
 	match kind:
 		"home", "region", "city":
+			if kind == "city" and name.contains("Aethelport"):
+				_build_city(c)
 			if kind == "region" and (name.begins_with("Đèo") or name.begins_with("Cầu")):
 				var q := _free_spot(c, rng, 60)
 				if q != Vector2.INF:
@@ -672,7 +700,33 @@ func _city_houses(origin: Vector2, rng: RandomNumberGenerator) -> void:
 				_light(p + Vector2(-110, -20), 60, Color(1, 0.85, 0.5), 0.8, 0.1)
 
 
+## Aethelport y như ảnh mẫu: nền phố (nhà, tường, bến cảng) + va chạm + vật/dân cắt từ ảnh
+func _build_city(c: Vector2) -> void:
+	var pl := Sprite2D.new()
+	pl.texture = load(CREF + "plate.png")
+	pl.centered = false
+	pl.position = (c + CLAYOUT.PLATE_OFFSET).floor()
+	pl.material = preload("res://scripts/sprite_util.gd").pixel_perfect()
+	add_child(pl)
+	_cur.append(pl)
+	for r in CLAYOUT.COLLIDE:
+		var rr: Rect2 = r
+		_rect(Rect2(c + rr.position, rr.size))
+	for it in CLAYOUT.ITEMS:
+		var p: Vector2 = (c + it[2]).floor()
+		_ref_item(it[0], it[1], p, it[3], load(CREF + it[0] + ".png"), CREF_STALL, CREF_NPC)
+
+
+func _in_city_plate(p: Vector2, pad: float) -> bool:
+	for pl in D.PLACES:
+		if pl[2] == "city" and Rect2(pl[1] + CLAYOUT.PLATE_OFFSET, CLAYOUT.PLATE_SIZE).grow(pad).has_point(p):
+			return true
+	return false
+
+
 func _city_ok(p: Vector2, half_w: float, depth: float) -> bool:
+	if _in_city_plate(p, half_w + 20.0):
+		return false
 	for o in [Vector2(-half_w, 0), Vector2(half_w, 0), Vector2(-half_w, -depth), Vector2(half_w, -depth), Vector2.ZERO, Vector2(0, 12), Vector2(-half_w, 12), Vector2(half_w, 12)]:
 		if bio(p + o) != D.COBBLE:
 			return false
@@ -764,71 +818,7 @@ func _build_market(c: Vector2, text: String) -> void:
 				clash = true
 		if clash:
 			continue
-		var tex: Texture2D = load(MREF + nm + ".png")
-		match kind:
-			"fountain":
-				var fo: Node2D = FOUNTAIN.new()
-				fo.tex = tex
-				fo.position = p
-				_add(fo)
-				_light(p + Vector2(0, -30), 90, Color(0.7, 0.85, 1.0), 0.35, 0.02)
-			"stall":
-				_tex_sprite(tex, p)
-				_rect(Rect2(p.x - sz.x * 0.42, p.y - 20, sz.x * 0.84, 18))
-				var th: Array = []
-				for t in MARKET_THEMES:
-					if t[0] == MREF_STALL[nm]:
-						th = t
-				var vn: String = th[2]
-				var note: String = th[3]
-				var it2 := INTERACT.new()
-				it2.position = p + Vector2(0, 2)
-				it2.reach = 30.0
-				it2.text_func = func(): return "Mua hàng: " + vn
-				it2.action = func(): GS.main.open_shop(vn, note)
-				add_child(it2)
-				_cur.append(it2)
-			"house":
-				_tex_sprite(tex, p)
-				_rect(Rect2(p.x - sz.x * 0.46, p.y - sz.y * 0.42, sz.x * 0.92, sz.y * 0.4))
-			"prop":
-				_tex_sprite(tex, p)
-				_rect(Rect2(p.x - sz.x * 0.4, p.y - minf(12.0, sz.y * 0.4), sz.x * 0.8, minf(10.0, sz.y * 0.35)))
-			"tree":
-				var tn := _tex_sprite(tex, p)
-				tn.material = PROP.sway_material(1.0)
-				_circle(p + Vector2(0, -6), 9.0)
-			"bench":
-				var bn: Node2D = BENCH.new()
-				bn.tex = tex
-				bn.position = p
-				_add(bn)
-			"chicken":
-				var ch: Node2D = REF_NPC.new()
-				ch.tex = tex
-				ch.chicken = true
-				ch.face_right = nm == "chick_b"
-				ch.walk_speed = 22.0
-				ch.position = p
-				ch.points = [p, p + Vector2(18, 6), p + Vector2(-16, 10), p + Vector2(6, -8)]
-				_add(ch)
-			_:
-				var info: Array = MREF_NPC[nm]
-				var v: Node2D = REF_NPC.new()
-				v.tex = tex
-				v.npc_name = info[0]
-				v.lines = [info[1]]
-				v.face_right = info[3]
-				v.position = p
-				v.day_only = kind != "guard"
-				var rr: float = info[2]
-				if rr > 0.0:
-					var pts := [p]
-					for q in [p + Vector2(rr, 0), p + Vector2(-rr, 4), p + Vector2(rr * 0.5, rr * 0.4)]:
-						if not is_blocked(q):
-							pts.append(q)
-					v.points = pts
-				_add(v)
+		_ref_item(nm, kind, p, sz, load(MREF + nm + ".png"), MREF_STALL, MREF_NPC)
 	# cờ dây ở lối vào như trong ảnh
 	for pr in [[Vector2(-58, -118), Vector2(58, -118)], [Vector2(-334, -118), Vector2(-237, -118)],
 			[Vector2(250, -118), Vector2(339, -118)], [Vector2(-184, 139), Vector2(-57, 139)], [Vector2(61, 139), Vector2(188, 139)]]:
@@ -847,6 +837,100 @@ func _build_market(c: Vector2, text: String) -> void:
 	var sq: Vector2 = (c + Vector2(70, 300)).floor()
 	if not is_blocked(sq):
 		_sign(sq, text)
+
+
+## Đặt 1 vật cắt từ ảnh mẫu (chợ / thành phố) theo loại
+func _ref_item(nm: String, kind: String, p: Vector2, sz: Vector2, tex: Texture2D, stalls: Dictionary, npcs: Dictionary) -> void:
+	match kind:
+		"lamp":
+			_tex_sprite(tex, p)
+			_rect(Rect2(p.x - 3, p.y - 4, 6, 4))
+			_light(p + Vector2(0, -sz.y + 6), 70, Color(1, 0.82, 0.5), 0.9, 0.08)
+		"board":
+			_tex_sprite(tex, p)
+			_rect(Rect2(p.x - sz.x * 0.45, p.y - 6, sz.x * 0.9, 5))
+			var bi := INTERACT.new()
+			bi.position = p
+			bi.reach = 28.0
+			bi.text_func = func(): return "Đọc bảng tin"
+			bi.action = func(): GS.hud.show_dialog([["Bảng tin Aethelport", "Truy nã: kẻ bán Tro Hư Không lậu. Thưởng 50 Pha Lê.\nTàu từ phương xa vừa cập bến. Cần người khuân hàng ở bến cảng."]])
+			add_child(bi)
+			_cur.append(bi)
+		"dog", "bird":
+			var dg: Node2D = REF_NPC.new()
+			dg.tex = tex
+			dg.chicken = true
+			dg.walk_speed = 26.0 if kind == "dog" else 18.0
+			dg.position = p
+			dg.points = [p, p + Vector2(24, 4), p + Vector2(-20, 8), p + Vector2(8, -10)]
+			_add(dg)
+		"fountain":
+			var fo: Node2D = FOUNTAIN.new()
+			fo.tex = tex
+			fo.position = p
+			_add(fo)
+			_light(p + Vector2(0, -30), 90, Color(0.7, 0.85, 1.0), 0.35, 0.02)
+		"stall":
+			_tex_sprite(tex, p)
+			_rect(Rect2(p.x - sz.x * 0.42, p.y - 20, sz.x * 0.84, 18))
+			var th: Array = []
+			for t in MARKET_THEMES:
+				if t[0] == stalls[nm]:
+					th = t
+			var vn: String = th[2]
+			var note: String = th[3]
+			var it2 := INTERACT.new()
+			it2.position = p + Vector2(0, 2)
+			it2.reach = 30.0
+			it2.text_func = func(): return "Mua hàng: " + vn
+			it2.action = func(): GS.main.open_shop(vn, note)
+			add_child(it2)
+			_cur.append(it2)
+		"house":
+			_tex_sprite(tex, p)
+			_rect(Rect2(p.x - sz.x * 0.46, p.y - sz.y * 0.42, sz.x * 0.92, sz.y * 0.4))
+		"prop":
+			_tex_sprite(tex, p)
+			_rect(Rect2(p.x - sz.x * 0.4, p.y - minf(12.0, sz.y * 0.4), sz.x * 0.8, minf(10.0, sz.y * 0.35)))
+		"tree":
+			var tn := _tex_sprite(tex, p)
+			tn.material = PROP.sway_material(1.0)
+			_circle(p + Vector2(0, -6), 9.0)
+		"bench":
+			var bn: Node2D = BENCH.new()
+			bn.tex = tex
+			bn.position = p
+			_add(bn)
+		"chicken":
+			var ch: Node2D = REF_NPC.new()
+			ch.tex = tex
+			ch.chicken = true
+			ch.face_right = nm == "chick_b"
+			ch.walk_speed = 22.0
+			ch.position = p
+			ch.points = [p, p + Vector2(18, 6), p + Vector2(-16, 10), p + Vector2(6, -8)]
+			_add(ch)
+		_:
+			var info: Array = npcs[nm] if npcs.has(nm) else [_npc_title(kind), "", 20.0, true]
+			var v: Node2D = REF_NPC.new()
+			v.tex = tex
+			v.npc_name = info[0]
+			v.lines = [info[1]] if info[1] != "" else []
+			v.face_right = info[3]
+			v.position = p
+			v.day_only = kind != "guard"
+			var rr: float = info[2]
+			if rr > 0.0:
+				var pts := [p]
+				for q in [p + Vector2(rr, 0), p + Vector2(-rr, 4), p + Vector2(rr * 0.5, rr * 0.4)]:
+					if not is_blocked(q):
+						pts.append(q)
+				v.points = pts
+			_add(v)
+
+
+func _npc_title(kind: String) -> String:
+	return "Lính gác thành" if kind == "guard" else "Dân Aethelport"
 
 
 func _tex_sprite(tex: Texture2D, p: Vector2) -> Node2D:

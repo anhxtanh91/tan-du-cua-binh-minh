@@ -55,6 +55,8 @@ func _run() -> void:
 			if "--wide" in OS.get_cmdline_user_args() and j[1] != "market":
 				continue
 			raws.append(j[0] + Vector2(0, -150 if "--north" in OS.get_cmdline_user_args() else 60))
+	if "--city" in OS.get_cmdline_user_args():
+		raws = [Vector2(4728, 8720), Vector2(4728 - 250, 8720 - 40), Vector2(4728 + 260, 8720 + 60), Vector2(4728 + 40, 8720 + 180)]
 	if "--wide" in OS.get_cmdline_user_args():
 		for c in GS.player.get_children():
 			if c is Camera2D:

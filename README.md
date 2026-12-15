@@ -232,3 +232,8 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 
 ## v0.38 — Người bán đứng sau quầy
 - tools/gen_stall_layers.py tách sạp thành stall_front.png (mái nâng 14px, quầy) và stall_back.png (vách trong). _market_stall vẽ 3 lớp: vách -> người bán -> quầy.
+
+### v0.42
+- Thành Phố Cảng Aethelport dựng theo ảnh concept (assets/source/city_ref_aethelport.png): nền phố cắt từ ảnh (tools/cut_city_ref.py → assets/env/cref, scripts/city_layout.gd), nhà/tường/nước có va chạm (COLLIDE), sạp Sách & Bản đồ / Cá / Vải mở cửa hàng, người dân, lính, chó mèo, hải âu.
+- Phần thành phố ngoài vùng ảnh vẫn dùng nhà tạo sẵn; người dân trong ảnh là sprite 1 khung.
+- Chợ: hai ngôi nhà bị ảnh cắt mất mái đã được vẽ bù phần mái (roof_fix trong tools/cut_market_ref.py).

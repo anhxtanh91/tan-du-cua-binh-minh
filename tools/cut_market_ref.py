@@ -95,6 +95,15 @@ def cut(im, name, box, bgs, fgs, only=False):
     a = ndi.binary_opening(a, iterations=1)
     if name in DEGREEN:
         a = degreen(sub, a)
+    if a.sum() < a.size * 0.06:
+        # GrabCut bỏ sót (vật mảnh như cột đèn): lấy điểm khác màu nền mép hộp
+        bord = np.concatenate([sub[:3].reshape(-1, 3), sub[-3:].reshape(-1, 3), sub[:, :3].reshape(-1, 3), sub[:, -3:].reshape(-1, 3)]).astype(int)
+        d = np.min(np.stack([np.abs(sub.astype(int) - c).sum(2) for c in bord[:: max(1, len(bord) // 40)]]), 0)
+        a = ndi.binary_fill_holes(ndi.binary_opening(d > 40, iterations=1))
+        if a.sum() < 20:
+            a = np.zeros_like(a)
+            a[3:-3, 3:-3] = True
+        print("  (dự phòng màu)", name, int(a.sum()))
     return sub, a, (x0, y0)
 
 
@@ -125,6 +134,55 @@ def shrink(rgb, a):
     alpha = (a_s > 0.5).astype(np.uint8) * 255
     col = np.clip(col, 0, 255).astype(np.uint8)
     return np.dstack([col, alpha])
+
+
+ROOF_FIX = {"h_tr", "h_ren"}
+
+
+def roof_fix(rgba, E=13):
+    """Ảnh gốc cắt mất nóc nhà ở mép trên: nối mái lên thêm E hàng, thu dần hai đầu (mái chóp),
+    lát bằng mẫu ngói lấy từ chính mái, trên cùng có bờ nóc + viền sẫm."""
+    a = rgba[..., 3] > 0
+    top = int(np.argmax(a.any(1)))          # hàng đầu có điểm (sau viền 1px)
+    row = a[top + 1]
+    h, w = a.shape
+    out = np.zeros((h + E, w, 4), np.uint8)
+    out[E:] = rgba
+    xs = np.nonzero(row)[0]
+    if len(xs) == 0:
+        return rgba
+    # các đoạn liền nhau của mép bị cắt
+    segs = np.split(xs, np.nonzero(np.diff(xs) > 1)[0] + 1)
+    for sg in segs:
+        l, r = int(sg[0]), int(sg[-1])
+        if r - l < 12:
+            continue
+        # mẫu ngói: 8 hàng trên cùng, lấy ở cột sát mép trái của đoạn (thường là mái)
+        P = 8
+        pat = rgba[top + 1:top + 1 + P, l + 1:l + 1 + 16, :3].astype(int)
+        mean = pat.reshape(-1, 3).mean(0)
+        for k in range(E):
+            yy = E + top - 1 - k            # hàng mới (đi lên)
+            inset = (k * 3) // 4            # mái chóp: thu vào dần
+            x0, x1 = l + inset, r - inset
+            if x1 - x0 < 4:
+                break
+            src = pat[(P - 1 - (k % P))]
+            for x in range(x0, x1 + 1):
+                out[yy, x, :3] = src[(x - l) % src.shape[0]]
+                out[yy, x, 3] = 255
+            out[yy, x0, :3] = (40, 30, 26)
+            out[yy, x1, :3] = (40, 30, 26)
+            last = (yy, x0, x1)
+        # bờ nóc: hàng trên cùng sẫm + hàng ngay dưới là gạch nóc
+        yy, x0, x1 = last
+        out[yy, x0:x1 + 1, :3] = (40, 30, 26)
+        cap = np.clip(mean * 0.7, 0, 255).astype(np.uint8)
+        out[yy + 1, x0 + 1:x1, :3] = cap
+        out[yy + 2, x0 + 1:x1, :3] = np.clip(mean * 1.15, 0, 255).astype(np.uint8)
+        # mép cắt cũ: bỏ viền sẫm 1px (giờ là giữa mái)
+        out[E + top, l:r + 1, :3] = out[E + top + 1, l:r + 1, :3]
+    return out
 
 
 def outline(rgba):
@@ -170,9 +228,10 @@ def plate(im, gmask):
     def mirror(t, n):
         t = t % (2 * n)
         return np.where(t < n, t, 2 * n - 1 - t)
-    tex = [grass[(yy + 300) % grass.shape[0], (xx + 500) % grass.shape[1]],
-           atlas[mirror(yy + 37, 256), mirror(xx + 91, 256)],
-           atlas[5 * 256 + mirror(yy + 11, 256), mirror(xx + 23, 256)]]
+    fy, fx = (yy * FILL_SCALE).astype(int), (xx * FILL_SCALE).astype(int)
+    tex = [grass[(fy + 300) % grass.shape[0], (fx + 500) % grass.shape[1]],
+           atlas[mirror(fy + 37, 256), mirror(fx + 91, 256)],
+           atlas[5 * 256 + mirror(fy + 11, 256), mirror(fx + 23, 256)]]
     filled = small.copy()
     for k in range(3):
         sel = m & (fill_cls == k)
@@ -197,6 +256,11 @@ def plate(im, gmask):
     alpha = np.where(alpha > nz * 0.9 + 0.05, 255, 0).astype(np.uint8)
     Image.fromarray(np.dstack([small, alpha])).save(os.path.join(OUT, "plate.png"))
     print("plate", nw, nh)
+
+
+LAYOUT = "scripts/market_layout.gd"
+FILL_SCALE = 1.0   # >1: thu nhỏ texture lấp lỗ (đá lát thành phố nhỏ hơn)
+EXTRA_GD = ""
 
 
 def main():
@@ -225,6 +289,8 @@ def main():
         canvas[0:sy1 - top, sx0 - L:sx1 - L] = sub[top:sy1, sx0:sx1]
         am[0:sy1 - top, sx0 - L:sx1 - L] = a[top:sy1, sx0:sx1]
         rgba = outline(shrink(canvas, am))
+        if name in ROOF_FIX and y0 == 0:
+            rgba = roof_fix(rgba)
         # chân ở sát đáy ảnh: chừa phần viền dưới, dịch 1px
         Image.fromarray(rgba).save(os.path.join(OUT, name + ".png"))
         below = (bot - fy) * SC   # phần ảnh nằm dưới chân
@@ -232,13 +298,15 @@ def main():
         rows.append((name, kind, off, rgba.shape[1], rgba.shape[0]))
         print(name, rgba.shape[1], "x", rgba.shape[0], "off", tuple(round(v) for v in off))
     plate(im, gmask)
-    with open(os.path.join(ROOT, "scripts/market_layout.gd"), "w") as f:
+    with open(os.path.join(ROOT, LAYOUT), "w") as f:
         f.write("## Sinh tự động bởi tools/cut_market_ref.py — bố cục chợ y như ảnh mẫu (gốc = tâm đài phun nước).\n")
         f.write("const PLATE_OFFSET := Vector2(%d, %d)   # góc trên trái của nền chợ so với tâm đài nước\n" % (-round(ORIGIN[0] * K * SC), -round(ORIGIN[1] * K * SC)))
         f.write("const ITEMS := [\n")
         for name, kind, off, w, h in rows:
             f.write('\t["%s", "%s", Vector2(%d, %d), Vector2(%d, %d)],\n' % (name, kind, round(off[0]), round(off[1]), w, h))
         f.write("]\n")
+        f.write(EXTRA_GD)
 
 
-main()
+if __name__ == "__main__":
+    main()
