@@ -468,7 +468,7 @@ func _build_place(pl: Array, rng: RandomNumberGenerator) -> void:
 			var q := _free_spot(c, rng, 60)
 			if q != Vector2.INF:
 				_sign(q, name)
-		"village":
+		"village", "village_small":
 			var houses := [["bld_cottage", Vector2(-170, -70)], ["bld_house", Vector2(140, -90)], ["bld_cottage", Vector2(-60, 150)], ["bld_forge", Vector2(200, 140)]]
 			for h in houses:
 				var q: Vector2 = c + h[1]

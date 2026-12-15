@@ -183,3 +183,8 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - Gõ 1905: bật/tắt bất tử (chữ "BẤT TỬ (1905)" dưới thanh thể lực). Bình máu bị dùng do phím 1 của mã được hoàn lại.
 - Số phiên bản ở góc phải dưới, lấy từ application/config/version trong project.godot (tăng mỗi bản).
 - Test: godot --path . -- --itemtest
+
+## v0.34 — Bản đồ lục địa mới
+- Thế giới dựng lại theo bản đồ mới (assets/source/world_map.png). Dữ liệu tay ở tools/world_def.py (biển, rừng, núi, đầm lầy, Vết Nứt, Vực Hư Không, Aethelport, 32 địa danh), chạy tools/gen_world.py để sinh lại.
+- Làng Khởi Đầu ở góc tây bắc (map 814,200). Đường qua Vết Nứt đi thẳng đứng, cầu thẳng (Cầu Tàn Tro).
+- Bản đồ phím M dùng crop (20,20,2680,1490).

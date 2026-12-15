@@ -2,10 +2,10 @@ extends Node
 ## Chụp ảnh các vùng của thế giới mở: godot --path . -- --worldshots
 
 const D := preload("res://scripts/world_data.gd")
-const SPOTS := ["Rừng Bình Minh", "Đền Thờ Mặt Trời", "Cầu Tàn Tro", "Trấn Quang Minh", "Hồ Thủy Tinh",
-	"Đầm Lầy Sương Mù", "Làng Nước Đen", "Rừng Nấm Tím", "Thành Trấn Biên Giới", "Chiến Trường Xưa",
-	"Thành Phố Cảng Tự Do Aethelport", "Đèo Tram", "Thung Lũng Tàn Tro", "Đỉnh Tháp Hắc Ám", "Rừng Cây Chết",
-	"Tháp Canh Bình Minh", "Bờ Biển Cát Trắng", "Pháo Đài Đá Sáng"]
+const SPOTS := ["Rừng Bình Minh", "Trấn Quang Minh", "Tháp Canh Bình Minh", "Đồn Gác Vết Nứt", "Cầu Tàn Tro",
+	"Đầm Lầy Sương Mù", "Làng Nước Đen", "Rừng Cây Chết", "Đỉnh Tháp Hắc Ám (Malakor)", "Vực Hư Không",
+	"Thành Phố Cảng Aethelport", "Rừng Gai Hư Không", "Phế Tích Chiến Trường Xưa", "Bến Thuyền Gió",
+	"Rừng Sương Đêm", "Mỏ Pha Lê", "Xóm Biên Thùy", "Đồi Gió Lộng"]
 
 
 func _ready() -> void:
@@ -45,7 +45,7 @@ func _run() -> void:
 				img.save_png("res://tests/shots/w%02d.png" % i)
 				print("[WS] ", i, " ", name, " ", best, " now=", ow.current_place)
 				i += 1
-	for raw in [Vector2(2040, 808), Vector2(1000, 1420), Vector2(600, 20)]:
+	for raw in [Vector2(2040, 808), Vector2(1000, 1420), Vector2(-40, 700)]:
 		GS.player.global_position = raw
 		for k in range(40):
 			await get_tree().process_frame

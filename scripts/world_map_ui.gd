@@ -2,7 +2,7 @@ extends Control
 ## Bản đồ lục địa Aethelgard (phím M): ảnh bản đồ của bạn + vị trí Kael nhấp nháy + tên vùng đang đứng.
 
 const D := preload("res://scripts/world_data.gd")
-const CROP := Rect2(40, 40, 2640, 1450)     # phần ảnh gốc dùng cho assets/ui/world_map.jpg (khớp tools/gen_world.py)
+const CROP := Rect2(20, 20, 2680, 1490)     # phần ảnh gốc dùng cho assets/ui/world_map.jpg (khớp tools/gen_world.py)
 
 var tex_rect: TextureRect
 var info: Label

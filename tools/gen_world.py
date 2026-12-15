@@ -45,137 +45,90 @@ def line_mask(pts, half_w, shape=(H, W)):
 
 
 # ---------------------------------------------------------------- đất liền
-dark = nd.binary_dilation(lum < 150, iterations=2)
-lab, _ = nd.label(~dark)
-sea0 = lab == lab[1000, 150]
-sea0 = nd.binary_closing(sea0, iterations=12)
-op = nd.binary_opening(sea0, structure=np.ones((3, 3)), iterations=14)
-lab2, _ = nd.label(op)
-keep = set(int(lab2[y, x]) for y, x in [(1000, 150), (900, 2600), (1450, 1300), (250, 800), (1400, 2000)]) - {0}
-s2 = np.isin(lab2, list(keep))
-s2 = (nd.binary_dilation(s2, iterations=14) & sea0) | s2
-land_auto = ~s2
-lab3, _ = nd.label(land_auto)
-land_auto = nd.binary_fill_holes(lab3 == lab3[800, 1300])
-land = land_auto | poly_mask(WEST_LAND)
+fx0, fy0, fx1, fy1 = FRAME
+land = np.zeros((H, W), bool)
+land[fy0:fy1, fx0:fx1] = True
+for sp in SEAS:
+    land &= ~poly_mask(sp)
 bx0, by0, bx1, by1 = BLOCK
 land[by0:by1, bx0:bx1] = True
-for e in ISLETS:
-    land |= ellipse_mask(e)
-land = nd.binary_fill_holes(land)
-# làm mượt bờ
-land = nd.binary_opening(nd.binary_closing(land, iterations=3), iterations=2)
-land[by0:by1, bx0:bx1] = True
-for e in ISLETS:
-    land |= ellipse_mask(e)
 
 bio = np.full((H, W), SEA, np.uint8)
 bio[land] = GRASS
 
-# ---------------------------------------------------------------- đặc trưng màu
-r, g, b = im[..., 0], im[..., 1], im[..., 2]
-green = nd.uniform_filter(g - (r + b) / 2, 15)
-blue = nd.uniform_filter(b - r, 5)
-lum_s = nd.uniform_filter(lum, 5)
 
+def polys(lst):
+    m = np.zeros((H, W), bool)
+    for p in lst:
+        m |= poly_mask(p)
+    return m
+
+
+# ---------------------------------------------------------------- vùng
 swamp = poly_mask(SWAMP_AREA) & land
-mtn = np.zeros((H, W), bool)
-for p in MOUNTAINS:
-    mtn |= poly_mask(p)
-for p in POCKETS:
-    mtn &= ~poly_mask(p)
-mtn &= land
+mtn = polys(MOUNTAINS) & ~polys(POCKETS) & land
 darkland = poly_mask(DARK_LAND) & land
 city = ellipse_mask(CITY) & land
 
-forest = (green > 8.5) & land & ~swamp & ~mtn & ~darkland & ~city
-forest = nd.binary_opening(forest, iterations=2)
-bio[forest] = FOREST
+bio[polys(FORESTS) & land] = FOREST
+bio[poly_mask(HILLS) & land & (bio == GRASS)] = ROCKY
+bio[poly_mask(PLATEAU_AREA) & land] = PLATEAU
+bio[poly_mask(BATTLE_AREA) & land] = BATTLE
+bio[poly_mask(MARSH) & land] = SWAMP
 
-plateau = poly_mask(PLATEAU_AREA) & land & ~mtn & ~forest
-bio[plateau] = PLATEAU
-battle = poly_mask(BATTLE_AREA) & land & ~city
-bio[battle] = BATTLE
-
-bio[swamp] = SWAMP
-bio[swamp & (green > 7.0)] = SWAMP_FOREST
-bio[poly_mask(MUSHROOM_AREA) & land] = MUSHROOM
-
-# nước (sông/hồ vẽ màu xanh nhạt)
-water = (blue > -12) & (lum_s > 170) & land & ~mtn & ~darkland & ~city
-water = nd.binary_opening(water, iterations=1)
-lw, nlw = nd.label(water)
-sizes = nd.sum(water, lw, range(1, nlw + 1))
-water = np.isin(lw, [i + 1 for i, s in enumerate(sizes) if s >= 200])
-water = nd.binary_closing(water, iterations=2) & land
-for e in LAKES:
-    water |= ellipse_mask(e) & land
-for rv in RIVERS:
-    water |= line_mask(rv, RIVER_W) & land
-# vũng lầy: nhiễu tần thấp trong đầm (không phải rừng đầm)
 rng = np.random.default_rng(3)
 nz = nd.gaussian_filter(rng.random((H // 4, W // 4)), 3)
 nz = cv2.resize(nz.astype(np.float32), (W, H), interpolation=cv2.INTER_LINEAR)
 nz = (nz - nz.mean()) / nz.std()
-water |= swamp & (nz > 1.1) & (green < 7.0)
+bio[swamp] = SWAMP
+bio[swamp & (nz < -0.9)] = SWAMP_FOREST
+
+water = np.zeros((H, W), bool)
+for e in LAKES:
+    water |= ellipse_mask(e) & land
+for rv in RIVERS:
+    water |= line_mask(rv, RIVER_W) & land
+water |= swamp & (nz > 1.0)
+water |= poly_mask(MARSH) & (nz > 0.8)
 water[by0:by1, bx0:bx1] = False
 bio[water & ~swamp] = WATER
 bio[water & swamp] = SWAMP_WATER
 
-# núi + chân núi đá
 foot = nd.binary_dilation(mtn, iterations=3) & land & ~mtn & ~water
-bio[foot] = ROCKY
+bio[foot & (bio != FOREST)] = ROCKY
 bio[mtn] = MOUNTAIN
-bio[mtn & (np.arange(H)[:, None] < 300)] = SNOW
 
-# Vùng Bóng Tối
 bio[darkland] = DARK
-dm = np.zeros((H, W), bool)
-for p in DARK_MOUNTAINS:
-    dm |= poly_mask(p)
-bio[dm & darkland] = DARK_MTN
-bio[poly_mask(DEAD_FOREST) & darkland & ~dm] = DEADFOREST
-bio[ellipse_mask(DARK_LAKE) & land] = DARK_WATER
+bio[poly_mask(DEAD_FOREST) & land] = DEADFOREST
+dm = polys(DARK_MOUNTAINS) & ~poly_mask(SPIRE_POCKET)
+bio[dm & land] = DARK_MTN
 bio[poly_mask(VOID_CHASM) & land] = VOID
 
-# vực, vết nứt, hố bom
-bio[poly_mask(NO_BOTTOM_CHASM)] = RIFT
-rift = np.zeros((H, W), bool)
+rift = np.zeros((H, W), np.uint8)
 for (x0, y0, w0), (x1, y1, w1) in zip(RIFT_LINE[:-1], RIFT_LINE[1:]):
     n = 12
     for i in range(n + 1):
         t = i / n
-        x, y, w = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, w0 + (w1 - w0) * t
-        cv2.circle(rift.view(np.uint8), (int(x), int(y)), int(w), 1, -1)
-bio[rift & land] = RIFT
-bio[ellipse_mask(CRATER_E)] = CRATER
+        cv2.circle(rift, (int(x0 + (x1 - x0) * t), int(y0 + (y1 - y0) * t)), int(w0 + (w1 - w0) * t), 1, -1)
+bio[(rift > 0) & land] = RIFT
 
-# cát ven biển, bờ đá đen
 sea = ~land
 coast = nd.binary_dilation(sea, iterations=3) & land
-bx = BLACK_COAST
-blackbox = np.zeros((H, W), bool)
-blackbox[bx[1]:bx[3], bx[0]:bx[2]] = True
 sandable = np.isin(bio, [GRASS, FOREST, PLATEAU, BATTLE, ROCKY])
-bio[coast & sandable & ~blackbox] = SAND
-bio[coast & blackbox & ~city] = BLACKROCK
+bio[coast & sandable] = SAND
+bio[coast & np.isin(bio, [DARK, DEADFOREST])] = BLACKROCK
 
-# thành phố
 bio[city] = COBBLE
 (cx, cy), rx, ry = CITY
 ring = ellipse_mask(((cx, cy), rx, ry)) & ~ellipse_mask(((cx, cy), rx - 3, ry - 3))
 for gx, gy in CITY_GATES:
     ring &= ~ellipse_mask(((gx, gy), 7, 7))
 bio[ring & land] = WALL
-bio[poly_mask(HARBOR)] = SEA
-canal = line_mask(CANAL, 2.2)
-bio[canal & city] = WATER
 for st in CITY_STREETS:
-    m = line_mask(st, 2.6) & city & ~ring
-    bio[m & (bio == WATER)] = BRIDGE
-    bio[m & (bio == COBBLE)] = ROAD
+    m = line_mask(st, 2.6) & city & ~ring & land
+    bio[m] = ROAD
 
-# đường: qua nước/vực -> cầu, qua núi -> đèo
+pre_roads = bio.copy()
 for rd in ROADS:
     m = line_mask(rd, ROAD_W) & land
     wide = line_mask(rd, PASS_W) & land
@@ -184,23 +137,36 @@ for rd in ROADS:
     hard = np.isin(bio, [MOUNTAIN, DARK_MTN, SNOW])
     bio[wide & hard] = ROCKY
     bio[m & ~over & ~np.isin(bio, [BRIDGE, COBBLE, WALL])] = ROAD
-    # cổng thành: mở tường
     bio[m & (bio == WALL)] = ROAD
-# dải cát ngay phía bắc khối làng (bờ thẳng)
-strip = np.zeros((H, W), bool)
-strip[by0 - 3:by0, bx0 - 3:bx1 + 3] = True
-bio[strip & (bio == SEA)] = SAND
-land[strip] = True
-# cầu: lấp thành hình chữ nhật cho mép thẳng
+
 gap = np.isin(bio, [WATER, RIFT, SWAMP_WATER, DARK_WATER, BRIDGE])
 lb, nb = nd.label(bio == BRIDGE)
 for sl in nd.find_objects(lb):
     ys, xs = sl
-    if (ys.stop - ys.start) * (xs.stop - xs.start) > 900:
+    if (ys.stop - ys.start) * (xs.stop - xs.start) > 1600:
         continue
-    sub_gap = gap[sl]
-    bio[sl][sub_gap & ~np.isin(bio[sl], [SEA])] = BRIDGE
-# khối làng: để trống (cỏ) — làng vẽ riêng
+    comp = lb[sl] > 0
+    yy, xx = np.nonzero(comp)
+    hw = int(round(ROAD_W)) + 1
+    sub_b = bio[sl]
+    sub_b[comp] = np.where(gap[sl][comp], ROAD, sub_b[comp])   # tạm bỏ cầu cũ
+    # cầu thẳng theo hướng dài hơn của mảng (ngang hoặc dọc), nối dài 3px vào bờ
+    if xs.stop - xs.start >= ys.stop - ys.start:
+        cy = ys.start + int(np.median(yy))
+        y0b, y1b = cy - hw, cy + hw + 1
+        x0b, x1b = xs.start - 3, xs.stop + 3
+        band = (slice(y0b, y1b), slice(x0b, x1b))
+    else:
+        cx = xs.start + int(np.median(xx))
+        band = (slice(ys.start - 3, ys.stop + 3), slice(cx - hw, cx + hw + 1))
+    g2 = gap[band] & ~np.isin(pre_roads[band], [SEA, MOUNTAIN, DARK_MTN, WALL, VOID])
+    bio[band][g2] = BRIDGE
+    land_b = ~g2 & (bio[band] != BRIDGE) & ~np.isin(bio[band], [MOUNTAIN, DARK_MTN, SNOW, WALL, SEA, VOID])
+    bio[band][land_b] = ROAD
+    # chỗ đường cũ chéo qua nước: trả lại nước
+    sub_b = bio[sl]
+    old = comp & (sub_b == ROAD) & gap[sl]
+    sub_b[old] = pre_roads[sl][old]
 bio[by0:by1, bx0:bx1] = GRASS
 
 # ---------------------------------------------------------------- lưới biome (2 px bản đồ / ô)
@@ -330,7 +296,7 @@ with open(os.path.join(ROOT, "scripts/world_data.gd"), "w") as f:
     f.write(gd)
 
 # bản đồ cho phím M (bỏ khung ngoài), lưu thông tin để quy đổi
-crop = (40, 40, W - 40, H - 40)
+crop = (20, 20, W - 20, H - 20)
 ui = Image.open(SRC).convert("RGB").crop(crop).resize((1280, int(1280 * (crop[3] - crop[1]) / (crop[2] - crop[0]))), Image.LANCZOS)
 ui.save(os.path.join(ROOT, "assets/ui/world_map.jpg"), quality=85)
 print("ui map", ui.size, "crop", crop)
