@@ -188,3 +188,9 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - Thế giới dựng lại theo bản đồ mới (assets/source/world_map.png). Dữ liệu tay ở tools/world_def.py (biển, rừng, núi, đầm lầy, Vết Nứt, Vực Hư Không, Aethelport, 32 địa danh), chạy tools/gen_world.py để sinh lại.
 - Làng Khởi Đầu ở góc tây bắc (map 814,200). Đường qua Vết Nứt đi thẳng đứng, cầu thẳng (Cầu Tàn Tro).
 - Bản đồ phím M dùng crop (20,20,2680,1490).
+
+## v0.35 — Đường mượt, vật liệu theo vùng
+- Đường không còn vẽ theo ô: tools/gen_world.py sinh assets/world/road.png (khoảng cách có dấu tới mép đường, lọc tuyến tính), shader vẽ mép mềm + viền 1px.
+- Vật liệu (kênh B của biome.png / biome_hi.png): đất ngoài đồng, đá lát gần làng/đồn, sỏi qua núi, đá tro ở vùng Bóng Tối, đá phiến trong thành phố, ván gỗ ở đầm (chưa có đường qua đầm). Đoạn vật liệu ngắn < 24 px bản đồ được gộp.
+- Nền vẽ từ assets/world/biome_hi.png (1 ô = 8 px) với vote 3x3 bo tròn bậc thang; cỏ lặp kiểu soi gương để hết đường nối thẳng.
+- Cầu rộng 40 px khớp đường (BRIDGE_HW). Test nhanh: -- --worldshots --roads.

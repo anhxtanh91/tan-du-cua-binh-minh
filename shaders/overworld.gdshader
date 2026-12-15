@@ -5,6 +5,8 @@ shader_type canvas_item;
 uniform sampler2D biome : filter_nearest;
 uniform sampler2D grass_tex : filter_nearest, repeat_enable;
 uniform sampler2D atlas : filter_nearest, repeat_enable;
+uniform sampler2D road_sdf : filter_linear;
+uniform sampler2D biome_hi : filter_nearest;   // 1 ô = cell/2
 uniform vec2 grid_origin;
 uniform vec2 grid_size;
 uniform float cell = 16.0;
@@ -28,25 +30,93 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
+const float HC = 8.0;
+
+ivec2 cell_of(vec2 w) { return ivec2(floor((w - grid_origin) / HC)); }
+
+bool inside(ivec2 c) { return c.x >= 0 && c.y >= 0 && c.x < int(grid_size.x) * 2 && c.y < int(grid_size.y) * 2; }
+
+// R = biome (có ROAD/BRIDGE), G = nền thật dưới đường, B = vật liệu đường
 int raw_bio(vec2 w) {
-	ivec2 c = ivec2(floor((w - grid_origin) / cell));
-	if (c.x < 0 || c.y < 0 || c.x >= int(grid_size.x) || c.y >= int(grid_size.y)) return SEA;
-	return int(texelFetch(biome, c, 0).r * 255.0 + 0.5);
+	ivec2 c = cell_of(w);
+	if (!inside(c)) return SEA;
+	return int(texelFetch(biome_hi, c, 0).r * 255.0 + 0.5);
+}
+
+int base_at(ivec2 c) {
+	if (!inside(c)) return SEA;
+	vec4 t = texelFetch(biome_hi, c, 0);
+	int r = int(t.r * 255.0 + 0.5);
+	return r == BRIDGE ? BRIDGE : int(t.g * 255.0 + 0.5);
 }
 
 vec2 jit(vec2 w) {
 	vec2 q = floor(w / 2.0) * 2.0;   // răng cưa theo khối 2px cho hợp pixel art
-	return w + (vec2(vnoise(q / 23.0), vnoise(q / 23.0 + 17.3)) - 0.5) * 18.0
-		+ (vec2(vnoise(q / 6.0 + 3.1), vnoise(q / 6.0 + 9.7)) - 0.5) * 4.0;
+	return q + (vec2(vnoise(q / 53.0), vnoise(q / 53.0 + 17.3)) - 0.5) * 34.0
+		+ (vec2(vnoise(q / 13.0 + 3.1), vnoise(q / 13.0 + 9.7)) - 0.5) * 8.0;
 }
 
-int bio(vec2 w) {
-	// cầu giữ mép thẳng (không răng cưa)
-	int r = raw_bio(w);
+// chọn biome theo "phiếu" song tuyến của 4 ô quanh điểm -> mép cong mềm, không góc vuông
+int soft_bio(vec2 p) {
+	vec2 g = (p - grid_origin) / HC - 0.5;
+	ivec2 c0 = ivec2(floor(g));
+	vec2 f = fract(g);
+	int b0 = base_at(c0); int b1 = base_at(c0 + ivec2(1, 0));
+	int b2 = base_at(c0 + ivec2(0, 1)); int b3 = base_at(c0 + ivec2(1, 1));
+	float w0 = (1.0 - f.x) * (1.0 - f.y); float w1 = f.x * (1.0 - f.y);
+	float w2 = (1.0 - f.x) * f.y; float w3 = f.x * f.y;
+	float s0 = w0 + (b1 == b0 ? w1 : 0.0) + (b2 == b0 ? w2 : 0.0) + (b3 == b0 ? w3 : 0.0);
+	float s1 = w1 + (b0 == b1 ? w0 : 0.0) + (b2 == b1 ? w2 : 0.0) + (b3 == b1 ? w3 : 0.0);
+	float s2 = w2 + (b0 == b2 ? w0 : 0.0) + (b1 == b2 ? w1 : 0.0) + (b3 == b2 ? w3 : 0.0);
+	float s3 = w3 + (b0 == b3 ? w0 : 0.0) + (b1 == b3 ? w1 : 0.0) + (b2 == b3 ? w2 : 0.0);
+	int best = b0; float bs = s0;
+	if (s1 > bs) { best = b1; bs = s1; }
+	if (s2 > bs) { best = b2; bs = s2; }
+	if (s3 > bs) { best = b3; }
+	return best;
+}
+
+// vote mượt 3x3 ô (lều bán kính 1.5 ô): bo tròn bậc thang của lưới
+int smooth_bio(vec2 p) {
+	vec2 g = (p - grid_origin) / HC - 0.5;
+	ivec2 c0 = ivec2(floor(g + 0.5)) - ivec2(1);
+	int lab[9]; float wt[9];
+	for (int k = 0; k < 9; k++) {
+		ivec2 c = c0 + ivec2(k % 3, k / 3);
+		vec2 d = abs(vec2(c) - g);
+		wt[k] = max(0.0, 1.5 - d.x) * max(0.0, 1.5 - d.y);
+		lab[k] = base_at(c);
+	}
+	int best = lab[4]; float bs = -1.0;
+	for (int k = 0; k < 9; k++) {
+		float sc = 0.0;
+		for (int m = 0; m < 9; m++) sc += lab[m] == lab[k] ? wt[m] : 0.0;
+		if (sc > bs) { bs = sc; best = lab[k]; }
+	}
+	return best;
+}
+
+int fix_bridge(int j, vec2 w, int r) {
 	if (r == BRIDGE) return r;
-	int j = raw_bio(jit(w));
-	if (j == BRIDGE) return r;
+	if (j == BRIDGE) return base_at(cell_of(w));
 	return j;
+}
+
+// bản chính xác (cho ô đang vẽ và viền)
+int bio(vec2 w) { int r = raw_bio(w); if (r == BRIDGE) return r; return fix_bridge(smooth_bio(jit(w)), w, r); }
+// bản nhanh (cho các phép thử xa: bờ nước, vách, bóng)
+int bio_f(vec2 w) { int r = raw_bio(w); if (r == BRIDGE) return r; return fix_bridge(soft_bio(jit(w)), w, r); }
+
+// khoảng cách có dấu tới mép đường (px), âm = trên đường
+float road_d(vec2 w) {
+	vec2 uv = (w - grid_origin) / (grid_size * cell);
+	return (texture(road_sdf, uv).r * 255.0 - 64.0) * 0.5;
+}
+
+int road_mat(vec2 w) {
+	ivec2 c = cell_of(w);
+	if (!inside(c)) return 0;
+	return int(texelFetch(biome_hi, c, 0).b * 255.0 + 0.5);
 }
 
 bool is_water(int b) { return b == SEA || b == WATER || b == SWAMP_WATER || b == DARK_WATER; }
@@ -69,7 +139,9 @@ vec3 atl(int row, vec2 w, float cell_sz) {
 vec3 grass(vec2 w) {
 	vec2 c = floor((w + (vec2(vnoise(w / 37.0), vnoise(w / 37.0 + 9.0)) - 0.5) * 60.0) / 384.0);
 	vec2 off = floor(vec2(hash(c + 1.3), hash(c + 7.1)) * vec2(2048.0, 1408.0));
-	ivec2 t = ivec2(mod(w + off, vec2(2048.0, 1408.0)));
+	// lặp kiểu soi gương: không có đường nối thẳng ở mép ảnh
+	vec2 m = mod(w + off, vec2(4096.0, 2816.0));
+	ivec2 t = ivec2(min(m, vec2(4095.0, 2815.0) - m));
 	return texelFetch(grass_tex, t, 0).rgb;
 }
 
@@ -83,8 +155,8 @@ vec3 water(vec2 w, int b) {
 	bool near = false; bool shore = false;
 	for (int i = 0; i < 4; i++) {
 		vec2 d = vec2(float(i == 0) - float(i == 1), float(i == 2) - float(i == 3));
-		if (!is_water(bio(w + d * 7.0))) shore = true;
-		if (!is_water(bio(w + d * 22.0))) near = true;
+		if (!is_water(bio(w + d * 5.0))) shore = true;
+		if (!is_water(bio_f(w + d * 22.0))) near = true;
 	}
 	vec3 col = (b == SEA && !near) ? deep : mid;
 	float t = TIME;
@@ -126,6 +198,74 @@ vec3 ground(int b, vec2 w) {
 	return vec3(0.0);
 }
 
+vec2 road_grad(vec2 w) {
+	return vec2(road_d(w + vec2(3.0, 0.0)) - road_d(w - vec2(3.0, 0.0)), road_d(w + vec2(0.0, 3.0)) - road_d(w - vec2(0.0, 3.0)));
+}
+
+// hướng dọc đường (không phụ thuộc dấu): trục chính của tensor cấu trúc quanh điểm
+vec2 road_tangent(vec2 w) {
+	vec3 j = vec3(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec2 o = vec2(float(i == 0) - float(i == 1), float(i == 2) - float(i == 3)) * 7.0;
+		vec2 g = road_grad(w + o);
+		j += vec3(g.x * g.x, g.x * g.y, g.y * g.y);
+	}
+	float th = 0.5 * atan(2.0 * j.y, j.x - j.z);   // hướng pháp tuyến
+	return vec2(-sin(th), cos(th));
+}
+
+vec3 flagstone(vec2 w) {
+	float row = floor(w.y / 14.0);
+	float x = w.x + (mod(row, 2.0) < 1.0 ? 0.0 : 11.0);
+	vec2 id = vec2(floor(x / 22.0), row);
+	vec2 f = vec2(mod(x, 22.0), mod(w.y, 14.0));
+	if (f.x < 1.0 || f.y < 1.0) return vec3(0.30, 0.28, 0.27);
+	float h = hash(id);
+	vec3 c = mix(vec3(0.58, 0.55, 0.50), vec3(0.70, 0.66, 0.58), h);
+	if (f.y < 2.0 || f.x < 2.0) c *= 1.12;
+	if (f.y > 12.0) c *= 0.82;
+	if (hash(floor(w / 2.0)) > 0.93) c *= 0.9;
+	return c;
+}
+
+// vật liệu: 1 đất, 2 đá lát (làng), 3 sỏi (núi), 4 ván gỗ (đầm), 5 đá đen (Bóng Tối), 6 đá phiến (thành phố)
+vec3 road_surface(int m, vec2 w, float d, float e) {
+	vec3 c;
+	if (m == 2) {
+		c = atl(5, w, 4096.0) * 1.05;
+		if (e > -3.0) c *= 0.86;
+	} else if (m == 6) {
+		c = flagstone(w);
+	} else if (m == 3) {
+		c = vnoise(w / 11.0) > 0.45 ? atl(2, w, 160.0) * 1.12 : atl(0, w, 160.0) * vec3(0.92, 0.92, 0.95);
+		if (hash(floor(w / 2.0) + 4.1) > 0.9) c = vec3(0.66, 0.64, 0.60);
+		if (e > -3.0) c *= 0.85;
+	} else if (m == 4) {
+		vec2 t = road_tangent(w);
+		float u = dot(w, t);
+		float k = floor(u / 7.0);
+		float fu = mod(u, 7.0);
+		c = mix(vec3(0.47, 0.34, 0.22), vec3(0.58, 0.43, 0.29), hash(vec2(k, 2.0)));
+		if (fu < 1.2) c = vec3(0.22, 0.15, 0.11);
+		else if (fu < 2.2) c *= 1.12;
+		if (e > -3.5) c = vec3(0.33, 0.23, 0.16);   // dầm hai bên
+		if (e > -3.5 && mod(u, 42.0) < 4.0) c = vec3(0.25, 0.17, 0.12);   // cọc
+	} else if (m == 5) {
+		vec3 dd = atl(0, w, 160.0);
+		c = vec3(dot(dd, vec3(0.333))) * vec3(0.62, 0.56, 0.74);
+		if (hash(floor(w / 3.0) + 1.7) > 0.985) c = vec3(0.62, 0.35, 0.78);
+		if (e > -3.0) c *= 0.8;
+	} else {
+		c = atl(0, w, 160.0) * vec3(0.95, 0.93, 0.92);
+		// vệt bánh xe
+		if (abs(d + 11.0) < 1.2 && vnoise(w / 13.0) > 0.32) c *= 0.84;
+		// cỏ mọc lốm đốm giữa đường
+		if (abs(d + 20.0) < 3.5 && vnoise(w / 6.0 + 2.0) > 0.7) c = grass(w) * 0.95;
+		if (e > -3.0) c *= 0.88;
+	}
+	return c;
+}
+
 void fragment() {
 	vec2 w = floor(wpos) + 0.5;
 	int b = bio(w);
@@ -137,11 +277,11 @@ void fragment() {
 		bool edge = false;
 		for (int i = 0; i < 4; i++) {
 			vec2 d = vec2(float(i == 0) - float(i == 1), float(i == 2) - float(i == 3));
-			int n = bio(w + d * 6.0);
+			int n = bio_f(w + d * 6.0);
 			if (n != RIFT && n != CRATER) edge = true;
 		}
 		col = vec3(0.04, 0.03, 0.06);
-		if (bio(w + vec2(0.0, -8.0)) != b && bio(w + vec2(0.0, -8.0)) != RIFT) col = vec3(0.23, 0.20, 0.18);  // vách
+		if (bio_f(w + vec2(0.0, -8.0)) != b && bio_f(w + vec2(0.0, -8.0)) != RIFT) col = vec3(0.23, 0.20, 0.18);  // vách
 		float g = vnoise(w / 9.0 + vec2(0.0, TIME * 0.5));
 		if (edge && g > 0.62) col = vec3(0.45, 0.22, 0.60);
 		if (!edge && hash(floor(w / 3.0) + floor(TIME * 2.0)) > 0.997) col = vec3(0.72, 0.38, 0.88);
@@ -153,8 +293,8 @@ void fragment() {
 		col = ground(b, w);
 		// vách núi: mặt đứng tối ở phía dưới khối núi
 		if (is_high(b)) {
-			int d1 = bio(w + vec2(0.0, 5.0));
-			int d2 = bio(w + vec2(0.0, 12.0));
+			int d1 = bio_f(w + vec2(0.0, 5.0));
+			int d2 = bio_f(w + vec2(0.0, 12.0));
 			if (!is_high(d1) || !is_high(d2)) {
 				col *= (mod(floor(w.x / 3.0), 3.0) < 1.0) ? 0.55 : 0.68;
 				if (b == WALL) col = atl(5, w, 4096.0) * 0.6;
@@ -163,7 +303,7 @@ void fragment() {
 			if (!is_high(u)) col = mix(col, vec3(1.0), 0.18);
 		} else {
 			// bóng đổ phía nam núi/tường
-			if (is_high(bio(w + vec2(0.0, -10.0))) || is_high(bio(w + vec2(3.0, -16.0)))) col *= 0.72;
+			if (is_high(bio_f(w + vec2(0.0, -10.0))) || is_high(bio_f(w + vec2(3.0, -16.0)))) col *= 0.72;
 		}
 	}
 	// viền tối 1px ở ranh giới (lớp cao hơn vẽ viền)
@@ -174,6 +314,23 @@ void fragment() {
 		if (n != b && layer(n) < ly) {
 			col = ly == 3 ? vec3(0.13, 0.11, 0.18) : vec3(0.24, 0.21, 0.30);
 			break;
+		}
+	}
+	// đường: trường khoảng cách mượt, mép mềm có viền 1px
+	if (!is_water(b) && !is_high(b) && b != RIFT && b != VOID && b != CRATER && b != BRIDGE) {
+		float d = road_d(w);
+		if (d < 4.0) {
+			int m = road_mat(jit(w));
+			if (m > 0) {
+				bool straight = m == 2 || m == 4 || m == 6;
+				float e = d + (straight ? (vnoise(w / 9.0) - 0.5) * 1.5 : (vnoise(w / 7.0) - 0.5) * 5.0 + (vnoise(w / 2.5) - 0.5) * 1.5);
+				e = floor(e);
+				if (e < 0.0) {
+					col = e > -1.0 ? (m == 5 ? vec3(0.16, 0.10, 0.20) : vec3(0.22, 0.16, 0.12)) : road_surface(m, w, d, e);
+				} else if (e < 2.0 && m != 4) {
+					col *= 0.8;   // bóng nhẹ ngoài mép
+				}
+			}
 		}
 	}
 	COLOR = vec4(col, 1.0);

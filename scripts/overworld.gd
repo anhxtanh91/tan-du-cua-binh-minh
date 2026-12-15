@@ -63,6 +63,8 @@ func _build_ground() -> void:
 	m.set_shader_parameter("biome", s.texture)
 	m.set_shader_parameter("grass_tex", load(ENV + "ground_grass_big.png"))
 	m.set_shader_parameter("atlas", load(WRES + "terrain_atlas.png"))
+	m.set_shader_parameter("road_sdf", load(WRES + "road.png"))
+	m.set_shader_parameter("biome_hi", load(WRES + "biome_hi.png"))
 	m.set_shader_parameter("grid_origin", D.GRID_ORIGIN)
 	m.set_shader_parameter("grid_size", Vector2(D.GRID_SIZE))
 	m.set_shader_parameter("cell", float(D.CELL))

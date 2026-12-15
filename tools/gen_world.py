@@ -124,9 +124,6 @@ ring = ellipse_mask(((cx, cy), rx, ry)) & ~ellipse_mask(((cx, cy), rx - 3, ry - 
 for gx, gy in CITY_GATES:
     ring &= ~ellipse_mask(((gx, gy), 7, 7))
 bio[ring & land] = WALL
-for st in CITY_STREETS:
-    m = line_mask(st, 2.6) & city & ~ring & land
-    bio[m] = ROAD
 
 pre_roads = bio.copy()
 for rd in ROADS:
@@ -137,7 +134,7 @@ for rd in ROADS:
     hard = np.isin(bio, [MOUNTAIN, DARK_MTN, SNOW])
     bio[wide & hard] = ROCKY
     bio[m & ~over & ~np.isin(bio, [BRIDGE, COBBLE, WALL])] = ROAD
-    bio[m & (bio == WALL)] = ROAD
+    bio[m & (bio == WALL)] = COBBLE   # cổng thành
 
 gap = np.isin(bio, [WATER, RIFT, SWAMP_WATER, DARK_WATER, BRIDGE])
 lb, nb = nd.label(bio == BRIDGE)
@@ -147,7 +144,7 @@ for sl in nd.find_objects(lb):
         continue
     comp = lb[sl] > 0
     yy, xx = np.nonzero(comp)
-    hw = int(round(ROAD_W)) + 1
+    hw = BRIDGE_HW
     sub_b = bio[sl]
     sub_b[comp] = np.where(gap[sl][comp], ROAD, sub_b[comp])   # tạm bỏ cầu cũ
     # cầu thẳng theo hướng dài hơn của mảng (ngang hoặc dọc), nối dài 3px vào bờ
@@ -169,12 +166,78 @@ for sl in nd.find_objects(lb):
     sub_b[old] = pre_roads[sl][old]
 bio[by0:by1, bx0:bx1] = GRASS
 
+# ---------------------------------------------------------------- nền dưới đường + vật liệu đường
+# Đường không vẽ theo ô nữa: shader vẽ đường từ trường khoảng cách mượt (assets/world/road.png).
+# Kênh G của biome.png là nền thật bên dưới ô ROAD; kênh B là vật liệu đường gần nhất.
+under = bio.copy()
+rm = bio == ROAD
+pr = pre_roads.copy()
+pr[np.isin(pr, [MOUNTAIN, DARK_MTN, SNOW])] = ROCKY
+pr[pr == WALL] = COBBLE
+pr[np.isin(pr, [WATER, RIFT, SWAMP_WATER, DARK_WATER, SEA, VOID, ROAD])] = GRASS
+under[rm] = pr[rm]
+
+M_DIRT, M_COBBLE, M_GRAVEL, M_BOARD, M_DARK, M_PAVED = 1, 2, 3, 4, 5, 6
+yy_, xx_ = np.mgrid[0:H, 0:W]
+town = np.zeros((H, W), bool)
+for name, mx, my, kind, rad in PLACES:
+    if kind in ("village", "village_small", "outpost", "home"):
+        town |= (xx_ - mx) ** 2 + (yy_ - my) ** 2 < 38 ** 2
+del yy_, xx_
+city_m = ellipse_mask(((CITY[0][0], CITY[0][1]), CITY[1] + 22, CITY[2] + 22))
+cl = np.zeros((H, W), np.uint8)       # tâm đường, giá trị = vật liệu
+u = pre_roads
+mat = np.full((H, W), M_DIRT, np.uint8)
+mat[np.isin(u, [MOUNTAIN, DARK_MTN, SNOW])] = M_GRAVEL
+mat[np.isin(u, [SWAMP, SWAMP_FOREST, SWAMP_WATER])] = M_BOARD
+mat[np.isin(u, [DARK, DEADFOREST, BLACKROCK, VOID, CRATER])] = M_DARK
+mat[town] = M_COBBLE
+mat[city_m] = M_COBBLE
+MIN_RUN = 24   # đoạn vật liệu ngắn hơn (px bản đồ) thì theo đoạn trước
+for rd in ROADS:
+    pts = []
+    for a, b in zip(rd[:-1], rd[1:]):
+        n = int(max(abs(b[0] - a[0]), abs(b[1] - a[1]))) + 1
+        for t in np.linspace(0, 1, n, endpoint=False):
+            pts.append((int(round(a[0] + (b[0] - a[0]) * t)), int(round(a[1] + (b[1] - a[1]) * t))))
+    pts.append((int(rd[-1][0]), int(rd[-1][1])))
+    ms = [int(mat[y, x]) for x, y in pts]
+    changed = True
+    while changed:
+        changed = False
+        runs = []
+        i = 0
+        while i < len(ms):
+            j = i
+            while j < len(ms) and ms[j] == ms[i]:
+                j += 1
+            runs.append((i, j))
+            i = j
+        for k, (i, j) in enumerate(runs):
+            if j - i < MIN_RUN and len(runs) > 1 and ms[i] != M_COBBLE:
+                rep = ms[runs[k - 1][0]] if k > 0 else ms[runs[k + 1][0]]
+                if rep != ms[i]:
+                    ms[i:j] = [rep] * (j - i)
+                    changed = True
+                    break
+    for (x, y), v in zip(pts, ms):
+        cl[y, x] = v
+for st in CITY_STREETS:
+    m = np.zeros((H, W), np.uint8)
+    for a, b in zip(st[:-1], st[1:]):
+        cv2.line(m, (int(a[0]), int(a[1])), (int(b[0]), int(b[1])), 1, 1)
+    cl[m.astype(bool)] = M_PAVED
+_, (iy, ix) = nd.distance_transform_edt(cl == 0, return_indices=True)
+road_mat = cl[iy, ix]
+
 # ---------------------------------------------------------------- lưới biome (2 px bản đồ / ô)
 gx0, gy0, gx1, gy1 = GRID
 sub = bio[gy0:gy1, gx0:gx1]
 gh, gw = sub.shape[0] // CELL_MAP, sub.shape[1] // CELL_MAP
 # lấy mẫu "mode" đơn giản: điểm giữa ô
 grid = sub[CELL_MAP // 2::CELL_MAP, CELL_MAP // 2::CELL_MAP][:gh, :gw].copy()
+grid_under = under[gy0:gy1, gx0:gx1][CELL_MAP // 2::CELL_MAP, CELL_MAP // 2::CELL_MAP][:gh, :gw].copy()
+grid_mat = road_mat[gy0:gy1, gx0:gx1][CELL_MAP // 2::CELL_MAP, CELL_MAP // 2::CELL_MAP][:gh, :gw].copy()
 blocked = np.isin(grid, list(BLOCKED))
 
 # kiểm tra liên thông từ làng
@@ -210,7 +273,39 @@ for name, mx, my, kind, rad in PLACES:
 print("không tới được:", bad)
 
 os.makedirs(os.path.join(ROOT, "assets/world"), exist_ok=True)
-Image.fromarray(grid).save(os.path.join(ROOT, "assets/world/biome.png"))
+Image.fromarray(np.dstack([grid, grid_under, grid_mat])).save(os.path.join(ROOT, "assets/world/biome.png"))
+# bản độ phân giải gấp đôi (1 ô = 8 px game) chỉ để shader vẽ mép mượt hơn
+hi = np.dstack([bio[gy0:gy0 + gh * CELL_MAP, gx0:gx0 + gw * CELL_MAP], under[gy0:gy0 + gh * CELL_MAP, gx0:gx0 + gw * CELL_MAP],
+                road_mat[gy0:gy0 + gh * CELL_MAP, gx0:gx0 + gw * CELL_MAP]])
+Image.fromarray(hi).save(os.path.join(ROOT, "assets/world/biome_hi.png"))
+
+# trường khoảng cách có dấu tới mép đường (px game) tại tâm ô, lọc tuyến tính trong shader
+cyc = (np.arange(gh) + 0.5) * cell_world + W0[1]
+cxc = (np.arange(gw) + 0.5) * cell_world + W0[0]
+PX, PY = np.meshgrid(cxc, cyc)
+sdf = np.full((gh, gw), 1e9, np.float32)
+segs = [(rd, ROAD_HW) for rd in ROADS] + [(st, STREET_HW) for st in CITY_STREETS]
+for rd, hw in segs:
+    pts = [map_to_world(*p) for p in rd]
+    for (ax, ay), (bx, by) in zip(pts[:-1], pts[1:]):
+        x0, x1 = min(ax, bx) - 200, max(ax, bx) + 200
+        y0, y1 = min(ay, by) - 200, max(ay, by) + 200
+        ci0, ci1 = np.searchsorted(cxc, [x0, x1])
+        cj0, cj1 = np.searchsorted(cyc, [y0, y1])
+        if ci1 <= ci0 or cj1 <= cj0:
+            continue
+        px, py = PX[cj0:cj1, ci0:ci1], PY[cj0:cj1, ci0:ci1]
+        dx, dy = bx - ax, by - ay
+        t = np.clip(((px - ax) * dx + (py - ay) * dy) / max(dx * dx + dy * dy, 1e-6), 0, 1)
+        d = np.hypot(px - ax - t * dx, py - ay - t * dy) - hw
+        sdf[cj0:cj1, ci0:ci1] = np.minimum(sdf[cj0:cj1, ci0:ci1], d)
+# trong khối làng: không vẽ đường của thế giới (làng có nền riêng)
+bxw0, byw0 = world_to_cell(*map_to_world(bx0, by0))
+bxw1, byw1 = world_to_cell(*map_to_world(bx1, by1))
+sdf[max(byw0, 0):byw1, max(bxw0, 0):bxw1] = np.maximum(sdf[max(byw0, 0):byw1, max(bxw0, 0):bxw1], 60)
+enc = np.clip(sdf * 2 + 64, 0, 255).round().astype(np.uint8)
+Image.fromarray(enc).save(os.path.join(ROOT, "assets/world/road.png"))
+print("road.png", enc.shape, "ô có đường", int((sdf < 0).sum()))
 
 # ảnh xem trước
 pal = np.array([

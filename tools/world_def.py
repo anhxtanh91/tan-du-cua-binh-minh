@@ -123,6 +123,9 @@ ROADS = [
 ]
 ROAD_W = 2.6
 PASS_W = 5.0
+ROAD_HW = 20      # nửa bề rộng đường (px game)
+STREET_HW = 18
+BRIDGE_HW = 2     # nửa bề rộng cầu (px bản đồ) -> cầu rộng 5 px bản đồ = 40 px game
 
 PLACES = [
     ("Làng Khởi Đầu (Làng An Bình)", 880, 300, "home", 60),
