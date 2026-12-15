@@ -20,6 +20,17 @@ var crystals := 0        # Mảnh Pha Lê (quái ngày)
 var ash := 0             # Tro Hư Không (quái đêm)
 var crown_shards := 0    # Mảnh vương miện Ma Vương (mini-boss)
 
+# Vật phẩm dùng nhanh (phím 1-4)
+const ITEM_IDS := ["potion", "stamina", "oil", "holy"]
+const ITEMS := {
+	"potion": {"name": "Bình Hồi Máu", "desc": "Hồi 40 máu", "price": 2},
+	"stamina": {"name": "Bình Thể Lực", "desc": "Đầy thể lực, hồi nhanh gấp đôi trong 10 giây", "price": 1},
+	"oil": {"name": "Dầu Đèn", "desc": "Đèn lồng sáng rộng gấp rưỡi trong 30 giây (lộ Bóng Ma từ xa)", "price": 2},
+	"holy": {"name": "Nước Thánh", "desc": "Miễn mọi sát thương trong 5 giây", "price": 3},
+}
+var items := {"potion": 2, "stamina": 0, "oil": 0, "holy": 0}
+var god_mode := false     # cheat 1905
+
 # Nâng cấp
 var sword_level := 0     # Garan ban ngày
 var wave_level := 0      # Garan đêm: Nhát Chém Tàn Dư
@@ -148,6 +159,10 @@ func darkness() -> float:
 
 
 func add_item(kind: String, n: int) -> void:
+	if items.has(kind):
+		items[kind] = int(items[kind]) + n
+		inventory_changed.emit()
+		return
 	match kind:
 		"crystal":
 			crystals += n
@@ -171,8 +186,12 @@ func _setup_input() -> void:
 		"attack": [KEY_J, "mouse_1"],
 		"dash": [KEY_SPACE, KEY_K],
 		"block": [KEY_L, "mouse_2"],
-		"skill_q": [KEY_Q, KEY_1],
-		"skill_e": [KEY_E, KEY_2],
+		"skill_q": [KEY_Q],
+		"skill_e": [KEY_E],
+		"item_1": [KEY_1, KEY_KP_1],
+		"item_2": [KEY_2, KEY_KP_2],
+		"item_3": [KEY_3, KEY_KP_3],
+		"item_4": [KEY_4, KEY_KP_4],
 		"interact": [KEY_F, KEY_ENTER],
 		"ui_close": [KEY_ESCAPE],
 		"debug_hour": [KEY_F5],
@@ -180,6 +199,8 @@ func _setup_input() -> void:
 		"menu_1": [KEY_1, KEY_KP_1],
 		"menu_2": [KEY_2, KEY_KP_2],
 		"menu_3": [KEY_3, KEY_KP_3],
+		"menu_4": [KEY_4, KEY_KP_4],
+		"menu_5": [KEY_5, KEY_KP_5],
 	}
 	for action in map:
 		if not InputMap.has_action(action):

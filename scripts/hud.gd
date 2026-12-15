@@ -31,6 +31,9 @@ var boss_root: Control
 var boss_bar: ColorRect
 var help_panel: PanelContainer
 var region_label: Label
+var item_slots: Array[Control] = []
+var god_label: Label
+var _cheat_buf := ""
 var world_map: Control
 var _region_tw: Tween
 var victory_panel: PanelContainer
@@ -143,6 +146,47 @@ void fragment(){
 	e_box = _skill_box("E", "Phong Ấn")
 	e_box.position = Vector2(46, 236)
 	root.add_child(e_box)
+
+	# Thanh vật phẩm 1-4 (giữa dưới)
+	for i in range(4):
+		var id: String = GS.ITEM_IDS[i]
+		var slot := Control.new()
+		slot.position = Vector2(188 + i * 26, 242)
+		var sbg := ColorRect.new()
+		sbg.color = Color(0.05, 0.05, 0.1, 0.85)
+		sbg.size = Vector2(22, 22)
+		slot.add_child(sbg)
+		var fr := ReferenceRect.new()
+		fr.border_color = Color("#c9a24a")
+		fr.editor_only = false
+		fr.size = Vector2(22, 22)
+		slot.add_child(fr)
+		var ic := TextureRect.new()
+		ic.texture = load("res://assets/icons/item_%s.png" % id)
+		ic.position = Vector2(2, 2)
+		slot.add_child(ic)
+		var kl := _label(str(i + 1), FONT_S - 1, Color("#ffe08a"))
+		kl.position = Vector2(1, -3)
+		slot.add_child(kl)
+		var cl := _label("0", FONT_S - 1)
+		cl.name = "Count"
+		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		cl.position = Vector2(0, 11)
+		cl.size = Vector2(21, 10)
+		slot.add_child(cl)
+		root.add_child(slot)
+		item_slots.append(slot)
+	# chỉ báo cheat bất tử
+	god_label = _label("BẤT TỬ (1905)", FONT_S - 1, Color("#7fe3ff"))
+	god_label.position = Vector2(31, 76)
+	god_label.visible = false
+	root.add_child(god_label)
+	# số phiên bản (góc phải dưới)
+	var ver := _label("v" + str(ProjectSettings.get_setting("application/config/version", "?")), FONT_S - 1, Color(1, 1, 1, 0.55))
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ver.position = Vector2(376, 258)
+	ver.size = Vector2(100, 10)
+	root.add_child(ver)
 
 	# Đồng hồ + túi đồ + mục tiêu (đồng hồ góc trái, túi đồ + mục tiêu góc phải)
 	# Đồng hồ ngày/đêm (day-night-cycle-ui.aseprite của bạn: khung + bánh xe, kim quay quanh chốt giữa)
@@ -267,7 +311,7 @@ void fragment(){
 	menu_title = _label("", FONT_M, Color("#ffd27a"))
 	menu_desc = _label("", FONT_S, Color(0.8, 0.85, 1))
 	menu_list = VBoxContainer.new()
-	var mh := _label("[1] [2] [3] chọn  ·  [Esc / F] đóng", 7, Color(0.7, 0.7, 0.8))
+	var mh := _label("[1-5] chọn  ·  [Esc / F] đóng", 7, Color(0.7, 0.7, 0.8))
 	mv.add_child(menu_title)
 	mv.add_child(menu_desc)
 	mv.add_child(menu_list)
@@ -284,9 +328,9 @@ void fragment(){
 		"Chuột trái / J: chém (combo 3 đòn)\n" +
 		"Space / K: Bước Nhảy Hư Không\n" +
 		"Chuột phải / L: đỡ (bấm đúng lúc = Parry)\n" +
-		"Q / 1: Nhát Chém Tàn Dư\n" +
-		"E / 2: Ấn Chú Phong Ấn\n" +
-		"F: tương tác  ·  M: bản đồ thế giới\n" +
+		"Q: Nhát Chém Tàn Dư\n" +
+		"E: Ấn Chú Phong Ấn\n" +
+		"1 2 3 4: dùng vật phẩm  ·  F: tương tác  ·  M: bản đồ\n" +
 		"F5: +1 giờ  ·  T: tua x20", 7, Color(0.85, 0.9, 1))
 	help_panel.add_child(hl)
 	root.add_child(help_panel)
@@ -351,6 +395,7 @@ func _skill_box(key: String, title: String) -> Control:
 
 # ------------------------------------------------------------ cập nhật
 func _process(delta: float) -> void:
+	region_label.visible = not is_busy()
 	var p = GS.player
 	if p != null:
 		hp_bar.size.x = 80.0 * clampf(p.hp / p.max_hp, 0.0, 1.0)
@@ -398,6 +443,13 @@ func _update_boss() -> void:
 
 
 func _refresh_objectives() -> void:
+	for i in range(item_slots.size()):
+		var n := int(GS.items[GS.ITEM_IDS[i]])
+		var slot := item_slots[i]
+		(slot.get_node("Count") as Label).text = str(n)
+		slot.modulate = Color.WHITE if n > 0 else Color(1, 1, 1, 0.45)
+	if god_label:
+		god_label.visible = GS.god_mode
 	inv_label.text = "Pha Lê %d   Tro Hư Không %d   Mảnh Vương Miện %d" % [GS.crystals, GS.ash, GS.crown_shards]
 	var q := ""
 	match GS.quest_state:
@@ -425,6 +477,34 @@ func _show_victory() -> void:
 
 
 # ------------------------------------------------------------ API
+## Gõ 1905 ở bất cứ đâu: bật/tắt bất tử. (Phím 1 vừa dùng Bình Hồi Máu thì được hoàn lại.)
+func _cheat_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	var k: int = event.physical_keycode
+	var d := -1
+	if k >= KEY_0 and k <= KEY_9:
+		d = k - KEY_0
+	elif k >= KEY_KP_0 and k <= KEY_KP_9:
+		d = k - KEY_KP_0
+	if d < 0:
+		_cheat_buf = ""
+		return
+	_cheat_buf = (_cheat_buf + str(d)).right(4)
+	if _cheat_buf == "1905":
+		_cheat_buf = ""
+		GS.god_mode = not GS.god_mode
+		var p = GS.player
+		if p and p.last_item_used == "potion" and Time.get_ticks_msec() - p.last_item_time < 4000:
+			GS.items["potion"] = int(GS.items["potion"]) + 1
+			p.hp = p.hp_before_item
+			p.last_item_used = ""
+		if p and GS.god_mode:
+			p.hp = p.max_hp
+		toast("Cheat: BẤT TỬ " + ("BẬT" if GS.god_mode else "TẮT"))
+		GS.inventory_changed.emit()
+
+
 ## Tên vùng hiện mờ dần ở giữa phía trên màn hình
 func show_region(name: String) -> void:
 	region_label.text = "— " + name + " —"
@@ -523,6 +603,7 @@ func is_busy() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	_cheat_input(event)
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_H:
 		help_panel.visible = not help_panel.visible
 		return
@@ -550,6 +631,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_choose(1)
 		elif event.is_action_pressed("menu_3"):
 			_choose(2)
+		elif event.is_action_pressed("menu_4"):
+			_choose(3)
+		elif event.is_action_pressed("menu_5"):
+			_choose(4)
 		elif event.is_action_pressed("ui_close") or event.is_action_pressed("interact"):
 			menu_panel.visible = false
 			_close_ui()

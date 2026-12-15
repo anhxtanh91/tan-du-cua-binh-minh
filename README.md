@@ -175,3 +175,11 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - tools/gen_terrain.py: atlas nền (đất, cát, đá, tro, bùn, đá lát, tuyết, đất cháy, đá đen). tools/gen_structures.py: tháp, pháo đài, hang, cột (hình tạm).
 - shaders/overworld.gdshader vẽ nền; scripts/overworld.gd sinh cây/đồ/công trình theo ô 512px quanh người chơi, hiện tên vùng.
 - Phím M: bản đồ thế giới với vị trí Kael. Kiểm tra: godot --path . -- --worldshots --map (ảnh vào tests/shots/).
+
+## v33: vật phẩm, cửa hàng, cheat, số phiên bản
+- Phím 1 2 3 4 dùng vật phẩm: Bình Hồi Máu (+40 máu), Bình Thể Lực (đầy thể lực, hồi x2 trong 10s), Dầu Đèn (đèn lồng x1.5 trong 30s), Nước Thánh (miễn sát thương 5s). Bắt đầu với 2 Bình Hồi Máu.
+- Kỹ năng chỉ còn Q / E (phím 1, 2 chuyển sang vật phẩm).
+- Thương nhân lữ hành (ban ngày, trên đường phía đông làng) bán vật phẩm lấy Mảnh Pha Lê.
+- Gõ 1905: bật/tắt bất tử (chữ "BẤT TỬ (1905)" dưới thanh thể lực). Bình máu bị dùng do phím 1 của mã được hoàn lại.
+- Số phiên bản ở góc phải dưới, lấy từ application/config/version trong project.godot (tăng mỗi bản).
+- Test: godot --path . -- --itemtest

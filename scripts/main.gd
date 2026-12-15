@@ -80,6 +80,8 @@ func _ready() -> void:
 	else:
 		_spawn_all_packs()
 	call_deferred("_intro")
+	if "--itemtest" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/itemtest.gd").new())
 	if "--worldshots" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/worldshots.gd").new())
 	if "--autotest" in OS.get_cmdline_user_args():
@@ -121,6 +123,7 @@ func _spawn_villagers() -> void:
 		"Đêm qua một đoàn xe bị phục kích ngay trên con đường này. Chỉ còn lại tro tím.",
 		"Lũ Sói Bờm Nắng không động tới ta khi ta đi đúng đường. Ánh nắng làm chúng điên, nhưng chúng giữ lãnh thổ.",
 	]
+	merchant.on_talk = func(): open_shop(merchant.npc_name)
 	ysort.add_child(merchant)
 	# Cụ già trong làng
 	var elders := [
@@ -142,6 +145,28 @@ func _spawn_villagers() -> void:
 		v.lines = e[4]
 		v.walk_speed = 10.0
 		ysort.add_child(v)
+
+
+## Cửa hàng: trả bằng Mảnh Pha Lê. Mua xong mở lại để mua tiếp.
+func open_shop(seller: String, note := "") -> void:
+	var opts := []
+	for id in GS.ITEM_IDS:
+		var it: Dictionary = GS.ITEMS[id]
+		var price: int = it["price"]
+		var cid: String = id
+		opts.append({"text": "%s - %d Pha Lê (đang có %d)" % [it["name"], price, int(GS.items[id])],
+			"enabled": GS.crystals >= price,
+			"cb": func():
+				GS.crystals -= price
+				GS.add_item(cid, 1)
+				GS.hud.toast("Đã mua " + it["name"])
+				open_shop(seller, "Cảm ơn! Cần gì nữa không?")})
+	opts.append({"text": "Thôi, cảm ơn", "enabled": true, "cb": func(): pass})
+	var desc := note if note != "" else "Hàng từ Thành Phố Cảng đây! Trả bằng Mảnh Pha Lê."
+	desc += "\nPha Lê của bạn: %d" % GS.crystals
+	for id in GS.ITEM_IDS:
+		desc += "\n· %s: %s" % [GS.ITEMS[id]["name"], GS.ITEMS[id]["desc"]]
+	GS.hud.show_menu(seller, desc, opts)
 
 
 func _bake_navigation() -> void:

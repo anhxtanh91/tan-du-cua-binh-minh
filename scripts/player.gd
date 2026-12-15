@@ -331,6 +331,9 @@ func _handle_input() -> void:
 		_try_skill("q")
 	if Input.is_action_just_pressed("skill_e"):
 		_try_skill("e")
+	for i in range(4):
+		if Input.is_action_just_pressed("item_%d" % (i + 1)):
+			use_item(GS.ITEM_IDS[i])
 	if Input.is_action_just_pressed("attack"):
 		if state == S.ATTACK and phase == Phase.ACTIVE:
 			attack_buffered = true
@@ -489,7 +492,61 @@ func _whiff() -> void:
 
 func _regen(delta: float) -> void:
 	if stamina_regen_delay <= 0.0:
-		stamina = min(max_stamina, stamina + 22.0 * delta)
+		stamina = min(max_stamina, stamina + 22.0 * delta * (2.0 if stamina_boost_t > 0.0 else 1.0))
+	_item_timers(delta)
+
+
+# ------------------------------------------------------------ vật phẩm (phím 1-4)
+var holy_t := 0.0
+var stamina_boost_t := 0.0
+var oil_t := 0.0
+var last_item_used := ""
+var hp_before_item := 0.0
+var last_item_time := 0
+
+
+func use_item(id: String) -> bool:
+	if state == S.DEAD or int(GS.items.get(id, 0)) <= 0:
+		if state != S.DEAD:
+			FX.spawn_text(get_parent(), global_position + Vector2(0, -30), "Hết " + GS.ITEMS[id]["name"], Color(0.8, 0.8, 0.8))
+		return false
+	hp_before_item = hp
+	match id:
+		"potion":
+			if hp >= max_hp:
+				FX.spawn_text(get_parent(), global_position + Vector2(0, -30), "Máu đã đầy", Color(0.8, 0.8, 0.8))
+				return false
+			hp = minf(max_hp, hp + 40.0)
+			FX.spawn_text(get_parent(), global_position + Vector2(0, -30), "+40", Color(0.5, 1, 0.5))
+		"stamina":
+			stamina = max_stamina
+			stamina_boost_t = 10.0
+			run_locked = false
+			FX.spawn_text(get_parent(), global_position + Vector2(0, -30), "Thể lực!", Color(0.7, 1, 0.4))
+		"oil":
+			oil_t = 30.0
+			lantern.scale = Vector2(1.5, 1.5)
+			lantern_area.scale = Vector2(1.5, 1.5)
+			FX.spawn_text(get_parent(), global_position + Vector2(0, -30), "Đèn sáng rực", Color(1, 0.85, 0.5))
+		"holy":
+			holy_t = 5.0
+			FX.spawn_text(get_parent(), global_position + Vector2(0, -30), "Nước Thánh!", Color(0.6, 0.9, 1))
+	GS.items[id] = int(GS.items[id]) - 1
+	last_item_used = id
+	last_item_time = Time.get_ticks_msec()
+	GS.inventory_changed.emit()
+	return true
+
+
+func _item_timers(delta: float) -> void:
+	stamina_boost_t = maxf(0.0, stamina_boost_t - delta)
+	if holy_t > 0.0:
+		holy_t -= delta
+	if oil_t > 0.0:
+		oil_t -= delta
+		if oil_t <= 0.0:
+			lantern.scale = Vector2.ONE
+			lantern_area.scale = Vector2.ONE
 
 
 # ------------------------------------------------------------ tấn công
@@ -567,6 +624,9 @@ func take_hit(amount: float, attacker: Node) -> bool:
 
 
 func _apply_damage(amount: float, stagger: bool) -> void:
+	if GS.god_mode or holy_t > 0.0:
+		FX.spawn_text(get_parent(), global_position + Vector2(0, -22), "0", Color(0.6, 0.9, 1))
+		return
 	hp -= amount
 	hurt_flash = 0.2
 	FX.spawn_text(get_parent(), global_position + Vector2(0, -22), str(int(round(amount))), Color(1, 0.35, 0.3))
@@ -764,6 +824,8 @@ func _update_sprite() -> void:
 	var m := Color(1, 1, 1, 0.6 if iframe_timer > 0.0 else 1.0)
 	if hurt_flash > 0.0:
 		m = Color(3, 3, 3, 1)
+	if holy_t > 0.0 and fmod(holy_t, 0.3) < 0.15:
+		m = Color(0.75, 0.95, 1.25)
 	if state == S.DEAD:
 		m = Color(0.5, 0.5, 0.5, 0.8)
 	sprite.modulate = m
