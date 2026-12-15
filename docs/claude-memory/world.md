@@ -1,0 +1,51 @@
+---
+name: Open world Aethelgard
+description: How the continent map became the playable open world (v32+) and what's next
+---
+- 2026-12-15: user sent the continent map and asked to build the world. Scope: whole continent now, regions detailed later (v32).
+- v34 (2026-12-15): the user sent a NEW map ("đây là bản đồ mới, sửa lại cho tôi"); it replaced assets/source/world_map.png (2720x1530). 1 map px = 8 game px. The village block sits at map (814,200), so the village = Làng Khởi Đầu, NW corner.
+- Data is hand-defined in tools/world_def.py (map coords). Everything is hand polygons, including the coast: sea and land share the same sepia, so auto extraction leaks. It holds 32 places. Run tools/gen_world.py to regenerate the biome grid, scripts/world_data.gd and assets/ui/world_map.jpg. The crop is (20,20,2680,1490), and world_map_ui.gd CROP must match it.
+- Roads cross the rift vertically. gen_world straightens bridges into axis-aligned bands.
+- Names I chose: "Xóm Biên Thùy" for an unnamed hamlet; the garbled label "Mĩ Đáti" was read as Mỏ Đá Sỏi.
+- Rendering: shaders/overworld.gdshader. scripts/overworld.gd streams 512px chunks. Structures are code-drawn placeholders (tools/gen_structures.py).
+- No enemies outside the village block yet. Next ideas: per-region enemies and NPCs, boats.
+- Web pck is ~28 MB of base64 against the 32 MiB cap, so keep new assets small.
+- After a biome.png change, run `godot --headless --import --path .` (`--editor --quit` doesn't reimport).
+- v35 (user said the roads were ugly, wanted materials per area, and sharp corners softened):
+  - Roads are drawn from assets/world/road.png, a signed distance field with linear filtering, with soft edges and a 1px outline. They are no longer per cell.
+  - Materials are in the B channel: dirt in the wild, cobble near towns, gravel on mountains, ash on dark land, flagstone in the city.
+  - The ground uses biome_hi.png (8px cells) with a 3x3 vote that rounds off the steps.
+  - Grass is mirror-wrapped. Lesson: the user dislikes blocky stair-step edges.
+- v36 junctions, following the user's rule:
+  - Near settlements (village, outpost, port, camp, city): a paved plaza with a market and a well. The well is skipped when the place already has a structure at its center.
+  - Wild and forest junctions: only a signpost, no plaza.
+  - Data is JUNCTIONS in world_data.gd. The sign text lists the direction to each place.
+- Test: godot --path . -- --worldshots --map (or --roads, --roads --junc). Artifact version after v39: 1797309159-9944. v38: vendors stand behind the counter. The stall is drawn as 3 layers: back, vendor, front (tools/gen_stall_layers.py).
+- v37: the user called the scattered market props "rubbish". Markets now have neat stalls spaced around the well, each with a standing vendor beside it (F opens the shop), and the plaza radius is 170. Keep layouts orderly, with no random crates and hay.
+- v39 (user sent a market concept image, assets/source/market_ref.png): markets have a central fountain, 5 themed stalls with name signs, bunting at the entries, benches, lamps, villagers and guards. The plaza radius is 200.
+  - Interactables: bushes break when slashed (breakable.gd, BREAKABLE layer). Benches: F to sit (player.sit_on). Fountain and well: F to drink.
+  - Ground and road textures come from the user's tile sheet (assets/source/tiles_ground_v2.png), quilted by tools/gen_ref_textures.py.
+  - User rule: no visible repetition, and soft transitions where two materials meet.
+  - Not done yet: chickens and the wagon (no art for them), and a real sitting sprite.
+  - The autotest now covers the bush break and sitting on a bench; it unpauses after victory to do so.
+- v40: the user wanted the market "y như ảnh" (exactly like the concept image), including its houses, stalls and villagers, and the UI and minimap exactly like the image.
+  - Sprites are cut from market_ref.png by tools/cut_market_ref.py, using GrabCut with per-object hint rects and a scale of 0.30.
+  - The layout is in scripts/market_layout.gd, with offsets measured from the fountain.
+  - The market plaza is a cobble circle (r125) plus N/S/E/W arms (hw46, len280). Old roads are clipped at r290 and joined to the nearest arm tip (gen_world).
+  - The UI is cut by tools/gen_ui_ref.py: portrait, clock_dial and skill icons.
+  - Minimap: tools/gen_minimap.py and ui_minimap.gd. Clock: ui_clock.gd.
+  - The extended tile sheet is assets/source/tiles_ext_v3.png. Only its gravel is used so far (atlas row 9). Quilting flagstones looked messy.
+  - The user also sent an Aethelport city concept (assets/source/city_ref_aethelport.png) for the next task.
+  - Web pck b64 is now 29.2 MB of the 32 MiB cap. Artifact version after v40: 1797310543-100e.
+- v41: the user asked for the market "giống ảnh tối đa" (as close to the image as possible).
+  - Market ground: assets/env/mref/plate.png (816x459), cut from the image. Holes left by removed objects are filled with grass/dirt/cobble texture chosen by the nearest material; inpainting smeared.
+  - The image's UI and its edge-cut houses fade out to world grass.
+  - Arm lengths are N330/S200/E-W420, and the clip radius is 430.
+  - The user's rules:
+    - Use Kael's face from kael_sheet.png, not the AI concept face.
+    - Biome borders must blend gradually ("chuyển đều"). The shader now applies a big wavy warp plus a dither/mix band about 100px wide between layer-1 biomes.
+  - Web pck b64 is now 29.9 MB.
+- v42: Aethelport built from city_ref_aethelport.png via tools/cut_city_ref.py (reuses cut_market_ref as module; SC 0.28, origin = center street) -> assets/env/cref + scripts/city_layout.gd (ITEMS, COLLIDE rects, PLATE_SIZE). overworld _build_city places the plate; generic city houses skip inside the plate (_in_city_plate). Market houses cut at image top get roof_fix (tiled roof extension). City NPCs are single-frame (ref_npc.gd). Test: --worldshots --roads --city --wide. pck b64 30.6 MB.
+- v43 (user: roofs wrong, "xem lại mấy ảnh nhà đầu", pointed at the Villager House in buildings_sheet): roofs cut by the image edge are completed as tall front-gable roofs (gable_fix: texture copied diagonally along slope, V silhouette, ridge, chimney straight up); side roofs use roof_fix, HQ uses vext. Rule: roofs must match the user's buildings_sheet style, never flat hip stubs. City outside the plate uses townhouses cut from the image (th_*), same scale as plate (user: "chú ý tỉ lệ nhà"). [F] prompt styled like the concept ("[F] Nói chuyện" for people). Test --prompt. Artifact version after v43: 1797319920-2157.
+- v44 (user: "tỉ lệ nhà bé quá", "cái này là biển", prompt "làm giống hơn"): city cut at SC 0.40 for buildings/plate, people and animals at 0.28 (KIND_SC). Rule: doors ~1.4x Kael. HQ = castle keep (tower extended with battlements, _hq_pre). Harbor water joins the sea via HARBORS in world_def.py. [F] prompt: charcoal panel, white-bordered key, bold text. pck b64 31.5 MB of the ~33.5 cap. Artifact version 1797320759-09b6.
+- v45: user rule: a house cut by the image edge gets covered by a COPY of a whole house from the same image ("chỉ việc copy thôi"), not redrawn. COPIES in cut_city_ref.py. Sailboat cut by polygons + mirrored bow. Water collision auto from plate colors (WATER_COLLIDE). Block sprites must include the feet of people baked into them. Artifact version 1797321384-75f2.
