@@ -52,7 +52,14 @@ func _run() -> void:
 	if "--junc" in OS.get_cmdline_user_args():
 		raws = []
 		for j in D.JUNCTIONS:
-			raws.append(j[0] + Vector2(0, 30))
+			if "--wide" in OS.get_cmdline_user_args() and j[1] != "market":
+				continue
+			raws.append(j[0] + Vector2(0, 60))
+	if "--wide" in OS.get_cmdline_user_args():
+		for c in GS.player.get_children():
+			if c is Camera2D:
+				c.zoom *= 0.5
+				c.position_smoothing_enabled = false
 	for raw in raws:
 		GS.player.global_position = raw
 		for k in range(40):

@@ -5,7 +5,13 @@ const FONT_S := 8
 const FONT_M := 9
 
 var hp_bar: ColorRect
-var hp_bg: ColorRect
+var hp_bg: Control
+var hp_val: Label
+var st_val: Label
+var cur_box: VBoxContainer
+var cur_crystal: Label
+var cur_ash: Label
+var cur_crown: Label
 var st_bar: ColorRect
 var clock_label: Label
 var day_label: Label
@@ -114,38 +120,45 @@ void fragment(){
 	vignette.material = mat
 	root.add_child(vignette)
 
-	# Máu / thể lực
-	var name_l := _label("KAEL", FONT_S, Color("#e8d8b0"))
-	name_l.position = Vector2(6, 59)
-	root.add_child(name_l)
-	hp_bg = ColorRect.new()
-	hp_bg.color = Color(0, 0, 0, 0.7)
-	hp_bg.position = Vector2(30, 62)
-	hp_bg.size = Vector2(82, 7)
-	root.add_child(hp_bg)
-	hp_bar = ColorRect.new()
+	# Chân dung + máu / thể lực (theo ảnh mẫu: khung tròn, thanh có viền đồng, chữ HP/ST và số)
+	var portrait := TextureRect.new()
+	portrait.texture = load("res://assets/ui/ref/portrait.png")
+	portrait.position = Vector2(3, 3)
+	root.add_child(portrait)
+	var hpf := _bar_frame(Vector2(36, 7), Vector2(104, 11), "HP")
+	root.add_child(hpf)
+	hp_bg = hpf
+	hp_bar = hpf.get_node("Fill")
 	hp_bar.color = Color("#c8323a")
-	hp_bar.position = Vector2(31, 63)
-	hp_bar.size = Vector2(80, 5)
-	root.add_child(hp_bar)
-	var st_bg := ColorRect.new()
-	st_bg.color = Color(0, 0, 0, 0.7)
-	st_bg.position = Vector2(30, 70)
-	st_bg.size = Vector2(62, 5)
-	root.add_child(st_bg)
-	st_bar = ColorRect.new()
-	st_bar.color = Color("#d8c84a")
-	st_bar.position = Vector2(31, 71)
-	st_bar.size = Vector2(60, 3)
-	root.add_child(st_bar)
+	hp_val = hpf.get_node("Val")
+	var stf := _bar_frame(Vector2(36, 20), Vector2(88, 10), "ST")
+	root.add_child(stf)
+	st_bar = stf.get_node("Fill")
+	st_bar.color = Color("#d6c63c")
+	st_val = stf.get_node("Val")
+	# tiền tệ dưới chân dung
+	cur_box = VBoxContainer.new()
+	cur_box.position = Vector2(5, 40)
+	cur_box.add_theme_constant_override("separation", 0)
+	root.add_child(cur_box)
+	cur_crystal = _cur_row("res://assets/ui/ref/crystal.png", Color.WHITE)
+	cur_ash = _cur_row("res://assets/ui/ref/crystal.png", Color(0.55, 0.45, 0.75))
+	cur_crown = _cur_row("res://assets/ui/ref/coin.png", Color.WHITE)
 
-	# Kỹ năng Q / E
-	q_box = _skill_box("Q", "Nhát Chém")
-	q_box.position = Vector2(6, 236)
-	root.add_child(q_box)
-	e_box = _skill_box("E", "Phong Ấn")
-	e_box.position = Vector2(46, 236)
-	root.add_child(e_box)
+	# Kỹ năng góc phải dưới như ảnh mẫu: Q, E, SPACE, L
+	var sk := [["Q", "sk_slash"], ["E", "sk_burst"], ["SPACE", "sk_run"], ["L", "sk_shield"]]
+	for k in sk.size():
+		var bx := _skill_box(sk[k][0], sk[k][1])
+		bx.position = Vector2(480 - 6 - (sk.size() - k) * 26, 236)
+		root.add_child(bx)
+		if k == 0:
+			q_box = bx
+		elif k == 1:
+			e_box = bx
+	# mini map tròn góc trái dưới
+	var mm := preload("res://scripts/ui_minimap.gd").new()
+	mm.position = Vector2(4, 270 - 4 - 66)
+	root.add_child(mm)
 
 	# Thanh vật phẩm 1-4 (giữa dưới)
 	for i in range(4):
@@ -178,42 +191,23 @@ void fragment(){
 		item_slots.append(slot)
 	# chỉ báo cheat bất tử
 	god_label = _label("BẤT TỬ (1905)", FONT_S - 1, Color("#7fe3ff"))
-	god_label.position = Vector2(31, 76)
+	god_label.position = Vector2(40, 31)
 	god_label.visible = false
 	root.add_child(god_label)
 	# số phiên bản (góc phải dưới)
 	var ver := _label("v" + str(ProjectSettings.get_setting("application/config/version", "?")), FONT_S - 1, Color(1, 1, 1, 0.55))
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ver.position = Vector2(376, 258)
+	ver.position = Vector2(376, 224)
 	ver.size = Vector2(100, 10)
 	root.add_child(ver)
 
-	# Đồng hồ + túi đồ + mục tiêu (đồng hồ góc trái, túi đồ + mục tiêu góc phải)
-	# Đồng hồ ngày/đêm (day-night-cycle-ui.aseprite của bạn: khung + bánh xe, kim quay quanh chốt giữa)
-	var clock := Control.new()
-	clock.position = Vector2(2, 2)
+	# Đồng hồ bỏ túi góc phải trên (theo ảnh mẫu)
+	var clock := preload("res://scripts/ui_clock.gd").new()
+	clock.position = Vector2(480 - 60, 1)
 	root.add_child(clock)
-	var wheel := TextureRect.new()
-	wheel.texture = load("res://assets/ui/daynight_wheel.png")
-	wheel.position = Vector2(0, 0)  # ảnh đã đệm 1px cho viền
-	clock.add_child(wheel)
-	clock_arrow = TextureRect.new()
-	clock_arrow.texture = load("res://assets/ui/daynight_arrow.png")
-	clock_arrow.pivot_offset = Vector2(2, 3.5)  # +1px viền
-	clock_arrow.position = Vector2(52, 22) - clock_arrow.pivot_offset
-	clock.add_child(clock_arrow)
-	day_label = _clock_label(Vector2(3, 4))
-	clock.add_child(day_label)
-	clock_label = _clock_label(Vector2(3, 25))
-	clock.add_child(clock_label)
-	inv_label = _label("", FONT_S)
-	inv_label.position = Vector2(250, 4)
-	inv_label.size = Vector2(224, 10)
-	inv_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	root.add_child(inv_label)
-	obj_label = _label("", FONT_S, Color("#e0e6ff"))
-	obj_label.position = Vector2(280, 16)
-	obj_label.size = Vector2(194, 60)
+	obj_label = _label("", 7, Color("#e0e6ff"))
+	obj_label.position = Vector2(236, 84)
+	obj_label.size = Vector2(240, 50)
 	obj_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(obj_label)
 
@@ -365,32 +359,104 @@ void fragment(){
 	root.add_child(victory_panel)
 
 
-func _skill_box(key: String, title: String) -> Control:
+func _skill_box(key: String, icon_name: String) -> Control:
 	var c := Control.new()
-	c.size = Vector2(24, 30)
-	var bg := ColorRect.new()
-	bg.color = Color(0.05, 0.05, 0.1, 0.85)
-	bg.size = Vector2(24, 24)
-	c.add_child(bg)
+	c.size = Vector2(22, 30)
+	var fr := ColorRect.new()
+	fr.color = Color(0.12, 0.08, 0.05)
+	fr.size = Vector2(22, 20)
+	c.add_child(fr)
 	var icon := TextureRect.new()
 	icon.name = "Icon"
-	icon.texture = load("res://assets/icons/skill_q.png") if key == "Q" else load("res://assets/icons/skill_e.png")
-	icon.position = Vector2(2, 2)
-	icon.size = Vector2(20, 20)
+	icon.texture = load("res://assets/ui/ref/%s.png" % icon_name)
+	icon.position = Vector2(1, 1)
 	c.add_child(icon)
 	var cd := ColorRect.new()
 	cd.name = "CD"
-	cd.color = Color(0, 0, 0, 0.7)
-	cd.position = Vector2(0, 0)
-	cd.size = Vector2(24, 0)
+	cd.color = Color(0, 0, 0, 0.65)
+	cd.position = Vector2(1, 1)
+	cd.size = Vector2(20, 0)
+	cd.set_meta("h", 18.0)
 	c.add_child(cd)
-	var kl := _label(key, FONT_S)
-	kl.position = Vector2(1, 13)
+	# nhãn phím kiểu ảnh mẫu: ô xám đậm viền sáng dưới icon
+	var kw := 7.0 + key.length() * 3.2
+	var kb := Panel.new()
+	var ks := StyleBoxFlat.new()
+	ks.bg_color = Color(0.2, 0.22, 0.25)
+	ks.border_color = Color(0.75, 0.75, 0.72)
+	ks.set_border_width_all(1)
+	ks.set_corner_radius_all(2)
+	kb.add_theme_stylebox_override("panel", ks)
+	kb.position = Vector2(11 - kw / 2.0, 17)
+	kb.size = Vector2(kw, 8)
+	c.add_child(kb)
+	var kl := _label(key, 6 if key.length() < 3 else 5, Color("#f2f2ee"))
+	kl.add_theme_constant_override("outline_size", 0)
+	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	kl.position = Vector2(11 - 16.0, 9.5)
+	kl.size = Vector2(32, 10)
 	c.add_child(kl)
-	var tl := _label(title, 6, Color(0.85, 0.85, 0.9))
-	tl.position = Vector2(-2, 23)
-	c.add_child(tl)
 	return c
+
+
+## Khung thanh máu/thể lực: nền nâu sẫm, viền đồng, chữ nhãn bên trái, số ở giữa
+func _bar_frame(pos: Vector2, sz: Vector2, tag: String) -> Control:
+	var f := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.16, 0.1, 0.07)
+	sb.border_color = Color("#b8893c")
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(2)
+	sb.shadow_color = Color(0, 0, 0, 0.5)
+	sb.shadow_size = 1
+	f.add_theme_stylebox_override("panel", sb)
+	f.position = pos
+	f.size = sz
+	var fill := ColorRect.new()
+	fill.name = "Fill"
+	fill.position = Vector2(2, 2)
+	fill.size = Vector2(sz.x - 4, sz.y - 4)
+	fill.set_meta("w", sz.x - 4)
+	f.add_child(fill)
+	var hi := ColorRect.new()
+	hi.color = Color(1, 1, 1, 0.22)
+	hi.position = Vector2(0, 0)
+	hi.size = Vector2(sz.x - 4, 1)
+	fill.add_child(hi)
+	fill.clip_children = CanvasItem.CLIP_CHILDREN_DISABLED
+	var t := _label(tag, 7, Color("#fff6dc"))
+	t.add_theme_constant_override("outline_size", 2)
+	t.position = Vector2(5, -2)
+	t.size = Vector2(20, sz.y)
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	f.add_child(t)
+	var v := _label("", 7, Color("#fff6dc"))
+	v.name = "Val"
+	v.add_theme_constant_override("outline_size", 2)
+	v.position = Vector2(0, -2)
+	v.size = Vector2(sz.x, sz.y)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	f.add_child(v)
+	return f
+
+
+func _cur_row(icon_path: String, tint: Color) -> Label:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 2)
+	var ic := TextureRect.new()
+	ic.texture = load(icon_path)
+	ic.modulate = tint
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	ic.custom_minimum_size = Vector2(12, 12)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	h.add_child(ic)
+	var l := _label("", 8, Color("#ffe8a8"))
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.add_child(l)
+	cur_box.add_child(h)
+	return l
 
 
 # ------------------------------------------------------------ cập nhật
@@ -398,8 +464,10 @@ func _process(delta: float) -> void:
 	region_label.visible = not is_busy()
 	var p = GS.player
 	if p != null:
-		hp_bar.size.x = 80.0 * clampf(p.hp / p.max_hp, 0.0, 1.0)
-		st_bar.size.x = 60.0 * clampf(p.stamina / p.max_stamina, 0.0, 1.0)
+		hp_bar.size.x = float(hp_bar.get_meta("w")) * clampf(p.hp / p.max_hp, 0.0, 1.0)
+		st_bar.size.x = float(st_bar.get_meta("w")) * clampf(p.stamina / p.max_stamina, 0.0, 1.0)
+		hp_val.text = "%d/%d" % [ceili(minf(p.hp, 99999)), int(minf(p.max_hp, 99999))]
+		st_val.text = "%d/%d" % [ceili(p.stamina), int(p.max_stamina)]
 		_update_cd(q_box, p.q_cd / p.Q_COOLDOWN)
 		_update_cd(e_box, p.e_cd / p.E_COOLDOWN)
 		var it = p.nearest_interactable() if not get_tree().paused and not dialog_panel.visible else null
@@ -411,13 +479,6 @@ func _process(delta: float) -> void:
 			var sp: Vector2 = it.get_viewport().get_canvas_transform() * (it.global_position + Vector2(0, lift))
 			head_prompt.position = sp.round() + Vector2(0, round(sin(_prompt_t * 4.0)))
 			head_text.text = it.interact_text()
-	var phase := "ĐÊM" if GS.is_night else "NGÀY"
-	if GS.in_hours(5, 7) or GS.in_hours(17, 19):
-		phase = "HOÀNG HÔN" if GS.in_hours(17, 19) else "BÌNH MINH"
-	day_label.text = "Ngày %d" % GS.day
-	clock_label.text = GS.time_string()
-	# kim: lên trên = nửa đêm, nằm ngang = 06:00/18:00, xuống dưới = giữa trưa
-	clock_arrow.rotation = -cos(GS.hour_f() / 24.0 * TAU) * PI * 0.5
 	(vignette.material as ShaderMaterial).set_shader_parameter("strength", GS.darkness() * 0.85)
 	_update_boss()
 	for t in toast_box.get_children():
@@ -430,7 +491,7 @@ func _process(delta: float) -> void:
 
 func _update_cd(box: Control, frac: float) -> void:
 	var cd: ColorRect = box.get_node("CD")
-	cd.size.y = 24.0 * clampf(frac, 0.0, 1.0)
+	cd.size.y = float(cd.get_meta("h", 24.0)) * clampf(frac, 0.0, 1.0)
 
 
 func _update_boss() -> void:
@@ -450,7 +511,10 @@ func _refresh_objectives() -> void:
 		slot.modulate = Color.WHITE if n > 0 else Color(1, 1, 1, 0.45)
 	if god_label:
 		god_label.visible = GS.god_mode
-	inv_label.text = "Pha Lê %d   Tro Hư Không %d   Mảnh Vương Miện %d" % [GS.crystals, GS.ash, GS.crown_shards]
+	cur_crystal.text = "%d Pha Lê" % GS.crystals
+	cur_ash.text = "%d Tro Hư Không" % GS.ash
+	cur_crown.text = "%d Mảnh Vương Miện" % GS.crown_shards
+	cur_crown.get_parent().visible = GS.crown_shards > 0
 	var q := ""
 	match GS.quest_state:
 		0:

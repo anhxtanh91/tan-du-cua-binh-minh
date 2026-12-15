@@ -18,6 +18,8 @@ from scipy import ndimage as nd
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 SHEET = os.path.join(ROOT, "assets/source/tiles_ground_v2.png")
 BLOCKS = {"grass": (105, 383, 512, 790), "dirt": (105, 848, 512, 1255), "cobble": (1077, 383, 1484, 790)}
+EXT = os.path.join(ROOT, "assets/source/tiles_ext_v3.png")
+EXT_BLOCKS = {"gravel": (934, 528, 1175, 768)}   # toạ độ ảnh hiển thị 2576 rộng
 rng = np.random.default_rng(3)
 
 
@@ -124,6 +126,12 @@ def main():
     at = np.asarray(Image.open(atlas_p).convert("RGB")).copy()
     at[0:256] = dirt
     at[5 * 256:6 * 256] = cob
+    # bộ tile mở rộng (assets/source/tiles_ext_v3.png): hàng 9 sỏi dăm (đường núi)
+    ext = np.asarray(Image.open(EXT).convert("RGB"))
+    K = ext.shape[1] / 2576.0
+    eb = {k: tuple(int(v * K) for v in b) for k, b in EXT_BLOCKS.items()}
+    grav = quilt(shrink_quantize(clean_block(ext, eb["gravel"]), f=3.2), 256, 256, P=30, O=8, cands=200)
+    at = np.concatenate([at[:9 * 256], grav], 0)
     Image.fromarray(at).save(atlas_p)
     orig = os.path.join(ROOT, "assets/source/ground_paths_v13.png")
     pp = os.path.join(ROOT, "assets/env/ground_paths.png")

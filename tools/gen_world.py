@@ -205,11 +205,63 @@ for cx_, cy_ in cands:
     forest_frac = np.isin(win, [FOREST, SWAMP_FOREST, DEADFOREST, MUSHROOM]).mean()
     kind = "market" if near_town else "sign"
     JUNCS.append((cx_, cy_, kind, angs))
-JUNC_R = {"market": 200, "well": 60, "dark": 56, "sign": 0}     # bán kính px game
+JUNC_R = {"market": 290, "well": 60, "dark": 56, "sign": 0}     # bán kính px game
+# Chợ dựng y như ảnh mẫu của người dùng: vòng đá quanh đài phun nước + 4 nhánh đá thẳng Bắc/Nam/Đông/Tây.
+# Đường cũ bị cắt ở mép khu chợ và nối vào đầu nhánh gần nhất, để sạp/nhà trong ảnh không đè lên đường.
+MK_R = 290 / SCALE          # bán kính khu chợ (px bản đồ)
+MK_CIRCLE = 125             # bán kính vòng đá quanh đài nước (px game)
+MK_ARM_HW = 46              # nửa bề rộng nhánh đá (px game)
+MK_ARM_LEN = 280            # chiều dài nhánh đá từ tâm (px game)
+MARKET_ARMS = []            # [(tâm, đầu nhánh)] px bản đồ
+
+
+def _clip_roads(roads, cx, cy, tips):
+    out = []
+    for rd in roads:
+        d = _dense(rd)
+        inside = np.hypot(d[:, 0] - cx, d[:, 1] - cy) < MK_R
+        if not inside.any():
+            out.append(rd)
+            continue
+        i = 0
+        n = len(d)
+        while i < n:
+            if inside[i]:
+                i += 1
+                continue
+            j = i
+            while j < n and not inside[j]:
+                j += 1
+            run = [tuple(map(float, p)) for p in d[i:j:4]] + [tuple(map(float, d[j - 1]))]
+            if i > 0:      # đầu đoạn chạm mép chợ: nối vào đầu nhánh gần nhất
+                t = min(tips, key=lambda q: np.hypot(q[0] - run[0][0], q[1] - run[0][1]))
+                run = [t] + run
+            if j < n:
+                t = min(tips, key=lambda q: np.hypot(q[0] - run[-1][0], q[1] - run[-1][1]))
+                run = run + [t]
+            if len(run) >= 2:
+                out.append(run)
+            i = j
+    return out
+
+
 for cx_, cy_, kind, angs in JUNCS:
     if kind == "sign":
         continue
-    m = ellipse_mask(((int(cx_), int(cy_)), JUNC_R[kind] // SCALE + 1, JUNC_R[kind] // SCALE + 1)) & land
+    if kind == "market":
+        tips = [(cx_ + dx * MK_ARM_LEN / SCALE, cy_ + dy * MK_ARM_LEN / SCALE) for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0))]
+        ROADS = _clip_roads(ROADS, cx_, cy_, tips)
+        zone = ellipse_mask(((int(cx_), int(cy_)), int(MK_R) + 1, int(MK_R) + 1))
+        bio[zone & (bio == ROAD)] = pre_roads[zone & (bio == ROAD)]
+        m = ellipse_mask(((int(cx_), int(cy_)), MK_CIRCLE // SCALE, MK_CIRCLE // SCALE))
+        for t in tips:
+            MARKET_ARMS.append(((cx_, cy_), t))
+            m |= line_mask([(cx_, cy_), t], MK_ARM_HW / SCALE)
+        for rd in ROADS:
+            m |= line_mask(rd, ROAD_W) & zone
+        m &= land
+    else:
+        m = ellipse_mask(((int(cx_), int(cy_)), JUNC_R[kind] // SCALE + 1, JUNC_R[kind] // SCALE + 1)) & land
     m &= ~np.isin(bio, [WATER, RIFT, SWAMP_WATER, DARK_WATER, SEA, VOID, BRIDGE, MOUNTAIN, DARK_MTN, SNOW, WALL])
     bio[m] = ROAD
 print("ngã đường:", [(int(j[0]), int(j[1]), j[2], len(j[3])) for j in JUNCS])
@@ -279,9 +331,14 @@ for st in CITY_STREETS:
     cl[m.astype(bool)] = M_PAVED
 JUNC_MAT = {"market": M_PAVED, "well": M_COBBLE, "dark": M_DARK}
 for cx_, cy_, kind, angs in JUNCS:
-    if kind == "sign":
+    if kind in ("sign", "market"):
         continue
     cv2.circle(cl, (int(cx_), int(cy_)), JUNC_R[kind] // SCALE + 2, int(JUNC_MAT[kind]), -1)
+for cx_, cy_, kind, angs in JUNCS:
+    if kind == "market":
+        cv2.circle(cl, (int(cx_), int(cy_)), MK_CIRCLE // SCALE + 2, int(M_PAVED), -1)
+for a, b in MARKET_ARMS:
+    cv2.line(cl, (int(a[0]), int(a[1])), (int(b[0]), int(b[1])), int(M_PAVED), int(MK_ARM_HW * 2 / SCALE) + 2)
 _, (iy, ix) = nd.distance_transform_edt(cl == 0, return_indices=True)
 road_mat = cl[iy, ix]
 
@@ -341,7 +398,9 @@ PX, PY = np.meshgrid(cxc, cyc)
 sdf = np.full((gh, gw), 1e9, np.float32)
 segs = [(rd, ROAD_HW) for rd in ROADS] + [(st, STREET_HW) for st in CITY_STREETS]
 # quảng trường: đoạn thẳng suy biến tại tâm, nửa bề rộng = bán kính
-segs += [([(cx_, cy_), (cx_ + 0.01, cy_)], JUNC_R[kind]) for cx_, cy_, kind, _ in JUNCS if kind != "sign"]
+segs += [([(cx_, cy_), (cx_ + 0.01, cy_)], JUNC_R[kind]) for cx_, cy_, kind, _ in JUNCS if kind not in ("sign", "market")]
+segs += [([(cx_, cy_), (cx_ + 0.01, cy_)], MK_CIRCLE) for cx_, cy_, kind, _ in JUNCS if kind == "market"]
+segs += [([a, b], MK_ARM_HW) for a, b in MARKET_ARMS]
 for rd, hw in segs:
     pts = [map_to_world(*p) for p in rd]
     for (ax, ay), (bx, by) in zip(pts[:-1], pts[1:]):

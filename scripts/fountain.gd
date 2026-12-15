@@ -2,6 +2,7 @@ extends Node2D
 ## Đài phun nước giữa chợ: bồn đá tròn, trụ giữa, tia nước động. Ấn F để uống nước (hồi máu, thể lực).
 
 var reach := 46.0
+var tex: Texture2D        # ảnh đài nước cắt từ ảnh mẫu (null = vẽ bằng code)
 var _t := 0.0
 
 
@@ -13,6 +14,18 @@ func _ready() -> void:
 	r.size = Vector2(66, 26)
 	cs.shape = r
 	cs.position = Vector2(0, -11)
+	if tex != null:
+		reach = 64.0
+		var sz := tex.get_size()
+		var spr := Sprite2D.new()
+		spr.texture = tex
+		spr.centered = false
+		spr.offset = Vector2(-floor(sz.x / 2.0), -sz.y)
+		spr.material = preload("res://scripts/sprite_util.gd").pixel_perfect()
+		spr.show_behind_parent = true
+		add_child(spr)
+		r.size = Vector2(sz.x * 0.86, sz.y * 0.42)
+		cs.position = Vector2(0, -sz.y * 0.36)
 	body.add_child(cs)
 	add_child(body)
 
@@ -42,6 +55,9 @@ func _ellipse(c: Vector2, rx: float, ry: float, col: Color) -> void:
 
 
 func _draw() -> void:
+	if tex != null:
+		_draw_sparkle()
+		return
 	var c := Vector2(0, -14)
 	var ol := Color("#3b3430")
 	# bóng + vành ngoài
@@ -75,3 +91,20 @@ func _draw() -> void:
 	for k in 5:
 		var ph := fmod(_t * 2.2 + k / 5.0, 1.0)
 		draw_rect(Rect2(-1, c.y - 26.0 - ph * 10.0, 2, 2), Color(0.9, 0.97, 1.0, 1.0 - ph))
+
+
+## Ảnh đài nước có sẵn tia nước: chỉ thêm gợn sóng và tia lấp lánh cho sống động
+func _draw_sparkle() -> void:
+	var sz := tex.get_size()
+	var c := Vector2(0, -sz.y * 0.42)
+	for i in 5:
+		var a := _t * 0.7 + i * 1.25
+		var rr := fmod(_t * 9.0 + i * 7.0, 30.0)
+		var col := Color(0.85, 0.95, 1.0, 0.55 * (1.0 - rr / 30.0))
+		draw_arc(c, rr + 6.0, a, a + 0.8, 8, col, 1.0)
+	for k in 10:
+		var ph := fmod(_t * 1.4 + k / 10.0, 1.0)
+		var side := -1.0 if k % 2 == 0 else 1.0
+		var x: float = side * (4.0 + ph * 18.0)
+		var y: float = -sz.y * 0.8 - sin(ph * PI) * 6.0 + ph * 26.0
+		draw_rect(Rect2(x - 0.5, y - 0.5, 1, 1), Color(0.92, 0.98, 1.0, 0.9 * (1.0 - ph * 0.6)))

@@ -3,6 +3,23 @@ const VILLAGER := preload("res://scripts/npc_villager.gd")
 const FOUNTAIN := preload("res://scripts/fountain.gd")
 const BUNTING := preload("res://scripts/bunting.gd")
 const BENCH := preload("res://scripts/bench.gd")
+const REF_NPC := preload("res://scripts/ref_npc.gd")
+const MLAYOUT := preload("res://scripts/market_layout.gd")
+const MREF := "res://assets/env/mref/"
+## Sạp trong ảnh mẫu -> chủ đề bán hàng
+const MREF_STALL := {"st_nongsan": "nongsan", "st_vukhi": "vukhi", "st_duoclieu": "duoclieu", "st_ca": "ca", "st_vai": "vai"}
+## Dân chợ trong ảnh mẫu: tên, câu thoại, đi lại (bán kính px), hướng nhìn gốc của ảnh
+const MREF_NPC := {
+	"oldman1": ["Ông lão chống gậy", "Chợ này có từ thời ông nội ta. Đài nước kia còn cổ hơn.", 30.0, false],
+	"oldwoman": ["Bà cụ đi chợ", "Rau hôm nay tươi quá. Mua nhanh còn về trước khi trời tối.", 26.0, false],
+	"boy": ["Cậu bé", "Anh có thấy mấy con gà chạy đâu không? Mẹ bắt em đi tìm.", 40.0, true],
+	"oldman2": ["Cụ già", "Hồi trẻ ta đi chợ cả đêm. Giờ thì... không dám nữa.", 24.0, true],
+	"girl": ["Cô gái mua rau", "Ông bán cá hôm nay bán đắt quá!", 18.0, false],
+	"smith": ["Thợ rèn phụ", "Lò rèn đỏ lửa từ sáng. Cần sửa kiếm thì ghé.", 0.0, true],
+	"guard1": ["Lính gác chợ", "Chợ yên ổn ban ngày. Đêm xuống thì đừng la cà ở đây.", 0.0, true],
+	"guard2": ["Lính gác chợ", "Có trộm thì báo ta.", 0.0, true],
+	"farmer": ["Nông dân đẩy xe", "Khoai mới đào đây! Tránh đường cho xe qua nào.", 70.0, true],
+}
 const BREAKABLE := preload("res://scripts/breakable.gd")
 ## [ảnh, biển tên, người bán, câu chào, hoạt ảnh]
 const MARKET_THEMES := [
@@ -693,117 +710,7 @@ func _build_junction(j: Array, rng: RandomNumberGenerator) -> void:
 			if not is_blocked(q):
 				_sign(q, text)
 		"market":
-			# giữa quảng trường đã có công trình của địa danh (tháp, lửa trại...) thì không đặt giếng
-			var busy := false
-			for pl in D.PLACES:
-				if pl[2] not in ["village", "village_small", "home", "region", "pass"] and c.distance_to(pl[1]) < 230.0:
-					busy = true
-			# giữa chợ: đài phun nước (ấn F để uống)
-			if not busy:
-				var fo: Node2D = FOUNTAIN.new()
-				fo.position = c + Vector2(0, 16)
-				_add(fo)
-				_light(c + Vector2(0, -6), 80, Color(0.7, 0.85, 1.0), 0.35, 0.02)
-			var free_at := func(q: Vector2, half: float) -> bool:
-				for b in angs:
-					var bd := Vector2.from_angle(float(b))
-					var rel := q - c
-					if rel.dot(bd) > -20.0 and absf(rel.cross(bd)) < 30.0 + half:
-						return false
-				for pl in D.PLACES:
-					if busy and pl[2] not in ["village", "village_small", "home", "region", "pass"] and q.distance_to(pl[1]) < 110.0:
-						return false
-				return not is_blocked(q) and not is_blocked(q + Vector2(-half, 0)) and not is_blocked(q + Vector2(half, 0))
-			# sạp theo chủ đề xếp vòng quanh đài nước, chừa các nhánh đường; người bán đứng sau quầy
-			var slots: Array[Vector2] = []
-			var ring := r - 48.0
-			for k in 36:
-				var a := -PI / 2.0 + TAU * k / 36.0
-				var q := (c + Vector2.from_angle(a) * Vector2(ring, ring * 0.8)).floor()
-				var ok: bool = free_at.call(q, 36.0)
-				for o in slots:
-					if absf(o.x - q.x) < 80.0 and absf(o.y - q.y) < 76.0:
-						ok = false
-				if ok:
-					slots.append(q)
-			var gi := int(absf(c.x + c.y)) % MARKET_THEMES.size()
-			for k in slots.size():
-				_market_stall(slots[k], MARKET_THEMES[(gi + k) % MARKET_THEMES.size()])
-			# ghế quanh đài nước
-			for bq0 in [c + Vector2(-62, 46), c + Vector2(62, 46), c + Vector2(0, -44)]:
-				var bq: Vector2 = bq0.floor()
-				var clear: bool = free_at.call(bq, 26.0)
-				for o in slots:
-					if absf(o.x - bq.x) < 70.0 and absf(o.y - bq.y) < 50.0:
-						clear = false
-				if clear:
-					var bn: Node2D = BENCH.new()
-					bn.position = bq
-					_add(bn)
-			# cờ dây căng ngang lối vào ở mỗi nhánh đường
-			for b in angs:
-				var bd := Vector2.from_angle(float(b))
-				var e := (c + bd * Vector2(r - 4.0, (r - 4.0) * 0.85)).floor()
-				var perp := Vector2(-bd.y, bd.x) * 36.0
-				if is_blocked(e + perp) or is_blocked(e - perp):
-					continue
-				var bt: Node2D = BUNTING.new()
-				bt.position = e
-				bt.a = -perp
-				bt.b = perp
-				_add(bt)
-				_rect(Rect2(e.x - perp.x - 2, e.y - perp.y - 3, 4, 3))
-				_rect(Rect2(e.x + perp.x - 2, e.y + perp.y - 3, 4, 3))
-			# đèn ở mép quảng trường, giữa các nhánh đường
-			for k in mini(gaps.size(), 4):
-				var lq: Vector2 = (c + dir.call(k) * (r - 6.0) * Vector2(1.0, 0.85)).floor()
-				var clear := true
-				for o in slots:
-					if absf(o.x - lq.x) < 90.0 and absf(o.y - lq.y) < 60.0:
-						clear = false
-				if clear and not is_blocked(lq):
-					_solid_prop(lq, "torch")
-					_light(lq + Vector2(0, -24), 60, Color(1, 0.85, 0.5), 0.9, 0.1)
-			# dân đi chợ và lính gác
-			var walkers := [["Bà lão đi chợ", {"idle": [[24, 47], 1.4, true], "walk": [[48, 49, 50, 51], 4, true]}, "Rau hôm nay tươi quá. Mua nhanh còn về trước khi trời tối."],
-				["Ông lão đi chợ", {"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}, "Hồi trẻ ta đi chợ cả đêm. Giờ thì... không dám nữa."]]
-			for k in walkers.size():
-				var w: Array = walkers[k]
-				var v: Node2D = VILLAGER.new()
-				v.npc_name = w[0]
-				v.anims = w[1]
-				var pts := []
-				for m in 4:
-					var pa := TAU * (m + k * 0.5) / 4.0 + 0.4
-					var pq := (c + Vector2.from_angle(pa) * Vector2(r * 0.55, r * 0.42)).floor()
-					if not is_blocked(pq):
-						pts.append(pq)
-				if pts.is_empty():
-					continue
-				v.position = pts[0]
-				v.day_points = pts
-				v.home = pts[0]
-				v.walk_speed = 14.0
-				v.lines = [w[2]]
-				_add(v)
-			for k in mini(angs.size(), 2):
-				var bd := Vector2.from_angle(float(angs[k]))
-				var gq := (c + bd * Vector2(r - 4.0, (r - 4.0) * 0.85) + Vector2(-bd.y, bd.x) * 52.0).floor()
-				if is_blocked(gq):
-					continue
-				var gd: Node2D = VILLAGER.new()
-				gd.npc_name = "Lính gác chợ"
-				gd.anims = {"idle": [[1, 25, 1, 25, 2, 1, 25, 3], 1.6, true], "walk": [[53, 54, 55, 56], 5, true]}
-				gd.position = gq
-				gd.day_points = [gq]
-				gd.home = gq
-				gd.day_hours = Vector2(0, 24)
-				gd.walk_speed = 0.0
-				gd.lines = ["Chợ yên ổn ban ngày. Đêm xuống thì đừng la cà ở đây.", "Có trộm thì báo ta."]
-				_add(gd)
-			var sq: Vector2 = (c + dir.call(0) * (r + 16.0) + Vector2(-dir.call(0).y, dir.call(0).x) * 36.0).floor()
-			if not is_blocked(sq):
-				_sign(sq, text)
+			_build_market(c, text)
 		"well", "dark":
 			if kind == "well":
 				_building("well", c + Vector2(0, 10), 0.5)
@@ -817,6 +724,118 @@ func _build_junction(j: Array, rng: RandomNumberGenerator) -> void:
 			var sq: Vector2 = (c + dir.call(0) * (r - 6.0)).floor()
 			if not is_blocked(sq):
 				_sign(sq, text)
+
+
+## Chợ dựng y như ảnh mẫu của người dùng (scripts/market_layout.gd, sinh bởi tools/cut_market_ref.py):
+## đài phun nước ở tâm, 4 nhánh đá Bắc/Nam/Đông/Tây, sạp, nhà, xe, dân, lính, gà đúng vị trí trong ảnh.
+func _build_market(c: Vector2, text: String) -> void:
+	var busy := false
+	var hot: Array[Vector2] = []
+	for pl in D.PLACES:
+		if pl[2] not in ["village", "village_small", "home", "region", "pass"] and c.distance_to(pl[1]) < 300.0:
+			busy = true
+			hot.append(pl[1])
+	for it in MLAYOUT.ITEMS:
+		var nm: String = it[0]
+		var kind: String = it[1]
+		var p: Vector2 = (c + it[2]).floor()
+		var sz: Vector2 = it[3]
+		if is_blocked(p) or is_blocked(p + Vector2(-sz.x * 0.4, 0)) or is_blocked(p + Vector2(sz.x * 0.4, 0)):
+			continue
+		var clash := false
+		for h in hot:
+			if absf(h.x - p.x) < sz.x * 0.5 + 40.0 and absf(h.y - p.y) < 50.0:
+				clash = true
+		if clash:
+			continue
+		var tex: Texture2D = load(MREF + nm + ".png")
+		match kind:
+			"fountain":
+				var fo: Node2D = FOUNTAIN.new()
+				fo.tex = tex
+				fo.position = p
+				_add(fo)
+				_light(p + Vector2(0, -30), 90, Color(0.7, 0.85, 1.0), 0.35, 0.02)
+			"stall":
+				_tex_sprite(tex, p)
+				_rect(Rect2(p.x - sz.x * 0.42, p.y - 20, sz.x * 0.84, 18))
+				var th: Array = []
+				for t in MARKET_THEMES:
+					if t[0] == MREF_STALL[nm]:
+						th = t
+				var vn: String = th[2]
+				var note: String = th[3]
+				var it2 := INTERACT.new()
+				it2.position = p + Vector2(0, 2)
+				it2.reach = 30.0
+				it2.text_func = func(): return "Mua hàng: " + vn
+				it2.action = func(): GS.main.open_shop(vn, note)
+				add_child(it2)
+				_cur.append(it2)
+			"house":
+				_tex_sprite(tex, p)
+				_rect(Rect2(p.x - sz.x * 0.46, p.y - sz.y * 0.42, sz.x * 0.92, sz.y * 0.4))
+			"prop":
+				_tex_sprite(tex, p)
+				_rect(Rect2(p.x - sz.x * 0.4, p.y - 12, sz.x * 0.8, 10))
+			"bench":
+				var bn: Node2D = BENCH.new()
+				bn.tex = tex
+				bn.position = p
+				_add(bn)
+			"chicken":
+				var ch: Node2D = REF_NPC.new()
+				ch.tex = tex
+				ch.chicken = true
+				ch.face_right = nm == "chick_b"
+				ch.walk_speed = 22.0
+				ch.position = p
+				ch.points = [p, p + Vector2(18, 6), p + Vector2(-16, 10), p + Vector2(6, -8)]
+				_add(ch)
+			_:
+				var info: Array = MREF_NPC[nm]
+				var v: Node2D = REF_NPC.new()
+				v.tex = tex
+				v.npc_name = info[0]
+				v.lines = [info[1]]
+				v.face_right = info[3]
+				v.position = p
+				v.day_only = kind != "guard"
+				var rr: float = info[2]
+				if rr > 0.0:
+					var pts := [p]
+					for q in [p + Vector2(rr, 0), p + Vector2(-rr, 4), p + Vector2(rr * 0.5, rr * 0.4)]:
+						if not is_blocked(q):
+							pts.append(q)
+					v.points = pts
+				_add(v)
+	# cờ dây ở lối vào như trong ảnh
+	for pr in [[Vector2(-58, -118), Vector2(58, -118)], [Vector2(-334, -118), Vector2(-237, -118)],
+			[Vector2(250, -118), Vector2(339, -118)], [Vector2(-184, 139), Vector2(-57, 139)], [Vector2(61, 139), Vector2(188, 139)]]:
+		var a: Vector2 = c + pr[0]
+		var b: Vector2 = c + pr[1]
+		if is_blocked(a) or is_blocked(b):
+			continue
+		var bt: Node2D = BUNTING.new()
+		var mid := ((a + b) * 0.5).floor()
+		bt.position = mid
+		bt.a = a - mid
+		bt.b = b - mid
+		_add(bt)
+		_rect(Rect2(a.x - 2, a.y - 3, 4, 3))
+		_rect(Rect2(b.x - 2, b.y - 3, 4, 3))
+	var sq: Vector2 = (c + Vector2(70, 300)).floor()
+	if not is_blocked(sq):
+		_sign(sq, text)
+
+
+func _tex_sprite(tex: Texture2D, p: Vector2) -> Node2D:
+	var n: Node2D = PROP.new()
+	n.kind = "sprite"
+	n.tex_day = tex
+	n.position = p
+	_add(n)
+	return n
 
 
 ## Sạp chợ 3 lớp: vách trong -> người bán -> mái + quầy phía trước (người bán đứng sau quầy), biển tên trên mái

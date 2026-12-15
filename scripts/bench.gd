@@ -2,12 +2,13 @@ extends Node2D
 ## Ghế băng: ấn F để ngồi (hồi thể lực nhanh, hồi máu chậm). Đi/chém/F để đứng dậy.
 
 var reach := 26.0
+var tex: Texture2D
 
 
 func _ready() -> void:
 	add_to_group("interactable")
 	var s := Sprite2D.new()
-	s.texture = load("res://assets/env/bench.png")
+	s.texture = tex if tex != null else load("res://assets/env/bench.png")
 	s.centered = false
 	s.offset = Vector2(-floor(s.texture.get_width() / 2.0), -s.texture.get_height())
 	s.material = preload("res://scripts/sprite_util.gd").pixel_perfect()

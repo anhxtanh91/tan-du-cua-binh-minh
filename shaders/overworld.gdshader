@@ -243,9 +243,8 @@ vec3 road_surface(int m, vec2 w, float d, float e) {
 	} else if (m == 6) {
 		c = atl_m(5, w);
 	} else if (m == 3) {
-		c = vnoise(w / 11.0) > 0.45 ? atl(2, w, 160.0) * 1.12 : atl_m(0, w) * vec3(0.92, 0.92, 0.95);
-		if (hash(floor(w / 2.0) + 4.1) > 0.9) c = vec3(0.66, 0.64, 0.60);
-		if (e > -3.0) c *= 0.85;
+		c = atl_m(9, w);   // sỏi dăm từ bộ tile mở rộng của bạn
+		if (e > -3.0) c *= 0.88;
 	} else if (m == 4) {
 		vec2 t = road_tangent(w);
 		float u = dot(w, t);

@@ -204,6 +204,15 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - Quảng trường chợ bán kính 170 px. Sạp chọn tham lam trên vòng quanh giếng (36 góc), không chắn nhánh đường, không chồng nhau; mỗi sạp có một người bán (npc_villager đứng yên, bấm F mở cửa hàng, tối về nhà).
 - Bỏ thùng/rơm ngẫu nhiên của làng khi có chợ gần; đèn không đặt sát sạp; không đặt sạp sát tháp/công trình.
 
+## v0.40 — Chợ y như ảnh mẫu, UI như ảnh mẫu, mini map
+
+- Nhà, sạp, đài phun nước, xe ngựa, dân, lính, gà được cắt thẳng từ ảnh mẫu chợ của người dùng (tools/cut_market_ref.py, GrabCut + thu nhỏ theo tỉ lệ Kael) và xếp đúng vị trí như trong ảnh (scripts/market_layout.gd, gốc = tâm đài nước).
+- Khu chợ: vòng đá quanh đài nước + 4 nhánh đá Bắc/Nam/Đông/Tây; đường cũ cắt ở mép chợ và nối vào đầu nhánh gần nhất (tools/gen_world.py).
+- Dân chợ (scripts/ref_npc.gd): thở khi đứng, nhún bước khi đi, về nhà ban đêm; gà chạy lăng xăng và mổ thóc. Sạp: F để mua hàng. Ghế: F để ngồi.
+- UI theo ảnh mẫu: chân dung Kael, thanh HP/ST có số, Pha Lê/Tro dưới chân dung, đồng hồ bỏ túi góc phải trên (kim chạy theo giờ thật), 4 ô kỹ năng Q/E/SPACE/L góc phải dưới (tools/gen_ui_ref.py).
+- Mini map tròn góc trái dưới có tên vùng (scripts/ui_minimap.gd, ảnh từ tools/gen_minimap.py).
+- Đường núi dùng sỏi dăm từ bộ tile mở rộng (assets/source/tiles_ext_v3.png, hàng 9 của atlas).
+
 ## v0.39 — Chợ theo ảnh mẫu, texture từ tile sheet, vật thể tương tác
 
 - Chợ ở ngã đường gần làng/trấn: đài phun nước giữa quảng trường (F uống nước: +20 HP, đầy thể lực), 5 loại sạp theo chủ đề có biển tên (Nông sản, Vũ khí & Giáp, Dược liệu, Cá & Thực phẩm, Vải & Trang bị), cờ dây ở lối vào, ghế, đèn, dân đi dạo và lính gác.
