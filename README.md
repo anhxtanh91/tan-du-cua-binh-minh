@@ -167,3 +167,11 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 ## v31: hướng chéo
 - Di chuyển/chạy/chém/đỡ 8 hướng. Chéo lên dùng dáng lưng, chéo xuống dùng dáng ngang.
 - Chém lên dùng f40, chém xuống f19→f07. Vùng chém và vệt chém xoay theo đúng góc chéo.
+
+## v32: thế giới mở Aethelgard
+- Cả lục địa theo bản đồ của bạn (assets/source/world_map.png), 1 px bản đồ = 8 px game, rộng ~18.000 x 9.500 px. Làng cũ = Làng Khởi Đầu.
+- tools/world_def.py: vùng núi, Vùng Bóng Tối, Vết Nứt, đầm lầy, thành Aethelport, đường, sông, 86 địa danh (toạ độ bản đồ).
+- tools/gen_world.py: sinh assets/world/biome.png (ô 16px), scripts/world_data.gd (va chạm + địa danh), assets/ui/world_map.jpg.
+- tools/gen_terrain.py: atlas nền (đất, cát, đá, tro, bùn, đá lát, tuyết, đất cháy, đá đen). tools/gen_structures.py: tháp, pháo đài, hang, cột (hình tạm).
+- shaders/overworld.gdshader vẽ nền; scripts/overworld.gd sinh cây/đồ/công trình theo ô 512px quanh người chơi, hiện tên vùng.
+- Phím M: bản đồ thế giới với vị trí Kael. Kiểm tra: godot --path . -- --worldshots --map (ảnh vào tests/shots/).

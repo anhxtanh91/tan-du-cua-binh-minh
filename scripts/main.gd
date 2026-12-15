@@ -11,11 +11,13 @@ const GUARD := preload("res://scripts/npc_guard.gd")
 const HUD := preload("res://scripts/hud.gd")
 const VILLAGER := preload("res://scripts/npc_villager.gd")
 const SLIME := preload("res://scripts/slime.gd")
+const OVERWORLD := preload("res://scripts/overworld.gd")
 const MAX_SLIMES := 3
 
 const MAX_GHOSTS := 12
 
 var world: Node2D
+var overworld: Node2D
 var ysort: Node2D
 var nav_region: NavigationRegion2D
 var canvas_mod: CanvasModulate
@@ -47,6 +49,12 @@ func _ready() -> void:
 	nav_region.add_child(world)
 	world.build(ysort)
 	_bake_navigation()
+	# thế giới mở quanh làng (không nằm trong vùng nướng navigation)
+	overworld = OVERWORLD.new()
+	overworld.name = "Overworld"
+	add_child(overworld)
+	move_child(overworld, nav_region.get_index())
+	overworld.build(ysort)
 
 	player = PLAYER.new()
 	player.position = WORLD.KAEL_HOME
@@ -72,6 +80,8 @@ func _ready() -> void:
 	else:
 		_spawn_all_packs()
 	call_deferred("_intro")
+	if "--worldshots" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/worldshots.gd").new())
 	if "--autotest" in OS.get_cmdline_user_args():
 		var t: Node = load("res://tests/autotest.gd").new()
 		t.process_mode = Node.PROCESS_MODE_ALWAYS

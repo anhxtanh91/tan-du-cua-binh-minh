@@ -1,0 +1,62 @@
+extends Node
+## Chụp ảnh các vùng của thế giới mở: godot --path . -- --worldshots
+
+const D := preload("res://scripts/world_data.gd")
+const SPOTS := ["Rừng Bình Minh", "Đền Thờ Mặt Trời", "Cầu Tàn Tro", "Trấn Quang Minh", "Hồ Thủy Tinh",
+	"Đầm Lầy Sương Mù", "Làng Nước Đen", "Rừng Nấm Tím", "Thành Trấn Biên Giới", "Chiến Trường Xưa",
+	"Thành Phố Cảng Tự Do Aethelport", "Đèo Tram", "Thung Lũng Tàn Tro", "Đỉnh Tháp Hắc Ám", "Rừng Cây Chết",
+	"Tháp Canh Bình Minh", "Bờ Biển Cát Trắng", "Pháo Đài Đá Sáng"]
+
+
+func _ready() -> void:
+	_run()
+
+
+func _run() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var hud = GS.hud
+	while hud.is_busy():
+		hud._advance_dialog()
+		await get_tree().process_frame
+	hud.help_panel.visible = false
+	var ow = GS.main.overworld
+	var i := 0
+	for name in SPOTS:
+		for pl in D.PLACES:
+			if pl[0] == name:
+				var p: Vector2 = pl[1]
+				# điểm đi được gần nhất
+				var best := p
+				for r in range(0, 400, 16):
+					var found := false
+					for a in range(0, 16):
+						var q: Vector2 = p + Vector2(cos(a * TAU / 16), sin(a * TAU / 16)) * r
+						if not ow.is_blocked(q):
+							best = q
+							found = true
+							break
+					if found:
+						break
+				GS.player.global_position = best
+				for k in range(40):
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				var img := get_viewport().get_texture().get_image()
+				img.save_png("res://tests/shots/w%02d.png" % i)
+				print("[WS] ", i, " ", name, " ", best, " now=", ow.current_place)
+				i += 1
+	for raw in [Vector2(2040, 808), Vector2(1000, 1420), Vector2(600, 20)]:
+		GS.player.global_position = raw
+		for k in range(40):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://tests/shots/w%02d.png" % i)
+		i += 1
+	if "--map" in OS.get_cmdline_user_args():
+		hud.world_map.visible = true
+		for k in range(5):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://tests/shots/wmap.png")
+	print("[WS] DONE")
+	get_tree().quit()

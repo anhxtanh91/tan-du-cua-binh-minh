@@ -30,6 +30,9 @@ var menu_list: VBoxContainer
 var boss_root: Control
 var boss_bar: ColorRect
 var help_panel: PanelContainer
+var region_label: Label
+var world_map: Control
+var _region_tw: Tween
 var victory_panel: PanelContainer
 var vignette: ColorRect
 
@@ -283,10 +286,23 @@ void fragment(){
 		"Chuột phải / L: đỡ (bấm đúng lúc = Parry)\n" +
 		"Q / 1: Nhát Chém Tàn Dư\n" +
 		"E / 2: Ấn Chú Phong Ấn\n" +
-		"F: tương tác  ·  F5: +1 giờ  ·  T: tua x20", 7, Color(0.85, 0.9, 1))
+		"F: tương tác  ·  M: bản đồ thế giới\n" +
+		"F5: +1 giờ  ·  T: tua x20", 7, Color(0.85, 0.9, 1))
 	help_panel.add_child(hl)
 	root.add_child(help_panel)
 	get_tree().create_timer(40.0).timeout.connect(func(): help_panel.visible = false)
+	# tên vùng khi đi vào
+	region_label = _label("", FONT_M + 3, Color("#ffe8a8"))
+	region_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	region_label.add_theme_color_override("font_outline_color", Color("#221d2e"))
+	region_label.add_theme_constant_override("outline_size", 4)
+	region_label.position = Vector2(0, 206)
+	region_label.size = Vector2(480, 18)
+	region_label.modulate.a = 0.0
+	root.add_child(region_label)
+	world_map = preload("res://scripts/world_map_ui.gd").new()
+	world_map.visible = false
+	root.add_child(world_map)
 
 	# Chiến thắng
 	victory_panel = _panel(Color(0.08, 0.06, 0.02, 0.92), Color("#ffd27a"))
@@ -409,6 +425,17 @@ func _show_victory() -> void:
 
 
 # ------------------------------------------------------------ API
+## Tên vùng hiện mờ dần ở giữa phía trên màn hình
+func show_region(name: String) -> void:
+	region_label.text = "— " + name + " —"
+	if _region_tw:
+		_region_tw.kill()
+	_region_tw = create_tween()
+	_region_tw.tween_property(region_label, "modulate:a", 1.0, 0.5)
+	_region_tw.tween_interval(2.5)
+	_region_tw.tween_property(region_label, "modulate:a", 0.0, 1.0)
+
+
 func toast(text: String) -> void:
 	var l := _label(text, FONT_S, Color("#fff2c0"))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -492,13 +519,19 @@ func recently_closed() -> bool:
 
 
 func is_busy() -> bool:
-	return dialog_panel.visible or menu_panel.visible or victory_panel.visible
+	return world_map.visible or dialog_panel.visible or menu_panel.visible or victory_panel.visible
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_H:
 		help_panel.visible = not help_panel.visible
 		return
+	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_M or (world_map.visible and event.physical_keycode == KEY_ESCAPE)):
+		if not dialog_panel.visible and not menu_panel.visible and not victory_panel.visible:
+			world_map.visible = not world_map.visible
+			get_tree().paused = world_map.visible
+			get_viewport().set_input_as_handled()
+			return
 	if victory_panel.visible:
 		if event.is_action_pressed("interact") or event.is_action_pressed("ui_close"):
 			victory_panel.visible = false

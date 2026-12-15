@@ -46,7 +46,6 @@ func build(sort_root: Node2D) -> void:
 	ysort = sort_root
 	_rng.seed = 7
 	z_index = -10
-	_build_bounds()
 	_build_fence()
 	_build_village()
 	_build_pond()

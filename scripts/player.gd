@@ -199,10 +199,11 @@ func _ready() -> void:
 	add_child(overlay)
 
 	var cam := Camera2D.new()
-	cam.limit_left = 0
-	cam.limit_top = 0
-	cam.limit_right = int(preload("res://scripts/world.gd").MAP_SIZE.x)
-	cam.limit_bottom = int(preload("res://scripts/world.gd").MAP_SIZE.y)
+	var WD := preload("res://scripts/world_data.gd")
+	cam.limit_left = int(WD.GRID_ORIGIN.x)
+	cam.limit_top = int(WD.GRID_ORIGIN.y)
+	cam.limit_right = int(WD.GRID_ORIGIN.x + WD.GRID_SIZE.x * WD.CELL)
+	cam.limit_bottom = int(WD.GRID_ORIGIN.y + WD.GRID_SIZE.y * WD.CELL)
 	cam.position_smoothing_enabled = true
 	cam.position_smoothing_speed = 8.0
 	add_child(cam)
