@@ -208,10 +208,10 @@ for cx_, cy_ in cands:
 JUNC_R = {"market": 290, "well": 60, "dark": 56, "sign": 0}     # bán kính px game
 # Chợ dựng y như ảnh mẫu của người dùng: vòng đá quanh đài phun nước + 4 nhánh đá thẳng Bắc/Nam/Đông/Tây.
 # Đường cũ bị cắt ở mép khu chợ và nối vào đầu nhánh gần nhất, để sạp/nhà trong ảnh không đè lên đường.
-MK_R = 290 / SCALE          # bán kính khu chợ (px bản đồ)
+MK_R = 430 / SCALE          # bán kính khu chợ (px bản đồ): nền ảnh mẫu rộng 816x459 px game
 MK_CIRCLE = 125             # bán kính vòng đá quanh đài nước (px game)
 MK_ARM_HW = 46              # nửa bề rộng nhánh đá (px game)
-MK_ARM_LEN = 280            # chiều dài nhánh đá từ tâm (px game)
+MK_ARMS = ((0, -1, 330), (0, 1, 200), (-1, 0, 420), (1, 0, 420))   # hướng + chiều dài nhánh đá (px game), như ảnh
 MARKET_ARMS = []            # [(tâm, đầu nhánh)] px bản đồ
 
 
@@ -249,7 +249,7 @@ for cx_, cy_, kind, angs in JUNCS:
     if kind == "sign":
         continue
     if kind == "market":
-        tips = [(cx_ + dx * MK_ARM_LEN / SCALE, cy_ + dy * MK_ARM_LEN / SCALE) for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0))]
+        tips = [(cx_ + dx * ln / SCALE, cy_ + dy * ln / SCALE) for dx, dy, ln in MK_ARMS]
         ROADS = _clip_roads(ROADS, cx_, cy_, tips)
         zone = ellipse_mask(((int(cx_), int(cy_)), int(MK_R) + 1, int(MK_R) + 1))
         bio[zone & (bio == ROAD)] = pre_roads[zone & (bio == ROAD)]

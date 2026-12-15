@@ -22,7 +22,25 @@ OBJ = {
  "st_ca":      ((375, 748, 805, 1028), (610, 1005), "stall", [(722, 930, 805, 1032)], [(485, 760, 740, 840), (490, 840, 735, 1000), (385, 865, 480, 1005)]),
  "st_vai":     ((1250, 748, 1625, 1022), (1390, 1005), "stall", [], [(1265, 760, 1515, 850)]),
  "h_ren":      ((468, 0, 872, 300), (640, 268), "house", [(742, 215, 805, 330), (640, 228, 725, 305), (455, 262, 525, 380)], [(520, 0, 750, 60)]),
- "h_tr":       ((1148, 0, 1612, 282), (1300, 266), "house", [(1450, 236, 1570, 292)], [(1150, 0, 1600, 150), (1165, 150, 1445, 262)]),
+ "h_tr":       ((1148, 0, 1612, 282), (1300, 266), "house", [(1450, 236, 1570, 292), (1365, 262, 1425, 305)], [(1150, 0, 1600, 150), (1165, 150, 1445, 262)]),
+ "chalkboard": ((1366, 236, 1424, 304), (1395, 298), "prop", [], []),
+ "crate1":     ((396, 163, 454, 239), (425, 233), "prop", [], []),
+ "crate2":     ((441, 131, 496, 202), (468, 198), "prop", [], []),
+ "barrel1":    ((436, 193, 494, 262), (465, 257), "prop", [], []),
+ "fence1":     ((351, 171, 406, 230), (378, 225), "prop", [], []),
+ "fence2":     ((436, 361, 612, 420), (524, 413), "prop", [], []),
+ "fence3":     ((71, 608, 224, 670), (148, 663), "prop", [], []),
+ "fence4":     ((1610, 71, 1699, 134), (1655, 128), "prop", [], []),
+ "barrel2":    ((1116, 171, 1176, 244), (1146, 238), "prop", [], []),
+ "crate3":     ((1599, 154, 1659, 232), (1629, 226), "prop", [], []),
+ "barrel3":    ((1568, 204, 1626, 279), (1597, 273), "prop", [], []),
+ "crate4":     ((1781, 458, 1844, 529), (1812, 523), "prop", [], []),
+ "barrel4":    ((1784, 518, 1844, 600), (1814, 593), "prop", [], []),
+ "tree":       ((1720, 188, 1862, 362), (1795, 352), "tree", [], []),
+ "sack1":      ((830, 516, 884, 587), (857, 581), "prop", [], []),
+ "barrel5":    ((1638, 520, 1692, 592), (1665, 586), "prop", [], []),
+ "rack":       ((1196, 866, 1260, 1015), (1232, 1009), "prop", [], []),
+ "chick_y":    ((304, 148, 346, 186), (325, 181), "chicken", [], []),
  "wagon":      ((322, 418, 582, 682), (455, 640), "prop", [(404, 300, 434, 470)], []),
  "bench":      ((1452, 238, 1568, 288), (1510, 284), "bench", [], []),
  "anvil":      ((645, 232, 720, 300), (682, 296), "prop", [], []),
@@ -80,7 +98,8 @@ def cut(im, name, box, bgs, fgs, only=False):
     return sub, a, (x0, y0)
 
 
-DEGREEN = {"st_ca", "h_tr", "h_ren", "st_vukhi", "st_nongsan", "st_duoclieu", "st_vai", "wagon"}
+DEGREEN = {"st_ca", "h_tr", "h_ren", "st_vukhi", "st_nongsan", "st_duoclieu", "st_vai", "wagon", "crate1", "crate2",
+           "barrel1", "fence1", "fence2", "fence3", "fence4", "barrel2", "crate3", "barrel3", "crate4", "barrel4", "rack", "chalkboard", "sack1", "barrel5"}
 
 
 def degreen(sub, a):
@@ -118,13 +137,77 @@ def outline(rgba):
     return pad
 
 
+# vùng chỉ xoá khỏi nền (cờ dây/cột vẽ bằng code, Kael, nhãn F, bong bóng thoại, dải cờ trên đường Bắc)
+ERASE = [(860, 318, 1146, 378), (178, 328, 426, 412), (410, 318, 432, 472), (853, 308, 874, 478), (1133, 308, 1154, 478),
+         (1606, 322, 1842, 412), (1603, 322, 1624, 472), (543, 1052, 864, 1125), (1143, 1048, 1464, 1125),
+         (870, 66, 1152, 134), (948, 486, 1037, 614), (922, 448, 1078, 489), (1172, 322, 1398, 375)]
+# vùng không dùng nền ảnh (UI của ảnh, nhà bị cắt mép ảnh): mờ dần ra nền thế giới
+HIDE = [(0, 0, 458, 268), (1772, 0, 2000, 228), (0, 845, 244, 1125), (1626, 996, 2000, 1125),
+        (0, 160, 192, 644), (180, 440, 248, 570), (1822, 156, 2000, 648), (0, 786, 198, 1125), (1812, 816, 2000, 1125)]
+
+
+def plate(im, gmask):
+    """Nền chợ = ảnh mẫu đã xoá vật thể (inpaint), thu nhỏ cùng tỉ lệ; alpha mờ dần ở mép và vùng UI."""
+    H, W = im.shape[:2]
+    for r in ERASE:
+        a = [int(round(v * K)) for v in r]
+        gmask[a[1]:a[3], a[0]:a[2]] = True
+    nw, nh = round(W * SC), round(H * SC)
+    small = cv2.resize(im, (nw, nh), interpolation=cv2.INTER_AREA)
+    m = cv2.resize(gmask.astype(np.uint8) * 255, (nw, nh), interpolation=cv2.INTER_AREA) > 20
+    m = ndi.binary_dilation(m, iterations=2)
+    # lỗ sau khi xoá vật: lấp bằng texture cùng loại (cỏ / đất / đá cuội từ bộ tile của bạn) theo vật liệu gần nhất,
+    # thay vì inpaint bị nhoè
+    r_, g_, b_ = [small[..., i].astype(int) for i in range(3)]
+    sat = np.max(small, 2).astype(int) - np.min(small, 2).astype(int)
+    cls = np.where((g_ > r_ + 6) & (g_ > b_ + 8), 0, np.where(r_ - b_ > 52, 1, 2))   # 0 cỏ, 1 đất, 2 đá
+    cls = ndi.median_filter(cls, 5)
+    _, (iy, ix) = ndi.distance_transform_edt(m, return_indices=True)
+    fill_cls = cls[iy, ix]
+    grass = np.asarray(Image.open(os.path.join(ROOT, "assets/env/ground_grass_big.png")).convert("RGB"))
+    atlas = np.asarray(Image.open(os.path.join(ROOT, "assets/world/terrain_atlas.png")).convert("RGB"))
+    yy, xx = np.mgrid[0:nh, 0:nw]
+    def mirror(t, n):
+        t = t % (2 * n)
+        return np.where(t < n, t, 2 * n - 1 - t)
+    tex = [grass[(yy + 300) % grass.shape[0], (xx + 500) % grass.shape[1]],
+           atlas[mirror(yy + 37, 256), mirror(xx + 91, 256)],
+           atlas[5 * 256 + mirror(yy + 11, 256), mirror(xx + 23, 256)]]
+    filled = small.copy()
+    for k in range(3):
+        sel = m & (fill_cls == k)
+        filled[sel] = tex[k][sel]
+    # mép lỗ: trộn nhẹ cho khỏi lộ đường cắt
+    soft = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.2)[..., None]
+    small = (filled * soft + small * (1 - soft)).astype(np.uint8)
+    small[m] = filled[m]
+    hide = np.zeros((nh, nw), np.float32)
+    for r in HIDE:
+        a = [int(round(v * K * SC)) for v in r]
+        hide[max(a[1], 0):a[3], max(a[0], 0):a[2]] = 1.0
+    hide = cv2.GaussianBlur(hide, (0, 0), 7)
+    yy, xx = np.mgrid[0:nh, 0:nw]
+    edge = np.minimum.reduce([xx, yy, nw - 1 - xx, nh - 1 - yy]).astype(np.float32)
+    fade = np.clip(edge / 36.0, 0, 1)
+    # mép loang lổ theo nhiễu cho hoà vào cỏ, không thành viền thẳng
+    rng = np.random.default_rng(5)
+    nz = cv2.GaussianBlur(rng.random((nh, nw)).astype(np.float32), (0, 0), 3)
+    nz = (nz - nz.min()) / (nz.max() - nz.min())
+    alpha = np.clip(fade * (1.0 - np.clip(hide * 1.4, 0, 1)), 0, 1)
+    alpha = np.where(alpha > nz * 0.9 + 0.05, 255, 0).astype(np.uint8)
+    Image.fromarray(np.dstack([small, alpha])).save(os.path.join(OUT, "plate.png"))
+    print("plate", nw, nh)
+
+
 def main():
     im = cv2.imread(SRC)[..., ::-1].copy()
     os.makedirs(OUT, exist_ok=True)
     rows = []
+    gmask = np.zeros(im.shape[:2], bool)
     for name, spec in OBJ.items():
         box, foot, kind, bgs, fgs = spec[:5]
         sub, a, (x0, y0) = cut(np.ascontiguousarray(im), name, box, bgs, fgs, len(spec) > 5)
+        gmask[y0:y0 + a.shape[0], x0:x0 + a.shape[1]] |= ndi.binary_dilation(a, iterations=4)
         # đặt chân ở giữa đáy: đệm ảnh cho cân hai bên
         fx = foot[0] * K - x0
         fy = foot[1] * K - y0
@@ -148,8 +231,10 @@ def main():
         off = ((foot[0] - ORIGIN[0]) * K * SC, (foot[1] - ORIGIN[1]) * K * SC + below)
         rows.append((name, kind, off, rgba.shape[1], rgba.shape[0]))
         print(name, rgba.shape[1], "x", rgba.shape[0], "off", tuple(round(v) for v in off))
+    plate(im, gmask)
     with open(os.path.join(ROOT, "scripts/market_layout.gd"), "w") as f:
         f.write("## Sinh tự động bởi tools/cut_market_ref.py — bố cục chợ y như ảnh mẫu (gốc = tâm đài phun nước).\n")
+        f.write("const PLATE_OFFSET := Vector2(%d, %d)   # góc trên trái của nền chợ so với tâm đài nước\n" % (-round(ORIGIN[0] * K * SC), -round(ORIGIN[1] * K * SC)))
         f.write("const ITEMS := [\n")
         for name, kind, off, w, h in rows:
             f.write('\t["%s", "%s", Vector2(%d, %d), Vector2(%d, %d)],\n' % (name, kind, round(off[0]), round(off[1]), w, h))

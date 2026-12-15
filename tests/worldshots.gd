@@ -54,7 +54,7 @@ func _run() -> void:
 		for j in D.JUNCTIONS:
 			if "--wide" in OS.get_cmdline_user_args() and j[1] != "market":
 				continue
-			raws.append(j[0] + Vector2(0, 60))
+			raws.append(j[0] + Vector2(0, -150 if "--north" in OS.get_cmdline_user_args() else 60))
 	if "--wide" in OS.get_cmdline_user_args():
 		for c in GS.player.get_children():
 			if c is Camera2D:

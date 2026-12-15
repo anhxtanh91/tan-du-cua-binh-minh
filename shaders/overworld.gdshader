@@ -273,6 +273,26 @@ vec3 road_surface(int m, vec2 w, float d, float e) {
 void fragment() {
 	vec2 w = floor(wpos) + 0.5;
 	int b = bio(w);
+	// chuyển dần giữa hai vùng đất cùng lớp (cỏ -> đất tối, cỏ -> cát...): dải ~60px,
+	// màu pha dần + mảng loang theo khóm, không còn cắt thẳng
+	int bt = -1;
+	float tmix = 0.0;
+	// uốn lượn ranh giới lớn (bỏ đường thẳng của đa giác vùng)
+	vec2 wv = (vec2(vnoise(w / 150.0 + 1.3), vnoise(w / 150.0 + 6.1)) - 0.5) * 150.0
+		+ (vec2(vnoise(w / 45.0 + 2.2), vnoise(w / 45.0 + 8.4)) - 0.5) * 50.0;
+	if (layer(b) == 1) {
+		int bw = bio_f(w + wv);
+		if (bw != b && layer(bw) == 1 && !is_high(bw)) b = bw;
+		for (int k = 0; k < 8; k++) {
+			float a = float(k) * 0.7854 + 0.39;
+			int n = bio_f(w + vec2(cos(a), sin(a)) * (k % 2 == 0 ? 30.0 : 80.0));
+			if (n != b && layer(n) == 1 && !is_high(n)) { bt = n; tmix += k % 2 == 0 ? 0.17 : 0.08; }
+		}
+		if (bt >= 0) {
+			float cl = vnoise(w / 7.0 + 3.0) * 0.65 + vnoise(w / 2.5 + 11.0) * 0.35;
+			if (cl < tmix * 0.9) { int t = b; b = bt; bt = t; }
+		}
+	}
 	vec3 col;
 	if (is_water(b)) {
 		col = water(w, b);
@@ -295,6 +315,7 @@ void fragment() {
 		if (s > 0.86) col = vec3(0.86, 0.76, 0.95);
 	} else {
 		col = ground(b, w);
+		if (bt >= 0) col = mix(col, ground(bt, w), tmix * 0.45);
 		// vách núi: mặt đứng tối ở phía dưới khối núi
 		if (is_high(b)) {
 			int d1 = bio_f(w + vec2(0.0, 5.0));
@@ -324,7 +345,7 @@ void fragment() {
 	if (!is_water(b) && !is_high(b) && b != RIFT && b != VOID && b != CRATER && b != BRIDGE) {
 		float d = road_d(w);
 		if (d < 9.0) {
-			int m = road_mat(jit(w));
+			int m = road_mat(jit(w + wv + (vec2(vnoise(w / 6.0 + 4.0), vnoise(w / 6.0 + 9.0)) - 0.5) * 40.0));
 			if (m > 0) {
 				bool straight = m == 4;
 				float e = d + (straight ? (vnoise(w / 9.0) - 0.5) * 1.5 : (vnoise(w / 7.0) - 0.5) * 5.0 + (vnoise(w / 2.5) - 0.5) * 1.5);

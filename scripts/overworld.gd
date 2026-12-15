@@ -515,7 +515,7 @@ func _build_place(pl: Array, rng: RandomNumberGenerator) -> void:
 			var spread := 1.8 if _junction_near(c, 260.0) else 1.0   # chừa chỗ cho quảng trường chợ
 			for h in houses:
 				var q: Vector2 = c + h[1] * spread
-				if _area_ok(q, 80, 30):
+				if _area_ok(q, 80, 30) and not _in_market(q, 60.0):
 					_building(h[0], q)
 					_light(q + Vector2(20, -40), 50, Color(1, 0.8, 0.45), 0.7, 0.05)
 			var w := _free_spot(c, rng, 30)
@@ -635,11 +635,11 @@ func _sign_near(c: Vector2, name: String, rng: RandomNumberGenerator) -> void:
 	# ưu tiên cạnh đường
 	for i in range(20):
 		var q := c + Vector2(rng.randf_range(-140, 140), rng.randf_range(-100, 100))
-		if _near_road(q, 26.0) and not is_blocked(q) and bio(q) != D.ROAD and bio(q) != D.BRIDGE:
+		if _near_road(q, 26.0) and not is_blocked(q) and bio(q) != D.ROAD and bio(q) != D.BRIDGE and not _in_market(q, 10.0):
 			_sign(q.floor(), name)
 			return
 	var q2 := _free_spot(c, rng, 80)
-	if q2 != Vector2.INF:
+	if q2 != Vector2.INF and not _in_market(q2, 10.0):
 		_sign(q2, name)
 
 
@@ -677,6 +677,14 @@ func _city_ok(p: Vector2, half_w: float, depth: float) -> bool:
 		if bio(p + o) != D.COBBLE:
 			return false
 	return true
+
+
+## điểm nằm trong khu chợ (nền ảnh mẫu) của ngã đường nào đó
+func _in_market(p: Vector2, pad: float) -> bool:
+	for j in D.JUNCTIONS:
+		if j[1] == "market" and Rect2(j[0] + MLAYOUT.PLATE_OFFSET, Vector2(816, 459)).grow(pad).has_point(p):
+			return true
+	return false
 
 
 func _junction_near(p: Vector2, d: float) -> bool:
@@ -735,6 +743,14 @@ func _build_market(c: Vector2, text: String) -> void:
 		if pl[2] not in ["village", "village_small", "home", "region", "pass"] and c.distance_to(pl[1]) < 300.0:
 			busy = true
 			hot.append(pl[1])
+	# nền chợ lấy từ ảnh mẫu (đã xoá vật thể, lấp bằng texture cùng loại), mép loang hoà vào cỏ
+	var pl := Sprite2D.new()
+	pl.texture = load(MREF + "plate.png")
+	pl.centered = false
+	pl.position = (c + MLAYOUT.PLATE_OFFSET).floor()
+	pl.material = preload("res://scripts/sprite_util.gd").pixel_perfect()
+	add_child(pl)
+	_cur.append(pl)
 	for it in MLAYOUT.ITEMS:
 		var nm: String = it[0]
 		var kind: String = it[1]
@@ -777,7 +793,11 @@ func _build_market(c: Vector2, text: String) -> void:
 				_rect(Rect2(p.x - sz.x * 0.46, p.y - sz.y * 0.42, sz.x * 0.92, sz.y * 0.4))
 			"prop":
 				_tex_sprite(tex, p)
-				_rect(Rect2(p.x - sz.x * 0.4, p.y - 12, sz.x * 0.8, 10))
+				_rect(Rect2(p.x - sz.x * 0.4, p.y - minf(12.0, sz.y * 0.4), sz.x * 0.8, minf(10.0, sz.y * 0.35)))
+			"tree":
+				var tn := _tex_sprite(tex, p)
+				tn.material = PROP.sway_material(1.0)
+				_circle(p + Vector2(0, -6), 9.0)
 			"bench":
 				var bn: Node2D = BENCH.new()
 				bn.tex = tex

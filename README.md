@@ -204,6 +204,14 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - Quảng trường chợ bán kính 170 px. Sạp chọn tham lam trên vòng quanh giếng (36 góc), không chắn nhánh đường, không chồng nhau; mỗi sạp có một người bán (npc_villager đứng yên, bấm F mở cửa hàng, tối về nhà).
 - Bỏ thùng/rơm ngẫu nhiên của làng khi có chợ gần; đèn không đặt sát sạp; không đặt sạp sát tháp/công trình.
 
+## v0.41 — Chợ giống ảnh mẫu tối đa, mặt Kael, ranh giới vùng mềm
+
+- Nền chợ lấy thẳng từ ảnh mẫu (assets/env/mref/plate.png): đường đá, viền đá, cống, cỏ, đất. Chỗ có vật được xoá và lấp bằng texture cùng loại (cỏ/đất/đá từ bộ tile của bạn); mép nền loang lổ hoà vào cỏ.
+- Thêm vật như ảnh: hàng rào, thùng gỗ, thùng phi, bao tải, cây, giá treo áo, bảng đen, gà vàng.
+- Nhánh đá kéo dài tới mép chợ (Bắc 330, Nam 200, Đông/Tây 420 px); biển tên làng, nhà làng không đặt trong khu chợ.
+- Chân dung UI lấy mặt Kael từ sheet nhân vật (assets/source/kael_sheet.png).
+- Ranh giới giữa hai vùng đất (cỏ / đất tối...): uốn lượn lớn + dải chuyển ~100px pha màu và loang theo khóm; vật liệu đường cũng chuyển dần.
+
 ## v0.40 — Chợ y như ảnh mẫu, UI như ảnh mẫu, mini map
 
 - Nhà, sạp, đài phun nước, xe ngựa, dân, lính, gà được cắt thẳng từ ảnh mẫu chợ của người dùng (tools/cut_market_ref.py, GrabCut + thu nhỏ theo tỉ lệ Kael) và xếp đúng vị trí như trong ảnh (scripts/market_layout.gd, gốc = tâm đài nước).
