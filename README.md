@@ -199,3 +199,7 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - gen_world tìm ngã đường (>=3 nhánh) -> scripts/world_data.gd JUNCTIONS [vị trí, loại, bán kính, góc nhánh, chữ biển chỉ đường].
 - Gần nơi có người ở (làng, đồn, bến, trại, thành): quảng trường đá phiến + chợ (sạp, thùng, đèn) + giếng (bỏ giếng nếu giữa đã có công trình). Chỗ hoang vắng/giữa rừng: chỉ biển chỉ đường ghi hướng tới các địa danh.
 - Test: -- --worldshots --roads --junc
+
+## v0.37 — Chợ ngay ngắn
+- Quảng trường chợ bán kính 170 px. Sạp chọn tham lam trên vòng quanh giếng (36 góc), không chắn nhánh đường, không chồng nhau; mỗi sạp có một người bán (npc_villager đứng yên, bấm F mở cửa hàng, tối về nhà).
+- Bỏ thùng/rơm ngẫu nhiên của làng khi có chợ gần; đèn không đặt sát sạp; không đặt sạp sát tháp/công trình.

@@ -205,7 +205,7 @@ for cx_, cy_ in cands:
     forest_frac = np.isin(win, [FOREST, SWAMP_FOREST, DEADFOREST, MUSHROOM]).mean()
     kind = "market" if near_town else "sign"
     JUNCS.append((cx_, cy_, kind, angs))
-JUNC_R = {"market": 84, "well": 60, "dark": 56, "sign": 0}     # bán kính px game
+JUNC_R = {"market": 170, "well": 60, "dark": 56, "sign": 0}     # bán kính px game
 for cx_, cy_, kind, angs in JUNCS:
     if kind == "sign":
         continue

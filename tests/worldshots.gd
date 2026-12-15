@@ -52,7 +52,7 @@ func _run() -> void:
 	if "--junc" in OS.get_cmdline_user_args():
 		raws = []
 		for j in D.JUNCTIONS:
-			raws.append(j[0] + Vector2(0, 70))
+			raws.append(j[0] + Vector2(0, 40))
 	for raw in raws:
 		GS.player.global_position = raw
 		for k in range(40):

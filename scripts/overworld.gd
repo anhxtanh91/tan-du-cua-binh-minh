@@ -1,4 +1,5 @@
 extends Node2D
+const VILLAGER := preload("res://scripts/npc_villager.gd")
 ## Thế giới mở Aethelgard bao quanh khối làng cũ. Dữ liệu sinh từ bản đồ của bạn (tools/gen_world.py):
 ## lưới biome 16px vẽ bằng shader, va chạm gộp sẵn, đạo cụ/cây/công trình sinh theo ô (chunk) quanh người chơi.
 
@@ -491,7 +492,7 @@ func _build_place(pl: Array, rng: RandomNumberGenerator) -> void:
 			var w := _free_spot(c, rng, 30)
 			if w != Vector2.INF and not _junction_near(c, 260.0):
 				_building("well", w, 0.5)
-			for k in ["crates", "hay", "stall"]:
+			for k in ([] if _junction_near(c, 260.0) else ["crates", "hay", "stall"]):
 				var q := _free_spot(c, rng, 120)
 				if q != Vector2.INF:
 					_building(k, q, 0.45)
@@ -687,21 +688,69 @@ func _build_junction(j: Array, rng: RandomNumberGenerator) -> void:
 			if not busy:
 				_building("well", c + Vector2(0, 10), 0.5)
 				_light(c + Vector2(0, -10), 70, Color(1, 0.85, 0.5), 0.5, 0.05)
-			var n := mini(gaps.size(), 3)
-			for k in n:
-				var d: Vector2 = dir.call(k)
-				var q := (c + d * (r - 22.0)).floor()
-				if not is_blocked(q):
-					_building("stall", q, 0.45)
-				var side := Vector2(-d.y, d.x) * 34.0
-				var q2 := (c + d * (r - 8.0) + side).floor()
-				if not is_blocked(q2):
-					_building(["crates", "hay", "crates"][k], q2, 0.45)
-				var lq := (c + d * (r + 10.0) - side).floor()
-				if not is_blocked(lq):
+			# sạp xếp vòng quanh giếng, cách đều, chừa các nhánh đường; người bán đứng sau quầy
+			var slots: Array[Vector2] = []
+			var ring := r - 40.0
+			for k in 36:
+				var a := -PI / 2.0 + TAU * k / 36.0
+				var q := (c + Vector2.from_angle(a) * Vector2(ring, ring * 0.8)).floor()
+				var ok := true
+				for b in angs:
+					var bd := Vector2.from_angle(float(b))
+					var rel := q - c
+					if rel.dot(bd) > -20.0 and absf(rel.cross(bd)) < 64.0:
+						ok = false   # chắn nhánh đường
+				for o in slots:
+					if absf(o.x - q.x) < 96.0 and absf(o.y - q.y) < 76.0:
+						ok = false   # chồng sạp khác (chừa chỗ cho người bán đứng cạnh)
+				if busy and q.distance_to(c) < 1.0e9:
+					for pl in D.PLACES:
+						if pl[2] not in ["village", "village_small", "home", "region", "pass"] and q.distance_to(pl[1]) < 110.0:
+							ok = false   # chừa chỗ cho tháp/công trình
+				if ok and not is_blocked(q) and not is_blocked(q + Vector2(-34, 0)) and not is_blocked(q + Vector2(34, 0)):
+					slots.append(q)
+			var goods := [["Bà bán rau", "Rau mới hái sáng nay! Đêm xuống là phải dọn hàng về sớm."],
+				["Ông bán cá", "Cá từ Bến Thuyền Gió đây. Tươi lắm, còn giãy!"],
+				["Thợ gốm", "Bình, chum, vại... loại nào cũng có. Mua đi kẻo tối."],
+				["Cô bán vải", "Vải từ Thành Phố Cảng, dệt tay cả đấy."],
+				["Người bán thuốc", "Thuốc hồi máu, dầu đèn, nước thánh. Đi đường đêm thì phải có."],
+				["Ông bán bánh", "Bánh nướng còn nóng! Ăn cho ấm bụng rồi hẵng ra đường."]]
+			var looks := [[{"idle": [[21, 37], 1.6, true], "walk": [[38, 39, 40, 41], 6, true]}, Color.WHITE],
+				[{"idle": [[24, 47], 1.4, true], "walk": [[48, 49, 50, 51], 4, true]}, Color.WHITE],
+				[{"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}, Color.WHITE],
+				[{"idle": [[24, 47], 1.4, true], "walk": [[48, 49, 50, 51], 4, true]}, Color(0.9, 1.0, 0.95)],
+				[{"idle": [[21, 37], 1.6, true], "walk": [[38, 39, 40, 41], 6, true]}, Color(1.0, 0.92, 0.85)],
+				[{"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}, Color(0.95, 0.95, 1.0)]]
+			var gi := int(absf(c.x + c.y)) % goods.size()
+			for k in slots.size():
+				var q: Vector2 = slots[k]
+				_building("stall", q, 0.3)
+				var g: Array = goods[(gi + k) % goods.size()]
+				var lk: Array = looks[(gi + k) % looks.size()]
+				var v: Node2D = VILLAGER.new()
+				v.npc_name = g[0]
+				v.anims = lk[0]
+				v.modulate = lk[1]
+				v.position = q + Vector2(46, 4)   # đứng cạnh quầy, nhìn ra
+				v.day_points = [v.position]
+				v.home = v.position
+				v.walk_speed = 0.0
+				v.reach = 42.0
+				v.lines = [g[1]]
+				var nm: String = g[0]
+				v.on_talk = func(): GS.main.open_shop(nm, g[1])
+				_add(v)
+			# đèn ở mép quảng trường, giữa các nhánh đường
+			for k in mini(gaps.size(), 4):
+				var lq: Vector2 = (c + dir.call(k) * (r - 6.0) * Vector2(1.0, 0.85)).floor()
+				var clear := true
+				for o in slots:
+					if absf(o.x - lq.x) < 90.0 and absf(o.y - lq.y) < 60.0:
+						clear = false
+				if clear and not is_blocked(lq):
 					_solid_prop(lq, "torch")
 					_light(lq + Vector2(0, -24), 60, Color(1, 0.85, 0.5), 0.9, 0.1)
-			var sq: Vector2 = (c + dir.call(0) * (r + 18.0) + Vector2(-dir.call(0).y, dir.call(0).x) * 40.0).floor()
+			var sq: Vector2 = (c + dir.call(0) * (r + 16.0) + Vector2(-dir.call(0).y, dir.call(0).x) * 36.0).floor()
 			if not is_blocked(sq):
 				_sign(sq, text)
 		"well", "dark":

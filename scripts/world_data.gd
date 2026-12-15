@@ -38,16 +38,16 @@ const RECTS := [0,0,1160,10,0,10,65,159,370,10,410,79,894,10,266,121,65,11,1,157
 
 ## Quảng trường ở ngã đường: [vị trí world, loại (market/well/dark), bán kính px, [góc các nhánh đường]]
 const JUNCTIONS := [
-	[Vector2(2608, 2560), "market", 84, [-1.893, -2.678, 2.747, 1.107, 0.124], "Tây Nam: Tháp Canh Bình Minh\nĐông: Đồn Gác Vết Nứt"],
+	[Vector2(2608, 2560), "market", 170, [-1.893, -2.678, 2.747, 1.107, 0.124], "Tây Nam: Tháp Canh Bình Minh\nĐông: Đồn Gác Vết Nứt"],
 	[Vector2(128, 3184), "sign", 0, [-0.252, 3.102, 1.197], "Tây: Tháp Canh Bình Minh\nĐông: Trấn Quang Minh\nNam: Bến Thuyền Gió"],
-	[Vector2(-1536, 5776), "market", 84, [-2.053, -0.504, 0.931], "Tây Bắc: Tháp Canh Bình Minh"],
+	[Vector2(-1536, 5776), "market", 170, [-2.053, -0.504, 0.931], "Tây Bắc: Tháp Canh Bình Minh"],
 	[Vector2(1088, 4800), "sign", 0, [-2.246, 2.129, -0.675, 1.134], "Tây Nam: Bến Thuyền Gió\nTây Bắc: Tháp Canh Bình Minh\nĐông Bắc: Trấn Quang Minh\nĐông Nam: Mỏ Pha Lê"],
 	[Vector2(2768, 3520), "sign", 0, [-1.406, 2.356, 0.927], "Bắc: Trấn Quang Minh\nĐông Nam: Xóm Biên Thùy"],
-	[Vector2(5312, 3904), "market", 84, [-2.410, -0.659, 0.595, 3.081], "Tây Bắc: Trấn Quang Minh\nĐông Bắc: Mỏ Đá Sỏi\nTây: Phế Tích Chiến Trường Xưa"],
+	[Vector2(5312, 3904), "market", 170, [-2.410, -0.659, 0.595, 3.081], "Tây Bắc: Trấn Quang Minh\nĐông Bắc: Mỏ Đá Sỏi\nTây: Phế Tích Chiến Trường Xưa"],
 	[Vector2(6288, 4640), "sign", 0, [-2.447, 0.381, 1.571], "Tây Bắc: Đồn Gác Vết Nứt\nNam: Phế Tích Chiến Trường Xưa"],
 	[Vector2(5248, 6000), "sign", 0, [-0.322, -2.191, 1.768, 0.322], "Nam: Thành Phố Cảng Aethelport\nTây Bắc: Đồn Gác Vết Nứt\nĐông: Tháp Canh Đổ Nát"],
 	[Vector2(4848, 5440), "sign", 0, [-1.893, 0.951, 2.923], "Đông Nam: Phế Tích Chiến Trường Xưa\nBắc: Đồn Gác Vết Nứt\nTây: Xóm Biên Thùy"],
-	[Vector2(7808, 7840), "market", 84, [2.618, -0.588, 0.661], "Đông Nam: Làng Nước Đen"],
+	[Vector2(7808, 7840), "market", 170, [2.618, -0.588, 0.661], "Đông Nam: Làng Nước Đen"],
 ]
 
 ## [tên, vị trí world, loại, bán kính vùng]
