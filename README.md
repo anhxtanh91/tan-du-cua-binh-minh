@@ -237,3 +237,10 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - Thành Phố Cảng Aethelport dựng theo ảnh concept (assets/source/city_ref_aethelport.png): nền phố cắt từ ảnh (tools/cut_city_ref.py → assets/env/cref, scripts/city_layout.gd), nhà/tường/nước có va chạm (COLLIDE), sạp Sách & Bản đồ / Cá / Vải mở cửa hàng, người dân, lính, chó mèo, hải âu.
 - Phần thành phố ngoài vùng ảnh vẫn dùng nhà tạo sẵn; người dân trong ảnh là sprite 1 khung.
 - Chợ: hai ngôi nhà bị ảnh cắt mất mái đã được vẽ bù phần mái (roof_fix trong tools/cut_market_ref.py).
+
+### v0.43
+- Mái nhà bị mép ảnh cắt được vẽ lại theo kiểu nhà đầu hồi trong bộ nhà gốc (gable_fix trong tools/cut_market_ref.py): hai bờ gỗ chụm thành đỉnh, mái hai bên dựng thành chữ V tới nóc, có sống nóc; ống khói kéo thẳng lên.
+- Aethelport: nhà trọ, tiệm thuốc, sở chỉ huy ở hàng trên là sprite riêng có mái hoàn chỉnh (thanh HP của ảnh trên mái nhà trọ đã được xoá).
+- Phần thành phố ngoài ảnh dùng nhà phố cắt từ ảnh (th_xanh, th_do, th_ren, th_phai) cùng tỉ lệ, thay cho nhà làng cỡ lớn.
+- Nhãn [F] kiểu ảnh mẫu: khung tối bo góc + ô phím; với người hiện "Nói chuyện".
+- Test nhãn: --worldshots --roads --city --prompt → tests/shots/wprompt.png

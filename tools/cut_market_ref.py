@@ -137,6 +137,8 @@ def shrink(rgb, a):
 
 
 ROOF_FIX = {"h_tr", "h_ren"}
+GABLE_M = {"h_ren": {"c": 88, "L": 28, "R": 146, "k": 0.62, "front": 5, "chim": (126, 137, 10)},
+           "h_tr": {"c": 132, "L": 65, "R": 190, "k": 0.6, "front": 18, "wing": (186, 251, 14, 7)}}
 
 
 def roof_fix(rgba, E=13):
@@ -159,7 +161,17 @@ def roof_fix(rgba, E=13):
             continue
         # mẫu ngói: 8 hàng trên cùng, lấy ở cột sát mép trái của đoạn (thường là mái)
         P = 8
-        pat = rgba[top + 1:top + 1 + P, l + 1:l + 1 + 16, :3].astype(int)
+        # ô mẫu ngói đều nhất (ít chi tiết như cửa mái, đầu hồi) trong dải trên cùng
+        best = None
+        for px in range(l + 2, max(l + 3, r - 18), 2):
+            for py in range(top + 1, top + 14, 2):
+                c = rgba[py:py + P, px:px + 16, :3].astype(int)
+                if c.shape[:2] != (P, 16) or (rgba[py:py + P, px:px + 16, 3] == 0).any():
+                    continue
+                v = c.std(axis=(0, 1)).sum() + abs(c.mean() - rgba[top + 1:top + 9, l:r, :3].mean()) * 0.5
+                if best is None or v < best[0]:
+                    best = (v, c)
+        pat = best[1] if best is not None else rgba[top + 1:top + 1 + P, l + 1:l + 1 + 16, :3].astype(int)
         mean = pat.reshape(-1, 3).mean(0)
         for k in range(E):
             yy = E + top - 1 - k            # hàng mới (đi lên)
@@ -183,6 +195,103 @@ def roof_fix(rgba, E=13):
         # mép cắt cũ: bỏ viền sẫm 1px (giờ là giữa mái)
         out[E + top, l:r + 1, :3] = out[E + top + 1, l:r + 1, :3]
     return out
+
+
+DARK = (40, 30, 26)
+
+
+def gable_fix(rgba, g):
+    """Mái đầu hồi như nhà trong bộ nhà của bạn (Villager House): hai bờ mái trước chụm lại thành đỉnh,
+    mái hai bên dựng lên thành hình chữ V ngược tới nóc, có sống nóc chạy về sau.
+    Ngói được kéo dài theo đúng hướng dốc (chép chéo từ hàng dưới) nên vân ngói và bờ gỗ nối liền.
+    g: c (cột đỉnh), L/R (mép mái ở hàng bị cắt), k (độ cao mái / nửa bề rộng), wing (x0, x1, cao, nghiêng),
+       chim (x0, x1, cao) ống khói kéo thẳng lên."""
+    a0 = rgba[..., 3] > 0
+    top = int(np.argmax(a0.any(1))) + 1       # hàng thật đầu tiên dưới viền
+    c, L, R = g["c"], g["L"], g["R"]
+    h = int(round(max(c - L, R - c) * g.get("k", 0.6)))
+    E = h + 4
+    H, W = a0.shape
+    out = np.zeros((H + E, W, 4), np.uint8)
+    out[E:] = rgba
+    T = E + top                                # hàng cắt trong ảnh mới
+    out[T - 1] = 0
+    out[T - 1, :, :] = out[T, :, :]
+    T -= 1
+    if "wing" in g:                            # cánh mái ngang (ngói xếp hàng ngang), nóc thấp hơn
+        x0, x1, hh, P = g["wing"]
+        for k in range(1, hh + 1):
+            y = T - k
+            xa, xb = x0, x1 - (k * 3) // 4
+            for x in range(xa, xb + 1):
+                out[y, x] = out[T + 1 + ((hh - k) % P), x0 + 2 + (x - x0) % 12]
+            out[y, xb, :3] = DARK
+        out[T - hh, x0:x1 - (hh * 3) // 4 + 1, :3] = DARK
+    if "chim" in g:   # ống khói che ngói ở hàng cắt: thay bằng ngói bên cạnh trước khi kéo mái
+        x0, x1, _ = g["chim"]
+        out[T, x0 - 1:x1 + 2] = out[T, x0 - 1 - (x1 - x0 + 3):x1 + 2 - (x1 - x0 + 3)]
+    for k in range(1, h + 1):
+        y = T - k
+        xl = int(round(L + (c - L) * k / h))
+        xr = int(round(R - (R - c) * k / h))
+        for x in range(xl, c):
+            out[y, x] = out[y + 1, max(x - 1, 0)]
+            out[y, x, 3] = 255
+        for x in range(c, xr + 1):
+            out[y, x] = out[y + 1, min(x + 1, W - 1)]
+            out[y, x, 3] = 255
+        out[y, max(xl - 1, 0), :3] = DARK; out[y, max(xl - 1, 0), 3] = 255
+        out[y, min(xr + 1, W - 1), :3] = DARK; out[y, min(xr + 1, W - 1), 3] = 255
+        if xl < xr:
+            out[y, xl, :3] = np.clip(out[y, xl, :3].astype(int) * 0.7, 0, 255)
+    # sống nóc: từ đỉnh hồi trước chạy thẳng về sau (lên trên màn hình)
+    fa = g.get("front", 6)
+    ridge = out[T - h:T - fa, c - 1:c + 2, :3]
+    tile = out[T + 2, L + 6:L + 12, :3].astype(int).mean(0)
+    out[T - h:T - fa, c - 1, :3] = np.clip(tile * 0.55, 0, 255)
+    out[T - h:T - fa, c, :3] = np.clip(tile * 1.2, 0, 255)
+    out[T - h:T - fa, c + 1, :3] = np.clip(tile * 0.8, 0, 255)
+    out[T - h - 1, c - 2:c + 3, :3] = DARK; out[T - h - 1, c - 2:c + 3, 3] = 255
+    if "chim" in g:
+        x0, x1, ch = g["chim"]
+        yb = T + 1
+        while yb < T + 30 and (out[yb, x0:x1 + 1, 3] > 0).all() and abs(int(out[yb, (x0 + x1) // 2, :3].astype(int).sum()) - int(out[T + 1, (x0 + x1) // 2, :3].astype(int).sum())) < 200:
+            yb += 1
+        for y in range(T - ch, T + 1):
+            out[y, x0:x1 + 1] = out[T + 1 + ((y - T) % 6), x0:x1 + 1]
+        out[T - ch - 1, x0 - 1:x1 + 2] = (*DARK, 255)
+        out[T - ch, x0 - 1:x1 + 2, :3] = np.clip(out[T - ch, x0:x1 + 1, :3].mean(0) * 0.75, 0, 255)
+        out[T - ch:T + 1, x0 - 1, :3] = DARK; out[T - ch:T + 1, x0 - 1, 3] = 255
+        out[T - ch:T + 1, x1 + 1, :3] = DARK; out[T - ch:T + 1, x1 + 1, 3] = 255
+    return out[int(np.argmax((out[..., 3] > 0).any(1))):]
+
+
+GABLE = GABLE_M
+VEXT = {}   # tên: (E, P, y0, y1) kéo dài thẳng lên lặp P hàng đầu, đóng nóc bằng hàng y0..y1 (lật)
+PRE = {}    # tên: hàm sửa ảnh thô trước khi vẽ bù mái
+
+
+def vext(rgba, E, P, fr):
+    a0 = rgba[..., 3] > 0
+    top = int(np.argmax(a0.any(1))) + 1
+    H, W = a0.shape
+    out = np.zeros((H + E, W, 4), np.uint8)
+    out[E:] = rgba
+    T = E + top
+    out[T - 1] = out[T]
+    xs = np.nonzero(a0[top])[0]
+    l, r = int(xs.min()), int(xs.max())
+    band = rgba[fr[0]:fr[1]][::-1]
+    for k in range(1, E + 1):
+        y = T - 1 - k
+        ins = (k * 2) // 3
+        src = band[k - (E - len(band)) - 1] if k > E - len(band) else out[T + ((-k) % P)]
+        out[y, l + ins:r - ins + 1] = src[l + ins:r - ins + 1]
+        out[y, l + ins:r - ins + 1, 3] = 255
+        out[y, l + ins, :3] = DARK; out[y, r - ins, :3] = DARK
+    y = T - 1 - E
+    out[y, l + (E * 2) // 3:r - (E * 2) // 3 + 1] = (*DARK, 255)
+    return out[int(np.argmax((out[..., 3] > 0).any(1))):]
 
 
 def outline(rgba):
@@ -261,6 +370,7 @@ def plate(im, gmask):
 LAYOUT = "scripts/market_layout.gd"
 FILL_SCALE = 1.0   # >1: thu nhỏ texture lấp lỗ (đá lát thành phố nhỏ hơn)
 EXTRA_GD = ""
+ROOF_E = {}   # số hàng mái vẽ bù theo từng nhà
 
 
 def main():
@@ -289,8 +399,16 @@ def main():
         canvas[0:sy1 - top, sx0 - L:sx1 - L] = sub[top:sy1, sx0:sx1]
         am[0:sy1 - top, sx0 - L:sx1 - L] = a[top:sy1, sx0:sx1]
         rgba = outline(shrink(canvas, am))
-        if name in ROOF_FIX and y0 == 0:
-            rgba = roof_fix(rgba)
+        if y0 == 0 and os.environ.get("DUMP_TOP"):
+            Image.fromarray(rgba).save("/tmp/raw_" + name + ".png")
+        if name in PRE:
+            rgba = PRE[name](rgba)
+        if name in VEXT and y0 == 0:
+            rgba = vext(rgba, *VEXT[name][:2], VEXT[name][2:])
+        elif name in GABLE and y0 == 0:
+            rgba = gable_fix(rgba, GABLE[name])
+        elif name in ROOF_FIX and y0 == 0:
+            rgba = roof_fix(rgba, ROOF_E.get(name, 13))
         # chân ở sát đáy ảnh: chừa phần viền dưới, dịch 1px
         Image.fromarray(rgba).save(os.path.join(OUT, name + ".png"))
         below = (bot - fy) * SC   # phần ảnh nằm dưới chân

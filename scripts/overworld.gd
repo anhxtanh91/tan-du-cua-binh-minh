@@ -681,23 +681,28 @@ func _area_ok(p: Vector2, half_w: float, depth: float) -> bool:
 
 ## Thành phố Aethelport: dãy nhà trên nền đá lát, chừa đường phố
 func _city_houses(origin: Vector2, rng: RandomNumberGenerator) -> void:
-	var kinds := ["bld_house", "bld_cottage", "bld_house", "bld_forge", "bld_cottage"]
-	for gy in range(0, CHUNK, 170):
-		for gx in range(0, CHUNK, 200):
-			var p := origin + Vector2(gx + 100, gy + 160)
+	# nhà phố cắt từ ảnh mẫu Aethelport: cùng tỉ lệ với nền phố và Kael (cửa cao hơn người một chút)
+	var kinds := ["th_xanh", "th_do", "th_ren", "th_phai", "th_xanh", "th_do"]
+	for gy in range(0, CHUNK, 150):
+		for gx in range(0, CHUNK, 128):
+			var p := origin + Vector2(gx + 64, gy + 130)
 			if bio(p) != D.COBBLE:
 				continue
 			var k: String = kinds[rng.randi() % kinds.size()]
-			if not _city_ok(p, 96, 60):
+			var tex: Texture2D = load(CREF + k + ".png")
+			var sz := tex.get_size()
+			if not _city_ok(p, sz.x * 0.5 + 4.0, sz.y * 0.6):
 				# chỗ hẹp: đồ lặt vặt
 				var q := p + Vector2(rng.randf_range(-40, 40), rng.randf_range(-30, 0))
 				if _city_ok(q, 20, 10):
 					_building(["crates", "stall", "hay", "well"][rng.randi() % 4], q.floor(), 0.45)
 				continue
-			_building(k, p)
-			if rng.randf() < 0.5:
-				_solid_prop(p + Vector2(-110, 4), "torch")
-				_light(p + Vector2(-110, -20), 60, Color(1, 0.85, 0.5), 0.8, 0.1)
+			_tex_sprite(tex, p.floor())
+			_rect(Rect2(p.x - sz.x * 0.46, p.y - sz.y * 0.42, sz.x * 0.92, sz.y * 0.4))
+			if rng.randf() < 0.4:
+				var lp := p + Vector2(sz.x * 0.5 + 8.0, 2)
+				_solid_prop(lp, "torch")
+				_light(lp + Vector2(0, -20), 60, Color(1, 0.85, 0.5), 0.8, 0.1)
 
 
 ## Aethelport y như ảnh mẫu: nền phố (nhà, tường, bến cảng) + va chạm + vật/dân cắt từ ảnh

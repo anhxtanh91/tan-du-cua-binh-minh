@@ -69,6 +69,24 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://tests/shots/w%02d.png" % i)
 		i += 1
+	if "--prompt" in OS.get_cmdline_user_args():
+		# nhãn [F] trên đầu người gần nhất
+		var best: Node2D = null
+		for n in get_tree().get_nodes_in_group("interactable") if get_tree().has_group("interactable") else []:
+			pass
+		var stack: Array = [get_tree().root]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			stack.append_array(n.get_children())
+			if n is Node2D and n.has_method("interact_text") and n.is_visible_in_tree() and str(n.interact_text()).begins_with("Nói chuyện"):
+				if best == null or n.global_position.distance_to(GS.player.global_position) < best.global_position.distance_to(GS.player.global_position):
+					best = n
+		if best != null:
+			GS.player.global_position = best.global_position + Vector2(0, 16)
+			for k in range(20):
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("res://tests/shots/wprompt.png")
 	if "--map" in OS.get_cmdline_user_args():
 		hud.world_map.visible = true
 		for k in range(5):

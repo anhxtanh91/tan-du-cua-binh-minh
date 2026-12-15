@@ -21,6 +21,8 @@ var obj_label: Label
 var prompt_label: Label
 ## Phím tương tác hiện trên đầu NPC/vật (nút "F" + chữ hành động)
 var head_prompt: Control
+var head_bg: Panel
+var head_key: Panel
 var head_text: Label
 var _prompt_t := 0.0
 var q_box: Control
@@ -220,29 +222,34 @@ void fragment(){
 	prompt_label.visible = false
 	head_prompt = Control.new()
 	head_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# nút phím vuông kiểu pixel 14x14
-	var key := Panel.new()
+	# nhãn kiểu ảnh mẫu: khung tối bo góc, ô phím [F] viền sáng + chữ hành động trên một dòng
+	head_bg = Panel.new()
+	var bs := StyleBoxFlat.new()
+	bs.bg_color = Color(0.09, 0.07, 0.06, 0.78)
+	bs.border_color = Color(0, 0, 0, 0.6)
+	bs.set_border_width_all(1)
+	bs.set_corner_radius_all(3)
+	head_bg.add_theme_stylebox_override("panel", bs)
+	head_prompt.add_child(head_bg)
+	head_key = Panel.new()
 	var ks := StyleBoxFlat.new()
-	ks.bg_color = Color("#2a1d16")
-	ks.border_color = Color("#ffe08a")
+	ks.bg_color = Color(0.16, 0.13, 0.11, 1)
+	ks.border_color = Color("#e8e2d6")
 	ks.set_border_width_all(1)
-	ks.border_width_bottom = 3
-	key.add_theme_stylebox_override("panel", ks)
-	key.size = Vector2(14, 14)
-	key.position = Vector2(-7, -15)
-	var kl := _label("F", FONT_M + 1, Color("#ffe08a"))
+	ks.set_corner_radius_all(2)
+	head_key.add_theme_stylebox_override("panel", ks)
+	head_key.size = Vector2(11, 11)
+	var kl := _label("F", FONT_M, Color("#f4efe6"))
 	kl.add_theme_constant_override("outline_size", 0)
 	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	kl.position = Vector2(0, -4)
-	kl.clip_text = false
-	kl.size = Vector2(14, 14)
-	key.add_child(kl)
-	head_prompt.add_child(key)
-	head_text = _label("", FONT_M, Color("#fff4d6"))
-	head_text.position = Vector2(-80, -29)
-	head_text.size = Vector2(160, 12)
-	head_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kl.position = Vector2(0, -5)
+	kl.size = Vector2(11, 13)
+	head_key.add_child(kl)
+	head_prompt.add_child(head_key)
+	head_text = _label("", FONT_M, Color("#f4efe6"))
+	head_text.add_theme_constant_override("outline_size", 0)
+	head_text.size = Vector2(200, 12)
 	head_prompt.add_child(head_text)
 	head_prompt.visible = false
 	root.add_child(head_prompt)
@@ -478,7 +485,17 @@ func _process(delta: float) -> void:
 			var lift := -50.0
 			var sp: Vector2 = it.get_viewport().get_canvas_transform() * (it.global_position + Vector2(0, lift))
 			head_prompt.position = sp.round() + Vector2(0, round(sin(_prompt_t * 4.0)))
-			head_text.text = it.interact_text()
+			var txt: String = it.interact_text()
+			if txt.begins_with("Nói chuyện"):
+				txt = "Nói chuyện"
+			if head_text.text != txt:
+				head_text.text = txt
+				var tw := head_text.get_theme_font("font").get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_M).x
+				var w := ceilf(tw) + 22.0
+				head_bg.size = Vector2(w, 15)
+				head_bg.position = Vector2(-roundf(w / 2.0), -17)
+				head_key.position = head_bg.position + Vector2(3, 2)
+				head_text.position = head_bg.position + Vector2(17, 0)
 	(vignette.material as ShaderMaterial).set_shader_parameter("strength", GS.darkness() * 0.85)
 	_update_boss()
 	for t in toast_box.get_children():

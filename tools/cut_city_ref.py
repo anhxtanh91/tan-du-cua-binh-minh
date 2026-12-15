@@ -58,6 +58,36 @@ M.OBJ = {
     "porter": o((1476, 840, 1524, 922), "villager"),
     "shopper": o((1511, 514, 1555, 614), "villager"), "lamp7": o((1116, 518, 1152, 752), "lamp"),
 }
+# nhà hàng trên bị mép ảnh cắt mất nóc: lấy nguyên khối (chỉ vùng fg) + vẽ bù mái
+def blk(box):
+    return (box, ((box[0] + box[2]) / 2, box[3] - 3), "house", [], [box], True)
+
+
+M.OBJ.update({
+    "c_inn": blk((366, 0, 676, 372)), "c_thuoc": blk((676, 0, 880, 372)), "c_hq": blk((1126, 0, 1466, 374)),
+    # nhà phố dùng lại cho phần thành phố ngoài ảnh (cùng tỉ lệ)
+    "th_xanh": o((128, 424, 318, 772), "house", None, [], [(140, 470, 305, 760)]),
+    "th_do": o((316, 440, 494, 772), "house", None, [(320, 735, 420, 772)], [(328, 480, 482, 730)]),
+    "th_ren": o((1468, 70, 1790, 372), "house", None, [], [(1500, 150, 1760, 360)]),
+    "th_phai": o((1696, 436, 1892, 746), "house", None, [], [(1708, 480, 1880, 735)]),
+})
+M.ROOF_FIX = {"c_inn"}
+M.ROOF_E = {"c_inn": 16}
+M.GABLE = {"c_thuoc": {"c": 37, "L": 1, "R": 79, "k": 0.62, "front": 14, "chim": (57, 68, 9)}}
+M.VEXT = {"c_hq": (12, 6, 12, 16)}
+
+
+def _inn_pre(a):
+    # thanh HP của ảnh đè lên mái nhà trọ: phủ bằng ngói + cửa mái chép từ bên phải
+    a = a.copy()
+    a[12:44, 0:52] = a[12:44, 60:112]
+    return a
+
+
+M.PRE = {"c_inn": _inn_pre}
+# lính gác + thùng đã nằm sẵn trong khối nhà (không cắt riêng kẻo bị đôi)
+for _n in ("hq_g1", "hq_g2", "barrel4"):
+    M.OBJ.pop(_n, None)
 M.DEGREEN = set()
 # chỉ xoá khỏi nền: Kael, nhãn F, bong bóng thoại
 M.ERASE = [(952, 498, 1038, 628), (928, 462, 1088, 505), (1498, 393, 1692, 468)]
@@ -80,3 +110,4 @@ M.EXTRA_GD = "const PLATE_SIZE := Vector2(%d, %d)\nconst COLLIDE := [\n" % (roun
     "\tRect2(%d, %d, %d, %d),\n" % (round((x0 - M.ORIGIN[0]) * f), round((y0 - M.ORIGIN[1]) * f),
                                     round((x1 - x0) * f), round((y1 - y0) * f)) for x0, y0, x1, y1 in COLLIDE) + "]\n"
 M.main()
+

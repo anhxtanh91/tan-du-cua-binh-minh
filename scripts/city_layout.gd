@@ -18,7 +18,6 @@ const ITEMS := [
 	["barrel1", "prop", Vector2(26, -57), Vector2(14, 19)],
 	["barrel2", "prop", Vector2(147, -7), Vector2(27, 20)],
 	["barrel3", "prop", Vector2(-58, -61), Vector2(15, 19)],
-	["barrel4", "prop", Vector2(-145, -15), Vector2(15, 18)],
 	["barrel5", "prop", Vector2(-387, -17), Vector2(14, 18)],
 	["crates1", "prop", Vector2(-370, -10), Vector2(26, 31)],
 	["crate2", "prop", Vector2(-258, -25), Vector2(15, 25)],
@@ -40,8 +39,6 @@ const ITEMS := [
 	["mage", "villager", Vector2(-142, 20), Vector2(15, 30)],
 	["knight", "guard", Vector2(-65, 21), Vector2(28, 31)],
 	["ranger", "villager", Vector2(0, -21), Vector2(16, 28)],
-	["hq_g1", "guard", Vector2(69, -7), Vector2(16, 31)],
-	["hq_g2", "guard", Vector2(126, -7), Vector2(15, 30)],
 	["cat", "dog", Vector2(-341, 149), Vector2(13, 10)],
 	["dog2", "dog", Vector2(-311, 153), Vector2(20, 17)],
 	["lord", "villager", Vector2(-265, 149), Vector2(15, 30)],
@@ -57,7 +54,14 @@ const ITEMS := [
 	["dog3", "dog", Vector2(212, 85), Vector2(19, 16)],
 	["porter", "villager", Vector2(175, 190), Vector2(18, 31)],
 	["shopper", "villager", Vector2(188, 72), Vector2(17, 34)],
-	["lamp7", "lamp", Vector2(36, 125), Vector2(9, 67)],
+	["lamp7", "lamp", Vector2(36, 125), Vector2(9, 63)],
+	["c_inn", "house", Vector2(-198, -18), Vector2(120, 160)],
+	["c_thuoc", "house", Vector2(-100, -18), Vector2(80, 171)],
+	["c_hq", "house", Vector2(97, -17), Vector2(132, 157)],
+	["th_xanh", "house", Vector2(-311, 133), Vector2(73, 130)],
+	["th_do", "house", Vector2(-242, 133), Vector2(68, 123)],
+	["th_ren", "house", Vector2(224, -19), Vector2(121, 111)],
+	["th_phai", "house", Vector2(287, 123), Vector2(75, 110)],
 ]
 const PLATE_SIZE := Vector2(762, 428)
 const COLLIDE := [
