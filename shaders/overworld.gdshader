@@ -136,6 +136,13 @@ vec3 atl(int row, vec2 w, float cell_sz) {
 	return texelFetch(atlas, t + ivec2(0, row * 256), 0).rgb;
 }
 
+// lặp soi gương (không có đường nối) cho đất và đá cuội từ bộ tile
+vec3 atl_m(int row, vec2 w) {
+	vec2 m = mod(w + vec2(37.0, 91.0), 512.0);
+	ivec2 t = ivec2(min(m, vec2(511.0) - m));
+	return texelFetch(atlas, t + ivec2(0, row * 256), 0).rgb;
+}
+
 vec3 grass(vec2 w) {
 	vec2 c = floor((w + (vec2(vnoise(w / 37.0), vnoise(w / 37.0 + 9.0)) - 0.5) * 60.0) / 384.0);
 	vec2 off = floor(vec2(hash(c + 1.3), hash(c + 7.1)) * vec2(2048.0, 1408.0));
@@ -178,14 +185,14 @@ vec3 ground(int b, vec2 w) {
 	if (b == MUSHROOM) return grass(w) * vec3(0.86, 0.72, 1.02);
 	if (b == ROCKY) return vnoise(w / 14.0) > 0.55 ? atl(2, w, 160.0) : grass(w) * vec3(0.95, 0.95, 0.85);
 	if (b == SAND) return atl(1, w, 160.0);
-	if (b == ROAD) return atl(0, w, 160.0);
+	if (b == ROAD) return atl_m(0, w);
 	if (b == BRIDGE) {
 		vec3 c = mod(floor(w.y), 6.0) < 1.0 ? vec3(0.29, 0.20, 0.14) : (mod(floor(w.y), 6.0) < 2.0 ? vec3(0.60, 0.45, 0.31) : vec3(0.51, 0.38, 0.26));
 		if (hash(vec2(floor(w.y / 6.0), floor(w.x / 22.0))) > 0.8) c *= 0.88;
 		return c;
 	}
-	if (b == COBBLE) return atl(5, w, 4096.0);
-	if (b == WALL) return atl(5, w, 4096.0) * 0.78;
+	if (b == COBBLE) return atl_m(5, w);
+	if (b == WALL) return atl_m(5, w) * 0.78;
 	if (b == MOUNTAIN) return atl(2, w, 200.0) * mix(0.82, 1.08, big);
 	if (b == SNOW) return atl(6, w, 200.0);
 	if (b == DARK) return atl(3, w, 200.0);
@@ -193,7 +200,7 @@ vec3 ground(int b, vec2 w) {
 	if (b == DARK_MTN) return atl(8, w, 200.0) * mix(0.7, 1.0, big);
 	if (b == SWAMP) return atl(4, w, 200.0);
 	if (b == SWAMP_FOREST) return atl(4, w, 200.0) * vec3(0.85, 0.92, 0.85);
-	if (b == BATTLE) return vnoise(w / 40.0) > 0.62 ? atl(7, w, 200.0) : mix(atl(0, w, 200.0), grass(w), 0.35) * 0.9;
+	if (b == BATTLE) return vnoise(w / 40.0) > 0.62 ? atl(7, w, 200.0) : mix(atl_m(0, w), grass(w), 0.35) * 0.9;
 	if (b == BLACKROCK) return atl(8, w, 200.0);
 	return vec3(0.0);
 }
@@ -232,12 +239,11 @@ vec3 flagstone(vec2 w) {
 vec3 road_surface(int m, vec2 w, float d, float e) {
 	vec3 c;
 	if (m == 2) {
-		c = atl(5, w, 4096.0) * 1.05;
-		if (e > -3.0) c *= 0.86;
+		c = atl_m(5, w);
 	} else if (m == 6) {
-		c = flagstone(w);
+		c = atl_m(5, w);
 	} else if (m == 3) {
-		c = vnoise(w / 11.0) > 0.45 ? atl(2, w, 160.0) * 1.12 : atl(0, w, 160.0) * vec3(0.92, 0.92, 0.95);
+		c = vnoise(w / 11.0) > 0.45 ? atl(2, w, 160.0) * 1.12 : atl_m(0, w) * vec3(0.92, 0.92, 0.95);
 		if (hash(floor(w / 2.0) + 4.1) > 0.9) c = vec3(0.66, 0.64, 0.60);
 		if (e > -3.0) c *= 0.85;
 	} else if (m == 4) {
@@ -251,17 +257,16 @@ vec3 road_surface(int m, vec2 w, float d, float e) {
 		if (e > -3.5) c = vec3(0.33, 0.23, 0.16);   // dầm hai bên
 		if (e > -3.5 && mod(u, 42.0) < 4.0) c = vec3(0.25, 0.17, 0.12);   // cọc
 	} else if (m == 5) {
-		vec3 dd = atl(0, w, 160.0);
+		vec3 dd = atl_m(0, w);
 		c = vec3(dot(dd, vec3(0.333))) * vec3(0.62, 0.56, 0.74);
 		if (hash(floor(w / 3.0) + 1.7) > 0.985) c = vec3(0.62, 0.35, 0.78);
 		if (e > -3.0) c *= 0.8;
 	} else {
-		c = atl(0, w, 160.0) * vec3(0.95, 0.93, 0.92);
+		c = atl_m(0, w);
 		// vệt bánh xe
-		if (abs(d + 11.0) < 1.2 && vnoise(w / 13.0) > 0.32) c *= 0.84;
+		if (abs(d + 11.0) < 1.2 && vnoise(w / 13.0) > 0.32) c *= 0.92;
 		// cỏ mọc lốm đốm giữa đường
 		if (abs(d + 20.0) < 3.5 && vnoise(w / 6.0 + 2.0) > 0.7) c = grass(w) * 0.95;
-		if (e > -3.0) c *= 0.88;
 	}
 	return c;
 }
@@ -297,7 +302,7 @@ void fragment() {
 			int d2 = bio_f(w + vec2(0.0, 12.0));
 			if (!is_high(d1) || !is_high(d2)) {
 				col *= (mod(floor(w.x / 3.0), 3.0) < 1.0) ? 0.55 : 0.68;
-				if (b == WALL) col = atl(5, w, 4096.0) * 0.6;
+				if (b == WALL) col = atl_m(5, w) * 0.6;
 			}
 			int u = bio(w + vec2(0.0, -2.0));
 			if (!is_high(u)) col = mix(col, vec3(1.0), 0.18);
@@ -319,16 +324,27 @@ void fragment() {
 	// đường: trường khoảng cách mượt, mép mềm có viền 1px
 	if (!is_water(b) && !is_high(b) && b != RIFT && b != VOID && b != CRATER && b != BRIDGE) {
 		float d = road_d(w);
-		if (d < 4.0) {
+		if (d < 9.0) {
 			int m = road_mat(jit(w));
 			if (m > 0) {
-				bool straight = m == 2 || m == 4 || m == 6;
+				bool straight = m == 4;
 				float e = d + (straight ? (vnoise(w / 9.0) - 0.5) * 1.5 : (vnoise(w / 7.0) - 0.5) * 5.0 + (vnoise(w / 2.5) - 0.5) * 1.5);
-				e = floor(e);
-				if (e < 0.0) {
-					col = e > -1.0 ? (m == 5 ? vec3(0.16, 0.10, 0.20) : vec3(0.22, 0.16, 0.12)) : road_surface(m, w, d, e);
-				} else if (e < 2.0 && m != 4) {
-					col *= 0.8;   // bóng nhẹ ngoài mép
+				// mép giao cỏ/đường: khóm cỏ lấn vào đường, vụn đất văng ra cỏ (không viền cứng)
+				float blade = vnoise(vec2(w.x / 2.2, w.y / 6.5) + 31.0) + (hash(vec2(floor(w.x), 7.0)) - 0.5) * 0.25;
+				vec3 grass_c = col;
+				if (e < -4.5) {
+					col = road_surface(m, w, d, e);
+				} else if (e < 0.0) {
+					// dải 4px trong mép đường: cỏ mọc lấn theo khóm, bóng dưới khóm cỏ
+					if (!straight && blade > 0.5 - e * 0.12) {
+						col = grass_c * (blade > 0.75 ? 1.06 : 0.9);
+					} else {
+						col = road_surface(m, w, d, e) * (e > -1.5 ? 0.86 : 0.93);
+					}
+				} else if (e < 6.0) {
+					// ngoài mép: cỏ sẫm hơn chút sát đường, lấm tấm vụn đất/đá
+					if (e < 2.0) col *= 0.92;
+					if (hash(floor(w / 2.0) + float(m)) > 0.955 - (6.0 - e) * 0.006) col = road_surface(m, w, d, -6.0) * 0.95;
 				}
 			}
 		}

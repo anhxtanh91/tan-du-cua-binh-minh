@@ -111,7 +111,7 @@ func _ready() -> void:
 	hitbox = Area2D.new()
 	hitbox.name = "Hitbox"
 	hitbox.collision_layer = 0
-	hitbox.collision_mask = L.ENEMY_HURTBOX
+	hitbox.collision_mask = L.ENEMY_HURTBOX | L.BREAKABLE
 	hitbox.monitorable = false
 	hitbox.monitoring = false
 	hitbox.position = Vector2(0, -10)
@@ -275,6 +275,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if state == S.VAULT:
 		_process_vault(delta)
+		return
+	if seated:
+		_seated_tick(delta)
 		return
 	_handle_input()
 	_process_state(delta)
@@ -624,6 +627,7 @@ func take_hit(amount: float, attacker: Node) -> bool:
 
 
 func _apply_damage(amount: float, stagger: bool) -> void:
+	seated = false
 	if GS.god_mode or holy_t > 0.0:
 		FX.spawn_text(get_parent(), global_position + Vector2(0, -22), "0", Color(0.6, 0.9, 1))
 		return
@@ -820,7 +824,7 @@ func _update_sprite() -> void:
 		hop -= absf(sin(Time.get_ticks_msec() / 1000.0 * 11.0 * PI / 2.0)) * 2.0
 	if dust != null:
 		dust.emitting = running and state == S.IDLE and moving
-	sprite.position.y = hop
+	sprite.position.y = hop + (-3.0 if seated else 0.0)
 	var m := Color(1, 1, 1, 0.6 if iframe_timer > 0.0 else 1.0)
 	if hurt_flash > 0.0:
 		m = Color(3, 3, 3, 1)
@@ -848,3 +852,35 @@ func _draw_overlay() -> void:
 		overlay.draw_arc(center, 24, a0 - spread, a0 + spread, 12, c, 2)
 	if state == S.PARRY:
 		overlay.draw_arc(center, 14, 0, TAU, 16, Color(1, 0.95, 0.6, 0.8), 1)
+
+
+# ------------------------------------------------------------ ngồi ghế
+var seated := false
+
+
+func sit_on(p: Vector2) -> void:
+	if state != S.IDLE:
+		return
+	seated = true
+	global_position = p
+	velocity = Vector2.ZERO
+	facing = Vector2.DOWN
+	aim = facing
+	GS.hud.toast("Ngồi nghỉ... (di chuyển để đứng dậy)")
+
+
+func stand_up() -> void:
+	seated = false
+
+
+func _seated_tick(delta: float) -> void:
+	velocity = Vector2.ZERO
+	var busy: bool = get_tree().paused or GS.hud == null or GS.hud.is_busy()
+	if not busy and (_move_input() != Vector2.ZERO or Input.is_action_just_pressed("attack") \
+			or Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("interact")):
+		stand_up()
+		return
+	stamina = minf(max_stamina, stamina + 60.0 * delta)
+	hp = minf(max_hp, hp + 1.5 * delta)
+	_item_timers(delta)
+	_update_sprite()

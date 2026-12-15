@@ -19,7 +19,7 @@ var _hit: Array = []
 
 func _ready() -> void:
 	collision_layer = 0
-	collision_mask = L.ENEMY_HURTBOX
+	collision_mask = L.ENEMY_HURTBOX | L.BREAKABLE
 	monitorable = false
 	var cs := CollisionShape2D.new()
 	var r := RectangleShape2D.new()

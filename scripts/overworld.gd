@@ -1,5 +1,17 @@
 extends Node2D
 const VILLAGER := preload("res://scripts/npc_villager.gd")
+const FOUNTAIN := preload("res://scripts/fountain.gd")
+const BUNTING := preload("res://scripts/bunting.gd")
+const BENCH := preload("res://scripts/bench.gd")
+const BREAKABLE := preload("res://scripts/breakable.gd")
+## [ảnh, biển tên, người bán, câu chào, hoạt ảnh]
+const MARKET_THEMES := [
+	["nongsan", "SẠP NÔNG SẢN", "Bà bán rau", "Rau củ mới hái sáng nay! Tối là phải dọn hàng về sớm.", {"idle": [[24, 47], 1.4, true], "walk": [[48, 49, 50, 51], 4, true]}],
+	["vukhi", "VŨ KHÍ & GIÁP", "Lão bán đồ sắt", "Hôm nay có hàng mới! Kiếm, khiên, rìu... toàn đồ rèn tay.", {"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}],
+	["duoclieu", "DƯỢC LIỆU", "Người bán thuốc", "Thuốc hồi máu, dầu đèn, nước thánh. Đi đường đêm thì phải có.", {"idle": [[21, 37], 1.6, true], "walk": [[38, 39, 40, 41], 6, true]}],
+	["ca", "CÁ & THỰC PHẨM", "Ông bán cá", "Cá từ Bến Thuyền Gió đây. Tươi lắm, còn giãy!", {"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}],
+	["vai", "VẢI & TRANG BỊ", "Cô bán vải", "Vải từ Thành Phố Cảng, dệt tay cả đấy.", {"idle": [[24, 47], 1.4, true], "walk": [[48, 49, 50, 51], 4, true]}],
+]
 ## Thế giới mở Aethelgard bao quanh khối làng cũ. Dữ liệu sinh từ bản đồ của bạn (tools/gen_world.py):
 ## lưới biome 16px vẽ bằng shader, va chạm gộp sẵn, đạo cụ/cây/công trình sinh theo ô (chunk) quanh người chơi.
 
@@ -245,7 +257,7 @@ func _gen_chunk(c: Vector2i) -> Array:
 					elif r < 0.14:
 						_deco(p, "flower" if rng.randf() < 0.6 else "fern", "")
 					elif r < 0.145 and not _near_road(p, 20.0):
-						_solid_prop(p, "bush")
+						_breakable(p)
 					elif r < 0.152:
 						_deco(p, "", ["thorns", "crystal", "stump_night"][rng.randi() % 3], true)
 				D.PLATEAU:
@@ -492,6 +504,7 @@ func _build_place(pl: Array, rng: RandomNumberGenerator) -> void:
 			var w := _free_spot(c, rng, 30)
 			if w != Vector2.INF and not _junction_near(c, 260.0):
 				_building("well", w, 0.5)
+				_drink_spot(w)
 			for k in ([] if _junction_near(c, 260.0) else ["crates", "hay", "stall"]):
 				var q := _free_spot(c, rng, 120)
 				if q != Vector2.INF:
@@ -685,47 +698,62 @@ func _build_junction(j: Array, rng: RandomNumberGenerator) -> void:
 			for pl in D.PLACES:
 				if pl[2] not in ["village", "village_small", "home", "region", "pass"] and c.distance_to(pl[1]) < 230.0:
 					busy = true
+			# giữa chợ: đài phun nước (ấn F để uống)
 			if not busy:
-				_building("well", c + Vector2(0, 10), 0.5)
-				_light(c + Vector2(0, -10), 70, Color(1, 0.85, 0.5), 0.5, 0.05)
-			# sạp xếp vòng quanh giếng, cách đều, chừa các nhánh đường; người bán đứng sau quầy
-			var slots: Array[Vector2] = []
-			var ring := r - 40.0
-			for k in 36:
-				var a := -PI / 2.0 + TAU * k / 36.0
-				var q := (c + Vector2.from_angle(a) * Vector2(ring, ring * 0.8)).floor()
-				var ok := true
+				var fo: Node2D = FOUNTAIN.new()
+				fo.position = c + Vector2(0, 16)
+				_add(fo)
+				_light(c + Vector2(0, -6), 80, Color(0.7, 0.85, 1.0), 0.35, 0.02)
+			var free_at := func(q: Vector2, half: float) -> bool:
 				for b in angs:
 					var bd := Vector2.from_angle(float(b))
 					var rel := q - c
-					if rel.dot(bd) > -20.0 and absf(rel.cross(bd)) < 64.0:
-						ok = false   # chắn nhánh đường
+					if rel.dot(bd) > -20.0 and absf(rel.cross(bd)) < 30.0 + half:
+						return false
+				for pl in D.PLACES:
+					if busy and pl[2] not in ["village", "village_small", "home", "region", "pass"] and q.distance_to(pl[1]) < 110.0:
+						return false
+				return not is_blocked(q) and not is_blocked(q + Vector2(-half, 0)) and not is_blocked(q + Vector2(half, 0))
+			# sạp theo chủ đề xếp vòng quanh đài nước, chừa các nhánh đường; người bán đứng sau quầy
+			var slots: Array[Vector2] = []
+			var ring := r - 48.0
+			for k in 36:
+				var a := -PI / 2.0 + TAU * k / 36.0
+				var q := (c + Vector2.from_angle(a) * Vector2(ring, ring * 0.8)).floor()
+				var ok: bool = free_at.call(q, 36.0)
 				for o in slots:
-					if absf(o.x - q.x) < 96.0 and absf(o.y - q.y) < 76.0:
-						ok = false   # chồng sạp khác (chừa chỗ cho người bán đứng cạnh)
-				if busy and q.distance_to(c) < 1.0e9:
-					for pl in D.PLACES:
-						if pl[2] not in ["village", "village_small", "home", "region", "pass"] and q.distance_to(pl[1]) < 110.0:
-							ok = false   # chừa chỗ cho tháp/công trình
-				if ok and not is_blocked(q) and not is_blocked(q + Vector2(-34, 0)) and not is_blocked(q + Vector2(34, 0)):
+					if absf(o.x - q.x) < 80.0 and absf(o.y - q.y) < 76.0:
+						ok = false
+				if ok:
 					slots.append(q)
-			var goods := [["Bà bán rau", "Rau mới hái sáng nay! Đêm xuống là phải dọn hàng về sớm."],
-				["Ông bán cá", "Cá từ Bến Thuyền Gió đây. Tươi lắm, còn giãy!"],
-				["Thợ gốm", "Bình, chum, vại... loại nào cũng có. Mua đi kẻo tối."],
-				["Cô bán vải", "Vải từ Thành Phố Cảng, dệt tay cả đấy."],
-				["Người bán thuốc", "Thuốc hồi máu, dầu đèn, nước thánh. Đi đường đêm thì phải có."],
-				["Ông bán bánh", "Bánh nướng còn nóng! Ăn cho ấm bụng rồi hẵng ra đường."]]
-			var looks := [[{"idle": [[21, 37], 1.6, true], "walk": [[38, 39, 40, 41], 6, true]}, Color.WHITE],
-				[{"idle": [[24, 47], 1.4, true], "walk": [[48, 49, 50, 51], 4, true]}, Color.WHITE],
-				[{"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}, Color.WHITE],
-				[{"idle": [[24, 47], 1.4, true], "walk": [[48, 49, 50, 51], 4, true]}, Color(0.9, 1.0, 0.95)],
-				[{"idle": [[21, 37], 1.6, true], "walk": [[38, 39, 40, 41], 6, true]}, Color(1.0, 0.92, 0.85)],
-				[{"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}, Color(0.95, 0.95, 1.0)]]
-			var gi := int(absf(c.x + c.y)) % goods.size()
+			var gi := int(absf(c.x + c.y)) % MARKET_THEMES.size()
 			for k in slots.size():
-				var g: Array = goods[(gi + k) % goods.size()]
-				var lk: Array = looks[(gi + k) % looks.size()]
-				_market_stall(slots[k], g, lk)
+				_market_stall(slots[k], MARKET_THEMES[(gi + k) % MARKET_THEMES.size()])
+			# ghế quanh đài nước
+			for bq0 in [c + Vector2(-62, 46), c + Vector2(62, 46), c + Vector2(0, -44)]:
+				var bq: Vector2 = bq0.floor()
+				var clear: bool = free_at.call(bq, 26.0)
+				for o in slots:
+					if absf(o.x - bq.x) < 70.0 and absf(o.y - bq.y) < 50.0:
+						clear = false
+				if clear:
+					var bn: Node2D = BENCH.new()
+					bn.position = bq
+					_add(bn)
+			# cờ dây căng ngang lối vào ở mỗi nhánh đường
+			for b in angs:
+				var bd := Vector2.from_angle(float(b))
+				var e := (c + bd * Vector2(r - 4.0, (r - 4.0) * 0.85)).floor()
+				var perp := Vector2(-bd.y, bd.x) * 36.0
+				if is_blocked(e + perp) or is_blocked(e - perp):
+					continue
+				var bt: Node2D = BUNTING.new()
+				bt.position = e
+				bt.a = -perp
+				bt.b = perp
+				_add(bt)
+				_rect(Rect2(e.x - perp.x - 2, e.y - perp.y - 3, 4, 3))
+				_rect(Rect2(e.x + perp.x - 2, e.y + perp.y - 3, 4, 3))
 			# đèn ở mép quảng trường, giữa các nhánh đường
 			for k in mini(gaps.size(), 4):
 				var lq: Vector2 = (c + dir.call(k) * (r - 6.0) * Vector2(1.0, 0.85)).floor()
@@ -736,12 +764,50 @@ func _build_junction(j: Array, rng: RandomNumberGenerator) -> void:
 				if clear and not is_blocked(lq):
 					_solid_prop(lq, "torch")
 					_light(lq + Vector2(0, -24), 60, Color(1, 0.85, 0.5), 0.9, 0.1)
+			# dân đi chợ và lính gác
+			var walkers := [["Bà lão đi chợ", {"idle": [[24, 47], 1.4, true], "walk": [[48, 49, 50, 51], 4, true]}, "Rau hôm nay tươi quá. Mua nhanh còn về trước khi trời tối."],
+				["Ông lão đi chợ", {"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}, "Hồi trẻ ta đi chợ cả đêm. Giờ thì... không dám nữa."]]
+			for k in walkers.size():
+				var w: Array = walkers[k]
+				var v: Node2D = VILLAGER.new()
+				v.npc_name = w[0]
+				v.anims = w[1]
+				var pts := []
+				for m in 4:
+					var pa := TAU * (m + k * 0.5) / 4.0 + 0.4
+					var pq := (c + Vector2.from_angle(pa) * Vector2(r * 0.55, r * 0.42)).floor()
+					if not is_blocked(pq):
+						pts.append(pq)
+				if pts.is_empty():
+					continue
+				v.position = pts[0]
+				v.day_points = pts
+				v.home = pts[0]
+				v.walk_speed = 14.0
+				v.lines = [w[2]]
+				_add(v)
+			for k in mini(angs.size(), 2):
+				var bd := Vector2.from_angle(float(angs[k]))
+				var gq := (c + bd * Vector2(r - 4.0, (r - 4.0) * 0.85) + Vector2(-bd.y, bd.x) * 52.0).floor()
+				if is_blocked(gq):
+					continue
+				var gd: Node2D = VILLAGER.new()
+				gd.npc_name = "Lính gác chợ"
+				gd.anims = {"idle": [[1, 25, 1, 25, 2, 1, 25, 3], 1.6, true], "walk": [[53, 54, 55, 56], 5, true]}
+				gd.position = gq
+				gd.day_points = [gq]
+				gd.home = gq
+				gd.day_hours = Vector2(0, 24)
+				gd.walk_speed = 0.0
+				gd.lines = ["Chợ yên ổn ban ngày. Đêm xuống thì đừng la cà ở đây.", "Có trộm thì báo ta."]
+				_add(gd)
 			var sq: Vector2 = (c + dir.call(0) * (r + 16.0) + Vector2(-dir.call(0).y, dir.call(0).x) * 36.0).floor()
 			if not is_blocked(sq):
 				_sign(sq, text)
 		"well", "dark":
 			if kind == "well":
 				_building("well", c + Vector2(0, 10), 0.5)
+				_drink_spot(c + Vector2(0, 10))
 				var bq: Vector2 = (c + dir.call(1) * (r - 14.0)).floor()
 				if not is_blocked(bq):
 					_building("bench", bq, 0.4)
@@ -753,31 +819,79 @@ func _build_junction(j: Array, rng: RandomNumberGenerator) -> void:
 				_sign(sq, text)
 
 
-## Sạp chợ 3 lớp: vách trong -> người bán -> mái + quầy phía trước (người bán đứng sau quầy)
-func _market_stall(q: Vector2, g: Array, lk: Array) -> void:
+## Sạp chợ 3 lớp: vách trong -> người bán -> mái + quầy phía trước (người bán đứng sau quầy), biển tên trên mái
+func _market_stall(q: Vector2, th: Array) -> void:
 	var box := Node2D.new()
 	box.position = q
 	_add(box)
 	var back: Node2D = PROP.new()
 	back.kind = "sprite"
-	back.tex_day = load(ENV + "stall_back.png")
+	back.tex_day = load(ENV + "market/stall_back_%s.png" % th[0])
 	box.add_child(back)
 	var v: Node2D = VILLAGER.new()
-	v.npc_name = g[0]
-	v.anims = lk[0]
-	v.modulate = lk[1]
+	v.npc_name = th[2]
+	v.anims = th[4]
 	v.position = Vector2(0, -20)
 	v.day_points = [v.position]
 	v.home = v.position
 	v.walk_speed = 0.0
 	v.reach = 44.0
-	v.lines = [g[1]]
-	var nm: String = g[0]
-	var note: String = g[1]
+	v.lines = [th[3]]
+	var nm: String = th[2]
+	var note: String = th[3]
 	v.on_talk = func(): GS.main.open_shop(nm, note)
 	box.add_child(v)
 	var front: Node2D = PROP.new()
 	front.kind = "sprite"
-	front.tex_day = load(ENV + "stall_front.png")
+	front.tex_day = load(ENV + "market/stall_front_%s.png" % th[0])
 	box.add_child(front)
+	# biển tên
+	var lb := Label.new()
+	lb.text = th[1]
+	lb.add_theme_font_size_override("font_size", 6)
+	lb.add_theme_color_override("font_color", Color("#3b2414"))
+	var w := float(lb.text.length()) * 3.4 + 8.0
+	var hgt := 9.0
+	var y0 := -84.0
+	var rim := ColorRect.new()
+	rim.color = Color("#3b2a1c")
+	rim.position = Vector2(-w / 2.0 - 1.0, y0 - 1.0)
+	rim.size = Vector2(w + 2.0, hgt + 2.0)
+	box.add_child(rim)
+	var plank := ColorRect.new()
+	plank.color = Color("#d8b98a")
+	plank.position = Vector2(-w / 2.0, y0)
+	plank.size = Vector2(w, hgt)
+	box.add_child(plank)
+	for px in [-w / 2.0 + 3.0, w / 2.0 - 4.0]:
+		var post := ColorRect.new()
+		post.color = Color("#5a3d25")
+		post.position = Vector2(px, y0 + hgt + 1.0)
+		post.size = Vector2(1, 5)
+		box.add_child(post)
+	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lb.position = Vector2(-w / 2.0, y0 - 0.5)
+	lb.size = Vector2(w, hgt)
+	box.add_child(lb)
 	_rect(Rect2(q.x - 30, q.y - 30, 60, 28))
+
+
+func _breakable(p: Vector2) -> void:
+	var n: Node2D = BREAKABLE.new()
+	n.position = p
+	_add(n)
+
+
+## Giếng: ấn F để uống nước
+func _drink_spot(p: Vector2) -> void:
+	var it := INTERACT.new()
+	it.position = p
+	it.reach = 34.0
+	it.text_func = func(): return "Uống nước giếng"
+	it.action = func():
+		GS.player.hp = minf(GS.player.max_hp, GS.player.hp + 15.0)
+		GS.player.stamina = GS.player.max_stamina
+		GS.hud.toast("Nước giếng mát lạnh. +15 HP, thể lực đầy")
+	add_child(it)
+	_cur.append(it)

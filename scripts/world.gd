@@ -212,6 +212,15 @@ func _build_village() -> void:
 	_add_light(Vector2(840, 1200), 44, Color(1, 0.8, 0.45), 0.7, 0.05)
 	_add_sprite("well", Vector2(720, 940))
 	_auto_footprint("well", Vector2(720, 940), 0.5)
+	var wi: Node2D = preload("res://scripts/interactable.gd").new()
+	wi.position = Vector2(720, 940)
+	wi.reach = 34.0
+	wi.text_func = func(): return "Uống nước giếng"
+	wi.action = func():
+		GS.player.hp = minf(GS.player.max_hp, GS.player.hp + 15.0)
+		GS.player.stamina = GS.player.max_stamina
+		GS.hud.toast("Nước giếng mát lạnh. +15 HP, thể lực đầy")
+	add_child(wi)
 	_add_sprite("stall", Vector2(600, 1050))
 	_auto_footprint("stall", Vector2(600, 1050), 0.45)
 	_add_sprite("crates", Vector2(524, 1224))
@@ -251,7 +260,7 @@ func _build_village() -> void:
 	add_child(sign)
 	# Bụi cây trong làng cho đẹp
 	for p in [Vector2(140, 600), Vector2(900, 400), Vector2(660, 1220), Vector2(924, 1060), Vector2(150, 900), Vector2(700, 700)]:
-		_add_prop("bush", p)
+		_add_breakable(p)
 
 
 func _build_pond() -> void:
@@ -355,7 +364,7 @@ func _build_forest() -> void:
 		if t == null:
 			pass
 	for b in BUSHES:
-		_add_prop("bush", b)
+		_add_breakable(b)
 	# Vòng đá đấu trường
 	for i in range(12):
 		var a := TAU * i / 12.0
@@ -585,3 +594,10 @@ func _draw_fence() -> void:
 
 func _is_low(c: Vector2i, y0: int) -> bool:
 	return c.y == y0 and c.x * T >= BREACH_X.x and c.x * T < BREACH_X.y
+
+
+## Bụi cây chém được (lá văng rồi biến mất)
+func _add_breakable(pos: Vector2) -> void:
+	var n: Node2D = preload("res://scripts/breakable.gd").new()
+	n.position = pos
+	ysort.add_child(n)

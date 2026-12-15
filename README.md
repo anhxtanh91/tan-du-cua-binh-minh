@@ -204,5 +204,14 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - Quảng trường chợ bán kính 170 px. Sạp chọn tham lam trên vòng quanh giếng (36 góc), không chắn nhánh đường, không chồng nhau; mỗi sạp có một người bán (npc_villager đứng yên, bấm F mở cửa hàng, tối về nhà).
 - Bỏ thùng/rơm ngẫu nhiên của làng khi có chợ gần; đèn không đặt sát sạp; không đặt sạp sát tháp/công trình.
 
+## v0.39 — Chợ theo ảnh mẫu, texture từ tile sheet, vật thể tương tác
+
+- Chợ ở ngã đường gần làng/trấn: đài phun nước giữa quảng trường (F uống nước: +20 HP, đầy thể lực), 5 loại sạp theo chủ đề có biển tên (Nông sản, Vũ khí & Giáp, Dược liệu, Cá & Thực phẩm, Vải & Trang bị), cờ dây ở lối vào, ghế, đèn, dân đi dạo và lính gác.
+- Bụi cỏ chém được (kiếm hoặc sóng kiếm): lá văng tung tóe rồi biến mất (scripts/breakable.gd, layer BREAKABLE).
+- Ghế: F để ngồi, hồi thể lực nhanh và một ít máu; di chuyển/đánh để đứng dậy (scripts/bench.gd, player.sit_on).
+- Giếng làng: F uống nước (+15 HP).
+- Nền cỏ, đường đất và đường đá lấy từ tile sheet của người dùng (assets/source/tiles_ground_v2.png), ghép bằng image quilting (tools/gen_ref_textures.py) để không lặp; chỗ giao 2 vật liệu có cỏ lấn và đất rải lẫn.
+- Autotest kiểm tra thêm chém bụi và ngồi ghế.
+
 ## v0.38 — Người bán đứng sau quầy
 - tools/gen_stall_layers.py tách sạp thành stall_front.png (mái nâng 14px, quầy) và stall_back.png (vách trong). _market_stall vẽ 3 lớp: vách -> người bán -> quầy.

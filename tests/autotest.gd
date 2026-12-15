@@ -263,6 +263,23 @@ func _run() -> void:
 	await _wait(2.0)
 	await _shot("08_victory")
 	_p("victory panel=%s" % GS.hud.victory_panel.visible)
+
+	# --- Vật thể tương tác: bụi cỏ chém được, ghế ngồi
+	GS.hud.victory_panel.visible = false
+	get_tree().paused = false
+	var bush: Node2D = load("res://scripts/breakable.gd").new()
+	bush.position = p.global_position + Vector2(18, 4)
+	GS.main.ysort.add_child(bush)
+	await _wait(0.2)
+	p.facing = Vector2.RIGHT
+	p._try_attack()
+	await _wait(0.6)
+	_p("bush broken=%s" % (not is_instance_valid(bush)))
+	p.stamina = 10.0
+	p.sit_on(p.global_position)
+	await _wait(1.0)
+	_p("seated=%s stamina_regen=%s" % [p.seated, p.stamina > 40.0])
+	p.stand_up()
 	_p("DONE")
 	get_tree().quit()
 
