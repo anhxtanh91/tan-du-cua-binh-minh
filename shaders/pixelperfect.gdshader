@@ -22,7 +22,14 @@ vec4 texturePointSmooth(sampler2D smp, vec2 uv, vec2 pixel_size)
 	return textureGrad(smp, uv + uv_dxy_pixels * pixel_size, ddx, ddy);
 }
 
+varying vec4 v_modulate;
+
+void vertex()
+{
+	v_modulate = COLOR;
+}
+
 void fragment()
 {
-	COLOR = texturePointSmooth(TEXTURE, UV, TEXTURE_PIXEL_SIZE);
+	COLOR = texturePointSmooth(TEXTURE, UV, TEXTURE_PIXEL_SIZE) * v_modulate;
 }

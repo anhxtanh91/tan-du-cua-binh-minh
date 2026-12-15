@@ -711,7 +711,7 @@ func _build_city(c: Vector2) -> void:
 	pl.texture = load(CREF + "plate.png")
 	pl.centered = false
 	pl.position = (c + CLAYOUT.PLATE_OFFSET).floor()
-	pl.material = preload("res://scripts/sprite_util.gd").pixel_perfect()
+	SU.apply_pixel_perfect(pl)
 	add_child(pl)
 	_cur.append(pl)
 	for r in CLAYOUT.COLLIDE:
@@ -813,7 +813,7 @@ func _build_market(c: Vector2, text: String) -> void:
 	pl.texture = load(MREF + "plate.png")
 	pl.centered = false
 	pl.position = (c + MLAYOUT.PLATE_OFFSET).floor()
-	pl.material = preload("res://scripts/sprite_util.gd").pixel_perfect()
+	SU.apply_pixel_perfect(pl)
 	add_child(pl)
 	_cur.append(pl)
 	for it in MLAYOUT.ITEMS:

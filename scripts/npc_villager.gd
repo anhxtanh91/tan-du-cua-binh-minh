@@ -45,6 +45,7 @@ func _refresh_schedule(snap := false) -> void:
 			target = day_points[0] if not day_points.is_empty() else home
 		if snap and not day_points.is_empty():
 			position = day_points[0]
+			target = position
 	else:
 		if not is_hidden:
 			target = home

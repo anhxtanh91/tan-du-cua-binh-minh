@@ -11,7 +11,7 @@ func _ready() -> void:
 	s.texture = tex if tex != null else load("res://assets/env/bench.png")
 	s.centered = false
 	s.offset = Vector2(-floor(s.texture.get_width() / 2.0), -s.texture.get_height())
-	s.material = preload("res://scripts/sprite_util.gd").pixel_perfect()
+	preload("res://scripts/sprite_util.gd").apply_pixel_perfect(s)
 	add_child(s)
 	var body := StaticBody2D.new()
 	var cs := CollisionShape2D.new()

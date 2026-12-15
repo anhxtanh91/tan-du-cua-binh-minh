@@ -24,7 +24,7 @@ OBJ = {
  "h_ren":      ((468, 0, 872, 300), (640, 268), "house", [(742, 215, 805, 330), (640, 228, 725, 305), (455, 262, 525, 380)], [(520, 0, 750, 60)]),
  "h_tr":       ((1148, 0, 1612, 282), (1300, 266), "house", [(1450, 236, 1570, 292), (1365, 262, 1425, 305)], [(1150, 0, 1600, 150), (1165, 150, 1445, 262)]),
  "chalkboard": ((1366, 236, 1424, 304), (1395, 298), "prop", [], []),
- "crate1":     ((396, 163, 454, 239), (425, 233), "prop", [], []),
+ "crate1":     ((396, 163, 454, 239), (425, 233), "prop", [], [(404, 172, 446, 232)]),
  "crate2":     ((441, 131, 496, 202), (468, 198), "prop", [], []),
  "barrel1":    ((436, 193, 494, 262), (465, 257), "prop", [], []),
  "fence1":     ((351, 171, 406, 230), (378, 225), "prop", [], []),
@@ -34,13 +34,13 @@ OBJ = {
  "barrel2":    ((1116, 171, 1176, 244), (1146, 238), "prop", [], []),
  "crate3":     ((1599, 154, 1659, 232), (1629, 226), "prop", [], []),
  "barrel3":    ((1568, 204, 1626, 279), (1597, 273), "prop", [], []),
- "crate4":     ((1781, 458, 1844, 529), (1812, 523), "prop", [], []),
+ "crate4":     ((1781, 458, 1844, 529), (1812, 523), "prop", [], [(1789, 466, 1836, 522)]),
  "barrel4":    ((1784, 518, 1844, 600), (1814, 593), "prop", [], []),
  "tree":       ((1720, 188, 1862, 362), (1795, 352), "tree", [], []),
  "sack1":      ((830, 516, 884, 587), (857, 581), "prop", [], []),
  "barrel5":    ((1638, 520, 1692, 592), (1665, 586), "prop", [], []),
  "rack":       ((1196, 866, 1260, 1015), (1232, 1009), "prop", [], []),
- "chick_y":    ((304, 148, 346, 186), (325, 181), "chicken", [], []),
+ "chick_y":    ((304, 148, 346, 186), (325, 181), "chicken", [], [(314, 158, 336, 179)]),
  "wagon":      ((322, 418, 582, 682), (455, 640), "prop", [(404, 300, 434, 470)], []),
  "bench":      ((1452, 238, 1568, 288), (1510, 284), "bench", [], []),
  "anvil":      ((645, 232, 720, 300), (682, 296), "prop", [], []),
@@ -114,7 +114,7 @@ def cut(im, name, box, bgs, fgs, only=False):
 
 
 DEGREEN = {"st_ca", "h_tr", "h_ren", "st_vukhi", "st_nongsan", "st_duoclieu", "st_vai", "wagon", "crate1", "crate2",
-           "barrel1", "fence1", "fence2", "fence3", "fence4", "barrel2", "crate3", "barrel3", "crate4", "barrel4", "rack", "chalkboard", "sack1", "barrel5"}
+           "barrel1", "fence1", "fence2", "fence3", "fence4", "barrel2", "crate3", "barrel3", "crate4", "barrel4", "rack", "chalkboard", "sack1", "barrel5", "bench"}
 
 
 def degreen(sub, a):
@@ -378,7 +378,13 @@ LAYOUT = "scripts/market_layout.gd"
 FILL_SCALE = 1.0   # >1: thu nhỏ texture lấp lỗ (đá lát thành phố nhỏ hơn)
 EXTRA_GD = ""
 NOERASE = set()   # vật giữ nguyên trong nền (sprite chỉ đè lên, vd. thuyền trên nước)
-KIND_SC = {}   # tỉ lệ riêng theo loại (người/thú giữ cỡ Kael khi nhà phóng to)
+KIND_SC = {
+    "villager": 0.24,   # khớp chiều cao Kael (~37px)
+    "guard": 0.23,      # lính cầm giáo cân đối với Kael
+    "walker": 0.24,     # nông dân đẩy xe khớp cỡ Kael
+    "chicken": 0.20,    # gà nhỏ đúng tỉ lệ so với người
+    "stall": 0.26,      # sạp chợ cân đối với Kael và sạp thành phố
+}   # tỉ lệ riêng theo loại (người/thú giữ cỡ Kael khi nhà/nền to hơn)
 ROOF_INS = {}
 ROOF_E = {}   # số hàng mái vẽ bù theo từng nhà
 

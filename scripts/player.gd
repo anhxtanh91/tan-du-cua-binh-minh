@@ -477,7 +477,7 @@ func _process_state(delta: float) -> void:
 			velocity = mv * SPEED * 0.35
 			stamina_regen_delay = max(stamina_regen_delay, 0.1)
 			if not Input.is_action_pressed("block"):
-				_whiff()
+				_set_state(S.IDLE)
 		S.PARRY_RECOVERY:
 			velocity = Vector2.ZERO
 			if state_timer <= 0.0:
@@ -677,6 +677,7 @@ func _die() -> void:
 	GS.hud.toast("Kael gục ngã... Tỉnh lại ở nhà.")
 	await get_tree().create_timer(2.0).timeout
 	global_position = preload("res://scripts/world.gd").KAEL_HOME
+	knockback = Vector2.ZERO
 	hp = max_hp
 	stamina = max_stamina
 	_set_state(S.IDLE)
@@ -716,7 +717,7 @@ func nearest_interactable() -> Node:
 	var best: Node = null
 	var bd := 1e9
 	for n in get_tree().get_nodes_in_group("interactable"):
-		if not n.is_visible_in_tree() and not n.has_method("always_interactable"):
+		if not n.is_visible_in_tree() and not (n.has_method("always_interactable") and n.always_interactable()):
 			continue
 		if n.interact_text() == "":
 			continue
@@ -824,7 +825,8 @@ func _update_sprite() -> void:
 		hop -= absf(sin(Time.get_ticks_msec() / 1000.0 * 11.0 * PI / 2.0)) * 2.0
 	if dust != null:
 		dust.emitting = running and state == S.IDLE and moving
-	sprite.position.y = hop + (-3.0 if seated else 0.0)
+	sprite.position.y = hop + (-2.0 if seated else 0.0)
+	sprite.scale = Vector2(1.03, 0.88) if seated else Vector2.ONE
 	var m := Color(1, 1, 1, 0.6 if iframe_timer > 0.0 else 1.0)
 	if hurt_flash > 0.0:
 		m = Color(3, 3, 3, 1)

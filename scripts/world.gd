@@ -201,7 +201,7 @@ func _build_village() -> void:
 	_auto_footprint("bld_church", Vector2(428, 772), 0.42)
 	_add_light(Vector2(428, 730), 56, Color(0.7, 0.85, 1.0), 0.8, 0.02)
 	var chapel_sign := INTERACT.new()
-	chapel_sign.position = Vector2(428, 784)
+	chapel_sign.position = Vector2(394, 784)
 	chapel_sign.text_func = func(): return "Đọc bảng"
 	chapel_sign.action = func():
 		GS.hud.show_dialog([["Bảng gỗ", "Nhà Thờ Ánh Sáng. Nữ tu Lyra tạm vắng... (Nội dung dành cho bản đầy đủ)"]])
@@ -369,7 +369,7 @@ func _build_forest() -> void:
 	for i in range(12):
 		var a := TAU * i / 12.0
 		var p: Vector2 = CLEARING + Vector2(cos(a), sin(a)) * (CLEARING_R - 4)
-		if abs(p.y - 402) < 18 and p.x < CLEARING.x:
+		if abs(p.y - CLEARING.y) < 18 and p.x < CLEARING.x:
 			continue  # lối vào
 		_add_prop("rock" if i % 2 == 0 else "rock2", p)
 	# Thảm thực vật trang trí (không va chạm)

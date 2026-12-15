@@ -106,7 +106,10 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("debug_hour"):
-		minutes = fmod(minutes + 60.0, 1440.0)
+		minutes += 60.0
+		if minutes >= 1440.0:
+			minutes -= 1440.0
+			day += 1
 		toast.emit("[Debug] +1 giờ -> " + time_string())
 	elif event.is_action_pressed("debug_speed"):
 		time_speed = 20.0 if time_speed == 1.0 else 1.0

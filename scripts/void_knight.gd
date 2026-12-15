@@ -73,6 +73,7 @@ func phase2() -> bool:
 
 func interrupt() -> void:
 	super.interrupt()
+	hitbox.position = Vector2.ZERO
 	if st == B.SUMMON:
 		GS.hud.toast("Phong Ấn đã ngắt nghi thức Phân Thân!")
 		st = B.RECOVER
@@ -103,6 +104,7 @@ func _physics_process(delta: float) -> void:
 	if phase2() and not enraged:
 		enraged = true
 		set_hitbox(false)
+		hitbox.position = Vector2.ZERO
 		st = B.ENRAGE
 		st_t = 1.2
 		GS.hud.toast("Kỵ Sĩ Hư Không nổi cuồng nộ! Ám Khí bùng lên!")

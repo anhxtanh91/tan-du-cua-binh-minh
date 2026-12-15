@@ -11,7 +11,7 @@ from scipy import ndimage as ndi
 M.SRC = os.path.join(M.ROOT, "assets/source/city_ref_aethelport.png")
 M.OUT = os.path.join(M.ROOT, "assets/env/cref")
 M.SC = 0.40          # nhà/nền phố: cửa cao hơn Kael rõ (người dùng: nhà bé quá)
-M.KIND_SC = {k: 0.28 for k in ("villager", "guard", "dog", "bird")}   # người, thú giữ cỡ Kael
+M.KIND_SC = {"villager": 0.36, "guard": 0.36, "dog": 0.34, "bird": 0.36}   # người, thú khớp cỡ Kael (~37px)
 R = M.SC / 0.28
 
 
@@ -31,8 +31,10 @@ def o(box, kind, foot=None, bgs=(), fgs=()):
 M.OBJ = {
     # đèn đường
     "lamp1": o((316, 268, 348, 402), "lamp"), "lamp2": o((878, 266, 928, 404), "lamp"),
-    "lamp3": o((1076, 266, 1122, 404), "lamp"), "lamp4": o((1076, 428, 1122, 562), "lamp"),
-    "lamp5": o((273, 680, 302, 826), "lamp"), "lamp6": o((878, 660, 928, 799), "lamp"),
+    "lamp3": o((1076, 266, 1122, 404), "lamp", None, [(1080, 340, 1094, 398)], [(1099, 274, 1105, 398), (1081, 309, 1098, 326)]),
+    "lamp4": o((1076, 428, 1122, 562), "lamp"),
+    "lamp5": o((273, 680, 302, 826), "lamp", None, [], [(283, 686, 291, 820)]),
+    "lamp6": o((878, 660, 928, 799), "lamp"),
     # sạp, đài nước, bảng tin, ghế
     "st_sach": o((1146, 450, 1277, 597), "stall", None, [], [(1155, 460, 1268, 560)]),
     "st_ca": o((1283, 450, 1412, 602), "stall", None, [], [(1290, 460, 1405, 560)]),
@@ -53,7 +55,8 @@ M.OBJ = {
     "wagon3": o((333, 835, 527, 964), "prop"),
     # dân, lính, thú
     "walker": o((253, 278, 289, 354), "villager"), "dog1": o((403, 363, 454, 404), "dog"),
-    "gull1": o((83, 343, 120, 402), "bird"), "gull2": o((113, 343, 144, 377), "bird"),
+    "gull1": o((82, 362, 118, 400), "bird", None, [(82, 362, 95, 376)], [(93, 373, 111, 391)]),
+    "gull2": o((112, 343, 144, 382), "bird", None, [], [(117, 351, 135, 373)]),
     "noble": o((938, 234, 980, 314), "villager"), "oldman": o((613, 426, 647, 494), "villager"),
     "mage": o((648, 398, 687, 477), "villager"), "knight": o((833, 396, 908, 478), "guard"),
     "ranger": o((1020, 293, 1062, 369), "villager"), "hq_g1": o((1198, 306, 1244, 404), "guard"),
@@ -206,6 +209,8 @@ _cell = ndi.binary_fill_holes(_cell)
 _po = (-round(M.ORIGIN[0] * M.K * M.SC), -round(M.ORIGIN[1] * M.K * M.SC))
 _rects = []
 for _y in range(_gh):
+    if _po[1] + _y * _C < 220:
+        continue
     _x = 0
     while _x < _gw:
         if _cell[_y, _x]:

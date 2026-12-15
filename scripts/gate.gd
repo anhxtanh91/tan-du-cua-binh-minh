@@ -14,6 +14,7 @@ func _ready() -> void:
 	r.size = Vector2(8, height)
 	shape.shape = r
 	shape.position = Vector2(0, height / 2)
+	shape.disabled = is_open
 	add_child(shape)
 
 

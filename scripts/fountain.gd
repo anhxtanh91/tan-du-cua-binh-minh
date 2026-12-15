@@ -21,7 +21,7 @@ func _ready() -> void:
 		spr.texture = tex
 		spr.centered = false
 		spr.offset = Vector2(-floor(sz.x / 2.0), -sz.y)
-		spr.material = preload("res://scripts/sprite_util.gd").pixel_perfect()
+		preload("res://scripts/sprite_util.gd").apply_pixel_perfect(spr)
 		spr.show_behind_parent = true
 		add_child(spr)
 		r.size = Vector2(sz.x * 0.86, sz.y * 0.42)

@@ -328,7 +328,7 @@ void fragment(){
 
 	# Bảng điều khiển
 	help_panel = _panel(Color(0.04, 0.04, 0.08, 0.85), Color("#6a7aa0"))
-	help_panel.position = Vector2(6, 26)
+	help_panel.position = Vector2(6, 86)
 	var hl := _label(
 		"ĐIỀU KHIỂN  (H: ẩn/hiện)\n" +
 		"WASD / mũi tên: di chuyển  ·  giữ Shift: chạy\n" +
@@ -437,7 +437,7 @@ func _bar_frame(pos: Vector2, sz: Vector2, tag: String) -> Control:
 	hi.position = Vector2(0, 0)
 	hi.size = Vector2(sz.x - 4, 1)
 	fill.add_child(hi)
-	fill.clip_children = CanvasItem.CLIP_CHILDREN_DISABLED
+	fill.clip_contents = true
 	var t := _label(tag, 7, Color("#fff6dc"))
 	t.add_theme_constant_override("outline_size", 2)
 	t.position = Vector2(5, -2)
@@ -461,7 +461,7 @@ func _cur_row(icon_path: String, tint: Color) -> Label:
 	var ic := TextureRect.new()
 	ic.texture = load(icon_path)
 	ic.modulate = tint
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ic.custom_minimum_size = Vector2(12, 12)
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	h.add_child(ic)

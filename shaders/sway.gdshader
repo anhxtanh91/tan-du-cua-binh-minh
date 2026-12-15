@@ -4,7 +4,10 @@ shader_type canvas_item;
 uniform float amp = 1.5;      // độ lệch tối đa ở đỉnh (pixel)
 uniform float speed = 2.2;
 
+varying vec4 v_modulate;
+
 void vertex() {
+	v_modulate = COLOR;
 	vec2 wp = MODEL_MATRIX[3].xy;
 	float ph = wp.x * 0.045 + wp.y * 0.025;
 	// gió thổi theo đợt: sóng lớn chạy ngang bản đồ + rung nhỏ
@@ -26,5 +29,5 @@ vec4 texturePointSmooth(sampler2D smp, vec2 uv, vec2 pixel_size) {
 }
 
 void fragment() {
-	COLOR = texturePointSmooth(TEXTURE, UV, TEXTURE_PIXEL_SIZE) * COLOR;
+	COLOR = texturePointSmooth(TEXTURE, UV, TEXTURE_PIXEL_SIZE) * v_modulate;
 }
