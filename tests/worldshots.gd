@@ -49,6 +49,10 @@ func _run() -> void:
 	var raws := [Vector2(2040, 808), Vector2(1000, 1420), Vector2(-40, 700)]
 	if roads_only:   # một điểm cho mỗi vật liệu đường
 		raws = [Vector2(7721, 3534)] if "--one" in OS.get_cmdline_user_args() else [Vector2(1320, 3928), Vector2(2328, 2696), Vector2(2152, 1048), Vector2(9176, 5336), Vector2(4840, 8104), Vector2(1656, 6056), Vector2(1100, 1700)]
+	if "--junc" in OS.get_cmdline_user_args():
+		raws = []
+		for j in D.JUNCTIONS:
+			raws.append(j[0] + Vector2(0, 70))
 	for raw in raws:
 		GS.player.global_position = raw
 		for k in range(40):

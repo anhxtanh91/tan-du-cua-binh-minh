@@ -164,6 +164,56 @@ for sl in nd.find_objects(lb):
     sub_b = bio[sl]
     old = comp & (sub_b == ROAD) & gap[sl]
     sub_b[old] = pre_roads[sl][old]
+# ---------------------------------------------------------------- ngã đường -> quảng trường
+def _dense(rd):
+    out = []
+    for a, b in zip(rd[:-1], rd[1:]):
+        n = int(max(abs(b[0] - a[0]), abs(b[1] - a[1]))) + 1
+        for t in np.linspace(0, 1, n, endpoint=False):
+            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    out.append(tuple(rd[-1]))
+    return np.array(out, np.float32)
+
+
+dense = [_dense(rd) for rd in ROADS]
+cands = [tuple(p) for rd in ROADS for p in rd]
+JUNCS = []
+for cx_, cy_ in cands:
+    if bx0 - 12 <= cx_ <= bx1 + 12 and by0 - 12 <= cy_ <= by1 + 12:
+        continue
+    if ((cx_ - CITY[0][0]) / (CITY[1] + 30)) ** 2 + ((cy_ - CITY[0][1]) / (CITY[2] + 30)) ** 2 < 1:
+        continue
+    if any(np.hypot(cx_ - j[0], cy_ - j[1]) < 24 for j in JUNCS):
+        continue
+    angs = []
+    for dp in dense:
+        dd = np.hypot(dp[:, 0] - cx_, dp[:, 1] - cy_)
+        if dd.min() > 4:
+            continue
+        ring = dp[(dd > 9) & (dd < 12)]
+        for q in ring:
+            a = np.arctan2(q[1] - cy_, q[0] - cx_)
+            if all(abs((a - b + np.pi) % (2 * np.pi) - np.pi) > 0.6 for b in angs):
+                angs.append(float(a))
+    if len(angs) < 3:
+        continue
+    under_j = pre_roads[int(cy_), int(cx_)]
+    # chỉ nơi có người ở mới có chợ/quảng trường; chỗ hoang vắng chỉ cắm biển chỉ đường
+    near_town = any(k in ("village", "village_small", "outpost", "home", "city", "port", "camp")
+                    and np.hypot(cx_ - mx, cy_ - my) < 60 for _, mx, my, k, _ in PLACES)
+    win = pre_roads[int(cy_) - 14:int(cy_) + 15, int(cx_) - 14:int(cx_) + 15]
+    forest_frac = np.isin(win, [FOREST, SWAMP_FOREST, DEADFOREST, MUSHROOM]).mean()
+    kind = "market" if near_town else "sign"
+    JUNCS.append((cx_, cy_, kind, angs))
+JUNC_R = {"market": 84, "well": 60, "dark": 56, "sign": 0}     # bán kính px game
+for cx_, cy_, kind, angs in JUNCS:
+    if kind == "sign":
+        continue
+    m = ellipse_mask(((int(cx_), int(cy_)), JUNC_R[kind] // SCALE + 1, JUNC_R[kind] // SCALE + 1)) & land
+    m &= ~np.isin(bio, [WATER, RIFT, SWAMP_WATER, DARK_WATER, SEA, VOID, BRIDGE, MOUNTAIN, DARK_MTN, SNOW, WALL])
+    bio[m] = ROAD
+print("ngã đường:", [(int(j[0]), int(j[1]), j[2], len(j[3])) for j in JUNCS])
+
 bio[by0:by1, bx0:bx1] = GRASS
 
 # ---------------------------------------------------------------- nền dưới đường + vật liệu đường
@@ -227,6 +277,11 @@ for st in CITY_STREETS:
     for a, b in zip(st[:-1], st[1:]):
         cv2.line(m, (int(a[0]), int(a[1])), (int(b[0]), int(b[1])), 1, 1)
     cl[m.astype(bool)] = M_PAVED
+JUNC_MAT = {"market": M_PAVED, "well": M_COBBLE, "dark": M_DARK}
+for cx_, cy_, kind, angs in JUNCS:
+    if kind == "sign":
+        continue
+    cv2.circle(cl, (int(cx_), int(cy_)), JUNC_R[kind] // SCALE + 2, int(JUNC_MAT[kind]), -1)
 _, (iy, ix) = nd.distance_transform_edt(cl == 0, return_indices=True)
 road_mat = cl[iy, ix]
 
@@ -285,6 +340,8 @@ cxc = (np.arange(gw) + 0.5) * cell_world + W0[0]
 PX, PY = np.meshgrid(cxc, cyc)
 sdf = np.full((gh, gw), 1e9, np.float32)
 segs = [(rd, ROAD_HW) for rd in ROADS] + [(st, STREET_HW) for st in CITY_STREETS]
+# quảng trường: đoạn thẳng suy biến tại tâm, nửa bề rộng = bán kính
+segs += [([(cx_, cy_), (cx_ + 0.01, cy_)], JUNC_R[kind]) for cx_, cy_, kind, _ in JUNCS if kind != "sign"]
 for rd, hw in segs:
     pts = [map_to_world(*p) for p in rd]
     for (ax, ay), (bx, by) in zip(pts[:-1], pts[1:]):
@@ -344,6 +401,48 @@ places = []
 for name, mx, my, kind, rad in PLACES:
     wx, wy = map_to_world(mx, my)
     places.append('\t["%s", Vector2(%d, %d), "%s", %d],' % (name, wx, wy, kind, rad * SCALE))
+DIRS = ["Đông", "Đông Nam", "Nam", "Tây Nam", "Tây", "Tây Bắc", "Bắc", "Đông Bắc"]
+named = [(n, mx, my) for n, mx, my, k, _ in PLACES if k not in ("region", "pass")]
+
+
+def sign_lines(cx_, cy_):
+    """Mỗi nhánh đường: đi dọc theo đường tới địa danh đầu tiên."""
+    lines = []
+    for dp in dense:
+        dd = np.hypot(dp[:, 0] - cx_, dp[:, 1] - cy_)
+        i0 = int(dd.argmin())
+        if dd[i0] > 4:
+            continue
+        for seq in (dp[i0 + 1:], dp[:i0][::-1]):
+            if len(seq) < 12:
+                continue
+            hit = None
+            for q in seq[8::3]:
+                for n, mx, my in named:
+                    if np.hypot(q[0] - mx, q[1] - my) < 26 and np.hypot(cx_ - mx, cy_ - my) > 30:
+                        hit = n
+                        break
+                if hit:
+                    break
+            if not hit:
+                ex, ey = seq[-1]
+                best = min(named, key=lambda t: np.hypot(t[1] - ex, t[2] - ey))
+                if np.hypot(best[1] - ex, best[2] - ey) < 90 and np.hypot(best[1] - cx_, best[2] - cy_) > 30:
+                    hit = best[0]
+            if not hit:
+                continue
+            a = np.degrees(np.arctan2(seq[10][1] - cy_, seq[10][0] - cx_)) % 360
+            dname = DIRS[int((a + 22.5) // 45) % 8]
+            line = dname + ": " + hit.split(" (")[0]
+            if not any(l.endswith(": " + hit.split(" (")[0]) for l in lines):
+                lines.append(line)
+    return "\\n".join(lines)
+
+
+juncs = []
+for cx_, cy_, kind, angs in JUNCS:
+    wx, wy = map_to_world(cx_, cy_)
+    juncs.append('\t[Vector2(%d, %d), "%s", %d, [%s], "%s"],' % (wx, wy, kind, JUNC_R[kind], ", ".join("%.3f" % a for a in angs), sign_lines(cx_, cy_)))
 gd = f'''extends RefCounted
 ## SINH TỰ ĐỘNG bởi tools/gen_world.py — đừng sửa tay.
 
@@ -381,6 +480,11 @@ const DARK_WATER := {DARK_WATER}
 
 ## Ô bị chặn gộp thành chữ nhật: x, y, w, h (đơn vị ô)
 const RECTS := [{flat}]
+
+## Quảng trường ở ngã đường: [vị trí world, loại (market/well/dark), bán kính px, [góc các nhánh đường]]
+const JUNCTIONS := [
+{chr(10).join(juncs)}
+]
 
 ## [tên, vị trí world, loại, bán kính vùng]
 const PLACES := [

@@ -194,3 +194,8 @@ Sheet do AI tạo nên kích cỡ và góc nhìn giữa các frame không đều
 - Vật liệu (kênh B của biome.png / biome_hi.png): đất ngoài đồng, đá lát gần làng/đồn, sỏi qua núi, đá tro ở vùng Bóng Tối, đá phiến trong thành phố, ván gỗ ở đầm (chưa có đường qua đầm). Đoạn vật liệu ngắn < 24 px bản đồ được gộp.
 - Nền vẽ từ assets/world/biome_hi.png (1 ô = 8 px) với vote 3x3 bo tròn bậc thang; cỏ lặp kiểu soi gương để hết đường nối thẳng.
 - Cầu rộng 40 px khớp đường (BRIDGE_HW). Test nhanh: -- --worldshots --roads.
+
+## v0.36 — Ngã đường
+- gen_world tìm ngã đường (>=3 nhánh) -> scripts/world_data.gd JUNCTIONS [vị trí, loại, bán kính, góc nhánh, chữ biển chỉ đường].
+- Gần nơi có người ở (làng, đồn, bến, trại, thành): quảng trường đá phiến + chợ (sạp, thùng, đèn) + giếng (bỏ giếng nếu giữa đã có công trình). Chỗ hoang vắng/giữa rừng: chỉ biển chỉ đường ghi hướng tới các địa danh.
+- Test: -- --worldshots --roads --junc

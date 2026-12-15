@@ -18,6 +18,7 @@ var img: Image
 var chunks := {}                 # Vector2i -> Array[Node]
 var _queue: Array[Vector2i] = []
 var _places_by_chunk := {}       # Vector2i -> Array[place]
+var _junc_by_chunk := {}         # Vector2i -> Array[junction]
 var _foot_cache := {}
 var _region_t := 0.0
 var current_place := ""
@@ -38,6 +39,11 @@ func build(sort_root: Node2D) -> void:
 		if not _places_by_chunk.has(c):
 			_places_by_chunk[c] = []
 		_places_by_chunk[c].append(p)
+	for j in D.JUNCTIONS:
+		var c := _chunk_of(j[0])
+		if not _junc_by_chunk.has(c):
+			_junc_by_chunk[c] = []
+		_junc_by_chunk[c].append(j)
 
 
 func bio(w: Vector2) -> int:
@@ -178,6 +184,10 @@ func _gen_chunk(c: Vector2i) -> Array:
 		for pl in _places_by_chunk[c]:
 			_build_place(pl, rng)
 			avoid.append(pl[1])
+	if _junc_by_chunk.has(c):
+		for j in _junc_by_chunk[c]:
+			_build_junction(j, rng)
+			avoid.append(j[0])
 	# cây (lưới thưa)
 	var step := 40
 	for gy in range(0, CHUNK, step):
@@ -472,13 +482,14 @@ func _build_place(pl: Array, rng: RandomNumberGenerator) -> void:
 				_sign(q, name)
 		"village", "village_small":
 			var houses := [["bld_cottage", Vector2(-170, -70)], ["bld_house", Vector2(140, -90)], ["bld_cottage", Vector2(-60, 150)], ["bld_forge", Vector2(200, 140)]]
+			var spread := 1.8 if _junction_near(c, 260.0) else 1.0   # chừa chỗ cho quảng trường chợ
 			for h in houses:
-				var q: Vector2 = c + h[1]
+				var q: Vector2 = c + h[1] * spread
 				if _area_ok(q, 80, 30):
 					_building(h[0], q)
 					_light(q + Vector2(20, -40), 50, Color(1, 0.8, 0.45), 0.7, 0.05)
 			var w := _free_spot(c, rng, 30)
-			if w != Vector2.INF:
+			if w != Vector2.INF and not _junction_near(c, 260.0):
 				_building("well", w, 0.5)
 			for k in ["crates", "hay", "stall"]:
 				var q := _free_spot(c, rng, 120)
@@ -635,3 +646,73 @@ func _city_ok(p: Vector2, half_w: float, depth: float) -> bool:
 		if bio(p + o) != D.COBBLE:
 			return false
 	return true
+
+
+func _junction_near(p: Vector2, d: float) -> bool:
+	for j in D.JUNCTIONS:
+		if p.distance_to(j[0]) < d:
+			return true
+	return false
+
+
+## Ngã đường: quảng trường (chợ / giếng) hoặc chỉ biển chỉ đường nếu giữa rừng
+func _build_junction(j: Array, rng: RandomNumberGenerator) -> void:
+	var c: Vector2 = j[0]
+	var kind: String = j[1]
+	var r: float = j[2]
+	var angs: Array = j[3].duplicate()
+	var text: String = j[4] if j[4] != "" else "Ngã đường"
+	angs.sort()
+	# hướng trống giữa các nhánh đường, khoảng trống lớn trước
+	var gaps := []
+	for i in angs.size():
+		var a0: float = angs[i]
+		var a1: float = angs[(i + 1) % angs.size()] + (TAU if i == angs.size() - 1 else 0.0)
+		gaps.append([a1 - a0, (a0 + a1) * 0.5])
+	gaps.sort_custom(func(x, y): return x[0] > y[0])
+	var dir := func(k: int) -> Vector2:
+		var g: Array = gaps[k % gaps.size()]
+		return Vector2.from_angle(g[1])
+	match kind:
+		"sign":
+			var q: Vector2 = (c + dir.call(0) * 34.0).floor()
+			if not is_blocked(q):
+				_sign(q, text)
+		"market":
+			# giữa quảng trường đã có công trình của địa danh (tháp, lửa trại...) thì không đặt giếng
+			var busy := false
+			for pl in D.PLACES:
+				if pl[2] not in ["village", "village_small", "home", "region", "pass"] and c.distance_to(pl[1]) < 230.0:
+					busy = true
+			if not busy:
+				_building("well", c + Vector2(0, 10), 0.5)
+				_light(c + Vector2(0, -10), 70, Color(1, 0.85, 0.5), 0.5, 0.05)
+			var n := mini(gaps.size(), 3)
+			for k in n:
+				var d: Vector2 = dir.call(k)
+				var q := (c + d * (r - 22.0)).floor()
+				if not is_blocked(q):
+					_building("stall", q, 0.45)
+				var side := Vector2(-d.y, d.x) * 34.0
+				var q2 := (c + d * (r - 8.0) + side).floor()
+				if not is_blocked(q2):
+					_building(["crates", "hay", "crates"][k], q2, 0.45)
+				var lq := (c + d * (r + 10.0) - side).floor()
+				if not is_blocked(lq):
+					_solid_prop(lq, "torch")
+					_light(lq + Vector2(0, -24), 60, Color(1, 0.85, 0.5), 0.9, 0.1)
+			var sq: Vector2 = (c + dir.call(0) * (r + 18.0) + Vector2(-dir.call(0).y, dir.call(0).x) * 40.0).floor()
+			if not is_blocked(sq):
+				_sign(sq, text)
+		"well", "dark":
+			if kind == "well":
+				_building("well", c + Vector2(0, 10), 0.5)
+				var bq: Vector2 = (c + dir.call(1) * (r - 14.0)).floor()
+				if not is_blocked(bq):
+					_building("bench", bq, 0.4)
+			else:
+				_solid_prop(c.floor(), "torch")
+				_light(c + Vector2(0, -24), 70, Color(0.75, 0.5, 1.0), 0.9, 0.15)
+			var sq: Vector2 = (c + dir.call(0) * (r - 6.0)).floor()
+			if not is_blocked(sq):
+				_sign(sq, text)
