@@ -24,8 +24,8 @@ func _ready() -> void:
 		preload("res://scripts/sprite_util.gd").apply_pixel_perfect(spr)
 		spr.show_behind_parent = true
 		add_child(spr)
-		r.size = Vector2(sz.x * 0.86, sz.y * 0.42)
-		cs.position = Vector2(0, -sz.y * 0.36)
+		r.size = Vector2(sz.x * 0.86, sz.y * 0.50)
+		cs.position = Vector2(0, -sz.y * 0.27)
 	body.add_child(cs)
 	add_child(body)
 

@@ -11,7 +11,10 @@ from scipy import ndimage as ndi
 M.SRC = os.path.join(M.ROOT, "assets/source/city_ref_aethelport.png")
 M.OUT = os.path.join(M.ROOT, "assets/env/cref")
 M.SC = 0.40          # nhà/nền phố: cửa cao hơn Kael rõ (người dùng: nhà bé quá)
-M.KIND_SC = {"villager": 0.36, "guard": 0.36, "dog": 0.34, "bird": 0.36}   # người, thú khớp cỡ Kael (~37px)
+M.KIND_SC = {
+    "villager": 0.36, "guard": 0.36, "dog": 0.34, "bird": 0.36,
+    "prop": 0.35, "bench": 0.36, "board": 0.35, "lamp": 0.36,
+}   # người, thú và vật dụng khớp cỡ Kael (~37px)
 R = M.SC / 0.28
 
 
@@ -119,17 +122,23 @@ def _hq_pre(a):
     par[slate] = 0
     out[0:MH + 2, tx0:tx1 + 1] = np.where(par[..., 3:4] > 0, par, out[0:MH + 2, tx0:tx1 + 1])
     out[0:MH + 2, tx0:tx1 + 1][~(par[..., 3] > 0)] = 0
-    # hai sườn mái
+    # hai sườn mái đá phiến: lát bằng mẫu đá thật thay vì kéo sọc chéo
     edges = [(int(np.nonzero(a[1, :, 3])[0].min()), tx0 - 1, -1), (int(np.nonzero(a[1, :, 3])[0].max()), tx1 + 1, 1)]
     for e, inner, d in edges:
+        px0, px1 = (e + 2, inner - 1) if d == -1 else (inner + 1, e - 2)
+        pat_s = M._sample_tile_patch(a, px0, px1, 2, min(H, 24), ph=6, pw=8)
+        sh, sw = pat_s.shape[:2]
         for k in range(1, T):
             y = T - k
             xo = e - d * k                 # mép ngoài thu vào
             if (inner - xo) * (-d) <= 0 if d == -1 else (xo - inner) <= 0:
                 break
             rng = range(xo, inner + 1) if d == -1 else range(inner, xo + 1)
+            row_s = pat_s[sh - 1 - (k % sh)]
+            stag = (k // sh) * (sw // 2)
             for x in rng:
-                out[y, x] = out[y + 1, x + d * -1] if 0 <= x - d < W else out[y + 1, x]
+                out[y, x, :3] = row_s[(x + stag) % sw]
+                out[y, x, 3] = 255
             out[y, xo, :3] = M.DARK
             out[y, xo, 3] = 255
     # viền ngoài tháp
@@ -140,7 +149,29 @@ def _hq_pre(a):
     return out
 
 
-M.PRE = {"c_inn": _inn_pre, "c_hq": _hq_pre}
+def _thuoc_pre(a):
+    """Xóa 2 góc nền xám/trắng thừa trên mép cắt của Tiệm Thuốc (blk lấy cả góc nền ngoài mái)."""
+    a = a.copy()
+    h, w = a.shape[:2]
+    # góc trên trái và góc trên phải ở 38 hàng đầu nếu sáng trung tính (nền đường/trời) thì xóa trong suốt
+    top_h = min(h, S(34))
+    rgb = a[:top_h, :, :3].astype(int)
+    bright_neutral = (rgb.mean(2) > 155) & ((rgb.max(2) - rgb.min(2)) < 36)
+    # chỉ xóa các vùng dính mép trái/phải/trên (flood từ biên góc trên)
+    seed = np.zeros((top_h, w), bool)
+    seed[0, :] = bright_neutral[0, :]
+    seed[:, 0] = bright_neutral[:, 0]
+    seed[:, -1] = bright_neutral[:, -1]
+    lab, _ = ndi.label(bright_neutral)
+    hit = np.unique(lab[seed])
+    hit = hit[hit > 0]
+    if len(hit):
+        rm = np.isin(lab, hit)
+        a[:top_h][rm] = 0
+    return a
+
+
+M.PRE = {"c_inn": _inn_pre, "c_hq": _hq_pre, "c_thuoc": _thuoc_pre}
 # lính gác + thùng đã nằm sẵn trong khối nhà (không cắt riêng kẻo bị đôi)
 for _n in ("hq_g1", "hq_g2", "barrel4"):
     M.OBJ.pop(_n, None)
@@ -166,7 +197,7 @@ f = M.K * M.SC
 M.EXTRA_GD = "const PLATE_SIZE := Vector2(%d, %d)\nconst COLLIDE := [\n" % (round(2720 * M.SC), round(1530 * M.SC)) + "".join(
     "\tRect2(%d, %d, %d, %d),\n" % (round((x0 - M.ORIGIN[0]) * f), round((y0 - M.ORIGIN[1]) * f),
                                     round((x1 - x0) * f), round((y1 - y0) * f)) for x0, y0, x1, y1 in COLLIDE) + "]\n"
-M.OBJ["boat"] = ((1855, 752, 2000, 946), (1945, 940), "prop", [], [
+M.OBJ["boat"] = ((1855, 752, 2000, 946), (1945, 940), "boat", [], [
     ("p", [(1860, 886), (1880, 880), (2000, 876), (2000, 936), (1890, 942), (1866, 906)]),  # thân thuyền
     ("p", [(1943, 784), (1879, 893), (1942, 893)]),                              # buồm tam giác
     ("p", [(1941, 762), (1950, 762), (1950, 880), (1941, 880)]),                 # cột buồm

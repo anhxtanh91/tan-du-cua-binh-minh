@@ -599,7 +599,7 @@ func _build_place(pl: Array, rng: RandomNumberGenerator) -> void:
 			var tex := "tower" if kind == "outpost" else kind
 			var q := c if not is_blocked(c) else _free_spot(c, rng, 60)
 			if q != Vector2.INF:
-				_building(tex, q, 0.12, WRES)
+				_building(tex, q, 0.24, WRES)
 				if kind != "tower_ruin":
 					_light(q + Vector2(0, -70), 70, Color(0.75, 0.45, 1.0) if kind == "tower_dark" else Color(1, 0.8, 0.45), 1.0, 0.1)
 			if kind == "outpost":
@@ -613,12 +613,12 @@ func _build_place(pl: Array, rng: RandomNumberGenerator) -> void:
 		"fort", "fort_dark":
 			var q := c if _area_ok(c, 80, 20) else _free_spot(c, rng, 60)
 			if q != Vector2.INF:
-				_building(kind, q, 0.2, WRES)
+				_building(kind, q, 0.42, WRES)
 				for dx in [-50, 50]:
 					_light(q + Vector2(dx, -50), 60, Color(0.75, 0.45, 1.0) if kind == "fort_dark" else Color(1, 0.8, 0.45), 0.9, 0.1)
 			_sign_near(c, name, rng)
 		"dark_spire":
-			_building("dark_spire", c, 0.1, WRES)
+			_building("dark_spire", c, 0.20, WRES)
 			_light(c + Vector2(0, -170), 110, Color(0.75, 0.4, 1.0), 1.3, 0.3)
 			for i in range(8):
 				var q := _free_spot(c, rng, 110)
@@ -698,7 +698,7 @@ func _city_houses(origin: Vector2, rng: RandomNumberGenerator) -> void:
 					_building(["crates", "stall", "hay", "well"][rng.randi() % 4], q.floor(), 0.45)
 				continue
 			_tex_sprite(tex, p.floor())
-			_rect(Rect2(p.x - sz.x * 0.46, p.y - sz.y * 0.42, sz.x * 0.92, sz.y * 0.4))
+			_rect(Rect2(p.x - sz.x * 0.46, p.y - sz.y * 0.48, sz.x * 0.92, sz.y * 0.46))
 			if rng.randf() < 0.4:
 				var lp := p + Vector2(sz.x * 0.5 + 8.0, 2)
 				_solid_prop(lp, "torch")
@@ -883,7 +883,8 @@ func _ref_item(nm: String, kind: String, p: Vector2, sz: Vector2, tex: Texture2D
 			_light(p + Vector2(0, -30), 90, Color(0.7, 0.85, 1.0), 0.35, 0.02)
 		"stall":
 			_tex_sprite(tex, p)
-			_rect(Rect2(p.x - sz.x * 0.42, p.y - 20, sz.x * 0.84, 18))
+			var sd := clampf(sz.y * 0.48, 28.0, 52.0)
+			_rect(Rect2(p.x - sz.x * 0.44, p.y - sd, sz.x * 0.88, sd - 2.0))
 			var th: Array = []
 			for t in MARKET_THEMES:
 				if t[0] == stalls[nm]:
@@ -899,10 +900,11 @@ func _ref_item(nm: String, kind: String, p: Vector2, sz: Vector2, tex: Texture2D
 			_cur.append(it2)
 		"house":
 			_tex_sprite(tex, p)
-			_rect(Rect2(p.x - sz.x * 0.46, p.y - sz.y * 0.42, sz.x * 0.92, sz.y * 0.4))
-		"prop":
+			_rect(Rect2(p.x - sz.x * 0.46, p.y - sz.y * 0.48, sz.x * 0.92, sz.y * 0.46))
+		"prop", "boat":
 			_tex_sprite(tex, p)
-			_rect(Rect2(p.x - sz.x * 0.4, p.y - minf(12.0, sz.y * 0.4), sz.x * 0.8, minf(10.0, sz.y * 0.35)))
+			var pd := clampf(sz.y * 0.44, 10.0, 44.0)
+			_rect(Rect2(p.x - sz.x * 0.42, p.y - pd, sz.x * 0.84, pd - 2.0))
 		"tree":
 			var tn := _tex_sprite(tex, p)
 			tn.material = PROP.sway_material(1.0)

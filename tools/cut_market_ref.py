@@ -148,11 +148,44 @@ GABLE_M = {"h_ren": {"c": 88, "L": 28, "R": 146, "k": 0.62, "front": 5, "chim": 
            "h_tr": {"c": 132, "L": 65, "R": 190, "k": 0.6, "front": 18, "wing": (186, 251, 14, 7)}}
 
 
+def _sample_tile_patch(rgba, x0, x1, y0, y1, ph=8, pw=12):
+    """Tìm ô mẫu ngói ph x pw đều màu nhất (tránh cửa sổ, gỗ, ống khói) trong vùng [y0:y1, x0:x1]."""
+    H, W = rgba.shape[:2]
+    x0, x1 = max(0, x0), min(W, x1)
+    y0, y1 = max(0, y0), min(H, y1)
+    best = None
+    region = rgba[y0:y1, x0:x1]
+    if region.size == 0:
+        return None
+    valid = region[..., 3] > 0
+    if not valid.any():
+        return None
+    rmean = region[..., :3][valid].astype(float).mean(0)
+    for py in range(y0, max(y0 + 1, y1 - ph + 1), 2):
+        for px in range(x0, max(x0 + 1, x1 - pw + 1), 2):
+            sub = rgba[py:py + ph, px:px + pw]
+            if sub.shape[:2] != (ph, pw) or (sub[..., 3] == 0).any():
+                continue
+            rgb = sub[..., :3].astype(float)
+            # tránh vùng quá sáng (tường kem/gỗ trắng)
+            if rgb.mean() > 175:
+                continue
+            score = rgb.std(axis=(0, 1)).sum() + np.abs(rgb.mean(axis=(0, 1)) - rmean).sum() * 0.45
+            if best is None or score < best[0]:
+                best = (score, sub[..., :3].copy())
+    if best is not None:
+        return best[1]
+    # dự phòng: lấy dải đầu có pixel
+    ys, xs = np.nonzero(valid)
+    c = region[ys[0], xs[0], :3]
+    return np.broadcast_to(c, (ph, pw, 3)).copy()
+
+
 def roof_fix(rgba, E=13, ins=0.75):
-    """Ảnh gốc cắt mất nóc nhà ở mép trên: nối mái lên thêm E hàng, thu dần hai đầu (mái chóp),
-    lát bằng mẫu ngói lấy từ chính mái, trên cùng có bờ nóc + viền sẫm."""
+    """Ảnh gốc cắt mất nóc nhà ở mép trên: nối mái lên thêm E hàng bằng mẫu ngói thật (lát lệch hàng),
+    thu dần hai đầu (mái chóp), có bờ nóc gạch + viền sẫm, xóa lằn nối ở mép cắt cũ."""
     a = rgba[..., 3] > 0
-    top = int(np.argmax(a.any(1)))          # hàng đầu có điểm (sau viền 1px)
+    top = int(np.argmax(a.any(1)))
     row = a[top + 1]
     h, w = a.shape
     out = np.zeros((h + E, w, 4), np.uint8)
@@ -160,47 +193,37 @@ def roof_fix(rgba, E=13, ins=0.75):
     xs = np.nonzero(row)[0]
     if len(xs) == 0:
         return rgba
-    # các đoạn liền nhau của mép bị cắt
     segs = np.split(xs, np.nonzero(np.diff(xs) > 1)[0] + 1)
     for sg in segs:
         l, r = int(sg[0]), int(sg[-1])
         if r - l < 12:
             continue
-        # mẫu ngói: 8 hàng trên cùng, lấy ở cột sát mép trái của đoạn (thường là mái)
-        P = 8
-        # ô mẫu ngói đều nhất (ít chi tiết như cửa mái, đầu hồi) trong dải trên cùng
-        best = None
-        for px in range(l + 2, max(l + 3, r - 18), 2):
-            for py in range(top + 1, top + 14, 2):
-                c = rgba[py:py + P, px:px + 16, :3].astype(int)
-                if c.shape[:2] != (P, 16) or (rgba[py:py + P, px:px + 16, 3] == 0).any():
-                    continue
-                v = c.std(axis=(0, 1)).sum() + abs(c.mean() - rgba[top + 1:top + 9, l:r, :3].mean()) * 0.5
-                if best is None or v < best[0]:
-                    best = (v, c)
-        pat = best[1] if best is not None else rgba[top + 1:top + 1 + P, l + 1:l + 1 + 16, :3].astype(int)
+        pat = _sample_tile_patch(rgba, l + 2, r - 2, top + 2, min(h, top + 24), ph=8, pw=14)
+        P, PW = pat.shape[:2]
         mean = pat.reshape(-1, 3).mean(0)
+        last = (E + top, l, r)
         for k in range(E):
-            yy = E + top - 1 - k            # hàng mới (đi lên)
-            inset = int(k * ins)            # mái chóp: thu vào dần
+            yy = E + top - 1 - k
+            inset = int(k * ins)
             x0, x1 = l + inset, r - inset
-            if x1 - x0 < 4:
+            if x1 - x0 < 6:
                 break
+            stagger = (k // P) * (PW // 2)
             src = pat[(P - 1 - (k % P))]
             for x in range(x0, x1 + 1):
-                out[yy, x, :3] = src[(x - l) % src.shape[0]]
+                out[yy, x, :3] = src[(x - l + stagger) % PW]
                 out[yy, x, 3] = 255
-            out[yy, x0, :3] = (40, 30, 26)
-            out[yy, x1, :3] = (40, 30, 26)
+            out[yy, x0, :3] = DARK
+            out[yy, x1, :3] = DARK
             last = (yy, x0, x1)
-        # bờ nóc: hàng trên cùng sẫm + hàng ngay dưới là gạch nóc
         yy, x0, x1 = last
-        out[yy, x0:x1 + 1, :3] = (40, 30, 26)
-        cap = np.clip(mean * 0.7, 0, 255).astype(np.uint8)
-        out[yy + 1, x0 + 1:x1, :3] = cap
-        out[yy + 2, x0 + 1:x1, :3] = np.clip(mean * 1.15, 0, 255).astype(np.uint8)
-        # mép cắt cũ: bỏ viền sẫm 1px (giờ là giữa mái)
-        out[E + top, l:r + 1, :3] = out[E + top + 1, l:r + 1, :3]
+        out[yy, x0:x1 + 1, :3] = DARK
+        out[yy + 1, x0 + 1:x1, :3] = np.clip(mean * 1.10, 0, 255).astype(np.uint8)
+        if yy + 2 < E + top:
+            out[yy + 2, x0 + 1:x1, :3] = np.clip(mean * 0.72, 0, 255).astype(np.uint8)
+        # làm mượt đường nối mép cắt cũ (xóa viền đen nằm ngang giữa mái)
+        seam = E + top
+        out[seam, l + 1:r, :3] = ((out[seam - 1, l + 1:r, :3].astype(int) + out[seam + 1, l + 1:r, :3].astype(int)) // 2).astype(np.uint8)
     return out
 
 
@@ -208,68 +231,116 @@ DARK = (40, 30, 26)
 
 
 def gable_fix(rgba, g):
-    """Mái đầu hồi như nhà trong bộ nhà của bạn (Villager House): hai bờ mái trước chụm lại thành đỉnh,
-    mái hai bên dựng lên thành hình chữ V ngược tới nóc, có sống nóc chạy về sau.
-    Ngói được kéo dài theo đúng hướng dốc (chép chéo từ hàng dưới) nên vân ngói và bờ gỗ nối liền.
-    g: c (cột đỉnh), L/R (mép mái ở hàng bị cắt), k (độ cao mái / nửa bề rộng), wing (x0, x1, cao, nghiêng),
-       chim (x0, x1, cao) ống khói kéo thẳng lên."""
+    """Mái đầu hồi lát bằng mẫu ngói thật (2D staggered shingle) thay vì kéo sọc chéo,
+    hai sườn mái sáng/tối nhẹ có khối 3D, sống nóc ngói sẫm gọn (không vẽ thanh trắng dọc),
+    cánh mái ngang có bờ nóc gạch như mẫu bld_house."""
     a0 = rgba[..., 3] > 0
-    top = int(np.argmax(a0.any(1))) + 1       # hàng thật đầu tiên dưới viền
+    top = int(np.argmax(a0.any(1))) + 1
     c, L, R = g["c"], g["L"], g["R"]
-    h = int(round(max(c - L, R - c) * g.get("k", 0.6)))
-    E = h + 4
+    h = int(round(max(c - L, R - c) * g.get("k", 0.56)))
+    E = h + 6
     H, W = a0.shape
     out = np.zeros((H + E, W, 4), np.uint8)
     out[E:] = rgba
-    T = E + top                                # hàng cắt trong ảnh mới
-    out[T - 1] = 0
-    out[T - 1, :, :] = out[T, :, :]
+    T = E + top
+    # xóa viền đen 1px nằm ngang ở mép cắt cũ trong phạm vi mái
+    out[T - 1, L:R + 1] = out[T, L:R + 1]
     T -= 1
-    if "wing" in g:                            # cánh mái ngang (ngói xếp hàng ngang), nóc thấp hơn
-        x0, x1, hh, P = g["wing"]
+
+    # lấy mẫu ngói thật từ sườn trái (tránh dải gỗ/ống khói bên phải) rồi lật ngang cho sườn phải
+    pat_l = _sample_tile_patch(rgba, L + 2, max(L + 16, c - 4), top + 2, min(H, top + 30), ph=8, pw=12)
+    if pat_l is None:
+        pat_l = _sample_tile_patch(rgba, min(R - 16, c + 4), R - 2, top + 2, min(H, top + 30), ph=8, pw=12)
+    pat_r = pat_l[:, ::-1].copy()
+    pl_h, pl_w = pat_l.shape[:2]
+    pr_h, pr_w = pat_r.shape[:2]
+    mean_l = pat_l.reshape(-1, 3).astype(float).mean(0)
+    mean_r = pat_r.reshape(-1, 3).astype(float).mean(0)
+    ridge_col = (mean_l + mean_r) * 0.5
+
+    # cánh mái ngang (vd. cánh phải của h_tr): lát ngói thật + vát chóp + bờ nóc gạch
+    if "wing" in g:
+        x0, x1, hh, _ = g["wing"]
+        pat_w = _sample_tile_patch(rgba, x0 + 2, min(W, x1 - 2), top + 2, min(H, top + 26), ph=8, pw=12)
+        if pat_w is None:
+            pat_w = pat_r
+        pw_h, pw_w = pat_w.shape[:2]
+        wmean = pat_w.reshape(-1, 3).astype(float).mean(0)
+        out[T, x0:x1 + 1] = out[T + 1, x0:x1 + 1]
         for k in range(1, hh + 1):
             y = T - k
-            xa, xb = x0, x1 - (k * 3) // 4
+            xa = x0
+            xb = min(W - 2, x1 - (k * 2) // 3)
+            if xb <= xa + 2:
+                break
+            stagger = (k // pw_h) * (pw_w // 2)
+            row_p = pat_w[pw_h - 1 - (k % pw_h)]
             for x in range(xa, xb + 1):
-                out[y, x] = out[T + 1 + ((hh - k) % P), x0 + 2 + (x - x0) % 12]
-            out[y, xb, :3] = DARK
-        out[T - hh, x0:x1 - (hh * 3) // 4 + 1, :3] = DARK
-    if "chim" in g:   # ống khói che ngói ở hàng cắt: thay bằng ngói bên cạnh trước khi kéo mái
-        x0, x1, _ = g["chim"]
-        out[T, x0 - 1:x1 + 2] = out[T, x0 - 1 - (x1 - x0 + 3):x1 + 2 - (x1 - x0 + 3)]
+                out[y, x, :3] = row_p[(x - xa + stagger) % pw_w]
+                out[y, x, 3] = 255
+            out[y, xb + 1, :3] = DARK
+            out[y, xb + 1, 3] = 255
+        # bờ nóc gạch ngang của cánh mái (như bld_house)
+        yt = T - hh
+        xb_top = min(W - 2, x1 - (hh * 2) // 3)
+        out[yt - 1, x0:xb_top + 2] = (*DARK, 255)
+        out[yt, x0:xb_top + 1, :3] = np.clip(wmean * 1.12, 0, 255).astype(np.uint8)
+        out[yt, x0:xb_top + 1, 3] = 255
+        if yt + 1 < T:
+            out[yt + 1, x0:xb_top + 1, :3] = np.clip(wmean * 0.72, 0, 255).astype(np.uint8)
+        # làm mượt lằn nối cánh mái
+        out[T, x0:x1, :3] = ((out[T - 1, x0:x1, :3].astype(int) + out[T + 1, x0:x1, :3].astype(int)) // 2).astype(np.uint8)
+
+    # vẽ tam giác mái đầu hồi (lát ngói 2D có khối sáng/tối, không kéo sọc)
     for k in range(1, h + 1):
         y = T - k
         xl = int(round(L + (c - L) * k / h))
         xr = int(round(R - (R - c) * k / h))
+        stagger_l = (k // pl_h) * (pl_w // 2)
+        stagger_r = (k // pr_h) * (pr_w // 2)
+        row_l = pat_l[pl_h - 1 - (k % pl_h)]
+        row_r = pat_r[pr_h - 1 - (k % pr_h)]
         for x in range(xl, c):
-            out[y, x] = out[y + 1, max(x - 1, 0)]
+            col = row_l[(x - L + stagger_l) % pl_w].astype(float) * 1.03
+            out[y, x, :3] = np.clip(col, 0, 255).astype(np.uint8)
             out[y, x, 3] = 255
         for x in range(c, xr + 1):
-            out[y, x] = out[y + 1, min(x + 1, W - 1)]
+            col = row_r[(x - c + stagger_r) % pr_w].astype(float) * 0.90
+            out[y, x, :3] = np.clip(col, 0, 255).astype(np.uint8)
             out[y, x, 3] = 255
-        out[y, max(xl - 1, 0), :3] = DARK; out[y, max(xl - 1, 0), 3] = 255
-        out[y, min(xr + 1, W - 1), :3] = DARK; out[y, min(xr + 1, W - 1), 3] = 255
-        if xl < xr:
-            out[y, xl, :3] = np.clip(out[y, xl, :3].astype(int) * 0.7, 0, 255)
-    # sống nóc: từ đỉnh hồi trước chạy thẳng về sau (lên trên màn hình)
+        # viền mái hai bên + bóng mép mái 1px
+        if xl < c:
+            out[y, xl, :3] = np.clip(out[y, xl, :3].astype(float) * 0.78, 0, 255).astype(np.uint8)
+        if xr > c:
+            out[y, xr, :3] = np.clip(out[y, xr, :3].astype(float) * 0.78, 0, 255).astype(np.uint8)
+        out[y, max(xl - 1, 0)] = (*DARK, 255)
+        out[y, min(xr + 1, W - 1)] = (*DARK, 255)
+
+    # làm mượt đường nối giữa mái cũ và mái mới tại hàng T
+    for x in range(L + 1, R):
+        if out[T - 1, x, 3] > 0 and out[T + 1, x, 3] > 0:
+            out[T, x, :3] = ((out[T - 1, x, :3].astype(int) + out[T + 1, x, :3].astype(int)) // 2).astype(np.uint8)
+
+    # sống nóc gọn tự nhiên (cùng tông ngói, tối 1 bên - sáng vừa 1 bên, không vẽ que trắng!)
     fa = g.get("front", 6)
-    ridge = out[T - h:T - fa, c - 1:c + 2, :3]
-    tile = out[T + 2, c - 12:c - 6, :3].astype(int).mean(0)
-    out[T - h:T - fa, c - 1, :3] = np.clip(tile * 0.55, 0, 255)
-    out[T - h:T - fa, c, :3] = np.clip(tile * 1.2, 0, 255)
-    out[T - h:T - fa, c + 1, :3] = np.clip(tile * 0.8, 0, 255)
-    out[T - h - 1, c - 2:c + 3, :3] = DARK; out[T - h - 1, c - 2:c + 3, 3] = 255
+    y_ridge_end = min(T - 1, T - fa)
+    for y in range(T - h, y_ridge_end):
+        out[y, c - 1, :3] = np.clip(ridge_col * 0.68, 0, 255).astype(np.uint8)
+        out[y, c, :3] = np.clip(ridge_col * 0.96, 0, 255).astype(np.uint8)
+        if c + 1 < W:
+            out[y, c + 1, :3] = np.clip(ridge_col * 0.62, 0, 255).astype(np.uint8)
+    # đỉnh nóc gọn 3px
+    out[T - h - 1, max(0, c - 1):min(W, c + 2)] = (*DARK, 255)
+
+    # ống khói kéo thẳng lên (nếu có)
     if "chim" in g:
         x0, x1, ch = g["chim"]
-        yb = T + 1
-        while yb < T + 30 and (out[yb, x0:x1 + 1, 3] > 0).all() and abs(int(out[yb, (x0 + x1) // 2, :3].astype(int).sum()) - int(out[T + 1, (x0 + x1) // 2, :3].astype(int).sum())) < 200:
-            yb += 1
         for y in range(T - ch, T + 1):
             out[y, x0:x1 + 1] = out[T + 1 + ((y - T) % 6), x0:x1 + 1]
         out[T - ch - 1, x0 - 1:x1 + 2] = (*DARK, 255)
-        out[T - ch, x0 - 1:x1 + 2, :3] = np.clip(out[T - ch, x0:x1 + 1, :3].mean(0) * 0.75, 0, 255)
-        out[T - ch:T + 1, x0 - 1, :3] = DARK; out[T - ch:T + 1, x0 - 1, 3] = 255
-        out[T - ch:T + 1, x1 + 1, :3] = DARK; out[T - ch:T + 1, x1 + 1, 3] = 255
+        out[T - ch, x0 - 1:x1 + 2, :3] = np.clip(out[T - ch, x0:x1 + 1, :3].mean(0) * 0.78, 0, 255).astype(np.uint8)
+        out[T - ch:T + 1, x0 - 1] = (*DARK, 255)
+        out[T - ch:T + 1, x1 + 1] = (*DARK, 255)
     return out[int(np.argmax((out[..., 3] > 0).any(1))):]
 
 
@@ -384,7 +455,10 @@ KIND_SC = {
     "walker": 0.24,     # nông dân đẩy xe khớp cỡ Kael
     "chicken": 0.20,    # gà nhỏ đúng tỉ lệ so với người
     "stall": 0.26,      # sạp chợ cân đối với Kael và sạp thành phố
-}   # tỉ lệ riêng theo loại (người/thú giữ cỡ Kael khi nhà/nền to hơn)
+    "prop": 0.24,       # thùng, đe, giá đồ, xe ngựa, hàng rào khớp cỡ Kael (~18-22px cho thùng)
+    "bench": 0.26,      # ghế ngồi vừa Kael
+    "fountain": 0.26,   # đài phun nước khớp cỡ đài thành phố (~94x73)
+}   # tỉ lệ riêng theo loại (người/thú/vật giữ cỡ Kael khi nhà/nền to hơn)
 ROOF_INS = {}
 ROOF_E = {}   # số hàng mái vẽ bù theo từng nhà
 

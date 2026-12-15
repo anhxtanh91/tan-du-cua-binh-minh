@@ -16,9 +16,11 @@ func _ready() -> void:
 	var body := StaticBody2D.new()
 	var cs := CollisionShape2D.new()
 	var r := RectangleShape2D.new()
-	r.size = Vector2(44, 6)
+	var bw := s.texture.get_width() * 0.88
+	var bh := maxf(10.0, s.texture.get_height() * 0.45)
+	r.size = Vector2(bw, bh)
 	cs.shape = r
-	cs.position = Vector2(0, -3)
+	cs.position = Vector2(0, -bh * 0.5 - 1.0)
 	body.add_child(cs)
 	add_child(body)
 
