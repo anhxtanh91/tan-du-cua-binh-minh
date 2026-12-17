@@ -151,8 +151,10 @@ func _run() -> void:
 			await wait(0.25)
 			await shot("prologue_boss_charge")
 		if n == 16:
-			P.malakor._spawn_pillars(GS.player.global_position)
-			await wait(1.0)
+			P.malakor._spawn_pillars(GS.player.global_position + Vector2(40, 10))
+			await wait(0.6)
+			await shot("prologue_boss_pillars_mark")
+			await wait(0.45)
 			await shot("prologue_boss_pillars")
 		if P.malakor.can_be_damaged():
 			P.malakor.take_damage(30.0, P.malakor.global_position + Vector2(0, 20))

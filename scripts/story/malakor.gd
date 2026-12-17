@@ -7,6 +7,7 @@ extends "res://scripts/enemy_base.gd"
 ## Máu còn 8%: quỵ gối (`kneeling`), không nhận đòn nữa; prologue chuyển sang nhát kết liễu.
 
 const SU := preload("res://scripts/sprite_util.gd")
+const VOID_SPIKE := preload("res://scripts/story/void_spike.gd")
 
 enum B { DORMANT, CHASE, SLASH_WINDUP, SLASH, CHARGE_WINDUP, CHARGE, SLAM_WINDUP, SLAM, PILLARS, ROAR, RECOVER, KNEEL }
 
@@ -246,6 +247,9 @@ func _kneel() -> void:
 		return
 	set_hitbox(false)
 	st = B.KNEEL
+	for sp in _pillars:
+		if is_instance_valid(sp):
+			sp.queue_free()
 	_pillars.clear()
 	_slam_fx()
 	knelt.emit()
@@ -419,27 +423,32 @@ func _roar() -> void:
 
 
 func _spawn_pillars(at: Vector2) -> void:
-	_pillars.append({"pos": at, "t": 0.9})
+	var spots := [at]
 	for i in range(2):
-		var a := randf() * TAU
-		_pillars.append({"pos": at + Vector2.from_angle(a) * randf_range(36, 60), "t": 1.1 + i * 0.2})
+		spots.append(at + Vector2.from_angle(randf() * TAU) * Vector2(1, 0.6) * randf_range(36, 56))
+	for i in range(spots.size()):
+		var sp := VOID_SPIKE.new()
+		sp.position = spots[i]
+		sp.delay = 0.9 + i * 0.18
+		sp.erupted.connect(_spike_hit)
+		get_parent().add_child(sp)
+		_pillars.append(sp)
 
 
-func _tick_pillars(delta: float) -> void:
+func _spike_hit(at: Vector2) -> void:
+	_burst(at + Vector2(0, -4), 14, Color(0.95, 0.8, 1.0), Color(0.4, 0.1, 0.8, 0.0), 40.0, 110.0, Vector2.UP, 35.0, Vector2(0, 90), 0.5)
+	_burst(at, 8, Color(0.3, 0.2, 0.25), Color(0.2, 0.1, 0.15, 0.0), 40.0, 90.0, Vector2.UP, 90.0, Vector2(0, 260), 0.5, 1.0, 2.0)
+	if GS.main and GS.main.story:
+		GS.main.story.shake(0.8, 0.15)
 	var p = player()
-	for pl in _pillars:
-		pl["t"] -= delta
-		if pl["t"] <= 0.0 and not pl.get("done", false):
-			pl["done"] = true
-			pl["burst"] = 0.35
-			_burst(pl["pos"], 18, Color(0.95, 0.8, 1.0), Color(0.4, 0.1, 0.8, 0.0), 50.0, 130.0, Vector2.UP, 25.0, Vector2(0, 60), 0.6)
-			_burst(pl["pos"], 10, Color(0.3, 0.2, 0.25), Color(0.2, 0.1, 0.15, 0.0), 40.0, 90.0, Vector2.UP, 90.0, Vector2(0, 260), 0.5, 1.0, 2.0)
-			FX.spawn_ring(get_parent(), pl["pos"], 22.0, Color(0.6, 0.3, 1.0))
-			if p != null and p.global_position.distance_to(pl["pos"]) < 20.0:
-				p.take_hit(damage * 0.8, self)
-		if pl.get("done", false):
-			pl["burst"] -= delta
-	_pillars = _pillars.filter(func(x): return not x.get("done", false) or x["burst"] > 0.0)
+	if p != null and not dead and st != B.KNEEL:
+		var d: Vector2 = p.global_position - at
+		if Vector2(d.x, d.y / VOID_SPIKE.SQUASH).length() < VOID_SPIKE.R + 3.0:
+			p.take_hit(damage * 0.8, self)
+
+
+func _tick_pillars(_delta: float) -> void:
+	_pillars = _pillars.filter(func(x): return is_instance_valid(x))
 
 
 ## Màu môi trường đỏ cam của Prologue nhân thẳng vào sprite làm giáp đen tím thành nâu bùn, mất chi tiết.
@@ -513,15 +522,6 @@ func _draw_overlay() -> void:
 		B.SLAM:
 			overlay.draw_arc(Vector2.ZERO, _slam_r, 0, TAU, 56, Color(0.8, 0.55, 1.0, 0.9 * clampf(1.0 - _slam_r / 200.0, 0.2, 1.0)), 5)
 			overlay.draw_arc(Vector2.ZERO, _slam_r - 4, 0, TAU, 56, Color(0.1, 0.02, 0.15, 0.7), 3)
-	for pl in _pillars:
-		var lp: Vector2 = pl["pos"] - global_position
-		if not pl.get("done", false):
-			overlay.draw_circle(lp, 18, Color(0.5, 0.15, 0.8, 0.18 + 0.2 * pulse))
-			overlay.draw_arc(lp, 18, 0, TAU, 24, Color(0.85, 0.5, 1.0, 0.8), 1)
-		else:
-			var k: float = pl["burst"] / 0.35
-			overlay.draw_rect(Rect2(lp + Vector2(-9, -120), Vector2(18, 120)), Color(0.15, 0.02, 0.25, 0.85 * k))
-			overlay.draw_rect(Rect2(lp + Vector2(-4, -120), Vector2(8, 120)), Color(0.85, 0.6, 1.0, 0.9 * k))
 	if sealed_timer > 0.0:
 		var t := Time.get_ticks_msec() / 150.0
 		overlay.draw_arc(Vector2(0, -24), 22, t, t + 4.5, 12, Color(1, 0.4, 0.3, 0.9), 1)
