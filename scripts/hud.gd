@@ -18,6 +18,8 @@ var day_label: Label
 var clock_arrow: TextureRect
 var inv_label: Label
 var obj_label: Label
+var minimap: Control
+var clock_ui: Control
 var prompt_label: Label
 ## Phím tương tác hiện trên đầu NPC/vật (nút "F" + chữ hành động)
 var head_prompt: Control
@@ -168,6 +170,7 @@ void fragment(){
 			e_box = bx
 	# mini map tròn góc trái dưới
 	var mm := preload("res://scripts/ui_minimap.gd").new()
+	minimap = mm
 	mm.position = Vector2(4, 270 - 4 - 66)
 	root.add_child(mm)
 
@@ -214,6 +217,7 @@ void fragment(){
 
 	# Đồng hồ bỏ túi góc phải trên (theo ảnh mẫu)
 	var clock := preload("res://scripts/ui_clock.gd").new()
+	clock_ui = clock
 	clock.position = Vector2(480 - 60, 1)
 	root.add_child(clock)
 	obj_label = _label("", 7, Color("#e0e6ff"))
@@ -597,6 +601,15 @@ func _cheat_input(event: InputEvent) -> void:
 
 
 ## Tên vùng hiện mờ dần ở giữa phía trên màn hình
+## Prologue (500 năm trước): ẩn đồng hồ, ngày và mini map
+func set_flashback(on: bool) -> void:
+	if minimap:
+		minimap.visible = not on
+	if clock_ui:
+		clock_ui.visible = not on
+	cur_box.visible = not on
+
+
 func show_region(name: String) -> void:
 	region_label.text = "— " + name + " —"
 	if _region_tw:

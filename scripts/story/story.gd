@@ -35,6 +35,7 @@ var cutscene := false
 var _room_slot := 0
 var _shake := 0.0
 var _cam: Camera2D
+var cam_base := Vector2.ZERO    # lệch khung hình cố định (Prologue nhìn lên phía bắc)
 
 
 func setup(m: Node) -> void:
@@ -191,7 +192,7 @@ func shake(amount: float, t := 0.5) -> void:
 
 func _process(_delta: float) -> void:
 	if _cam:
-		_cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake if _shake > 0.05 else Vector2.ZERO
+		_cam.offset = cam_base + (Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake if _shake > 0.05 else Vector2.ZERO)
 	# màu môi trường riêng của phòng
 	if current_room != null and current_room.ambient.a > 0.0:
 		GS.ambient_override = current_room.ambient

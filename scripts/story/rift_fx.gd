@@ -18,9 +18,19 @@ func _ready() -> void:
 		_pts.append(p)
 
 
+func points() -> PackedVector2Array:
+	return _pts
+
+
+## Khe nứt lan rộng thêm một chút (kèm tiếng rít)
+func grow(dw: float) -> void:
+	var tw := create_tween()
+	tw.tween_property(self, "width", width + dw, 0.8).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+
+
 func widen() -> void:
 	var tw := create_tween()
-	tw.tween_property(self, "width", 26.0, 1.6).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "width", maxf(width, 12.0) + 22.0, 1.6).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 
 
 func _process(delta: float) -> void:

@@ -113,7 +113,10 @@ func _run() -> void:
 	hud.help_panel.visible = false
 	var P = story.prologue
 	# ---------------- Prologue
-	await wait(3.2)
+	await wait(1.2)
+	await shot("prologue_start")
+	print("[ST] malakor vis=", P.malakor.visible, " pos=", P.malakor.global_position, " player=", GS.player.global_position, " anim=", P.malakor.animation, " mod=", P.malakor.modulate, " z=", P.malakor.z_index)
+	await wait(2.0)
 	await shot("prologue_title")
 	while P.stage < 1:
 		await wait(0.2)
@@ -130,10 +133,11 @@ func _run() -> void:
 	while P.stage < 3:
 		await wait(0.2)
 	await wait(1.0)
-	GS.player.global_position = P.malakor.position + Vector2(-50, 30)
+	GS.player.global_position = P.malakor.position + Vector2(-10, 40)
 	await wait(0.5)
 	await shot("prologue_malakor")
-	P.malakor_spot.interact()
+	GS.player.facing = Vector2.UP
+	GS.player._try_attack()
 	auto_dialog = false
 	await wait(1.9)
 	await shot("prologue_betrayal")
@@ -142,12 +146,17 @@ func _run() -> void:
 		await wait(0.1)
 	await wait(1.4)
 	await shot("prologue_traitor")
+	await wait(1.5)
+	await shot("prologue_swamp")
 	while P.active:
 		await wait(0.3)
 	await wait(4.5)
 	auto_dialog = false
 	await shot("ch1_wake")
 	auto_dialog = true
+	if "--prologue-only" in OS.get_cmdline_user_args():
+		get_tree().quit()
+		return
 	# ---------------- Chương 1
 	await act("thẻ kim loại", "nametag", 0.4)
 	await act("Ra gian chính", "church_day")
