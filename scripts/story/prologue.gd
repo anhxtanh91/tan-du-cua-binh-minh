@@ -131,7 +131,7 @@ func build() -> void:
 	chest_light.base_energy = 0.45
 	chest_light.flicker = 0.3
 	chest_light.night_only = false
-	chest_light.position = malakor.position + Vector2(0, -44)
+	chest_light.position = malakor.position + Vector2(0, -30)
 	story.main.add_child(chest_light)
 	# tro bụi rơi NGƯỢC lên trời từ khe nứt (lực hút của Lumina-Nox)
 	ash_fx = CPUParticles2D.new()
@@ -309,7 +309,7 @@ func backdrop_tint(a: float) -> void:
 	var amb: Color = room.ambient
 	var head := Vector2(-999, 999)
 	if is_instance_valid(malakor) and malakor.visible:
-		head = story.main.get_viewport().get_canvas_transform() * (malakor.global_position + Vector2(0, -96))
+		head = story.main.get_viewport().get_canvas_transform() * (malakor.global_position + Vector2(0, -50))
 	for c in backdrop.get_children():
 		var sp := c as Sprite2D
 		var w: float = sp.texture.get_width() * sp.scale.x
@@ -344,7 +344,7 @@ func _process(delta: float) -> void:
 			_hiss_t = randf_range(9.0, 14.0)
 			_play("hiss", -10.0)
 			rift.grow(1.5)
-	chest_light.position = malakor.position + Vector2(0, -60)
+	chest_light.position = malakor.position + Vector2(0, -30)
 	# Aelion bắn tên ánh sáng, Thrain vung búa: cả hai cùng đánh
 	if stage in [1, 2, 3]:
 		_arrow_t -= delta
@@ -378,7 +378,7 @@ func _light_arrow() -> void:
 	if tgt == null:
 		return
 	var from: Vector2 = aelion.global_position + Vector2(0, -26)
-	var to: Vector2 = tgt.global_position + Vector2(0, -12 if tgt != malakor else -50)
+	var to: Vector2 = tgt.global_position + Vector2(0, -12 if tgt != malakor else -28)
 	aelion.set("_dir", A8.dir8(to - from, "n"))
 	# mũi tên ánh sáng bay thật (không phải tia tức thời)
 	var ar := Line2D.new()
@@ -437,7 +437,7 @@ func _thrain_ai(delta: float) -> void:
 		return
 	_thrain_busy = true
 	var side := 1.0 if thrain.position.x >= tgt.global_position.x else -1.0
-	var reach := 34.0 if tgt == malakor else 16.0
+	var reach := 24.0 if tgt == malakor else 16.0
 	var stand: Vector2 = tgt.global_position + Vector2(side * reach, 4)
 	thrain.walk_to(stand, 90.0, _thrain_swing.bind(weakref(tgt)))
 
@@ -568,7 +568,7 @@ func _betrayal() -> void:
 	tw.tween_callback(room.queue_redraw)
 	await story.wait(0.5)
 	# (2) mảnh Hắc Thiết găm thẳng vào cánh tay trái
-	await _shard_to_arm(malakor.position + Vector2(0, -40))
+	await _shard_to_arm(malakor.position + Vector2(0, -26))
 	veins.amount = 40
 	veins.initial_velocity_max = 16.0
 	# người chơi cố xoay lại nhưng trọng lực kéo chậm dần

@@ -36,7 +36,7 @@ var sprite: AnimatedSprite2D
 var overlay: Node2D
 var tint := Color(0.92, 0.86, 1.0)
 
-const SC := 2.0
+const SC := 1.0   # cao ~45px, nhỉnh hơn người thường (~37px) một chút
 
 
 func _ready() -> void:
@@ -46,12 +46,12 @@ func _ready() -> void:
 	speed = 48.0
 	loot_amount = Vector2i(0, 0)
 	death_fade = 1.0
-	_setup_body(13.0)
+	_setup_body(9.0)
 	# hitbox to theo cỡ Quỷ Vương
-	(hitbox.get_child(0).shape as CircleShape2D).radius = 24.0
-	(hurtbox.get_child(0).shape as CircleShape2D).radius = 20.0
-	hurtbox.get_child(0).position = Vector2(0, -26)
-	sprite = SU.make_sprite("res://assets/boss", {
+	(hitbox.get_child(0).shape as CircleShape2D).radius = 18.0
+	(hurtbox.get_child(0).shape as CircleShape2D).radius = 14.0
+	hurtbox.get_child(0).position = Vector2(0, -18)
+	sprite = SU.make_sprite("res://assets/boss_hd", {
 		"idle": [[1, 2], 2, true],
 		"march": [[3, 4, 5, 4], 5, true],
 		"roar": [[6], 1, true],
@@ -68,7 +68,7 @@ func _ready() -> void:
 		"enrage": [[20, 21], 4, true],
 		"kneel": [[22], 1, true],
 		"fall": [[22, 23, 24], 3, false],
-	}, Vector2(-28, -47))
+	}, Vector2(-29, -48))
 	sprite.scale = Vector2(SC, SC)
 	add_child(sprite)
 	sprite.play("idle")
@@ -180,7 +180,7 @@ func _physics_process(delta: float) -> void:
 				st = B.CHARGE_WINDUP
 				st_t = 0.8 if not phase2() else 0.55
 				atk_dir = dir_to_player()
-			elif pd < 44.0:
+			elif pd < 34.0:
 				combo_left = 2 if phase2() else 1
 				_start_slash()
 			else:
@@ -190,9 +190,9 @@ func _physics_process(delta: float) -> void:
 			if st_t <= 0.0:
 				st = B.SLASH
 				st_t = 0.18
-				hitbox.position = atk_dir * 22.0
+				hitbox.position = atk_dir * 16.0
 				set_hitbox(true)
-				FX.spawn_ring(get_parent(), global_position + atk_dir * 22.0 + Vector2(0, -12), 26.0, Color(0.8, 0.5, 1.0))
+				FX.spawn_ring(get_parent(), global_position + atk_dir * 16.0 + Vector2(0, -12), 20.0, Color(0.8, 0.5, 1.0))
 		B.SLASH:
 			v = atk_dir * 70.0
 			poll_hitbox(damage)
@@ -268,7 +268,7 @@ func _start_slash(windup := -1.0) -> void:
 func _roar() -> void:
 	st = B.ROAR
 	st_t = 1.6
-	FX.spawn_text(get_parent(), global_position + Vector2(0, -100), "GRAAAH!", Color(0.85, 0.6, 1.0))
+	FX.spawn_text(get_parent(), global_position + Vector2(0, -56), "GRAAAH!", Color(0.85, 0.6, 1.0))
 	FX.spawn_ring(get_parent(), global_position + Vector2(0, -30), 90.0, Color(0.7, 0.4, 1.0))
 	if GS.main and GS.main.story:
 		GS.main.story.shake(2.0, 0.8)
@@ -343,7 +343,7 @@ func _update_sprite() -> void:
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.4))
-	draw_circle(Vector2(0, -2), 26, Color(0, 0, 0, 0.4 * fade))
+	draw_circle(Vector2(0, -2), 17, Color(0, 0, 0, 0.4 * fade))
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -353,7 +353,7 @@ func _draw_overlay() -> void:
 	var pulse := 0.5 + 0.5 * sin(_t * 10.0)
 	match st:
 		B.SLASH_WINDUP:
-			overlay.draw_arc(Vector2(0, -12) + atk_dir * 22, 30, atk_dir.angle() - 1.3, atk_dir.angle() + 1.3, 16, Color(1, 0.3, 0.3, 0.4 + 0.4 * pulse), 2)
+			overlay.draw_arc(Vector2(0, -12) + atk_dir * 16, 22, atk_dir.angle() - 1.3, atk_dir.angle() + 1.3, 16, Color(1, 0.3, 0.3, 0.4 + 0.4 * pulse), 2)
 		B.CHARGE_WINDUP:
 			overlay.draw_line(Vector2(0, -6), Vector2(0, -6) + atk_dir * 160, Color(1, 0.3, 0.3, 0.3 + 0.4 * pulse), 3)
 		B.SLAM_WINDUP:
@@ -372,4 +372,4 @@ func _draw_overlay() -> void:
 			overlay.draw_rect(Rect2(lp + Vector2(-4, -120), Vector2(8, 120)), Color(0.85, 0.6, 1.0, 0.9 * k))
 	if sealed_timer > 0.0:
 		var t := Time.get_ticks_msec() / 150.0
-		overlay.draw_arc(Vector2(0, -40), 30, t, t + 4.5, 12, Color(1, 0.4, 0.3, 0.9), 1)
+		overlay.draw_arc(Vector2(0, -24), 22, t, t + 4.5, 12, Color(1, 0.4, 0.3, 0.9), 1)
