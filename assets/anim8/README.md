@@ -34,4 +34,4 @@ Mỗi nhân vật một file PNG nền trong suốt: `assets/anim8/<id>.png`. C�
 
 Đòn đánh, đỡ, lướt, kỹ năng của Kael và đòn của quái vẫn dùng frame cũ.
 
-`assets/anim8/kael.png` hiện là bản ghép tạm từ frame cũ (hướng chéo mượn hướng ngang/lưng) để thử bộ nạp: `python3 tools/build_anim8.py kael_fallback`. File mẫu trống: `python3 tools/build_anim8.py template out.png`.
+Các sheet hiện tại được dựng bằng code: `python3 tools/build_anim8.py` (hoặc `python3 tools/build_anim8.py kael garan` cho vài id). File mẫu trống: `python3 tools/build_anim8.py template out.png`.

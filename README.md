@@ -2,6 +2,9 @@
 
 Action-RPG 2D top-down, pixel art, có chu kỳ ngày/đêm thời gian thực, thế giới mở **Lục Địa Aethelgard**.
 
+## v0.49 — Animation 8 hướng x 12 frame cho mọi nhân vật
+Mỗi nhân vật có sheet `assets/anim8/<id>.png` (đứng yên + di chuyển, 8 hướng, 12 frame), dựng bằng code từ sprite có sẵn: `python3 tools/build_anim8.py`. Hướng chọn theo vận tốc nên không đi lùi. Hướng lưng/mặt thiếu trong ảnh gốc được suy ra (tô vùng mặt bằng màu tóc, vẽ mặt đơn giản cho ảnh chụp lưng). Thay sheet vẽ tay vào cùng tên là game dùng ngay (định dạng: `assets/anim8/README.md`). Kiểm tra: `-- --anim8test`.
+
 ## v0.48 — Làm lại theo cốt truyện mới (Prologue, Chương 1, Chương 2)
 Giữ nguyên UI (HUD, đồng hồ, mini map, cửa hàng, thoại). Thay toàn bộ địa hình và cốt truyện theo bộ tài liệu mới (tổng quát, Prologue, Chương 1, Chương 2) và bản đồ lục địa mới.
 
