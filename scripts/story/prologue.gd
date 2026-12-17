@@ -129,6 +129,7 @@ func build() -> void:
 	chest_light.radius = 46.0
 	chest_light.color = Color(0.9, 0.85, 1.0)
 	chest_light.base_energy = 0.45
+	chest_light.visible = false   # chỉ lóe khi lồng ngực nứt (lúc quỵ gối), không đè sáng lên hắn trong trận
 	chest_light.flicker = 0.3
 	chest_light.night_only = false
 	chest_light.position = malakor.position + Vector2(0, -30)
@@ -515,6 +516,7 @@ func _to_finish() -> void:
 		if is_instance_valid(e) and not e.dead:
 			e.despawn(0.6)
 	wave.clear()
+	chest_light.visible = true
 	chest_light.radius = 70.0
 	chest_light.base_energy = 1.2
 	chest_light.flicker = 0.5

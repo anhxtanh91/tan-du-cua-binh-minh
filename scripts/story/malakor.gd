@@ -34,7 +34,7 @@ var home := Vector2.ZERO
 var arena := Rect2()
 var sprite: AnimatedSprite2D
 var overlay: Node2D
-var tint := Color(0.92, 0.86, 1.0)
+var tint := Color(1, 1, 1)
 
 const SC := 1.0   # cao ~45px, nhỉnh hơn người thường (~37px) một chút
 
@@ -298,12 +298,20 @@ func _tick_pillars(delta: float) -> void:
 	_pillars = _pillars.filter(func(x): return not x.get("done", false) or x["burst"] > 0.0)
 
 
+## Màu môi trường đỏ cam của Prologue nhân thẳng vào sprite làm giáp đen tím thành nâu bùn, mất chi tiết.
+## Bù lại: chỉ giữ 30% sắc môi trường để hắn vẫn "đứng trong" cảnh nhưng đọc rõ hình.
+func _amb_comp() -> Color:
+	var amb: Color = GS.main.canvas_mod.color if GS.main and GS.main.canvas_mod else Color.WHITE
+	var want := Color.WHITE.lerp(amb, 0.3)
+	return Color(want.r / maxf(amb.r, 0.15), want.g / maxf(amb.g, 0.15), want.b / maxf(amb.b, 0.15))
+
+
 func _tint() -> void:
-	var m := tint
+	var m := tint * _amb_comp()
 	if flash > 0.0:
-		m = Color(2.0, 2.0, 2.0)
+		m = Color(2.0, 2.0, 2.0) * _amb_comp()
 	elif phase2() and st != B.KNEEL:
-		m = tint.lerp(Color(1.05, 0.85, 1.15), 0.2 + 0.15 * sin(_t * 6.0))
+		m = m * Color(1.0, 1.0, 1.0).lerp(Color(1.08, 0.9, 1.15), 0.3 + 0.2 * sin(_t * 6.0))
 	sprite.modulate = Color(m, fade)
 
 
