@@ -8,6 +8,7 @@ const WAVE := preload("res://scripts/slash_wave.gd")
 const SEAL := preload("res://scripts/seal_bolt.gd")
 const LIGHT := preload("res://scripts/light_source.gd")
 const FX := preload("res://scripts/fx.gd")
+const A8 := preload("res://scripts/anim8.gd")
 const SU := preload("res://scripts/sprite_util.gd")
 
 ## Frame trong sprite sheet Kael (1..24) cho từng pha combo: [startup, active, recovery]
@@ -61,6 +62,7 @@ var run_locked := false
 var dust: CPUParticles2D
 ## Thời điểm (ms) Kael bắt đầu đứng yên; -1 khi đang di chuyển/hành động
 var idle_since := -1
+var _a8_dir := "s"
 
 var aim := Vector2.RIGHT
 ## Ngắm theo chuột: tắt theo yêu cầu (mọi đòn đánh theo hướng Kael đang quay). Chuột vẫn bấm để đánh/đỡ.
@@ -175,6 +177,7 @@ func _ready() -> void:
 		"vault": [[15], 1, true],
 		"hurt": [[13], 1, true],
 	}, Vector2(-23, -38))
+	A8.attach(sprite, "kael")
 	add_child(sprite)
 	# bụi dưới chân khi chạy
 	dust = CPUParticles2D.new()
@@ -788,6 +791,7 @@ func _update_sprite() -> void:
 		sprite.flip_h = look.x < 0.0
 	if state != S.IDLE:
 		idle_since = -1
+	A8.legacy(sprite)
 	match state:
 		S.ATTACK:
 			var k := 0
@@ -822,7 +826,12 @@ func _update_sprite() -> void:
 		S.HURT, S.DEAD:
 			SU.play(sprite, "hurt")
 		_:
-			if moving:
+			if A8.has(sprite):
+				# 8 hướng x 12 frame: hướng lấy theo vận tốc khi đang đi -> không bao giờ đi lùi
+				if moving:
+					_a8_dir = A8.dir8(velocity, _a8_dir)
+				A8.play(sprite, moving, _a8_dir, 1.5 if running else 1.0)
+			elif moving:
 				idle_since = -1
 				SU.play(sprite, ("run_" if running else "walk_") + _dir_name(look))
 			else:

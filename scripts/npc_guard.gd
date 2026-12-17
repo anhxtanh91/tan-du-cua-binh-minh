@@ -8,6 +8,9 @@ var gate: Node = null
 var _t := 0.0
 var _talks := 0
 const SU := preload("res://scripts/sprite_util.gd")
+const A8 := preload("res://scripts/anim8.gd")
+var _dir := "e"
+var _last := Vector2.INF
 var sprite: AnimatedSprite2D
 ## Ban ngày đi tuần ngắn dọc hàng rào quanh vị trí gác
 var _post := Vector2.ZERO
@@ -24,6 +27,7 @@ func _ready() -> void:
 		"walk": [[53, 54, 55, 56], 5, true],
 	}, Vector2(-22, -46))
 	sprite.flip_h = true
+	A8.attach(sprite, "guard")
 	add_child(sprite)
 	_add_body()
 	_post = position
@@ -38,20 +42,34 @@ func _process(delta: float) -> void:
 		if d.length() > 0.5:
 			if not _blocked_by_player(_pace_target):
 				position = position.move_toward(_pace_target, 16.0 * delta)
-			SU.play(sprite, "walk")
+			_anim("walk")
 		else:
-			SU.play(sprite, "watch")
+			_anim("watch")
 			_pace_wait -= delta
 			if _pace_wait <= 0.0:
 				_pace_wait = randf_range(5.0, 9.0)
 				_pace_target = _post + Vector2(0, randf_range(-28, 28)) if _pace_target == _post else _post
 	elif position.distance_to(_post) > 0.5:
 		position = position.move_toward(_post, 30.0 * delta)
-		SU.play(sprite, "walk")
+		_anim("walk")
 	elif gate != null and gate.open_timer > 0.0:
-		SU.play(sprite, "open")
+		_anim("open")
 	else:
-		SU.play(sprite, "alert")
+		_anim("alert")
+
+
+func _anim(nm: String) -> void:
+	if A8.has(sprite) and nm in ["walk", "watch"]:
+		var v := position - _last if _last != Vector2.INF else Vector2.ZERO
+		_last = position
+		if nm == "walk" and v.length() > 0.01:
+			_dir = A8.dir8(v, _dir)
+		A8.play(sprite, nm == "walk", _dir if nm == "walk" else "w")
+		return
+	_last = position
+	A8.legacy(sprite)
+	sprite.flip_h = true
+	SU.play(sprite, nm)
 
 
 func interact_text() -> String:

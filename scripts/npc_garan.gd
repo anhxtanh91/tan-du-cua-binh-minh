@@ -7,6 +7,8 @@ extends Node2D
 const W := preload("res://scripts/world.gd")
 const WALK_SPEED := 45.0
 const SU := preload("res://scripts/sprite_util.gd")
+const A8 := preload("res://scripts/anim8.gd")
+var _dir := "s"
 var sprite: AnimatedSprite2D
 
 var reach := 24.0
@@ -25,6 +27,7 @@ func _ready() -> void:
 		"walk": [[33, 34, 35, 36], 6, true],
 		"idle": [[19, 32], 1.6, true],
 	}, Vector2(-22, -46))
+	A8.attach(sprite, "garan")
 	add_child(sprite)
 	_add_body()
 	current_slot = _slot()
@@ -239,6 +242,12 @@ func _buy_seal() -> void:
 
 func _update_sprite() -> void:
 	visible = not is_hidden
+	if A8.has(sprite) and current_slot != "forge" or A8.has(sprite) and is_walking():
+		if is_walking():
+			_dir = A8.dir8(path[0] - position, _dir)
+		A8.play(sprite, is_walking(), _dir)
+		return
+	A8.legacy(sprite)
 	sprite.flip_h = face < 0.0
 	if is_walking():
 		SU.play(sprite, "walk")

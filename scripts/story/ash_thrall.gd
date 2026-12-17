@@ -4,6 +4,8 @@ extends "res://scripts/enemy_base.gd"
 ## kind = "guard":  giơ khiên chặn mọi đòn chém trực diện; ra đòn nặng có báo trước, Parry trúng thì PHÁ THẾ 3s.
 ## kind = "coral":  quái san hô ở xác tàu (dùng hình slime nhuộm màu san hô).
 
+const A8 := preload("res://scripts/anim8.gd")
+var _a8dir := "s"
 const SU := preload("res://scripts/sprite_util.gd")
 
 enum T { CHASE, WINDUP, STRIKE, RECOVER }
@@ -57,6 +59,7 @@ func _ready() -> void:
 				"strike": [[19, 20], 10, false], "stun": [[17], 1, true]}, Vector2(-21, -30))
 			sprite.modulate = Color(1.0, 0.58, 0.4)
 	hp = max_hp
+	A8.attach(sprite, {"guard": "iron_guard", "coral": "coral"}.get(kind, "thrall"))
 	add_child(sprite)
 	st_t = randf_range(0.2, 0.8)
 
@@ -113,9 +116,9 @@ func _physics_process(delta: float) -> void:
 	if is_rooted():
 		st = T.RECOVER if st != T.RECOVER else st
 		set_hitbox(false)
-		SU.play(sprite, "stun")
+		_anim("stun")
 	elif p == null or p.is_dead() or pd > aggro_range:
-		SU.play(sprite, "idle")
+		_anim("idle")
 	else:
 		match st:
 			T.CHASE:
@@ -123,13 +126,13 @@ func _physics_process(delta: float) -> void:
 				v = dir * speed
 				if absf(dir.x) > 0.1:
 					face = signf(dir.x)
-				SU.play(sprite, "guard" if kind == "guard" else "walk")
+				_anim("guard" if kind == "guard" else "walk")
 				if pd < reach + 6 and st_t <= 0.0:
 					st = T.WINDUP
 					st_t = 0.7 if kind == "guard" else 0.38
 					strike_dir = dir_to_player()
 			T.WINDUP:
-				SU.play(sprite, "windup")
+				_anim("windup")
 				sprite.modulate.v = 1.0 + 0.6 * absf(sin(_t * 20.0))
 				if st_t <= 0.0:
 					st = T.STRIKE
@@ -137,7 +140,7 @@ func _physics_process(delta: float) -> void:
 					hitbox.position = strike_dir * (10.0 if kind == "guard" else 6.0)
 					set_hitbox(true)
 			T.STRIKE:
-				SU.play(sprite, "strike")
+				_anim("strike")
 				if kind != "guard":
 					v = strike_dir * 190.0
 				poll_hitbox(damage)
@@ -147,13 +150,15 @@ func _physics_process(delta: float) -> void:
 					st = T.RECOVER
 					st_t = 0.7 if kind == "guard" else 0.55
 			T.RECOVER:
-				SU.play(sprite, "idle")
+				_anim("idle")
 				if st_t <= 0.0:
 					st = T.CHASE
 					st_t = randf_range(0.3, 0.9)
 	if st != T.WINDUP:
 		sprite.modulate.v = 1.0
 	velocity = v + knock
+	if v.length() > 3.0:
+		_a8dir = A8.dir8(v, _a8dir)
 	move_and_slide()
 	sprite.flip_h = face < 0.0
 	modulate = Color(1, 1, 1, fade)
@@ -168,3 +173,12 @@ func _draw() -> void:
 	if not dead:
 		draw_circle(Vector2(0, -1), radius, Color(0, 0, 0, 0.3))
 	draw_hp_bar(-radius * 2 - 26 if kind == "guard" else -radius * 2 - 20, 18.0)
+
+
+
+func _anim(nm: String) -> void:
+	if A8.has(sprite) and nm in ["idle", "walk", "guard"]:
+		A8.play(sprite, nm != "idle", _a8dir)
+		return
+	A8.legacy(sprite)
+	SU.play(sprite, nm)

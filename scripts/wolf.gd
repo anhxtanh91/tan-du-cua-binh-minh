@@ -3,6 +3,8 @@ extends "res://scripts/enemy_base.gd"
 ## Patrol -> Alert (gầm 0.5s) -> Chase (130 px/s, NavigationAgent2D) -> LungeAttack (45px, 260 px/s, hitbox 0.2s, khựng 0.4s)
 ## FleeDespawn (ưu tiên cao nhất) khi trời chuyển 18:00.
 
+const A8 := preload("res://scripts/anim8.gd")
+var _a8dir := "s"
 const SU := preload("res://scripts/sprite_util.gd")
 
 enum W { PATROL, ALERT, CHASE, CROUCH, LUNGE, RECOVER, RETURN, FLEE }
@@ -54,6 +56,7 @@ func _ready() -> void:
 		"flee": [[11, 6], 8, true],
 		"vanish": [[12], 1, true],
 	}, Vector2(-21, -26))
+	A8.attach(sprite, "wolf")
 	add_child(sprite)
 	overlay = Node2D.new()
 	overlay.z_index = 1
@@ -192,8 +195,14 @@ func _update_sprite() -> void:
 	sprite.modulate = Color(1, 1, 1, fade)
 	if flash > 0.0:
 		sprite.modulate = Color(2.5, 2.5, 2.5, fade)
+	A8.legacy(sprite)
 	sprite.flip_h = face < 0.0
-	if dead and st == W.FLEE:
+	if velocity.length() > 3.0:
+		_a8dir = A8.dir8(velocity, _a8dir)
+	if A8.has(sprite) and not dead and hurt_t <= 0.0 and stun_timer <= 0.0 and st in [W.CHASE, W.RETURN, W.FLEE, W.RECOVER, W.PATROL]:
+		var mv := velocity.length() >= 3.0 and not is_rooted()
+		A8.play(sprite, mv, _a8dir, 1.8 if st in [W.CHASE, W.RETURN, W.FLEE] else 1.0)
+	elif dead and st == W.FLEE:
 		SU.play(sprite, "vanish")
 	elif hurt_t > 0.0 or stun_timer > 0.0:
 		SU.play(sprite, "hurt")

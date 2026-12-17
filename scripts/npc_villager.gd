@@ -3,6 +3,7 @@ extends Node2D
 ## Dùng cho Nữ tu Lyra, thương nhân lữ hành, cụ già trong làng.
 
 const SU := preload("res://scripts/sprite_util.gd")
+const A8 := preload("res://scripts/anim8.gd")
 
 var npc_name := "Dân làng"
 var anims := {}               # truyền vào: idle/walk (+ tuỳ chọn)
@@ -15,6 +16,8 @@ var on_talk: Callable         # hành động đặc biệt (VD: Lyra chữa th�
 var idle_anim := "idle"
 var walk_speed := 22.0
 var reach := 22.0
+var anim8_id := ""          # sheet 8 hướng (để trống: đoán theo bộ frame)
+var _dir := "s"
 
 var sprite: AnimatedSprite2D
 var target := Vector2.ZERO
@@ -27,6 +30,7 @@ var _talks := 0
 func _ready() -> void:
 	add_to_group("interactable")
 	sprite = SU.make_sprite("res://assets/npc", anims, Vector2(-22, -46))
+	A8.attach(sprite, anim8_id if anim8_id != "" else A8.npc_id(anims))
 	add_child(sprite)
 	_add_body()
 	target = position
@@ -61,14 +65,21 @@ func _process(delta: float) -> void:
 		return
 	visible = true
 	var d := target - position
+	if A8.has(sprite):
+		var mv := d.length() > 1.0
+		if mv:
+			_dir = A8.dir8(d, _dir)
+		A8.play(sprite, mv, _dir)
 	if d.length() > 1.0:
 		if abs(d.x) > 0.5:
 			face = sign(d.x)
 		if not _blocked_by_player(target):
 			position = position.move_toward(target, walk_speed * delta * GS.time_speed)
-		SU.play(sprite, "walk")
+		if not A8.has(sprite):
+			SU.play(sprite, "walk")
 	else:
-		SU.play(sprite, idle_anim)
+		if not A8.has(sprite):
+			SU.play(sprite, idle_anim)
 		if not _is_day() and position.distance_to(home) < 2.0:
 			is_hidden = true
 			return
@@ -76,7 +87,8 @@ func _process(delta: float) -> void:
 		if wait_t <= 0.0 and _is_day() and not day_points.is_empty():
 			wait_t = randf_range(3.0, 7.0)
 			target = day_points[randi() % day_points.size()]
-	sprite.flip_h = face < 0.0
+	if not A8.has(sprite):
+		sprite.flip_h = face < 0.0
 	queue_redraw()
 
 

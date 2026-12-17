@@ -3,6 +3,8 @@ extends Node2D
 ## Tự động sinh bộ animation đa khung (thở idle 2 frame, bước chân walk 4 frame, nói chuyện talk)
 ## từ texture gốc theo cùng quy ước tools/gen_motion.py, cache dùng chung để không tốn dung lượng PCK.
 
+const A8 := preload("res://scripts/anim8.gd")
+var _a8dir := "s"
 const SU := preload("res://scripts/sprite_util.gd")
 
 static var _sf_cache := {}    # String (resource_path + animal flag) -> SpriteFrames
@@ -37,7 +39,13 @@ func _ready() -> void:
 	var sz := tex.get_size()
 	spr.offset = Vector2(-floor(sz.x / 2.0), -sz.y)
 	SU.apply_pixel_perfect(spr)
-	spr.play("idle")
+	var a8id := tex.resource_path.get_file().get_basename()
+	if A8.available(a8id):
+		spr.sprite_frames = SpriteFrames.new()
+		A8.attach(spr, a8id)
+		A8.play(spr, false, "s")
+	else:
+		spr.play("idle")
 	add_child(spr)
 	target = position
 	wait_t = randf_range(0.5, 3.0)
@@ -186,6 +194,19 @@ func _process(delta: float) -> void:
 			return
 	var d := target - position
 	var moving := d.length() > 1.0
+	if A8.has(spr):
+		if moving:
+			_a8dir = A8.dir8(d, _a8dir)
+			if not _blocked_by_player():
+				position = position.move_toward(target, walk_speed * delta)
+		A8.play(spr, moving, _a8dir)
+		if not moving:
+			wait_t -= delta
+			if wait_t <= 0.0 and not points.is_empty():
+				wait_t = randf_range(1.0, 2.5) if chicken else randf_range(3.0, 7.0)
+				target = points[randi() % points.size()]
+		queue_redraw()
+		return
 	if moving:
 		if absf(d.x) > 0.3:
 			spr.flip_h = (d.x > 0.0) != face_right

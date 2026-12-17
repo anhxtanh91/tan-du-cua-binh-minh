@@ -3,6 +3,8 @@ extends "res://scripts/enemy_base.gd"
 ## Wander (nhảy lăn tăn quanh ao) -> Chase (nhảy theo Kael) -> Windup 0.3s -> Leap 0.4s (hitbox bật) -> Land/Recover.
 ## Ban ngày rơi Tinh Thể, ban đêm rơi Tro (phục vụ nhiệm vụ của Garan).
 
+const A8 := preload("res://scripts/anim8.gd")
+var _a8dir := "s"
 const SU := preload("res://scripts/sprite_util.gd")
 const DIR := "res://assets/slime"
 
@@ -55,6 +57,7 @@ func _ready() -> void:
 		anims["hurt_" + dirs[i]] = [_rows(9 + i, 3), 14, false]
 	anims["die"] = [_rows(12, 5), 9, false]
 	sprite = SU.make_sprite(DIR, anims, Vector2(-16, -23))
+	A8.attach(sprite, "slime")
 	add_child(sprite)
 	overlay = Node2D.new()
 	overlay.z_index = 1
@@ -147,19 +150,29 @@ func _update_sprite() -> void:
 	sprite.flip_h = facing.x < 0.0 and _dir_suffix() == "s"
 	var d := _dir_suffix()
 	if dead:
+		A8.legacy(sprite)
 		SU.play(sprite, "die")
 	elif hurt_t > 0.0 or stun_timer > 0.0:
+		A8.legacy(sprite)
 		SU.play(sprite, "hurt_" + d)
 	else:
 		match st:
 			S.WINDUP:
+				A8.legacy(sprite)
 				SU.play(sprite, "windup_" + d)
 			S.LEAP:
+				A8.legacy(sprite)
 				SU.play(sprite, "leap_" + d)
 			S.LAND:
+				A8.legacy(sprite)
 				SU.play(sprite, "land_" + d)
 			_:
-				SU.play(sprite, "move_" + d if velocity.length() > 3.0 else "idle_" + d)
+				if A8.has(sprite):
+					if velocity.length() > 3.0:
+						_a8dir = A8.dir8(velocity, _a8dir)
+					A8.play(sprite, velocity.length() > 3.0, _a8dir)
+				else:
+					SU.play(sprite, "move_" + d if velocity.length() > 3.0 else "idle_" + d)
 	overlay.queue_redraw()
 
 

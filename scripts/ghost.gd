@@ -4,6 +4,8 @@ extends "res://scripts/enemy_base.gd"
 ##   == 0 -> tàng hình (opacity 15%), Hurtbox tắt (miễn nhiễm sát thương vật lý)
 ##   >  0 -> hiện hình (opacity 100%), Hurtbox bật
 
+const A8 := preload("res://scripts/anim8.gd")
+var _a8dir := "s"
 const SU := preload("res://scripts/sprite_util.gd")
 
 enum G { WANDER, STALK, WINDUP, STRIKE, RECOVER }
@@ -62,6 +64,7 @@ func _ready() -> void:
 		"hurt": [[21, 22], 10, false],
 		"burn": [[23, 24], 3, false],
 	}, Vector2(-21, -30))
+	A8.attach(sprite, "ghost")
 	add_child(sprite)
 	overlay = Node2D.new()
 	overlay.z_index = 1
@@ -163,8 +166,13 @@ func _update_sprite() -> void:
 	var dx: float = velocity.x if st != G.WINDUP and st != G.STRIKE else strike_dir.x
 	if abs(dx) > 2.0:
 		face = sign(dx)
+	A8.legacy(sprite)
 	sprite.flip_h = face < 0.0
-	if dead:
+	if velocity.length() > 2.0:
+		_a8dir = A8.dir8(velocity, _a8dir)
+	if A8.has(sprite) and not dead and hurt_t <= 0.0 and stun_timer <= 0.0 and sealed_timer <= 0.0 and not st in [G.WINDUP, G.STRIKE, G.RECOVER]:
+		A8.play(sprite, velocity.length() > 2.0, _a8dir)
+	elif dead:
 		SU.play(sprite, "burn")
 	elif hurt_t > 0.0:
 		SU.play(sprite, "hurt")
