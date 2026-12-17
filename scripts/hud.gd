@@ -32,6 +32,9 @@ var e_box: Control
 var toast_box: VBoxContainer
 var dialog_panel: PanelContainer
 var dialog_name: Label
+var dialog_bust: TextureRect
+var dialog_face: TextureRect
+var dialog_face_box: PanelContainer
 var dialog_text: Label
 var menu_panel: PanelContainer
 var menu_title: Label
@@ -317,24 +320,41 @@ void fragment(){
 	boss_bar.size = Vector2(198, 3)
 	boss_root.add_child(boss_bar)
 
-	# Hộp thoại
-	dialog_panel = _panel()
+	# Hộp thoại: chân dung lớn đứng bên trái phía sau khung, ô mặt nhỏ trong khung
+	dialog_bust = TextureRect.new()
+	dialog_bust.visible = false
+	dialog_bust.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dialog_bust.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	root.add_child(dialog_bust)
+	dialog_panel = _panel(Color(0.05, 0.05, 0.09, 0.95))
 	dialog_panel.position = Vector2(40, 196)
 	dialog_panel.custom_minimum_size = Vector2(400, 64)
 	dialog_panel.size = Vector2(400, 64)
 	dialog_panel.visible = false
+	var dh := HBoxContainer.new()
+	dh.add_theme_constant_override("separation", 6)
+	dialog_face_box = _panel(Color(0.12, 0.1, 0.14, 1), Color("#c9a24a"))
+	(dialog_face_box.get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(1)
+	dialog_face_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dialog_face = TextureRect.new()
+	dialog_face.custom_minimum_size = Vector2(40, 40)
+	dialog_face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	dialog_face_box.add_child(dialog_face)
+	dh.add_child(dialog_face_box)
 	var dv := VBoxContainer.new()
 	dv.add_theme_constant_override("separation", 2)
+	dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dialog_name = _label("", FONT_M, Color("#ffd27a"))
 	dialog_text = _label("", FONT_S)
 	dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialog_text.custom_minimum_size = Vector2(388, 36)
+	dialog_text.custom_minimum_size = Vector2(340, 36)
 	var hint := _label("[F / Enter / Chuột trái] tiếp tục", 7, Color(0.7, 0.7, 0.8))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	dv.add_child(dialog_name)
 	dv.add_child(dialog_text)
 	dv.add_child(hint)
-	dialog_panel.add_child(dv)
+	dh.add_child(dv)
+	dialog_panel.add_child(dh)
 	root.add_child(dialog_panel)
 
 	# Menu rèn
@@ -688,12 +708,61 @@ func _show_line() -> void:
 	var ln: Array = _dialog_lines[_dialog_idx]
 	dialog_name.text = ln[0]
 	dialog_text.text = ln[1]
+	_set_portrait(str(ln[0]))
+
+
+## Người nói -> [id chân dung, màu nhuộm]. Thứ tự quan trọng (tên dài trước).
+const PORTRAITS := [
+	["Kael", "kael", Color.WHITE], ["???", "kael", Color.WHITE],
+	["Nữ tu Lyra", "lyra", Color.WHITE], ["Lyra", "lyra_dark", Color(1.0, 0.85, 1.0)],
+	["Maren", "elder", Color.WHITE], ["Orin", "elder", Color(0.85, 0.82, 0.9)],
+	["Ông lão", "elder", Color.WHITE], ["Ông cụ", "elder", Color.WHITE], ["Cụ già", "elder", Color.WHITE],
+	["Bà cụ", "elder_f", Color.WHITE], ["Garan", "garan", Color.WHITE], ["Lính gác", "guard", Color.WHITE],
+	["Bram", "merchant", Color(0.75, 0.85, 1.0)], ["Toma", "merchant", Color.WHITE], ["Thương nhân", "merchant", Color.WHITE],
+	["Bóng Ma Non", "wraith", Color(0.7, 0.95, 1.0)], ["Malakor", "malakor", Color.WHITE],
+	["Tide", "elder", Color(0.85, 0.85, 0.95)], ["Hanna", "lady", Color.WHITE], ["Doran", "lord", Color(0.85, 0.7, 0.65)],
+	["Lena", "noble", Color(0.35, 0.33, 0.4)], ["Aldous", "mage", Color(0.9, 0.8, 0.8)], ["Vex", "ranger", Color(0.6, 0.6, 0.7)],
+	["khuân vác", "porter", Color(0.85, 0.85, 0.8)], ["Dân chài", "porter", Color.WHITE],
+	["tị nạn", "ranger", Color(0.75, 0.72, 0.7)], ["Người bệnh", "ranger", Color(0.6, 0.68, 0.62)],
+]
+var _portrait_cache := {}
+
+
+func _portrait_tex(id: String) -> Texture2D:
+	if not _portrait_cache.has(id):
+		var p := "res://assets/portraits/%s.png" % id
+		_portrait_cache[id] = load(p) if ResourceLoader.exists(p) else null
+	return _portrait_cache[id]
+
+
+func _set_portrait(speaker: String) -> void:
+	var id := ""
+	var tint := Color.WHITE
+	for e in PORTRAITS:
+		if speaker == e[0] or (e[0] != "Lyra" and e[0] in speaker):
+			id = e[1]
+			tint = e[2]
+			break
+	var bust := _portrait_tex(id) if id != "" else null
+	var face := _portrait_tex(id + "_face") if id != "" else null
+	dialog_bust.visible = bust != null
+	dialog_face_box.visible = face != null
+	if bust:
+		dialog_bust.texture = bust
+		dialog_bust.size = bust.get_size()
+		dialog_bust.modulate = tint
+		# đứng bên trái, phần thân dưới khuất sau khung thoại
+		dialog_bust.position = Vector2(46, dialog_panel.position.y + 20 - bust.get_height())
+	if face:
+		dialog_face.texture = face
+		dialog_face.modulate = tint
 
 
 func _advance_dialog() -> void:
 	_dialog_idx += 1
 	if _dialog_idx >= _dialog_lines.size():
 		dialog_panel.visible = false
+		dialog_bust.visible = false
 		_close_ui()
 		if _dialog_done.is_valid():
 			var cb := _dialog_done
@@ -707,6 +776,7 @@ func _advance_dialog() -> void:
 func show_menu(title: String, desc: String, options: Array, cancelable := true) -> void:
 	_menu_cancelable = cancelable
 	dialog_panel.visible = false
+	dialog_bust.visible = false
 	menu_title.text = title
 	menu_desc.text = desc
 	_menu_opts = options

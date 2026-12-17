@@ -172,6 +172,11 @@ func _start_menu() -> void:
 		add_child(load("res://tests/storytest.gd").new())
 		story.start(true)
 		return
+	if "--dialogtest" in args:
+		SaveManager.reset()
+		add_child(load("res://tests/dialogtest.gd").new())
+		story.start(true)
+		return
 	if "--anim8test" in args:
 		add_child(load("res://tests/anim8test.gd").new())
 		return
