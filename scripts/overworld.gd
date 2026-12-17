@@ -708,14 +708,7 @@ func _build_place(pl: Array, rng: RandomNumberGenerator) -> void:
 				if q != Vector2.INF:
 					_solid_prop(q, "rock" if i % 3 else "rock2")
 		"port":
-			for k in ["crates", "crates", "wagon", "hay"]:
-				var q := _free_spot(c, rng, 70)
-				if q != Vector2.INF:
-					_building(k, q, 0.45)
-			var lq := _free_spot(c, rng, 40)
-			if lq != Vector2.INF:
-				_solid_prop(lq, "torch")
-				_light(lq + Vector2(0, -24), 60, Color(1, 0.85, 0.5), 0.9, 0.1)
+			# Bến Thuyền Gió: nhà cửa, cầu tàu, NPC do story/chapter2.gd dựng (cố định, không theo chunk)
 			_sign_near(c, name, rng)
 
 

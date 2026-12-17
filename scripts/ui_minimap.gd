@@ -54,7 +54,14 @@ func _process(_d: float) -> void:
 	var g: Vector2 = (p.global_position - D.GRID_ORIGIN) / float(D.CELL)
 	(view.material as ShaderMaterial).set_shader_parameter("center", g / Vector2(MAP.get_size()))
 	var ow = GS.main.overworld if GS.main != null else null
-	var nm: String = ow.current_place if ow != null and ow.current_place != "" else "Làng Peacehaven"
+	var st = GS.main.story if GS.main != null and "story" in GS.main else null
+	var nm := "Lục Địa Aethelgard"
+	if st != null and st.current_room != null:
+		nm = st.current_room.title
+	elif ow != null and ow.current_place != "":
+		nm = ow.current_place
+	elif Rect2(Vector2.ZERO, preload("res://scripts/world.gd").MAP_SIZE).has_point(p.global_position):
+		nm = "Làng Peacehaven"
 	title.text = nm.to_upper()
 	queue_redraw()
 

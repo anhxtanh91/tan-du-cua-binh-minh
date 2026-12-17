@@ -41,6 +41,8 @@ var help_panel: PanelContainer
 var region_label: Label
 var item_slots: Array[Control] = []
 var god_label: Label
+var name_label: Label
+var _menu_cancelable := true
 var _cheat_buf := ""
 var world_map: Control
 var _region_tw: Tween
@@ -61,6 +63,7 @@ func _ready() -> void:
 	GS.hud = self
 	GS.toast.connect(toast)
 	GS.objectives_changed.connect(_refresh_objectives)
+	SaveManager.changed.connect(func(_p): _refresh_objectives())
 	GS.inventory_changed.connect(_refresh_objectives)
 	_build()
 	_refresh_objectives()
@@ -146,6 +149,12 @@ void fragment(){
 	cur_crystal = _cur_row("res://assets/ui/ref/crystal.png", Color.WHITE)
 	cur_ash = _cur_row("res://assets/ui/ref/crystal.png", Color(0.55, 0.45, 0.75))
 	cur_crown = _cur_row("res://assets/ui/ref/coin.png", Color.WHITE)
+	# tên nhân vật dưới chân dung (Prologue: ???)
+	name_label = _label("???", FONT_S - 1, Color("#ffe8b0"))
+	name_label.position = Vector2(1, 30)
+	name_label.size = Vector2(36, 10)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(name_label)
 
 	# Kỹ năng góc phải dưới như ảnh mẫu: Q, E, SPACE, L
 	var sk := [["Q", "sk_slash"], ["E", "sk_burst"], ["SPACE", "sk_run"], ["L", "sk_shield"]]
@@ -211,6 +220,7 @@ void fragment(){
 	obj_label.position = Vector2(236, 84)
 	obj_label.size = Vector2(240, 50)
 	obj_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	obj_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(obj_label)
 
 	# Gợi ý tương tác
@@ -310,15 +320,18 @@ void fragment(){
 
 	# Menu rèn
 	menu_panel = _panel()
-	menu_panel.position = Vector2(80, 70)
-	menu_panel.custom_minimum_size = Vector2(320, 100)
+	menu_panel.position = Vector2(64, 70)
+	menu_panel.custom_minimum_size = Vector2(352, 60)
 	menu_panel.visible = false
 	var mv := VBoxContainer.new()
 	mv.add_theme_constant_override("separation", 3)
 	menu_title = _label("", FONT_M, Color("#ffd27a"))
 	menu_desc = _label("", FONT_S, Color(0.8, 0.85, 1))
+	menu_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	menu_desc.custom_minimum_size = Vector2(340, 0)
 	menu_list = VBoxContainer.new()
 	var mh := _label("[1-5] chọn  ·  [Esc / F] đóng", 7, Color(0.7, 0.7, 0.8))
+	mh.name = "Hint"
 	mv.add_child(menu_title)
 	mv.add_child(menu_desc)
 	mv.add_child(menu_list)
@@ -338,6 +351,7 @@ void fragment(){
 		"Q: Nhát Chém Tàn Dư\n" +
 		"E: Ấn Chú Phong Ấn\n" +
 		"1 2 3 4: dùng vật phẩm  ·  F: tương tác  ·  M: bản đồ\n" +
+		"C / Tab: nhật ký nhiệm vụ & Codex\n" +
 		"F5: +1 giờ  ·  T: tua x20", 7, Color(0.85, 0.9, 1))
 	help_panel.add_child(hl)
 	root.add_child(help_panel)
@@ -537,23 +551,12 @@ func _refresh_objectives() -> void:
 		god_label.visible = GS.god_mode
 	cur_crystal.text = "%d Pha Lê" % GS.crystals
 	cur_ash.text = "%d Tro Hư Không" % GS.ash
-	cur_crown.text = "%d Mảnh Vương Miện" % GS.crown_shards
-	cur_crown.get_parent().visible = GS.crown_shards > 0
-	var q := ""
-	match GS.quest_state:
-		0:
-			q = "Nói chuyện với thợ rèn Garan"
-		1:
-			q = "Thép Từ Xương Đêm: Tro %d/3, gặp Garan ở nghĩa địa 00–03h" % min(GS.ash, 3)
-		2:
-			q = "Thép Từ Xương Đêm"
-	obj_label.text = "MỤC TIÊU\n%s Sống sót qua một đêm\n%s Hạ Kỵ Sĩ Hư Không (rừng trống phía đông, đêm)\n%s %s" % [
-		"[x]" if GS.survived_night else "[ ]",
-		"[x]" if GS.boss_defeated else "[ ]",
-		"[x]" if GS.quest_state == 2 else "[ ]", q]
-	if GS.check_victory() and not _victory_done:
-		_victory_done = true
-		get_tree().create_timer(1.5, true, false, true).timeout.connect(_show_victory)
+	cur_crown.text = "%d Vàng" % SaveManager.gold()
+	cur_crown.get_parent().visible = SaveManager.gold() > 0 or int(SaveManager.g("kael_status/current_chapter", 0)) >= 1
+	if name_label:
+		name_label.text = str(SaveManager.g("kael_status/assumed_name", "???"))
+	var story = GS.main.story if GS.main and "story" in GS.main and GS.main.story else null
+	obj_label.text = story.objective_text() if story else ""
 
 
 func _show_victory() -> void:
@@ -648,7 +651,8 @@ func _advance_dialog() -> void:
 
 
 ## options: Array của {text, enabled, cb}
-func show_menu(title: String, desc: String, options: Array) -> void:
+func show_menu(title: String, desc: String, options: Array, cancelable := true) -> void:
+	_menu_cancelable = cancelable
 	dialog_panel.visible = false
 	menu_title.text = title
 	menu_desc.text = desc
@@ -658,9 +662,22 @@ func show_menu(title: String, desc: String, options: Array) -> void:
 	for i in range(options.size()):
 		var o: Dictionary = options[i]
 		var col := Color.WHITE if o["enabled"] else Color(0.5, 0.5, 0.55)
-		menu_list.add_child(_label("[%d] %s" % [i + 1, o["text"]], FONT_S, col))
+		var ol := _label("[%d] %s" % [i + 1, o["text"]], FONT_S, col)
+		ol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ol.custom_minimum_size = Vector2(340, 0)
+		menu_list.add_child(ol)
+	var hint_l := menu_panel.find_child("Hint", true, false) as Label
+	if hint_l:
+		hint_l.text = "[1-%d] chọn" % options.size() + ("  ·  [Esc / F] đóng" if cancelable else "")
+	menu_panel.size = Vector2(352, 60)
 	menu_panel.visible = true
+	_center_menu.call_deferred()
 	get_tree().paused = true
+
+
+func _center_menu() -> void:
+	menu_panel.reset_size()
+	menu_panel.position = Vector2(64, maxf(4.0, roundf((270.0 - menu_panel.size.y) / 2.0)))
 
 
 func _choose(i: int) -> void:
@@ -723,7 +740,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_choose(3)
 		elif event.is_action_pressed("menu_5"):
 			_choose(4)
-		elif event.is_action_pressed("ui_close") or event.is_action_pressed("interact"):
+		elif (event.is_action_pressed("ui_close") or event.is_action_pressed("interact")) and _menu_cancelable:
 			menu_panel.visible = false
 			_close_ui()
 		get_viewport().set_input_as_handled()

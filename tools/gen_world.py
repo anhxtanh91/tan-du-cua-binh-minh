@@ -138,6 +138,8 @@ for gx, gy in CASTLE_GATES:
 bio[kring] = WALL
 for hp in HARBORS:   # bến cảng thông biển
     bio[poly_mask(hp)] = SEA
+for dk in DOCKS:     # cầu tàu gỗ trên mặt biển
+    bio[poly_mask(dk)] = BRIDGE
 
 pre_roads = bio.copy()
 for rd in ROADS:
@@ -213,7 +215,7 @@ for cx_, cy_ in cands:
         continue
     under_j = pre_roads[int(cy_), int(cx_)]
     # chỉ nơi có người ở mới có chợ/quảng trường; chỗ hoang vắng chỉ cắm biển chỉ đường
-    near_town = any(k in ("village", "village_small", "outpost", "home", "city", "port", "camp")
+    near_town = any(k in ("village", "village_small", "outpost", "home", "city", "camp")
                     and np.hypot(cx_ - mx, cy_ - my) < 60 for _, mx, my, k, _ in PLACES)
     if ((cx_ - CASTLE[0][0]) / (CASTLE[1] + 40)) ** 2 + ((cy_ - CASTLE[0][1]) / (CASTLE[2] + 40)) ** 2 < 1:
         continue

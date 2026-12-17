@@ -34,6 +34,8 @@ const HURT_STUN := 0.22
 const PERFECT_DASH_WINDOW := 0.2
 
 var max_hp := 100.0
+var move_mult := 1.0          # cốt truyện: chậm dần (Prologue, cảnh phản bội)
+var input_locked := false     # cốt truyện: khoá điều khiển trong cắt cảnh
 var hp := 100.0
 var max_stamina := 100.0
 var stamina := 100.0
@@ -318,11 +320,13 @@ func _update_aim() -> void:
 
 
 func _move_input() -> Vector2:
+	if input_locked:
+		return Vector2.ZERO
 	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
 
 
 func _handle_input() -> void:
-	if get_tree().paused or GS.hud == null or GS.hud.is_busy() or GS.hud.recently_closed():
+	if get_tree().paused or GS.hud == null or GS.hud.is_busy() or GS.hud.recently_closed() or input_locked:
 		return
 	if Input.is_action_just_pressed("interact"):
 		_try_interact()
@@ -447,7 +451,7 @@ func _process_state(delta: float) -> void:
 			if running:
 				stamina = maxf(0.0, stamina - RUN_STAMINA * delta)
 				stamina_regen_delay = maxf(stamina_regen_delay, 0.4)
-			velocity = mv * (RUN_SPEED if running else SPEED)
+			velocity = mv * (RUN_SPEED if running else SPEED) * move_mult
 			if mv != Vector2.ZERO:
 				walk_t += delta * 10.0
 		S.ATTACK:
@@ -495,7 +499,10 @@ func _whiff() -> void:
 
 func _regen(delta: float) -> void:
 	if stamina_regen_delay <= 0.0:
-		stamina = min(max_stamina, stamina + 22.0 * delta * (2.0 if stamina_boost_t > 0.0 else 1.0))
+		var charm := 1.0
+		if SaveManager.has_item("item_fisher_charm") and GS.main and GS.main.overworld and GS.main.overworld.bio(global_position + Vector2(0, 40)) in [preload("res://scripts/world_data.gd").SAND, preload("res://scripts/world_data.gd").SEA]:
+			charm = 1.1
+		stamina = min(max_stamina, stamina + 22.0 * delta * (2.0 if stamina_boost_t > 0.0 else 1.0) * charm)
 	_item_timers(delta)
 
 
@@ -555,6 +562,8 @@ func _item_timers(delta: float) -> void:
 # ------------------------------------------------------------ tấn công
 func sword_damage() -> float:
 	var d := 12.0 + GS.sword_level * 5.0
+	if SaveManager.has_item("item_flagship_broken_sword"):
+		d += 4.0
 	if combo == 2:
 		d *= 1.6
 	return d
@@ -674,9 +683,13 @@ func _die() -> void:
 	_set_state(S.DEAD)
 	if GS.is_night:
 		GS.deaths_this_night += 1
-	GS.hud.toast("Kael gục ngã... Tỉnh lại ở nhà.")
+	var story = GS.main.story if GS.main and "story" in GS.main else null
+	GS.hud.toast(story.death_text() if story else "Gục ngã...")
 	await get_tree().create_timer(2.0).timeout
-	global_position = preload("res://scripts/world.gd").KAEL_HOME
+	if story:
+		story.respawn_player()
+	else:
+		global_position = preload("res://scripts/world.gd").KAEL_HOME
 	knockback = Vector2.ZERO
 	hp = max_hp
 	stamina = max_stamina

@@ -12,6 +12,7 @@ const HUD := preload("res://scripts/hud.gd")
 const VILLAGER := preload("res://scripts/npc_villager.gd")
 const SLIME := preload("res://scripts/slime.gd")
 const OVERWORLD := preload("res://scripts/overworld.gd")
+const STORY := preload("res://scripts/story/story.gd")
 const MAX_SLIMES := 3
 
 const MAX_GHOSTS := 12
@@ -29,6 +30,9 @@ var _wolf_timer := 30.0
 var _raid_night := -1
 var slimes: Array = []
 var _slime_timer := 40.0
+var story: Node
+var mute_ambience := false
+var villagers: Array = []
 
 
 func _ready() -> void:
@@ -79,7 +83,11 @@ func _ready() -> void:
 		_on_phase_changed(true)
 	else:
 		_spawn_all_packs()
-	call_deferred("_intro")
+	story = STORY.new()
+	story.name = "Story"
+	add_child(story)
+	story.setup(self)
+	call_deferred("_start_menu")
 	if "--itemtest" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/itemtest.gd").new())
 	if "--worldshots" in OS.get_cmdline_user_args():
@@ -91,26 +99,6 @@ func _ready() -> void:
 
 
 func _spawn_villagers() -> void:
-	# Nữ tu Lyra: ban ngày cầu nguyện & chữa thương trước Nhà Thờ, ban đêm tự nhốt trong hầm
-	var lyra := VILLAGER.new()
-	lyra.npc_name = "Nữ tu Lyra"
-	lyra.anims = {"idle": [[12, 27], 1.6, true], "walk": [[28, 29, 30, 31], 6, true], "heal": [[11], 1, true]}
-	lyra.day_points = [Vector2(428, 808), Vector2(488, 820), Vector2(372, 820)]
-	lyra.home = Vector2(428, 784)
-	lyra.night_text = "Cửa nhà thờ khoá trái. Từ dưới hầm vọng lên tiếng thở dốc... và một thứ ánh sáng tím le lói."
-	lyra.on_talk = func():
-		var p = GS.player
-		var lines := []
-		if p.hp < p.max_hp:
-			p.hp = p.max_hp
-			lyra.sprite.play("heal")
-			lines.append(["Nữ tu Lyra", "Đứng yên nào, ngài Kael. Ánh Sáng sẽ khép những vết thương này lại."])
-			lines.append(["Hệ thống", "HP hồi đầy."])
-		else:
-			lines.append(["Nữ tu Lyra", "Ngài không bị thương. Nhưng vết nứt trên tay ngài... Ánh Sáng của ta không chạm tới được nó."])
-		lines.append(["Nữ tu Lyra", "Khi trời tối, xin đừng gõ cửa nhà thờ. Dù ngài nghe thấy gì."])
-		GS.hud.show_dialog(lines)
-	ysort.add_child(lyra)
 	# Thương nhân lữ hành: chỉ đi lại trên đường ban ngày
 	var merchant := VILLAGER.new()
 	merchant.npc_name = "Thương nhân lữ hành"
@@ -125,15 +113,12 @@ func _spawn_villagers() -> void:
 	]
 	merchant.on_talk = func(): open_shop(merchant.npc_name)
 	ysort.add_child(merchant)
+	villagers.append(merchant)
 	# Cụ già trong làng
 	var elders := [
-		["Ông lão", {"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}, [Vector2(660, 880), Vector2(600, 940), Vector2(780, 860)], Vector2(820, 1200), [
-			"Mười năm trước cả làng hát mừng khi cậu trở về. Giờ thì... đến chim cũng không dám hót ban đêm.",
-			"Ta nhớ hồi trẻ, đêm chỉ là đêm. Không có thứ gì bò lên từ lòng đất cả.",
-		]],
 		["Bà lão", {"idle": [[24, 47], 1.4, true], "walk": [[48, 49, 50, 51], 4, true]}, [Vector2(560, 1120), Vector2(660, 1160), Vector2(720, 1080)], Vector2(820, 1200), [
-			"Lyra là đứa trẻ ngoan. Nhưng đêm nào bà cũng nghe tiếng gào từ nhà thờ...",
-			"Cậu Kael, nhớ ăn uống đầy đủ. Trông cậu tiều tuỵ quá.",
+			"Nữ tu Lyra là đứa trẻ ngoan. Nhưng đêm nào bà cũng nghe tiếng gào từ nhà thờ...",
+			"Cậu lạ mặt kia, nhớ ăn uống đầy đủ. Trông cậu tiều tuỵ quá.",
 		]],
 	]
 	for e in elders:
@@ -145,6 +130,7 @@ func _spawn_villagers() -> void:
 		v.lines = e[4]
 		v.walk_speed = 10.0
 		ysort.add_child(v)
+		villagers.append(v)
 
 
 ## Cửa hàng: trả bằng Mảnh Pha Lê. Mua xong mở lại để mua tiếp.
@@ -152,7 +138,7 @@ func open_shop(seller: String, note := "") -> void:
 	var opts := []
 	for id in GS.ITEM_IDS:
 		var it: Dictionary = GS.ITEMS[id]
-		var price: int = it["price"]
+		var price: int = ceili(int(it["price"]) * SaveManager.price_mult())
 		var cid: String = id
 		opts.append({"text": "%s - %d Pha Lê (đang có %d)" % [it["name"], price, int(GS.items[id])],
 			"enabled": GS.crystals >= price,
@@ -179,13 +165,37 @@ func _bake_navigation() -> void:
 	nav_region.bake_navigation_polygon(false)
 
 
-func _intro() -> void:
-	GS.hud.show_dialog([
-		["", "Mười năm trước, Kael chém hạ Ma Vương Malakor tại Đỉnh Tháp Hắc Ám.\nKhông ai biết: hắn chính là phong ấn giữ cân bằng giữa Quang Năng và Ám Khí."],
-		["Kael", "...Lại giấc mơ đó. (Vết Nứt Bình Minh trên cánh tay phải âm ỉ phát sáng.)"],
-		["Kael", "Nó lan rộng hơn rồi. Đêm qua lũ quái lại vượt hàng rào..."],
-		["Hệ thống", "MỤC TIÊU CHƠI THỬ: Sống sót qua một đêm · Hạ mini-boss đêm · Hoàn thành nhiệm vụ của thợ rèn Garan.\nNhấn H để ẩn/hiện bảng điều khiển."],
-	])
+func _start_menu() -> void:
+	var args := OS.get_cmdline_user_args()
+	if "--storytest" in args:
+		SaveManager.reset()
+		add_child(load("res://tests/storytest.gd").new())
+		story.start(true)
+		return
+	if "--worldshots" in args or "--autotest" in args:
+		return
+	if SaveManager.has_save():
+		GS.hud.show_menu("TÀN DƯ CỦA BÌNH MINH", "Tìm thấy bản lưu trước đó. Tiếp tục hành trình?", [
+			{"text": "Tiếp tục", "enabled": true, "cb": func():
+				SaveManager.load_game()
+				story.start(false)},
+			{"text": "Chơi mới (xoá bản lưu)", "enabled": true, "cb": func():
+				SaveManager.delete_save()
+				SaveManager.reset()
+				story.start(true)},
+		], false)
+	else:
+		story.start(true)
+
+
+## Chương 1, kết cục phá Pha Lê: một phần dân làng không còn ở đó nữa
+func villager_losses(rate: float) -> void:
+	var n := int(round(villagers.size() * rate))
+	for i in range(n):
+		var v = villagers[villagers.size() - 1 - i]
+		if is_instance_valid(v):
+			v.queue_free()
+	villagers = villagers.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
 
 
 func _process(delta: float) -> void:
@@ -230,6 +240,11 @@ func _update_ambience() -> void:
 	if amb_day == null:
 		return
 	var d := GS.darkness()
+	if mute_ambience or (story != null and story.current_room != null):
+		var k := 0.0 if mute_ambience else 0.25
+		amb_day.volume_db = linear_to_db(maxf(0.001, k * (1.0 - d) * 0.8))
+		amb_night.volume_db = linear_to_db(maxf(0.001, k * d * 0.8))
+		return
 	amb_day.volume_db = linear_to_db(maxf(0.001, (1.0 - d) * 0.8))
 	amb_night.volume_db = linear_to_db(maxf(0.001, d * 0.8))
 	_howl_cd = maxf(0.0, _howl_cd - get_process_delta_time())
@@ -351,19 +366,19 @@ func _night_tick(delta: float) -> void:
 		_ghost_timer = 6.0
 		if _ghost_count() < MAX_GHOSTS:
 			_spawn_ghost()
-	# Mini-boss xuất hiện ở khoảng rừng trống từ 19:30
-	if not GS.boss_defeated and (boss == null or not is_instance_valid(boss)) and GS.in_hours(19.5, 5.5):
-		boss = BOSS.new()
-		boss.arena_center = WORLD.CLEARING
-		boss.arena_radius = WORLD.CLEARING_R
-		boss.position = WORLD.CLEARING
-		ysort.add_child(boss)
-		GS.hud.toast("Một luồng Ám Khí dày đặc tụ lại ở khoảng rừng trống phía đông...")
 	# 22:00: Ám Khí tràn qua hàng rào
 	if GS.in_hours(22, 23) and _raid_night != GS.night_count:
 		_raid_night = GS.night_count
-		GS.hud.toast("Ám Khí tràn qua hàng rào! Bóng Ma đang trong làng!")
-		for p in [Vector2(400, 380), Vector2(840, 1120)]:
+		var integ: float = float(SaveManager.g("peacehaven_state/barrier_integrity", 1.0))
+		if SaveManager.quest("MQ_00_PROLOGUE_WAR") == "ACTIVE" or integ >= 1.0:
+			return
+		var pts := [Vector2(400, 380), Vector2(840, 1120), Vector2(1200, 700), Vector2(300, 1000)]
+		if integ > 0.0:
+			pts = [Vector2(840, 1120)]
+			GS.hud.toast("Kết giới chập chờn... một Bóng Ma lọt vào làng!")
+		else:
+			GS.hud.toast("Kết giới đã vỡ! Bóng Ma tràn vào Peacehaven!")
+		for p in pts:
 			var g := GHOST.new()
 			g.position = p
 			ysort.add_child(g)

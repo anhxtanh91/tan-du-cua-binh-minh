@@ -16,6 +16,11 @@ const GARAN_DOOR := Vector2(592, 504)
 const FORGE_SPOT := Vector2(704, 524)                # Vị trí A
 const GRAVE_SPOT := Vector2(300, 1132)                # Vị trí B
 const PLAZA := Vector2(600, 880)
+const FOUNTAIN := Vector2(720, 948)                 # đài phun nước giữa quảng trường đá
+const WELL := Vector2(520, 980)                     # giếng nước
+const NOTICE := Vector2(660, 870)                   # bảng thông báo tìm người mất tích
+const CHURCH_DOOR := Vector2(428, 776)
+const MAREN_DOOR := Vector2(820, 1264)
 const GUARD_SPOT := Vector2(924, 752)
 
 const BUSHES := [Vector2(1200, 380), Vector2(1520, 1260), Vector2(1960, 580), Vector2(600, 140),
@@ -200,20 +205,20 @@ func _build_village() -> void:
 	_add_sprite("bld_church", Vector2(428, 772))
 	_auto_footprint("bld_church", Vector2(428, 772), 0.42)
 	_add_light(Vector2(428, 730), 56, Color(0.7, 0.85, 1.0), 0.8, 0.02)
-	var chapel_sign := INTERACT.new()
-	chapel_sign.position = Vector2(394, 784)
-	chapel_sign.text_func = func(): return "Đọc bảng"
-	chapel_sign.action = func():
-		GS.hud.show_dialog([["Bảng gỗ", "Nhà Thờ Ánh Sáng. Nữ tu Lyra tạm vắng... (Nội dung dành cho bản đầy đủ)"]])
-	add_child(chapel_sign)
 	# Nhà dân, chợ, giếng
 	_add_sprite("bld_house", Vector2(820, 1260))
 	_auto_footprint("bld_house", Vector2(820, 1260), 0.42)
 	_add_light(Vector2(840, 1200), 44, Color(1, 0.8, 0.45), 0.7, 0.05)
-	_add_sprite("well", Vector2(720, 940))
-	_auto_footprint("well", Vector2(720, 940), 0.5)
+	# Đài phun nước giữa quảng trường (Elder Maren đứng cạnh ban ngày)
+	var fo: Node2D = preload("res://scripts/fountain.gd").new()
+	fo.tex = load("res://assets/env/mref/fountain.png")
+	fo.position = FOUNTAIN
+	ysort.add_child(fo)
+	# Giếng nước (đứa trẻ hát đồng dao bên cạnh)
+	_add_sprite("well", WELL)
+	_auto_footprint("well", WELL, 0.5)
 	var wi: Node2D = preload("res://scripts/interactable.gd").new()
-	wi.position = Vector2(720, 940)
+	wi.position = WELL
 	wi.reach = 34.0
 	wi.text_func = func(): return "Uống nước giếng"
 	wi.action = func():
@@ -256,7 +261,7 @@ func _build_village() -> void:
 	sign.position = Vector2(296, 580)
 	sign.text_func = func(): return "Đọc biển"
 	sign.action = func():
-		GS.hud.show_dialog([["Biển gỗ", "Phía đông: Cổng làng -> Rừng Nanh Nắng.\nPhía bắc: rào thấp (có thể trèo qua).\nTây nam: Nghĩa địa."]])
+		GS.hud.show_dialog([["Biển gỗ", "LÀNG PEACEHAVEN\nPhía đông: Cổng làng -> Bìa Rừng Dawnlight -> Trấn Dawnlight.\nPhía bắc: rào thấp (có thể trèo qua).\nTây nam: Nghĩa địa."]])
 	add_child(sign)
 	# Bụi cây trong làng cho đẹp
 	for p in [Vector2(140, 600), Vector2(900, 400), Vector2(660, 1220), Vector2(924, 1060), Vector2(150, 900), Vector2(700, 700)]:
@@ -535,7 +540,6 @@ func _draw_paths(ci: CanvasItem, tint: Color) -> void:
 
 func _draw() -> void:
 	# Đường, quảng trường, đấu trường, nấm mộ: một lớp ảnh có viền răng cưa + viền tối 1px (ground_paths.png)
-	draw_arc(CLEARING, CLEARING_R * 0.4, 0, TAU, 32, Color("#a040c4"), 1)
 	_draw_fence()
 
 

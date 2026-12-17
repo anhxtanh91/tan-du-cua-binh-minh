@@ -1,4 +1,30 @@
-# Tàn Dư Của Bình Minh (Ashes of the Dawn): Prototype / Vertical Slice
+# Tàn Dư Của Bình Minh (Ashes of the Dawn): Prototype
+
+Action-RPG 2D top-down, pixel art, có chu kỳ ngày/đêm thời gian thực, thế giới mở **Lục Địa Aethelgard**.
+
+## v0.48 — Làm lại theo cốt truyện mới (Prologue, Chương 1, Chương 2)
+Giữ nguyên UI (HUD, đồng hồ, mini map, cửa hàng, thoại). Thay toàn bộ địa hình và cốt truyện theo bộ tài liệu mới (tổng quát, Prologue, Chương 1, Chương 2) và bản đồ lục địa mới.
+
+**Địa hình (bản đồ mới, `assets/source/world_map.png`):** biển chỉ ở phía Tây và Nam, khung núi bao quanh phía Bắc và Đông. Làng Peacehaven (góc Tây Bắc, khối làng chi tiết cũ), Rừng Dawnlight, Kinh Đô Aurelia (tường thành + tháp chính), Trấn Dawnlight (chợ), Tháp Hiệu Aurelia, Bến Thuyền Gió + Tháp Canh Bình Minh + Bãi Đá Ngầm + Hang Động Ven Biển Nam, Thành Veritas (Archivum), Đồi Windswept, Rừng Blackmist, Liên Minh Khaz-Rûn, Dãy Iron-Soul + Xóm Iron-Soul, Cảng Aethelport, Đồng Hoang Triumph (3 tháp canh), Vết Nứt Balance + Đồn Gác, Đầm Lầy Mist, Phế Tích Battlefield, Hang Hỏa Long Ignisvar, Dãy Photonic + Trạm Mỏ + Làng Đá Xám, Rừng Deadwood, Dãy Shadow bao quanh Demon Realm và Tháp Black Tower. Dữ liệu: `tools/world_def.py` → `python3 tools/gen_world.py`.
+
+**Cốt truyện (`scripts/story/`):**
+- `story.gd`: đạo diễn (thoại/lựa chọn await được, mờ dần, chớp sáng, rung, thẻ tiêu đề, phòng nội thất đặt xa phía Tây thế giới, dịch chuyển, nhật ký phím **C / Tab**, Codex).
+- `prologue.gd` — MQ_00_PROLOGUE_WAR: chiến trường 500 năm trước, 2 đợt Quỷ Tro (combo, lướt), Quỷ Khiên Sắt (parry phá thế), kết liễu Malakor, cú phản bội (không lộ mặt kẻ phản bội, tên thật hiện là ???), cắt cứng sang Peacehaven.
+- `chapter1.gd` — MQ_00_PROLOGUE + MQ_01_ROTTING_PRAYER: tỉnh dậy trong buồng sau nhà thờ, thẻ tên KAEL, trưởng làng Maren, Nữ tu Lyra, 3 Thảo Mộc Ánh Sáng ban ngày, nhà thờ khóa ban đêm, hầm mộ 22:00–03:30, nhật ký Lyra, gõ cửa Maren (tùy chọn), **3 nhánh** (đập Pha Lê / tha Lyra / tự hiến mảnh Hư Không). Kết giới làng (vòm vàng) quyết định số Bóng Ma tràn vào lúc 22:00.
+- `chapter2.gd` — MQ_02_BLIND_LIGHTHOUSE: Bến Thuyền Gió, Trưởng bến Bram, Lão Orin tra tấn Bóng Ma Non trên Tháp Canh Bình Minh, tàu tị nạn, **3 nhánh** ngọn hải đăng, phòng lưu trữ (Hồ Sơ Y Thuật Cổ → gợi ý Chương 3). 4 nhiệm vụ phụ: SQ_02_01 Tiếng Chuông Dưới Lòng Biển (xác tàu lộ ra lúc 12:00–18:00, quái san hô), SQ_02_02 Ngọn Lửa Trong Đèn Dầu (kho ngầm, Vex), SQ_02_03 Mảnh Vỡ Con Tàu Đắm (Hang Động Ven Biển, hộp chì), SQ_02_04 Lời Hứa Với Biển Sâu (mặt dây chuyền, Tu sĩ Aldous).
+- Garan: lò rèn mở 06:00–22:00, đêm đóng cửa. Nhiệm vụ phụ SQ_01 Thép Từ Xương Đêm nhận và trả ban ngày; xong thì mở Rèn Bóng Tối.
+- Đã bỏ: mini-boss Kỵ Sĩ Hư Không và màn chiến thắng cũ.
+
+**SaveManager (`scripts/save_manager.gd`, autoload):** lưu `user://SaveManager.json` với kael_status, moral_axes, quests, world_domino_flags (mq01_outcome, mq02_outcome, sq02_0x_outcome, global_price_multiplier...), peacehaven_state, harbor_state, codex_entries, inventory. Tự lưu ở các mốc cốt truyện; menu Nhật ký có nút Lưu. Mở game có bản lưu thì hỏi Tiếp tục / Chơi mới.
+
+**Phím mới:** C hoặc Tab: nhật ký nhiệm vụ, chỉ số đạo đức, Codex, hành trang cốt truyện.
+
+**Kiểm thử:** `xvfb-run -a godot --path . --rendering-driver opengl3 -- --storytest [--c1 0|1|2] [--c2 0|1|2]` chạy tự động cả Prologue → Chương 2 + 4 nhiệm vụ phụ, chụp ảnh vào `tests/shots/`. (`--autotest` là bài kiểm tra cũ của bản làng, còn bước boss đã bỏ.)
+
+---
+
+# Lịch sử các bản cũ
+
 
 Action-RPG 2D top-down, pixel art, có chu kỳ ngày/đêm thời gian thực. Đây là bản chơi thử 10–15 phút: **1 ngôi làng + 1 khu rừng**.
 

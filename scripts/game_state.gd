@@ -47,6 +47,7 @@ var survived_night := false
 var boss_defeated := false
 var victory_shown := false
 
+var ambient_override := Color(0, 0, 0, 0)   # cốt truyện/nội thất: ghi đè màu môi trường (a = 0: không ghi đè)
 var main: Node = null
 var player: Node = null
 var hud: Node = null
@@ -91,20 +92,16 @@ func _process(delta: float) -> void:
 		if n:
 			night_count += 1
 			deaths_this_night = 0
-			toast.emit("Mặt trời lặn. Thủy Triều Bóng Tối bắt đầu...")
+			toast.emit("Mặt trời lặn. Quái đêm bắt đầu lảng vảng ngoài rìa rừng...")
 		else:
-			if night_count > 0 and deaths_this_night == 0 and not survived_night:
-				survived_night = true
-				toast.emit("Bình minh! Bạn đã sống sót qua đêm.")
-				objectives_changed.emit()
-			elif night_count > 0 and deaths_this_night > 0:
-				toast.emit("Bình minh... nhưng Kael đã gục ngã đêm qua. Hãy thử lại đêm sau.")
-			else:
-				toast.emit("Bình minh. Ánh sáng cuồng loạn trở lại.")
+			toast.emit("Bình minh.")
 		phase_changed.emit(n)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("journal") and hud and not hud.is_busy() and main and main.story:
+		main.story.open_journal()
+		return
 	if event.is_action_pressed("debug_hour"):
 		minutes += 60.0
 		if minutes >= 1440.0:
@@ -150,6 +147,8 @@ func cycle_value() -> float:
 
 
 func ambient_color() -> Color:
+	if ambient_override.a > 0.0:
+		return Color(ambient_override.r, ambient_override.g, ambient_override.b, 1.0)
 	return DAYNIGHT_GRADIENT.gradient.sample(cycle_value())
 
 
@@ -177,7 +176,22 @@ func add_item(kind: String, n: int) -> void:
 
 
 func check_victory() -> bool:
-	return survived_night and boss_defeated and quest_state == 2
+	return false
+
+
+## Tua đồng hồ tới giờ h (ngủ/nghỉ): luôn tiến về phía trước
+func skip_to_hour(h: float) -> void:
+	var target := h * 60.0
+	if target <= minutes:
+		day += 1
+	minutes = target
+	var n := _calc_night()
+	if n != is_night:
+		is_night = n
+		if n:
+			night_count += 1
+		phase_changed.emit(n)
+	hour_changed.emit(hour())
 
 
 func _setup_input() -> void:
@@ -199,6 +213,7 @@ func _setup_input() -> void:
 		"ui_close": [KEY_ESCAPE],
 		"debug_hour": [KEY_F5],
 		"debug_speed": [KEY_T],
+		"journal": [KEY_C, KEY_TAB],
 		"menu_1": [KEY_1, KEY_KP_1],
 		"menu_2": [KEY_2, KEY_KP_2],
 		"menu_3": [KEY_3, KEY_KP_3],

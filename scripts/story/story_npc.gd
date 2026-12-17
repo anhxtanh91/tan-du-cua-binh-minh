@@ -1,0 +1,119 @@
+extends Node2D
+## NPC cốt truyện: do kịch bản (Story) điều khiển hoàn toàn (hiện/ẩn, vị trí, thoại).
+## Hình lấy từ các frame NPC đã cắt (assets/npc) hoặc một ảnh tĩnh (ví dụ dân phố cắt từ ảnh mẫu).
+
+const SU := preload("res://scripts/sprite_util.gd")
+
+var npc_name := "???"
+var anims := {}                 # {"idle": [[frames], fps, loop], ...} từ frames_dir
+var frames_dir := "res://assets/npc"
+var frames_offset := Vector2(-22, -46)
+var tex: Texture2D = null       # hoặc ảnh tĩnh
+var tint := Color.WHITE
+var sprite_scale := 1.0
+var face := 1.0
+var reach := 24.0
+var talk: Callable              # gọi khi bấm F
+var text_func: Callable         # nhãn tương tác (mặc định "Nói chuyện với ...")
+var solid := true
+var active := true:
+	set(v):
+		active = v
+		visible = v
+		if _cs:
+			_cs.set_deferred("disabled", not v)
+var lying := false              # nằm (vật tế trên bàn đá)
+var silhouette := false         # bóng ngược sáng (Prologue)
+
+var sprite: Node2D
+var _cs: CollisionShape2D
+var _walk_to := Vector2.INF
+var _walk_speed := 40.0
+var _walk_done: Callable
+
+
+func _ready() -> void:
+	add_to_group("interactable")
+	if tex != null:
+		var sp := Sprite2D.new()
+		sp.texture = tex
+		sp.centered = false
+		sp.offset = Vector2(-floor(tex.get_width() / 2.0), -tex.get_height())
+		SU.apply_pixel_perfect(sp)
+		sprite = sp
+	else:
+		var a := SU.make_sprite(frames_dir, anims, frames_offset)
+		sprite = a
+		a.play("idle" if anims.has("idle") else anims.keys()[0])
+	sprite.scale = Vector2.ONE * sprite_scale
+	sprite.modulate = tint
+	if silhouette:
+		sprite.modulate = Color(0.05, 0.03, 0.05, 0.92)
+	if lying:
+		sprite.rotation = -PI / 2.0
+		sprite.position = Vector2(-22, 6)
+	add_child(sprite)
+	if solid:
+		var body := StaticBody2D.new()
+		_cs = CollisionShape2D.new()
+		var c := CircleShape2D.new()
+		c.radius = 6
+		_cs.shape = c
+		_cs.position = Vector2(0, -3)
+		body.add_child(_cs)
+		add_child(body)
+		_cs.disabled = not active
+	visible = active
+
+
+func play(anim_name: String) -> void:
+	if sprite is AnimatedSprite2D and (sprite as AnimatedSprite2D).sprite_frames.has_animation(anim_name):
+		SU.play(sprite, anim_name)
+
+
+func walk_to(p: Vector2, speed := 40.0, done := Callable()) -> void:
+	_walk_to = p
+	_walk_speed = speed
+	_walk_done = done
+
+
+func _process(delta: float) -> void:
+	if _walk_to != Vector2.INF:
+		var d := _walk_to - position
+		if absf(d.x) > 0.5:
+			face = signf(d.x)
+		position = position.move_toward(_walk_to, _walk_speed * delta)
+		play("walk")
+		if position.distance_to(_walk_to) < 0.5:
+			_walk_to = Vector2.INF
+			play("idle")
+			if _walk_done.is_valid():
+				var cb := _walk_done
+				_walk_done = Callable()
+				cb.call()
+	if sprite and not lying:
+		if sprite is AnimatedSprite2D:
+			(sprite as AnimatedSprite2D).flip_h = face < 0.0
+		else:
+			(sprite as Sprite2D).flip_h = face < 0.0
+	queue_redraw()
+
+
+func interact_text() -> String:
+	if not active:
+		return ""
+	if text_func.is_valid():
+		return text_func.call()
+	if not talk.is_valid():
+		return ""
+	return "Nói chuyện với " + npc_name
+
+
+func interact() -> void:
+	if talk.is_valid():
+		talk.call()
+
+
+func _draw() -> void:
+	if active and not silhouette:
+		draw_circle(Vector2(0, -1), 6, Color(0, 0, 0, 0.3))

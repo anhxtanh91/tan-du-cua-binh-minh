@@ -1,9 +1,8 @@
 extends Node2D
 ## Thợ rèn Garan – lịch trình theo giờ:
-##   06:00–18:00  Lò rèn (Vị trí A): nâng cấp kiếm bằng Mảnh Pha Lê
-##   18:00–00:00  Ngủ trong nhà (cửa khoá: "Đã đóng cửa")
-##   00:00–03:00  Nghĩa địa (Vị trí B): rèn kỹ năng bóng tối bằng Tro Hư Không + nhiệm vụ phụ
-##   03:00–06:00  Về nhà ngủ
+##   06:00–21:59  Lò rèn: mài kiếm (Pha Lê), nhiệm vụ phụ SQ_01 "Thép Từ Xương Đêm",
+##                sau khi xong nhiệm vụ: rèn kỹ năng bóng tối bằng Tro Hư Không
+##   22:00–05:59  Đóng cửa, ngủ trong nhà
 
 const W := preload("res://scripts/world.gd")
 const WALK_SPEED := 45.0
@@ -33,10 +32,8 @@ func _ready() -> void:
 
 
 func _slot() -> String:
-	if GS.in_hours(6, 18):
+	if GS.in_hours(6, 22):
 		return "forge"
-	if GS.in_hours(0, 3):
-		return "grave"
 	return "home"
 
 
@@ -45,9 +42,6 @@ func _snap_to_slot() -> void:
 	match current_slot:
 		"forge":
 			position = W.FORGE_SPOT
-			is_hidden = false
-		"grave":
-			position = W.GRAVE_SPOT
 			is_hidden = false
 		_:
 			position = W.GARAN_DOOR
@@ -83,13 +77,8 @@ func _route(from: String, to: String) -> void:
 	match to:
 		"forge":
 			path = [W.FORGE_SPOT]
-		"grave":
-			path = [W.PLAZA, W.GRAVE_SPOT]
 		"home":
-			if from == "grave":
-				path = [W.PLAZA, W.GARAN_DOOR]
-			else:
-				path = [W.GARAN_DOOR]
+			path = [W.GARAN_DOOR]
 
 
 func is_walking() -> bool:
@@ -109,36 +98,55 @@ func interact_text() -> String:
 func interact() -> void:
 	var hud = GS.hud
 	if is_hidden:
-		hud.show_dialog([["Cửa lò rèn", "Đã đóng cửa.\n(Tiếng ngáy như bễ thổi lửa vọng ra từ bên trong...)"]])
+		hud.show_dialog([["Cửa lò rèn", "Đã đóng cửa. Lò rèn mở lại lúc 06:00.\n(Tiếng ngáy như bễ thổi lửa vọng ra từ bên trong...)"]])
 		return
 	if is_walking():
-		var where := "lò rèn" if current_slot == "forge" else ("nhà" if current_slot == "home" else "... đâu đó")
+		var where := "lò rèn" if current_slot == "forge" else "nhà"
 		hud.show_dialog([["Garan", "Đừng cản đường, ta đang tới %s." % where]])
 		return
 	if current_slot == "forge":
 		_day_talk()
-	elif current_slot == "grave":
-		_night_talk()
 
 
 # ------------------------------------------------------------ ban ngày
+const SQ := "SQ_01_NIGHT_BONE_STEEL"
+
+
 func _day_talk() -> void:
 	var hud = GS.hud
 	if not met:
 		met = true
 		var lines := [
-			["Garan", "Kael. Lại mất ngủ à? Cánh tay ngươi... vết nứt đó lan rộng hơn hôm qua."],
-			["Kael", "Đêm qua chúng lại vượt hàng rào. Kiếm của ta cùn như dao bếp."],
-			["Garan", "Mang Mảnh Pha Lê từ lũ Sói Bờm Nắng về đây, ta mài lại cho."],
+			["Garan", "Lại một kẻ lang thang dính độc từ Vết Nứt Balance... người lạ ở đây thường không sống qua nổi tuần trăng."],
+			["Garan", "Kiếm của ngươi mẻ như răng chó già. Mang Mảnh Pha Lê từ lũ Sói Bờm Nắng về đây, ta mài lại cho."],
 		]
-		if GS.quest_state == 0:
-			lines.append(["Garan", "Còn nữa... (hạ giọng) Nếu muốn thứ vũ khí thật sự chém được bóng tối, gặp ta ở nghĩa địa sau làng lúc nửa đêm. Mang theo 3 Tro Hư Không."])
-			lines.append(["Hệ thống", "Nhận nhiệm vụ phụ: THÉP TỪ XƯƠNG ĐÊM\nThu thập 3 Tro Hư Không, gặp Garan ở nghĩa địa 00:00 – 03:00."])
+		if SaveManager.quest(SQ) == "LOCKED":
+			lines.append(["Garan", "(Hạ giọng) Còn nếu muốn thứ thép thật sự cắn được bóng tối... mang cho ta 3 Tro Hư Không từ lũ Bóng Ma ngoài rừng đêm."])
+			lines.append(["Hệ thống", "Nhận nhiệm vụ phụ: THÉP TỪ XƯƠNG ĐÊM\nThu thập 3 Tro Hư Không (rơi từ Bóng Ma ban đêm), mang tới lò rèn Garan ban ngày."])
+			SaveManager.set_quest(SQ, "ACTIVE")
 			GS.quest_state = 1
 			GS.objectives_changed.emit()
 		hud.show_dialog(lines, _open_day_shop)
+	elif SaveManager.quest(SQ) == "ACTIVE" and GS.ash >= 3:
+		_finish_quest()
 	else:
 		_open_day_shop()
+
+
+func _finish_quest() -> void:
+	GS.ash -= 3
+	GS.quest_state = 2
+	GS.bone_sword = true
+	SaveManager.set_quest(SQ, "DONE")
+	SaveManager.give_item("weapon_bone_steel", true)
+	GS.inventory_changed.emit()
+	GS.objectives_changed.emit()
+	GS.hud.show_dialog([
+		["Garan", "Đúng là Tro Hư Không... Đưa kiếm đây."],
+		["Hệ thống", "(Tiếng búa dồn dập. Tro đen hoà vào lưỡi thép mẻ...)"],
+		["Garan", "Xong. Thép Xương Đêm. Nó cắn sâu hơn vào lũ quái đêm."],
+		["Hệ thống", "Hoàn thành nhiệm vụ phụ! Thép Xương Đêm: +8 sát thương lên quái đêm.\nMở khoá Rèn Bóng Tối tại lò rèn."],
+	], _open_day_shop)
 
 
 func _sword_cost() -> int:
@@ -152,8 +160,13 @@ func _open_day_shop() -> void:
 			"enabled": GS.crystals >= _sword_cost(), "cb": _buy_sword})
 	else:
 		opts.append({"text": "Kiếm đã tối đa (Cấp 3)", "enabled": false, "cb": Callable()})
+	if SaveManager.quest(SQ) == "ACTIVE":
+		opts.append({"text": "Giao 3 Tro Hư Không (đang có %d)" % GS.ash, "enabled": GS.ash >= 3, "cb": _finish_quest})
+	if SaveManager.quest(SQ) == "DONE":
+		opts.append({"text": "Rèn Bóng Tối (dùng Tro Hư Không)", "enabled": true, "cb": _open_night_shop})
 	opts.append({"text": "Hỏi về nhiệm vụ", "enabled": true, "cb": _quest_hint})
-	GS.hud.show_menu("LÒ RÈN CỦA GARAN (ban ngày)", "Pha Lê: %d   |   Sát thương kiếm: %d" % [GS.crystals, 12 + GS.sword_level * 5], opts)
+	opts.append({"text": "Rời đi", "enabled": true, "cb": func(): pass})
+	GS.hud.show_menu("LÒ RÈN CỦA GARAN (06:00 – 22:00)", "Pha Lê: %d   |   Sát thương kiếm: %d" % [GS.crystals, 12 + GS.sword_level * 5], opts)
 
 
 func _buy_sword() -> void:
@@ -169,48 +182,17 @@ func _buy_sword() -> void:
 
 func _quest_hint() -> void:
 	var t := ""
-	match GS.quest_state:
-		1:
-			t = "Nửa đêm. Nghĩa địa. 3 Tro Hư Không. Đừng để ai thấy."
-		2:
+	match SaveManager.quest(SQ):
+		"ACTIVE":
+			t = "3 Tro Hư Không. Bóng Ma chỉ hiện hình dưới ánh đuốc hoặc ánh sáng, nhớ đấy."
+		"DONE":
 			t = "Lưỡi kiếm xương đó... dùng nó cẩn thận."
 		_:
 			t = "Ta chỉ là thợ rèn thôi."
 	GS.hud.show_dialog([["Garan", t]], _open_day_shop)
 
 
-# ------------------------------------------------------------ ban đêm (nghĩa địa)
-func _night_talk() -> void:
-	var hud = GS.hud
-	if GS.quest_state == 0:
-		GS.quest_state = 1
-		GS.objectives_changed.emit()
-		hud.show_dialog([
-			["Garan", "!? Kael... Ngươi theo dõi ta à?"],
-			["Garan", "Thôi được. Xương quái đêm rèn ra thép chém được Ám Khí. Mang cho ta 3 Tro Hư Không."],
-			["Hệ thống", "Nhận nhiệm vụ phụ: THÉP TỪ XƯƠNG ĐÊM"],
-		])
-		return
-	if GS.quest_state == 1:
-		if GS.ash >= 3:
-			GS.ash -= 3
-			GS.quest_state = 2
-			GS.bone_sword = true
-			GS.inventory_changed.emit()
-			GS.objectives_changed.emit()
-			hud.show_dialog([
-				["Garan", "Đúng là Tro Hư Không... Đưa kiếm đây."],
-				["Hệ thống", "(Tiếng búa gõ giữa những bia mộ. Tro đen hoà vào lưỡi thép...)"],
-				["Garan", "Xong. Kiếm Xương Đêm. Nó cắn sâu hơn vào lũ quái đêm."],
-				["Garan", "Từ giờ, gặp ta ở đây lúc nửa đêm nếu muốn rèn kỹ năng bóng tối."],
-				["Hệ thống", "Hoàn thành nhiệm vụ phụ! Kiếm Xương Đêm: +8 sát thương lên quái đêm.\nMở khoá Lò Rèn Bóng Tối."],
-			], _open_night_shop)
-		else:
-			hud.show_dialog([["Garan", "Mới có %d Tro Hư Không. Cần 3. Lũ Bóng Ma ngoài rừng có đấy... nếu ngươi thấy được chúng." % GS.ash]])
-		return
-	_open_night_shop()
-
-
+# ------------------------------------------------------------ rèn bóng tối
 func _dark_cost(level: int) -> int:
 	return 3 + level * 2
 
@@ -229,7 +211,8 @@ func _open_night_shop() -> void:
 			"enabled": GS.ash >= c2, "cb": _buy_seal})
 	else:
 		opts.append({"text": "Ấn Chú Phong Ấn đã tối đa", "enabled": false, "cb": Callable()})
-	GS.hud.show_menu("LÒ RÈN BÓNG TỐI (00:00 – 03:00)", "Tro Hư Không: %d" % GS.ash, opts)
+	opts.append({"text": "Quay lại", "enabled": true, "cb": _open_day_shop})
+	GS.hud.show_menu("RÈN BÓNG TỐI", "Tro Hư Không: %d" % GS.ash, opts)
 
 
 func _buy_wave() -> void:
