@@ -202,8 +202,49 @@ func _process(_delta: float) -> void:
 
 # ------------------------------------------------------------ thoại & lựa chọn (await được)
 func say(lines: Array) -> void:
-	GS.hud.show_dialog(lines, func(): _said.emit())
+	GS.hud.show_dialog(_paginate(lines), func(): _said.emit())
 	await _said
+
+
+## Câu thoại dài quá khung hộp thoại (~3 dòng) được tách thành nhiều trang tại ranh giới câu, giữ nguyên chữ.
+const PAGE_CHARS := 150
+
+
+static func _paginate(lines: Array) -> Array:
+	var out := []
+	for ln in lines:
+		var who: String = ln[0]
+		var text: String = ln[1]
+		if text.length() <= PAGE_CHARS:
+			out.append(ln)
+			continue
+		# tách câu: sau . ! ? … (kèm dấu ngoặc đóng) và một khoảng trắng
+		var sentences := []
+		var cur := ""
+		var i := 0
+		while i < text.length():
+			cur += text[i]
+			if text[i] in [".", "!", "?", "…"]:
+				while i + 1 < text.length() and text[i + 1] in [".", "\"", "*", ")", "!", "?"]:
+					i += 1
+					cur += text[i]
+				if i + 1 >= text.length() or text[i + 1] == " ":
+					sentences.append(cur.strip_edges())
+					cur = ""
+			i += 1
+		if cur.strip_edges() != "":
+			sentences.append(cur.strip_edges())
+		# gom câu vào trang
+		var page := ""
+		for sn in sentences:
+			if page != "" and page.length() + 1 + sn.length() > PAGE_CHARS:
+				out.append([who, page])
+				page = sn
+			else:
+				page = sn if page == "" else page + " " + sn
+		if page != "":
+			out.append([who, page])
+	return out
 
 
 ## Lựa chọn bắt buộc (không đóng được bằng Esc). Trả về chỉ số lựa chọn.

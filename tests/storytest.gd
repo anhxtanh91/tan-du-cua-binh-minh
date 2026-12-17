@@ -22,7 +22,7 @@ func _ready() -> void:
 	if "--c2" in args:
 		c2 = int(args[args.find("--c2") + 1])
 	# thứ tự các menu bắt buộc sẽ gặp
-	choices = [c1, c2, 0, 0, 0, 1]
+	choices = [0, c1, 0, c2, 0, 0, 0, 0]
 	_run()
 
 
@@ -70,13 +70,19 @@ func idle() -> void:
 
 
 func find(substr: String) -> Node:
+	var best: Node = null
+	var bd := INF
+	var pp: Vector2 = GS.player.global_position if GS.player else Vector2.ZERO
 	for n in get_tree().get_nodes_in_group("interactable"):
 		if not is_instance_valid(n) or not n.has_method("interact_text"):
 			continue
 		var t: String = n.interact_text()
 		if t != "" and substr in t:
-			return n
-	return null
+			var d: float = n.global_position.distance_to(pp)
+			if d < bd:
+				bd = d
+				best = n
+	return best
 
 
 ## Đi tới điểm tương tác có nhãn chứa substr và bấm F
@@ -191,14 +197,23 @@ func _run() -> void:
 		get_tree().quit()
 		return
 	# ---------------- Chương 1
-	await act("thẻ kim loại", "nametag", 0.4)
+	GS.player.global_position += Vector2(-12, 0)
+	await wait(1.2)
+	await shot("ch1_first_move")
+	await idle()
+	await act("ghế đẩu", "stool", 0.4)
+	await wait(2.0)
+	auto_dialog = false
+	await shot("lyra_bowl")
+	auto_dialog = true
+	await idle()
 	await act("Ra gian chính", "church_day")
 	await act("Ra Làng Peacehaven")
 	await wait(1.0)
 	await idle()
 	await shot("peacehaven")
 	story.go_instant(preload("res://scripts/world.gd").FOUNTAIN + Vector2(0, 80))
-	await wait(0.6)
+	await wait(1.5)
 	auto_dialog = false
 	await wait(0.5)
 	await shot("maren")
@@ -228,39 +243,63 @@ func _run() -> void:
 	await shot("ch1_done")
 	await act("Lên nhà thờ")
 	await act("Ra Làng Peacehaven")
-	await wait(2.5)
+	await wait(2.0)
+	auto_dialog = false
+	await wait(1.0)
+	await shot("arm_smoke")
+	auto_dialog = true
+	await wait(3.0)
 	await shot("ch2_title")
 	await idle()
 	# ---------------- Chương 2
-	GS.skip_to_hour(10.0)
 	var H: Vector2 = story.ch2.H
 	story.go_instant(H + Vector2(60, 60))
-	await wait(1.6)
+	await wait(2.5)
+	auto_dialog = false
+	await wait(2.0)
 	await shot("harbor_arrive")
+	auto_dialog = true
+	while not story.ch2.bram_met():
+		await wait(0.3)
+	await wait(0.3)
+	auto_dialog = false
+	await wait(0.4)
+	await shot("bram")
+	auto_dialog = true
 	await idle()
 	await shot("harbor")
-	await act("Trưởng bến cảng Bram", "bram")
 	await act("Dân chài")
 	await act("Lão ngư dân Tide", "tide")
 	await act("Thợ làm đèn Hanna")
 	await act("Lão Doran")
 	await act("Người mẹ Lena", "lena")
-	await act("Vào Tháp Canh", "tower", 2.0)
-	await act("Lên đỉnh tháp")
-	await act("Ngọn hải đăng", "beacon", 1.0)
+	await act("cổng đá", "tower_stairs", 1.0)
+	await act("cửa gỗ mục", "orin", 1.0)
+	await wait(4.0)
+	auto_dialog = false
+	await shot("wraith_scream")
+	auto_dialog = true
+	await idle()
 	await shot("beacon_after")
-	await act("Lục soát hồ sơ", "treatise", 0.5)
+	await act("Vào phòng lưu trữ", "archive", 0.4)
+	await act("cuộn giấy cũ", "treatise", 0.5)
 	await shot("ch2_done")
-	await act("Xuống tầng dưới")
+	await act("Ra tầng tháp")
+	await act("Xuống bậc đá")
 	await act("Ra ngoài")
 	# SQ_02_02
-	await act("Xuống kho ngầm")
-	await act("Tên buôn lậu Vex", "vex", 1.0)
-	await act("Ra ngoài")
-	await act("Thợ làm đèn Hanna")
+	await act("nắp hầm gỗ", "vex", 1.0)
+	await act("Leo lên")
+	await act("Thợ làm đèn Hanna", "hanna_end", 1.0)
 	# SQ_02_04
-	await act("Nhặt mặt dây chuyền", "pendant")
-	await act("Tu sĩ Aldous", "aldous", 1.0)
+	await act("mặt dây chuyền", "pendant")
+	story.go_instant(H + Vector2(234, 20))
+	await wait(1.5)
+	auto_dialog = false
+	await wait(0.5)
+	await shot("aldous")
+	auto_dialog = true
+	await idle()
 	# SQ_02_01
 	if find("Ngồi chờ thủy triều"):
 		await act("Ngồi chờ thủy triều")
@@ -272,13 +311,14 @@ func _run() -> void:
 			e.take_damage(9999.0, e.global_position)
 	await wait(1.0)
 	await act("Mở hòm sắt", "reef_chest")
-	await act("Lão ngư dân Tide")
+	await act("Lão ngư dân Tide", "tide_end", 1.0)
 	# SQ_02_03
 	await act("Vào Hang Động", "cave", 1.0)
-	await act("Mở hộp chì")
+	await act("hộp chì")
 	await act("Ra ngoài")
 	await act("Lão Doran", "doran", 1.2)
 	await act("Trưởng bến cảng Bram", "sq3_bram")
+	await act("chòi bỏ trống", "doran_hut")
 	await shot("harbor_after")
 	print("[ST] quests: ", SaveManager.data["quests"])
 	print("[ST] flags: ", SaveManager.data["world_domino_flags"])

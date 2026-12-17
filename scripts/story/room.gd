@@ -50,7 +50,8 @@ func solid(r: Rect2) -> void:
 
 
 func _draw() -> void:
-	draw_rect(rect.grow(40), Color(0.03, 0.02, 0.04))
+	# ngoài phòng là bóng tối hoàn toàn (phòng nhỏ hơn khung hình thì phần thừa để đen)
+	draw_rect(rect.grow(600), Color(0, 0, 0))
 	draw_texture_rect(floor_tex, rect, true)
 	if dark_ground.a > 0.0:
 		draw_rect(rect, dark_ground)

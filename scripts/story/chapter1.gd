@@ -33,6 +33,10 @@ var toma_village: Node2D
 var crystal: Sprite2D
 var crystal_light: Node2D
 var diary: Sprite2D
+var tag_sprite: Sprite2D
+var lyra_room: Node2D
+var _first_move_done := false
+var _wake_pos := Vector2.ZERO
 var herbs: Array = []
 var corpse_spot: Node2D
 var dome: Node2D
@@ -54,11 +58,15 @@ func set_stage(s: int) -> void:
 func objective() -> String:
 	if SaveManager.quest("MQ_00_PROLOGUE") == "ACTIVE":
 		if not SaveManager.has_item("key_item_kael_nametag"):
-			return "Xem vật nằm cạnh thanh kiếm gãy"
-		return "Rời buồng sau, bước ra Làng Peacehaven"
+			return "Xem những thứ đặt trên chiếc ghế đẩu cạnh giường"
+		if not SaveManager.flag("mq00_drank_bowl"):
+			return "..."
+		return "Ra quảng trường Làng Peacehaven hít thở không khí trong lành"
+	if SaveManager.quest(Q) == "LOCKED":
+		return "Dạo quanh quảng trường Làng Peacehaven (đài phun nước giữa làng)"
 	match stage():
 		0:
-			return "Chương 1 · Đi tới đài phun nước giữa làng"
+			return "Chương 1 · Nói chuyện với Trưởng làng Maren cạnh đài phun nước"
 		1:
 			return "Chương 1 · Vào Nhà Thờ Gỗ gặp Nữ tu Lyra"
 		2:
@@ -109,82 +117,131 @@ func build() -> void:
 
 
 func _build_backroom() -> void:
-	backroom = story.make_room("Map_Church_Backroom", "Buồng sau Nhà Thờ Gỗ", Vector2(288, 224), "floor_wood", "wall_wood")
+	# buồng gỗ chái sau nhà thờ: nhỏ, ẩm thấp, tối; ánh nắng sớm lọt qua khe cửa sổ đóng kín
+	backroom = story.make_room("Map_Church_Backroom", "Buồng sau Nhà Thờ Gỗ", Vector2(192, 144), "floor_wood", "wall_wood")
+	backroom.ambient = Color(0.62, 0.55, 0.5, 1)
 	var o: Vector2 = backroom.rect.position
-	backroom.prop("bed", o + Vector2(60, 96))
-	backroom.prop("table", o + Vector2(196, 120))
-	backroom.prop("res://assets/env/cref/barrel1.png", o + Vector2(256, 40))
-	backroom.wall_prop("bookshelf", o.x + 120)
-	backroom.light(o + Vector2(196, 90), 80, Color(1, 0.85, 0.6), 0.8, 0.05)
-	backroom.prop("candle", o + Vector2(206, 106), false)
-	# thanh kiếm gãy + tấm thẻ tên trên bàn
-	var sw = backroom.prop("res://assets/icons/core.png", o + Vector2(186, 104), false, 0.8, 0, Color(0.7, 0.7, 0.75))
-	sw.z_index = 1
-	story.spot(o + Vector2(196, 128), func():
-		return "Xem tấm thẻ kim loại" if not SaveManager.has_item("key_item_kael_nametag") else "",
-		_read_nametag, 30.0)
-	story.spot(o + Vector2(60, 110), func():
-		return "Ngủ tới 22:00" if stage() == 4 and not _secret_hours() else ("Nghỉ ngơi" if stage() >= 1 and stage() < 8 else ""),
-		_sleep, 30.0)
+	backroom.wall_prop("window", o.x + 60)
+	backroom.wall_prop("bookshelf", o.x + 28)
+	backroom.prop("bed", o + Vector2(150, 96))                  # giường rơm cứng
+	backroom.prop("stool", o + Vector2(122, 104), true, 1.0, 6.0)
+	backroom.prop("armor_old", o + Vector2(121, 96), false).z_index = 1
+	tag_sprite = backroom.prop("nametag", o + Vector2(127, 95), false)
+	tag_sprite.z_index = 2
+	backroom.prop("sword_chipped", o + Vector2(108, 116), false)
+	backroom.prop("res://assets/env/cref/barrel1.png", o + Vector2(20, 136))
+	backroom.prop("table", o + Vector2(40, 80))
+	backroom.prop("candle", o + Vector2(46, 66), false)
+	_sun_beam(o + Vector2(60, 0), o + Vector2(96, 118))
+	story.spot(o + Vector2(122, 112), func():
+		return "Xem đồ trên ghế đẩu" if not SaveManager.has_item("key_item_kael_nametag") else "",
+		_read_nametag, 26.0)
+	story.spot(o + Vector2(150, 106), func():
+		return "Ngủ tới 22:00" if stage() == 4 and not _secret_hours() else ("Nghỉ ngơi" if SaveManager.quest(Q) == "ACTIVE" and stage() >= 1 and stage() < 8 else ""),
+		_sleep, 26.0)
 	# cửa sang gian chính nhà thờ (phía nam)
-	story.spot(o + Vector2(144, 214), func(): return "Ra gian chính nhà thờ", func():
-		if SaveManager.quest("MQ_00_PROLOGUE") == "ACTIVE" and not SaveManager.has_item("key_item_kael_nametag"):
-			GS.hud.toast("Có thứ gì đó lấp lánh trên bàn...")
-		story.go(church.rect.position + Vector2(372, 150)), 34.0)
+	story.spot(o + Vector2(96, 140), func(): return "Ra gian chính nhà thờ" if not story.cutscene else "", func():
+		if SaveManager.quest("MQ_00_PROLOGUE") == "ACTIVE" and not SaveManager.flag("mq00_drank_bowl"):
+			GS.hud.toast("Đầu vẫn đau như búa bổ... Có thứ gì đó đặt trên ghế đẩu cạnh giường.")
+			return
+		story.go(church.rect.position + Vector2(262, 104)), 30.0)
+
+
+## Vệt nắng sớm xiên qua khe cửa sổ, bụi lơ lửng trong luồng sáng
+func _sun_beam(top: Vector2, bottom: Vector2) -> void:
+	var beam := Node2D.new()
+	beam.z_index = -1
+	var t := {"v": 0.0}
+	beam.draw.connect(func():
+		var a := 0.13 + 0.03 * sin(t["v"] * 0.8)
+		for k in range(3):
+			var dx := -8.0 + k * 8.0
+			beam.draw_colored_polygon(PackedVector2Array([top + Vector2(dx - 2, -14), top + Vector2(dx + 2, -14),
+				bottom + Vector2(dx + 7, 0), bottom + Vector2(dx - 5, 0)]), Color(1.0, 0.9, 0.62, a)))
+	beam.set_process(true)
+	story.main.add_child(beam)
+	var tm := Timer.new()
+	tm.wait_time = 0.1
+	tm.autostart = true
+	tm.timeout.connect(func():
+		t["v"] += 0.1
+		beam.queue_redraw())
+	beam.add_child(tm)
+	var dust := CPUParticles2D.new()
+	dust.position = top.lerp(bottom, 0.5)
+	dust.amount = 26
+	dust.lifetime = 5.0
+	dust.preprocess = 5.0
+	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	dust.emission_rect_extents = Vector2(14, 50)
+	dust.direction = Vector2(0.3, 1)
+	dust.spread = 180.0
+	dust.gravity = Vector2(0, 1.5)
+	dust.initial_velocity_min = 1.0
+	dust.initial_velocity_max = 4.0
+	dust.scale_amount_min = 1.0
+	dust.scale_amount_max = 1.0
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 0.95, 0.75, 0.0))
+	g.add_point(0.5, Color(1, 0.95, 0.75, 0.85))
+	g.set_color(g.get_point_count() - 1, Color(1, 0.95, 0.75, 0.0))
+	dust.color_ramp = g
+	dust.z_index = 3
+	story.main.add_child(dust)
 
 
 func _build_church() -> void:
-	church = story.make_room("Map_Church_Interior", "Nhà Thờ Gỗ", Vector2(420, 300), "floor_wood", "wall_wood")
+	church = story.make_room("Map_Church_Interior", "Nhà Thờ Gỗ", Vector2(288, 192), "floor_wood", "wall_wood")
 	var o: Vector2 = church.rect.position
-	church.prop("altar", o + Vector2(210, 70))
-	church.wall_prop("curtain", o.x + 300)
-	church.wall_prop("bookshelf", o.x + 80)
-	for row in range(3):
+	church.prop("altar", o + Vector2(144, 56))
+	church.wall_prop("curtain", o.x + 222)
+	church.wall_prop("bookshelf", o.x + 50)
+	for row in range(2):
 		for side in [-1, 1]:
-			church.prop("res://assets/env/bench.png", o + Vector2(210 + side * 80, 140 + row * 44))
-	for x in [150.0, 270.0]:
-		church.prop("candle", o + Vector2(x, 60), false)
-		church_candles.append(church.light(o + Vector2(x, 50), 70, Color(1, 0.85, 0.55), 0.9, 0.12))
+			church.prop("res://assets/env/bench.png", o + Vector2(144 + side * 56, 104 + row * 38))
+	for x in [104.0, 184.0]:
+		church.prop("candle", o + Vector2(x, 48), false)
+		church_candles.append(church.light(o + Vector2(x, 38), 64, Color(1, 0.85, 0.55), 0.9, 0.12))
 	# Lyra (HEALER) ban ngày
-	lyra = story.npc("Nữ tu Lyra", LYRA_DAY, o + Vector2(210, 100), _talk_lyra)
+	lyra = story.npc("Nữ tu Lyra", LYRA_DAY, o + Vector2(144, 76), _talk_lyra)
 	# cửa ra làng (nam) + cửa buồng sau (đông)
-	story.spot(o + Vector2(210, 292), func(): return "Ra Làng Peacehaven", _exit_church, 34.0)
-	story.spot(o + Vector2(372, 140), func(): return "Vào buồng sau", func():
-		story.go(backroom.rect.position + Vector2(144, 190)), 30.0)
+	story.spot(o + Vector2(144, 188), func(): return "Ra Làng Peacehaven", _exit_church, 30.0)
+	story.spot(o + Vector2(278, 104), func(): return "Vào buồng sau", func():
+		story.go(backroom.rect.position + Vector2(96, 124)), 26.0)
 	# tấm rèm sau bệ thờ
-	story.spot(o + Vector2(300, 60), func(): return "Vén tấm rèm", _curtain, 36.0)
+	story.spot(o + Vector2(222, 50), func(): return "Vén tấm rèm", _curtain, 30.0)
 
 
 func _build_crypt() -> void:
-	crypt = story.make_room("Map_Church_Crypt", "Hầm Mộ Nhà Thờ", Vector2(500, 340), "floor_crypt", "wall_crypt")
+	crypt = story.make_room("Map_Church_Crypt", "Hầm Mộ Nhà Thờ", Vector2(320, 208), "floor_crypt", "wall_crypt")
 	crypt.ambient = Color(0.32, 0.22, 0.42, 1)
 	var o: Vector2 = crypt.rect.position
-	crypt.prop("stairs", o + Vector2(44, 330), false)
-	for x in [120.0, 200.0, 300.0, 380.0, 460.0]:
-		crypt.prop("res://assets/env/tomb.png", o + Vector2(x, 30), true, 1.0, 8.0, Color(0.7, 0.65, 0.8))
-	for x in [60.0, 440.0]:
+	crypt.prop("stairs", o + Vector2(28, 204), false)
+	for x in [76.0, 124.0, 252.0, 296.0]:
+		crypt.prop("res://assets/env/tomb.png", o + Vector2(x, 26), true, 1.0, 8.0, Color(0.7, 0.65, 0.8))
+	for x in [40.0, 282.0]:
 		crypt.wall_prop("chains", o.x + x)
-		crypt.prop("candle", o + Vector2(x, 70), false)
-		crypt.light(o + Vector2(x, 60), 60, Color(0.9, 0.6, 1.0), 0.7, 0.2)
+		crypt.prop("candle", o + Vector2(x, 52), false)
+		crypt.light(o + Vector2(x, 42), 56, Color(0.9, 0.6, 1.0), 0.7, 0.2)
 	# Pha Lê Kết Giới ở trung tâm
-	crystal = crypt.prop("res://assets/env/crystal.png", o + Vector2(300, 150), true, 3.0, 12.0, Color(1.0, 0.95, 0.75))
-	crystal_light = crypt.light(o + Vector2(300, 120), 140, Color(1.0, 0.9, 0.55), 1.3, 0.15)
+	crystal = crypt.prop("res://assets/env/crystal.png", o + Vector2(200, 96), true, 3.0, 12.0, Color(1.0, 0.95, 0.75))
+	crystal_light = crypt.light(o + Vector2(200, 70), 110, Color(1.0, 0.9, 0.55), 1.3, 0.15)
 	# bàn đá + Toma bị trói
-	crypt.prop("stone_table", o + Vector2(200, 190))
-	toma = story.npc("Kẻ lữ hành Toma", TOMA, o + Vector2(200, 186), _talk_toma)
+	crypt.prop("stone_table", o + Vector2(136, 132))
+	toma = story.npc("Kẻ lữ hành Toma", TOMA, o + Vector2(136, 128), _talk_toma)
 	toma.lying = true
 	toma.solid = false
 	# Lyra biến dị bóng tối
-	lyra_dark = story.npc("Lyra", LYRA_NIGHT, o + Vector2(252, 178), _talk_lyra_dark, Color(1.0, 0.85, 1.0))
+	lyra_dark = story.npc("Lyra", LYRA_NIGHT, o + Vector2(176, 122), _talk_lyra_dark, Color(1.0, 0.85, 1.0))
 	# nhật ký đẫm máu trên bàn đá cạnh lối vào
-	crypt.prop("table", o + Vector2(100, 290))
-	diary = crypt.prop("diary", o + Vector2(100, 280), false)
+	crypt.prop("table", o + Vector2(70, 180))
+	diary = crypt.prop("diary", o + Vector2(70, 170), false)
 	diary.z_index = 1
-	story.spot(o + Vector2(100, 300), func():
+	story.spot(o + Vector2(70, 190), func():
 		return "Đọc cuốn nhật ký" if stage() >= 6 and not SaveManager.has_codex("RELIC_LYRA_DIARY") else "",
-		_read_diary, 30.0)
-	story.spot(o + Vector2(44, 318), func(): return "Lên nhà thờ", func():
-		story.go(church.rect.position + Vector2(300, 90)), 30.0)
+		_read_diary, 26.0)
+	story.spot(o + Vector2(28, 196), func(): return "Lên nhà thờ", func():
+		story.go(church.rect.position + Vector2(222, 70)), 26.0)
 
 
 func _build_village() -> void:
@@ -259,13 +316,17 @@ func _process(_delta: float) -> void:
 		_was_night = night
 		_refresh()
 	# Stage 0: tiến gần đài phun nước -> Maren chặn đường
-	if SaveManager.quest(Q) == "ACTIVE" and stage() == 0 and _day_state() and story.current_room == null and not story.cutscene:
+	if SaveManager.quest(Q) == "LOCKED" and SaveManager.quest("MQ_00_PROLOGUE") == "DONE" and _day_state() and story.current_room == null and not story.cutscene:
 		if GS.player.global_position.distance_to(W.FOUNTAIN) < 110.0:
 			_maren_intro()
+	# lần đầu cử động trong buồng sau
+	if not _first_move_done and _wake_pos != Vector2.ZERO and story.current_room == backroom and not story.cutscene:
+		if GS.player.global_position.distance_to(_wake_pos) > 3.0:
+			_first_move_pain()
 	# bắt đầu Chương 2 sau khi rời hầm mộ
-	if SaveManager.quest(Q) == "DONE" and not _ch2_started and story.current_room == null and not story.cutscene:
+	if SaveManager.quest(Q) == "DONE" and not _ch2_started and story.current_room != crypt and not story.cutscene:
 		_ch2_started = true
-		story.ch2.begin()
+		_arm_points_southwest()
 	if dome:
 		dome.integrity = float(SaveManager.g("peacehaven_state/barrier_integrity", 1.0))
 
@@ -293,7 +354,7 @@ func _refresh() -> void:
 		var o: Vector2 = church.rect.position
 		for i in range(14):
 			var t := i / 13.0
-			church.decals.append([o + Vector2(lerpf(214, 300, t), lerpf(86, 58, t)) + Vector2(sin(i * 1.7) * 3, 0), Color(0.12, 0.02, 0.05, 0.9), 3.0 + (i % 3)])
+			church.decals.append([o + Vector2(lerpf(150, 222, t), lerpf(62, 48, t)) + Vector2(sin(i * 1.7) * 3, 0), Color(0.12, 0.02, 0.05, 0.9), 3.0 + (i % 3)])
 	church.queue_redraw()
 	crystal.visible = outcome != "DESTROYED_CRYSTAL"
 	crystal_light.visible = crystal.visible
@@ -301,32 +362,126 @@ func _refresh() -> void:
 		GS.ambient_override = story.current_room.ambient
 
 
-# ------------------------------------------------------------ MQ_00_PROLOGUE: tỉnh dậy
+# ------------------------------------------------------------ Chương 1 · Cảnh 1: Căn Phòng Mùi Thuốc Đắng (06:00)
 func wake_up() -> void:
-	story.go_instant(backroom.rect.position + Vector2(144, 112), "Map_Church_Backroom")
+	_wake_pos = backroom.rect.position + Vector2(144, 112)
+	story.go_instant(_wake_pos, "Map_Church_Backroom")
+	GS.hud.set_vitals(false)        # chưa có HUD máu/thể lực cho tới khi uống bát thuốc của Lyra
+	GS.hud.show_rot(false)
+	_first_move_done = false
 	story.lock(true)
 	await story.wait(1.0)
 	await story.fade(0.0, 2.0)
 	await story.say([
-		["", "(Tiếng giọt nước nhỏ đều xuống sàn gỗ. Ánh sáng 6 giờ sáng lọt qua khe ván.)"],
+		["", "(Một căn buồng gỗ ẩm thấp, tối tăm. Ánh nắng sáng sớm gắt gao lọt qua khe cửa sổ đóng kín, rọi thẳng lên những hạt bụi bay lơ lửng.)"],
+		["", "(Ngươi tỉnh dậy trên chiếc giường rơm cứng ngắc. Đầu đau như búa bổ.)"],
 		["???", "...Đây là đâu? Ta... là ai?"],
-		["", "(Cánh tay trái quấn băng cháy xém. Dưới lớp băng, những vệt mạch đen lạnh buốt bò ngoằn ngoèo.)"],
+		["", "(Quá khứ, quê quán, thân phận... tất cả chỉ là một mảng sương mù trắng xóa.)"],
 	])
 	story.lock(false)
-	story.title_card("Làng Peacehaven", "Vương Quốc Solaria · Kỷ Nguyên Mài Mòn (Era of Attrition)", 2.0)
 	GS.objectives_changed.emit()
 	story.checkpoint("")
 
 
+## Lần đầu cử động: luồng nhói buốt chạy dọc sống lưng, thanh mục rữa nhấp nháy ở 10%
+func _first_move_pain() -> void:
+	_first_move_done = true
+	story.shake(1.6, 0.4)
+	story.flash(Color(0.35, 0.05, 0.45, 0.55), 0.5)
+	GS.hud.blink_rot(2.6)
+	FX.spawn_text(story.ysort, GS.player.global_position + Vector2(0, -28), "Nhói buốt!", Color(0.8, 0.5, 1.0))
+	await story.say([["", "(Vừa nhấc người, một luồng nhói buốt chạy dọc sống lưng. Cánh tay trái, từ khuỷu trở xuống, quấn chặt những lớp băng vải thấm đầy dịch đen đặc quánh và tro bụi.)"]])
+	GS.hud.toast("Mục rữa (rot_corruption): 10%")
+
+
 func _read_nametag() -> void:
+	tag_sprite.visible = false
+	SaveManager.give_item("weapon_chipped_greatsword", true)
 	SaveManager.give_item("key_item_kael_nametag")
 	SaveManager.add_codex("RELIC_KAEL_NAMETAG")
 	await story.say([
-		["", "Cạnh thanh đại kiếm sứt mẻ là một tấm thẻ kim loại xỉn màu. Khắc một chữ duy nhất:"],
-		["", "K A E L"],
-		["Kael", "...Kael. Là tên của ta sao? (Không có ký ức nào trả lời.)"],
+		["", "Trên chiếc ghế đẩu cạnh giường: thanh Trường Kiếm Sứt Mẻ, bộ giáp da cũ kỹ... và một tấm thẻ ghi tên bằng kim loại."],
+		["", "Trên thẻ khắc một chữ duy nhất:  K A E L"],
+		["???", "...Kael. (Không một ký ức nào trả lời.) Có lẽ... đó là tên của ta."],
 	])
+	SaveManager.s("kael_status/assumed_name", "KAEL")
 	GS.objectives_changed.emit()
+	await story.wait(0.8)
+	_lyra_enters()
+
+
+# ------------------------------------------------------------ Chương 1 · Cảnh 2: Lời Nói Dối Ấm Áp Của Nữ Tu Sĩ
+func _lyra_enters() -> void:
+	story.lock(true)
+	var o: Vector2 = backroom.rect.position
+	FX.spawn_text(story.ysort, o + Vector2(96, 128), "Kẹẹt...", Color(0.9, 0.85, 0.75))
+	await story.wait(0.6)
+	lyra_room = story.npc("Nữ tu Lyra", LYRA_DAY, o + Vector2(96, 140), Callable())
+	lyra_room.solid = false
+	lyra_room.text_func = func(): return ""
+	var bowl := Sprite2D.new()
+	bowl.texture = load("res://assets/interior/bowl.png")
+	bowl.position = Vector2(7, -20)
+	bowl.z_index = 1
+	preload("res://scripts/sprite_util.gd").apply_pixel_perfect(bowl)
+	lyra_room.add_child(bowl)
+	var steam := CPUParticles2D.new()
+	steam.position = Vector2(7, -26)
+	steam.amount = 8
+	steam.lifetime = 1.4
+	steam.direction = Vector2.UP
+	steam.spread = 20.0
+	steam.gravity = Vector2(0, -8)
+	steam.initial_velocity_min = 3.0
+	steam.initial_velocity_max = 7.0
+	steam.color = Color(0.7, 1.0, 0.75, 0.55)
+	lyra_room.add_child(steam)
+	var target: Vector2 = GS.player.global_position + Vector2(-22, 6)
+	var done := {"v": false}
+	lyra_room.walk_to(target, 34.0, func(): done["v"] = true)
+	while not done["v"]:
+		await story.wait(0.1)
+	lyra_room.set("_dir", "e")
+	await story.say([
+		["", "(Cánh cửa gỗ kẹt mở. Nữ Tu Sĩ Lyra bước vào, tay bưng một bát thảo dược bốc khói xanh nhạt. Vẻ mặt cô hiền từ, mệt mỏi với quầng thâm sâu dưới mắt.)"],
+		["Nữ tu Lyra", "Đừng cử động mạnh, vết thương trên tay ngươi không phải vết chém thông thường... Ta tìm thấy ngươi nằm bất tỉnh giữa đống đá sập và nhựa cây đen bên bờ suối cạn ngoài rìa Rừng Dawnlight ba ngày trước, tay nắm chặt tấm thẻ tên này."],
+	])
+	var c: int = await story.choose("LỜI ĐẦU TIÊN", "Giọng cô dịu dàng đến mức tạo cảm giác an toàn... gần như giả tạo.", [
+		"[Hỏi về bản thân] \"Ta là ai? Chuyện gì đã xảy ra với cánh tay này?\"",
+		"[Cảnh giác - Sờ tay vào chuôi kiếm] \"Ngươi đã lục lọi đồ của ta? Tại sao lại cứu một kẻ lạ mặt?\"",
+	])
+	if c == 0:
+		SaveManager.set_flag("mq01_first_words", "ASKED_SELF")
+		await story.say([
+			["Kael", "Ta là ai? Chuyện gì đã xảy ra với cánh tay này?"],
+			["", "(Lyra lắc đầu.)"],
+			["Nữ tu Lyra", "Ngươi không mang theo giấy tờ gì ngoài tấm thẻ ghi tên Kael. Còn thứ trong tay ngươi... nó mang hơi thở của Vết Nứt Balance. Nếu không có phép chữa lành của ta kìm hãm mỗi ngày, nó sẽ ăn lan lên tim ngươi trong chưa đầy một tuần."],
+		])
+	else:
+		SaveManager.set_flag("mq01_first_words", "WARY")
+		await story.say([
+			["Kael", "(Bàn tay phải đặt lên chuôi kiếm.) Ngươi đã lục lọi đồ của ta? Tại sao lại cứu một kẻ lạ mặt?"],
+			["", "(Lyra mỉm cười buồn bã.)"],
+			["Nữ tu Lyra", "Giữa thời buổi Era of Attrition này, người lữ hành nào đi gần Vết Nứt Balance cũng dễ dính lời nguyền. Ta chỉ đang làm việc của một nữ tu thôi."],
+		])
+	# bát thuốc: tạm khóa thanh mục rữa, mở HUD máu / thể lực
+	bowl.queue_free()
+	steam.queue_free()
+	await story.say([["", "(Lyra đưa bát thuốc. Vị đắng xộc lên tận óc. Cơn nhói buốt trong cánh tay lắng xuống, như bị khóa chặt lại.)"]])
+	SaveManager.set_flag("mq00_drank_bowl", true)
+	GS.hud.set_vitals(true)
+	GS.hud.show_rot(true)
+	GS.hud.toast("Mở khóa: Máu (HP) / Thể lực (ST). Thanh Mục Rữa tạm thời bị khóa.")
+	await story.say([["Nữ tu Lyra", "Ra quảng trường hít thở không khí trong lành đi, trước khi mặt trời lên cao. Ta còn phải chuẩn bị cho buổi cầu nguyện."]])
+	var out := {"v": false}
+	lyra_room.walk_to(backroom.rect.position + Vector2(96, 140), 40.0, func(): out["v"] = true)
+	while not out["v"]:
+		await story.wait(0.1)
+	lyra_room.queue_free()
+	lyra_room = null
+	story.lock(false)
+	GS.objectives_changed.emit()
+	story.checkpoint("")
 
 
 func _sleep() -> void:
@@ -349,14 +504,12 @@ func _sleep() -> void:
 # ------------------------------------------------------------ ra vào nhà thờ
 func _exit_church() -> void:
 	if SaveManager.quest("MQ_00_PROLOGUE") == "ACTIVE":
-		if not SaveManager.has_item("key_item_kael_nametag"):
-			GS.hud.toast("Có thứ gì đó lấp lánh trên bàn trong buồng sau...")
+		# Cảnh 3: Bức Tranh Giả Tạo Của Làng Peacehaven
 		SaveManager.set_quest("MQ_00_PROLOGUE", "DONE")
-		SaveManager.set_quest(Q, "ACTIVE")
 		SaveManager.s("kael_status/current_chapter", 1)
-		set_stage(0)
 		await story.go(W.CHURCH_DOOR + Vector2(0, 22))
-		await story.title_card("Chương 1: Lời Cầu Nguyện Mục Nát", "Quảng trường Làng Peacehaven", 2.2)
+		await story.title_card("Làng Peacehaven", "Dưới vòm kết giới ánh sáng vàng nhạt · Kỷ Nguyên Mài Mòn (Era of Attrition)", 2.2)
+		GS.objectives_changed.emit()
 		story.checkpoint("")
 		return
 	story.go(W.CHURCH_DOOR + Vector2(0, 22))
@@ -366,11 +519,11 @@ func _enter_church() -> void:
 	var st := stage()
 	if not _day_state() and (st < 4 or SaveManager.quest(Q) != "ACTIVE"):
 		if SaveManager.flag("mq01_outcome") != "NONE" or SaveManager.quest(Q) == "DONE":
-			story.go(church.rect.position + Vector2(210, 270))
+			story.go(church.rect.position + Vector2(144, 172))
 			return
 		story.say([["Cửa nhà thờ", "Khóa trái. Từ dưới hầm vọng lên tiếng thở dốc... và một thứ ánh sáng tím le lói qua khe cửa."]])
 		return
-	await story.go(church.rect.position + Vector2(210, 270))
+	await story.go(church.rect.position + Vector2(144, 172))
 	_refresh()
 	if st == 4 and _secret_hours():
 		set_stage(5)
@@ -380,7 +533,7 @@ func _enter_church() -> void:
 func _curtain() -> void:
 	var st := stage()
 	if st >= 5 and st < 8 and not _day_state():
-		await story.go(crypt.rect.position + Vector2(60, 300))
+		await story.go(crypt.rect.position + Vector2(44, 186))
 		_refresh()
 		if st == 5:
 			set_stage(6)
@@ -424,12 +577,12 @@ func _talk_lyra() -> void:
 		lyra.play("heal")
 	var lines := []
 	if SaveManager.quest(Q) != "ACTIVE" and SaveManager.quest(Q) != "DONE":
-		lines = [["Nữ tu Lyra", "Ngài tỉnh rồi. Dân làng tìm thấy ngài ngất bên bìa rừng. Ra ngoài hít thở chút đi, trưởng làng muốn gặp ngài."]]
+		lines = [["Nữ tu Lyra", "Ra quảng trường hít thở không khí trong lành đi, trước khi mặt trời lên cao."]]
 	elif st <= 1:
 		set_stage(2)
 		lines = [
-			["Nữ tu Lyra", "Ngài Kael phải không? Trưởng làng nói ngài muốn giúp nhà thờ... Ánh Sáng thật nhân từ."],
-			["Nữ tu Lyra", "Kết giới cầu nguyện che chở làng này cần được duy trì. Xin ngài ra bìa Rừng Dawnlight, phía đông cổng làng, hái giúp ta 3 Thảo Mộc Ánh Sáng."],
+			["Nữ tu Lyra", "Trưởng làng bảo ngươi tới giúp nhà thờ à? Ánh Sáng thật nhân từ."],
+			["Nữ tu Lyra", "Kết giới cầu nguyện che chở làng này cần được duy trì. Xin ngươi ra bìa Rừng Dawnlight, phía đông cổng làng, hái giúp ta 3 Thảo Mộc Ánh Sáng."],
 			["Nữ tu Lyra", "Chúng phát sáng vàng nhạt, dễ thấy lắm. Nhớ về trước khi trời tối."],
 		]
 	elif st == 2:
@@ -438,18 +591,18 @@ func _talk_lyra() -> void:
 		set_stage(4)
 		SaveManager.s("herbs", 0)
 		lines = [
-			["Nữ tu Lyra", "Đủ ba cây rồi. Cảm ơn ngài... thật lòng."],
-			["Nữ tu Lyra", "Ngài nên nghỉ ngơi sớm. Đêm ở Peacehaven... dài lắm. Buồng sau vẫn để giường cho ngài."],
+			["Nữ tu Lyra", "Đủ ba cây rồi. Cảm ơn ngươi... thật lòng."],
+			["Nữ tu Lyra", "Ngươi nên nghỉ ngơi sớm. Đêm ở Peacehaven... dài lắm. Buồng sau vẫn để giường cho ngươi."],
 		]
 		story.checkpoint("")
 	elif SaveManager.flag("mq01_outcome") == "SPARED_LYRA_SECRET":
-		lines = [["Nữ tu Lyra", "(Cô không nhìn thẳng vào mắt ngài.) Để ta chữa cho ngài... Miễn phí. Mãi mãi miễn phí."]]
+		lines = [["Nữ tu Lyra", "(Cô không nhìn thẳng vào mắt ngươi.) Để ta chữa cho ngươi... Miễn phí. Mãi mãi miễn phí."]]
 		if heal:
 			lines.append(["Hệ thống", "HP hồi đầy. Lời cầu nguyện của Lyra làm chậm sự mục rữa trên tay trái (-5% mỗi ngày)."])
 	elif SaveManager.flag("mq01_outcome") == "SACRIFICED_SELF":
-		lines = [["Nữ tu Lyra", "Mạch tím trên tay ngài... là vì ta. Ít nhất hãy để ta băng lại cho ngài."]]
+		lines = [["Nữ tu Lyra", "Mạch tím trên tay ngươi... là vì ta. Ít nhất hãy để ta băng lại cho ngươi."]]
 	else:
-		lines = [["Nữ tu Lyra", "Ánh Sáng sẽ khép những vết thương này lại." if heal else "Ngài không bị thương. Nhưng vết mạch đen trên tay ngài... Ánh Sáng của ta không chạm tới được."]]
+		lines = [["Nữ tu Lyra", "Ánh Sáng sẽ khép những vết thương này lại." if heal else "Ngươi không bị thương. Nhưng vết mạch đen trên tay ngươi... Ánh Sáng của ta không chạm tới được."]]
 	if heal and lines.size() < 3:
 		lines.append(["Hệ thống", "HP hồi đầy."])
 	story.say(lines)
@@ -467,16 +620,25 @@ func _talk_toma() -> void:
 
 
 func _maren_intro() -> void:
-	set_stage(1)
+	SaveManager.set_quest(Q, "ACTIVE")
+	set_stage(0)
 	story.lock(true)
 	maren.face = -1.0
+	var to: Vector2 = GS.player.global_position + Vector2(26, -4)
+	var done := {"v": false}
+	maren.walk_to(to, 40.0, func(): done["v"] = true)
+	while not done["v"]:
+		await story.wait(0.1)
 	await story.say([
-		["Trưởng làng Maren", "À, kẻ lạ tỉnh rồi đấy à. Ta là Maren, trưởng làng."],
-		["", "(Lão liếc cánh tay quấn băng của ngươi rất lâu, ánh mắt đầy tính toán.)"],
+		["", "(Trưởng làng Maren bước tới chặn đường. Lão nhìn chằm chằm vào cánh tay quấn băng của ngươi bằng ánh mắt vừa dè chừng vừa tính toán.)"],
+		["Trưởng làng Maren", "À, kẻ lạ tỉnh rồi đấy à. Ta là Maren, trưởng làng. Ngươi nợ ngôi làng này một mạng, giúp ta một việc coi như trả ơn cứu mạng."],
 		["Trưởng làng Maren", "Khách vãng lai dạo này hay bỏ đi không từ biệt lắm, cứ nửa đêm là biến mất. Thời buổi này, ai mà giữ được ai."],
-		["Trưởng làng Maren", "Nữ tu Lyra đã cứu mạng ngươi. Vào nhà thờ giúp cô ấy một tay đi, coi như trả ơn cứu mạng."],
+		["Trưởng làng Maren", "Vào nhà thờ gặp Nữ tu Lyra đi. Cô ấy cần người giúp."],
 	])
+	set_stage(1)
+	await story.title_card("Chương 1: Lời Cầu Nguyện Mục Nát", "MQ_01_ROTTING_PRAYER", 2.2)
 	story.lock(false)
+	story.checkpoint("")
 
 
 func _talk_maren() -> void:
@@ -543,9 +705,9 @@ func _pick_herb(i: int) -> void:
 func _final_choice() -> void:
 	story.lock(true)
 	await story.say([
-		["Lyra", "(Cô quay lại. Nửa gương mặt vẫn là Lyra, nửa kia là bóng tối đang sôi.) Ngài đọc rồi... phải không?"],
-		["Lyra", "Vậy ngài biết. Nếu ta dừng lại, ta thành quái vật, kết giới sụp, cả làng chết. Nếu ta tiếp tục... người lạ chết."],
-		["Lyra", "Hoặc... (cô nhìn chằm chằm vào cánh tay trái của ngài) ...thứ đang chảy trong mạch tay ngài. Nó cũng là Hư Không. Nó có thể nuôi khối pha lê thay cho máu người."],
+		["Lyra", "(Cô quay lại. Nửa gương mặt vẫn là Lyra, nửa kia là bóng tối đang sôi.) Ngươi đọc rồi... phải không?"],
+		["Lyra", "Vậy ngươi biết. Nếu ta dừng lại, ta thành quái vật, kết giới sụp, cả làng chết. Nếu ta tiếp tục... người lạ chết."],
+		["Lyra", "Hoặc... (cô nhìn chằm chằm vào cánh tay trái của ngươi) ...thứ đang chảy trong mạch tay ngươi. Nó cũng là Hư Không. Nó có thể nuôi khối pha lê thay cho máu người."],
 	])
 	var c: int = await story.choose("BA NHÁNH LỰA CHỌN", "Pha Lê Kết Giới rung lên bên cạnh. Toma thoi thóp trên bàn đá.", [
 		"Đập vỡ Pha Lê Kết Giới và kết liễu Lyra",
@@ -572,7 +734,7 @@ func _outcome_destroy() -> void:
 	crystal.visible = false
 	crystal_light.visible = false
 	FX.spawn_ring(story.ysort, crystal.position + Vector2(0, -20), 80.0, Color(1, 0.9, 0.5))
-	await story.say([["", "Thanh kiếm sứt mẻ giáng xuống. Khối pha lê vỡ tan thành ngàn mảnh sáng."], ["Lyra", "...Không... Ngài vừa giết cả làng..."]])
+	await story.say([["", "Thanh kiếm sứt mẻ giáng xuống. Khối pha lê vỡ tan thành ngàn mảnh sáng."], ["Lyra", "...Không... Ngươi vừa giết cả làng..."]])
 	var tw := lyra_dark.create_tween()
 	tw.tween_property(lyra_dark, "modulate:a", 0.0, 1.2)
 	await tw.finished
@@ -614,7 +776,7 @@ func _outcome_spare() -> void:
 	SaveManager.s("peacehaven_state/lyra_alive", true)
 	SaveManager.s("peacehaven_state/villager_casualty_rate", 0.0)
 	SaveManager.s("peacehaven_state/lyra_rot_slow", 0.05)
-	await story.say([["Lyra", "Cảm ơn ngài... Từ nay, ngài tới nhà thờ lúc nào ta cũng chữa miễn phí. Lời cầu nguyện của ta sẽ làm chậm thứ đang ăn mòn tay ngài."]])
+	await story.say([["Lyra", "Cảm ơn ngươi... Từ nay, ngươi tới nhà thờ lúc nào ta cũng chữa miễn phí. Lời cầu nguyện của ta sẽ làm chậm thứ đang ăn mòn tay ngươi."]])
 
 
 func _outcome_sacrifice() -> void:
@@ -623,7 +785,7 @@ func _outcome_sacrifice() -> void:
 	await story.say([
 		["", "Ngươi tháo băng, ấn bàn tay trái lên khối pha lê. Mạch đen dưới da bùng lên lạnh buốt."],
 		["", "Năng lượng Hư Không chảy ngược vào pha lê. Đau như có ai rút từng sợi gân ra khỏi cánh tay."],
-		["Lyra", "Ngài... điên rồi. (Cô vội cắt dây trói cho Toma.)"],
+		["Lyra", "Ngươi... điên rồi. (Cô vội cắt dây trói cho Toma.)"],
 	])
 	SaveManager.add_axis("light_zeal", 1)
 	SaveManager.add_axis("void_corruption", 2)
@@ -637,8 +799,46 @@ func _outcome_sacrifice() -> void:
 	await story.say([["Lyra", "Kết giới vẫn đứng... nhưng chỉ còn một nửa sức. Và ta vẫn là ta. Lần đầu tiên sau nhiều năm."]])
 
 
+## Cầu nối sang Chương 2: rời hầm mộ, mảnh vỡ trên tay trái rung dữ dội, rỉ khói đen chỉ về hướng Tây Nam
+func _arm_points_southwest() -> void:
+	story.lock(true)
+	await story.wait(0.6)
+	story.shake(2.4, 1.2)
+	var p = GS.player
+	var smoke := CPUParticles2D.new()
+	smoke.position = Vector2(-6, -16)
+	smoke.amount = 40
+	smoke.lifetime = 1.6
+	smoke.direction = Vector2(-1, 1).normalized()
+	smoke.spread = 12.0
+	smoke.gravity = Vector2(-14, 14)
+	smoke.initial_velocity_min = 22.0
+	smoke.initial_velocity_max = 46.0
+	smoke.scale_amount_min = 1.5
+	smoke.scale_amount_max = 3.0
+	var g := Gradient.new()
+	g.set_color(0, Color(0.05, 0.02, 0.08, 0.9))
+	g.set_color(1, Color(0.2, 0.1, 0.25, 0.0))
+	smoke.color_ramp = g
+	smoke.z_index = 4
+	p.add_child(smoke)
+	FX.spawn_text(story.ysort, p.global_position + Vector2(0, -30), "Mảnh vỡ rung lên!", Color(0.8, 0.5, 1.0))
+	await story.say([
+		["", "(Vừa bước khỏi hầm mộ, mảnh vỡ trên cánh tay trái rung lên dữ dội. Một dải khói đen rỉ ra từ lớp băng, uốn mình chỉ thẳng về hướng Tây Nam.)"],
+		["", "(Về phía Bến Thuyền Gió và Tháp Canh Bình Minh, nơi sương độc Hư Không đang bao phủ.)"],
+	])
+	smoke.emitting = false
+	get_tree().create_timer(2.0).timeout.connect(smoke.queue_free)
+	story.lock(false)
+	story.ch2.begin()
+
+
 func on_loaded() -> void:
 	_refresh()
+	var pre_bowl: bool = SaveManager.quest("MQ_00_PROLOGUE") == "ACTIVE" and not SaveManager.flag("mq00_drank_bowl")
+	GS.hud.set_vitals(not pre_bowl)
+	GS.hud.show_rot(not pre_bowl)
+	_first_move_done = true
 	if SaveManager.flag("mq01_outcome") == "DESTROYED_CRYSTAL":
 		story.main.villager_losses(0.6)
 	_ch2_started = SaveManager.quest("MQ_02_BLIND_LIGHTHOUSE") != "LOCKED"

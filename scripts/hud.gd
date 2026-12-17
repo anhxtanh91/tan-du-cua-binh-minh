@@ -45,6 +45,11 @@ var region_label: Label
 var item_slots: Array[Control] = []
 var god_label: Label
 var name_label: Label
+var rot_frame: Control
+var rot_bar: ColorRect
+var rot_val: Label
+var st_frame: Control
+var _rot_blink := 0.0
 var _menu_cancelable := true
 var _cheat_buf := ""
 var world_map: Control
@@ -144,9 +149,17 @@ void fragment(){
 	st_bar = stf.get_node("Fill")
 	st_bar.color = Color("#d6c63c")
 	st_val = stf.get_node("Val")
+	st_frame = stf
+	# thanh mục rữa (rot_corruption) của cánh tay trái
+	var rtf := _bar_frame(Vector2(36, 32), Vector2(72, 9), "MR")
+	root.add_child(rtf)
+	rot_frame = rtf
+	rot_bar = rtf.get_node("Fill")
+	rot_bar.color = Color("#7a3cc8")
+	rot_val = rtf.get_node("Val")
 	# tiền tệ dưới chân dung
 	cur_box = VBoxContainer.new()
-	cur_box.position = Vector2(5, 40)
+	cur_box.position = Vector2(5, 44)
 	cur_box.add_theme_constant_override("separation", 0)
 	root.add_child(cur_box)
 	cur_crystal = _cur_row("res://assets/ui/ref/crystal.png", Color.WHITE)
@@ -501,6 +514,14 @@ func _process(delta: float) -> void:
 		st_bar.size.x = float(st_bar.get_meta("w")) * clampf(p.stamina / p.max_stamina, 0.0, 1.0)
 		hp_val.text = "%d/%d" % [ceili(minf(p.hp, 99999)), int(minf(p.max_hp, 99999))]
 		st_val.text = "%d/%d" % [ceili(p.stamina), int(p.max_stamina)]
+		var rot := float(SaveManager.g("kael_status/rot_corruption", 0))
+		rot_bar.size.x = float(rot_bar.get_meta("w")) * clampf(rot / 100.0, 0.0, 1.0)
+		rot_val.text = "%d%%" % int(rot)
+		if _rot_blink > 0.0:
+			_rot_blink -= delta
+			rot_frame.modulate = Color(1.6, 0.8, 1.8, 1.0) if int(_rot_blink * 8.0) % 2 == 0 else Color(1, 1, 1, 0.35)
+			if _rot_blink <= 0.0:
+				rot_frame.modulate = Color.WHITE
 		_update_cd(q_box, p.q_cd / p.Q_COOLDOWN)
 		_update_cd(e_box, p.e_cd / p.E_COOLDOWN)
 		var it = p.nearest_interactable() if not get_tree().paused and not dialog_panel.visible else null
@@ -605,6 +626,22 @@ func _cheat_input(event: InputEvent) -> void:
 
 ## Tên vùng hiện mờ dần ở giữa phía trên màn hình
 ## Prologue (500 năm trước): ẩn đồng hồ, ngày và mini map
+## Chương 1 Cảnh 1: trước khi uống bát thuốc của Lyra, chưa có HUD máu/thể lực
+func set_vitals(on: bool) -> void:
+	hp_bg.visible = on
+	st_frame.visible = on
+
+
+func show_rot(on: bool) -> void:
+	rot_frame.visible = on
+
+
+## Thanh mục rữa nhấp nháy (cơn nhói buốt từ cánh tay trái)
+func blink_rot(t := 2.4) -> void:
+	rot_frame.visible = true
+	_rot_blink = t
+
+
 func set_flashback(on: bool) -> void:
 	if minimap:
 		minimap.visible = not on

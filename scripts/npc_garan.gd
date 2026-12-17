@@ -120,7 +120,8 @@ func _day_talk() -> void:
 	if not met:
 		met = true
 		var lines := [
-			["Garan", "Lại một kẻ lang thang dính độc từ Vết Nứt Balance... người lạ ở đây thường không sống qua nổi tuần trăng."],
+			["", "(Gã thợ rèn lầm lì đập búa, liếc nhìn cánh tay quấn băng của ngươi rồi lắc đầu.)"],
+			["Garan", "Lại một kẻ lang thang dính độc từ Vết Nứt Balance... Kể từ khi các tháp canh sụp đổ và đường buôn từ Trấn Dawnlight tắt ngấm, ngoài kia chẳng còn chỗ nào an toàn đâu. Đừng ở lại ngôi làng này lâu, người lạ ở đây thường không sống qua nổi tuần trăng."],
 			["Garan", "Kiếm của ngươi mẻ như răng chó già. Mang Mảnh Pha Lê từ lũ Sói Bờm Nắng về đây, ta mài lại cho."],
 		]
 		if SaveManager.quest(SQ) == "LOCKED":

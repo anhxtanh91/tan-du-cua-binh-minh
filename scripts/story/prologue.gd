@@ -671,10 +671,9 @@ func _cut_to_peacehaven() -> void:
 	story.cam_base = Vector2.ZERO
 	SaveManager.set_quest("MQ_00_PROLOGUE_WAR", "DONE")
 	SaveManager.set_quest("MQ_00_PROLOGUE", "ACTIVE")
-	SaveManager.s("kael_status/assumed_name", "KAEL")
+	SaveManager.s("kael_status/assumed_name", "???")   # tên chỉ được "đoán" khi đọc thẻ kim loại ở Chương 1
 	SaveManager.s("kael_status/rot_corruption", 10)
 	SaveManager.s("kael_status/status_effects", ["status_effect_void_scar"])
-	SaveManager.give_item("weapon_chipped_greatsword", true)
 	GS.minutes = 6.0 * 60.0
 	GS.day = 1
 	GS.is_night = false
