@@ -46,10 +46,13 @@ def line_mask(pts, half_w, shape=(H, W)):
 
 # ---------------------------------------------------------------- đất liền
 fx0, fy0, fx1, fy1 = FRAME
-land = np.zeros((H, W), bool)
-land[fy0:fy1, fx0:fx1] = True
+land = np.ones((H, W), bool)       # phía Bắc/Đông không có biển: ngoài khung là núi
+outside = np.ones((H, W), bool)
+outside[fy0:fy1, fx0:fx1] = False
 for sp in SEAS:
     land &= ~poly_mask(sp)
+for la in LAND_ADD:
+    land |= poly_mask(la)
 bx0, by0, bx1, by1 = BLOCK
 land[by0:by1, bx0:bx1] = True
 
@@ -97,10 +100,12 @@ bio[water & swamp] = SWAMP_WATER
 foot = nd.binary_dilation(mtn, iterations=3) & land & ~mtn & ~water
 bio[foot & (bio != FOREST)] = ROCKY
 bio[mtn] = MOUNTAIN
+bio[outside & land] = MOUNTAIN
+mtn |= outside & land
 
 bio[darkland] = DARK
 bio[poly_mask(DEAD_FOREST) & land] = DEADFOREST
-dm = polys(DARK_MOUNTAINS) & ~poly_mask(SPIRE_POCKET)
+dm = (polys(DARK_MOUNTAINS) if DARK_MOUNTAINS else np.zeros((H, W), bool)) & ~poly_mask(SPIRE_POCKET)
 bio[dm & land] = DARK_MTN
 bio[poly_mask(VOID_CHASM) & land] = VOID
 
@@ -124,6 +129,13 @@ ring = ellipse_mask(((cx, cy), rx, ry)) & ~ellipse_mask(((cx, cy), rx - 3, ry - 
 for gx, gy in CITY_GATES:
     ring &= ~ellipse_mask(((gx, gy), 7, 7))
 bio[ring & land] = WALL
+castle = ellipse_mask(CASTLE) & land
+bio[castle] = COBBLE
+(kx, ky), krx, kry = CASTLE
+kring = castle & ~ellipse_mask(((kx, ky), krx - 3, kry - 3))
+for gx, gy in CASTLE_GATES:
+    kring &= ~ellipse_mask(((gx, gy), 7, 7))
+bio[kring] = WALL
 for hp in HARBORS:   # bến cảng thông biển
     bio[poly_mask(hp)] = SEA
 
@@ -203,6 +215,8 @@ for cx_, cy_ in cands:
     # chỉ nơi có người ở mới có chợ/quảng trường; chỗ hoang vắng chỉ cắm biển chỉ đường
     near_town = any(k in ("village", "village_small", "outpost", "home", "city", "port", "camp")
                     and np.hypot(cx_ - mx, cy_ - my) < 60 for _, mx, my, k, _ in PLACES)
+    if ((cx_ - CASTLE[0][0]) / (CASTLE[1] + 40)) ** 2 + ((cy_ - CASTLE[0][1]) / (CASTLE[2] + 40)) ** 2 < 1:
+        continue
     win = pre_roads[int(cy_) - 14:int(cy_) + 15, int(cx_) - 14:int(cx_) + 15]
     forest_frac = np.isin(win, [FOREST, SWAMP_FOREST, DEADFOREST, MUSHROOM]).mean()
     kind = "market" if near_town else "sign"
@@ -285,10 +299,10 @@ M_DIRT, M_COBBLE, M_GRAVEL, M_BOARD, M_DARK, M_PAVED = 1, 2, 3, 4, 5, 6
 yy_, xx_ = np.mgrid[0:H, 0:W]
 town = np.zeros((H, W), bool)
 for name, mx, my, kind, rad in PLACES:
-    if kind in ("village", "village_small", "outpost", "home"):
+    if kind in ("village", "village_small", "outpost", "home", "academy", "port", "dwarf_hold"):
         town |= (xx_ - mx) ** 2 + (yy_ - my) ** 2 < 38 ** 2
 del yy_, xx_
-city_m = ellipse_mask(((CITY[0][0], CITY[0][1]), CITY[1] + 22, CITY[2] + 22))
+city_m = ellipse_mask(((CITY[0][0], CITY[0][1]), CITY[1] + 22, CITY[2] + 22)) | ellipse_mask(((CASTLE[0][0], CASTLE[0][1]), CASTLE[1] + 18, CASTLE[2] + 18))
 cl = np.zeros((H, W), np.uint8)       # tâm đường, giá trị = vật liệu
 u = pre_roads
 mat = np.full((H, W), M_DIRT, np.uint8)

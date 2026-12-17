@@ -2,10 +2,10 @@ extends Node
 ## Chụp ảnh các vùng của thế giới mở: godot --path . -- --worldshots
 
 const D := preload("res://scripts/world_data.gd")
-const SPOTS := ["Rừng Bình Minh", "Trấn Quang Minh", "Tháp Canh Bình Minh", "Đồn Gác Vết Nứt", "Cầu Tàn Tro",
-	"Đầm Lầy Sương Mù", "Làng Nước Đen", "Rừng Cây Chết", "Đỉnh Tháp Hắc Ám (Malakor)", "Vực Hư Không",
-	"Thành Phố Cảng Aethelport", "Rừng Gai Hư Không", "Phế Tích Chiến Trường Xưa", "Bến Thuyền Gió",
-	"Rừng Sương Đêm", "Mỏ Pha Lê", "Xóm Biên Thùy", "Đồi Gió Lộng"]
+const SPOTS := ["Rừng Dawnlight", "Kinh Đô Aurelia", "Trấn Dawnlight", "Thành Veritas", "Liên Minh Khaz-Rûn",
+	"Bến Thuyền Gió", "Tháp Canh Bình Minh", "Bãi Đá Ngầm", "Đồi Windswept", "Rừng Blackmist", "Cảng Aethelport",
+	"Đồng Hoang Triumph", "Tháp Canh Triumph", "Đồn Gác Vết Nứt", "Đầm Lầy Mist", "Phế Tích Battlefield",
+	"Hang Hỏa Long Ignisvar", "Lối Vào Deadwood", "Rừng Deadwood", "Tháp Black Tower", "Làng Đá Xám"]
 
 
 func _ready() -> void:

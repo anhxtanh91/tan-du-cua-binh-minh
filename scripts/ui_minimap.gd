@@ -54,7 +54,7 @@ func _process(_d: float) -> void:
 	var g: Vector2 = (p.global_position - D.GRID_ORIGIN) / float(D.CELL)
 	(view.material as ShaderMaterial).set_shader_parameter("center", g / Vector2(MAP.get_size()))
 	var ow = GS.main.overworld if GS.main != null else null
-	var nm: String = ow.current_place if ow != null and ow.current_place != "" else "Làng Khởi Đầu"
+	var nm: String = ow.current_place if ow != null and ow.current_place != "" else "Làng Peacehaven"
 	title.text = nm.to_upper()
 	queue_redraw()
 

@@ -647,6 +647,66 @@ func _build_place(pl: Array, rng: RandomNumberGenerator) -> void:
 			if kind == "crystal_mine":
 				_light(c, 90, Color(0.6, 0.9, 1.0), 0.9, 0.05)
 			_sign_near(c, name, rng)
+		"castle":
+			# Kinh Đô Aurelia: lâu đài ở giữa thành, cờ và đuốc hai bên cổng
+			_building("fort", c + Vector2(0, 40), 0.42, WRES)
+			var keep := _building("tower", c + Vector2(0, -10), 0.24, WRES)
+			keep.scale = Vector2(1.3, 1.3)
+			for dx in [-90, 90]:
+				_solid_prop(c + Vector2(dx, 70), "torch")
+				_light(c + Vector2(dx, 46), 70, Color(1, 0.85, 0.5), 0.9, 0.1)
+			_sign_near(c + Vector2(0, 200), name, rng)
+			return
+		"lair":
+			# Hang Hỏa Long Ignisvar: miệng hang đỏ rực, đá cháy xém
+			var lq := c if not is_blocked(c) else _free_spot(c, rng, 80)
+			if lq != Vector2.INF:
+				_building("cave", lq, 0.5, WRES, Color(1.0, 0.7, 0.55))
+				_light(lq + Vector2(0, -14), 120, Color(1.0, 0.45, 0.15), 1.5, 0.35)
+			for i in range(8):
+				var q := _free_spot(c, rng, 110)
+				if q != Vector2.INF:
+					_solid_prop(q, "rock" if i % 2 else "rock2")
+			_sign_near(c, name, rng)
+		"academy":
+			# Thành Veritas: Đại Thư Viện Archivum + nhà học giả
+			var aq := c if _area_ok(c, 90, 40) else _free_spot(c, rng, 60)
+			if aq != Vector2.INF:
+				_building("bld_church", aq)
+				_light(aq + Vector2(0, -60), 80, Color(0.8, 0.85, 1.0), 0.9, 0.05)
+			for h in [["bld_house", Vector2(-230, 40)], ["bld_cottage", Vector2(220, 30)], ["bld_cottage", Vector2(-120, 210)], ["bld_house", Vector2(150, 220)]]:
+				var q: Vector2 = c + h[1]
+				if _area_ok(q, 80, 30) and not _in_market(q, 60.0):
+					_building(h[0], q)
+			_sign_near(c, name + " · Đại Thư Viện Archivum", rng)
+		"dwarf_hold":
+			# Liên Minh Khaz-Rûn: pháo đài đá tựa vào Dãy Iron-Soul, cửa hầm mỏ, lò rèn
+			var fq := c if _area_ok(c, 80, 20) else _free_spot(c, rng, 60)
+			if fq != Vector2.INF:
+				_building("fort", fq, 0.42, WRES)
+				for dx in [-50, 50]:
+					_light(fq + Vector2(dx, -50), 60, Color(1, 0.7, 0.4), 1.0, 0.15)
+			var mq := _free_spot(c + Vector2(90, -60), rng, 60)
+			if mq != Vector2.INF:
+				_building("cave", mq, 0.5, WRES)
+			for k in ["anvil", "crates", "cart"]:
+				var q := _free_spot(c, rng, 110)
+				if q != Vector2.INF:
+					_building(k, q, 0.45)
+			_sign_near(c, name, rng)
+		"dawn_tower":
+			# Tháp Canh Bình Minh: tháp canh duyên hải đổ nát (cửa vào do story_world.gd đặt)
+			_building("tower_ruin", c, 0.24, WRES)
+			_building("tower_ruin", c + Vector2(70, 30), 0.24, WRES).scale = Vector2(0.8, 0.8)
+			for i in range(5):
+				var q := _free_spot(c, rng, 120)
+				if q != Vector2.INF:
+					_solid_prop(q, "rock2")
+		"reef":
+			for i in range(9):
+				var q := _free_spot(c, rng, 90)
+				if q != Vector2.INF:
+					_solid_prop(q, "rock" if i % 3 else "rock2")
 		"port":
 			for k in ["crates", "crates", "wagon", "hay"]:
 				var q := _free_spot(c, rng, 70)
@@ -738,6 +798,9 @@ func _in_city_plate(p: Vector2, pad: float) -> bool:
 func _city_ok(p: Vector2, half_w: float, depth: float) -> bool:
 	if _in_city_plate(p, half_w + 20.0):
 		return false
+	for pl in D.PLACES:
+		if pl[2] == "castle" and p.distance_to(pl[1] + Vector2(0, 30)) < 150.0 + half_w:
+			return false
 	for o in [Vector2(-half_w, 0), Vector2(half_w, 0), Vector2(-half_w, -depth), Vector2(half_w, -depth), Vector2.ZERO, Vector2(0, 12), Vector2(-half_w, 12), Vector2(half_w, 12)]:
 		if bio(p + o) != D.COBBLE:
 			return false
