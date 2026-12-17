@@ -6,13 +6,13 @@ extends Node2D
 
 signal erupted(at: Vector2)
 
+const SU := preload("res://scripts/sprite_util.gd")
 const R := 17.0          # bán kính vùng sát thương (trục ngang)
 const SQUASH := 0.5      # dẹt theo phối cảnh
 
 var delay := 1.0
 var _t := 0.0
 var _burst_t := -1.0
-var _shards: Array = []
 var _mark: Node2D
 
 
@@ -23,19 +23,6 @@ func _ready() -> void:
 	_mark.z_as_relative = false
 	_mark.draw.connect(_draw_mark)
 	add_child(_mark)
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
-	for i in range(7):
-		var a := rng.randf_range(0, TAU)
-		var rr := rng.randf_range(0.0, R * 0.75)
-		_shards.append({
-			"base": Vector2(cos(a) * rr, sin(a) * rr * SQUASH),
-			"h": rng.randf_range(16, 34) * (1.0 - rr / (R * 1.4)),
-			"w": rng.randf_range(3.5, 6.5),
-			"lean": rng.randf_range(-0.35, 0.35) + (cos(a) * rr / R) * 0.3,
-			"delay": rng.randf_range(0.0, 0.07),
-		})
-	_shards.sort_custom(func(a, b): return a["base"].y < b["base"].y)
 
 
 func _process(delta: float) -> void:
@@ -46,6 +33,7 @@ func _process(delta: float) -> void:
 	modulate = Color(want.r / maxf(amb.r, 0.15), want.g / maxf(amb.g, 0.15), want.b / maxf(amb.b, 0.15))
 	if _burst_t < 0.0 and _t >= delay:
 		_burst_t = 0.0
+		_erupt_sprite()
 		erupted.emit(global_position)
 	elif _burst_t >= 0.0:
 		_burst_t += delta
@@ -84,31 +72,13 @@ func _draw_mark() -> void:
 			_mark.draw_line(v * (R - 4.0), v * (R + 1.0), Color(0.85, 0.6, 1.0, 0.85), 1.0)
 
 
+func _erupt_sprite() -> void:
+	var sp := SU.make_sprite("res://assets/fx/void_spike", {"erupt": [[1, 2, 3, 4, 5, 6, 7, 8], 13, false]}, Vector2(-24, -52))
+	add_child(sp)
+	sp.play("erupt")
+
+
 func _draw() -> void:
-	if _burst_t < 0.0:
-		return
-	for s in _shards:
-		var t: float = _burst_t - s["delay"]
-		if t <= 0.0:
-			continue
-		# đâm lên rất nhanh, rung nhẹ, rồi lún xuống
-		var grow := clampf(t / 0.07, 0.0, 1.0)
-		var sink := clampf((t - 0.35) / 0.3, 0.0, 1.0)
-		var h: float = s["h"] * grow * (1.0 - sink)
-		if h < 1.0:
-			continue
-		var b: Vector2 = s["base"]
-		var w: float = s["w"]
-		var tip := b + Vector2(sin(s["lean"]) * h, -cos(s["lean"]) * h)
-		var l := b + Vector2(-w, 0)
-		var r := b + Vector2(w, 0)
-		var a := 1.0 - sink * 0.6
-		draw_colored_polygon(PackedVector2Array([l, tip, r]), Color(0.1, 0.02, 0.17, a))
-		# mặt sáng bên phải + viền
-		var mid := b + Vector2(w * 0.15, 0)
-		draw_colored_polygon(PackedVector2Array([mid, tip, r]), Color(0.32, 0.12, 0.5, a))
-		draw_polyline(PackedVector2Array([l, tip, r]), Color(0.85, 0.6, 1.0, 0.9 * a), 1.0)
-		draw_line(tip, tip.lerp(mid, 0.35), Color(1.0, 0.9, 1.0, a), 1.0)
 	# loé sáng ở chân lúc vừa nổ
-	if _burst_t < 0.12:
+	if _burst_t >= 0.0 and _burst_t < 0.12:
 		draw_colored_polygon(_ellipse(R * 0.55), Color(0.9, 0.75, 1.0, 0.3 * (1.0 - _burst_t / 0.12)))
