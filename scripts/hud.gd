@@ -39,6 +39,7 @@ var menu_desc: Label
 var menu_list: VBoxContainer
 var boss_root: Control
 var boss_bar: ColorRect
+var boss_label: Label
 var help_panel: PanelContainer
 var region_label: Label
 var item_slots: Array[Control] = []
@@ -288,6 +289,7 @@ void fragment(){
 	boss_root.visible = false
 	root.add_child(boss_root)
 	var bn := _label("KỴ SĨ HƯ KHÔNG", FONT_S, Color("#c9b8ff"))
+	boss_label = bn
 	bn.size = Vector2(200, 10)
 	bn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_root.add_child(bn)
@@ -542,6 +544,7 @@ func _update_boss() -> void:
 		if is_instance_valid(b) and not b.dead and b.engaged and GS.player != null and b.global_position.distance_to(GS.player.global_position) < 260:
 			show = true
 			boss_bar.size.x = 198.0 * clampf(b.hp / b.max_hp, 0.0, 1.0)
+			boss_label.text = b.get("boss_name") if b.get("boss_name") != null else "KỴ SĨ HƯ KHÔNG"
 	boss_root.visible = show
 
 

@@ -115,7 +115,6 @@ func _run() -> void:
 	# ---------------- Prologue
 	await wait(1.2)
 	await shot("prologue_start")
-	print("[ST] malakor vis=", P.malakor.visible, " pos=", P.malakor.global_position, " player=", GS.player.global_position, " anim=", P.malakor.animation, " mod=", P.malakor.modulate, " z=", P.malakor.z_index)
 	await wait(2.0)
 	await shot("prologue_title")
 	while P.stage < 1:
@@ -132,6 +131,21 @@ func _run() -> void:
 	await kill_wave(P.wave)
 	while P.stage < 3:
 		await wait(0.2)
+	await wait(2.5)
+	await shot("prologue_boss")
+	GS.god_mode = true
+	var n := 0
+	while P.stage == 3:
+		if n == 14:
+			await shot("prologue_boss_p2")
+		if P.malakor.can_be_damaged():
+			P.malakor.take_damage(30.0, P.malakor.global_position + Vector2(0, 20))
+		for e in P.wave:
+			if is_instance_valid(e) and not e.dead and n % 3 == 0:
+				e.take_damage(9999.0, e.global_position + Vector2(-5, 0))
+		n += 1
+		await wait(0.5)
+	print("[ST] boss knelt after ", n, " ticks, hp=", P.malakor.hp)
 	await wait(1.0)
 	GS.player.global_position = P.malakor.position + Vector2(-10, 40)
 	await wait(0.5)
@@ -142,7 +156,8 @@ func _run() -> void:
 	await wait(1.9)
 	await shot("prologue_betrayal")
 	auto_dialog = true
-	while P.stage == 4 and GS.player.move_mult > 0.5:
+	GS.god_mode = false
+	while P.stage == 5 and GS.player.move_mult > 0.5:
 		await wait(0.1)
 	await wait(1.4)
 	await shot("prologue_traitor")

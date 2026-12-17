@@ -3,6 +3,8 @@ extends Node2D
 
 var origin := Vector2.ZERO
 var width := 6.0
+var a_rel := Vector2(30, 60)
+var b_rel := Vector2(560, 330)
 var _pts: PackedVector2Array
 var _t := 0.0
 
@@ -10,10 +12,10 @@ var _t := 0.0
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 500
-	var a := origin + Vector2(30, 60)
-	var b := origin + Vector2(560, 330)
-	for i in range(34):
-		var t := i / 33.0
+	var a := origin + a_rel
+	var b := origin + b_rel
+	for i in range(26):
+		var t := i / 25.0
 		var p := a.lerp(b, t) + Vector2(rng.randf_range(-10, 10), rng.randf_range(-10, 10))
 		_pts.append(p)
 

@@ -16,6 +16,7 @@ extends Node
 const THRALL := preload("res://scripts/story/ash_thrall.gd")
 const SU := preload("res://scripts/sprite_util.gd")
 const FX := preload("res://scripts/fx.gd")
+const A8 := preload("res://scripts/anim8.gd")
 
 var story: Node
 var active := false
@@ -25,7 +26,7 @@ var wave: Array = []
 var aelion: Node2D
 var thrain: Node2D
 var traitor: Node2D
-var malakor: AnimatedSprite2D
+var malakor: CharacterBody2D
 var chest_light: Node2D
 var rift: Node2D
 var ash_fx: CPUParticles2D
@@ -39,13 +40,17 @@ var _drone: AudioStreamPlayer
 var _heart: AudioStreamPlayer
 var _sfx := {}
 var backdrop: CanvasLayer
+var _thrain_cd := 1.5
+var _thrain_busy := false
+var _bark_t := 6.0
 
-const SIZE := Vector2(960, 540)
-const MALAKOR_AT := Vector2(480, 236)
-const AELION_AT := Vector2(318, 278)
-const THRAIN_AT := Vector2(664, 296)
-const TRAITOR_AT := Vector2(548, 388)
-const START_AT := Vector2(480, 318)
+const MALAKOR_GD := preload("res://scripts/story/malakor.gd")
+const SIZE := Vector2(640, 400)            # sân đá nhỏ, dồn trận đánh vào một khung
+const MALAKOR_AT := Vector2(320, 176)
+const AELION_AT := Vector2(176, 214)
+const THRAIN_AT := Vector2(474, 226)
+const TRAITOR_AT := Vector2(372, 322)
+const START_AT := Vector2(320, 262)
 
 
 func objective() -> String:
@@ -55,6 +60,8 @@ func objective() -> String:
 		2:
 			return "Phá thế thủ của Quỷ Khiên Sắt (%d còn lại)" % _alive()
 		3:
+			return "Đánh bại Quỷ Vương Malakor cùng đồng đội"
+		4:
 			return "Kết liễu Quỷ Vương Malakor"
 		_:
 			return "..."
@@ -83,11 +90,11 @@ func build() -> void:
 	# để lúc nào cũng thấy (khung 270px không đủ chứa cả tháp lẫn Malakor và người chơi)
 	_build_backdrop()
 	# sân đá: cột vỡ, đá; vòm đá vỡ phía đông nơi Thrain trấn giữ
-	for p in [Vector2(150, 190), Vector2(820, 200), Vector2(120, 430), Vector2(860, 440), Vector2(330, 170), Vector2(640, 170)]:
+	for p in [Vector2(70, 120), Vector2(580, 110), Vector2(60, 340), Vector2(590, 350), Vector2(210, 96), Vector2(430, 96)]:
 		room.prop("res://assets/world/pillar.png", o + p, true, 1.2)
 	for p in [THRAIN_AT + Vector2(-26, -6), THRAIN_AT + Vector2(30, -6)]:
 		room.prop("res://assets/world/pillar_full.png", o + p, true, 1.3)
-	for p in [Vector2(230, 360), Vector2(260, 480), Vector2(720, 480), Vector2(600, 500), Vector2(410, 470), Vector2(780, 360)]:
+	for p in [Vector2(120, 270), Vector2(200, 372), Vector2(470, 372), Vector2(540, 300)]:
 		room.prop("res://assets/env/rock2.png", o + p, true, 1.0)
 	room.prop("res://assets/env/rock.png", o + AELION_AT + Vector2(0, 14), true, 2.0)   # mỏm đá của Aelion
 	# khe nứt (Vết Nứt Balance đang mở) chạy chéo phía tây
@@ -95,6 +102,8 @@ func build() -> void:
 	rift.z_index = -7
 	rift.set_script(preload("res://scripts/story/rift_fx.gd"))
 	rift.origin = o
+	rift.a_rel = Vector2(16, 40)
+	rift.b_rel = Vector2(372, 236)
 	story.main.add_child(rift)
 	# đồng minh phía trước, quay LƯNG về người chơi, ngược sáng trong khói tro
 	aelion = story.npc("Cung thủ Tiên Tộc", {"idle": [[12, 27], 1.6, true]}, o + AELION_AT)
@@ -108,19 +117,18 @@ func build() -> void:
 	aelion.anim8_id = "lyra"
 	thrain.anim8_id = "garan"
 	traitor.anim8_id = "guard"
-	# Malakor giao chiến giữa sân đá ngay từ đầu
-	malakor = SU.make_sprite("res://assets/boss", {"idle": [[1, 2], 2, true], "strike": [[7, 8, 11, 12], 6, false],
-		"kneel": [[22], 1, true], "fall": [[22, 23, 24], 3, false]}, Vector2(-28, -47))
-	malakor.scale = Vector2(1.6, 1.6)
-	malakor.modulate = Color(0.55, 0.45, 0.6)
+	# Malakor giao chiến giữa sân đá ngay từ đầu (chưa nhận đòn: đang đấu với Aelion và Thrain)
+	malakor = MALAKOR_GD.new()
 	malakor.position = o + MALAKOR_AT
-	malakor.play("idle")
+	malakor.home = malakor.position
+	malakor.arena = Rect2(o + Vector2(24, 60), SIZE - Vector2(48, 84))
+	malakor.summon_cb = _boss_summon
+	malakor.knelt.connect(_to_finish)
 	story.ysort.add_child(malakor)
-	story.block(Rect2(malakor.position + Vector2(-34, -16), Vector2(68, 16)))
 	chest_light = preload("res://scripts/light_source.gd").new()
-	chest_light.radius = 70.0
+	chest_light.radius = 46.0
 	chest_light.color = Color(0.9, 0.85, 1.0)
-	chest_light.base_energy = 0.7
+	chest_light.base_energy = 0.45
 	chest_light.flicker = 0.3
 	chest_light.night_only = false
 	chest_light.position = malakor.position + Vector2(0, -44)
@@ -301,7 +309,7 @@ func backdrop_tint(a: float) -> void:
 	var amb: Color = room.ambient
 	var head := Vector2(-999, 999)
 	if is_instance_valid(malakor) and malakor.visible:
-		head = story.main.get_viewport().get_canvas_transform() * (malakor.global_position + Vector2(0, -76))
+		head = story.main.get_viewport().get_canvas_transform() * (malakor.global_position + Vector2(0, -96))
 	for c in backdrop.get_children():
 		var sp := c as Sprite2D
 		var w: float = sp.texture.get_width() * sp.scale.x
@@ -328,61 +336,187 @@ func _process(delta: float) -> void:
 			_play("clang", randf_range(-14.0, -8.0), randf_range(0.85, 1.15))
 			if randf() < 0.5:
 				malakor.play("strike")
-				malakor.animation_finished.connect(func(): malakor.play("idle"), CONNECT_ONE_SHOT)
+				malakor.sprite.animation_finished.connect(func(): malakor.play("idle"), CONNECT_ONE_SHOT)
 				story.shake(0.8, 0.25)
+				_ally_recoil(thrain if randf() < 0.6 else aelion)
 		_hiss_t -= delta
 		if _hiss_t <= 0.0:
 			_hiss_t = randf_range(9.0, 14.0)
 			_play("hiss", -10.0)
 			rift.grow(1.5)
-	# Aelion bắn tên ánh sáng cản đợt quái
-	if stage in [1, 2]:
+	chest_light.position = malakor.position + Vector2(0, -60)
+	# Aelion bắn tên ánh sáng, Thrain vung búa: cả hai cùng đánh
+	if stage in [1, 2, 3]:
 		_arrow_t -= delta
 		if _arrow_t <= 0.0:
-			_arrow_t = 3.2
+			_arrow_t = 1.6 if stage == 3 else 2.2
 			_light_arrow()
+		_thrain_ai(delta)
+		_bark_t -= delta
+		if _bark_t <= 0.0:
+			_bark_t = randf_range(7.0, 11.0)
+			_bark()
+	if stage in [1, 2]:
 		if _alive() == 0 and not wave.is_empty():
 			wave.clear()
 			if stage == 1:
 				await story.wait(1.2)
 				_spawn_wave2()
 			elif stage == 2:
-				_to_malakor()
+				_to_boss()
 	# Cảnh 2: nhát chém kết liễu của Varen
-	if stage == 3:
+	if stage == 4:
 		var p = GS.player
-		if p.state == p.S.ATTACK and p.global_position.distance_to(malakor.position) < 64.0:
+		if p.state == p.S.ATTACK and p.global_position.distance_to(malakor.position) < 70.0:
 			_betrayal()
 	if Engine.get_process_frames() % 30 == 0:
 		GS.objectives_changed.emit()
 
 
 func _light_arrow() -> void:
-	var tgt: Node2D = null
-	for e in wave:
-		if is_instance_valid(e) and not e.dead and e.kind == "thrall":
-			tgt = e
-			break
+	var tgt: Node2D = _nearest_enemy(aelion.global_position, 999.0, true)
 	if tgt == null:
 		return
-	var ln := Line2D.new()
-	ln.width = 2.0
-	ln.default_color = Color(1.0, 0.95, 0.6, 0.95)
-	ln.points = PackedVector2Array([aelion.global_position + Vector2(0, -30), tgt.global_position + Vector2(0, -10)])
-	ln.z_index = 6
-	story.main.add_child(ln)
-	var tw := ln.create_tween()
-	tw.tween_property(ln, "modulate:a", 0.0, 0.35)
-	tw.tween_callback(ln.queue_free)
-	tgt.take_damage(6.0, aelion.global_position, "light")
+	var from: Vector2 = aelion.global_position + Vector2(0, -26)
+	var to: Vector2 = tgt.global_position + Vector2(0, -12 if tgt != malakor else -50)
+	aelion.set("_dir", A8.dir8(to - from, "n"))
+	# mũi tên ánh sáng bay thật (không phải tia tức thời)
+	var ar := Line2D.new()
+	ar.width = 2.0
+	ar.default_color = Color(1.0, 0.95, 0.6, 1.0)
+	var dirv := (to - from).normalized()
+	ar.points = PackedVector2Array([Vector2.ZERO, -dirv * 12.0])
+	ar.position = from
+	ar.z_index = 6
+	story.main.add_child(ar)
+	var tw := ar.create_tween()
+	tw.tween_property(ar, "position", to, from.distance_to(to) / 420.0)
+	tw.tween_callback(_arrow_hit.bind(weakref(tgt), to))
+	tw.tween_callback(ar.queue_free)
+
+
+func _arrow_hit(wr: WeakRef, to: Vector2) -> void:
+	FX.spawn_ring(story.main, to, 8.0, Color(1, 0.95, 0.6))
+	var tgt = wr.get_ref()
+	if tgt != null and not tgt.dead:
+		tgt.take_damage(5.0 if tgt == malakor else 9.0, aelion.global_position, "light")
+
+
+## Kẻ địch gần nhất (Quỷ Tro trước, rồi Malakor khi đã vào trận)
+func _nearest_enemy(from: Vector2, max_d: float, allow_boss := false) -> Node2D:
+	var best: Node2D = null
+	var bd := max_d
+	for e in wave:
+		if is_instance_valid(e) and not e.dead:
+			var d := from.distance_to(e.global_position)
+			if d < bd:
+				bd = d
+				best = e
+	if best == null and allow_boss and stage == 3 and malakor.can_be_damaged():
+		if from.distance_to(malakor.global_position) < max_d:
+			best = malakor
+	return best
+
+
+## Thrain cầm búa xông vào kẻ địch gần nhất, vung búa (sóng chấn nhỏ), rồi lui về giữ vòm đá
+func _thrain_ai(delta: float) -> void:
+	if _thrain_busy:
+		return
+	_thrain_cd -= delta
+	if _thrain_cd > 0.0:
+		return
+	var home: Vector2 = room.rect.position + THRAIN_AT
+	var tgt: Node2D = _nearest_enemy(home, 260.0, true)
+	if tgt == null:
+		if thrain.position.distance_to(home) > 6.0:
+			_thrain_busy = true
+			thrain.walk_to(home, 70.0, func():
+				thrain.set("_dir", "n")
+				_thrain_busy = false)
+		_thrain_cd = 0.8
+		return
+	_thrain_busy = true
+	var side := 1.0 if thrain.position.x >= tgt.global_position.x else -1.0
+	var reach := 34.0 if tgt == malakor else 16.0
+	var stand: Vector2 = tgt.global_position + Vector2(side * reach, 4)
+	thrain.walk_to(stand, 90.0, _thrain_swing.bind(weakref(tgt)))
+
+
+func _thrain_swing(wr: WeakRef) -> void:
+	var tgt = wr.get_ref()
+	if not active or stage > 3:
+		_thrain_busy = false
+		return
+	thrain.set("_dir", A8.dir8(tgt.global_position - thrain.position, "n") if is_instance_valid(tgt) else "n")
+	# giơ búa (nhấc người lên) rồi nện xuống
+	var base: Vector2 = thrain.position
+	var tw := thrain.create_tween()
+	tw.tween_property(thrain, "position", base + Vector2(0, -6), 0.22).set_ease(Tween.EASE_OUT)
+	tw.tween_property(thrain, "position", base, 0.08).set_ease(Tween.EASE_IN)
+	await tw.finished
+	_play("clang", -6.0, randf_range(0.7, 0.85))
+	FX.spawn_ring(story.main, thrain.position + Vector2(0, -2), 26.0, Color(1.0, 0.75, 0.4))
+	story.shake(1.2, 0.2)
+	if is_instance_valid(tgt) and not tgt.dead:
+		tgt.take_damage(8.0 if tgt == malakor else 14.0, thrain.position, "physical")
+		if tgt != malakor and tgt.has_method("apply_knockback"):
+			tgt.apply_knockback((tgt.global_position - thrain.position).normalized() * 120.0)
+	_thrain_cd = randf_range(1.2, 2.0) if stage < 3 else randf_range(2.2, 3.4)
+	_thrain_busy = false
+
+
+## Đồng minh trúng đòn của Malakor: bị hất lùi một quãng
+func _ally_recoil(n: Node2D) -> void:
+	if not is_instance_valid(n):
+		return
+	var away: Vector2 = (n.position - malakor.position).normalized() * 14.0
+	var tw := n.create_tween()
+	tw.tween_property(n, "position", n.position + away, 0.15).set_ease(Tween.EASE_OUT)
+	FX.spawn_ring(story.main, n.position + Vector2(0, -14), 12.0, Color(0.8, 0.5, 1.0))
+
+
+## Câu hô ngắn trong lúc đánh (chữ nổi trên đầu, không mở hộp thoại)
+func _bark() -> void:
+	var lines_t := ["Giữ hàng!", "Đập nát chúng!", "Kết giới còn trụ!", "Hướng ngực hắn!"]
+	var lines_a := ["Ánh sáng, dẫn đường!", "Ta yểm trợ!", "Nhắm vào lõi!"]
+	if randf() < 0.55:
+		FX.spawn_text(story.main, thrain.position + Vector2(0, -44), lines_t[randi() % lines_t.size()], Color(1.0, 0.85, 0.55))
+	else:
+		FX.spawn_text(story.main, aelion.position + Vector2(0, -44), lines_a[randi() % lines_a.size()], Color(0.85, 1.0, 0.8))
+
+
+## Cảnh 2a: Malakor thức tỉnh giao chiến trực diện với Varen
+func _to_boss() -> void:
+	stage = 3
+	_play("horn", -2.0, 0.8)
+	story.shake(2.0, 0.6)
+	malakor.awaken()
+	_hint("boss", "Malakor lao vào! Đỡ (L) đúng nhịp nhát chém, lướt (Space) xuyên vòng xung kích")
+	GS.objectives_changed.emit()
+
+
+## Malakor gọi Quỷ Tro trèo lên từ khe nứt
+func _boss_summon() -> void:
+	_play("hiss", -4.0)
+	rift.grow(2.0)
+	var pts: PackedVector2Array = rift.points()
+	for i in range(3):
+		var e := THRALL.new()
+		e.kind = "thrall"
+		e.position = pts[int(pts.size() * (0.35 + i * 0.18))] + Vector2(8, 10)
+		story.ysort.add_child(e)
+		wave.append(e)
 
 
 ## Malakor kiệt sức, quỵ xuống giữa sân đá: chờ nhát chém của Varen
-func _to_malakor() -> void:
-	stage = 3
-	malakor.play("kneel")
-	chest_light.radius = 90.0
-	chest_light.base_energy = 1.4
+func _to_finish() -> void:
+	stage = 4
+	for e in wave:
+		if is_instance_valid(e) and not e.dead:
+			e.despawn(0.6)
+	wave.clear()
+	chest_light.radius = 70.0
+	chest_light.base_energy = 1.2
 	chest_light.flicker = 0.5
 	story.shake(2.0, 0.5)
 	_play("clang", -4.0, 0.7)
@@ -392,9 +526,9 @@ func _to_malakor() -> void:
 
 # ------------------------------------------------------------ Cảnh 2 + 3
 func _betrayal() -> void:
-	if stage != 3:
+	if stage != 4:
 		return
-	stage = 4
+	stage = 5
 	GS.objectives_changed.emit()
 	story.lock(true)
 	var p = GS.player
@@ -402,6 +536,8 @@ func _betrayal() -> void:
 	story.flash(Color(1, 1, 1, 0.9), 0.5)
 	story.shake(3.0, 0.6)
 	_play("clang", 0.0, 0.6)
+	malakor.set_physics_process(false)
+	malakor.engaged = false
 	malakor.play("fall")
 	await story.wait(1.0)
 	# lồng ngực nứt toác: ánh trắng–đen chói lòa
@@ -437,7 +573,7 @@ func _betrayal() -> void:
 	veins.initial_velocity_max = 16.0
 	# người chơi cố xoay lại nhưng trọng lực kéo chậm dần
 	story.lock(false)
-	traitor.position = room.rect.position + Vector2(250, 214)   # đứng ngược sáng ngay rìa khe nứt
+	traitor.position = room.rect.position + Vector2(150, 150)   # đứng ngược sáng ngay rìa khe nứt
 	traitor.set("_dir", "s")
 	var tag := _glint(traitor.global_position + Vector2(4, -20), Color(1.0, 0.85, 0.4))   # thẻ tên kim loại bên thắt lưng
 	var t := 0.0
@@ -527,7 +663,7 @@ func _cut_to_peacehaven() -> void:
 	_drip.play()
 	await story.wait(3.2)
 	active = false
-	stage = 5
+	stage = 6
 	GS.player.move_mult = 1.0
 	GS.hud.set_flashback(false)
 	story.cam_base = Vector2.ZERO
