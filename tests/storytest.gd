@@ -138,6 +138,22 @@ func _run() -> void:
 	while P.stage == 3:
 		if n == 14:
 			await shot("prologue_boss_p2")
+		if n == 4:
+			P.malakor.st = P.malakor.B.SLAM_WINDUP
+			P.malakor.st_t = 0.02
+			await wait(0.3)
+			await shot("prologue_boss_slam")
+		if n == 8:
+			P.malakor.atk_dir = (GS.player.global_position - P.malakor.global_position).normalized()
+			P.malakor.st = P.malakor.B.CHARGE
+			P.malakor.st_t = 0.5
+			P.malakor.set_hitbox(true)
+			await wait(0.25)
+			await shot("prologue_boss_charge")
+		if n == 16:
+			P.malakor._spawn_pillars(GS.player.global_position)
+			await wait(1.0)
+			await shot("prologue_boss_pillars")
 		if P.malakor.can_be_damaged():
 			P.malakor.take_damage(30.0, P.malakor.global_position + Vector2(0, 20))
 		for e in P.wave:

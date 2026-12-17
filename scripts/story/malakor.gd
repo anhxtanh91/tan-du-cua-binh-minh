@@ -35,6 +35,10 @@ var arena := Rect2()
 var sprite: AnimatedSprite2D
 var overlay: Node2D
 var tint := Color(1, 1, 1)
+var aura: CPUParticles2D
+var _ghost_t := 0.0
+var _dust_t := 0.0
+var _hitstop_cd := 0.0
 
 const SC := 1.0   # cao ~45px, nhỉnh hơn người thường (~37px) một chút
 
@@ -77,6 +81,7 @@ func _ready() -> void:
 	overlay.draw.connect(_draw_overlay)
 	add_child(overlay)
 	add_to_group("boss")
+	_build_aura()
 	set_physics_process(true)
 
 
@@ -97,10 +102,128 @@ func awaken() -> void:
 	st = B.ROAR
 	st_t = 1.4
 	FX.spawn_ring(get_parent(), global_position + Vector2(0, -30), 70.0, Color(0.7, 0.4, 1.0))
+	_burst(global_position + Vector2(0, -20), 30, Color(0.85, 0.6, 1.0), Color(0.3, 0.05, 0.5, 0.0), 60.0, 160.0, Vector2.UP, 180.0, Vector2.ZERO, 0.8, 1.5, 3.0)
 
 
-func on_damaged(_kind: String) -> void:
+func on_damaged(kind: String) -> void:
 	hurt_t = 0.1
+	# tia lửa tím–trắng bắn ra từ giáp + khựng hình ngắn cho cảm giác nặng tay
+	var at := global_position + Vector2(randf_range(-6, 6), -24 + randf_range(-6, 6))
+	var c := Color(1.0, 0.95, 0.6) if kind == "light" else Color(0.95, 0.85, 1.0)
+	_burst(at, 10, c, Color(0.6, 0.2, 1.0, 0.0), 60.0, 140.0, Vector2.UP, 180.0, Vector2(0, 160), 0.35, 1.0, 2.0)
+	if _hitstop_cd <= 0.0 and Engine.time_scale == 1.0 and kind != "light":
+		_hitstop_cd = 0.25
+		Engine.time_scale = 0.08
+		get_tree().create_timer(0.055, true, false, true).timeout.connect(func():
+			if Engine.time_scale < 0.1:
+				Engine.time_scale = 1.0)
+
+
+# ------------------------------------------------------------ hiệu ứng
+## Hào quang khói tím bốc lên quanh người (pha 2 dày và sáng hơn)
+func _build_aura() -> void:
+	aura = CPUParticles2D.new()
+	aura.position = Vector2(0, -8)
+	aura.z_index = -1
+	aura.amount = 22
+	aura.lifetime = 1.3
+	aura.local_coords = false
+	aura.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	aura.emission_rect_extents = Vector2(12, 14)
+	aura.direction = Vector2.UP
+	aura.spread = 18.0
+	aura.gravity = Vector2(0, -26)
+	aura.initial_velocity_min = 6.0
+	aura.initial_velocity_max = 18.0
+	aura.scale_amount_min = 1.5
+	aura.scale_amount_max = 3.0
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.6))
+	sc.add_point(Vector2(0.3, 1.0))
+	sc.add_point(Vector2(1, 0.0))
+	aura.scale_amount_curve = sc
+	var g := Gradient.new()
+	g.set_color(0, Color(0.55, 0.25, 0.95, 0.75))
+	g.set_color(1, Color(0.15, 0.03, 0.25, 0.0))
+	aura.color_ramp = g
+	add_child(aura)
+
+
+## Một chùm hạt bắn ra một lần rồi tự huỷ
+func _burst(at: Vector2, n: int, c0: Color, c1: Color, vmin: float, vmax: float, dir: Vector2, spread: float,
+		grav: Vector2, life: float, smin := 1.0, smax := 2.0, z := 6) -> void:
+	var p := CPUParticles2D.new()
+	p.global_position = at
+	p.z_index = z
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = n
+	p.lifetime = life
+	p.direction = dir
+	p.spread = spread
+	p.gravity = grav
+	p.initial_velocity_min = vmin
+	p.initial_velocity_max = vmax
+	p.scale_amount_min = smin
+	p.scale_amount_max = smax
+	var g := Gradient.new()
+	g.set_color(0, c0)
+	g.set_color(1, c1)
+	p.color_ramp = g
+	p.emitting = true
+	get_parent().add_child(p)
+	get_tree().create_timer(life + 0.2).timeout.connect(p.queue_free)
+
+
+## Bóng mờ tím đuổi theo khi lao kích
+func _afterimage() -> void:
+	var tex := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+	if tex == null:
+		return
+	var g := Sprite2D.new()
+	g.texture = tex
+	g.centered = false
+	g.offset = sprite.offset
+	g.flip_h = sprite.flip_h
+	g.scale = sprite.scale
+	g.global_position = global_position
+	g.modulate = Color(0.75, 0.4, 1.3, 0.6) * _amb_comp()
+	g.z_index = -1
+	SU.apply_pixel_perfect(g)
+	get_parent().add_child(g)
+	var tw := g.create_tween()
+	tw.tween_property(g, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(g.queue_free)
+
+
+## Vết nứt toả ra từ chỗ dậm, đá vụn văng lên, bụi tro cuộn
+func _slam_fx() -> void:
+	var at := global_position
+	var cr := Node2D.new()
+	cr.global_position = at
+	cr.z_index = -6
+	var rays := []
+	for i in range(7):
+		var a := TAU * i / 7.0 + randf_range(-0.3, 0.3)
+		var pts := PackedVector2Array([Vector2.ZERO])
+		var p := Vector2.ZERO
+		var L := randf_range(40, 70)
+		for k in range(5):
+			p += Vector2.from_angle(a + randf_range(-0.5, 0.5)) * L / 5.0
+			pts.append(Vector2(p.x, p.y * 0.6))
+		rays.append(pts)
+	cr.draw.connect(func():
+		for pts in rays:
+			cr.draw_polyline(pts, Color(0.75, 0.45, 1.0, 0.5), 3.0)
+			cr.draw_polyline(pts, Color(0.05, 0.0, 0.08), 1.5))
+	get_parent().add_child(cr)
+	var tw := cr.create_tween()
+	tw.tween_interval(0.8)
+	tw.tween_property(cr, "modulate:a", 0.0, 1.0)
+	tw.tween_callback(cr.queue_free)
+	_burst(at, 16, Color(0.35, 0.25, 0.3), Color(0.2, 0.12, 0.15, 0.0), 70.0, 150.0, Vector2.UP, 70.0, Vector2(0, 320), 0.7, 1.5, 3.0)
+	_burst(at, 24, Color(0.6, 0.45, 0.5, 0.6), Color(0.4, 0.3, 0.35, 0.0), 30.0, 80.0, Vector2.UP, 180.0, Vector2(0, -10), 0.9, 2.0, 4.0, 2)
+	_burst(at + Vector2(0, -6), 14, Color(0.9, 0.7, 1.0), Color(0.4, 0.1, 0.8, 0.0), 40.0, 110.0, Vector2.UP, 60.0, Vector2(0, -40), 0.6)
 
 
 ## Không bao giờ chết bởi sát thương thường: đến 8% thì quỵ gối chờ nhát kết liễu
@@ -124,6 +247,7 @@ func _kneel() -> void:
 	set_hitbox(false)
 	st = B.KNEEL
 	_pillars.clear()
+	_slam_fx()
 	knelt.emit()
 
 
@@ -143,7 +267,12 @@ func _physics_process(delta: float) -> void:
 	slam_cd -= delta
 	pillar_cd -= delta
 	hurt_t = max(0.0, hurt_t - delta)
+	_hitstop_cd -= delta
 	_tick_pillars(delta)
+	if aura:
+		aura.emitting = not dead and st != B.KNEEL
+		aura.amount = 40 if phase2() else 22
+		aura.color_ramp.set_color(0, Color(0.75, 0.3, 1.0, 0.85) if phase2() else Color(0.55, 0.25, 0.95, 0.7))
 	if dead or st == B.DORMANT or st == B.KNEEL:
 		if st == B.KNEEL:
 			play("kneel")
@@ -221,6 +350,7 @@ func _physics_process(delta: float) -> void:
 		B.SLAM_WINDUP:
 			if st_t <= 0.0:
 				st = B.SLAM
+				_slam_fx()
 				st_t = 0.7
 				_slam_r = 10.0
 				_slam_hit = false
@@ -256,6 +386,17 @@ func _physics_process(delta: float) -> void:
 	if abs(velocity.x) > 3:
 		face = sign(velocity.x)
 	move_and_slide()
+	if st == B.CHARGE:
+		_ghost_t -= delta
+		if _ghost_t <= 0.0:
+			_ghost_t = 0.045
+			_afterimage()
+	if velocity.length() > 20.0:
+		_dust_t -= delta
+		if _dust_t <= 0.0:
+			_dust_t = 0.1 if st == B.CHARGE else 0.32
+			_burst(global_position + Vector2(randf_range(-6, 6), 0), 5, Color(0.55, 0.4, 0.4, 0.55), Color(0.4, 0.3, 0.3, 0.0),
+				8.0, 22.0, Vector2.UP, 80.0, Vector2(0, -8), 0.5, 1.5, 2.5, 0)
 	_update_sprite()
 
 
@@ -270,6 +411,7 @@ func _roar() -> void:
 	st_t = 1.6
 	FX.spawn_text(get_parent(), global_position + Vector2(0, -56), "GRAAAH!", Color(0.85, 0.6, 1.0))
 	FX.spawn_ring(get_parent(), global_position + Vector2(0, -30), 90.0, Color(0.7, 0.4, 1.0))
+	_burst(global_position + Vector2(0, -20), 30, Color(0.85, 0.6, 1.0), Color(0.3, 0.05, 0.5, 0.0), 60.0, 160.0, Vector2.UP, 180.0, Vector2.ZERO, 0.8, 1.5, 3.0)
 	if GS.main and GS.main.story:
 		GS.main.story.shake(2.0, 0.8)
 	if summon_cb.is_valid():
@@ -290,6 +432,8 @@ func _tick_pillars(delta: float) -> void:
 		if pl["t"] <= 0.0 and not pl.get("done", false):
 			pl["done"] = true
 			pl["burst"] = 0.35
+			_burst(pl["pos"], 18, Color(0.95, 0.8, 1.0), Color(0.4, 0.1, 0.8, 0.0), 50.0, 130.0, Vector2.UP, 25.0, Vector2(0, 60), 0.6)
+			_burst(pl["pos"], 10, Color(0.3, 0.2, 0.25), Color(0.2, 0.1, 0.15, 0.0), 40.0, 90.0, Vector2.UP, 90.0, Vector2(0, 260), 0.5, 1.0, 2.0)
 			FX.spawn_ring(get_parent(), pl["pos"], 22.0, Color(0.6, 0.3, 1.0))
 			if p != null and p.global_position.distance_to(pl["pos"]) < 20.0:
 				p.take_hit(damage * 0.8, self)
