@@ -668,6 +668,12 @@ func set_flashback(on: bool) -> void:
 	if clock_ui:
 		clock_ui.visible = not on
 	cur_box.visible = not on
+	if rot_frame:
+		rot_frame.visible = not on
+	if q_box:
+		q_box.visible = not on
+	if e_box:
+		e_box.visible = not on
 
 
 func show_region(name: String) -> void:

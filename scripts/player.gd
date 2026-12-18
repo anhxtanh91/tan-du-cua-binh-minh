@@ -428,7 +428,12 @@ func _try_parry() -> void:
 	state_timer = PARRY_WINDOW
 
 
+var skills_unlocked := true
+
+
 func _try_skill(which: String) -> void:
+	if not skills_unlocked:
+		return
 	if which == "q" and q_cd > 0.0:
 		return
 	if which == "e" and e_cd > 0.0:

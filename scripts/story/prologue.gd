@@ -202,6 +202,7 @@ func begin() -> void:
 	stage = 0
 	SaveManager.s("kael_status/assumed_name", "???")
 	GS.ambient_override = room.ambient
+	GS.player.skills_unlocked = false
 	GS.hud.set_flashback(true)
 	story.cam_base = Vector2(0, -108)
 	story.main.mute_ambience = true
@@ -865,6 +866,7 @@ func _cut_to_peacehaven() -> void:
 	active = false
 	stage = 6
 	GS.player.move_mult = 1.0
+	GS.player.skills_unlocked = true
 	GS.hud.set_flashback(false)
 	story.cam_base = Vector2.ZERO
 	if story._cam != null:
