@@ -891,26 +891,82 @@ func _spawn_ring_3d(pos: Vector3, max_r: float, col: Color, dur: float = 0.45, d
 
 
 func _spawn_arrow_3d(from: Vector3, to: Vector3, tgt_enemy: Dictionary, hit_boss: bool) -> void:
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	var bm: BoxMesh = BoxMesh.new()
-	bm.size = Vector3(0.10, 0.10, 0.95)
-	mi.mesh = bm
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.95, 0.58)
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.92, 0.45)
-	mat.emission_energy_multiplier = 2.6
-	mi.material_override = mat
-	mi.position = from
+	var arrow: Node3D = Node3D.new()
+
+	var shaft_mat: StandardMaterial3D = StandardMaterial3D.new()
+	shaft_mat.albedo_color = Color(1.0, 0.92, 0.56)
+	shaft_mat.emission_enabled = true
+	shaft_mat.emission = Color(1.0, 0.84, 0.36)
+	shaft_mat.emission_energy_multiplier = 2.0
+
+	var tip_mat: StandardMaterial3D = StandardMaterial3D.new()
+	tip_mat.albedo_color = Color(1.0, 0.99, 0.88)
+	tip_mat.emission_enabled = true
+	tip_mat.emission = Color(1.0, 0.95, 0.72)
+	tip_mat.emission_energy_multiplier = 2.8
+
+	var trail_mat: StandardMaterial3D = StandardMaterial3D.new()
+	trail_mat.albedo_color = Color(1.0, 0.88, 0.42, 0.55)
+	trail_mat.emission_enabled = true
+	trail_mat.emission = Color(1.0, 0.80, 0.30)
+	trail_mat.emission_energy_multiplier = 1.6
+	trail_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	# Slender arrow shaft aligned along -Z (forward)
+	var shaft: MeshInstance3D = MeshInstance3D.new()
+	var sbm: BoxMesh = BoxMesh.new()
+	sbm.size = Vector3(0.036, 0.036, 0.92)
+	shaft.mesh = sbm
+	shaft.material_override = shaft_mat
+	arrow.add_child(shaft)
+
+	# Pointed glowing arrowhead cone at -Z tip
+	var tip: MeshInstance3D = MeshInstance3D.new()
+	var tcm: CylinderMesh = CylinderMesh.new()
+	tcm.top_radius = 0.0
+	tcm.bottom_radius = 0.085
+	tcm.height = 0.26
+	tcm.radial_segments = 6
+	tip.mesh = tcm
+	tip.material_override = tip_mat
+	tip.position = Vector3(0.0, 0.0, -0.56)
+	tip.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	arrow.add_child(tip)
+
+	# Crossed golden fletching vanes at +Z rear
+	for rot_z in [0.0, 90.0]:
+		var vane: MeshInstance3D = MeshInstance3D.new()
+		var vbm: BoxMesh = BoxMesh.new()
+		vbm.size = Vector3(0.16, 0.015, 0.22)
+		vane.mesh = vbm
+		vane.material_override = tip_mat
+		vane.position = Vector3(0.0, 0.0, 0.36)
+		vane.rotation_degrees = Vector3(0.0, 0.0, rot_z)
+		arrow.add_child(vane)
+
+	# Translucent golden streak trail behind fletching
+	var trail: MeshInstance3D = MeshInstance3D.new()
+	var trm: BoxMesh = BoxMesh.new()
+	trm.size = Vector3(0.03, 0.03, 0.85)
+	trail.mesh = trm
+	trail.material_override = trail_mat
+	trail.position = Vector3(0.0, 0.0, 0.88)
+	arrow.add_child(trail)
+
+	# CRITICAL: add_child() BEFORE look_at() so Godot 4 orients the arrow properly!
+	add_child(arrow)
+	arrow.position = from
 	if from.distance_to(to) > 0.05:
-		mi.look_at(to, Vector3.UP)
-	add_child(mi)
+		arrow.look_at(to, Vector3.UP)
+
+	var dist: float = from.distance_to(to)
 	_projectiles.append({
-		"mesh": mi,
+		"mesh": arrow,
 		"from": from,
 		"to": to,
+		"arc_h": clampf(dist * 0.14, 0.35, 1.35),
 		"t": 0.0,
-		"dur": maxf(0.18, from.distance_to(to) / 18.0),
+		"dur": clampf(dist / 16.5, 0.22, 0.55),
 		"enemy": tgt_enemy,
 		"hit_boss": hit_boss,
 	})
@@ -918,22 +974,26 @@ func _spawn_arrow_3d(from: Vector3, to: Vector3, tgt_enemy: Dictionary, hit_boss
 
 func _aelion_fire_arrow(cinematic: bool = false) -> void:
 	_aelion_shooting = true
-	for i in range(_aelion_shoot.size()):
-		_aelion_spr.texture = _aelion_shoot[i]
-		await get_tree().create_timer(0.075).timeout
-	var from: Vector3 = _aelion_node.position + Vector3(0.4, 0.95, 0.0)
+	var from: Vector3 = _aelion_node.position + Vector3(0.55, 0.92, 0.0)
 	var tgt_e: Dictionary = _find_nearest_enemy_dict(from)
 	var to: Vector3 = _malakor_node.position + Vector3(0.0, 1.1, 0.0)
 	var hit_b: bool = false
 	if not tgt_e.is_empty():
 		var en: Node3D = tgt_e["node"]
-		to = en.position + Vector3(0.0, 0.75, 0.0)
+		to = en.position + Vector3(0.0, 0.72, 0.0)
 	elif _stage == 3:
 		hit_b = true
-	_spawn_arrow_3d(from, to, tgt_e, hit_b)
-	_play_sfx("clang", -7.0, 1.45)
+	_aelion_spr.flip_h = (to.x < _aelion_node.position.x)
+
+	# Draw frames 0 -> 1 -> release arrow right on frame 2 -> follow-through frame 3!
+	for i in range(_aelion_shoot.size()):
+		_aelion_spr.texture = _aelion_shoot[i]
+		if i == 2:
+			_spawn_arrow_3d(from, to, tgt_e, hit_b)
+			_play_sfx("clang", -7.0, 1.50)
+		await get_tree().create_timer(0.08).timeout
 	if cinematic:
-		await get_tree().create_timer(0.28).timeout
+		await get_tree().create_timer(0.32).timeout
 	_aelion_shooting = false
 
 
@@ -1533,18 +1593,32 @@ func _update_fx_arrays(delta: float) -> void:
 			sp.queue_free()
 			_ghosts.remove_at(i)
 
-	# Projectiles (Aelion's golden 3D arrows)
+	# Projectiles (Aelion's golden 3D light arrows with natural ballistic arc & tangent alignment)
 	for i in range(_projectiles.size() - 1, -1, -1):
 		var pr: Dictionary = _projectiles[i]
 		pr["t"] = float(pr["t"]) + delta
-		var frac: float = clampf(float(pr["t"]) / float(pr["dur"]), 0.0, 1.0)
-		var m: MeshInstance3D = pr["mesh"]
+		var dur: float = float(pr["dur"])
+		var frac: float = clampf(float(pr["t"]) / dur, 0.0, 1.0)
+		var m: Node3D = pr["mesh"]
 		var from_p: Vector3 = pr["from"]
+		var en: Dictionary = pr["enemy"]
+		if not en.is_empty() and not en["dead"] and not en["dying"] and is_instance_valid(en["node"]):
+			var en_node: Node3D = en["node"]
+			pr["to"] = en_node.position + Vector3(0.0, 0.72, 0.0)
+		elif pr["hit_boss"] and _stage == 3:
+			pr["to"] = _malakor_node.position + Vector3(0.0, 1.15, 0.0)
 		var to_p: Vector3 = pr["to"]
-		m.position = from_p.lerp(to_p, frac)
+		var arc_h: float = float(pr["arc_h"])
+
+		var cur_p: Vector3 = from_p.lerp(to_p, frac) + Vector3(0.0, sin(frac * PI) * arc_h, 0.0)
+		var next_f: float = minf(1.0, frac + 0.06)
+		var next_p: Vector3 = from_p.lerp(to_p, next_f) + Vector3(0.0, sin(next_f * PI) * arc_h, 0.0)
+		m.position = cur_p
+		if cur_p.distance_to(next_p) > 0.01:
+			m.look_at(next_p, Vector3.UP)
+
 		if frac >= 1.0:
 			_spawn_ring_3d(to_p, 1.1, Color(1.0, 0.94, 0.52, 0.9), 0.25)
-			var en: Dictionary = pr["enemy"]
 			if not en.is_empty() and not en["dead"] and not en["dying"]:
 				en["hp"] = float(en["hp"]) - 14.0
 				en["hurt"] = 0.16
