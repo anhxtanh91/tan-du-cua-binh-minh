@@ -473,21 +473,21 @@ func _add_red_banner(parent: Node3D, pos: Vector3, size: Vector2) -> void:
 
 
 func _build_octopath_house(parent: Node3D, pos: Vector3, roof_mat: Material, with_dormer: bool, with_banner: bool, rot_y_deg: float = 0.0, with_collider: bool = true) -> void:
-	## Iconic Octopath Traveler compound half-timbered house (matching user's image.png):
-	## - Main 2-story timber-framed body + steep slate-teal pitched roof + 3D dormer window
-	## - Stepped-forward front gable wing with arched wooden door, green louvered shutters & flower boxes
-	## - Dark timber fascia trim, stone chimney, and optional hanging red heraldic banner
+	## Unified Octopath Traveler compound half-timbered house:
+	## - Same cream stucco + weathered dark oak beams (`gable_timber.png` + `wall_octo_front.png`)
+	## - Steep dark teal-slate shingle roofs with dark slate bargeboard eaves trim
+	## - Stepped-forward front gable wing, arched iron-bound wooden door, green louvered shutters & flower boxes
 	var h: Node3D = Node3D.new()
 	h.position = pos
 	h.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
 	parent.add_child(h)
 
 	var timber_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/gable_timber.png", Vector3(2.0, 1.4, 1.0), 0.88, Color(0.95, 0.92, 0.88))
-	var front_door_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_door.png", Vector3(1.0, 1.0, 1.0), 0.86, Color(0.92, 0.90, 0.86))
+	var front_door_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_octo_front.png", Vector3(1.0, 1.0, 1.0), 0.86, Color(0.95, 0.92, 0.88))
 	var base_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.4, 0.45, 1.0), 0.92, Color(0.84, 0.82, 0.78))
 	var trim_mat: StandardMaterial3D = StandardMaterial3D.new()
-	trim_mat.albedo_color = Color(0.20, 0.14, 0.10)
-	trim_mat.roughness = 0.90
+	trim_mat.albedo_color = Color(0.18, 0.22, 0.26)
+	trim_mat.roughness = 0.85
 
 	# 1. Main 2-story rear volume (wide)
 	var mw: float = 4.6
@@ -499,60 +499,59 @@ func _build_octopath_house(parent: Node3D, pos: Vector3, roof_mat: Material, wit
 	# Steep pitched slate-teal roof over main body (ridge runs along X)
 	var main_roof: MeshInstance3D = MeshInstance3D.new()
 	var pm: PrismMesh = PrismMesh.new()
-	pm.size = Vector3(md + 0.85, 2.35, mw + 0.85)
+	pm.size = Vector3(md + 0.85, 2.45, mw + 0.85)
 	main_roof.mesh = pm
 	main_roof.material_override = roof_mat
-	main_roof.position = Vector3(0.0, 0.44 + mh + 1.12, -0.3)
+	main_roof.position = Vector3(0.0, 0.44 + mh + 1.18, -0.3)
 	main_roof.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 	main_roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	h.add_child(main_roof)
+	_add_box(h, Vector3(0.0, 0.44 + mh + 2.38, -0.3), Vector3(mw + 0.96, 0.16, 0.22), trim_mat, false)
 
-	# Dark roof ridge cap beam
-	_add_box(h, Vector3(0.0, 0.44 + mh + 2.28, -0.3), Vector3(mw + 0.92, 0.14, 0.18), trim_mat, false)
-
-	# 2. Stepped-forward Front Gable Wing (just like the signature Octopath house in image.png!)
-	var fw: float = 2.65
+	# 2. Stepped-forward Front Gable Wing (signature Octopath silhouette)
+	var fw: float = 2.75
 	var fh: float = 2.55
-	var fd: float = 2.10
+	var fd: float = 2.15
 	var fx: float = -0.55
 	var fz: float = 1.25
 	_add_box(h, Vector3(fx, 0.22, fz), Vector3(fw + 0.14, 0.44, fd + 0.14), base_mat, with_collider)
 	_add_box(h, Vector3(fx, 0.44 + fh * 0.5, fz), Vector3(fw, fh, fd), timber_mat, with_collider)
 
-	# Arched wooden door facade on front wing
+	# Unified cream-plaster + arched iron-bound wooden door facade
 	var door_quad: MeshInstance3D = MeshInstance3D.new()
 	var dq: QuadMesh = QuadMesh.new()
-	dq.size = Vector2(fw * 0.92, fh * 0.92)
+	dq.size = Vector2(fw * 0.98, fh * 0.98)
 	door_quad.mesh = dq
 	door_quad.material_override = front_door_mat
-	door_quad.position = Vector3(fx, 0.44 + fh * 0.48, fz + fd * 0.5 + 0.025)
+	door_quad.position = Vector3(fx, 0.44 + fh * 0.49, fz + fd * 0.5 + 0.025)
 	h.add_child(door_quad)
 
 	# Steep front gable pitched roof (ridge runs along Z)
 	var wing_roof: MeshInstance3D = MeshInstance3D.new()
 	var wpm: PrismMesh = PrismMesh.new()
-	wpm.size = Vector3(fw + 0.65, 1.95, fd + 0.65)
+	wpm.size = Vector3(fw + 0.72, 2.15, fd + 0.72)
 	wing_roof.mesh = wpm
 	wing_roof.material_override = roof_mat
-	wing_roof.position = Vector3(fx, 0.44 + fh + 0.92, fz)
+	wing_roof.position = Vector3(fx, 0.44 + fh + 1.02, fz)
 	wing_roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	h.add_child(wing_roof)
+	_add_box(h, Vector3(fx, 0.44 + fh + 2.08, fz), Vector3(0.22, 0.16, fd + 0.80), trim_mat, false)
 
 	# Front gable timber triangle fill
 	var gable_tri: MeshInstance3D = MeshInstance3D.new()
 	var gpm: PrismMesh = PrismMesh.new()
-	gpm.size = Vector3(fw - 0.04, 1.68, 0.14)
+	gpm.size = Vector3(fw - 0.04, 1.82, 0.14)
 	gable_tri.mesh = gpm
 	gable_tri.material_override = timber_mat
-	gable_tri.position = Vector3(fx, 0.44 + fh + 0.78, fz + fd * 0.5 + 0.02)
+	gable_tri.position = Vector3(fx, 0.44 + fh + 0.85, fz + fd * 0.5 + 0.02)
 	h.add_child(gable_tri)
 
-	# Shuttered green windows + pastel flower boxes (NEVER flat white boxes!)
-	_add_shuttered_window(h, Vector3(fx + 0.52, 1.48, fz + fd * 0.5 + 0.06), Vector2(1.05, 1.05))
-	_add_shuttered_window(h, Vector3(fx, 0.44 + fh + 0.42, fz + fd * 0.5 + 0.11), Vector2(0.86, 0.86))
-	_add_shuttered_window(h, Vector3(1.32, 1.65, -0.3 + md * 0.5 + 0.05), Vector2(1.12, 1.12))
+	# Shuttered green windows + pastel flower boxes
+	_add_shuttered_window(h, Vector3(fx + 0.62, 1.48, fz + fd * 0.5 + 0.06), Vector2(1.06, 1.06))
+	_add_shuttered_window(h, Vector3(fx, 0.44 + fh + 0.48, fz + fd * 0.5 + 0.11), Vector2(0.86, 0.86))
+	_add_shuttered_window(h, Vector3(1.36, 1.65, -0.3 + md * 0.5 + 0.05), Vector2(1.12, 1.12))
 
-	# 3. 3D Dormer Window jutting out of the main roof slope (upper-right of house, like image.png!)
+	# 3. 3D Dormer Window jutting out of the main roof slope
 	if with_dormer:
 		var dx: float = 1.15
 		var dy: float = 0.44 + mh + 0.72
@@ -560,60 +559,68 @@ func _build_octopath_house(parent: Node3D, pos: Vector3, roof_mat: Material, wit
 		_add_box(h, Vector3(dx, dy, dz), Vector3(1.35, 1.10, 1.20), timber_mat, false)
 		var droof: MeshInstance3D = MeshInstance3D.new()
 		var dpm: PrismMesh = PrismMesh.new()
-		dpm.size = Vector3(1.68, 0.85, 1.45)
+		dpm.size = Vector3(1.68, 0.90, 1.48)
 		droof.mesh = dpm
 		droof.material_override = roof_mat
-		droof.position = Vector3(dx, dy + 0.92, dz)
+		droof.position = Vector3(dx, dy + 0.94, dz)
 		h.add_child(droof)
 		_add_shuttered_window(h, Vector3(dx, dy + 0.02, dz + 0.63), Vector2(1.12, 1.12))
 
-	# 4. Hanging Red Heraldic Banner on gable peak
 	if with_banner:
-		_add_red_banner(h, Vector3(fx, 0.44 + fh + 0.45, fz + fd * 0.5 + 0.14), Vector2(0.58, 1.12))
+		_add_red_banner(h, Vector3(fx, 0.44 + fh + 0.50, fz + fd * 0.5 + 0.14), Vector2(0.58, 1.12))
 
-	# Stone chimney
-	_add_box(h, Vector3(mw * 0.34, 0.44 + mh + 1.85, -0.9), Vector3(0.54, 1.45, 0.54), base_mat, false)
+	_add_box(h, Vector3(mw * 0.34, 0.44 + mh + 1.95, -0.9), Vector3(0.54, 1.45, 0.54), base_mat, false)
 
 
 func _build_church(parent: Node3D, pos: Vector3, roof_mat: Material) -> void:
+	# Unified Octopath half-timbered + stone-plinth Chapel matching every village house!
 	var c: Node3D = Node3D.new()
 	c.position = pos
 	parent.add_child(c)
 
-	var wall_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(3.0, 2.0, 1.0), 0.90, Color(0.88, 0.86, 0.84))
+	var base_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(3.0, 0.6, 1.0), 0.90, Color(0.84, 0.82, 0.78))
+	var timber_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/gable_timber.png", Vector3(2.8, 1.6, 1.0), 0.88, Color(0.95, 0.92, 0.88))
 	_church_glass_mat = _make_mat("res://assets/hd2d/wall_church.png", Vector3(1.0, 1.0, 1.0), 0.55)
 	_church_glass_mat.emission_enabled = true
 	_church_glass_mat.emission_texture = _church_glass_mat.albedo_texture
 	_church_glass_mat.emission = Color(0.96, 0.78, 0.46)
-	_church_glass_mat.emission_energy_multiplier = 0.24
+	_church_glass_mat.emission_energy_multiplier = 0.22
 
-	_add_box(c, Vector3(0.0, 2.0, 0.0), Vector3(6.4, 4.0, 4.6), wall_mat, true)
+	_add_box(c, Vector3(0.0, 0.45, 0.0), Vector3(6.6, 0.9, 4.8), base_mat, true)
+	_add_box(c, Vector3(0.0, 2.45, 0.0), Vector3(6.4, 3.2, 4.6), timber_mat, true)
 
-	# Front Gothic Stained-Glass Facade (rich stained glass, never white blowout!)
 	var fg: MeshInstance3D = MeshInstance3D.new()
 	var fq: QuadMesh = QuadMesh.new()
-	fq.size = Vector2(2.8, 3.3)
+	fq.size = Vector2(2.6, 3.2)
 	fg.mesh = fq
 	fg.material_override = _church_glass_mat
-	fg.position = Vector3(0.0, 1.9, 2.33)
+	fg.position = Vector3(0.0, 2.0, 2.33)
 	c.add_child(fg)
 
-	# Side shuttered windows + banners
-	_add_red_banner(c, Vector3(-2.1, 2.4, 2.36), Vector2(0.56, 1.15))
-	_add_red_banner(c, Vector3(2.1, 2.4, 2.36), Vector2(0.56, 1.15))
+	_add_shuttered_window(c, Vector3(-2.15, 2.15, 2.35), Vector2(1.05, 1.05))
+	_add_shuttered_window(c, Vector3(2.15, 2.15, 2.35), Vector2(1.05, 1.05))
+	_add_red_banner(c, Vector3(-2.15, 3.55, 2.37), Vector2(0.54, 1.08))
+	_add_red_banner(c, Vector3(2.15, 3.55, 2.37), Vector2(0.54, 1.08))
 
-	# High Pitched Roof
 	var roof: MeshInstance3D = MeshInstance3D.new()
 	var pm: PrismMesh = PrismMesh.new()
-	pm.size = Vector3(7.2, 2.6, 5.2)
+	pm.size = Vector3(7.2, 2.8, 5.2)
 	roof.mesh = pm
 	roof.material_override = roof_mat
-	roof.position = Vector3(0.0, 5.25, 0.0)
+	roof.position = Vector3(0.0, 5.4, 0.0)
 	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	c.add_child(roof)
 
-	# Bell Steeple Tower + Spire + Cross
-	_add_box(c, Vector3(0.0, 5.8, 1.1), Vector3(1.8, 2.8, 1.8), wall_mat, false)
+	# Front gable timber triangle matching houses
+	var c_tri: MeshInstance3D = MeshInstance3D.new()
+	var cpm: PrismMesh = PrismMesh.new()
+	cpm.size = Vector3(6.2, 2.4, 0.16)
+	c_tri.mesh = cpm
+	c_tri.material_override = timber_mat
+	c_tri.position = Vector3(0.0, 5.15, 2.32)
+	c.add_child(c_tri)
+
+	_add_box(c, Vector3(0.0, 6.1, 1.0), Vector3(1.8, 2.6, 1.8), timber_mat, false)
 	var spire: MeshInstance3D = MeshInstance3D.new()
 	var scyl: CylinderMesh = CylinderMesh.new()
 	scyl.top_radius = 0.04
@@ -622,7 +629,7 @@ func _build_church(parent: Node3D, pos: Vector3, roof_mat: Material) -> void:
 	scyl.radial_segments = 4
 	spire.mesh = scyl
 	spire.material_override = roof_mat
-	spire.position = Vector3(0.0, 8.3, 1.1)
+	spire.position = Vector3(0.0, 8.5, 1.0)
 	spire.rotation_degrees = Vector3(0.0, 45.0, 0.0)
 	c.add_child(spire)
 
@@ -630,45 +637,35 @@ func _build_church(parent: Node3D, pos: Vector3, roof_mat: Material) -> void:
 	gold.albedo_color = Color(0.95, 0.78, 0.34)
 	gold.metallic = 0.65
 	gold.roughness = 0.32
-	_add_box(c, Vector3(0.0, 9.85, 1.1), Vector3(0.14, 0.88, 0.14), gold, false)
-	_add_box(c, Vector3(0.0, 10.02, 1.1), Vector3(0.58, 0.14, 0.14), gold, false)
+	_add_box(c, Vector3(0.0, 10.0, 1.0), Vector3(0.14, 0.88, 0.14), gold, false)
+	_add_box(c, Vector3(0.0, 10.18, 1.0), Vector3(0.58, 0.14, 0.14), gold, false)
 
 
 func _build_forge(parent: Node3D, pos: Vector3, roof_mat: Material) -> void:
+	# Unified Octopath Half-Timbered Blacksmith House + recessed stone hearth (zero white box blowout!)
 	var f: Node3D = Node3D.new()
 	f.position = pos
-	f.rotation_degrees = Vector3(0.0, -14.0, 0.0)
+	f.rotation_degrees = Vector3(0.0, -10.0, 0.0)
 	parent.add_child(f)
 
-	var stone: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.0, 1.2, 1.0), 0.92, Color(0.76, 0.72, 0.70))
-	var wood: StandardMaterial3D = _make_mat("res://assets/hd2d/roof_wood.png", Vector3(1.0, 1.0, 1.0), 0.90, Color(0.58, 0.42, 0.30))
+	# Build standard unified Octopath house as Garan's Smithy residence
+	_build_octopath_house(f, Vector3(0.0, 0.0, 0.0), roof_mat, true, false, 0.0, true)
 
-	_add_box(f, Vector3(0.0, 1.5, -1.2), Vector3(4.6, 3.0, 1.8), stone, true)
-	_add_box(f, Vector3(-1.1, 3.4, -1.2), Vector3(1.1, 2.2, 1.1), stone, false)
-	for px in [-2.0, 2.0]:
-		_add_box(f, Vector3(px, 1.35, 1.2), Vector3(0.26, 2.7, 0.26), wood, true)
-
-	var roof: MeshInstance3D = MeshInstance3D.new()
-	var pm: PrismMesh = PrismMesh.new()
-	pm.size = Vector3(5.2, 1.6, 4.4)
-	roof.mesh = pm
-	roof.material_override = roof_mat
-	roof.position = Vector3(0.0, 3.65, 0.0)
-	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	f.add_child(roof)
-
+	# Attached side stone hearth & glowing deep-orange coals under dark stone chimney
+	var stone: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(1.5, 1.2, 1.0), 0.92, Color(0.72, 0.70, 0.68))
+	_add_box(f, Vector3(-2.6, 1.1, 0.4), Vector3(1.2, 2.2, 1.4), stone, true)
 	var fire_mat: StandardMaterial3D = StandardMaterial3D.new()
-	fire_mat.albedo_color = Color(1.0, 0.45, 0.12)
+	fire_mat.albedo_color = Color(0.92, 0.30, 0.06)
 	fire_mat.emission_enabled = true
-	fire_mat.emission = Color(1.0, 0.40, 0.08)
-	fire_mat.emission_energy_multiplier = 2.4
-	_add_box(f, Vector3(-0.9, 0.85, -0.22), Vector3(1.15, 0.85, 0.25), fire_mat, false)
+	fire_mat.emission = Color(0.95, 0.32, 0.06)
+	fire_mat.emission_energy_multiplier = 1.15
+	_add_box(f, Vector3(-2.6, 0.72, 1.12), Vector3(0.72, 0.46, 0.12), fire_mat, false)
 
 	_forge_light = OmniLight3D.new()
-	_forge_light.light_color = Color(1.0, 0.48, 0.16)
-	_forge_light.light_energy = 2.0
-	_forge_light.omni_range = 6.5
-	_forge_light.position = Vector3(-0.8, 1.25, 0.45)
+	_forge_light.light_color = Color(1.0, 0.44, 0.12)
+	_forge_light.light_energy = 1.45
+	_forge_light.omni_range = 5.5
+	_forge_light.position = Vector3(-2.6, 1.05, 1.55)
 	f.add_child(_forge_light)
 
 

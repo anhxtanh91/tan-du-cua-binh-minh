@@ -136,26 +136,32 @@ void fragment(){
 	vignette.material = mat
 	root.add_child(vignette)
 
-	# Chân dung + máu / thể lực (theo ảnh mẫu: khung tròn, thanh có viền đồng, chữ HP/ST và số)
+	# Cụm góc trái trên (thu gọn 0.68x cho gọn màn hình mà vẫn giữ nguyên mỹ thuật gốc)
+	var tl := Control.new()
+	tl.position = Vector2(2, 2)
+	tl.scale = Vector2(0.68, 0.68)
+	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(tl)
+
 	var portrait := TextureRect.new()
 	portrait.texture = load("res://assets/ui/ref/portrait.png")
 	portrait.position = Vector2(3, 3)
-	root.add_child(portrait)
+	tl.add_child(portrait)
 	var hpf := _bar_frame(Vector2(36, 7), Vector2(104, 11), "HP")
-	root.add_child(hpf)
+	tl.add_child(hpf)
 	hp_bg = hpf
 	hp_bar = hpf.get_node("Fill")
 	hp_bar.color = Color("#c8323a")
 	hp_val = hpf.get_node("Val")
 	var stf := _bar_frame(Vector2(36, 20), Vector2(88, 10), "ST")
-	root.add_child(stf)
+	tl.add_child(stf)
 	st_bar = stf.get_node("Fill")
 	st_bar.color = Color("#d6c63c")
 	st_val = stf.get_node("Val")
 	st_frame = stf
 	# thanh mục rữa (rot_corruption) của cánh tay trái
 	var rtf := _bar_frame(Vector2(36, 32), Vector2(72, 9), "MR")
-	root.add_child(rtf)
+	tl.add_child(rtf)
 	rot_frame = rtf
 	rot_bar = rtf.get_node("Fill")
 	rot_bar.color = Color("#7a3cc8")
@@ -164,7 +170,7 @@ void fragment(){
 	cur_box = VBoxContainer.new()
 	cur_box.position = Vector2(5, 44)
 	cur_box.add_theme_constant_override("separation", 0)
-	root.add_child(cur_box)
+	tl.add_child(cur_box)
 	cur_crystal = _cur_row("res://assets/ui/ref/crystal.png", Color.WHITE)
 	cur_ash = _cur_row("res://assets/ui/ref/crystal.png", Color(0.55, 0.45, 0.75))
 	cur_crown = _cur_row("res://assets/ui/ref/coin.png", Color.WHITE)
@@ -173,29 +179,45 @@ void fragment(){
 	name_label.position = Vector2(1, 30)
 	name_label.size = Vector2(36, 10)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(name_label)
+	tl.add_child(name_label)
+	# chỉ báo cheat bất tử
+	god_label = _label("BẤT TỬ (1905)", FONT_S - 1, Color("#7fe3ff"))
+	god_label.position = Vector2(40, 31)
+	god_label.visible = false
+	tl.add_child(god_label)
 
-	# Kỹ năng góc phải dưới như ảnh mẫu: Q, E, SPACE, L
+	# Kỹ năng góc phải dưới (thu gọn 0.72x): Q, E, SPACE, L
+	var sk_group := Control.new()
+	sk_group.position = Vector2(480 - 78, 270 - 25)
+	sk_group.scale = Vector2(0.72, 0.72)
+	sk_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(sk_group)
 	var sk := [["Q", "sk_slash"], ["E", "sk_burst"], ["SPACE", "sk_run"], ["L", "sk_shield"]]
 	for k in sk.size():
 		var bx := _skill_box(sk[k][0], sk[k][1])
-		bx.position = Vector2(480 - 6 - (sk.size() - k) * 26, 236)
-		root.add_child(bx)
+		bx.position = Vector2(k * 26, 0)
+		sk_group.add_child(bx)
 		if k == 0:
 			q_box = bx
 		elif k == 1:
 			e_box = bx
-	# mini map tròn góc trái dưới
+	# mini map tròn góc trái dưới (thu gọn 0.74x)
 	var mm := preload("res://scripts/ui_minimap.gd").new()
 	minimap = mm
-	mm.position = Vector2(4, 270 - 4 - 66)
+	mm.scale = Vector2(0.74, 0.74)
+	mm.position = Vector2(4, 270 - 4 - 50)
 	root.add_child(mm)
 
-	# Thanh vật phẩm 1-4 (giữa dưới)
+	# Thanh vật phẩm 1-4 (giữa dưới, thu gọn 0.74x)
+	var item_group := Control.new()
+	item_group.position = Vector2(202, 249)
+	item_group.scale = Vector2(0.74, 0.74)
+	item_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(item_group)
 	for i in range(4):
 		var id: String = GS.ITEM_IDS[i]
 		var slot := Control.new()
-		slot.position = Vector2(188 + i * 26, 242)
+		slot.position = Vector2(i * 26, 0)
 		var sbg := ColorRect.new()
 		sbg.color = Color(0.05, 0.05, 0.1, 0.85)
 		sbg.size = Vector2(22, 22)
@@ -218,28 +240,24 @@ void fragment(){
 		cl.position = Vector2(0, 11)
 		cl.size = Vector2(21, 10)
 		slot.add_child(cl)
-		root.add_child(slot)
+		item_group.add_child(slot)
 		item_slots.append(slot)
-	# chỉ báo cheat bất tử
-	god_label = _label("BẤT TỬ (1905)", FONT_S - 1, Color("#7fe3ff"))
-	god_label.position = Vector2(40, 31)
-	god_label.visible = false
-	root.add_child(god_label)
-	# số phiên bản (góc phải dưới)
-	var ver := _label("v" + str(ProjectSettings.get_setting("application/config/version", "?")), FONT_S - 1, Color(1, 1, 1, 0.55))
+	# số phiên bản (góc phải dưới, nhỏ gọn)
+	var ver := _label("v" + str(ProjectSettings.get_setting("application/config/version", "?")), 6, Color(1, 1, 1, 0.55))
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ver.position = Vector2(376, 224)
-	ver.size = Vector2(100, 10)
+	ver.position = Vector2(376, 236)
+	ver.size = Vector2(100, 9)
 	root.add_child(ver)
 
-	# Đồng hồ bỏ túi góc phải trên (theo ảnh mẫu)
+	# Đồng hồ bỏ túi góc phải trên (thu gọn 0.68x)
 	var clock := preload("res://scripts/ui_clock.gd").new()
 	clock_ui = clock
-	clock.position = Vector2(480 - 60, 1)
+	clock.scale = Vector2(0.68, 0.68)
+	clock.position = Vector2(480 - 43, 2)
 	root.add_child(clock)
-	obj_label = _label("", 7, Color("#e0e6ff"))
-	obj_label.position = Vector2(236, 84)
-	obj_label.size = Vector2(240, 50)
+	obj_label = _label("", 6, Color("#e0e6ff"))
+	obj_label.position = Vector2(246, 56)
+	obj_label.size = Vector2(230, 42)
 	obj_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	obj_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(obj_label)
@@ -937,18 +955,31 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _open_pause_menu() -> void:
 	var cur_scene: Node = get_tree().current_scene
-	var in_3d: bool = cur_scene != null and cur_scene.has_method("cycle_tod")
-	if in_3d:
-		var opts_3d := [
+	var in_3d_peacehaven: bool = cur_scene != null and cur_scene.has_method("cycle_tod")
+	var in_3d_prologue: bool = cur_scene != null and cur_scene.has_method("is_hd2d_prologue")
+	if in_3d_peacehaven or in_3d_prologue:
+		var opts_3d: Array = [
 			{"text": "Tiếp tục chơi", "enabled": true, "cb": func(): pass},
-			{"text": "Đổi thời gian trong ngày  [T]", "enabled": true, "cb": func():
-				if cur_scene != null and cur_scene.has_method("cycle_tod"):
-					cur_scene.call("cycle_tod")},
-			{"text": "Chuyển sang bản 2D đầy đủ cốt truyện", "enabled": true, "cb": func():
-				get_tree().paused = false
-				get_tree().change_scene_to_file("res://scenes/Main.tscn")},
 		]
-		show_menu("MENU GAME", "Quảng Trường Làng Peacehaven · HD-2D 3D", opts_3d, true, false)
+		if in_3d_peacehaven:
+			opts_3d.append({"text": "Đổi thời gian trong ngày  [T]", "enabled": true, "cb": func():
+				if cur_scene != null and cur_scene.has_method("cycle_tod"):
+					cur_scene.call("cycle_tod")})
+			opts_3d.append({"text": "Chơi Mở đầu · Tháp Nhật Thực (3D HD-2D)", "enabled": true, "cb": func():
+				get_tree().paused = false
+				get_tree().change_scene_to_file("res://scenes/HD2D_Prologue.tscn")})
+		else:
+			opts_3d.append({"text": "Chơi lại Mở đầu · Tháp Nhật Thực (3D)", "enabled": true, "cb": func():
+				get_tree().paused = false
+				get_tree().change_scene_to_file("res://scenes/HD2D_Prologue.tscn")})
+			opts_3d.append({"text": "Tới Quảng Trường Làng Peacehaven (3D HD-2D)", "enabled": true, "cb": func():
+				get_tree().paused = false
+				get_tree().change_scene_to_file("res://scenes/HD2D_Peacehaven.tscn")})
+		opts_3d.append({"text": "Chuyển sang bản 2D đầy đủ cốt truyện", "enabled": true, "cb": func():
+			get_tree().paused = false
+			get_tree().change_scene_to_file("res://scenes/Main.tscn")})
+		var desc_3d: String = "Mở đầu · Tháp Nhật Thực (HD-2D 3D)" if in_3d_prologue else "Quảng Trường Làng Peacehaven · HD-2D 3D"
+		show_menu("MENU GAME", desc_3d, opts_3d, true, false)
 		return
 	var opts := [
 		{"text": "Tiếp tục chơi", "enabled": true, "cb": func(): pass},
@@ -963,7 +994,10 @@ func _open_pause_menu() -> void:
 		{"text": "Lưu tiến trình", "enabled": GS.story != null and SaveManager.quest("MQ_00_PROLOGUE_WAR") != "ACTIVE" and not GS.story.cutscene, "cb": func():
 			if GS.story != null:
 				GS.story.checkpoint()},
-		{"text": "Trải nghiệm bản đồ HD-2D (3D thật)", "enabled": true, "cb": func():
+		{"text": "Trải nghiệm Mở đầu · Tháp Nhật Thực (3D HD-2D)", "enabled": true, "cb": func():
+			get_tree().paused = false
+			get_tree().change_scene_to_file("res://scenes/HD2D_Prologue.tscn")},
+		{"text": "Trải nghiệm Làng Peacehaven (3D HD-2D)", "enabled": true, "cb": func():
 			get_tree().paused = false
 			get_tree().change_scene_to_file("res://scenes/HD2D_Peacehaven.tscn")},
 	]
