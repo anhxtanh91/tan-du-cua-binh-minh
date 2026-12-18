@@ -40,6 +40,8 @@ var _drone: AudioStreamPlayer
 var _heart: AudioStreamPlayer
 var _sfx := {}
 var backdrop: CanvasLayer
+var fg_layer: CanvasLayer
+var fg_node: Node2D
 var _thrain_cd := 1.5
 var _thrain_busy := false
 var _bark_t := 6.0
@@ -139,6 +141,23 @@ func build() -> void:
 	chest_light.night_only = false
 	chest_light.position = malakor.position + Vector2(0, -30)
 	story.main.add_child(chest_light)
+	# Ánh sáng điểm HD-2D: ánh vàng trên mỏm đá Aelion, ánh lửa đỏ ở vòm đá Thrain, dung nham dọc khe nứt, ánh tím quanh Malakor
+	for lspec in [
+		[o + AELION_AT + Vector2(0, -24), 92.0, Color(1.0, 0.88, 0.52), 0.72, 0.14],
+		[o + THRAIN_AT + Vector2(0, -18), 96.0, Color(1.0, 0.56, 0.24), 0.78, 0.18],
+		[o + Vector2(180, 140), 110.0, Color(1.0, 0.34, 0.18), 0.65, 0.22],
+		[o + Vector2(320, 220), 120.0, Color(0.95, 0.30, 0.22), 0.62, 0.20],
+		[o + MALAKOR_AT + Vector2(0, -22), 115.0, Color(0.68, 0.34, 1.0), 0.75, 0.16],
+	]:
+		var lt: Node2D = preload("res://scripts/light_source.gd").new()
+		lt.position = lspec[0]
+		lt.radius = lspec[1]
+		lt.color = lspec[2]
+		lt.base_energy = lspec[3]
+		lt.flicker = lspec[4]
+		lt.night_only = false
+		story.main.add_child(lt)
+	_build_foreground()
 	# tro bụi rơi NGƯỢC lên trời từ khe nứt (lực hút của Lumina-Nox)
 	ash_fx = CPUParticles2D.new()
 	ash_fx.position = o + Vector2(SIZE.x * 0.5, SIZE.y)
@@ -211,6 +230,8 @@ func begin() -> void:
 	story.main.mute_ambience = true
 	if is_instance_valid(backdrop):
 		backdrop.visible = true
+	if is_instance_valid(fg_layer):
+		fg_layer.visible = true
 	story.fade_rect.color.a = 1.0
 	story.go_instant(start_pos(), "Map_Prologue_Battlefield_Rift")
 	ash_fx.emitting = true
@@ -429,6 +450,46 @@ func _spawn_wave2() -> void:
 	GS.objectives_changed.emit()
 
 
+## Lớp tiền cảnh HD-2D (layer 3 — nằm dưới shader Tilt-Shift DOF nên tự động mờ bokeh tiền cảnh như Octopath!)
+func _build_foreground() -> void:
+	fg_layer = CanvasLayer.new()
+	fg_layer.layer = 3
+	fg_layer.visible = false
+	story.main.add_child(fg_layer)
+	fg_node = Node2D.new()
+	fg_node.draw.connect(func():
+		# Tường đá đổ nát & mỏm đá bazan tối ở góc dưới trái/phải tạo khung tiền cảnh 3 lớp chiều sâu
+		var left_wall := PackedVector2Array([
+			Vector2(-40, 280), Vector2(-40, 224), Vector2(18, 226), Vector2(36, 238),
+			Vector2(62, 236), Vector2(78, 252), Vector2(114, 256), Vector2(138, 280)
+		])
+		var left_rim := PackedVector2Array([
+			Vector2(-40, 224), Vector2(18, 226), Vector2(36, 238),
+			Vector2(62, 236), Vector2(78, 252), Vector2(114, 256)
+		])
+		fg_node.draw_colored_polygon(left_wall, Color(0.08, 0.05, 0.06, 0.94))
+		fg_node.draw_polyline(left_rim, Color(0.42, 0.22, 0.16, 0.72), 2.0)
+
+		var right_wall := PackedVector2Array([
+			Vector2(520, 280), Vector2(520, 218), Vector2(468, 222), Vector2(446, 234),
+			Vector2(418, 232), Vector2(396, 248), Vector2(358, 258), Vector2(336, 280)
+		])
+		var right_rim := PackedVector2Array([
+			Vector2(520, 218), Vector2(468, 222), Vector2(446, 234),
+			Vector2(418, 232), Vector2(396, 248), Vector2(358, 258)
+		])
+		fg_node.draw_colored_polygon(right_wall, Color(0.08, 0.05, 0.06, 0.94))
+		fg_node.draw_polyline(right_rim, Color(0.45, 0.24, 0.16, 0.72), 2.0)
+
+		# Đầu cột vỡ nhô nhẹ góc trên trái tạo khung sâu
+		var top_ruin := PackedVector2Array([
+			Vector2(-20, -10), Vector2(46, -10), Vector2(32, 22), Vector2(8, 34), Vector2(-20, 28)
+		])
+		fg_node.draw_colored_polygon(top_ruin, Color(0.07, 0.04, 0.06, 0.78))
+	)
+	fg_layer.add_child(fg_node)
+
+
 func _build_backdrop() -> void:
 	backdrop = CanvasLayer.new()
 	backdrop.layer = 1
@@ -483,6 +544,9 @@ func _process(delta: float) -> void:
 		return
 	GS.ambient_override = room.ambient
 	backdrop_tint(1.0)
+	if is_instance_valid(fg_node) and GS.player != null:
+		var rel: Vector2 = GS.player.global_position - (room.rect.position + SIZE * 0.5)
+		fg_node.position = Vector2(clampf(-rel.x * 0.14, -26.0, 26.0), clampf(-rel.y * 0.08, -10.0, 12.0))
 	# tiếng kim loại va chạm xa xăm + Malakor giao chiến với đồng minh
 	if stage <= 2:
 		_clash_t -= delta
@@ -902,6 +966,8 @@ func _cut_to_peacehaven() -> void:
 		veins.queue_free()
 	if is_instance_valid(backdrop):
 		backdrop.queue_free()
+	if is_instance_valid(fg_layer):
+		fg_layer.queue_free()
 	await story.wait(0.8)
 	_drip.play()
 	await story.wait(1.2)

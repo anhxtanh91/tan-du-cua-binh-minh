@@ -68,12 +68,14 @@ func _process(delta: float) -> void:
 		elif h >= 16.5 and h <= 19.5:
 			dusk = 1.0 - absf(h - 18.0) / 1.5
 	var mat := post_rect.material as ShaderMaterial
+	var in_pro := _is_prologue()
 	mat.set_shader_parameter("sun_tilt", sun_tilt)
 	mat.set_shader_parameter("daylight", daylight)
 	mat.set_shader_parameter("dusk_warmth", clampf(dusk, 0.0, 1.0))
 	mat.set_shader_parameter("time_sec", _t)
+	mat.set_shader_parameter("hd2d_prologue", 1.0 if in_pro else 0.0)
 
-	# Tính độ dịch camera để tạo parallax chiều sâu cho hạt bụi/đom đóm
+	# Tính độ dịch camera để tạo parallax chiều sâu cho hạt bụi/đom đóm/tàn lửa
 	var cam_delta := Vector2.ZERO
 	if GS.player != null:
 		var cp: Vector2 = GS.player.global_position
@@ -83,8 +85,12 @@ func _process(delta: float) -> void:
 
 	for p in _particles:
 		var depth: float = p["depth"]
+		var vel: Vector2 = p["vel"]
+		if in_pro:
+			# Tàn lửa & tro bay ngược lên trời (hút về Lumina-Nox) theo 3 lớp parallax
+			vel = Vector2(vel.x * 0.7 + 4.5, -12.0 * depth - 4.0)
 		var drift := Vector2(sin(_t * 0.7 + p["phase"]) * 4.0, cos(_t * 0.9 + p["phase"]) * 2.5)
-		p["pos"] += (p["vel"] + drift) * delta - cam_delta * (0.28 * depth)
+		p["pos"] += (vel + drift) * delta - cam_delta * (0.32 * depth)
 		p["pos"].x = fposmod(p["pos"].x, VIEW.x)
 		p["pos"].y = fposmod(p["pos"].y, VIEW.y)
 	particle_layer.queue_redraw()
@@ -92,6 +98,22 @@ func _process(delta: float) -> void:
 
 func _draw_particles() -> void:
 	if _is_prologue():
+		# HD-2D Prologue: tàn lửa cam-vàng & đốm tro tím bay ngược 3 lớp chiều sâu
+		for p in _particles:
+			var pos: Vector2 = p["pos"]
+			var sz: float = p["size"] * p["depth"]
+			var pulse := 0.55 + 0.45 * sin(_t * 3.8 + p["phase"])
+			if p["kind"] == 0:
+				# Tàn lửa sáng cam-vàng có quầng bloom nhẹ
+				particle_layer.draw_circle(pos, sz * 1.9, Color(1.0, 0.52, 0.16, pulse * 0.24))
+				particle_layer.draw_circle(pos, maxf(0.8, sz * 0.85), Color(1.0, 0.88, 0.48, pulse * 0.88))
+			elif p["kind"] == 1:
+				# Đốm hư không tím nhạt từ Vết Nứt
+				particle_layer.draw_circle(pos, sz * 1.6, Color(0.62, 0.28, 0.95, pulse * 0.20))
+				particle_layer.draw_circle(pos, maxf(0.7, sz * 0.7), Color(0.84, 0.62, 1.0, pulse * 0.72))
+			else:
+				# Hạt tro mờ bay ngược
+				particle_layer.draw_rect(Rect2(pos, Vector2(sz, sz * 0.8)), Color(0.28, 0.18, 0.20, pulse * 0.55))
 		return
 	var indoors := _is_indoors()
 	var dk := GS.darkness()
