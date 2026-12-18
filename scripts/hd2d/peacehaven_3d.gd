@@ -1170,19 +1170,40 @@ func _vec_to_dir8(v: Vector2) -> int:
 	return int(round(shifted / 45.0)) % 8
 
 
+var _kael_walk_tex: Texture2D
+var _kael_act_tex: Texture2D
+var _p_face_left: bool = false
+
+
 func _update_player_anim(delta: float) -> void:
-	var fps: float = 17.0 if (_p_moving and _p_sprinting) else (12.0 if _p_moving else 7.0)
-	_p_anim_t += delta * fps
-	var col: int = int(floor(_p_anim_t)) % 12
-	var row: int = (_p_dir_idx + 8) if _p_moving else _p_dir_idx
-	_player_spr.frame_coords = Vector2i(col, row)
-	var lean_z: float = 0.0
-	if _p_moving and _p_sprinting:
-		if _p_dir_idx in [1, 2, 3]:
-			lean_z = 6.0
-		elif _p_dir_idx in [5, 6, 7]:
-			lean_z = -6.0
-	_player_spr.rotation_degrees.z = lerpf(_player_spr.rotation_degrees.z, lean_z, clampf(delta * 14.0, 0.0, 1.0))
+	if _kael_walk_tex == null:
+		_kael_walk_tex = load("res://assets/anim8/kael.png")
+		_kael_act_tex = load("res://assets/hd2d/kael_actions.png")
+	if _p_dir_idx in [1, 2, 3]:
+		_p_face_left = true
+	elif _p_dir_idx in [5, 6, 7]:
+		_p_face_left = false
+
+	if _p_moving and _p_sprinting and _kael_act_tex != null:
+		if _player_spr.texture != _kael_act_tex:
+			_player_spr.texture = _kael_act_tex
+			_player_spr.hframes = 6
+			_player_spr.vframes = 6
+		_player_spr.flip_h = _p_face_left
+		_p_anim_t += delta * 13.0
+		_player_spr.frame_coords = Vector2i(int(floor(_p_anim_t)) % 6, 0)
+	else:
+		if _player_spr.texture != _kael_walk_tex:
+			_player_spr.texture = _kael_walk_tex
+			_player_spr.hframes = 12
+			_player_spr.vframes = 16
+		_player_spr.flip_h = false
+		var fps: float = 13.0 if _p_moving else 7.0
+		_p_anim_t += delta * fps
+		var col: int = int(floor(_p_anim_t)) % 12
+		var row: int = (_p_dir_idx + 8) if _p_moving else _p_dir_idx
+		_player_spr.frame_coords = Vector2i(col, row)
+	_player_spr.rotation_degrees.z = 0.0
 
 
 func _update_npcs(delta: float, busy: bool) -> void:

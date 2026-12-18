@@ -49,8 +49,15 @@ var _drip: AudioStreamPlayer
 # Player (???) 3D state — uncursed, no Q/E skills yet
 var _player: CharacterBody3D
 var _player_spr: Sprite3D
-var _slash_mesh: MeshInstance3D
+var _kael_walk_tex: Texture2D
+var _kael_act_tex: Texture2D
+var _thrall_walk_tex: Texture2D
+var _thrall_combat_tex: Texture2D
+var _guard_walk_tex: Texture2D
+var _guard_combat_tex: Texture2D
 var _slash_t: float = 0.0
+var _slash_row: int = 1
+var _p_face_left: bool = false
 var _p_hp: float = 120.0
 var _p_max_hp: float = 120.0
 var _p_st: float = 100.0
@@ -70,6 +77,7 @@ var _p_parry_t: float = 0.0
 var _p_guarding: bool = false
 var _p_hurt_t: float = 0.0
 var _p_move_mult: float = 1.0
+var _ghost_cd: float = 0.0
 
 # Allies & Traitor
 var _aelion_node: Node3D
@@ -96,17 +104,19 @@ var _malakor_spr: Sprite3D
 var _malakor_tex: Array[Texture2D] = []
 var _m_hp: float = 540.0
 var _m_max_hp: float = 540.0
-var _m_state: String = "dormant" # dormant, chase, windup_slash, slash, windup_slam, slam, recover, kneel, fall
+var _m_state: String = "dormant" # dormant, chase, windup_slash, slash, windup_charge, charge, windup_slam, slam, recover, kneel, fall
 var _m_st_t: float = 0.0
 var _m_hurt_t: float = 0.0
 var _m_slam_cd: float = 5.5
+var _m_charge_cd: float = 4.2
+var _m_charge_dir: Vector3 = Vector3.ZERO
 var _m_anim_t: float = 0.0
 
-# Active enemies array of Dictionaries
+# Active enemies & 3D FX arrays
 var _enemies: Array[Dictionary] = []
 var _projectiles: Array[Dictionary] = []
 var _rings: Array[Dictionary] = []
-var _pillars: Array[Dictionary] = []
+var _ghosts: Array[Dictionary] = []
 var _wave_transitioning: bool = false
 
 
@@ -129,6 +139,12 @@ func _ready() -> void:
 
 
 func _load_textures() -> void:
+	_kael_walk_tex = load("res://assets/anim8/kael.png")
+	_kael_act_tex = load("res://assets/hd2d/kael_actions.png")
+	_thrall_walk_tex = load("res://assets/anim8/thrall.png")
+	_thrall_combat_tex = load("res://assets/hd2d/thrall_combat.png")
+	_guard_walk_tex = load("res://assets/anim8/iron_guard.png")
+	_guard_combat_tex = load("res://assets/hd2d/guard_combat.png")
 	for i in range(4):
 		var pa: String = "res://assets/allies/aelion_idle_%d.png" % i
 		var pas: String = "res://assets/allies/aelion_shoot_%d.png" % i
@@ -311,33 +327,28 @@ func _build_battlefield_3d() -> void:
 		var h_p: float = 2.4 if pp.z < 0.0 else 1.5
 		_add_box(geo, pp + Vector3(0.0, h_p * 0.5, 0.0), Vector3(0.85, h_p, 0.85), mat_basalt, true, true)
 
-	# Glowing Diagonal 3D BALANCE RIFT Crack (rich dark-violet chasm + controlled crimson-purple glow, never blown-out white!)
-	var rift_rim_mat: StandardMaterial3D = StandardMaterial3D.new()
-	rift_rim_mat.albedo_color = Color(0.12, 0.04, 0.16)
-	rift_rim_mat.roughness = 0.95
-	var rift_mat: StandardMaterial3D = StandardMaterial3D.new()
-	rift_mat.albedo_color = Color(0.32, 0.06, 0.42)
-	rift_mat.emission_enabled = true
-	rift_mat.emission = Color(0.68, 0.16, 0.85)
-	rift_mat.emission_energy_multiplier = 0.92
-	var rift_pts: Array[Vector3] = [
-		Vector3(-7.5, 0.015, -4.2),
-		Vector3(-5.2, 0.015, -2.8),
-		Vector3(-3.2, 0.015, -1.4),
-		Vector3(-1.4, 0.015, -0.3),
-	]
-	for i in range(rift_pts.size()):
-		var ang_y: float = -32.0 + float(i % 2) * 8.0
-		var rim: MeshInstance3D = _add_box(geo, rift_pts[i], Vector3(2.45, 0.03, 0.68), rift_rim_mat, false, false)
-		rim.rotation_degrees = Vector3(0.0, ang_y, 0.0)
-		var seg: MeshInstance3D = _add_box(geo, rift_pts[i] + Vector3(0.0, 0.02, 0.0), Vector3(2.3, 0.03, 0.28), rift_mat, false, false)
-		seg.rotation_degrees = Vector3(0.0, ang_y, 0.0)
+	# Organic Animated 3D BALANCE RIFT Fissure (replaces flat neon-purple boxes, positioned cleanly clear of Aelion's platform!)
+	var rift_quad: MeshInstance3D = MeshInstance3D.new()
+	var rq: QuadMesh = QuadMesh.new()
+	rq.size = Vector2(7.6, 2.35)
+	rift_quad.mesh = rq
+	var rift_shader_mat: ShaderMaterial = ShaderMaterial.new()
+	rift_shader_mat.shader = load("res://shaders/hd2d_rift.gdshader")
+	rift_shader_mat.set_shader_parameter("rift_tex", load("res://assets/hd2d/rift_fissure.png"))
+	rift_shader_mat.set_shader_parameter("pulse_speed", 2.4)
+	rift_shader_mat.set_shader_parameter("glow_strength", 1.15)
+	rift_quad.material_override = rift_shader_mat
+	rift_quad.position = Vector3(-1.35, 0.025, -1.55)
+	rift_quad.rotation_degrees = Vector3(-90.0, -24.0, 0.0)
+	rift_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	geo.add_child(rift_quad)
+
 	# Warm crimson/violet rift & hero accent OmniLights
 	var lspecs: Array[Array] = [
 		[Vector3(-5.8, 2.2, -0.6), Color(1.0, 0.88, 0.48), 1.6, 6.0], # Aelion golden light
 		[Vector3(5.8, 2.0, -0.4), Color(1.0, 0.52, 0.22), 1.6, 6.0],  # Thrain forge-ember light
-		[Vector3(-4.5, 0.8, -2.2), Color(0.76, 0.22, 0.92), 1.9, 7.5], # Rift glow
-		[Vector3(0.0, 2.2, -2.8), Color(0.75, 0.30, 1.0), 1.8, 8.0],  # Malakor dark aura
+		[Vector3(-1.8, 0.7, -1.6), Color(0.68, 0.22, 0.85), 1.35, 6.0], # Subtle Rift underglow
+		[Vector3(0.0, 2.2, -2.8), Color(0.75, 0.30, 1.0), 1.65, 7.5],  # Malakor dark aura
 	]
 	for ls in lspecs:
 		var ol: OmniLight3D = OmniLight3D.new()
@@ -432,7 +443,7 @@ func _build_player() -> void:
 	_player.add_child(cs)
 
 	_player_spr = Sprite3D.new()
-	_player_spr.texture = load("res://assets/anim8/kael.png")
+	_player_spr.texture = _kael_walk_tex
 	_player_spr.hframes = 12
 	_player_spr.vframes = 16
 	_player_spr.frame_coords = Vector2i(0, 4)
@@ -443,24 +454,6 @@ func _build_player() -> void:
 	_player_spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	_player_spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_player.add_child(_player_spr)
-
-	# 3D Sword Slash Arc visual (brief gleaming crescent on J / Left-Click)
-	_slash_mesh = MeshInstance3D.new()
-	var sm: TorusMesh = TorusMesh.new()
-	sm.inner_radius = 0.65
-	sm.outer_radius = 1.15
-	_slash_mesh.mesh = sm
-	var smat: StandardMaterial3D = StandardMaterial3D.new()
-	smat.albedo_color = Color(1.0, 0.94, 0.72, 0.85)
-	smat.emission_enabled = true
-	smat.emission = Color(1.0, 0.86, 0.55)
-	smat.emission_energy_multiplier = 2.0
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_slash_mesh.material_override = smat
-	_slash_mesh.position = Vector3(0.0, 0.75, -0.7)
-	_slash_mesh.scale = Vector3(1.1, 0.15, 0.75)
-	_slash_mesh.visible = false
-	_player.add_child(_slash_mesh)
 
 	add_child(_player)
 
@@ -780,12 +773,11 @@ func _spawn_enemy(kind: String, pos: Vector3, frozen: bool = false) -> void:
 	add_child(root)
 
 	var spr: Sprite3D = Sprite3D.new()
-	var sheet_path: String = "res://assets/anim8/iron_guard.png" if kind == "guard" else "res://assets/anim8/thrall.png"
-	spr.texture = load(sheet_path)
-	spr.hframes = 12
-	spr.vframes = 16
+	spr.texture = _guard_combat_tex if kind == "guard" else _thrall_combat_tex
+	spr.hframes = 6
+	spr.vframes = 3
 	spr.frame_coords = Vector2i(0, 0)
-	spr.pixel_size = 0.030 if kind == "guard" else 0.025
+	spr.pixel_size = 0.030 if kind == "guard" else 0.026
 	spr.offset = Vector2(0.0, 28.0)
 	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	spr.shaded = true
@@ -799,11 +791,15 @@ func _spawn_enemy(kind: String, pos: Vector3, frozen: bool = false) -> void:
 		"kind": kind,
 		"hp": 90.0 if kind == "guard" else 48.0,
 		"max_hp": 90.0 if kind == "guard" else 48.0,
-		"speed": 2.1 if kind == "guard" else 2.8,
+		"speed": 2.1 if kind == "guard" else 2.9,
 		"atk_cd": randf_range(0.6, 1.4),
 		"windup": 0.0,
+		"windup_max": 0.52 if kind == "guard" else 0.42,
+		"strike_t": 0.0,
 		"stagger": 0.0,
 		"hurt": 0.0,
+		"death_t": 0.0,
+		"dying": false,
 		"anim_t": randf() * 6.0,
 		"dir": 0,
 		"dead": false,
@@ -813,10 +809,10 @@ func _spawn_enemy(kind: String, pos: Vector3, frozen: bool = false) -> void:
 
 func _spawn_wave1(frozen: bool = false) -> void:
 	var pts: Array[Vector3] = [
-		Vector3(-4.2, 0.0, -2.0),
-		Vector3(-2.6, 0.0, -0.8),
-		Vector3(-3.4, 0.0, 1.0),
-		Vector3(-1.4, 0.0, -1.6),
+		Vector3(-2.6, 0.0, -2.0),
+		Vector3(-1.4, 0.0, -1.2),
+		Vector3(-2.2, 0.0, 0.4),
+		Vector3(-0.4, 0.0, -1.6),
 	]
 	for p in pts:
 		_spawn_enemy("thrall", p, frozen)
@@ -844,12 +840,29 @@ func _start_boss_malakor() -> void:
 func _alive_enemies() -> int:
 	var n: int = 0
 	for e in _enemies:
-		if not e["dead"]:
+		if not e["dead"] and not e["dying"]:
 			n += 1
 	return n
 
 
 # ------------------------------------------------------------ 3D Visual FX Helpers
+func _spawn_ghost_3d(src_spr: Sprite3D, world_pos: Vector3, tint: Color, dur: float = 0.24) -> void:
+	var g: Sprite3D = Sprite3D.new()
+	g.texture = src_spr.texture
+	g.hframes = src_spr.hframes
+	g.vframes = src_spr.vframes
+	g.frame_coords = src_spr.frame_coords
+	g.flip_h = src_spr.flip_h
+	g.pixel_size = src_spr.pixel_size
+	g.offset = src_spr.offset
+	g.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	g.shaded = false
+	g.modulate = tint
+	g.position = world_pos
+	add_child(g)
+	_ghosts.append({"spr": g, "t": 0.0, "dur": dur, "alpha": tint.a})
+
+
 func _spawn_ring_3d(pos: Vector3, max_r: float, col: Color, dur: float = 0.45, damages_player: bool = false) -> void:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	var tor: TorusMesh = TorusMesh.new()
@@ -937,11 +950,8 @@ func _thrain_cine_slam() -> void:
 
 
 func _trigger_slash_visual() -> void:
-	_slash_t = 0.16
-	_slash_mesh.visible = true
-	var ang: float = atan2(_p_facing_vec.x, _p_facing_vec.y)
-	_slash_mesh.position = Vector3(_p_facing_vec.x * 0.65, 0.78, _p_facing_vec.y * 0.65)
-	_slash_mesh.rotation = Vector3(0.0, ang, 0.0)
+	_slash_t = 0.28
+	_slash_row = clampi(_p_combo, 1, 3)
 
 
 # ------------------------------------------------------------ Input & Combat Actions
@@ -971,38 +981,52 @@ func _unhandled_input(event: InputEvent) -> void:
 func _player_attack() -> void:
 	if _p_atk_cd > 0.0 or _p_dash_t > 0.0:
 		return
-	_p_atk_cd = 0.28
+	_p_atk_cd = 0.30
 	_p_combo = (_p_combo % 3) + 1
 	_p_combo_reset = 0.85
 	_trigger_slash_visual()
 	_play_sfx("clang", -6.0, 1.05 + float(_p_combo) * 0.09)
+
+	# Auto-face nearest threat horizontally so sword slash always swings toward the enemy!
+	var near_e: Dictionary = _find_nearest_enemy_dict(_player.position)
+	if not near_e.is_empty():
+		var diff_n: Vector3 = (near_e["node"] as Node3D).position - _player.position
+		if diff_n.length() < 4.5 and absf(diff_n.x) > 0.15:
+			_p_face_left = (diff_n.x < 0.0)
+	elif _stage >= 3 and _player.position.distance_to(_malakor_node.position) < 5.0:
+		var dx_m: float = _malakor_node.position.x - _player.position.x
+		if absf(dx_m) > 0.15:
+			_p_face_left = (dx_m < 0.0)
+
+	# Subtle forward melee step-in on attack
+	_player.velocity.x = _p_facing_vec.x * 4.5
+	_player.velocity.z = _p_facing_vec.y * 4.5
 
 	# Stage 4: Finishing blow on kneeling Malakor!
 	if _stage == 4 and _player.position.distance_to(_malakor_node.position) < 3.6:
 		_run_betrayal_sequence()
 		return
 
-	var dmg: float = 24.0 if _p_combo == 3 else 16.0
-	# Hit enemies in melee cone
+	var dmg: float = 26.0 if _p_combo == 3 else 17.0
 	for e in _enemies:
-		if e["dead"]:
+		if e["dead"] or e["dying"]:
 			continue
 		var en: Node3D = e["node"]
 		var diff: Vector3 = en.position - _player.position
-		if diff.length() < 2.6:
-			var blocked: bool = (e["kind"] == "guard" and e["stagger"] <= 0.0 and _p_combo < 3)
+		if diff.length() < 2.7:
+			var blocked: bool = (e["kind"] == "guard" and float(e["stagger"]) <= 0.0 and _p_combo < 3)
 			var dealt: float = dmg * (0.35 if blocked else 1.0)
 			e["hp"] = float(e["hp"]) - dealt
-			e["hurt"] = 0.18
-			var push: Vector3 = diff.normalized() * (0.45 if blocked else 0.95)
+			e["hurt"] = 0.20
+			var push: Vector3 = diff.normalized() * (0.45 if blocked else 1.05)
 			en.position.x = clampf(en.position.x + push.x, -8.2, 8.2)
 			en.position.z = clampf(en.position.z + push.z, -5.2, 5.2)
-			_spawn_ring_3d(en.position, 1.0, Color(1.0, 0.9, 0.55, 0.8), 0.22)
+			_spawn_ring_3d(en.position, 1.05, Color(1.0, 0.9, 0.55, 0.8), 0.22)
 			if float(e["hp"]) <= 0.0:
 				_kill_enemy(e)
 
 	# Hit Boss Malakor in Stage 3
-	if _stage == 3 and _player.position.distance_to(_malakor_node.position) < 3.2:
+	if _stage == 3 and _player.position.distance_to(_malakor_node.position) < 3.3:
 		_damage_malakor(dmg)
 
 
@@ -1010,10 +1034,12 @@ func _player_dash() -> void:
 	if _p_dash_cd > 0.0 or _p_st < 18.0:
 		return
 	_p_st = maxf(0.0, _p_st - 18.0)
-	_p_dash_t = 0.22
+	_p_dash_t = 0.24
 	_p_dash_cd = 0.52
 	_p_dash_dir = _p_facing_vec.normalized()
-	_spawn_ring_3d(_player.position, 1.1, Color(0.82, 0.88, 1.0, 0.65), 0.24)
+	_ghost_cd = 0.0
+	if absf(_p_dash_dir.x) > 0.15:
+		_p_face_left = (_p_dash_dir.x < 0.0)
 
 
 func _player_start_parry() -> void:
@@ -1024,33 +1050,35 @@ func _player_start_parry() -> void:
 func _damage_player(amount: float, from_pos: Vector3) -> void:
 	if _p_dash_t > 0.0 or _cinematic_lock:
 		return
-	# Timed Parry (NO circle visual — crisp weapon spark & stagger!)
 	if _p_parry_t > 0.0:
 		_play_sfx("clang", -1.0, 1.55)
 		_shake(0.24, 0.22)
 		_spawn_ring_3d(_player.position, 1.9, Color(1.0, 0.95, 0.62, 0.95), 0.30)
 		_toast("PARRY HOÀN HẢO!")
 		for e in _enemies:
-			if not e["dead"] and (e["node"] as Node3D).position.distance_to(from_pos) < 2.2:
+			if not e["dead"] and not e["dying"] and (e["node"] as Node3D).position.distance_to(from_pos) < 2.5:
 				e["stagger"] = 2.4
 				e["windup"] = 0.0
-		if _stage == 3 and _malakor_node.position.distance_to(from_pos) < 3.2:
+				e["strike_t"] = 0.0
+		if _stage == 3 and _malakor_node.position.distance_to(from_pos) < 3.4:
 			_m_state = "recover"
 			_m_st_t = 1.6
 			_damage_malakor(28.0)
 		return
 	var taken: float = amount * (0.35 if _p_guarding else 1.0)
-	_p_hp = maxf(10.0, _p_hp - taken) # Prologue hero stays standing down to 10 HP so flow never stalls
+	_p_hp = maxf(10.0, _p_hp - taken)
 	_p_hurt_t = 0.24
 	_shake(0.22, 0.20)
 	_play_sfx("clang", -5.0, 0.72)
 
 
 func _kill_enemy(e: Dictionary) -> void:
-	e["dead"] = true
+	if e["dying"] or e["dead"]:
+		return
+	e["dying"] = true
+	e["death_t"] = 0.45
 	var en: Node3D = e["node"]
-	_spawn_ring_3d(en.position, 1.4, Color(0.76, 0.42, 0.95, 0.85), 0.32)
-	en.queue_free()
+	_spawn_ring_3d(en.position, 1.4, Color(0.76, 0.42, 0.95, 0.85), 0.34)
 
 
 func _damage_malakor(dmg: float) -> void:
@@ -1067,9 +1095,8 @@ func _to_malakor_kneel() -> void:
 	_stage = 4
 	_m_state = "kneel"
 	for e in _enemies:
-		if not e["dead"]:
+		if not e["dead"] and not e["dying"]:
 			_kill_enemy(e)
-	_enemies.clear()
 	_play_sfx("clang", -2.0, 0.65)
 	_shake(0.32, 0.45)
 	_chest_light.light_energy = 2.6
@@ -1082,12 +1109,10 @@ func _physics_process(delta: float) -> void:
 	_time_acc += delta
 	for i in range(_rift_lights.size()):
 		var ol: OmniLight3D = _rift_lights[i]
-		ol.light_energy = 1.65 + sin(_time_acc * (5.5 + float(i) * 1.7)) * 0.28
+		ol.light_energy = 1.45 + sin(_time_acc * (5.5 + float(i) * 1.7)) * 0.25
 
 	if _slash_t > 0.0:
-		_slash_t -= delta
-		if _slash_t <= 0.0:
-			_slash_mesh.visible = false
+		_slash_t = maxf(0.0, _slash_t - delta)
 
 	_update_fx_arrays(delta)
 
@@ -1120,9 +1145,17 @@ func _update_player_combat(delta: float) -> void:
 
 	if _p_dash_t > 0.0:
 		_p_dash_t -= delta
-		_player.velocity.x = _p_dash_dir.x * 11.5
-		_player.velocity.z = _p_dash_dir.y * 11.5
+		_player.velocity.x = _p_dash_dir.x * 11.8
+		_player.velocity.z = _p_dash_dir.y * 11.8
 		_p_moving = true
+		_ghost_cd -= delta
+		if _ghost_cd <= 0.0:
+			_ghost_cd = 0.065
+			_spawn_ghost_3d(_player_spr, _player.position, Color(0.65, 0.85, 1.0, 0.58), 0.24)
+	elif _slash_t > 0.12:
+		_player.velocity.x = move_toward(_player.velocity.x, 0.0, 14.0 * delta)
+		_player.velocity.z = move_toward(_player.velocity.z, 0.0, 14.0 * delta)
+		_p_moving = false
 	else:
 		var ix: float = 0.0
 		var iz: float = 0.0
@@ -1141,6 +1174,8 @@ func _update_player_combat(delta: float) -> void:
 			mv = mv.normalized()
 			_p_facing_vec = mv
 			_p_dir_idx = _vec_to_dir8(mv)
+			if absf(mv.x) > 0.15:
+				_p_face_left = (mv.x < 0.0)
 			_player.velocity.x = mv.x * spd
 			_player.velocity.z = mv.y * spd
 			_p_moving = true
@@ -1161,13 +1196,55 @@ func _vec_to_dir8(v: Vector2) -> int:
 	return int(round(fmod(deg - 90.0 + 360.0, 360.0) / 45.0)) % 8
 
 
+func _set_player_sheet(use_actions: bool) -> void:
+	if use_actions:
+		if _player_spr.texture != _kael_act_tex:
+			_player_spr.texture = _kael_act_tex
+			_player_spr.hframes = 6
+			_player_spr.vframes = 6
+	else:
+		if _player_spr.texture != _kael_walk_tex:
+			_player_spr.texture = _kael_walk_tex
+			_player_spr.hframes = 12
+			_player_spr.vframes = 16
+
+
 func _update_player_anim(delta: float) -> void:
-	var fps: float = 17.0 if (_p_moving and _p_sprinting) else (12.0 if _p_moving else 7.0)
-	_p_anim_t += delta * fps
-	var col: int = int(floor(_p_anim_t)) % 12
-	var row: int = (_p_dir_idx + 8) if _p_moving else _p_dir_idx
-	_player_spr.frame_coords = Vector2i(col, row)
-	_player_spr.modulate = Color(1.8, 0.65, 0.65) if _p_hurt_t > 0.0 else (Color(0.85, 0.92, 1.15) if _p_guarding else Color.WHITE)
+	if _slash_t > 0.0:
+		# Dedicated 6-frame sword combo animation (Row 1=Horiz, Row 2=Upward, Row 3=Overhead Cleave)
+		_set_player_sheet(true)
+		_player_spr.flip_h = _p_face_left
+		var frac: float = clampf(1.0 - (_slash_t / 0.28), 0.0, 0.999)
+		_player_spr.frame_coords = Vector2i(int(frac * 6.0), _slash_row)
+	elif _p_dash_t > 0.0:
+		# Dedicated 6-frame aerodynamic forward dash (Row 4)
+		_set_player_sheet(true)
+		_player_spr.flip_h = _p_face_left
+		var dfrac: float = clampf(1.0 - (_p_dash_t / 0.24), 0.0, 0.999)
+		_player_spr.frame_coords = Vector2i(int(dfrac * 6.0), 4)
+	elif _p_guarding or _p_parry_t > 0.0:
+		# Dedicated Guard / Parry stance (Row 5 — frames 1..2 glint during timed parry!)
+		_set_player_sheet(true)
+		_player_spr.flip_h = _p_face_left
+		var pcol: int = 1 if _p_parry_t > 0.14 else (2 if _p_parry_t > 0.0 else 0)
+		_player_spr.frame_coords = Vector2i(pcol, 5)
+	elif _p_moving and _p_sprinting:
+		# Dedicated 6-frame forward-leaning sprint (Row 0)
+		_set_player_sheet(true)
+		_player_spr.flip_h = _p_face_left
+		_p_anim_t += delta * 13.0
+		_player_spr.frame_coords = Vector2i(int(floor(_p_anim_t)) % 6, 0)
+	else:
+		# Remastered energetic 8-dir x 12-frame Idle & Walk
+		_set_player_sheet(false)
+		_player_spr.flip_h = false
+		var fps: float = 13.0 if _p_moving else 7.0
+		_p_anim_t += delta * fps
+		var col: int = int(floor(_p_anim_t)) % 12
+		var row: int = (_p_dir_idx + 8) if _p_moving else _p_dir_idx
+		_player_spr.frame_coords = Vector2i(col, row)
+
+	_player_spr.modulate = Color(1.8, 0.65, 0.65) if _p_hurt_t > 0.0 else Color.WHITE
 
 
 func _update_idle_allies_and_boss(delta: float) -> void:
@@ -1188,7 +1265,7 @@ func _find_nearest_enemy_dict(from: Vector3) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d: float = 999.0
 	for e in _enemies:
-		if e["dead"]:
+		if e["dead"] or e["dying"]:
 			continue
 		var en: Node3D = e["node"]
 		var d: float = from.distance_to(en.position)
@@ -1200,45 +1277,80 @@ func _find_nearest_enemy_dict(from: Vector3) -> Dictionary:
 
 func _update_enemies(delta: float) -> void:
 	for e in _enemies:
-		if e["dead"] or e["frozen"]:
+		if e["dead"]:
 			continue
 		var en: Node3D = e["node"]
 		var spr: Sprite3D = e["spr"]
+
+		# Animated ash-dissolve / collapse death (Row 2 cols 0..5)
+		if e["dying"]:
+			e["death_t"] = float(e["death_t"]) - delta
+			var frac: float = clampf(1.0 - (float(e["death_t"]) / 0.45), 0.0, 0.999)
+			spr.frame_coords = Vector2i(int(frac * 6.0), 2)
+			spr.modulate = Color(1.0, 0.7, 1.1, maxf(0.0, 1.0 - frac))
+			if float(e["death_t"]) <= 0.0:
+				e["dead"] = true
+				en.queue_free()
+			continue
+
+		if e["frozen"]:
+			e["anim_t"] = float(e["anim_t"]) + delta * 6.0
+			spr.frame_coords = Vector2i(int(floor(float(e["anim_t"]))) % 6, 0)
+			continue
+
 		e["hurt"] = maxf(0.0, float(e["hurt"]) - delta)
 		e["stagger"] = maxf(0.0, float(e["stagger"]) - delta)
-		spr.modulate = Color(1.9, 0.6, 0.6) if float(e["hurt"]) > 0.0 else (Color(1.0, 0.92, 0.55) if float(e["stagger"]) > 0.0 else Color.WHITE)
-
-		if float(e["stagger"]) > 0.0:
-			continue
 
 		var to_p: Vector3 = _player.position - en.position
 		var dist: float = to_p.length()
 		var v2: Vector2 = Vector2(to_p.x, to_p.z).normalized()
-		e["dir"] = _vec_to_dir8(v2)
+		if absf(to_p.x) > 0.1:
+			spr.flip_h = (to_p.x < 0.0)
 
-		if float(e["windup"]) > 0.0:
+		if float(e["stagger"]) > 0.0:
+			# Guard-broken / staggered recoil animation (Row 2 cols 0..2)
+			e["anim_t"] = float(e["anim_t"]) + delta * 8.0
+			spr.frame_coords = Vector2i(int(floor(float(e["anim_t"]))) % 3, 2)
+			spr.modulate = Color(1.15, 1.02, 0.62)
+			continue
+
+		spr.modulate = Color(1.9, 0.6, 0.6) if float(e["hurt"]) > 0.0 else Color.WHITE
+
+		if float(e["strike_t"]) > 0.0:
+			# Active slash/cleave animation (Row 1 cols 2..5)
+			e["strike_t"] = float(e["strike_t"]) - delta
+			var sf: float = clampf(1.0 - (float(e["strike_t"]) / 0.30), 0.0, 0.999)
+			spr.frame_coords = Vector2i(2 + int(sf * 4.0), 1)
+		elif float(e["windup"]) > 0.0:
+			# Clear attack telegraph windup (Row 1 cols 0..1)
 			e["windup"] = float(e["windup"]) - delta
-			spr.modulate = Color(1.5, 0.75, 0.35)
+			var wmax: float = float(e["windup_max"])
+			var wf: float = clampf(1.0 - (float(e["windup"]) / wmax), 0.0, 0.999)
+			spr.frame_coords = Vector2i(int(wf * 2.0), 1)
+			spr.modulate = Color(1.35, 0.85, 0.72)
 			if float(e["windup"]) <= 0.0:
-				if dist < 2.2:
+				e["strike_t"] = 0.30
+				# Lunge forward on strike
+				en.position.x = clampf(en.position.x + v2.x * 0.55, -8.2, 8.2)
+				en.position.z = clampf(en.position.z + v2.y * 0.55, -5.2, 5.2)
+				if dist < 2.3:
 					_damage_player(16.0 if e["kind"] == "guard" else 10.0, en.position)
-				e["atk_cd"] = 1.45 if e["kind"] == "guard" else 1.15
-		elif dist > 1.45:
+				e["atk_cd"] = 1.45 if e["kind"] == "guard" else 1.10
+		elif dist > 1.55:
 			var spd: float = float(e["speed"])
 			en.position.x = clampf(en.position.x + v2.x * spd * delta, -8.2, 8.2)
 			en.position.z = clampf(en.position.z + v2.y * spd * delta, -5.2, 5.2)
-			e["anim_t"] = float(e["anim_t"]) + delta * 11.0
-			spr.frame_coords = Vector2i(int(floor(float(e["anim_t"]))) % 12, int(e["dir"]) + 8)
+			e["anim_t"] = float(e["anim_t"]) + delta * (10.0 if e["kind"] == "thrall" else 8.0)
+			spr.frame_coords = Vector2i(int(floor(float(e["anim_t"]))) % 6, 0)
 		else:
 			e["anim_t"] = float(e["anim_t"]) + delta * 6.0
-			spr.frame_coords = Vector2i(int(floor(float(e["anim_t"]))) % 12, int(e["dir"]))
+			spr.frame_coords = Vector2i(int(floor(float(e["anim_t"]))) % 6, 0)
 			e["atk_cd"] = float(e["atk_cd"]) - delta
 			if float(e["atk_cd"]) <= 0.0:
-				e["windup"] = 0.45
+				e["windup"] = float(e["windup_max"])
 
 
 func _update_allies_ai(delta: float) -> void:
-	# Aelion shoots golden 3D arrows periodically from his left rock ledge
 	if not _aelion_shooting and _aelion_idle.size() > 0:
 		_aelion_spr.texture = _aelion_idle[int(floor(_time_acc * 5.0)) % _aelion_idle.size()]
 	_aelion_cd -= delta
@@ -1246,7 +1358,6 @@ func _update_allies_ai(delta: float) -> void:
 		_aelion_cd = 1.9 if _stage == 3 else 2.4
 		_aelion_fire_arrow(false)
 
-	# Thrain charges out to slam enemies or Malakor, then returns to his archway
 	if not _thrain_busy and _thrain_idle.size() > 0:
 		_thrain_spr.texture = _thrain_idle[int(floor(_time_acc * 5.0)) % _thrain_idle.size()]
 	_thrain_cd -= delta
@@ -1283,7 +1394,7 @@ func _thrain_attack_step() -> void:
 	_spawn_ring_3d(_thrain_node.position, 2.0, Color(1.0, 0.75, 0.36, 0.8), 0.34)
 	if hit_boss and _stage == 3:
 		_damage_malakor(16.0)
-	elif not tgt_e.is_empty() and not tgt_e["dead"]:
+	elif not tgt_e.is_empty() and not tgt_e["dead"] and not tgt_e["dying"]:
 		tgt_e["hp"] = float(tgt_e["hp"]) - 20.0
 		tgt_e["hurt"] = 0.2
 		if float(tgt_e["hp"]) <= 0.0:
@@ -1296,9 +1407,13 @@ func _thrain_attack_step() -> void:
 
 func _update_malakor(delta: float) -> void:
 	_m_hurt_t = maxf(0.0, _m_hurt_t - delta)
-	_malakor_spr.modulate = Color(1.8, 0.7, 0.9) if _m_hurt_t > 0.0 else Color.WHITE
 	if _malakor_tex.size() < 24:
 		return
+	if _m_hurt_t > 0.0 and _stage == 3 and _m_state == "chase":
+		_malakor_spr.texture = _malakor_tex[18] # Hurt flinch f19
+		_malakor_spr.modulate = Color(1.8, 0.7, 0.9)
+		return
+	_malakor_spr.modulate = Color(1.8, 0.7, 0.9) if _m_hurt_t > 0.0 else Color.WHITE
 
 	if _stage < 3:
 		_malakor_spr.texture = _malakor_tex[int(floor(_time_acc * 2.5)) % 2]
@@ -1310,38 +1425,64 @@ func _update_malakor(delta: float) -> void:
 
 	_m_st_t -= delta
 	_m_slam_cd -= delta
+	_m_charge_cd -= delta
 	var to_p: Vector3 = _player.position - _malakor_node.position
 	var dist: float = to_p.length()
-	_malakor_spr.flip_h = (to_p.x < 0.0)
+	if _m_state in ["chase", "windup_slash", "windup_charge"]:
+		_malakor_spr.flip_h = (to_p.x < 0.0)
 
 	if _m_state == "chase":
-		_malakor_spr.texture = _malakor_tex[2 + (int(floor(_time_acc * 6.0)) % 3)]
+		_malakor_spr.texture = _malakor_tex[2 + (int(floor(_time_acc * 6.5)) % 3)]
 		if dist > 2.2:
 			var dir: Vector3 = to_p.normalized()
-			_malakor_node.position.x = clampf(_malakor_node.position.x + dir.x * 2.4 * delta, -7.2, 7.2)
-			_malakor_node.position.z = clampf(_malakor_node.position.z + dir.z * 2.4 * delta, -4.6, 4.4)
+			_malakor_node.position.x = clampf(_malakor_node.position.x + dir.x * 2.5 * delta, -7.2, 7.2)
+			_malakor_node.position.z = clampf(_malakor_node.position.z + dir.z * 2.5 * delta, -4.6, 4.4)
 		if _m_slam_cd <= 0.0:
 			_m_state = "windup_slam"
 			_m_st_t = 0.65
-			_m_slam_cd = 6.0
-		elif dist <= 2.6:
+			_m_slam_cd = 6.5
+		elif _m_charge_cd <= 0.0 and dist > 3.2:
+			_m_state = "windup_charge"
+			_m_st_t = 0.48
+			_m_charge_cd = 5.0
+			_m_charge_dir = to_p.normalized()
+		elif dist <= 2.7:
 			_m_state = "windup_slash"
-			_m_st_t = 0.55
+			_m_st_t = 0.52
 	elif _m_state == "windup_slash":
-		_malakor_spr.texture = _malakor_tex[6]
-		_malakor_spr.modulate = Color(1.4, 0.7, 0.5)
+		_malakor_spr.texture = _malakor_tex[6 if _m_st_t > 0.25 else 7]
+		_malakor_spr.modulate = Color(1.4, 0.75, 0.55)
 		if _m_st_t <= 0.0:
 			_m_state = "slash"
-			_m_st_t = 0.26
+			_m_st_t = 0.28
 			_play_sfx("clang", -3.0, 0.68)
 			_spawn_ring_3d(_malakor_node.position, 2.8, Color(0.92, 0.36, 1.0, 0.85), 0.30)
-			if dist < 3.1:
+			if dist < 3.2:
 				_damage_player(22.0, _malakor_node.position)
 	elif _m_state == "slash":
-		_malakor_spr.texture = _malakor_tex[10]
+		_malakor_spr.texture = _malakor_tex[10 if _m_st_t > 0.14 else 11]
 		if _m_st_t <= 0.0:
 			_m_state = "recover"
-			_m_st_t = 0.75
+			_m_st_t = 0.70
+	elif _m_state == "windup_charge":
+		_malakor_spr.texture = _malakor_tex[12] # f13 crouch
+		_malakor_spr.modulate = Color(1.2, 0.55, 1.55)
+		if _m_st_t <= 0.0:
+			_m_state = "charge"
+			_m_st_t = 0.42
+			_play_sfx("hiss", -3.0, 1.05)
+	elif _m_state == "charge":
+		_malakor_spr.texture = _malakor_tex[13 + (int(floor(_time_acc * 12.0)) % 2)] # f14..f15
+		_malakor_node.position.x = clampf(_malakor_node.position.x + _m_charge_dir.x * 11.5 * delta, -7.4, 7.4)
+		_malakor_node.position.z = clampf(_malakor_node.position.z + _m_charge_dir.z * 11.5 * delta, -4.6, 4.6)
+		if int(floor(_time_acc * 25.0)) % 2 == 0:
+			_spawn_ghost_3d(_malakor_spr, _malakor_node.position, Color(0.70, 0.30, 1.0, 0.42), 0.20)
+		if dist < 2.2:
+			_damage_player(20.0, _malakor_node.position)
+			_m_st_t = 0.0
+		if _m_st_t <= 0.0:
+			_m_state = "recover"
+			_m_st_t = 0.72
 	elif _m_state == "windup_slam":
 		_malakor_spr.texture = _malakor_tex[15]
 		_malakor_spr.modulate = Color(0.95, 0.55, 1.6)
@@ -1355,7 +1496,7 @@ func _update_malakor(delta: float) -> void:
 		_malakor_spr.texture = _malakor_tex[16]
 		if _m_st_t <= 0.0:
 			_m_state = "recover"
-			_m_st_t = 0.95
+			_m_st_t = 0.90
 	elif _m_state == "recover":
 		_malakor_spr.texture = _malakor_tex[11]
 		if _m_st_t <= 0.0:
@@ -1368,14 +1509,12 @@ func _check_wave_progression() -> void:
 		return
 	if _stage == 1 and _alive_enemies() == 0:
 		_wave_transitioning = true
-		_enemies.clear()
 		await get_tree().create_timer(1.0).timeout
 		_wave_transitioning = false
 		if _stage == 1:
 			_spawn_wave2()
 	elif _stage == 2 and _alive_enemies() == 0:
 		_wave_transitioning = true
-		_enemies.clear()
 		await get_tree().create_timer(1.0).timeout
 		_wave_transitioning = false
 		if _stage == 2:
@@ -1383,6 +1522,17 @@ func _check_wave_progression() -> void:
 
 
 func _update_fx_arrays(delta: float) -> void:
+	# Fading 3D Afterimage Ghosts (Dash & Malakor Charge)
+	for i in range(_ghosts.size() - 1, -1, -1):
+		var g: Dictionary = _ghosts[i]
+		g["t"] = float(g["t"]) + delta
+		var frac: float = clampf(float(g["t"]) / float(g["dur"]), 0.0, 1.0)
+		var sp: Sprite3D = g["spr"]
+		sp.modulate.a = float(g["alpha"]) * (1.0 - frac)
+		if frac >= 1.0:
+			sp.queue_free()
+			_ghosts.remove_at(i)
+
 	# Projectiles (Aelion's golden 3D arrows)
 	for i in range(_projectiles.size() - 1, -1, -1):
 		var pr: Dictionary = _projectiles[i]
@@ -1395,7 +1545,7 @@ func _update_fx_arrays(delta: float) -> void:
 		if frac >= 1.0:
 			_spawn_ring_3d(to_p, 1.1, Color(1.0, 0.94, 0.52, 0.9), 0.25)
 			var en: Dictionary = pr["enemy"]
-			if not en.is_empty() and not en["dead"]:
+			if not en.is_empty() and not en["dead"] and not en["dying"]:
 				en["hp"] = float(en["hp"]) - 14.0
 				en["hurt"] = 0.16
 				if float(en["hp"]) <= 0.0:
