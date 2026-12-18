@@ -63,7 +63,7 @@ static func attach(sprite: AnimatedSprite2D, id: String, idle_fps := IDLE_FPS, w
 		var run_tex: Texture2D = _get_run_sheet(id, tex)
 		if run_tex != null:
 			for d in range(8):
-				var nm := "a8_run_" + DIRS[d]
+				var nm: String = "a8_run_" + str(DIRS[d])
 				if sf.has_animation(nm):
 					sf.remove_animation(nm)
 				sf.add_animation(nm)

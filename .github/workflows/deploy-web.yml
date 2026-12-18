@@ -41,13 +41,35 @@ jobs:
 
       - name: Import project assets
         run: |
-          godot --headless --import --path .
+          godot --headless --import --path . 2>&1 | tee import.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" import.log; then
+            echo "::error::GDScript parse/compile error detected during import!"
+            exit 1
+          fi
 
       - name: Export Web build
         run: |
           mkdir -p build/web
-          godot --headless --path . --export-release "WebPages" build/web/index.html
-          sed -i 's|<title>.*</title>|<title>Tàn Dư Của Bình Minh - Chơi thử</title>|' build/web/index.html
+          godot --headless --path . --export-release "WebPages" build/web/index.html 2>&1 | tee export.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" export.log; then
+            echo "::error::GDScript parse/compile error detected during export!"
+            exit 1
+          fi
+          SHORT_SHA="${GITHUB_SHA:0:7}" python3 - <<'PY'
+          import os, re
+          sha = os.environ["SHORT_SHA"]
+          p = "build/web/index.html"
+          s = open(p, encoding="utf-8").read()
+          s = re.sub(r"<title>.*?</title>", "<title>Tàn Dư Của Bình Minh - Chơi thử</title>", s, count=1)
+          s = s.replace('src="index.js"', f'src="index.js?v={sha}"')
+          bust = (
+              f"<script>(function(){{var of=window.fetch.bind(window),v='{sha}';"
+              "window.fetch=function(u,o){if(typeof u==='string'&&/index\\.(pck|wasm)$/.test(u)){u=u+'?v='+v;}"
+              "return of(u,o);};})();</script></head>"
+          )
+          s = s.replace("</head>", bust, 1)
+          open(p, "w", encoding="utf-8").write(s)
+          PY
           touch build/web/.nojekyll
           ls -lh build/web
 
