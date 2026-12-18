@@ -96,7 +96,7 @@ func build() -> void:
 		room.prop("res://assets/world/pillar_full.png", o + p, true, 1.3)
 	for p in [Vector2(120, 270), Vector2(200, 372), Vector2(470, 372), Vector2(540, 300)]:
 		room.prop("res://assets/env/rock2.png", o + p, true, 1.0)
-	var aelion_rock := room.prop("res://assets/env/rock.png", o + AELION_AT + Vector2(0, 10), true, 1.65)   # mỏm đá của Aelion
+	var aelion_rock: Node2D = room.prop("res://assets/env/rock.png", o + AELION_AT + Vector2(0, 10), true, 1.65)   # mỏm đá của Aelion
 	aelion_rock.z_index = -1
 	# khe nứt (Vết Nứt Balance đang mở) chạy chéo phía tây
 	rift = Node2D.new()
