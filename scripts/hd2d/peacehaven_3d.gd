@@ -131,28 +131,25 @@ func _build_environment_and_lights() -> void:
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.52, 0.46, 0.42)
-	env.ambient_light_energy = 0.65
+	env.ambient_light_color = Color(0.42, 0.40, 0.44)
+	env.ambient_light_energy = 0.38
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.08
-	env.glow_enabled = true
-	env.glow_intensity = 0.45
-	env.glow_bloom = 0.22
-	env.glow_hdr_threshold = 0.85
+	env.tonemap_exposure = 0.88
+	env.glow_enabled = false
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.84, 0.74, 0.60)
-	env.fog_density = 0.015
+	env.fog_light_color = Color(0.76, 0.68, 0.58)
+	env.fog_density = 0.012
 	_world_env.environment = env
 	add_child(_world_env)
 
 	_sun = DirectionalLight3D.new()
 	_sun.shadow_enabled = true
-	_sun.shadow_blur = 1.6
+	_sun.shadow_blur = 1.5
 	_sun.shadow_bias = 0.04
 	_sun.directional_shadow_max_distance = 45.0
-	_sun.light_color = Color(1.0, 0.88, 0.70)
-	_sun.light_energy = 1.65
-	_sun.rotation_degrees = Vector3(-36.0, -34.0, 0.0)
+	_sun.light_color = Color(1.0, 0.88, 0.72)
+	_sun.light_energy = 1.05
+	_sun.rotation_degrees = Vector3(-34.0, -34.0, 0.0)
 	add_child(_sun)
 
 
@@ -193,58 +190,58 @@ func _build_world_geometry() -> void:
 	geo.name = "WorldGeometry"
 	add_child(geo)
 
-	var mat_cobble_sunken: StandardMaterial3D = _make_mat("res://assets/hd2d/cobble.png", Vector3(9.0, 4.5, 1.0), 0.86)
-	var mat_cobble_main: StandardMaterial3D = _make_mat("res://assets/hd2d/cobble.png", Vector3(14.0, 4.0, 1.0), 0.86, Color(0.98, 0.96, 0.92))
-	var mat_cobble_upper: StandardMaterial3D = _make_mat("res://assets/hd2d/cobble.png", Vector3(12.0, 3.5, 1.0), 0.88, Color(0.95, 0.93, 0.90))
-	var mat_moss: StandardMaterial3D = _make_mat("res://assets/hd2d/ground_moss.png", Vector3(24.0, 16.0, 1.0), 0.95)
-	var mat_stone: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(4.0, 1.0, 1.0), 0.90)
-	var mat_stone_step: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.2, 0.4, 1.0), 0.88, Color(1.06, 1.04, 1.0))
+	var mat_cobble_sunken: StandardMaterial3D = _make_mat("res://assets/hd2d/cobble.png", Vector3(9.0, 4.5, 1.0), 0.90, Color(0.76, 0.74, 0.70))
+	var mat_cobble_main: StandardMaterial3D = _make_mat("res://assets/hd2d/cobble.png", Vector3(14.0, 3.5, 1.0), 0.90, Color(0.74, 0.72, 0.68))
+	var mat_cobble_upper: StandardMaterial3D = _make_mat("res://assets/hd2d/cobble.png", Vector3(12.0, 3.0, 1.0), 0.92, Color(0.72, 0.70, 0.66))
+	var mat_moss: StandardMaterial3D = _make_mat("res://assets/hd2d/ground_moss.png", Vector3(24.0, 16.0, 1.0), 0.96, Color(0.78, 0.80, 0.74))
+	var mat_stone: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(4.0, 1.0, 1.0), 0.92, Color(0.80, 0.78, 0.75))
+	var mat_stone_step: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.2, 0.4, 1.0), 0.90, Color(0.84, 0.82, 0.78))
 
 	# Outer mossy village meadow backdrop
 	_add_box(geo, Vector3(0.0, -0.45, -4.0), Vector3(52.0, 0.5, 38.0), mat_moss, true)
 
 	# LEVEL 0: Sunken Cobblestone Fountain Terrace (y = 0.0)
-	_add_box(geo, Vector3(0.0, -0.25, 2.0), Vector3(22.0, 0.5, 9.0), mat_cobble_sunken, true)
+	_add_box(geo, Vector3(0.0, -0.25, 2.0), Vector3(22.0, 0.5, 8.6), mat_cobble_sunken, true)
 
 	# LEVEL 1: Main Village Street (y = 0.65)
-	_add_box(geo, Vector3(0.0, 0.15, -5.6), Vector3(30.0, 1.0, 6.4), mat_cobble_main, true)
+	_add_box(geo, Vector3(0.0, 0.15, -5.0), Vector3(30.0, 1.0, 5.6), mat_cobble_main, true)
 
 	# Retaining stone wall between Level 0 and Level 1 (with 2 wide stair openings at x=-5.2 and x=+5.2)
-	_add_box(geo, Vector3(0.0, 0.35, -2.35), Vector3(7.0, 0.72, 0.38), mat_stone, true)
-	_add_box(geo, Vector3(-11.2, 0.35, -2.35), Vector3(8.2, 0.72, 0.38), mat_stone, true)
-	_add_box(geo, Vector3(11.2, 0.35, -2.35), Vector3(8.2, 0.72, 0.38), mat_stone, true)
+	_add_box(geo, Vector3(0.0, 0.35, -2.15), Vector3(6.8, 0.72, 0.38), mat_stone, true)
+	_add_box(geo, Vector3(-11.2, 0.35, -2.15), Vector3(8.2, 0.72, 0.38), mat_stone, true)
+	_add_box(geo, Vector3(11.2, 0.35, -2.15), Vector3(8.2, 0.72, 0.38), mat_stone, true)
 
 	# Decorative stone cap & pillars on retaining wall
-	for px in [-3.5, 3.5, -7.1, 7.1]:
-		_add_box(geo, Vector3(px, 0.76, -2.35), Vector3(0.55, 0.95, 0.55), mat_stone_step, true)
+	for px in [-3.4, 3.4, -7.0, 7.0]:
+		_add_box(geo, Vector3(px, 0.76, -2.15), Vector3(0.55, 0.95, 0.55), mat_stone_step, true)
 
-	# 3D Stone Steps (Left x=-5.3, Right x=+5.3) with smooth invisible ramp colliders
-	for sx in [-5.3, 5.3]:
+	# 3D Stone Steps (Left x=-5.2, Right x=+5.2) with smooth invisible ramp colliders
+	for sx in [-5.2, 5.2]:
 		for i in range(4):
 			var step_y: float = 0.08 + float(i) * 0.16
-			var step_z: float = -1.55 - float(i) * 0.28
+			var step_z: float = -1.35 - float(i) * 0.28
 			_add_box(geo, Vector3(sx, step_y, step_z), Vector3(3.2, 0.16, 0.32), mat_stone_step, false)
-		_add_ramp_collider(geo, Vector3(sx, 0.30, -1.95), Vector3(3.2, 0.18, 1.55), 25.0)
+		_add_ramp_collider(geo, Vector3(sx, 0.30, -1.75), Vector3(3.2, 0.18, 1.55), 25.0)
 
 	# LEVEL 2: Upper Church Terrace (y = 1.30)
-	_add_box(geo, Vector3(0.0, 0.65, -11.8), Vector3(28.0, 1.3, 6.4), mat_cobble_upper, true)
+	_add_box(geo, Vector3(0.0, 0.65, -10.2), Vector3(28.0, 1.3, 5.2), mat_cobble_upper, true)
 	# Upper retaining wall with central church staircase
-	_add_box(geo, Vector3(-8.2, 1.0, -8.65), Vector3(11.4, 0.72, 0.38), mat_stone, true)
-	_add_box(geo, Vector3(8.2, 1.0, -8.65), Vector3(11.4, 0.72, 0.38), mat_stone, true)
+	_add_box(geo, Vector3(-8.2, 1.0, -7.65), Vector3(11.4, 0.72, 0.38), mat_stone, true)
+	_add_box(geo, Vector3(8.2, 1.0, -7.65), Vector3(11.4, 0.72, 0.38), mat_stone, true)
 	for i in range(4):
 		var step_y2: float = 0.73 + float(i) * 0.16
-		var step_z2: float = -7.85 - float(i) * 0.28
+		var step_z2: float = -6.85 - float(i) * 0.28
 		_add_box(geo, Vector3(0.0, step_y2, step_z2), Vector3(4.6, 0.16, 0.32), mat_stone_step, false)
-	_add_ramp_collider(geo, Vector3(0.0, 0.95, -8.25), Vector3(4.6, 0.18, 1.55), 25.0)
+	_add_ramp_collider(geo, Vector3(0.0, 0.95, -7.25), Vector3(4.6, 0.18, 1.55), 25.0)
 
 	# Invisible boundary walls so Kael stays cleanly inside the village square
 	_add_box(geo, Vector3(-11.4, 1.5, 1.0), Vector3(0.6, 4.0, 22.0), mat_stone, true).visible = false
 	_add_box(geo, Vector3(11.4, 1.5, 1.0), Vector3(0.6, 4.0, 22.0), mat_stone, true).visible = false
 	_add_box(geo, Vector3(0.0, 1.5, 5.8), Vector3(24.0, 4.0, 0.6), mat_stone, true).visible = false
-	_add_box(geo, Vector3(0.0, 1.5, -13.5), Vector3(24.0, 4.0, 0.6), mat_stone, true).visible = false
+	_add_box(geo, Vector3(0.0, 1.5, -12.2), Vector3(24.0, 4.0, 0.6), mat_stone, true).visible = false
 
 	# FOREGROUND 3D STONE PARAPET & CRESTED BATTLEMENTS (Octopath foreground parallax + bokeh!)
-	var mat_fg_wall: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(6.5, 1.2, 1.0), 0.92, Color(0.82, 0.80, 0.78))
+	var mat_fg_wall: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(6.5, 1.2, 1.0), 0.92, Color(0.68, 0.66, 0.64))
 	_add_box(geo, Vector3(-6.2, 0.45, 7.2), Vector3(9.5, 1.45, 0.75), mat_fg_wall, false)
 	_add_box(geo, Vector3(6.8, 0.45, 7.2), Vector3(8.5, 1.45, 0.75), mat_fg_wall, false)
 	# Merlons / stone battlements along foreground wall
@@ -254,34 +251,33 @@ func _build_world_geometry() -> void:
 	# CENTRAL 3D STONE FOUNTAIN on sunken plaza
 	_build_fountain(geo, Vector3(0.0, 0.0, 1.35))
 
-	# 3D HALF-TIMBERED HOUSES, CHURCH & BLACKSMITH FORGE
-	var roof_slate: StandardMaterial3D = _make_mat("res://assets/hd2d/roof_slate.png", Vector3(3.0, 2.0, 1.0), 0.78)
-	var roof_wood: StandardMaterial3D = _make_mat("res://assets/hd2d/roof_wood.png", Vector3(3.0, 2.0, 1.0), 0.85)
+	# 3D HALF-TIMBERED HOUSES, CHURCH & BLACKSMITH FORGE (compact Octopath composition!)
+	var roof_slate: StandardMaterial3D = _make_mat("res://assets/hd2d/roof_slate.png", Vector3(3.0, 2.0, 1.0), 0.80, Color(0.86, 0.88, 0.92))
+	var roof_wood: StandardMaterial3D = _make_mat("res://assets/hd2d/roof_wood.png", Vector3(3.0, 2.0, 1.0), 0.86, Color(0.85, 0.82, 0.78))
 
-	# Upper-center: Peacehaven Wooden & Stone Church (iconic landmark)
-	_build_church(geo, Vector3(0.0, 1.30, -12.4), roof_slate)
+	# Upper-center: Peacehaven Wooden & Stone Church (iconic landmark visible right from spawn!)
+	_build_church(geo, Vector3(0.0, 1.30, -10.2), roof_slate)
 
-	# Upper-left & Upper-right cottages flanking the church
-	_build_house(geo, Vector3(-8.2, 1.30, -11.6), Vector3(4.6, 3.1, 3.8), roof_wood, true, 12.0)
-	_build_house(geo, Vector3(8.2, 1.30, -11.6), Vector3(4.8, 3.2, 3.8), roof_slate, true, -10.0)
+	# Mid-level Houses framing the street right behind the fountain (fully visible in opening shot!)
+	_build_house(geo, Vector3(-6.8, 0.65, -5.8), Vector3(4.5, 3.1, 3.8), roof_slate, true, 12.0)
+	_build_forge(geo, Vector3(6.8, 0.65, -5.6), roof_wood)
 
-	# Mid-level Left: Merchant Bram's Shop & Village Inn
-	_build_house(geo, Vector3(-9.8, 0.65, -5.6), Vector3(4.8, 3.4, 4.2), roof_slate, true, 16.0)
-	# Mid-level Right: Garan's Blacksmith Forge
-	_build_forge(geo, Vector3(9.4, 0.65, -5.6), roof_wood)
+	# Upper-flanking cottages
+	_build_house(geo, Vector3(-9.5, 1.30, -9.8), Vector3(4.4, 3.0, 3.6), roof_wood, true, 16.0)
+	_build_house(geo, Vector3(9.5, 1.30, -9.8), Vector3(4.4, 3.0, 3.6), roof_slate, true, -14.0)
 
 	# Lower-level Side Houses framing the sunken plaza (adds deep Octopath enclosure!)
-	_build_house(geo, Vector3(-11.2, 0.0, 1.8), Vector3(4.4, 3.2, 4.6), roof_wood, true, 24.0)
-	_build_house(geo, Vector3(11.2, 0.0, 1.8), Vector3(4.4, 3.2, 4.6), roof_slate, true, -24.0)
+	_build_house(geo, Vector3(-9.8, 0.0, 1.2), Vector3(4.2, 3.1, 4.4), roof_wood, true, 22.0)
+	_build_house(geo, Vector3(9.8, 0.0, 1.2), Vector3(4.2, 3.1, 4.4), roof_slate, true, -22.0)
 
 	# Warm 3D Street Lanterns across all 3 tiers
 	var lamp_positions: Array[Vector3] = [
-		Vector3(-3.5, 0.0, 0.2),
-		Vector3(3.5, 0.0, 0.2),
-		Vector3(-6.4, 0.65, -3.1),
-		Vector3(6.4, 0.65, -3.1),
-		Vector3(-2.6, 1.30, -9.2),
-		Vector3(2.6, 1.30, -9.2),
+		Vector3(-3.4, 0.0, 0.1),
+		Vector3(3.4, 0.0, 0.1),
+		Vector3(-4.2, 0.65, -2.9),
+		Vector3(4.2, 0.65, -2.9),
+		Vector3(-2.6, 1.30, -8.0),
+		Vector3(2.6, 1.30, -8.0),
 	]
 	for lp in lamp_positions:
 		_build_street_lamp(geo, lp)
@@ -620,7 +616,7 @@ func _build_props_and_foliage() -> void:
 func _build_player() -> void:
 	_player = CharacterBody3D.new()
 	_player.name = "Kael3D"
-	_player.position = Vector3(0.0, 0.05, 3.6)
+	_player.position = Vector3(0.0, 0.05, 4.2)
 	_player.floor_max_angle = deg_to_rad(50.0)
 	_player.floor_snap_length = 0.35
 
@@ -792,19 +788,22 @@ func _build_npcs() -> void:
 		})
 
 
+var _last_tod_ms: int = 0
+
+
 func _build_camera() -> void:
 	_cam = Camera3D.new()
-	_cam.fov = 28.0
+	_cam.fov = 35.0
 	_cam.near = 0.2
 	_cam.far = 120.0
 	_cam_target = _player.position + Vector3(0.0, 0.8, 0.0)
-	_cam.position = _cam_target + Vector3(0.0, 8.2, 13.8)
-	_cam.look_at(_cam_target, Vector3.UP)
+	_cam.position = _cam_target + Vector3(0.0, 6.2, 14.8)
+	_cam.look_at(_cam_target + Vector3(0.0, 1.45, -2.4), Vector3.UP)
 	add_child(_cam)
 
 
 func _build_post_process_and_hud() -> void:
-	# Tilt-Shift Bokeh DOF + Warm Filmic Bloom + Sunbeam Motes Layer
+	# Tilt-Shift Bokeh DOF + Subtle Warm Bloom + Sunbeam Motes Layer
 	var pp_layer: CanvasLayer = CanvasLayer.new()
 	pp_layer.layer = 5
 	add_child(pp_layer)
@@ -826,8 +825,8 @@ func _build_post_process_and_hud() -> void:
 	var top_box: PanelContainer = PanelContainer.new()
 	top_box.position = Vector2(8, 6)
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.07, 0.10, 0.72)
-	sb.border_color = Color(0.84, 0.70, 0.42, 0.85)
+	sb.bg_color = Color(0.08, 0.07, 0.10, 0.76)
+	sb.border_color = Color(0.84, 0.70, 0.42, 0.88)
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(3)
 	sb.content_margin_left = 7
@@ -848,10 +847,38 @@ func _build_post_process_and_hud() -> void:
 	vtop.add_child(loc_lbl)
 
 	_clock_lbl = Label.new()
-	_clock_lbl.text = "15:30 · Chiều Vàng  |  F5: Đổi giờ  |  ESC: Menu"
+	_clock_lbl.text = "15:30 · Chiều Vàng  |  T: Đổi giờ  |  ESC: Menu"
 	_clock_lbl.add_theme_font_size_override("font_size", 7)
 	_clock_lbl.add_theme_color_override("font_color", Color(0.84, 0.86, 0.90))
 	vtop.add_child(_clock_lbl)
+
+	# Top-right clickable quick buttons (Time of Day + Menu)
+	var tr_box: HBoxContainer = HBoxContainer.new()
+	tr_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	tr_box.offset_left = -132
+	tr_box.offset_right = -6
+	tr_box.offset_top = 6
+	tr_box.offset_bottom = 24
+	tr_box.add_theme_constant_override("separation", 4)
+	_hud_layer.add_child(tr_box)
+
+	var btn_tod: Button = Button.new()
+	btn_tod.text = "Đổi giờ [T]"
+	btn_tod.focus_mode = Control.FOCUS_NONE
+	btn_tod.add_theme_font_size_override("font_size", 7)
+	btn_tod.pressed.connect(func() -> void:
+		_cycle_tod()
+	)
+	tr_box.add_child(btn_tod)
+
+	var btn_menu: Button = Button.new()
+	btn_menu.text = "Menu [ESC]"
+	btn_menu.focus_mode = Control.FOCUS_NONE
+	btn_menu.add_theme_font_size_override("font_size", 7)
+	btn_menu.pressed.connect(func() -> void:
+		_set_pause(not _pause_open)
+	)
+	tr_box.add_child(btn_menu)
 
 	# Bottom-center interaction hint
 	_hint_lbl = Label.new()
@@ -863,7 +890,7 @@ func _build_post_process_and_hud() -> void:
 	_hint_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.76))
 	_hint_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.06, 0.95))
 	_hint_lbl.add_theme_constant_override("outline_size", 3)
-	_hint_lbl.text = "WASD: Di chuyển · Shift: Chạy nhanh · F: Nói chuyện · F5: Đổi thời gian · ESC: Menu"
+	_hint_lbl.text = "WASD: Di chuyển · Shift: Chạy nhanh · F: Nói chuyện · T: Đổi giờ · ESC: Menu"
 	_hud_layer.add_child(_hint_lbl)
 
 	# Bottom HD Dialogue Box
@@ -950,8 +977,8 @@ func _build_post_process_and_hud() -> void:
 	_add_menu_btn(pv, "Tiếp tục khám phá 3D", func() -> void:
 		_set_pause(false)
 	)
-	_add_menu_btn(pv, "Đổi thời gian trong ngày (F5)", func() -> void:
-		_apply_time_of_day((_tod_idx + 1) % 4)
+	_add_menu_btn(pv, "Đổi thời gian trong ngày [T]", func() -> void:
+		_cycle_tod()
 		_set_pause(false)
 	)
 	_add_menu_btn(pv, "Chuyển sang bản 2D đầy đủ cốt truyện", func() -> void:
@@ -972,86 +999,98 @@ func _set_pause(v: bool) -> void:
 	_pause_overlay.visible = v
 
 
+func _cycle_tod() -> void:
+	var now: int = Time.get_ticks_msec()
+	if now - _last_tod_ms < 180:
+		return
+	_last_tod_ms = now
+	_apply_time_of_day((_tod_idx + 1) % 4)
+
+
 func _apply_time_of_day(idx: int) -> void:
 	_tod_idx = idx
 	var env: Environment = _world_env.environment
 	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
-	var lantern_energy: float = 0.85
-	var win_energy: float = 0.65
+	var lantern_energy: float = 0.45
+	var win_energy: float = 0.45
 
-	if idx == 0: # 15:30 Golden Afternoon (Octopath signature)
-		_sun.rotation_degrees = Vector3(-34.0, -36.0, 0.0)
-		_sun.light_color = Color(1.0, 0.87, 0.68)
-		_sun.light_energy = 1.72
-		env.ambient_light_color = Color(0.54, 0.48, 0.44)
-		env.ambient_light_energy = 0.65
-		env.fog_light_color = Color(0.86, 0.76, 0.62)
-		env.fog_density = 0.014
-		sky_mat.sky_top_color = Color(0.28, 0.48, 0.74)
-		sky_mat.sky_horizon_color = Color(0.90, 0.74, 0.54)
-		_dof_mat.set_shader_parameter("warmth", 0.16)
-		_dof_mat.set_shader_parameter("bloom_strength", 0.30)
-		_dof_mat.set_shader_parameter("mote_intensity", 0.46)
-		_dof_mat.set_shader_parameter("grade_tint", Vector3(1.05, 0.99, 0.91))
-		lantern_energy = 0.95
-		win_energy = 0.75
+	if idx == 0: # 15:30 Golden Afternoon (rich Octopath warm light + deep shadows, zero washout!)
+		_sun.rotation_degrees = Vector3(-32.0, -38.0, 0.0)
+		_sun.light_color = Color(1.0, 0.86, 0.66)
+		_sun.light_energy = 1.04
+		env.ambient_light_color = Color(0.38, 0.36, 0.44)
+		env.ambient_light_energy = 0.36
+		env.tonemap_exposure = 0.88
+		env.fog_light_color = Color(0.76, 0.66, 0.56)
+		env.fog_density = 0.011
+		sky_mat.sky_top_color = Color(0.24, 0.44, 0.72)
+		sky_mat.sky_horizon_color = Color(0.86, 0.70, 0.52)
+		_dof_mat.set_shader_parameter("warmth", 0.05)
+		_dof_mat.set_shader_parameter("bloom_strength", 0.14)
+		_dof_mat.set_shader_parameter("mote_intensity", 0.36)
+		_dof_mat.set_shader_parameter("grade_tint", Vector3(1.03, 0.99, 0.93))
+		lantern_energy = 0.45
+		win_energy = 0.55
 	elif idx == 1: # 09:00 Crisp Morning
-		_sun.rotation_degrees = Vector3(-48.0, 38.0, 0.0)
-		_sun.light_color = Color(1.0, 0.97, 0.90)
-		_sun.light_energy = 1.60
-		env.ambient_light_color = Color(0.56, 0.62, 0.70)
-		env.ambient_light_energy = 0.72
-		env.fog_light_color = Color(0.76, 0.84, 0.92)
-		env.fog_density = 0.012
-		sky_mat.sky_top_color = Color(0.24, 0.54, 0.86)
-		sky_mat.sky_horizon_color = Color(0.78, 0.88, 0.96)
-		_dof_mat.set_shader_parameter("warmth", 0.04)
-		_dof_mat.set_shader_parameter("bloom_strength", 0.22)
-		_dof_mat.set_shader_parameter("mote_intensity", 0.28)
-		_dof_mat.set_shader_parameter("grade_tint", Vector3(0.99, 1.01, 1.04))
-		lantern_energy = 0.25
-		win_energy = 0.20
+		_sun.rotation_degrees = Vector3(-46.0, 38.0, 0.0)
+		_sun.light_color = Color(1.0, 0.96, 0.88)
+		_sun.light_energy = 0.96
+		env.ambient_light_color = Color(0.42, 0.48, 0.58)
+		env.ambient_light_energy = 0.42
+		env.tonemap_exposure = 0.86
+		env.fog_light_color = Color(0.72, 0.80, 0.88)
+		env.fog_density = 0.010
+		sky_mat.sky_top_color = Color(0.22, 0.50, 0.84)
+		sky_mat.sky_horizon_color = Color(0.74, 0.84, 0.94)
+		_dof_mat.set_shader_parameter("warmth", 0.0)
+		_dof_mat.set_shader_parameter("bloom_strength", 0.10)
+		_dof_mat.set_shader_parameter("mote_intensity", 0.20)
+		_dof_mat.set_shader_parameter("grade_tint", Vector3(0.98, 1.00, 1.04))
+		lantern_energy = 0.12
+		win_energy = 0.15
 	elif idx == 2: # 18:15 Dramatic Sunset
 		_sun.rotation_degrees = Vector3(-18.0, -56.0, 0.0)
-		_sun.light_color = Color(1.0, 0.56, 0.32)
-		_sun.light_energy = 1.55
-		env.ambient_light_color = Color(0.46, 0.32, 0.38)
-		env.ambient_light_energy = 0.52
-		env.fog_light_color = Color(0.88, 0.52, 0.38)
-		env.fog_density = 0.018
-		sky_mat.sky_top_color = Color(0.24, 0.20, 0.42)
-		sky_mat.sky_horizon_color = Color(0.95, 0.48, 0.30)
-		_dof_mat.set_shader_parameter("warmth", 0.28)
-		_dof_mat.set_shader_parameter("bloom_strength", 0.42)
-		_dof_mat.set_shader_parameter("mote_intensity", 0.55)
-		_dof_mat.set_shader_parameter("grade_tint", Vector3(1.08, 0.94, 0.86))
-		lantern_energy = 2.1
-		win_energy = 1.6
+		_sun.light_color = Color(1.0, 0.54, 0.30)
+		_sun.light_energy = 0.94
+		env.ambient_light_color = Color(0.34, 0.24, 0.34)
+		env.ambient_light_energy = 0.34
+		env.tonemap_exposure = 0.92
+		env.fog_light_color = Color(0.78, 0.46, 0.34)
+		env.fog_density = 0.014
+		sky_mat.sky_top_color = Color(0.20, 0.16, 0.38)
+		sky_mat.sky_horizon_color = Color(0.90, 0.44, 0.28)
+		_dof_mat.set_shader_parameter("warmth", 0.10)
+		_dof_mat.set_shader_parameter("bloom_strength", 0.22)
+		_dof_mat.set_shader_parameter("mote_intensity", 0.45)
+		_dof_mat.set_shader_parameter("grade_tint", Vector3(1.06, 0.94, 0.88))
+		lantern_energy = 1.65
+		win_energy = 1.45
 	else: # 21:30 Moonlit Lantern Night
 		_sun.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
-		_sun.light_color = Color(0.48, 0.62, 0.95)
-		_sun.light_energy = 0.48
-		env.ambient_light_color = Color(0.16, 0.20, 0.34)
-		env.ambient_light_energy = 0.42
-		env.fog_light_color = Color(0.10, 0.14, 0.24)
-		env.fog_density = 0.022
+		_sun.light_color = Color(0.44, 0.58, 0.92)
+		_sun.light_energy = 0.34
+		env.ambient_light_color = Color(0.14, 0.18, 0.32)
+		env.ambient_light_energy = 0.34
+		env.tonemap_exposure = 0.95
+		env.fog_light_color = Color(0.08, 0.12, 0.22)
+		env.fog_density = 0.018
 		sky_mat.sky_top_color = Color(0.04, 0.06, 0.14)
-		sky_mat.sky_horizon_color = Color(0.12, 0.16, 0.28)
-		_dof_mat.set_shader_parameter("warmth", -0.05)
-		_dof_mat.set_shader_parameter("bloom_strength", 0.52)
-		_dof_mat.set_shader_parameter("mote_intensity", 0.68)
+		sky_mat.sky_horizon_color = Color(0.10, 0.14, 0.26)
+		_dof_mat.set_shader_parameter("warmth", -0.04)
+		_dof_mat.set_shader_parameter("bloom_strength", 0.28)
+		_dof_mat.set_shader_parameter("mote_intensity", 0.58)
 		_dof_mat.set_shader_parameter("grade_tint", Vector3(0.90, 0.94, 1.08))
-		lantern_energy = 3.2
-		win_energy = 2.3
+		lantern_energy = 2.60
+		win_energy = 2.10
 
 	for ol in _lantern_lights:
 		ol.light_energy = lantern_energy
 	for wm in _window_mats:
 		wm.emission_energy_multiplier = win_energy
-	_clock_lbl.text = "%s  |  F5: Đổi giờ  |  ESC: Menu" % _tod_names[idx]
+	_clock_lbl.text = "%s  |  T: Đổi giờ  |  ESC: Menu" % _tod_names[idx]
 
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: int = event.physical_keycode
 		if k == KEY_ESCAPE:
@@ -1061,8 +1100,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_set_pause(not _pause_open)
 			get_viewport().set_input_as_handled()
 			return
-		if k == KEY_F5 and not _pause_open:
-			_apply_time_of_day((_tod_idx + 1) % 4)
+		if (k == KEY_T or k == KEY_F5) and not _pause_open:
+			_cycle_tod()
 			get_viewport().set_input_as_handled()
 			return
 		if _dlg_active and (k == KEY_F or k == KEY_ENTER or k == KEY_SPACE):
@@ -1225,17 +1264,17 @@ func _update_npcs(delta: float) -> void:
 	if not _dlg_active:
 		if not near.is_empty():
 			var nm: String = near["name"]
-			_hint_lbl.text = "[F] Nói chuyện với %s  ·  F5: Đổi thời gian  ·  ESC: Menu" % nm
+			_hint_lbl.text = "[F] Nói chuyện với %s  ·  T: Đổi giờ  ·  ESC: Menu" % nm
 		else:
-			_hint_lbl.text = "WASD: Di chuyển · Shift: Chạy nhanh · F: Nói chuyện · F5: Đổi thời gian · ESC: Menu"
+			_hint_lbl.text = "WASD: Di chuyển · Shift: Chạy nhanh · F: Nói chuyện · T: Đổi giờ · ESC: Menu"
 
 
 func _update_camera(delta: float) -> void:
 	var desired: Vector3 = Vector3(
-		clampf(_player.position.x * 0.72, -6.5, 6.5),
-		_player.position.y + 0.85,
-		clampf(_player.position.z * 0.70, -6.5, 3.0)
+		clampf(_player.position.x * 0.65, -5.5, 5.5),
+		_player.position.y + 0.80,
+		clampf(_player.position.z * 0.62, -5.5, 3.4)
 	)
 	_cam_target = _cam_target.lerp(desired, clampf(delta * 5.0, 0.0, 1.0))
-	_cam.position = _cam_target + Vector3(0.0, 7.6, 13.4)
-	_cam.look_at(_cam_target, Vector3.UP)
+	_cam.position = _cam_target + Vector3(0.0, 6.2, 14.8)
+	_cam.look_at(_cam_target + Vector3(0.0, 1.45, -2.4), Vector3.UP)
