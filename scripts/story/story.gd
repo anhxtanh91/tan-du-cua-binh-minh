@@ -174,6 +174,8 @@ func _build_overlay() -> void:
 
 ## Bật/tắt khung điện ảnh in-engine (thanh đen trên/dưới trượt mượt)
 func cinema(on: bool, dur := 0.35) -> void:
+	if on and GS.hud != null and GS.hud.help_panel != null:
+		GS.hud.help_panel.visible = false
 	var tw := create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.tween_property(bar_top, "position:y", 0.0 if on else -24.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

@@ -696,6 +696,8 @@ func toast(text: String) -> void:
 ## lines: Array của [người nói, nội dung]
 func show_dialog(lines: Array, on_done := Callable()) -> void:
 	menu_panel.visible = false
+	if help_panel != null:
+		help_panel.visible = false
 	_dialog_lines = lines
 	_dialog_idx = 0
 	_dialog_done = on_done
