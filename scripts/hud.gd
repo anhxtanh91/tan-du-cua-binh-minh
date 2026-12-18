@@ -964,6 +964,9 @@ func _open_pause_menu() -> void:
 			{"text": "Tiếp tục chơi", "enabled": true, "cb": func(): pass},
 		]
 		if in_3d_peacehaven:
+			opts_3d.append({"text": "Nhật ký Chương 1 & Codex  [C]", "enabled": cur_scene.has_method("_open_codex_journal"), "cb": func():
+				if cur_scene != null and cur_scene.has_method("_open_codex_journal"):
+					cur_scene.call("_open_codex_journal")})
 			opts_3d.append({"text": "Đổi thời gian trong ngày  [T]", "enabled": true, "cb": func():
 				if cur_scene != null and cur_scene.has_method("cycle_tod"):
 					cur_scene.call("cycle_tod")})
@@ -974,13 +977,13 @@ func _open_pause_menu() -> void:
 			opts_3d.append({"text": "Chơi lại Mở đầu · Tháp Nhật Thực (3D)", "enabled": true, "cb": func():
 				get_tree().paused = false
 				get_tree().change_scene_to_file("res://scenes/HD2D_Prologue.tscn")})
-			opts_3d.append({"text": "Tới Quảng Trường Làng Peacehaven (3D HD-2D)", "enabled": true, "cb": func():
+			opts_3d.append({"text": "Chơi Chương 1 · Làng Peacehaven & Nhà Thờ (3D HD-2D)", "enabled": true, "cb": func():
 				get_tree().paused = false
 				get_tree().change_scene_to_file("res://scenes/HD2D_Peacehaven.tscn")})
 		opts_3d.append({"text": "Chuyển sang bản 2D đầy đủ cốt truyện", "enabled": true, "cb": func():
 			get_tree().paused = false
 			get_tree().change_scene_to_file("res://scenes/Main.tscn")})
-		var desc_3d: String = "Mở đầu · Tháp Nhật Thực (HD-2D 3D)" if in_3d_prologue else "Quảng Trường Làng Peacehaven · HD-2D 3D"
+		var desc_3d: String = "Mở đầu · Tháp Nhật Thực (HD-2D 3D)" if in_3d_prologue else "Chương 1 · Làng Peacehaven & Nhà Thờ (HD-2D 3D)"
 		show_menu("MENU GAME", desc_3d, opts_3d, true, false)
 		return
 	var opts := [

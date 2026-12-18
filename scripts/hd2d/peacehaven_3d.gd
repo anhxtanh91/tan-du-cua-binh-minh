@@ -1,72 +1,183 @@
 extends Node3D
-## Quảng Trường Làng Peacehaven — True 3D HD-2D (Octopath Traveler style)
-## - Mẫu nhà khung gỗ trung cổ 2 khối giật cấp chuẩn Octopath (cửa chớp xanh lá, bồn hoa, cửa sổ mái dormer, cờ phướn đỏ, mái ngói xanh đen)
-## - Nền hậu cảnh nhiều tầng: dãy nhà làng xa trên đồi + dãy núi & rừng thông mù sương (không lộ đường chân trời nâu)
-## - Giữ nguyên 100% UI và hộp thoại chat cũ của game (scripts/hud.gd)
-## - Animation 8 hướng x 12 frame liền mạch không hở mảng cho Kael & toàn bộ NPC
+## CHƯƠNG 1: LỜI CẦU NGUYỆN MỤC NÁT (`MQ_01_ROTTING_PRAYER`) — TRUE 3D HD-2D
+## Triển khai trọn vẹn 5 khu vực 3D nối liền khớp bản đồ Làng Peacehaven & Nội thất Buồng sau Nhà Thờ:
+## 1. `Map_Church_Backroom` (Cảnh 1–2: Tỉnh giấc, nhói cánh tay trái MR 10%, nhặt kiếm & thẻ KAEL, thoại Lyra)
+## 2. `Map_Village_Peacehaven` (Cảnh 3, Stage 0 & 2: Bản đồ vòng tròn kết giới vàng, Giếng, Bảng thông báo,
+##    Nhà Thờ, Lò Rèn Garan, Nhà Trưởng Làng Maren, Nghĩa Trang, Kho Bramwell, Cổng Tây -> Rừng Dawnlight)
+## 3. `Map_Church_Interior` (Nhà Thờ ban ngày gặp Lyra HEALER; ban đêm 22:00 vệt máu đen sau tấm rèm -> Hầm Mộ)
+## 4. `Map_Dawnlight_Woods` (Hái 3 Thảo Mộc Ánh Sáng `item_sun_herb`, nhặt `RELIC_OLD_WATCHTOWER`, chiến đấu Quỷ Tro)
+## 5. `Map_Church_Crypt` (Cutscene Lyra biến dị hút sinh lực Toma -> đọc `item_lyra_diary` -> 3 nhánh định mệnh -> Cầu nối Chương 2)
 
 const HUD_SCRIPT: GDScript = preload("res://scripts/hud.gd")
+const BUILDERS := preload("res://scripts/hd2d/ch1_builders.gd")
 
+const ZONE_OFFSETS: Dictionary = {
+	"backroom": Vector3(0.0, 0.0, 0.0),
+	"village": Vector3(120.0, 0.0, 0.0),
+	"church": Vector3(240.0, 0.0, 0.0),
+	"crypt": Vector3(360.0, 0.0, 0.0),
+	"woods": Vector3(480.0, 0.0, 0.0),
+}
+
+# Core 3D nodes & UI
 var _world_env: WorldEnvironment
 var _sun: DirectionalLight3D
 var _cam: Camera3D
-var _player: CharacterBody3D
-var _player_spr: Sprite3D
 var _dof_mat: ShaderMaterial
 var _hud: CanvasLayer
+var _fade_rect: ColorRect
+var _flash_rect: ColorRect
 
-var _lantern_lights: Array[OmniLight3D] = []
-var _window_mats: Array[StandardMaterial3D] = []
-var _church_glass_mat: StandardMaterial3D
-var _forge_light: OmniLight3D
-var _fountain_jet: MeshInstance3D
+var _zone_roots: Dictionary = {}
+var _zone_refs: Dictionary = {}
+var _cur_zone: String = "backroom"
+var _is_night: bool = false
+var _tod_idx: int = 1 # 0=Afternoon, 1=Morning 06:00, 2=Sunset, 3=Night 22:00
+var _last_tod_ms: int = 0
+var _time_acc: float = 0.0
+var _cinematic_lock: bool = false
+var _cam_target: Vector3 = Vector3.ZERO
+var _cam_offset: Vector3 = Vector3(0.0, 5.2, 8.8)
+var _cam_look_add: Vector3 = Vector3(0.0, 0.9, -0.6)
+var _shake_amp: float = 0.0
+var _shake_t: float = 0.0
 
-var _npcs: Array[Dictionary] = []
-var _bubble_tex: ImageTexture
-var _bubble_hi_tex: ImageTexture
+# Chapter 1 Story Sub-State
+var _woke_moved: bool = false
+var _sword_picked: bool = false
+var _lyra_intro_done: bool = false
+var _maren_intro_done: bool = false
+var _herbs_collected: int = 0
+var _relic_watchtower_picked: bool = false
+var _crypt_cutscene_seen: bool = false
+var _diary_read: bool = false
+var _ch2_bridge_seen: bool = false
 
-# Player animation state
+# Player (Kael) 3D state & combat (for Dawnlight Woods)
+var _player: CharacterBody3D
+var _player_spr: Sprite3D
+var _kael_walk_tex: Texture2D
+var _kael_act_tex: Texture2D
+var _thrall_combat_tex: Texture2D
+var _slash_hero_tex: Texture2D
+var _slash_crimson_tex: Texture2D
+var _hit_starburst_tex: Texture2D
 var _p_dir_idx: int = 0
+var _p_facing_vec: Vector2 = Vector2(0.0, 1.0)
+var _p_face_left: bool = false
 var _p_anim_t: float = 0.0
 var _p_moving: bool = false
 var _p_sprinting: bool = false
-var _cam_target: Vector3 = Vector3(0.0, 1.0, 2.2)
+var _p_hp: float = 100.0
+var _p_max_hp: float = 100.0
+var _p_st: float = 100.0
+var _p_max_st: float = 100.0
+var _p_atk_cd: float = 0.0
+var _p_combo: int = 0
+var _p_combo_reset: float = 0.0
+var _slash_t: float = 0.0
+var _slash_row: int = 1
+var _p_dash_t: float = 0.0
+var _p_dash_cd: float = 0.0
+var _p_dash_dir: Vector2 = Vector2.ZERO
+var _p_parry_t: float = 0.0
+var _p_guarding: bool = false
+var _p_hurt_t: float = 0.0
 
-# Time-of-day presets: 0=Golden Afternoon, 1=Morning, 2=Sunset, 3=Lantern Night
-var _tod_idx: int = 0
-var _last_tod_ms: int = 0
-var _tod_clock: Array[String] = ["15:30", "09:00", "18:15", "21:30"]
-var _tod_label: Array[String] = ["Chiều Vàng", "Bình Minh", "Hoàng Hôn", "Đêm Đèn Lồng"]
-var _time_acc: float = 0.0
+# Dynamic NPCs, interactables, enemies & VFX
+var _npcs: Array[Dictionary] = []
+var _interactables: Array[Dictionary] = []
+var _woods_enemies: Array[Dictionary] = []
+var _slashes: Array[Dictionary] = []
+var _bursts: Array[Dictionary] = []
+var _sparks: Array[Dictionary] = []
+var _shards: Array[Dictionary] = []
+var _bubble_tex: ImageTexture
+var _bubble_hi_tex: ImageTexture
+var _sfx: Dictionary = {}
+
+# Special story NPC handles
+var _lyra_backroom: Node3D
+var _lyra_backroom_spr: Sprite3D
+var _lyra_church: Node3D
+var _lyra_crypt: Node3D
+var _toma_crypt: Node3D
+var _maren_village: Node3D
+var _garan_village: Node3D
+var _child_village: Node3D
 
 
 func _ready() -> void:
+	_load_assets()
+	_build_audio()
 	_build_bubble_textures()
 	_build_environment_and_lights()
-	_build_world_geometry()
-	_build_distant_backdrop()
-	_build_props_and_foliage()
+	_build_all_zones()
 	_build_player()
-	_build_npcs()
+	_build_all_npcs_and_interactables()
 	_build_camera()
-	_build_post_process_and_old_hud()
-	_apply_time_of_day(0)
+	_build_hud_and_overlays()
+
+	# Initialize Chapter 1 SaveManager state faithfully per 02.Chuong_1.md!
+	SaveManager.s("kael_status/current_chapter", 1)
+	if int(SaveManager.g("kael_status/rot_corruption", 0)) < 10:
+		SaveManager.s("kael_status/rot_corruption", 10)
+	if SaveManager.quest("MQ_01_ROTTING_PRAYER") == "LOCKED" or SaveManager.quest("MQ_01_ROTTING_PRAYER") == "":
+		SaveManager.s("kael_status/assumed_name", "???")
+		_start_chapter1_opening()
+	else:
+		# Resume cleanly in Peacehaven Square if already started
+		_sword_picked = true
+		_lyra_intro_done = true
+		_woke_moved = true
+		_enter_zone("village", Vector3(0.0, 0.05, 4.2), false)
+		_refresh_story_entities()
+		_sync_hud()
+
+
+func _load_assets() -> void:
+	_kael_walk_tex = load("res://assets/anim8/kael.png")
+	_kael_act_tex = load("res://assets/hd2d/kael_actions.png")
+	_thrall_combat_tex = load("res://assets/hd2d/thrall_combat.png")
+	_slash_hero_tex = load("res://assets/hd2d/slash_hero.png")
+	_slash_crimson_tex = load("res://assets/hd2d/slash_crimson.png")
+	_hit_starburst_tex = load("res://assets/hd2d/hit_starburst.png")
+
+
+func _build_audio() -> void:
+	for k in ["clang", "hiss", "horn", "glitch"]:
+		var p: AudioStreamPlayer = AudioStreamPlayer.new()
+		var path: String = "res://assets/audio/prologue_%s.wav" % k
+		if ResourceLoader.exists(path):
+			p.stream = load(path)
+		add_child(p)
+		_sfx[k] = p
+
+
+func _play_sfx(k: String, db: float = -5.0, pitch: float = 1.0) -> void:
+	if not _sfx.has(k):
+		return
+	var p: AudioStreamPlayer = _sfx[k]
+	if p.stream == null:
+		return
+	p.volume_db = db
+	p.pitch_scale = pitch
+	p.play()
 
 
 func _build_bubble_textures() -> void:
-	_bubble_tex = _make_speech_bubble_texture(Color(0.96, 0.94, 0.88, 0.96), Color(0.22, 0.17, 0.14, 1.0))
-	_bubble_hi_tex = _make_speech_bubble_texture(Color(1.0, 0.94, 0.72, 1.0), Color(0.75, 0.45, 0.10, 1.0))
+	_bubble_tex = _make_speech_bubble(Color(0.96, 0.94, 0.88, 0.96), Color(0.22, 0.17, 0.14, 1.0))
+	_bubble_hi_tex = _make_speech_bubble(Color(1.0, 0.94, 0.72, 1.0), Color(0.75, 0.45, 0.10, 1.0))
 
 
-func _make_speech_bubble_texture(bg: Color, border: Color) -> ImageTexture:
+func _make_speech_bubble(bg: Color, border: Color) -> ImageTexture:
 	var w: int = 24
 	var h: int = 18
 	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	for y in range(1, 13):
 		for x in range(2, w - 2):
-			var is_corner: bool = (x == 2 or x == w - 3) and (y == 1 or y == 12)
-			if is_corner:
+			if (x == 2 or x == w - 3) and (y == 1 or y == 12):
 				continue
 			var is_edge: bool = (y == 1 or y == 12 or x == 2 or x == w - 3)
 			img.set_pixel(x, y, border if is_edge else bg)
@@ -76,27 +187,13 @@ func _make_speech_bubble_texture(bg: Color, border: Color) -> ImageTexture:
 			var px: int = 12 + dx
 			var py: int = 13 + dy
 			if px >= 0 and px < w and py >= 0 and py < h:
-				var edge: bool = (abs(dx) == half or dy == 3)
-				img.set_pixel(px, py, border if edge else bg)
-	var dot_col: Color = Color(0.20, 0.15, 0.12, 1.0)
+				img.set_pixel(px, py, border if (abs(dx) == half or dy == 3) else bg)
+	var dot: Color = Color(0.20, 0.15, 0.12, 1.0)
 	for cx in [7, 12, 17]:
 		for dy in range(2):
 			for dx in range(2):
-				img.set_pixel(cx + dx - 1, 6 + dy, dot_col)
+				img.set_pixel(cx + dx - 1, 6 + dy, dot)
 	return ImageTexture.create_from_image(img)
-
-
-func _make_mat(tex_path: String, uv_scale: Vector3 = Vector3(1, 1, 1), roughness: float = 0.88, tint: Color = Color.WHITE) -> StandardMaterial3D:
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	if ResourceLoader.exists(tex_path):
-		var tex: Texture2D = load(tex_path)
-		mat.albedo_texture = tex
-	mat.albedo_color = tint
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	mat.uv1_scale = uv_scale
-	mat.roughness = roughness
-	mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
-	return mat
 
 
 func _build_environment_and_lights() -> void:
@@ -104,23 +201,21 @@ func _build_environment_and_lights() -> void:
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky: Sky = Sky.new()
-	var sky_mat: ProceduralSkyMaterial = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.24, 0.44, 0.72)
-	sky_mat.sky_horizon_color = Color(0.78, 0.72, 0.64)
-	# Match ground horizon to misty alpine blue-green so NO flat brown band ever appears!
-	sky_mat.ground_horizon_color = Color(0.56, 0.64, 0.68)
-	sky_mat.ground_bottom_color = Color(0.24, 0.34, 0.38)
-	sky.sky_material = sky_mat
+	var sm: ProceduralSkyMaterial = ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color(0.22, 0.48, 0.80)
+	sm.sky_horizon_color = Color(0.78, 0.84, 0.90)
+	sm.ground_horizon_color = Color(0.52, 0.62, 0.56)
+	sm.ground_bottom_color = Color(0.20, 0.28, 0.24)
+	sky.sky_material = sm
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.40, 0.38, 0.44)
-	env.ambient_light_energy = 0.38
+	env.ambient_light_color = Color(0.42, 0.42, 0.46)
+	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.88
-	env.glow_enabled = false
+	env.tonemap_exposure = 0.90
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.76, 0.70, 0.62)
-	env.fog_density = 0.011
+	env.fog_light_color = Color(0.75, 0.78, 0.80)
+	env.fog_density = 0.008
 	_world_env.environment = env
 	add_child(_world_env)
 
@@ -128,645 +223,32 @@ func _build_environment_and_lights() -> void:
 	_sun.shadow_enabled = true
 	_sun.shadow_blur = 1.5
 	_sun.shadow_bias = 0.04
-	_sun.directional_shadow_max_distance = 48.0
-	_sun.light_color = Color(1.0, 0.88, 0.72)
-	_sun.light_energy = 1.05
-	_sun.rotation_degrees = Vector3(-34.0, -34.0, 0.0)
+	_sun.directional_shadow_max_distance = 55.0
+	_sun.light_color = Color(1.0, 0.94, 0.82)
+	_sun.light_energy = 1.02
+	_sun.rotation_degrees = Vector3(-40.0, -32.0, 0.0)
 	add_child(_sun)
 
 
-func _add_box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, with_collider: bool = true) -> MeshInstance3D:
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	var bm: BoxMesh = BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.position = pos
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	parent.add_child(mi)
-	if with_collider:
-		var sb: StaticBody3D = StaticBody3D.new()
-		var cs: CollisionShape3D = CollisionShape3D.new()
-		var bs: BoxShape3D = BoxShape3D.new()
-		bs.size = size
-		cs.shape = bs
-		sb.add_child(cs)
-		mi.add_child(sb)
-	return mi
-
-
-func _add_ramp_collider(parent: Node3D, pos: Vector3, size: Vector3, rot_x_deg: float) -> void:
-	var sb: StaticBody3D = StaticBody3D.new()
-	sb.position = pos
-	sb.rotation_degrees = Vector3(rot_x_deg, 0.0, 0.0)
-	var cs: CollisionShape3D = CollisionShape3D.new()
-	var bs: BoxShape3D = BoxShape3D.new()
-	bs.size = size
-	cs.shape = bs
-	sb.add_child(cs)
-	parent.add_child(sb)
-
-
-func _build_stone_balustrade(parent: Node3D, start_x: float, end_x: float, y: float, z: float, mat_stone: Material) -> void:
-	var width: float = absf(end_x - start_x)
-	var mid_x: float = (start_x + end_x) * 0.5
-	# Clean carved stone parapet wall + top rail + corner pillars (fast low draw-call)
-	_add_box(parent, Vector3(mid_x, y + 0.30, z), Vector3(width, 0.58, 0.28), mat_stone, true)
-	_add_box(parent, Vector3(mid_x, y + 0.64, z), Vector3(width + 0.12, 0.14, 0.38), mat_stone, false)
-	_add_box(parent, Vector3(start_x, y + 0.40, z), Vector3(0.32, 0.80, 0.32), mat_stone, false)
-	_add_box(parent, Vector3(end_x, y + 0.40, z), Vector3(0.32, 0.80, 0.32), mat_stone, false)
-
-
-func _build_world_geometry() -> void:
-	var geo: Node3D = Node3D.new()
-	geo.name = "WorldGeometry"
-	add_child(geo)
-
-	var mat_cobble_sunken: StandardMaterial3D = _make_mat("res://assets/hd2d/cobble.png", Vector3(9.0, 4.5, 1.0), 0.90, Color(0.76, 0.74, 0.70))
-	var mat_cobble_main: StandardMaterial3D = _make_mat("res://assets/hd2d/cobble.png", Vector3(14.0, 3.5, 1.0), 0.90, Color(0.74, 0.72, 0.68))
-	var mat_cobble_upper: StandardMaterial3D = _make_mat("res://assets/hd2d/cobble.png", Vector3(12.0, 3.0, 1.0), 0.92, Color(0.72, 0.70, 0.66))
-	var mat_moss: StandardMaterial3D = _make_mat("res://assets/hd2d/ground_moss.png", Vector3(26.0, 18.0, 1.0), 0.96, Color(0.62, 0.68, 0.58))
-	var mat_stone: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(4.0, 1.0, 1.0), 0.92, Color(0.84, 0.82, 0.78))
-	var mat_stone_step: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.2, 0.4, 1.0), 0.90, Color(0.88, 0.86, 0.82))
-
-	# Outer mossy village valley ground
-	_add_box(geo, Vector3(0.0, -0.45, -8.0), Vector3(68.0, 0.5, 52.0), mat_moss, true)
-
-	# LEVEL 0: Sunken Cobblestone Fountain Terrace (y = 0.0)
-	_add_box(geo, Vector3(0.0, -0.25, 2.0), Vector3(22.0, 0.5, 8.6), mat_cobble_sunken, true)
-
-	# LEVEL 1: Main Village Street (y = 0.65)
-	_add_box(geo, Vector3(0.0, 0.15, -5.0), Vector3(30.0, 1.0, 5.6), mat_cobble_main, true)
-
-	# Retaining stone wall + Octopath pale carved stone balustrade between Level 0 and Level 1
-	_add_box(geo, Vector3(0.0, 0.32, -2.15), Vector3(6.8, 0.65, 0.38), mat_stone, true)
-	_add_box(geo, Vector3(-11.2, 0.32, -2.15), Vector3(8.2, 0.65, 0.38), mat_stone, true)
-	_add_box(geo, Vector3(11.2, 0.32, -2.15), Vector3(8.2, 0.65, 0.38), mat_stone, true)
-	_build_stone_balustrade(geo, -3.3, 3.3, 0.65, -2.15, mat_stone_step)
-	_build_stone_balustrade(geo, -10.5, -7.1, 0.65, -2.15, mat_stone_step)
-	_build_stone_balustrade(geo, 7.1, 10.5, 0.65, -2.15, mat_stone_step)
-
-	# 3D Stone Steps (Left x=-5.2, Right x=+5.2) with smooth invisible ramp colliders
-	for sx in [-5.2, 5.2]:
-		for i in range(4):
-			var step_y: float = 0.08 + float(i) * 0.16
-			var step_z: float = -1.35 - float(i) * 0.28
-			_add_box(geo, Vector3(sx, step_y, step_z), Vector3(3.2, 0.16, 0.32), mat_stone_step, false)
-		_add_ramp_collider(geo, Vector3(sx, 0.30, -1.75), Vector3(3.2, 0.18, 1.55), 25.0)
-
-	# LEVEL 2: Upper Church Terrace (y = 1.30)
-	_add_box(geo, Vector3(0.0, 0.65, -10.2), Vector3(30.0, 1.3, 5.4), mat_cobble_upper, true)
-	_add_box(geo, Vector3(-8.4, 0.98, -7.65), Vector3(11.8, 0.66, 0.38), mat_stone, true)
-	_add_box(geo, Vector3(8.4, 0.98, -7.65), Vector3(11.8, 0.66, 0.38), mat_stone, true)
-	_build_stone_balustrade(geo, -11.5, -2.6, 1.30, -7.65, mat_stone_step)
-	_build_stone_balustrade(geo, 2.6, 11.5, 1.30, -7.65, mat_stone_step)
-	for i in range(4):
-		var step_y2: float = 0.73 + float(i) * 0.16
-		var step_z2: float = -6.85 - float(i) * 0.28
-		_add_box(geo, Vector3(0.0, step_y2, step_z2), Vector3(4.6, 0.16, 0.32), mat_stone_step, false)
-	_add_ramp_collider(geo, Vector3(0.0, 0.95, -7.25), Vector3(4.6, 0.18, 1.55), 25.0)
-
-	# Invisible boundary walls so Kael stays cleanly inside the playable square
-	_add_box(geo, Vector3(-11.4, 1.5, 1.0), Vector3(0.6, 4.0, 22.0), mat_stone, true).visible = false
-	_add_box(geo, Vector3(11.4, 1.5, 1.0), Vector3(0.6, 4.0, 22.0), mat_stone, true).visible = false
-	_add_box(geo, Vector3(0.0, 1.5, 5.8), Vector3(24.0, 4.0, 0.6), mat_stone, true).visible = false
-	_add_box(geo, Vector3(0.0, 1.5, -12.0), Vector3(24.0, 4.0, 0.6), mat_stone, true).visible = false
-
-	# FOREGROUND 3D STONE PARAPET & CRESTED BATTLEMENTS (Octopath foreground parallax + bokeh!)
-	var mat_fg_wall: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(6.5, 1.2, 1.0), 0.92, Color(0.68, 0.66, 0.64))
-	_add_box(geo, Vector3(-6.2, 0.45, 7.2), Vector3(9.5, 1.45, 0.75), mat_fg_wall, false)
-	_add_box(geo, Vector3(6.8, 0.45, 7.2), Vector3(8.5, 1.45, 0.75), mat_fg_wall, false)
-	for bx in [-10.0, -7.8, -5.6, -3.4, 3.6, 5.8, 8.0, 10.2]:
-		_add_box(geo, Vector3(bx, 1.38, 7.2), Vector3(1.1, 0.52, 0.82), mat_fg_wall, false)
-
-	# CENTRAL 3D STONE FOUNTAIN on sunken plaza
-	_build_fountain(geo, Vector3(0.0, 0.0, 1.35))
-
-	# OCTOPATH-STYLE COMPOUND HALF-TIMBERED HOUSES (matching user's image.png!)
-	var roof_slate: StandardMaterial3D = _make_mat("res://assets/hd2d/roof_slate.png", Vector3(3.0, 2.2, 1.0), 0.78, Color(0.76, 0.86, 0.90))
-	var roof_slate_dk: StandardMaterial3D = _make_mat("res://assets/hd2d/roof_slate.png", Vector3(2.8, 2.0, 1.0), 0.82, Color(0.66, 0.76, 0.82))
-
-	# Upper-center: Peacehaven Stone & Timber Church
-	_build_church(geo, Vector3(0.0, 1.30, -10.5), roof_slate)
-
-	# Mid-level Left: Iconic Octopath Compound House (stepped front gable + dormer + green shutters + red banner!)
-	_build_octopath_house(geo, Vector3(-7.0, 0.65, -5.6), roof_slate, true, true, 10.0)
-	# Mid-level Right: Garan's Blacksmith Forge + Timber House Wing
-	_build_forge(geo, Vector3(7.0, 0.65, -5.5), roof_slate_dk)
-
-	# Upper-flanking Octopath Houses behind the terrace
-	_build_octopath_house(geo, Vector3(-8.8, 1.30, -10.2), roof_slate_dk, true, false, 12.0)
-	_build_octopath_house(geo, Vector3(8.8, 1.30, -10.2), roof_slate, true, true, -10.0)
-
-	# Lower-level Side Houses framing the sunken plaza
-	_build_octopath_house(geo, Vector3(-10.0, 0.0, 1.2), roof_slate, false, false, 20.0)
-	_build_octopath_house(geo, Vector3(10.0, 0.0, 1.2), roof_slate_dk, false, true, -20.0)
-
-	# Warm 3D Street Lanterns across all 3 tiers
-	var lamp_positions: Array[Vector3] = [
-		Vector3(-3.4, 0.0, 0.1),
-		Vector3(3.4, 0.0, 0.1),
-		Vector3(-4.2, 0.65, -2.9),
-		Vector3(4.2, 0.65, -2.9),
-		Vector3(-2.6, 1.30, -8.0),
-		Vector3(2.6, 1.30, -8.0),
-	]
-	for lp in lamp_positions:
-		_build_street_lamp(geo, lp)
-
-
-func _build_far_house(parent: Node3D, pos: Vector3, wall_mat: Material, roof_mat: Material, rot_y_deg: float) -> void:
-	# Lightweight 2-mesh distant village house (no shadows/colliders for 60 FPS WebGL2)
-	var h: Node3D = Node3D.new()
-	h.position = pos
-	h.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
-	parent.add_child(h)
-	var body: MeshInstance3D = MeshInstance3D.new()
-	var bm: BoxMesh = BoxMesh.new()
-	bm.size = Vector3(4.6, 3.4, 3.6)
-	body.mesh = bm
-	body.material_override = wall_mat
-	body.position = Vector3(0.0, 1.7, 0.0)
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	h.add_child(body)
-	var roof: MeshInstance3D = MeshInstance3D.new()
-	var pm: PrismMesh = PrismMesh.new()
-	pm.size = Vector3(5.2, 2.4, 4.2)
-	roof.mesh = pm
-	roof.material_override = roof_mat
-	roof.position = Vector3(0.0, 4.55, 0.0)
-	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	h.add_child(roof)
-
-
-func _build_distant_backdrop() -> void:
-	## Eliminates the flat brown horizon (image_2.png) with a lightweight distant village + alpine mountain ridge!
-	var bg: Node3D = Node3D.new()
-	bg.name = "DistantBackdrop"
-	add_child(bg)
-
-	var wall_far: StandardMaterial3D = _make_mat("res://assets/hd2d/gable_timber.png", Vector3(2.0, 1.4, 1.0), 0.92, Color(0.74, 0.74, 0.76))
-	var roof_far: StandardMaterial3D = _make_mat("res://assets/hd2d/roof_slate.png", Vector3(3.0, 2.0, 1.0), 0.85, Color(0.58, 0.68, 0.76))
-	var hill_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/ground_moss.png", Vector3(18.0, 6.0, 1.0), 0.96, Color(0.44, 0.54, 0.46))
-
-	# Raised terraced hill behind the upper village square (no shadow casting for speed)
-	var h1: MeshInstance3D = _add_box(bg, Vector3(0.0, 1.2, -17.5), Vector3(56.0, 3.6, 10.0), hill_mat, false)
-	h1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var h2: MeshInstance3D = _add_box(bg, Vector3(0.0, 2.6, -24.5), Vector3(72.0, 6.0, 10.0), hill_mat, false)
-	h2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# Lightweight second row of distant village houses on the hill behind the main roofs
-	var far_houses: Array[Array] = [
-		[Vector3(-14.0, 2.8, -16.4), 14.0],
-		[Vector3(-6.2, 3.0, -16.8), 6.0],
-		[Vector3(6.2, 3.0, -16.8), -8.0],
-		[Vector3(14.0, 2.8, -16.4), -14.0],
-		[Vector3(-10.5, 4.6, -21.5), 10.0],
-		[Vector3(0.0, 4.8, -22.2), 0.0],
-		[Vector3(10.5, 4.6, -21.5), -10.0],
-	]
-	for fh in far_houses:
-		var fpos: Vector3 = fh[0]
-		var frot: float = fh[1]
-		_build_far_house(bg, fpos, wall_far, roof_far, frot)
-
-	# Wide panoramic 3D Mountain & Evergreen Pine Forest Ridge behind the distant village
-	var m_tex: Texture2D = load("res://assets/hd2d/mountain_backdrop.png")
-	if m_tex != null:
-		for mx in [-26.0, 0.0, 26.0]:
-			var m_spr: Sprite3D = Sprite3D.new()
-			m_spr.texture = m_tex
-			m_spr.pixel_size = 0.072
-			m_spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-			m_spr.shaded = true
-			m_spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-			m_spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			m_spr.position = Vector3(mx, 10.5, -29.5)
-			bg.add_child(m_spr)
-
-	# Background evergreen pines filling gaps between upper roofs
-	for px in [-14.0, -8.5, -4.2, 4.2, 8.5, 14.0]:
-		_add_prop_sprite3d(bg, "res://assets/env/tree_pine.png", Vector3(px, 2.8, -14.8), 0.064, false)
-
-
-func _build_fountain(parent: Node3D, pos: Vector3) -> void:
-	var root: Node3D = Node3D.new()
-	root.position = pos
-	parent.add_child(root)
-
-	var stone: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.0, 0.5, 1.0), 0.85, Color(0.92, 0.90, 0.88))
-	var water: StandardMaterial3D = StandardMaterial3D.new()
-	water.albedo_color = Color(0.20, 0.54, 0.68, 0.92)
-	water.roughness = 0.14
-	water.metallic = 0.25
-	water.emission_enabled = true
-	water.emission = Color(0.12, 0.34, 0.46)
-	water.emission_energy_multiplier = 0.28
-
-	var base: MeshInstance3D = MeshInstance3D.new()
-	var cyl: CylinderMesh = CylinderMesh.new()
-	cyl.top_radius = 1.65
-	cyl.bottom_radius = 1.75
-	cyl.height = 0.58
-	cyl.radial_segments = 8
-	base.mesh = cyl
-	base.material_override = stone
-	base.position = Vector3(0.0, 0.29, 0.0)
-	base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	root.add_child(base)
-
-	var sb: StaticBody3D = StaticBody3D.new()
-	var cs: CollisionShape3D = CollisionShape3D.new()
-	var csh: CylinderShape3D = CylinderShape3D.new()
-	csh.radius = 1.72
-	csh.height = 0.9
-	cs.shape = csh
-	sb.position = Vector3(0.0, 0.45, 0.0)
-	sb.add_child(cs)
-	root.add_child(sb)
-
-	var wm: MeshInstance3D = MeshInstance3D.new()
-	var wcyl: CylinderMesh = CylinderMesh.new()
-	wcyl.top_radius = 1.42
-	wcyl.bottom_radius = 1.42
-	wcyl.height = 0.08
-	wcyl.radial_segments = 8
-	wm.mesh = wcyl
-	wm.material_override = water
-	wm.position = Vector3(0.0, 0.56, 0.0)
-	root.add_child(wm)
-
-	var ped: MeshInstance3D = MeshInstance3D.new()
-	var pcyl: CylinderMesh = CylinderMesh.new()
-	pcyl.top_radius = 0.30
-	pcyl.bottom_radius = 0.42
-	pcyl.height = 1.35
-	pcyl.radial_segments = 8
-	ped.mesh = pcyl
-	ped.material_override = stone
-	ped.position = Vector3(0.0, 0.85, 0.0)
-	ped.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	root.add_child(ped)
-
-	_fountain_jet = MeshInstance3D.new()
-	var jcyl: CylinderMesh = CylinderMesh.new()
-	jcyl.top_radius = 0.14
-	jcyl.bottom_radius = 0.05
-	jcyl.height = 0.55
-	_fountain_jet.mesh = jcyl
-	var jet_mat: StandardMaterial3D = StandardMaterial3D.new()
-	jet_mat.albedo_color = Color(0.75, 0.94, 1.0, 0.85)
-	jet_mat.emission_enabled = true
-	jet_mat.emission = Color(0.55, 0.82, 0.96)
-	jet_mat.emission_energy_multiplier = 0.45
-	_fountain_jet.material_override = jet_mat
-	_fountain_jet.position = Vector3(0.0, 1.72, 0.0)
-	root.add_child(_fountain_jet)
-
-
-func _add_shuttered_window(parent: Node3D, pos: Vector3, size: Vector2, rot_y_deg: float = 0.0) -> void:
-	var w_tex: Texture2D = load("res://assets/hd2d/window_shutter.png")
-	if w_tex == null:
-		return
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_texture = w_tex
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	mat.alpha_scissor_threshold = 0.5
-	mat.roughness = 0.72
-	# Gentle warm interior window glow (NO flat white blowout at night!)
-	mat.emission_enabled = true
-	mat.emission_texture = w_tex
-	mat.emission = Color(0.95, 0.76, 0.42)
-	mat.emission_energy_multiplier = 0.22
-	_window_mats.append(mat)
-
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	var q: QuadMesh = QuadMesh.new()
-	q.size = size
-	mi.mesh = q
-	mi.material_override = mat
-	mi.position = pos
-	mi.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
-	parent.add_child(mi)
-
-
-func _add_red_banner(parent: Node3D, pos: Vector3, size: Vector2) -> void:
-	var b_tex: Texture2D = load("res://assets/hd2d/banner_red.png")
-	if b_tex == null:
-		return
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_texture = b_tex
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	mat.alpha_scissor_threshold = 0.5
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.roughness = 0.85
-
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	var q: QuadMesh = QuadMesh.new()
-	q.size = size
-	mi.mesh = q
-	mi.material_override = mat
-	mi.position = pos
-	parent.add_child(mi)
-
-
-func _build_octopath_house(parent: Node3D, pos: Vector3, roof_mat: Material, with_dormer: bool, with_banner: bool, rot_y_deg: float = 0.0, with_collider: bool = true) -> void:
-	## Unified Octopath Traveler compound half-timbered house:
-	## - Same cream stucco + weathered dark oak beams (`gable_timber.png` + `wall_octo_front.png`)
-	## - Steep dark teal-slate shingle roofs with dark slate bargeboard eaves trim
-	## - Stepped-forward front gable wing, arched iron-bound wooden door, green louvered shutters & flower boxes
-	var h: Node3D = Node3D.new()
-	h.position = pos
-	h.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
-	parent.add_child(h)
-
-	var timber_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/gable_timber.png", Vector3(2.0, 1.4, 1.0), 0.88, Color(0.95, 0.92, 0.88))
-	var front_door_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_octo_front.png", Vector3(1.0, 1.0, 1.0), 0.86, Color(0.95, 0.92, 0.88))
-	var base_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.4, 0.45, 1.0), 0.92, Color(0.84, 0.82, 0.78))
-	var trim_mat: StandardMaterial3D = StandardMaterial3D.new()
-	trim_mat.albedo_color = Color(0.18, 0.22, 0.26)
-	trim_mat.roughness = 0.85
-
-	# 1. Main 2-story rear volume (wide)
-	var mw: float = 4.6
-	var mh: float = 3.2
-	var md: float = 3.4
-	_add_box(h, Vector3(0.0, 0.22, -0.3), Vector3(mw + 0.18, 0.44, md + 0.18), base_mat, with_collider)
-	_add_box(h, Vector3(0.0, 0.44 + mh * 0.5, -0.3), Vector3(mw, mh, md), timber_mat, with_collider)
-
-	# Steep pitched slate-teal roof over main body (ridge runs along X)
-	var main_roof: MeshInstance3D = MeshInstance3D.new()
-	var pm: PrismMesh = PrismMesh.new()
-	pm.size = Vector3(md + 0.85, 2.45, mw + 0.85)
-	main_roof.mesh = pm
-	main_roof.material_override = roof_mat
-	main_roof.position = Vector3(0.0, 0.44 + mh + 1.18, -0.3)
-	main_roof.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-	main_roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	h.add_child(main_roof)
-	_add_box(h, Vector3(0.0, 0.44 + mh + 2.38, -0.3), Vector3(mw + 0.96, 0.16, 0.22), trim_mat, false)
-
-	# 2. Stepped-forward Front Gable Wing (signature Octopath silhouette)
-	var fw: float = 2.75
-	var fh: float = 2.55
-	var fd: float = 2.15
-	var fx: float = -0.55
-	var fz: float = 1.25
-	_add_box(h, Vector3(fx, 0.22, fz), Vector3(fw + 0.14, 0.44, fd + 0.14), base_mat, with_collider)
-	_add_box(h, Vector3(fx, 0.44 + fh * 0.5, fz), Vector3(fw, fh, fd), timber_mat, with_collider)
-
-	# Unified cream-plaster + arched iron-bound wooden door facade
-	var door_quad: MeshInstance3D = MeshInstance3D.new()
-	var dq: QuadMesh = QuadMesh.new()
-	dq.size = Vector2(fw * 0.98, fh * 0.98)
-	door_quad.mesh = dq
-	door_quad.material_override = front_door_mat
-	door_quad.position = Vector3(fx, 0.44 + fh * 0.49, fz + fd * 0.5 + 0.025)
-	h.add_child(door_quad)
-
-	# Steep front gable pitched roof (ridge runs along Z)
-	var wing_roof: MeshInstance3D = MeshInstance3D.new()
-	var wpm: PrismMesh = PrismMesh.new()
-	wpm.size = Vector3(fw + 0.72, 2.15, fd + 0.72)
-	wing_roof.mesh = wpm
-	wing_roof.material_override = roof_mat
-	wing_roof.position = Vector3(fx, 0.44 + fh + 1.02, fz)
-	wing_roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	h.add_child(wing_roof)
-	_add_box(h, Vector3(fx, 0.44 + fh + 2.08, fz), Vector3(0.22, 0.16, fd + 0.80), trim_mat, false)
-
-	# Front gable timber triangle fill
-	var gable_tri: MeshInstance3D = MeshInstance3D.new()
-	var gpm: PrismMesh = PrismMesh.new()
-	gpm.size = Vector3(fw - 0.04, 1.82, 0.14)
-	gable_tri.mesh = gpm
-	gable_tri.material_override = timber_mat
-	gable_tri.position = Vector3(fx, 0.44 + fh + 0.85, fz + fd * 0.5 + 0.02)
-	h.add_child(gable_tri)
-
-	# Shuttered green windows + pastel flower boxes
-	_add_shuttered_window(h, Vector3(fx + 0.62, 1.48, fz + fd * 0.5 + 0.06), Vector2(1.06, 1.06))
-	_add_shuttered_window(h, Vector3(fx, 0.44 + fh + 0.48, fz + fd * 0.5 + 0.11), Vector2(0.86, 0.86))
-	_add_shuttered_window(h, Vector3(1.36, 1.65, -0.3 + md * 0.5 + 0.05), Vector2(1.12, 1.12))
-
-	# 3. 3D Dormer Window jutting out of the main roof slope
-	if with_dormer:
-		var dx: float = 1.15
-		var dy: float = 0.44 + mh + 0.72
-		var dz: float = 0.62
-		_add_box(h, Vector3(dx, dy, dz), Vector3(1.35, 1.10, 1.20), timber_mat, false)
-		var droof: MeshInstance3D = MeshInstance3D.new()
-		var dpm: PrismMesh = PrismMesh.new()
-		dpm.size = Vector3(1.68, 0.90, 1.48)
-		droof.mesh = dpm
-		droof.material_override = roof_mat
-		droof.position = Vector3(dx, dy + 0.94, dz)
-		h.add_child(droof)
-		_add_shuttered_window(h, Vector3(dx, dy + 0.02, dz + 0.63), Vector2(1.12, 1.12))
-
-	if with_banner:
-		_add_red_banner(h, Vector3(fx, 0.44 + fh + 0.50, fz + fd * 0.5 + 0.14), Vector2(0.58, 1.12))
-
-	_add_box(h, Vector3(mw * 0.34, 0.44 + mh + 1.95, -0.9), Vector3(0.54, 1.45, 0.54), base_mat, false)
-
-
-func _build_church(parent: Node3D, pos: Vector3, roof_mat: Material) -> void:
-	# Unified Octopath half-timbered + stone-plinth Chapel matching every village house!
-	var c: Node3D = Node3D.new()
-	c.position = pos
-	parent.add_child(c)
-
-	var base_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(3.0, 0.6, 1.0), 0.90, Color(0.84, 0.82, 0.78))
-	var timber_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/gable_timber.png", Vector3(2.8, 1.6, 1.0), 0.88, Color(0.95, 0.92, 0.88))
-	_church_glass_mat = _make_mat("res://assets/hd2d/wall_church.png", Vector3(1.0, 1.0, 1.0), 0.55)
-	_church_glass_mat.emission_enabled = true
-	_church_glass_mat.emission_texture = _church_glass_mat.albedo_texture
-	_church_glass_mat.emission = Color(0.96, 0.78, 0.46)
-	_church_glass_mat.emission_energy_multiplier = 0.22
-
-	_add_box(c, Vector3(0.0, 0.45, 0.0), Vector3(6.6, 0.9, 4.8), base_mat, true)
-	_add_box(c, Vector3(0.0, 2.45, 0.0), Vector3(6.4, 3.2, 4.6), timber_mat, true)
-
-	var fg: MeshInstance3D = MeshInstance3D.new()
-	var fq: QuadMesh = QuadMesh.new()
-	fq.size = Vector2(2.6, 3.2)
-	fg.mesh = fq
-	fg.material_override = _church_glass_mat
-	fg.position = Vector3(0.0, 2.0, 2.33)
-	c.add_child(fg)
-
-	_add_shuttered_window(c, Vector3(-2.15, 2.15, 2.35), Vector2(1.05, 1.05))
-	_add_shuttered_window(c, Vector3(2.15, 2.15, 2.35), Vector2(1.05, 1.05))
-	_add_red_banner(c, Vector3(-2.15, 3.55, 2.37), Vector2(0.54, 1.08))
-	_add_red_banner(c, Vector3(2.15, 3.55, 2.37), Vector2(0.54, 1.08))
-
-	var roof: MeshInstance3D = MeshInstance3D.new()
-	var pm: PrismMesh = PrismMesh.new()
-	pm.size = Vector3(7.2, 2.8, 5.2)
-	roof.mesh = pm
-	roof.material_override = roof_mat
-	roof.position = Vector3(0.0, 5.4, 0.0)
-	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	c.add_child(roof)
-
-	# Front gable timber triangle matching houses
-	var c_tri: MeshInstance3D = MeshInstance3D.new()
-	var cpm: PrismMesh = PrismMesh.new()
-	cpm.size = Vector3(6.2, 2.4, 0.16)
-	c_tri.mesh = cpm
-	c_tri.material_override = timber_mat
-	c_tri.position = Vector3(0.0, 5.15, 2.32)
-	c.add_child(c_tri)
-
-	_add_box(c, Vector3(0.0, 6.1, 1.0), Vector3(1.8, 2.6, 1.8), timber_mat, false)
-	var spire: MeshInstance3D = MeshInstance3D.new()
-	var scyl: CylinderMesh = CylinderMesh.new()
-	scyl.top_radius = 0.04
-	scyl.bottom_radius = 1.2
-	scyl.height = 2.4
-	scyl.radial_segments = 4
-	spire.mesh = scyl
-	spire.material_override = roof_mat
-	spire.position = Vector3(0.0, 8.5, 1.0)
-	spire.rotation_degrees = Vector3(0.0, 45.0, 0.0)
-	c.add_child(spire)
-
-	var gold: StandardMaterial3D = StandardMaterial3D.new()
-	gold.albedo_color = Color(0.95, 0.78, 0.34)
-	gold.metallic = 0.65
-	gold.roughness = 0.32
-	_add_box(c, Vector3(0.0, 10.0, 1.0), Vector3(0.14, 0.88, 0.14), gold, false)
-	_add_box(c, Vector3(0.0, 10.18, 1.0), Vector3(0.58, 0.14, 0.14), gold, false)
-
-
-func _build_forge(parent: Node3D, pos: Vector3, roof_mat: Material) -> void:
-	# Unified Octopath Half-Timbered Blacksmith House + recessed stone hearth (zero white box blowout!)
-	var f: Node3D = Node3D.new()
-	f.position = pos
-	f.rotation_degrees = Vector3(0.0, -10.0, 0.0)
-	parent.add_child(f)
-
-	# Build standard unified Octopath house as Garan's Smithy residence
-	_build_octopath_house(f, Vector3(0.0, 0.0, 0.0), roof_mat, true, false, 0.0, true)
-
-	# Attached side stone hearth & glowing deep-orange coals under dark stone chimney
-	var stone: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(1.5, 1.2, 1.0), 0.92, Color(0.72, 0.70, 0.68))
-	_add_box(f, Vector3(-2.6, 1.1, 0.4), Vector3(1.2, 2.2, 1.4), stone, true)
-	var fire_mat: StandardMaterial3D = StandardMaterial3D.new()
-	fire_mat.albedo_color = Color(0.92, 0.30, 0.06)
-	fire_mat.emission_enabled = true
-	fire_mat.emission = Color(0.95, 0.32, 0.06)
-	fire_mat.emission_energy_multiplier = 1.15
-	_add_box(f, Vector3(-2.6, 0.72, 1.12), Vector3(0.72, 0.46, 0.12), fire_mat, false)
-
-	_forge_light = OmniLight3D.new()
-	_forge_light.light_color = Color(1.0, 0.44, 0.12)
-	_forge_light.light_energy = 1.45
-	_forge_light.omni_range = 5.5
-	_forge_light.position = Vector3(-2.6, 1.05, 1.55)
-	f.add_child(_forge_light)
-
-
-func _build_street_lamp(parent: Node3D, pos: Vector3) -> void:
-	var lamp: Node3D = Node3D.new()
-	lamp.position = pos
-	parent.add_child(lamp)
-
-	var iron: StandardMaterial3D = StandardMaterial3D.new()
-	iron.albedo_color = Color(0.18, 0.19, 0.22)
-	iron.metallic = 0.6
-	iron.roughness = 0.55
-
-	var glow_mat: StandardMaterial3D = StandardMaterial3D.new()
-	glow_mat.albedo_color = Color(1.0, 0.88, 0.52)
-	glow_mat.emission_enabled = true
-	glow_mat.emission = Color(1.0, 0.76, 0.32)
-	glow_mat.emission_energy_multiplier = 2.2
-
-	_add_box(lamp, Vector3(0.0, 1.15, 0.0), Vector3(0.14, 2.3, 0.14), iron, false)
-	_add_box(lamp, Vector3(0.0, 2.38, 0.0), Vector3(0.30, 0.36, 0.30), glow_mat, false)
-	_add_box(lamp, Vector3(0.0, 2.60, 0.0), Vector3(0.42, 0.10, 0.42), iron, false)
-
-	var ol: OmniLight3D = OmniLight3D.new()
-	ol.light_color = Color(1.0, 0.78, 0.40)
-	ol.light_energy = 0.45
-	ol.omni_range = 7.0
-	ol.omni_attenuation = 1.35
-	ol.position = Vector3(0.0, 2.35, 0.0)
-	lamp.add_child(ol)
-	_lantern_lights.append(ol)
-
-
-func _add_prop_sprite3d(parent: Node3D, tex_path: String, pos: Vector3, px_size: float, shadow: bool = true) -> Sprite3D:
-	if not ResourceLoader.exists(tex_path):
-		return null
-	var tex: Texture2D = load(tex_path)
-	var sp: Sprite3D = Sprite3D.new()
-	sp.texture = tex
-	sp.pixel_size = px_size
-	sp.centered = true
-	sp.offset = Vector2(0.0, float(tex.get_height()) * 0.46)
-	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	sp.shaded = true
-	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sp.position = pos
-	parent.add_child(sp)
-	return sp
-
-
-func _build_props_and_foliage() -> void:
-	var props: Node3D = Node3D.new()
-	props.name = "PropsAndFoliage"
-	add_child(props)
-
-	var trees: Array[Array] = [
-		["res://assets/env/tree_oak.png", Vector3(-4.6, 1.30, -10.4), 0.044],
-		["res://assets/env/tree_oak.png", Vector3(4.6, 1.30, -10.4), 0.044],
-		["res://assets/env/tree_pine.png", Vector3(-12.2, 1.30, -9.8), 0.050],
-		["res://assets/env/tree_pine.png", Vector3(12.2, 1.30, -9.8), 0.050],
-		["res://assets/env/tree_fruit.png", Vector3(-7.6, 0.65, -2.9), 0.036],
-		["res://assets/env/tree_birch.png", Vector3(7.6, 0.65, -2.9), 0.038],
-		# Foreground blurred framing trees
-		["res://assets/env/tree_oak.png", Vector3(-9.2, 0.0, 6.8), 0.058],
-		["res://assets/env/tree_oak.png", Vector3(9.4, 0.0, 6.8), 0.058],
-	]
-	for t in trees:
-		var t_path: String = t[0]
-		var t_pos: Vector3 = t[1]
-		var t_px: float = t[2]
-		_add_prop_sprite3d(props, t_path, t_pos, t_px, true)
-
-	var small_props: Array[Array] = [
-		["res://assets/env/crates.png", Vector3(-5.0, 0.65, -3.5), 0.022],
-		["res://assets/env/crates.png", Vector3(-8.4, 0.65, -3.5), 0.020],
-		["res://assets/env/cart.png", Vector3(-8.2, 0.0, 3.2), 0.026],
-		["res://assets/env/anvil.png", Vector3(7.8, 0.65, -3.8), 0.024],
-		["res://assets/env/bench.png", Vector3(-2.6, 0.0, 3.4), 0.024],
-		["res://assets/env/bench.png", Vector3(2.8, 0.0, 3.4), 0.024],
-		["res://assets/env/sign.png", Vector3(-3.8, 0.65, -2.8), 0.024],
-		["res://assets/env/bush.png", Vector3(-2.2, 0.0, -1.7), 0.024],
-		["res://assets/env/bush.png", Vector3(2.2, 0.0, -1.7), 0.024],
-		["res://assets/env/flower.png", Vector3(-1.4, 0.0, -1.5), 0.022],
-		["res://assets/env/flower.png", Vector3(1.5, 0.0, -1.5), 0.022],
-		["res://assets/env/hay.png", Vector3(8.4, 0.0, 3.2), 0.025],
-	]
-	for sp in small_props:
-		var p_path: String = sp[0]
-		var p_pos: Vector3 = sp[1]
-		var p_px: float = sp[2]
-		_add_prop_sprite3d(props, p_path, p_pos, p_px, true)
+func _build_all_zones() -> void:
+	for zid in ["backroom", "village", "church", "crypt", "woods"]:
+		var root: Node3D = Node3D.new()
+		root.name = "Zone_" + zid
+		root.position = ZONE_OFFSETS[zid]
+		root.visible = false
+		add_child(root)
+		_zone_roots[zid] = root
+
+	_zone_refs["backroom"] = BUILDERS.build_church_backroom(_zone_roots["backroom"])
+	_zone_refs["village"] = BUILDERS.build_peacehaven_village(_zone_roots["village"])
+	_zone_refs["church"] = BUILDERS.build_church_interior(_zone_roots["church"])
+	_zone_refs["crypt"] = BUILDERS.build_church_crypt(_zone_roots["crypt"])
+	_zone_refs["woods"] = BUILDERS.build_dawnlight_woods(_zone_roots["woods"])
 
 
 func _build_player() -> void:
 	_player = CharacterBody3D.new()
 	_player.name = "Kael3D"
-	_player.position = Vector3(0.0, 0.05, 4.2)
-	_player.floor_max_angle = deg_to_rad(50.0)
-	_player.floor_snap_length = 0.35
-
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var cap: CapsuleShape3D = CapsuleShape3D.new()
 	cap.radius = 0.30
@@ -776,171 +258,171 @@ func _build_player() -> void:
 	_player.add_child(cs)
 
 	_player_spr = Sprite3D.new()
-	_player_spr.texture = load("res://assets/anim8/kael.png")
+	_player_spr.texture = _kael_walk_tex
 	_player_spr.hframes = 12
 	_player_spr.vframes = 16
 	_player_spr.frame_coords = Vector2i(0, 0)
-	_player_spr.pixel_size = 0.026
+	_player_spr.pixel_size = 0.025
 	_player_spr.offset = Vector2(0.0, 28.0)
 	_player_spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_player_spr.shaded = true
 	_player_spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	_player_spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_player.add_child(_player_spr)
-
 	add_child(_player)
 
 
-func _build_npcs() -> void:
-	var defs: Array[Dictionary] = [
-		{
-			"name": "Nữ tu Lyra",
-			"sheet": "lyra",
-			"pos": Vector3(1.8, 1.30, -8.5),
-			"dir": 0,
-			"lines": [
-				["Nữ tu Lyra", "Kael! Không khí chiều nay ở Quảng trường Peacehaven thật trong lành..."],
-				["Nữ tu Lyra", "Hãy ngắm những ngôi nhà khung gỗ và dãy núi phía sau kìa — trông thật bình yên."],
-			],
-		},
-		{
-			"name": "Trưởng làng Maren",
-			"sheet": "maren",
-			"pos": Vector3(-2.3, 0.0, 1.6),
-			"dir": 6,
-			"lines": [
-				["Trưởng làng Maren", "Chào cậu, Kael. Đài phun nước này đã đứng giữa Peacehaven hơn hai trăm năm rồi."],
-				["Trưởng làng Maren", "Cậu có thể nhấn phím T để ngắm ngôi làng đổi sắc từ Bình minh, Chiều vàng cho tới Đêm đèn lồng!"],
-			],
-		},
-		{
-			"name": "Thợ rèn Garan",
-			"sheet": "garan",
-			"pos": Vector3(6.6, 0.65, -3.9),
-			"dir": 2,
-			"lines": [
-				["Thợ rèn Garan", "Hà! Lò rèn của ta cháy rực cả một góc quảng trường!"],
-				["Thợ rèn Garan", "Khi nào muốn quay lại cốt truyện chính 2D, cậu cứ bấm ESC chọn trong Menu nhé."],
-			],
-		},
-		{
-			"name": "Thương nhân Bram",
-			"sheet": "merchant",
-			"pos": Vector3(-6.2, 0.65, -3.7),
-			"dir": 7,
-			"lines": [
-				["Thương nhân Bram", "Hàng mới từ Cảng Hải Đăng vừa về! Thảo dược, bánh mì nóng và táo đỏ đều đủ cả."],
-			],
-		},
-		{
-			"name": "Lính gác Roland",
-			"sheet": "guard",
-			"pos": Vector3(-4.2, 0.0, 4.4),
-			"dir": 0,
-			"lines": [
-				["Lính gác Roland", "Phía nam tường thành yên bình lắm. Không một bóng Tàn Tích nào dám bén mảng tới đây đâu."],
-			],
-		},
-		{
-			"name": "Cô Hanna",
-			"sheet": "hanna",
-			"pos": Vector3(3.1, 0.0, 2.2),
-			"dir": 2,
-			"lines": [
-				["Cô Hanna", "Mùi bánh nướng từ quán trọ thơm quá! Chiều nay cả làng sẽ tụ họp quanh đài phun nước."],
-			],
-		},
-		{
-			"name": "Bà cụ Elma",
-			"sheet": "elder_f",
-			"pos": Vector3(-2.6, 0.0, 3.85),
-			"dir": 0,
-			"lines": [
-				["Bà cụ Elma", "Ngồi đây nghe tiếng nước chảy và ngắm lũ trẻ chạy nhảy thật bình yên biết bao..."],
-			],
-		},
-		{
-			"name": "Bé Tí",
-			"sheet": "boy1",
-			"pos": Vector3(1.9, 0.0, 4.1),
-			"dir": 3,
-			"lines": [
-				["Bé Tí", "Anh Kael ơi! Anh giữ Shift chạy nhanh xem ai nhanh hơn nào!"],
-			],
-		},
-		{
-			"name": "Chú chó Mực",
-			"sheet": "dog1",
-			"pos": Vector3(3.6, 0.0, 4.2),
-			"dir": 2,
-			"lines": [
-				["Chú chó Mực", "Gâu! Gâu! (Chú chó vẫy đuôi mừng rỡ khi thấy Kael.)"],
-			],
-		},
+func _spawn_npc_in(zone: String, id: String, display_name: String, sheet: String, local_pos: Vector3, dir_i: int, px: float = 0.025) -> Node3D:
+	var parent: Node3D = _zone_roots[zone]
+	var root: Node3D = Node3D.new()
+	root.position = local_pos
+	parent.add_child(root)
+
+	var path: String = "res://assets/anim8/%s.png" % sheet
+	var spr: Sprite3D = Sprite3D.new()
+	if ResourceLoader.exists(path):
+		spr.texture = load(path)
+	spr.hframes = 12
+	spr.vframes = 16
+	spr.frame_coords = Vector2i(0, dir_i)
+	spr.pixel_size = px
+	spr.offset = Vector2(0.0, 28.0)
+	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	spr.shaded = true
+	spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(spr)
+
+	var bub: Sprite3D = Sprite3D.new()
+	bub.texture = _bubble_tex
+	bub.pixel_size = 0.021
+	bub.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	bub.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	bub.shaded = false
+	bub.position = Vector3(0.0, 1.85, 0.0)
+	root.add_child(bub)
+
+	_npcs.append({
+		"zone": zone,
+		"id": id,
+		"name": display_name,
+		"node": root,
+		"spr": spr,
+		"bub": bub,
+		"bub_y": 1.85,
+		"dir": dir_i,
+		"phase": randf() * TAU,
+	})
+	return root
+
+
+func _add_interactable(zone: String, id: String, label: String, local_pos: Vector3, radius: float = 2.0) -> void:
+	_interactables.append({
+		"zone": zone,
+		"id": id,
+		"label": label,
+		"pos": local_pos,
+		"radius": radius,
+	})
+
+
+func _build_all_npcs_and_interactables() -> void:
+	# --- BACKROOM (Map_Church_Backroom) ---
+	_lyra_backroom = _spawn_npc_in("backroom", "lyra_backroom", "Nữ tu Lyra", "lyra", Vector3(-3.6, 0.0, 1.8), 6)
+	_lyra_backroom.visible = false
+	_lyra_backroom_spr = _lyra_backroom.get_child(0) as Sprite3D
+	_add_interactable("backroom", "stool_gear", "Kiểm tra kiếm & thẻ tên", Vector3(-1.38, 0.0, -2.25), 2.1)
+	_add_interactable("backroom", "backroom_bed", "Nghỉ tới đêm (22:00)", Vector3(-2.6, 0.0, -1.6), 2.0)
+	_add_interactable("backroom", "backroom_door", "Ra Làng Peacehaven", Vector3(-4.1, 0.0, 1.95), 2.0)
+
+	# --- VILLAGE (Map_Village_Peacehaven) ---
+	_maren_village = _spawn_npc_in("village", "maren", "Trưởng làng Maren", "maren", Vector3(-1.8, 0.0, 2.2), 0)
+	_garan_village = _spawn_npc_in("village", "garan", "Thợ rèn Garan", "garan", Vector3(-7.4, 0.0, 8.6), 0)
+	_child_village = _spawn_npc_in("village", "child", "Đứa trẻ bên giếng", "boy1", Vector3(1.6, 0.0, 1.5), 2, 0.021)
+	_spawn_npc_in("village", "bram", "Thương nhân Bram", "bram", Vector3(11.6, 0.0, 3.2), 2)
+	_spawn_npc_in("village", "hanna", "Cô Hanna", "hanna", Vector3(3.8, 0.0, 5.2), 3)
+	_spawn_npc_in("village", "elder_f", "Bà cụ Elma", "elder_f", Vector3(-3.0, 0.0, 0.5), 6)
+	_add_interactable("village", "notice_board", "Đọc Bảng Thông Báo", Vector3(2.75, 0.0, -0.8), 2.4)
+	_add_interactable("village", "enter_church", "Vào Nhà Thờ", Vector3(-11.2, 0.0, -3.8), 2.8)
+	_add_interactable("village", "maren_door", "Gõ cửa nhà Trưởng làng Maren", Vector3(4.5, 0.0, -3.5), 2.6)
+	_add_interactable("village", "west_gate", "Ra Rừng Dawnlight", Vector3(-20.4, 0.0, 0.0), 3.0)
+
+	# --- CHURCH INTERIOR (Map_Church_Interior) ---
+	_lyra_church = _spawn_npc_in("church", "lyra_church", "Nữ tu Lyra", "lyra", Vector3(0.0, 0.36, -3.5), 0)
+	_add_interactable("church", "church_exit", "Ra Quảng Trường Peacehaven", Vector3(0.0, 0.0, 6.2), 2.6)
+	_add_interactable("church", "church_to_backroom", "Vào Buồng Sau", Vector3(-5.2, 0.0, -4.8), 2.2)
+	_add_interactable("church", "church_curtain", "Vén tấm rèm sau bệ thờ", Vector3(0.0, 0.36, -5.8), 2.4)
+
+	# --- CHURCH CRYPT (Map_Church_Crypt) ---
+	_lyra_crypt = _spawn_npc_in("crypt", "lyra_crypt", "Lyra (Biến dị)", "lyra_dark", Vector3(-1.35, 0.44, -2.2), 0)
+	_toma_crypt = _spawn_npc_in("crypt", "toma_crypt", "Kẻ lữ hành Toma", "merchant", Vector3(0.0, 0.44, -1.6), 0)
+	_add_interactable("crypt", "lyra_diary", "Đọc Nhật Ký Đẫm Máu", Vector3(-2.8, 0.0, 2.8), 2.2)
+	_add_interactable("crypt", "crypt_exit", "Lên lại Nhà Thờ", Vector3(0.0, 0.0, 6.2), 2.6)
+
+	# --- DAWNLIGHT WOODS (Map_Dawnlight_Woods) ---
+	_add_interactable("woods", "woods_to_village", "Về Làng Peacehaven", Vector3(11.8, 0.0, 0.0), 3.0)
+	_add_interactable("woods", "watchtower_relic", "Kiểm tra xác lính tuần tra", Vector3(-7.0, 0.0, -3.2), 2.4)
+	var herbs: Array = _zone_refs["woods"]["herbs"]
+	for i in range(herbs.size()):
+		var hp: Vector3 = herbs[i]["pos"]
+		_add_interactable("woods", "sun_herb_%d" % i, "Hái Thảo Mộc Ánh Sáng", hp, 2.2)
+
+	# Spawn 3 low-level forest Ash-Thralls in Dawnlight Woods for combat tutorial!
+	_spawn_woods_enemies()
+
+
+func _spawn_woods_enemies() -> void:
+	var pts: Array[Vector3] = [
+		Vector3(0.5, 0.0, -3.2),
+		Vector3(-4.2, 0.0, 2.6),
+		Vector3(-7.8, 0.0, -0.5),
 	]
-
-	for d in defs:
-		var sheet_id: String = d["sheet"]
-		var sheet_path: String = "res://assets/anim8/%s.png" % sheet_id
-		if not ResourceLoader.exists(sheet_path):
-			continue
+	var parent: Node3D = _zone_roots["woods"]
+	for p in pts:
 		var root: Node3D = Node3D.new()
-		var npos: Vector3 = d["pos"]
-		root.position = npos
-		add_child(root)
-
+		root.position = p
+		parent.add_child(root)
 		var spr: Sprite3D = Sprite3D.new()
-		spr.texture = load(sheet_path)
-		spr.hframes = 12
-		spr.vframes = 16
-		var dir_i: int = d["dir"]
-		spr.frame_coords = Vector2i(0, dir_i)
-		spr.pixel_size = 0.025 if sheet_id != "boy1" and sheet_id != "dog1" else 0.021
+		spr.texture = _thrall_combat_tex
+		spr.hframes = 6
+		spr.vframes = 3
+		spr.frame_coords = Vector2i(0, 0)
+		spr.pixel_size = 0.025
 		spr.offset = Vector2(0.0, 28.0)
 		spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		spr.shaded = true
 		spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(spr)
-
-		var bub: Sprite3D = Sprite3D.new()
-		bub.texture = _bubble_tex
-		bub.pixel_size = 0.022
-		bub.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		bub.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		bub.shaded = false
-		bub.position = Vector3(0.0, 1.85 if sheet_id != "dog1" else 1.25, 0.0)
-		root.add_child(bub)
-
-		_npcs.append({
+		_woods_enemies.append({
 			"node": root,
 			"spr": spr,
-			"bub": bub,
-			"bub_base_y": bub.position.y,
-			"dir": dir_i,
-			"phase": randf() * 6.28,
-			"name": d["name"],
-			"lines": d["lines"],
+			"home": p,
+			"hp": 42.0,
+			"atk_cd": 1.1,
+			"windup": 0.0,
+			"strike_t": 0.0,
+			"stagger": 0.0,
+			"hurt": 0.0,
+			"dying": false,
+			"death_t": 0.0,
+			"dead": false,
+			"anim_t": randf() * 5.0,
 		})
 
 
 func _build_camera() -> void:
 	_cam = Camera3D.new()
-	_cam.fov = 35.0
+	_cam.fov = 36.0
 	_cam.near = 0.2
 	_cam.far = 140.0
-	_cam_target = _player.position + Vector3(0.0, 0.8, 0.0)
-	_cam.position = _cam_target + Vector3(0.0, 6.2, 14.8)
-	_cam.look_at(_cam_target + Vector3(0.0, 1.45, -2.4), Vector3.UP)
 	add_child(_cam)
 
 
-func _build_post_process_and_old_hud() -> void:
-	# Tilt-Shift Bokeh DOF + Subtle Warm Bloom + Sunbeam Motes Layer
+func _build_hud_and_overlays() -> void:
 	var pp_layer: CanvasLayer = CanvasLayer.new()
 	pp_layer.layer = 5
 	add_child(pp_layer)
-
 	var pp_rect: ColorRect = ColorRect.new()
 	pp_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pp_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -949,22 +431,148 @@ func _build_post_process_and_old_hud() -> void:
 	pp_rect.material = _dof_mat
 	pp_layer.add_child(pp_rect)
 
-	# Reuse 100% ORIGINAL game HUD & Chat (scripts/hud.gd)!
+	var fx_layer: CanvasLayer = CanvasLayer.new()
+	fx_layer.layer = 8
+	add_child(fx_layer)
+	_fade_rect = ColorRect.new()
+	_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade_rect.color = Color(0.02, 0.01, 0.03, 1.0)
+	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_layer.add_child(_fade_rect)
+
+	_flash_rect = ColorRect.new()
+	_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flash_rect.color = Color(1.0, 1.0, 1.0, 0.0)
+	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_layer.add_child(_flash_rect)
+
+	# 100% ORIGINAL compact HUD & dialogue box!
 	GS.player = null
 	_hud = HUD_SCRIPT.new()
 	add_child(_hud)
-	if _hud.has_method("set_region"):
-		_hud.call("set_region", "Quảng Trường Làng Peacehaven")
 	if _hud.get("minimap") != null:
 		_hud.get("minimap").visible = false
 	if _hud.get("vignette") != null:
 		_hud.get("vignette").visible = false
-	if _hud.get("hp_val") != null:
-		_hud.get("hp_val").text = "100/100"
-	if _hud.get("st_val") != null:
-		_hud.get("st_val").text = "100/100"
-	if _hud.get("obj_label") != null:
-		_hud.get("obj_label").text = "Khám phá Peacehaven 3D  ·  T: Đổi giờ  ·  ESC: Menu"
+
+
+# ==============================================================================
+# ZONE SWITCHING & ATMOSPHERE
+# ==============================================================================
+func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> void:
+	if with_fade:
+		_cinematic_lock = true
+		var tw_out: Tween = create_tween()
+		tw_out.tween_property(_fade_rect, "color:a", 1.0, 0.25)
+		await tw_out.finished
+
+	for k in _zone_roots.keys():
+		(_zone_roots[k] as Node3D).visible = (k == zid)
+	_cur_zone = zid
+	var zoff: Vector3 = ZONE_OFFSETS[zid]
+	_player.position = zoff + local_spawn
+	_player.velocity = Vector3.ZERO
+
+	_apply_zone_atmosphere()
+	_refresh_story_entities()
+	_sync_hud()
+
+	var reg_names: Dictionary = {
+		"backroom": "Buồng Sau Nhà Thờ · Làng Peacehaven",
+		"village": "Làng Peacehaven" + (" (Ban Đêm)" if _is_night else " (Kết Giới Ánh Sáng)"),
+		"church": "Nhà Thờ Gỗ Peacehaven",
+		"crypt": "Hầm Mộ Nhà Thờ",
+		"woods": "Bìa Rừng Dawnlight",
+	}
+	if _hud != null and _hud.has_method("show_region"):
+		_hud.call("show_region", reg_names.get(zid, zid))
+
+	# Snap camera right away so there is zero slide-in across 120m offsets
+	_cam_target = _compute_cam_desired()
+	_cam.position = _cam_target + _cam_offset
+	_cam.look_at(_cam_target + _cam_look_add, Vector3.UP)
+
+	if with_fade:
+		var tw_in: Tween = create_tween()
+		tw_in.tween_property(_fade_rect, "color:a", 0.0, 0.30)
+		await tw_in.finished
+		_cinematic_lock = false
+
+
+func _apply_zone_atmosphere() -> void:
+	var env: Environment = _world_env.environment
+	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
+
+	if _cur_zone == "backroom":
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.06, 0.07, 0.09)
+		env.ambient_light_color = Color(0.36, 0.30, 0.26)
+		env.ambient_light_energy = 0.42
+		env.fog_enabled = false
+		_sun.light_color = Color(1.0, 0.88, 0.64)
+		_sun.light_energy = 0.68
+		_sun.rotation_degrees = Vector3(-44.0, -52.0, 0.0)
+		_cam_offset = Vector3(0.0, 5.8, 8.6)
+		_cam_look_add = Vector3(0.0, 0.85, -0.5)
+		_dof_mat.set_shader_parameter("warmth", 0.06)
+		_dof_mat.set_shader_parameter("bloom_strength", 0.16)
+		_dof_mat.set_shader_parameter("mote_intensity", 0.55)
+		_dof_mat.set_shader_parameter("grade_tint", Vector3(1.04, 0.98, 0.92))
+	elif _cur_zone == "church":
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.04, 0.04, 0.07)
+		env.fog_enabled = false
+		var clights: Array = _zone_refs["church"]["lights"]
+		if _is_night:
+			env.ambient_light_color = Color(0.14, 0.10, 0.22)
+			env.ambient_light_energy = 0.30
+			_sun.light_energy = 0.12
+			for l in clights:
+				(l as OmniLight3D).light_energy = 0.15
+		else:
+			env.ambient_light_color = Color(0.45, 0.42, 0.38)
+			env.ambient_light_energy = 0.46
+			_sun.light_color = Color(1.0, 0.92, 0.72)
+			_sun.light_energy = 0.75
+			for l in clights:
+				(l as OmniLight3D).light_energy = 1.65
+		_cam_offset = Vector3(0.0, 7.0, 11.2)
+		_cam_look_add = Vector3(0.0, 1.0, -1.2)
+	elif _cur_zone == "crypt":
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.03, 0.02, 0.06)
+		env.ambient_light_color = Color(0.22, 0.12, 0.34)
+		env.ambient_light_energy = 0.36
+		env.fog_enabled = true
+		env.fog_light_color = Color(0.14, 0.06, 0.22)
+		env.fog_density = 0.018
+		_sun.light_color = Color(0.55, 0.34, 0.85)
+		_sun.light_energy = 0.28
+		_cam_offset = Vector3(0.0, 6.8, 10.8)
+		_cam_look_add = Vector3(0.0, 1.0, -1.2)
+		_dof_mat.set_shader_parameter("warmth", -0.05)
+		_dof_mat.set_shader_parameter("bloom_strength", 0.26)
+		_dof_mat.set_shader_parameter("mote_intensity", 0.60)
+		_dof_mat.set_shader_parameter("grade_tint", Vector3(0.95, 0.86, 1.12))
+	elif _cur_zone == "woods":
+		env.background_mode = Environment.BG_SKY
+		env.fog_enabled = true
+		env.fog_light_color = Color(0.18, 0.24, 0.26)
+		env.fog_density = 0.016
+		sky_mat.sky_top_color = Color(0.10, 0.16, 0.22)
+		sky_mat.sky_horizon_color = Color(0.28, 0.36, 0.34)
+		env.ambient_light_color = Color(0.26, 0.34, 0.32)
+		env.ambient_light_energy = 0.42
+		_sun.light_color = Color(0.76, 0.88, 0.78)
+		_sun.light_energy = 0.65
+		_cam_offset = Vector3(0.0, 7.2, 13.8)
+		_cam_look_add = Vector3(0.0, 1.1, -1.5)
+	else: # Map_Village_Peacehaven
+		env.background_mode = Environment.BG_SKY
+		env.fog_enabled = true
+		_cam_offset = Vector3(0.0, 8.2, 15.6)
+		_cam_look_add = Vector3(0.0, 1.1, -1.6)
+		_apply_time_of_day(3 if _is_night else (_tod_idx if _tod_idx < 3 else 1))
 
 
 func cycle_tod() -> void:
@@ -972,219 +580,909 @@ func cycle_tod() -> void:
 	if now - _last_tod_ms < 180:
 		return
 	_last_tod_ms = now
-	_apply_time_of_day((_tod_idx + 1) % 4)
+	_tod_idx = (_tod_idx + 1) % 4
+	_is_night = (_tod_idx == 3)
+	_apply_zone_atmosphere()
+	_refresh_story_entities()
+	_sync_hud()
 
 
 func _apply_time_of_day(idx: int) -> void:
 	_tod_idx = idx
+	_is_night = (idx == 3)
 	var env: Environment = _world_env.environment
 	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
-	var lantern_energy: float = 0.45
-	var win_energy: float = 0.22
-	var church_energy: float = 0.24
+	var lamp_e: float = 0.35
+	var win_e: float = 0.18
 
 	if idx == 0: # 15:30 Golden Afternoon
-		_sun.rotation_degrees = Vector3(-32.0, -38.0, 0.0)
-		_sun.light_color = Color(1.0, 0.86, 0.66)
-		_sun.light_energy = 1.04
-		env.ambient_light_color = Color(0.38, 0.36, 0.44)
-		env.ambient_light_energy = 0.38
-		env.tonemap_exposure = 0.88
-		env.fog_light_color = Color(0.76, 0.70, 0.62)
-		env.fog_density = 0.011
-		sky_mat.sky_top_color = Color(0.24, 0.44, 0.72)
-		sky_mat.sky_horizon_color = Color(0.84, 0.74, 0.60)
-		sky_mat.ground_horizon_color = Color(0.56, 0.62, 0.62)
-		sky_mat.ground_bottom_color = Color(0.24, 0.32, 0.36)
-		_dof_mat.set_shader_parameter("warmth", 0.05)
-		_dof_mat.set_shader_parameter("bloom_strength", 0.14)
-		_dof_mat.set_shader_parameter("mote_intensity", 0.36)
-		_dof_mat.set_shader_parameter("grade_tint", Vector3(1.03, 0.99, 0.93))
-		lantern_energy = 0.45
-		win_energy = 0.22
-		church_energy = 0.24
-	elif idx == 1: # 09:00 Crisp Morning
-		_sun.rotation_degrees = Vector3(-46.0, 38.0, 0.0)
-		_sun.light_color = Color(1.0, 0.96, 0.88)
-		_sun.light_energy = 0.96
-		env.ambient_light_color = Color(0.42, 0.48, 0.58)
+		_sun.rotation_degrees = Vector3(-34.0, -36.0, 0.0)
+		_sun.light_color = Color(1.0, 0.88, 0.68)
+		_sun.light_energy = 1.05
+		env.ambient_light_color = Color(0.42, 0.40, 0.44)
 		env.ambient_light_energy = 0.42
-		env.tonemap_exposure = 0.86
-		env.fog_light_color = Color(0.72, 0.80, 0.88)
-		env.fog_density = 0.010
-		sky_mat.sky_top_color = Color(0.22, 0.50, 0.84)
-		sky_mat.sky_horizon_color = Color(0.74, 0.84, 0.94)
-		sky_mat.ground_horizon_color = Color(0.56, 0.68, 0.76)
-		sky_mat.ground_bottom_color = Color(0.26, 0.36, 0.42)
-		_dof_mat.set_shader_parameter("warmth", 0.0)
-		_dof_mat.set_shader_parameter("bloom_strength", 0.10)
-		_dof_mat.set_shader_parameter("mote_intensity", 0.20)
-		_dof_mat.set_shader_parameter("grade_tint", Vector3(0.98, 1.00, 1.04))
-		lantern_energy = 0.12
-		win_energy = 0.10
-		church_energy = 0.14
-	elif idx == 2: # 18:15 Dramatic Sunset
+		env.fog_light_color = Color(0.78, 0.74, 0.64)
+		env.fog_density = 0.008
+		sky_mat.sky_top_color = Color(0.24, 0.46, 0.76)
+		sky_mat.sky_horizon_color = Color(0.86, 0.78, 0.64)
+		_dof_mat.set_shader_parameter("warmth", 0.05)
+		_dof_mat.set_shader_parameter("grade_tint", Vector3(1.03, 1.0, 0.94))
+	elif idx == 1: # 06:00-09:00 Bright Harsh Dawn Sunlight
+		_sun.rotation_degrees = Vector3(-44.0, 32.0, 0.0)
+		_sun.light_color = Color(1.0, 0.96, 0.86)
+		_sun.light_energy = 1.08
+		env.ambient_light_color = Color(0.46, 0.50, 0.54)
+		env.ambient_light_energy = 0.46
+		env.fog_light_color = Color(0.78, 0.84, 0.86)
+		env.fog_density = 0.007
+		sky_mat.sky_top_color = Color(0.22, 0.52, 0.84)
+		sky_mat.sky_horizon_color = Color(0.84, 0.88, 0.92)
+		_dof_mat.set_shader_parameter("warmth", 0.02)
+		_dof_mat.set_shader_parameter("grade_tint", Vector3(1.01, 1.01, 0.99))
+	elif idx == 2: # 18:15 Sunset
 		_sun.rotation_degrees = Vector3(-18.0, -56.0, 0.0)
-		_sun.light_color = Color(1.0, 0.54, 0.30)
-		_sun.light_energy = 0.94
-		env.ambient_light_color = Color(0.34, 0.24, 0.34)
-		env.ambient_light_energy = 0.34
-		env.tonemap_exposure = 0.92
-		env.fog_light_color = Color(0.78, 0.48, 0.38)
-		env.fog_density = 0.014
+		_sun.light_color = Color(1.0, 0.56, 0.30)
+		_sun.light_energy = 0.92
+		env.ambient_light_color = Color(0.36, 0.26, 0.34)
+		env.ambient_light_energy = 0.38
+		env.fog_light_color = Color(0.76, 0.48, 0.38)
+		env.fog_density = 0.011
 		sky_mat.sky_top_color = Color(0.20, 0.16, 0.38)
-		sky_mat.sky_horizon_color = Color(0.88, 0.46, 0.32)
-		sky_mat.ground_horizon_color = Color(0.46, 0.32, 0.34)
-		sky_mat.ground_bottom_color = Color(0.18, 0.14, 0.22)
-		_dof_mat.set_shader_parameter("warmth", 0.10)
-		_dof_mat.set_shader_parameter("bloom_strength", 0.20)
-		_dof_mat.set_shader_parameter("mote_intensity", 0.45)
-		_dof_mat.set_shader_parameter("grade_tint", Vector3(1.06, 0.94, 0.88))
-		lantern_energy = 1.65
-		win_energy = 0.58
-		church_energy = 0.52
-	else: # 21:30 Moonlit Lantern Night
-		_sun.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
-		_sun.light_color = Color(0.44, 0.58, 0.92)
-		_sun.light_energy = 0.34
-		env.ambient_light_color = Color(0.14, 0.18, 0.32)
+		sky_mat.sky_horizon_color = Color(0.88, 0.48, 0.32)
+		lamp_e = 1.6
+		win_e = 0.58
+	else: # 22:00 Eerie Silent Night
+		_sun.rotation_degrees = Vector3(-42.0, 24.0, 0.0)
+		_sun.light_color = Color(0.42, 0.54, 0.88)
+		_sun.light_energy = 0.30
+		env.ambient_light_color = Color(0.14, 0.16, 0.28)
 		env.ambient_light_energy = 0.34
-		env.tonemap_exposure = 0.94
-		env.fog_light_color = Color(0.08, 0.12, 0.22)
-		env.fog_density = 0.016
+		env.fog_light_color = Color(0.08, 0.10, 0.18)
+		env.fog_density = 0.014
 		sky_mat.sky_top_color = Color(0.04, 0.06, 0.14)
-		sky_mat.sky_horizon_color = Color(0.10, 0.14, 0.26)
-		sky_mat.ground_horizon_color = Color(0.08, 0.12, 0.20)
-		sky_mat.ground_bottom_color = Color(0.04, 0.06, 0.12)
+		sky_mat.sky_horizon_color = Color(0.10, 0.13, 0.24)
 		_dof_mat.set_shader_parameter("warmth", -0.04)
-		_dof_mat.set_shader_parameter("bloom_strength", 0.24)
-		_dof_mat.set_shader_parameter("mote_intensity", 0.55)
-		_dof_mat.set_shader_parameter("grade_tint", Vector3(0.90, 0.94, 1.08))
-		lantern_energy = 2.60
-		win_energy = 0.85
-		church_energy = 0.68
+		_dof_mat.set_shader_parameter("grade_tint", Vector3(0.90, 0.92, 1.10))
+		lamp_e = 2.4
+		win_e = 0.25
 
-	for ol in _lantern_lights:
-		ol.light_energy = lantern_energy
-	for wm in _window_mats:
-		wm.emission_energy_multiplier = win_energy
-	if _church_glass_mat != null:
-		_church_glass_mat.emission_energy_multiplier = church_energy
+	var vrefs: Dictionary = _zone_refs["village"]
+	for ol in vrefs["lantern_lights"]:
+		(ol as OmniLight3D).light_energy = lamp_e
+	for wm in vrefs["window_mats"]:
+		(wm as StandardMaterial3D).emission_energy_multiplier = win_e
 
-	if _hud != null:
-		if _hud.get("clock_label") != null:
-			_hud.get("clock_label").text = _tod_clock[idx]
-		if _hud.get("day_label") != null:
-			_hud.get("day_label").text = _tod_label[idx]
+	# Update golden barrier dome visuals per peacehaven_state/barrier_integrity!
+	var integrity: float = float(SaveManager.g("peacehaven_state/barrier_integrity", 1.0))
+	var bnodes: Array = vrefs["barrier_nodes"]
+	var bmats: Array = vrefs["barrier_mats"]
+	for i in range(bnodes.size()):
+		(bnodes[i] as Node3D).visible = (integrity > 0.05)
+	if bmats.size() >= 2:
+		(bmats[0] as StandardMaterial3D).albedo_color.a = 0.82 * integrity
+		(bmats[1] as StandardMaterial3D).albedo_color.a = 0.085 * integrity
 
 
+# ==============================================================================
+# STORY OPENING (CẢNH 1 & CẢNH 2) & ENTITY STATE MACHINE
+# ==============================================================================
+func _start_chapter1_opening() -> void:
+	_is_night = false
+	_tod_idx = 1
+	_enter_zone("backroom", Vector3(-2.35, 0.05, -1.65), false)
+	if _hud != null and _hud.has_method("set_vitals"):
+		_hud.call("set_vitals", false) # Hide HP/ST until Lyra gives herbal medicine (per 02.Chuong_1.md Cảnh 2!)
+	if _hud != null and _hud.has_method("show_rot"):
+		_hud.call("show_rot", false)
+	_fade_rect.color.a = 1.0
+	_cinematic_lock = true
+	var tw: Tween = create_tween()
+	tw.tween_property(_fade_rect, "color:a", 0.0, 1.1)
+	await tw.finished
+	_cinematic_lock = false
+	_sync_hud()
+	_toast("Cảnh 1 · Căn Phòng Mùi Thuốc Đắng (06:00) — Thử cử động (WASD) và kiểm tra ghế đẩu cạnh giường [F]")
+
+
+func _trigger_first_movement_pain() -> void:
+	_woke_moved = true
+	_play_sfx("glitch", -4.0, 0.85)
+	_shake(0.28, 0.35)
+	_flash(Color(0.32, 0.06, 0.45, 0.55), 0.45)
+	if _hud != null and _hud.has_method("blink_rot"):
+		_hud.call("blink_rot", 3.0)
+	_toast("Một luồng nhói buốt chạy dọc cánh tay trái quấn băng thấm dịch đen... (Mục rữa: 10%)")
+
+
+func _run_scene2_lyra_intro() -> void:
+	_cinematic_lock = true
+	_play_sfx("clang", -10.0, 0.65)
+	_lyra_backroom.visible = true
+	_lyra_backroom.position = Vector3(-3.8, 0.0, 1.95)
+	var tw: Tween = create_tween()
+	tw.tween_property(_lyra_backroom, "position", Vector3(-1.4, 0.0, 0.35), 1.05)
+	await tw.finished
+
+	await _say([
+		["Nữ tu Lyra", "Đừng cử động mạnh, vết thương trên tay ngươi không phải vết chém thông thường..."],
+		["Nữ tu Lyra", "Ta tìm thấy ngươi nằm bất tỉnh giữa đống đá sập và nhựa cây đen bên bờ suối cạn ngoài rìa Rừng Dawnlight ba ngày trước, tay nắm chặt tấm thẻ tên này."],
+	])
+
+	var chosen: Dictionary = {"idx": -1}
+	_hud.call("show_menu", "Kael", "Phản ứng của ngươi trước lời Nữ Tu Sĩ:", [
+		{"text": "[Hỏi về bản thân] Ta là ai? Chuyện gì đã xảy ra với cánh tay này?", "enabled": true, "cb": func(): chosen["idx"] = 0},
+		{"text": "[Cảnh giác - Sờ chuôi kiếm] Ngươi đã lục lọi đồ của ta? Sao lại cứu kẻ lạ mặt?", "enabled": true, "cb": func(): chosen["idx"] = 1},
+	], false, true)
+	while chosen["idx"] < 0:
+		await get_tree().process_frame
+
+	if int(chosen["idx"]) == 0:
+		await _say([
+			["Kael", "Ta là ai? Chuyện gì đã xảy ra với cánh tay này?"],
+			["Nữ tu Lyra", "Ngươi không mang theo giấy tờ gì ngoài tấm thẻ ghi tên KAEL. Còn thứ trong tay ngươi... nó mang hơi thở của Vết Nứt Balance."],
+			["Nữ tu Lyra", "Nếu không có phép chữa lành của ta kìm hãm mỗi ngày, nó sẽ ăn lan lên tim ngươi trong chưa đầy một tuần."],
+		])
+	else:
+		await _say([
+			["Kael", "Ngươi đã lục lọi đồ của ta? Tại sao lại cứu một kẻ lạ mặt?"],
+			["Nữ tu Lyra", "Giữa thời buổi Era of Attrition này, người lữ hành nào đi gần Vết Nứt Balance cũng dễ dính lời nguyền. Ta chỉ đang làm việc của một nữ tu thôi."],
+		])
+
+	await _say([
+		["Nữ tu Lyra", "Uống bát thảo dược này đi. Khi thấy đỡ hơn, hãy ra quảng trường Làng Peacehaven hít thở không khí trong lành trước khi mặt trời lên cao."],
+	])
+
+	_lyra_intro_done = true
+	if _hud != null and _hud.has_method("set_vitals"):
+		_hud.call("set_vitals", true)
+	if _hud != null and _hud.has_method("show_rot"):
+		_hud.call("show_rot", true)
+	var tw2: Tween = create_tween()
+	tw2.tween_property(_lyra_backroom, "position", Vector3(-3.9, 0.0, 1.95), 0.9)
+	await tw2.finished
+	_lyra_backroom.visible = false
+	_cinematic_lock = false
+	_refresh_story_entities()
+	_sync_hud()
+	_toast("Đã uống thảo dược (Mở khóa HP / ST). Đi qua cánh cửa gỗ bên trái [F] để ra Làng Peacehaven!")
+
+
+func _refresh_story_entities() -> void:
+	# Backroom sword & nametag visibility
+	var sw: Node3D = _zone_refs["backroom"]["sword_node"]
+	if sw != null:
+		sw.visible = not _sword_picked
+
+	# Village NPCs: hide during eerie silent Night (22:00-05:59)!
+	var mq_outcome: String = str(SaveManager.flag("mq01_outcome"))
+	var destroyed: bool = (mq_outcome == "DESTROYED_CRYSTAL")
+	for n in _npcs:
+		if n["zone"] == "village":
+			var nid: String = n["id"]
+			var node: Node3D = n["node"]
+			if _is_night:
+				node.visible = false
+			elif destroyed and (nid == "hanna" or nid == "elder_f" or nid == "child"):
+				node.visible = false
+			else:
+				node.visible = true
+
+	# Church interior: Lyra HEALER stands by altar in daytime (if alive); at night she's in Crypt & black blood trail appears!
+	var lyra_alive: bool = bool(SaveManager.g("peacehaven_state/lyra_alive", true))
+	var q_stage: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
+	_lyra_church.visible = (not _is_night) and lyra_alive
+	var btrail: Node3D = _zone_refs["church"]["blood_trail"]
+	if btrail != null:
+		btrail.visible = _is_night and (q_stage >= 1) and (mq_outcome == "NONE")
+
+	# Crypt entities
+	_lyra_crypt.visible = _is_night and lyra_alive and (mq_outcome == "NONE")
+	_toma_crypt.visible = _is_night and (mq_outcome == "NONE" or mq_outcome == "SACRIFICED_SELF")
+	var crys: Node3D = _zone_refs["crypt"]["crystal"]
+	var beam: Node3D = _zone_refs["crypt"]["beam"]
+	if crys != null:
+		crys.visible = (mq_outcome != "DESTROYED_CRYSTAL")
+	if beam != null:
+		beam.visible = (mq_outcome == "NONE")
+
+
+# ==============================================================================
+# INTERACTIONS & CHAPTER 1 QUEST PROGRESSION (STAGE 0 -> 1 -> 2 -> 3)
+# ==============================================================================
+func _interact_with(target: Dictionary) -> void:
+	if target.has("id") and target.has("spr"):
+		_interact_npc(str(target["id"]))
+	else:
+		_interact_object(str(target["id"]))
+
+
+func _interact_object(id: String) -> void:
+	var q_state: String = SaveManager.quest("MQ_01_ROTTING_PRAYER")
+	var q_stage: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
+	var mq_out: String = str(SaveManager.flag("mq01_outcome"))
+
+	if id == "stool_gear":
+		if _sword_picked:
+			_toast("Chiếc ghế đẩu gỗ đã trống.")
+			return
+		_sword_picked = true
+		SaveManager.give_item("weapon_chipped_greatsword", true)
+		SaveManager.give_item("key_item_kael_nametag", true)
+		SaveManager.s("kael_status/assumed_name", "KAEL")
+		SaveManager.add_codex("RELIC_KAEL_NAMETAG")
+		_refresh_story_entities()
+		_sync_hud()
+		await _say([
+			["Kael", "Một thanh Trường Kiếm Sứt Mẻ... và tấm thẻ kim loại khắc đúng một chữ: KAEL."],
+			["Kael", "Ký ức trắng xóa... có lẽ 'Kael' chính là tên của mình."],
+		])
+		if not _lyra_intro_done:
+			_run_scene2_lyra_intro()
+	elif id == "backroom_bed":
+		if q_state == "ACTIVE" and q_stage == 1 and not _is_night:
+			_cinematic_lock = true
+			await _say([["Kael", "Nghỉ tạm một lát tới lúc màn đêm buông xuống (22:00)..."]])
+			_is_night = true
+			_tod_idx = 3
+			_apply_zone_atmosphere()
+			_refresh_story_entities()
+			_sync_hud()
+			_cinematic_lock = false
+			_toast("Đã 22:00 đêm! Hãy kiểm tra Nhà Thờ Gỗ (phía Tây Bắc làng)!")
+		else:
+			_toast("Chiếc giường rơm cứng ngắc mùi thảo dược đắng.")
+	elif id == "backroom_door":
+		if not _lyra_intro_done:
+			_toast("Hãy kiểm tra ghế đẩu cạnh giường và nói chuyện với Nữ Tu Sĩ Lyra trước!")
+			return
+		_enter_zone("village", Vector3(-9.8, 0.05, -3.0), true)
+	elif id == "notice_board":
+		await _say([
+			["Bảng Thông Báo Peacehaven", "Có tới 5 tờ giấy tìm người mất tích được đóng vội lên bảng gỗ..."],
+			["Bảng Thông Báo Peacehaven", "Tất cả đều là thương nhân hoặc kẻ lữ hành từng ghé qua Làng Peacehaven trong tháng trước, rồi bặt vô âm tín sau một đêm."],
+		])
+	elif id == "enter_church":
+		_enter_zone("church", Vector3(0.0, 0.05, 5.2), true)
+	elif id == "church_exit":
+		_enter_zone("village", Vector3(-9.8, 0.05, -3.2), true)
+	elif id == "church_to_backroom":
+		_enter_zone("backroom", Vector3(-3.3, 0.05, 1.8), true)
+	elif id == "church_curtain":
+		if _is_night and q_stage >= 1 and mq_out == "NONE":
+			await _say([["Kael", "Vệt máu đen đặc dẫn thẳng xuống một cầu thang đá bí mật sau tấm rèm..."]])
+			await _enter_zone("crypt", Vector3(0.0, 0.05, 5.4), true)
+			if not _crypt_cutscene_seen:
+				_run_crypt_discovery_cutscene()
+		elif mq_out != "NONE":
+			await _enter_zone("crypt", Vector3(0.0, 0.05, 5.4), true)
+		else:
+			_toast("Tấm rèm nhung đỏ đóng kín sau bệ thờ. Ban ngày trông hoàn toàn bình thường.")
+	elif id == "crypt_exit":
+		await _enter_zone("church", Vector3(0.0, 0.05, -4.6), true)
+		if mq_out != "NONE" and not _ch2_bridge_seen:
+			_run_chapter2_bridge()
+	elif id == "lyra_diary":
+		SaveManager.give_item("item_lyra_diary", true)
+		SaveManager.add_codex("RELIC_LYRA_DIARY")
+		_diary_read = true
+		if SaveManager.stage("MQ_01_ROTTING_PRAYER") < 2:
+			SaveManager.set_stage("MQ_01_ROTTING_PRAYER", 2)
+		_sync_hud()
+		await _say([
+			["Nhật Ký Đẫm Máu (RELIC_LYRA_DIARY)", "\"Ngày 14... Dòng máu ta mang lời nguyền từ đại chiến 500 năm trước. Nếu không hút sinh lực người sống mỗi đêm, ta sẽ hóa quái vật hoàn toàn...\""],
+			["Nhật Ký Đẫm Máu (RELIC_LYRA_DIARY)", "\"...và vòm kết giới bảo vệ Làng Peacehaven khỏi lũ quỷ tàn dư ngoài Rừng Dawnlight sẽ sụp đổ ngay lập tức.\""],
+			["Kael", "(Tùy chọn Stage 2: Ngươi có thể lên gõ cửa nhà Trưởng làng Maren giữa đêm để chất vấn đồng lõa, hoặc đối mặt trực tiếp với Lyra ngay tại đây!)"],
+		])
+	elif id == "maren_door":
+		if _is_night and _diary_read and mq_out == "NONE":
+			SaveManager.set_flag("mq01_maren_confronted", true)
+			_sync_hud()
+			await _say([
+				["Trưởng làng Maren", "(Khe cửa hé mở, giọng run rẩy hoảng hốt) Là ngươi?! Đêm khuya sao ngươi còn đi ngoài đường?!"],
+				["Kael", "Ta vừa từ hầm mộ Nhà Thờ lên. Lũ người mất tích trên bảng thông báo... tất cả đều bị hiến tế cho kết giới."],
+				["Trưởng làng Maren", "...Đúng! Cả ngôi làng này đều biết! Khi Kinh Đô Aurelia bỏ mặc biên giới, không còn quân tuần tra nào nữa..."],
+				["Trưởng làng Maren", "Nếu Lyra ngừng hiến tế kẻ lạ, lũ quỷ từ Rừng Dawnlight sẽ xé xác tất cả chúng ta trong một đêm! Đừng phán xét chúng ta khi ngươi còn chưa sống nổi qua Era of Attrition!"],
+			])
+			_toast("Đã mở khóa bằng chứng đồng lõa (mq01_maren_confronted = true). Quay lại Hầm Mộ đối mặt Lyra!")
+		elif _is_night:
+			_toast("Cửa nhà Trưởng làng Maren khóa chặt bên trong.")
+		else:
+			_toast("Nhà Trưởng làng Maren. Ban ngày ông ấy thường đứng gần giếng nước quảng trường.")
+	elif id == "west_gate":
+		_enter_zone("woods", Vector3(10.6, 0.05, 0.0), true)
+	elif id == "woods_to_village":
+		_enter_zone("village", Vector3(-18.6, 0.05, 0.0), true)
+	elif id == "watchtower_relic":
+		if not _relic_watchtower_picked:
+			_relic_watchtower_picked = true
+			SaveManager.add_codex("RELIC_OLD_WATCHTOWER")
+			_sync_hud()
+		await _say([
+			["Ghi chú lính tuần tra (RELIC_OLD_WATCHTOWER)", "\"...Kinh Đô Aurelia đã ngừng cấp đá sáng và quân nhu cho các tháp canh ngoài Đồng Hoang Triumph. Lửa hiệu tắt từ tháng trước. Không ai tới thay ca.\""],
+		])
+	elif id.begins_with("sun_herb_"):
+		var idx: int = int(id.replace("sun_herb_", ""))
+		var herbs: Array = _zone_refs["woods"]["herbs"]
+		if idx >= 0 and idx < herbs.size() and not bool(herbs[idx]["collected"]):
+			herbs[idx]["collected"] = true
+			(herbs[idx]["node"] as Node3D).visible = false
+			_herbs_collected += 1
+			SaveManager.s("herbs", _herbs_collected)
+			if _herbs_collected >= 3:
+				SaveManager.give_item("item_sun_herb", true)
+			_play_sfx("horn", -8.0, 1.45)
+			_spawn_hit_burst_3d(ZONE_OFFSETS["woods"] + (herbs[idx]["pos"] as Vector3) + Vector3(0.0, 0.6, 0.0), Color(1.4, 1.25, 0.65, 1.0), 1.8, Color(1.0, 0.90, 0.42), 8)
+			_sync_hud()
+			_toast("Đã hái Thảo Mộc Ánh Sáng (%d/3)" % _herbs_collected + (" — Quay về Nhà Thờ giao cho Lyra!" if _herbs_collected >= 3 else ""))
+
+
+func _interact_npc(id: String) -> void:
+	var q_state: String = SaveManager.quest("MQ_01_ROTTING_PRAYER")
+	var q_stage: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
+	var mq_out: String = str(SaveManager.flag("mq01_outcome"))
+
+	if id == "garan":
+		await _say([
+			["Thợ rèn Garan", "(Liếc cánh tay quấn băng rồi lắc đầu) Lại một kẻ lang thang dính độc từ Vết Nứt Balance..."],
+			["Thợ rèn Garan", "Kể từ khi các tháp canh sụp đổ và đường buôn từ Trấn Dawnlight tắt ngấm, ngoài kia chẳng còn chỗ nào an toàn đâu. Đừng ở lại ngôi làng này lâu, người lạ ở đây thường không sống qua nổi tuần trăng."],
+		])
+	elif id == "child":
+		SaveManager.add_codex("ORAL_PEACEHAVEN_NURSERY")
+		_sync_hud()
+		await _say([
+			["Đứa trẻ bên giếng", "\"Đêm xuống đóng chặt cửa, đừng nhìn qua khe rèm, Nữ Tu đi gõ cửa, tìm người đổi bình yên...\""],
+		])
+	elif id == "maren":
+		if q_state != "ACTIVE" and q_state != "DONE":
+			_maren_intro_done = true
+			SaveManager.set_quest("MQ_01_ROTTING_PRAYER", "ACTIVE")
+			SaveManager.set_stage("MQ_01_ROTTING_PRAYER", 0)
+			_sync_hud()
+			await _say([
+				["Trưởng làng Maren", "(Nhìn chằm chằm cánh tay quấn băng của Kael) Cậu là kẻ lữ hành Nữ Tu Lyra cứu về? Cậu nợ ngôi làng này một mạng đấy."],
+				["Trưởng làng Maren", "Gần đây khách vãng lai qua làng cứ hay 'bỏ đi không từ biệt' lúc nửa đêm khiến lòng dân bất an. Nếu muốn trả ơn, hãy vào Nhà Thờ gặp Nữ Tu Lyra xem cô ấy cần giúp gì."],
+			])
+			_toast("Nhiệm vụ chính mới: Chương 1 — Lời Cầu Nguyện Mục Nát (Vào Nhà Thờ phía Tây Bắc gặp Lyra)")
+		elif mq_out == "DESTROYED_CRYSTAL":
+			await _say([["Trưởng làng Maren", "Ngươi... ngươi đã phá hủy kết giới! Mọi thứ đã tan nát hết rồi..."]])
+		else:
+			await _say([["Trưởng làng Maren", "Hãy nghe lời Nữ Tu Lyra. Vòm kết giới này là thứ duy nhất giữ bình yên cho Peacehaven."]])
+	elif id == "lyra_church":
+		if q_state == "ACTIVE" and q_stage == 0:
+			if _herbs_collected < 3:
+				await _say([
+					["Nữ tu Lyra", "Kael, mừng là ngươi đã đi lại được. Ta cần nhờ ngươi ra bìa Rừng Dawnlight (qua Cổng Tây) hái giúp 3 Thảo Mộc Ánh Sáng."],
+					["Nữ tu Lyra", "Ta cần chúng để duy trì 'kết giới cầu nguyện' che chở ngôi làng khỏi bóng tối ngoài rừng. Cẩn thận lũ Quỷ Tro ngoài đó nhé."],
+				])
+				_toast("Mục tiêu: Ra Cổng Tây tới Rừng Dawnlight hái 3 Thảo Mộc Ánh Sáng (%d/3)" % _herbs_collected)
+			else:
+				SaveManager.set_stage("MQ_01_ROTTING_PRAYER", 1)
+				_sync_hud()
+				await _say([
+					["Nữ tu Lyra", "Tuyệt vời quá, đủ cả 3 Thảo Mộc Ánh Sáng rồi! Cảm ơn ngươi rất nhiều, Kael."],
+					["Nữ tu Lyra", "Trời cũng sắp tối rồi, ngươi hãy về buồng sau nghỉ ngơi sớm đi... Đừng ra ngoài sau 22:00 nhé."],
+				])
+				_toast("Stage 1: Nhấn [N] hoặc về giường Buồng Sau để chờ tới Đêm 22:00 rồi quay lại điều tra Nhà Thờ!")
+		elif mq_out == "SPARED_LYRA_SECRET":
+			_p_hp = _p_max_hp
+			await _say([["Nữ tu Lyra", "Cảm ơn ngươi đã giữ bí mật... Phép chữa lành của ta sẽ giúp giảm 5% tốc độ mục rữa mỗi ngày cho ngươi."]])
+		elif mq_out == "SACRIFICED_SELF":
+			_p_hp = _p_max_hp
+			await _say([["Nữ tu Lyra", "Ngươi đã cứu Toma và giữ lại nhân tính cho ta... Ta sẽ không bao giờ quên món nợ này, Kael."]])
+		else:
+			await _say([["Nữ tu Lyra", "Xin Ánh Sáng che chở cho ngươi, Kael. Hãy nói chuyện với Trưởng làng Maren ngoài quảng trường trước nhé."]])
+	elif id == "lyra_crypt":
+		if not _diary_read:
+			await _say([["Lyra (Biến dị)", "Ngươi... sao ngươi xuống được đây?! Đừng lại gần bàn đá! (Hãy kiểm tra quyển Nhật Ký Đẫm Máu trên bục đá cạnh lối vào trước!)"]])
+		elif mq_out == "NONE":
+			_open_stage3_fate_choice()
+	elif id == "toma_crypt":
+		if mq_out == "SACRIFICED_SELF":
+			await _say([["Kẻ lữ hành Toma", "Cảm ơn anh bạn! Cánh tay anh... trời ơi, anh đã gánh thay mạng tôi sao?! Tôi sẽ lập tức rời khỏi ngôi làng ma quỷ này!"]])
+		else:
+			await _say([["Kẻ lữ hành Toma", "(Bị trói chặt trên bàn đá, thoi thóp) Cứu... cứu tôi với... Cô ta đang hút cạn sinh lực của tôi..."]])
+	elif id == "bram":
+		await _say([["Thương nhân Bram", "Kho hàng của ta sắp cạn sạch rồi. Tuyến buôn từ Trấn Dawnlight bị quỷ chặn đứng suốt mấy tháng nay."]])
+	elif id == "hanna":
+		await _say([["Cô Hanna", "Bầu trời dưới vòm kết giới vàng lúc nào cũng thật ấm áp... chỉ mong đừng có gì xảy ra vào ban đêm."]])
+	elif id == "elder_f":
+		await _say([["Bà cụ Elma", "Khách lạ từ ngoài rừng tới sao? Nhớ đóng chặt cửa khi chuông điểm 10 giờ đêm nhé cháu."]])
+
+
+func _run_crypt_discovery_cutscene() -> void:
+	_crypt_cutscene_seen = true
+	_cinematic_lock = true
+	var zoff: Vector3 = ZONE_OFFSETS["crypt"]
+	_cam_target = zoff + Vector3(0.0, 1.4, -2.4)
+	_play_sfx("hiss", -3.0, 0.78)
+	_shake(0.24, 0.45)
+	await get_tree().create_timer(1.1).timeout
+	await _say([
+		["Kael", "Đó là... Nữ Tu Lyra?! Hình dạng cô ta đang biến dị bóng tối... và đang rút sinh lực từ người lữ hành bị trói trên bàn đá bơm thẳng vào Pha Lê Kết Giới!"],
+		["Kael", "Có một cuốn nhật ký đẫm máu trên bục đá bên trái lối vào. Phải đọc nó trước khi quyết định!"],
+	])
+	_cinematic_lock = false
+
+
+func _open_stage3_fate_choice() -> void:
+	_hud.call("show_menu", "Lyra", "Chọn định mệnh của Làng Peacehaven & Nữ Tu Lyra:", [
+		{
+			"text": "[Nhánh A] Đập vỡ Pha Lê Kết Giới & kết liễu Lyra (Kết giới sụp đổ)",
+			"enabled": true,
+			"cb": func(): _resolve_stage3("DESTROYED_CRYSTAL"),
+		},
+		{
+			"text": "[Nhánh B] Tha cho Lyra & chấp nhận tiếp tục hiến tế (Toma chết, giảm 5% mục rữa/ngày)",
+			"enabled": true,
+			"cb": func(): _resolve_stage3("SPARED_LYRA_SECRET"),
+		},
+		{
+			"text": "[Nhánh C] Dùng mảnh vỡ Hư Không tay trái truyền lực thay thế (Cứu Toma, +15 Mục rữa)",
+			"enabled": true,
+			"cb": func(): _resolve_stage3("SACRIFICED_SELF"),
+		},
+	], true, true)
+
+
+func _resolve_stage3(outcome: String) -> void:
+	_cinematic_lock = true
+	var zoff: Vector3 = ZONE_OFFSETS["crypt"]
+	var crys_pos: Vector3 = zoff + Vector3(0.0, 2.85, -3.4)
+
+	if outcome == "DESTROYED_CRYSTAL":
+		SaveManager.add_axis("light_zeal", 3)
+		SaveManager.add_axis("chaos_index", 2)
+		SaveManager.add_rot(5)
+		SaveManager.set_flag("mq01_outcome", "DESTROYED_CRYSTAL")
+		SaveManager.s("peacehaven_state/barrier_integrity", 0.0)
+		SaveManager.s("peacehaven_state/toma_survived", false)
+		SaveManager.s("peacehaven_state/lyra_alive", false)
+		SaveManager.s("peacehaven_state/villager_casualty_rate", 0.6)
+
+		_play_sfx("clang", 1.0, 0.55)
+		_play_sfx("hiss", 1.0, 0.72)
+		_flash(Color(1.0, 0.92, 1.0, 0.92), 0.70)
+		_shake(0.65, 0.85)
+		_spawn_hit_burst_3d(crys_pos, Color(1.6, 1.1, 1.8, 1.0), 5.2, Color(0.90, 0.45, 1.0), 22)
+		_spawn_crystal_shards(crys_pos)
+		_refresh_story_entities()
+		await get_tree().create_timer(0.85).timeout
+		await _say([
+			["Lyra (Biến dị)", "Không...!! Ngươi đã phá vỡ kết giới rồi... lũ quỷ ngoài rừng sẽ nuốt chửng tất cả...!!"],
+			["Kael", "Pha Lê Kết Giới vỡ tan. Tiếng gào thét từ phía bìa Rừng Dawnlight vọng vào khắp ngôi làng... 60% dân làng sẽ không qua nổi đêm nay."],
+		])
+	elif outcome == "SPARED_LYRA_SECRET":
+		SaveManager.add_axis("human_sacrifice", 3)
+		SaveManager.add_axis("void_corruption", 1)
+		SaveManager.set_flag("mq01_outcome", "SPARED_LYRA_SECRET")
+		SaveManager.s("peacehaven_state/barrier_integrity", 1.0)
+		SaveManager.s("peacehaven_state/toma_survived", false)
+		SaveManager.s("peacehaven_state/lyra_alive", true)
+		SaveManager.s("peacehaven_state/villager_casualty_rate", 0.0)
+		SaveManager.s("peacehaven_state/lyra_rot_slow", 0.05)
+
+		_play_sfx("hiss", -2.0, 0.85)
+		_flash(Color(0.25, 0.08, 0.36, 0.70), 0.65)
+		_refresh_story_entities()
+		await _say([
+			["Lyra (Biến dị)", "...Ngươi chọn quay đi sao? Vậy hãy giữ kín bí mật này. Ngôi làng sẽ tiếp tục bình yên... và phép chữa lành của ta sẽ giúp ngươi giảm 5% tốc độ mục rữa mỗi ngày."],
+			["Kael", "Vòm kết giới vàng phía trên lại tỏa sáng rực rỡ... đánh đổi bằng hơi thở cuối cùng của Toma."],
+		])
+	else: # SACRIFICED_SELF
+		SaveManager.add_axis("light_zeal", 1)
+		SaveManager.add_axis("void_corruption", 2)
+		SaveManager.add_rot(15)
+		SaveManager.set_flag("mq01_outcome", "SACRIFICED_SELF")
+		SaveManager.s("peacehaven_state/barrier_integrity", 0.5)
+		SaveManager.s("peacehaven_state/toma_survived", true)
+		SaveManager.s("peacehaven_state/lyra_alive", true)
+		SaveManager.s("peacehaven_state/villager_casualty_rate", 0.0)
+
+		_play_sfx("horn", 0.0, 0.90)
+		_flash(Color(0.75, 0.55, 1.0, 0.88), 0.75)
+		_shake(0.48, 0.65)
+		_spawn_hit_burst_3d(crys_pos, Color(1.4, 1.0, 1.7, 1.0), 4.6, Color(0.75, 0.42, 1.0), 18)
+		if _hud != null and _hud.has_method("blink_rot"):
+			_hud.call("blink_rot", 3.0)
+		_refresh_story_entities()
+		await _say([
+			["Kael", "(Đặt cánh tay trái mang mảnh vỡ Hư Không lên Pha Lê) Dùng thứ trong tay ta thay cho mạng người vô tội!"],
+			["Lyra (Biến dị)", "Dừng lại, Kael! Mục rữa sẽ ăn sâu vào cơ thể ngươi!! ...Kết giới đã ổn định ở mức 50%, và... ta vẫn còn là chính mình!"],
+			["Kẻ lữ hành Toma", "Tôi... tôi còn sống! Cảm ơn anh, Kael!!"],
+		])
+
+	SaveManager.set_quest("MQ_01_ROTTING_PRAYER", "DONE")
+	SaveManager.set_stage("MQ_01_ROTTING_PRAYER", 3)
+	SaveManager.save_game()
+	_sync_hud()
+	_cinematic_lock = false
+	_toast("Hoàn thành Chương 1! Rời khỏi Hầm Mộ [F] để kích hoạt cầu nối sang Chương 2!")
+
+
+func _run_chapter2_bridge() -> void:
+	_ch2_bridge_seen = true
+	_cinematic_lock = true
+	SaveManager.set_quest("MQ_02_BLIND_LIGHTHOUSE", "ACTIVE")
+	SaveManager.save_game()
+	_play_sfx("glitch", 0.0, 0.78)
+	_shake(0.45, 0.70)
+	_flash(Color(0.28, 0.06, 0.42, 0.72), 0.65)
+	if _hud != null and _hud.has_method("blink_rot"):
+		_hud.call("blink_rot", 3.2)
+	await _say([
+		["Kael", "(Cánh tay trái đột ngột rung lên dữ dội, rỉ ra những dải khói đen chỉ thẳng về hướng Tây Nam...)"],
+		["Kael", "Hướng Tây Nam... Bến Thuyền Gió (Map_Wind_Harbor) và Tháp Canh Bình Minh (Map_Dawn_Watchtower) đang bị sương độc Hư Không bao phủ."],
+		["Kael", "Đã mở khóa Chương 2: Ngọn Hải Đăng Mù (MQ_02_BLIND_LIGHTHOUSE)! Tiến trình đã được lưu."],
+	])
+	_cinematic_lock = false
+	_sync_hud()
+
+
+func _spawn_crystal_shards(origin: Vector3) -> void:
+	for i in range(24):
+		var sh: MeshInstance3D = MeshInstance3D.new()
+		var bm: BoxMesh = BoxMesh.new()
+		bm.size = Vector3(randf_range(0.10, 0.28), randf_range(0.14, 0.36), randf_range(0.08, 0.22))
+		sh.mesh = bm
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.albedo_color = Color(0.95, 0.80, 1.0, 1.0)
+		mat.emission_enabled = true
+		mat.emission = Color(0.82, 0.42, 1.0)
+		mat.emission_energy_multiplier = 3.2
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sh.material_override = mat
+		sh.position = origin
+		add_child(sh)
+		var ang: float = randf() * TAU
+		var spd: float = randf_range(3.5, 9.5)
+		_shards.append({
+			"mesh": sh,
+			"mat": mat,
+			"vel": Vector3(cos(ang) * spd, randf_range(2.2, 7.5), sin(ang) * spd),
+			"spin": Vector3(randf_range(-8.0, 8.0), randf_range(-8.0, 8.0), randf_range(-8.0, 8.0)),
+			"t": 0.0,
+			"dur": randf_range(1.1, 1.8),
+		})
+
+
+# ==============================================================================
+# STAR OCEAN 2R COMBAT VFX & DAWNLIGHT WOODS COMBAT
+# ==============================================================================
+func _spawn_slash_fx_3d(pos: Vector3, dir_2d: Vector2, tex: Texture2D, tint: Color, size_m: float, tilt_x: float, tilt_z: float, light_col: Color) -> void:
+	var pivot: Node3D = Node3D.new()
+	var d2: Vector2 = dir_2d.normalized() if dir_2d.length_squared() > 0.001 else Vector2(1.0, 0.0)
+	pivot.position = pos + Vector3(d2.x * 0.45, 0.92, d2.y * 0.45)
+	pivot.rotation.y = atan2(-d2.y, d2.x)
+	var tn: Node3D = Node3D.new()
+	tn.rotation_degrees = Vector3(tilt_x, 0.0, tilt_z)
+	pivot.add_child(tn)
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var qm: QuadMesh = QuadMesh.new()
+	qm.size = Vector2(size_m, size_m)
+	mi.mesh = qm
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_texture = tex
+	mat.albedo_color = tint
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	mat.render_priority = 4
+	mi.material_override = mat
+	mi.rotation.z = -0.58
+	tn.add_child(mi)
+	var ol: OmniLight3D = OmniLight3D.new()
+	ol.light_color = light_col
+	ol.light_energy = 2.6
+	ol.omni_range = 5.4
+	pivot.add_child(ol)
+	add_child(pivot)
+	_slashes.append({"root": pivot, "quad": mi, "mat": mat, "light": ol, "tint": tint, "t": 0.0, "dur": 0.24, "start_roll": -0.58, "sweep": 1.08, "base_energy": 2.6})
+
+
+func _spawn_hit_burst_3d(pos: Vector3, tint: Color, size_m: float, light_col: Color, sparks: int = 10) -> void:
+	var root: Node3D = Node3D.new()
+	root.position = pos
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var qm: QuadMesh = QuadMesh.new()
+	qm.size = Vector2(size_m, size_m)
+	mi.mesh = qm
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_texture = _hit_starburst_tex
+	mat.albedo_color = tint
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	mat.render_priority = 5
+	mi.material_override = mat
+	mi.scale = Vector3(0.45, 0.45, 0.45)
+	root.add_child(mi)
+	var ol: OmniLight3D = OmniLight3D.new()
+	ol.light_color = light_col
+	ol.light_energy = 3.0
+	ol.omni_range = 6.0
+	root.add_child(ol)
+	add_child(root)
+	_bursts.append({"root": root, "mesh": mi, "mat": mat, "light": ol, "tint": tint, "t": 0.0, "dur": 0.25, "base_energy": 3.0})
+
+	for i in range(sparks):
+		var smi: MeshInstance3D = MeshInstance3D.new()
+		var bm: BoxMesh = BoxMesh.new()
+		bm.size = Vector3(0.022, 0.022, randf_range(0.30, 0.65))
+		smi.mesh = bm
+		var smat: StandardMaterial3D = StandardMaterial3D.new()
+		smat.albedo_color = Color(minf(1.5, light_col.r + 0.35), minf(1.5, light_col.g + 0.35), minf(1.5, light_col.b + 0.35), 1.0)
+		smat.emission_enabled = true
+		smat.emission = light_col
+		smat.emission_energy_multiplier = 3.0
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smi.material_override = smat
+		add_child(smi)
+		smi.position = pos
+		var ang: float = randf() * TAU
+		var spd: float = randf_range(4.0, 9.5)
+		var vel: Vector3 = Vector3(cos(ang) * spd, randf_range(1.6, 6.8), sin(ang) * spd * 0.65)
+		if vel.length_squared() > 0.01:
+			smi.look_at(pos + vel, Vector3.UP)
+		_sparks.append({"mesh": smi, "mat": smat, "vel": vel, "t": 0.0, "dur": randf_range(0.20, 0.40)})
+
+
+func _player_attack() -> void:
+	if not _sword_picked or _p_atk_cd > 0.0 or _p_dash_t > 0.0:
+		return
+	_p_atk_cd = 0.30
+	_p_combo = (_p_combo % 3) + 1
+	_p_combo_reset = 0.85
+	_slash_t = 0.28
+	_slash_row = clampi(_p_combo, 1, 3)
+	_play_sfx("clang", -6.0, 1.05 + float(_p_combo) * 0.09)
+
+	var atk_dir: Vector2 = _p_facing_vec.normalized()
+	if _p_combo == 1:
+		_spawn_slash_fx_3d(_player.position, atk_dir, _slash_hero_tex, Color(1.45, 1.38, 1.10, 1.0), 3.0, -64.0, 12.0, Color(1.0, 0.90, 0.54))
+	elif _p_combo == 2:
+		_spawn_slash_fx_3d(_player.position, atk_dir, _slash_hero_tex, Color(1.10, 1.42, 1.55, 1.0), 3.15, -24.0, -38.0, Color(0.70, 0.94, 1.0))
+	else:
+		_spawn_slash_fx_3d(_player.position, atk_dir, _slash_hero_tex, Color(1.55, 1.35, 0.82, 1.0), 3.85, -14.0, 74.0, Color(1.0, 0.82, 0.36))
+
+	if _cur_zone != "woods":
+		return
+	var zoff: Vector3 = ZONE_OFFSETS["woods"]
+	var dmg: float = 24.0 if _p_combo == 3 else 16.0
+	for e in _woods_enemies:
+		if e["dead"] or e["dying"]:
+			continue
+		var en: Node3D = e["node"]
+		var world_e: Vector3 = zoff + en.position
+		if world_e.distance_to(_player.position) < 2.9:
+			e["hp"] = float(e["hp"]) - dmg
+			e["hurt"] = 0.20
+			_spawn_hit_burst_3d(world_e + Vector3(0.0, 0.9, 0.0), Color(1.45, 1.18, 0.68, 1.0), 2.5 if _p_combo == 3 else 2.1, Color(1.0, 0.80, 0.36), 12)
+			if float(e["hp"]) <= 0.0:
+				e["dying"] = true
+				e["death_t"] = 0.45
+				SaveManager.add_gold(8)
+
+
+func _open_codex_journal() -> void:
+	var entries: Array = SaveManager.g("codex_entries", [])
+	var opts: Array = [{"text": "Đóng Nhật ký", "enabled": true, "cb": func(): pass}]
+	for cid in entries:
+		var info: Array = SaveManager.CODEX.get(cid, ["LORE", str(cid), ""])
+		opts.append({
+			"text": "[%s] %s" % [info[0], info[1]],
+			"enabled": true,
+			"cb": func(): _say([[str(info[1]), str(info[2])]]),
+		})
+	var summary: String = "Mục tiêu: %s | Mục rữa: %d%% | Thảo mộc: %d/3 | Kết quả Chương 1: %s" % [
+		_objective_text(), int(SaveManager.g("kael_status/rot_corruption", 10)), _herbs_collected, str(SaveManager.flag("mq01_outcome"))
+	]
+	_hud.call("show_menu", "NHẬT KÝ CHƯƠNG 1 & CODEX", summary, opts, true, false)
+
+
+# ==============================================================================
+# INPUT, UPDATE LOOPS & HUD SYNC
+# ==============================================================================
 func _unhandled_input(event: InputEvent) -> void:
 	if _hud != null and _hud.has_method("is_busy") and _hud.call("is_busy"):
+		return
+	if _cinematic_lock or get_tree().paused:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: int = event.physical_keycode
 		if k == KEY_T:
 			cycle_tod()
 			get_viewport().set_input_as_handled()
-			return
-		if k == KEY_F:
-			var near: Dictionary = _find_nearest_npc()
-			if not near.is_empty() and _hud != null and _hud.has_method("show_dialog"):
-				var raw_lines: Array = near["lines"]
-				_hud.call("show_dialog", raw_lines)
+		elif k == KEY_C:
+			_open_codex_journal()
+			get_viewport().set_input_as_handled()
+		elif k == KEY_N:
+			if SaveManager.quest("MQ_01_ROTTING_PRAYER") == "ACTIVE" and SaveManager.stage("MQ_01_ROTTING_PRAYER") >= 1 and not _is_night:
+				_is_night = true
+				_tod_idx = 3
+				_apply_zone_atmosphere()
+				_refresh_story_entities()
+				_sync_hud()
+				_toast("Màn đêm 22:00 đã buông xuống! Hãy vào Nhà Thờ Gỗ điều tra vệt máu đen sau tấm rèm!")
 				get_viewport().set_input_as_handled()
+		elif k == KEY_F:
+			var near: Dictionary = _find_nearest_interaction()
+			if not near.is_empty():
+				_interact_with(near)
+				get_viewport().set_input_as_handled()
+		elif k == KEY_J:
+			_player_attack()
+			get_viewport().set_input_as_handled()
+		elif k == KEY_SPACE or k == KEY_K:
+			if _p_dash_cd <= 0.0 and _p_st >= 18.0:
+				_p_st -= 18.0
+				_p_dash_t = 0.22
+				_p_dash_cd = 0.50
+				_p_dash_dir = _p_facing_vec.normalized()
+				get_viewport().set_input_as_handled()
+		elif k == KEY_L:
+			_p_parry_t = 0.28
+			_p_guarding = true
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if _cur_zone == "woods":
+			_player_attack()
 
 
-func _find_nearest_npc() -> Dictionary:
+func _find_nearest_interaction() -> Dictionary:
+	var zoff: Vector3 = ZONE_OFFSETS[_cur_zone]
+	var local_p: Vector3 = _player.position - zoff
 	var best: Dictionary = {}
-	var best_d: float = 2.6
+	var best_d: float = 999.0
+
 	for n in _npcs:
+		if n["zone"] != _cur_zone:
+			continue
 		var node: Node3D = n["node"]
-		var d: float = node.position.distance_to(_player.position)
-		if d < best_d:
+		if not node.visible:
+			continue
+		var d: float = node.position.distance_to(local_p)
+		if d < 2.4 and d < best_d:
 			best_d = d
 			best = n
+
+	for obj in _interactables:
+		if obj["zone"] != _cur_zone:
+			continue
+		var oid: String = obj["id"]
+		if oid == "stool_gear" and _sword_picked:
+			continue
+		if oid == "backroom_bed" and (SaveManager.stage("MQ_01_ROTTING_PRAYER") < 1 or _is_night):
+			continue
+		if oid.begins_with("sun_herb_"):
+			var idx: int = int(oid.replace("sun_herb_", ""))
+			if bool(_zone_refs["woods"]["herbs"][idx]["collected"]):
+				continue
+		var d: float = (obj["pos"] as Vector3).distance_to(local_p)
+		if d < float(obj["radius"]) and d < best_d:
+			best_d = d
+			best = obj
+
 	return best
 
 
 func _physics_process(delta: float) -> void:
 	_time_acc += delta
-	if _forge_light != null:
-		_forge_light.light_energy = 1.9 + sin(_time_acc * 11.0) * 0.30 + cos(_time_acc * 17.0) * 0.18
-	if _fountain_jet != null:
-		_fountain_jet.scale.y = 0.92 + sin(_time_acc * 7.5) * 0.14
+	_update_zone_animations(delta)
+	_update_vfx(delta)
 
 	var busy: bool = _hud != null and _hud.has_method("is_busy") and _hud.call("is_busy")
-	if not busy and not get_tree().paused:
+	if not _cinematic_lock and not busy and not get_tree().paused:
 		_update_player(delta)
+		if _cur_zone == "woods":
+			_update_woods_enemies(delta)
 	else:
 		_p_moving = false
 		_update_player_anim(delta)
 
-	_update_npcs(delta, busy)
+	_update_npcs_and_prompt(delta, busy)
 	_update_camera(delta)
+	_sync_hud_vitals_only()
+
+
+func _update_zone_animations(delta: float) -> void:
+	if _cur_zone == "backroom":
+		var b_lights: Array = _zone_refs["backroom"]["lights"]
+		if b_lights.size() >= 3:
+			(b_lights[1] as OmniLight3D).light_energy = 1.30 + sin(_time_acc * 11.0) * 0.16
+			(b_lights[2] as OmniLight3D).light_energy = 1.80 + cos(_time_acc * 8.5) * 0.14
+	elif _cur_zone == "village":
+		var fl: OmniLight3D = _zone_refs["village"]["forge_light"]
+		if fl != null:
+			fl.light_energy = 1.8 + sin(_time_acc * 12.0) * 0.30
+	elif _cur_zone == "crypt":
+		var cr: Node3D = _zone_refs["crypt"]["crystal"]
+		if cr != null and cr.visible:
+			cr.rotation.y += delta * 1.15
+			cr.position.y = 2.85 + sin(_time_acc * 2.6) * 0.16
 
 
 func _update_player(delta: float) -> void:
-	var ix: float = 0.0
-	var iz: float = 0.0
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-		ix -= 1.0
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-		ix += 1.0
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-		iz -= 1.0
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-		iz += 1.0
+	_p_atk_cd = maxf(0.0, _p_atk_cd - delta)
+	_p_dash_cd = maxf(0.0, _p_dash_cd - delta)
+	_p_parry_t = maxf(0.0, _p_parry_t - delta)
+	_p_hurt_t = maxf(0.0, _p_hurt_t - delta)
+	_slash_t = maxf(0.0, _slash_t - delta)
+	_p_combo_reset = maxf(0.0, _p_combo_reset - delta)
+	if _p_combo_reset <= 0.0:
+		_p_combo = 0
+	_p_guarding = Input.is_key_pressed(KEY_L) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	_p_st = minf(_p_max_st, _p_st + 26.0 * delta)
 
-	var move_vec: Vector2 = Vector2(ix, iz)
-	_p_sprinting = Input.is_key_pressed(KEY_SHIFT)
-	var spd: float = 5.6 if _p_sprinting else 3.4
-
-	if move_vec.length_squared() > 0.01:
-		move_vec = move_vec.normalized()
-		_player.velocity.x = move_vec.x * spd
-		_player.velocity.z = move_vec.y * spd
+	if _p_dash_t > 0.0:
+		_p_dash_t -= delta
+		_player.velocity.x = _p_dash_dir.x * 11.2
+		_player.velocity.z = _p_dash_dir.y * 11.2
 		_p_moving = true
-		_p_dir_idx = _vec_to_dir8(move_vec)
 	else:
-		_player.velocity.x = move_toward(_player.velocity.x, 0.0, 24.0 * delta)
-		_player.velocity.z = move_toward(_player.velocity.z, 0.0, 24.0 * delta)
-		_p_moving = false
+		var ix: float = 0.0
+		var iz: float = 0.0
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			ix -= 1.0
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			ix += 1.0
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			iz -= 1.0
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			iz += 1.0
+		var mv: Vector2 = Vector2(ix, iz)
+		_p_sprinting = Input.is_key_pressed(KEY_SHIFT) and not _p_guarding
+		var spd: float = 5.6 if _p_sprinting else 3.6
+		if mv.length_squared() > 0.01:
+			if not _woke_moved and _cur_zone == "backroom":
+				_trigger_first_movement_pain()
+			mv = mv.normalized()
+			_p_facing_vec = mv
+			_p_dir_idx = _vec_to_dir8(mv)
+			if absf(mv.x) > 0.15:
+				_p_face_left = (mv.x < 0.0)
+			_player.velocity.x = mv.x * spd
+			_player.velocity.z = mv.y * spd
+			_p_moving = true
+		else:
+			_player.velocity.x = move_toward(_player.velocity.x, 0.0, 24.0 * delta)
+			_player.velocity.z = move_toward(_player.velocity.z, 0.0, 24.0 * delta)
+			_p_moving = false
 
-	if not _player.is_on_floor():
-		_player.velocity.y -= 18.0 * delta
-	else:
-		_player.velocity.y = -0.1
-
+	_player.velocity.y = -0.1 if _player.is_on_floor() else (_player.velocity.y - 18.0 * delta)
 	_player.move_and_slide()
 	_update_player_anim(delta)
 
 
 func _vec_to_dir8(v: Vector2) -> int:
-	var ang: float = atan2(v.y, v.x)
-	var deg: float = rad_to_deg(ang)
+	var deg: float = rad_to_deg(atan2(v.y, v.x))
 	if deg < 0.0:
 		deg += 360.0
-	var shifted: float = fmod(deg - 90.0 + 360.0, 360.0)
-	return int(round(shifted / 45.0)) % 8
-
-
-var _kael_walk_tex: Texture2D
-var _kael_act_tex: Texture2D
-var _p_face_left: bool = false
+	return int(round(fmod(deg - 90.0 + 360.0, 360.0) / 45.0)) % 8
 
 
 func _update_player_anim(delta: float) -> void:
-	if _kael_walk_tex == null:
-		_kael_walk_tex = load("res://assets/anim8/kael.png")
-		_kael_act_tex = load("res://assets/hd2d/kael_actions.png")
-	if _p_dir_idx in [1, 2, 3]:
-		_p_face_left = true
-	elif _p_dir_idx in [5, 6, 7]:
-		_p_face_left = false
-
-	if _p_moving and _p_sprinting and _kael_act_tex != null:
+	if _slash_t > 0.0:
+		if _player_spr.texture != _kael_act_tex:
+			_player_spr.texture = _kael_act_tex
+			_player_spr.hframes = 6
+			_player_spr.vframes = 6
+		_player_spr.flip_h = _p_face_left
+		_player_spr.frame_coords = Vector2i(int(clampf(1.0 - _slash_t / 0.28, 0.0, 0.999) * 6.0), _slash_row)
+	elif _p_dash_t > 0.0:
+		if _player_spr.texture != _kael_act_tex:
+			_player_spr.texture = _kael_act_tex
+			_player_spr.hframes = 6
+			_player_spr.vframes = 6
+		_player_spr.flip_h = _p_face_left
+		_player_spr.frame_coords = Vector2i(int(clampf(1.0 - _p_dash_t / 0.22, 0.0, 0.999) * 6.0), 4)
+	elif _p_moving and _p_sprinting:
 		if _player_spr.texture != _kael_act_tex:
 			_player_spr.texture = _kael_act_tex
 			_player_spr.hframes = 6
@@ -1198,62 +1496,288 @@ func _update_player_anim(delta: float) -> void:
 			_player_spr.hframes = 12
 			_player_spr.vframes = 16
 		_player_spr.flip_h = false
-		var fps: float = 13.0 if _p_moving else 7.0
-		_p_anim_t += delta * fps
-		var col: int = int(floor(_p_anim_t)) % 12
-		var row: int = (_p_dir_idx + 8) if _p_moving else _p_dir_idx
-		_player_spr.frame_coords = Vector2i(col, row)
-	_player_spr.rotation_degrees.z = 0.0
+		_p_anim_t += delta * (13.0 if _p_moving else 7.0)
+		_player_spr.frame_coords = Vector2i(int(floor(_p_anim_t)) % 12, (_p_dir_idx + 8) if _p_moving else _p_dir_idx)
+	_player_spr.modulate = Color(1.8, 0.65, 0.65) if _p_hurt_t > 0.0 else Color.WHITE
 
 
-func _update_npcs(delta: float, busy: bool) -> void:
-	var near: Dictionary = _find_nearest_npc()
-	var near_node: Node3D = near["node"] if not near.is_empty() else null
+func _update_woods_enemies(delta: float) -> void:
+	var zoff: Vector3 = ZONE_OFFSETS["woods"]
+	var local_p: Vector3 = _player.position - zoff
+	for e in _woods_enemies:
+		if e["dead"]:
+			continue
+		var en: Node3D = e["node"]
+		var spr: Sprite3D = e["spr"]
+		if e["dying"]:
+			e["death_t"] = float(e["death_t"]) - delta
+			var f: float = clampf(1.0 - float(e["death_t"]) / 0.45, 0.0, 0.999)
+			spr.frame_coords = Vector2i(int(f * 6.0), 2)
+			spr.modulate.a = 1.0 - f
+			if float(e["death_t"]) <= 0.0:
+				e["dead"] = true
+				en.visible = false
+			continue
+		e["hurt"] = maxf(0.0, float(e["hurt"]) - delta)
+		spr.modulate = Color(1.8, 0.6, 0.6) if float(e["hurt"]) > 0.0 else Color.WHITE
+		var to_p: Vector3 = local_p - en.position
+		var dist: float = to_p.length()
+		var v2: Vector2 = Vector2(to_p.x, to_p.z).normalized()
+		if absf(to_p.x) > 0.1:
+			spr.flip_h = (to_p.x < 0.0)
+		if float(e["strike_t"]) > 0.0:
+			e["strike_t"] = float(e["strike_t"]) - delta
+			spr.frame_coords = Vector2i(2 + int(clampf(1.0 - float(e["strike_t"]) / 0.30, 0.0, 0.999) * 4.0), 1)
+		elif float(e["windup"]) > 0.0:
+			e["windup"] = float(e["windup"]) - delta
+			spr.frame_coords = Vector2i(1, 1)
+			spr.modulate = Color(1.35, 0.82, 0.72)
+			if float(e["windup"]) <= 0.0:
+				e["strike_t"] = 0.30
+				_spawn_slash_fx_3d(zoff + en.position, v2, _slash_crimson_tex, Color(1.45, 0.70, 0.78, 1.0), 2.6, -34.0, 24.0, Color(1.0, 0.32, 0.36))
+				if dist < 2.3 and _p_dash_t <= 0.0:
+					if _p_parry_t > 0.0:
+						_play_sfx("clang", -1.0, 1.55)
+						_spawn_hit_burst_3d(_player.position + Vector3(0.0, 1.0, 0.0), Color(1.6, 1.48, 0.92, 1.0), 3.0, Color(1.0, 0.92, 0.52), 14)
+						_toast("PARRY HOÀN HẢO!")
+					else:
+						_p_hp = maxf(10.0, _p_hp - 10.0)
+						_p_hurt_t = 0.22
+						_shake(0.20, 0.18)
+						_spawn_hit_burst_3d(_player.position + Vector3(0.0, 0.95, 0.0), Color(1.4, 0.45, 0.45, 0.95), 1.8, Color(1.0, 0.30, 0.28), 8)
+				e["atk_cd"] = 1.25
+		elif dist < 7.8 and dist > 1.55:
+			en.position.x = clampf(en.position.x + v2.x * 2.4 * delta, -12.2, 11.2)
+			en.position.z = clampf(en.position.z + v2.y * 2.4 * delta, -9.6, 9.6)
+			e["anim_t"] = float(e["anim_t"]) + delta * 9.0
+			spr.frame_coords = Vector2i(int(floor(float(e["anim_t"]))) % 6, 0)
+		elif dist <= 1.55:
+			e["atk_cd"] = float(e["atk_cd"]) - delta
+			if float(e["atk_cd"]) <= 0.0:
+				e["windup"] = 0.45
+		else:
+			e["anim_t"] = float(e["anim_t"]) + delta * 5.0
+			spr.frame_coords = Vector2i(int(floor(float(e["anim_t"]))) % 6, 0)
+
+
+func _update_vfx(delta: float) -> void:
+	for i in range(_slashes.size() - 1, -1, -1):
+		var s: Dictionary = _slashes[i]
+		s["t"] = float(s["t"]) + delta
+		var f: float = clampf(float(s["t"]) / float(s["dur"]), 0.0, 1.0)
+		var q: MeshInstance3D = s["quad"]
+		var mat: StandardMaterial3D = s["mat"]
+		var ol: OmniLight3D = s["light"]
+		var tint: Color = s["tint"]
+		var eo: float = 1.0 - pow(1.0 - f, 2.4)
+		q.rotation.z = float(s["start_roll"]) + float(s["sweep"]) * eo
+		var sc: float = lerpf(0.72, 1.20, eo)
+		q.scale = Vector3(sc, sc, 1.0)
+		mat.albedo_color = Color(tint.r, tint.g, tint.b, tint.a * clampf(1.0 - maxf(0.0, (f - 0.30) / 0.70), 0.0, 1.0))
+		ol.light_energy = float(s["base_energy"]) * (1.0 - f)
+		if f >= 1.0:
+			(s["root"] as Node3D).queue_free()
+			_slashes.remove_at(i)
+
+	for i in range(_bursts.size() - 1, -1, -1):
+		var b: Dictionary = _bursts[i]
+		b["t"] = float(b["t"]) + delta
+		var f: float = clampf(float(b["t"]) / float(b["dur"]), 0.0, 1.0)
+		var mi: MeshInstance3D = b["mesh"]
+		var mat: StandardMaterial3D = b["mat"]
+		var ol: OmniLight3D = b["light"]
+		var tint: Color = b["tint"]
+		var pop: float = lerpf(0.45, 1.24, 1.0 - pow(1.0 - f, 3.0))
+		mi.scale = Vector3(pop, pop, pop)
+		mat.albedo_color = Color(tint.r, tint.g, tint.b, tint.a * clampf(1.0 - maxf(0.0, (f - 0.25) / 0.75), 0.0, 1.0))
+		ol.light_energy = float(b["base_energy"]) * (1.0 - f)
+		if f >= 1.0:
+			(b["root"] as Node3D).queue_free()
+			_bursts.remove_at(i)
+
+	for i in range(_sparks.size() - 1, -1, -1):
+		var spk: Dictionary = _sparks[i]
+		spk["t"] = float(spk["t"]) + delta
+		var f: float = clampf(float(spk["t"]) / float(spk["dur"]), 0.0, 1.0)
+		var mi: MeshInstance3D = spk["mesh"]
+		var mat: StandardMaterial3D = spk["mat"]
+		var vel: Vector3 = spk["vel"]
+		vel.y -= 13.0 * delta
+		spk["vel"] = vel
+		var np: Vector3 = mi.position + vel * delta
+		if mi.position.distance_to(np) > 0.005:
+			mi.look_at(np, Vector3.UP)
+		mi.position = np
+		mat.albedo_color.a = 1.0 - f
+		if f >= 1.0:
+			mi.queue_free()
+			_sparks.remove_at(i)
+
+	for i in range(_shards.size() - 1, -1, -1):
+		var sh: Dictionary = _shards[i]
+		sh["t"] = float(sh["t"]) + delta
+		var f: float = clampf(float(sh["t"]) / float(sh["dur"]), 0.0, 1.0)
+		var mi: MeshInstance3D = sh["mesh"]
+		var mat: StandardMaterial3D = sh["mat"]
+		var vel: Vector3 = sh["vel"]
+		vel.y -= 11.5 * delta
+		sh["vel"] = vel
+		mi.position += vel * delta
+		mi.rotation += (sh["spin"] as Vector3) * delta
+		mat.albedo_color.a = clampf(1.0 - maxf(0.0, (f - 0.55) / 0.45), 0.0, 1.0)
+		if f >= 1.0:
+			mi.queue_free()
+			_shards.remove_at(i)
+
+
+func _update_npcs_and_prompt(delta: float, busy: bool) -> void:
+	var near: Dictionary = _find_nearest_interaction()
+	var near_node: Node3D = near["node"] if (not near.is_empty() and near.has("node")) else null
 
 	for n in _npcs:
+		if n["zone"] != _cur_zone:
+			continue
+		var node: Node3D = n["node"]
+		if not node.visible:
+			continue
 		var spr: Sprite3D = n["spr"]
 		var bub: Sprite3D = n["bub"]
-		var node: Node3D = n["node"]
-		var phase: float = n["phase"]
-		var dir_i: int = n["dir"]
-		var col: int = int(floor((_time_acc + phase) * 6.5)) % 12
-		spr.frame_coords = Vector2i(col, dir_i)
-
-		var base_y: float = n["bub_base_y"]
-		bub.position.y = base_y + sin(_time_acc * 3.0 + phase) * 0.05
+		var ph: float = float(n["phase"])
+		spr.frame_coords = Vector2i(int(floor((_time_acc + ph) * 6.5)) % 12, int(n["dir"]))
+		bub.position.y = float(n["bub_y"]) + sin(_time_acc * 3.0 + ph) * 0.05
 		var is_near: bool = (node == near_node)
 		bub.texture = _bubble_hi_tex if is_near else _bubble_tex
-		var target_s: float = 1.22 if is_near else 0.92
-		bub.scale = bub.scale.lerp(Vector3(target_s, target_s, target_s), clampf(delta * 10.0, 0.0, 1.0))
+		var ts: float = 1.22 if is_near else 0.92
+		bub.scale = bub.scale.lerp(Vector3(ts, ts, ts), clampf(delta * 10.0, 0.0, 1.0))
 
-	# Show original HUD floating [F] prompt above the nearest 3D NPC!
 	if _hud != null and _hud.get("head_prompt") != null:
 		var hp: Control = _hud.get("head_prompt")
-		if near_node != null and not busy and not get_tree().paused:
+		if not near.is_empty() and not busy and not _cinematic_lock and not get_tree().paused:
 			hp.visible = true
-			var world_pt: Vector3 = near_node.global_position + Vector3(0.0, 2.15, 0.0)
-			if not _cam.is_position_behind(world_pt):
-				var screen_pt: Vector2 = _cam.unproject_position(world_pt)
-				# Scale from window pixels to 480x270 canvas_items coordinates
-				var vp_size: Vector2 = get_viewport().get_visible_rect().size
-				var ui_pt: Vector2 = Vector2(
-					screen_pt.x * (480.0 / maxf(1.0, vp_size.x)),
-					screen_pt.y * (270.0 / maxf(1.0, vp_size.y))
-				)
-				hp.position = ui_pt.round() + Vector2(0.0, roundf(sin(_time_acc * 4.0)))
-				var htext: Label = _hud.get("head_text")
-				if htext != null and htext.text != "Nói chuyện":
-					htext.text = "Nói chuyện"
+			var zoff: Vector3 = ZONE_OFFSETS[_cur_zone]
+			var wpt: Vector3 = (near_node.global_position + Vector3(0.0, 2.1, 0.0)) if near_node != null else (zoff + (near["pos"] as Vector3) + Vector3(0.0, 1.6, 0.0))
+			if not _cam.is_position_behind(wpt):
+				var sp: Vector2 = _cam.unproject_position(wpt)
+				var vs: Vector2 = get_viewport().get_visible_rect().size
+				hp.position = Vector2(sp.x * (480.0 / maxf(1.0, vs.x)), sp.y * (270.0 / maxf(1.0, vs.y))).round()
+				var ht: Label = _hud.get("head_text")
+				if ht != null:
+					ht.text = str(near["name"]) if near.has("name") else str(near["label"])
 		else:
 			hp.visible = false
 
 
+func _compute_cam_desired() -> Vector3:
+	var zoff: Vector3 = ZONE_OFFSETS[_cur_zone]
+	var lp: Vector3 = _player.position - zoff
+	if _cur_zone == "backroom":
+		return zoff + Vector3(clampf(lp.x * 0.25, -1.2, 1.2), 0.75, clampf(lp.z * 0.20, -0.8, 0.8))
+	elif _cur_zone == "village":
+		return zoff + Vector3(clampf(lp.x, -14.5, 14.5), 0.85, clampf(lp.z, -12.5, 12.5))
+	elif _cur_zone == "woods":
+		return zoff + Vector3(clampf(lp.x, -8.5, 8.5), 0.85, clampf(lp.z, -6.5, 6.5))
+	return zoff + Vector3(clampf(lp.x * 0.45, -3.5, 3.5), 0.85, clampf(lp.z * 0.45, -3.0, 3.0))
+
+
 func _update_camera(delta: float) -> void:
-	var desired: Vector3 = Vector3(
-		clampf(_player.position.x * 0.65, -5.5, 5.5),
-		_player.position.y + 0.80,
-		clampf(_player.position.z * 0.62, -5.5, 3.4)
-	)
-	_cam_target = _cam_target.lerp(desired, clampf(delta * 5.0, 0.0, 1.0))
-	_cam.position = _cam_target + Vector3(0.0, 6.2, 14.8)
-	_cam.look_at(_cam_target + Vector3(0.0, 1.45, -2.4), Vector3.UP)
+	if not _cinematic_lock:
+		_cam_target = _cam_target.lerp(_compute_cam_desired(), clampf(delta * 5.2, 0.0, 1.0))
+	var sv: Vector3 = Vector3.ZERO
+	if _shake_t > 0.0:
+		_shake_t -= delta
+		sv = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * _shake_amp
+		if _shake_t <= 0.0:
+			_shake_amp = 0.0
+	_cam.position = _cam.position.lerp(_cam_target + _cam_offset, clampf(delta * 5.5, 0.0, 1.0)) + sv
+	_cam.look_at(_cam_target + _cam_look_add, Vector3.UP)
+
+
+func _objective_text() -> String:
+	var q: String = SaveManager.quest("MQ_01_ROTTING_PRAYER")
+	var st: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
+	if not _sword_picked:
+		return "Kiểm tra ghế đẩu cạnh giường (Kiếm & Thẻ tên) [F]"
+	if not _lyra_intro_done:
+		return "Nói chuyện với Nữ tu Lyra"
+	if q == "LOCKED" or q == "":
+		return "Ra Quảng Trường Peacehaven gặp Trưởng làng Maren bên giếng"
+	if q == "ACTIVE" and st == 0:
+		if _herbs_collected < 3:
+			return "Vào Nhà Thờ gặp Lyra -> Ra Rừng Dawnlight (Cổng Tây) hái Thảo Mộc (%d/3)" % _herbs_collected
+		return "Mang 3 Thảo Mộc Ánh Sáng về Nhà Thờ giao cho Lyra"
+	if q == "ACTIVE" and st == 1:
+		if not _is_night:
+			return "Nhấn [N] hoặc về giường Buồng Sau chờ tới Đêm 22:00"
+		return "Vào Nhà Thờ tối om -> Vén tấm rèm sau bệ thờ xuống Hầm Mộ"
+	if q == "ACTIVE" and st == 2:
+		return "Đối mặt Lyra tại Hầm Mộ (hoặc gõ cửa nhà Maren lúc đêm)"
+	return "Chương 1 hoàn tất! Hướng Tây Nam: Chương 2 (Ngọn Hải Đăng Mù) · [C] Codex"
+
+
+func _sync_hud() -> void:
+	if _hud == null:
+		return
+	var nl: Label = _hud.get("name_label")
+	if nl != null:
+		nl.text = str(SaveManager.g("kael_status/assumed_name", "???"))
+	var ol: Label = _hud.get("obj_label")
+	if ol != null:
+		ol.text = _objective_text()
+	var cl: Label = _hud.get("clock_label")
+	var dl: Label = _hud.get("day_label")
+	var clocks: Array[String] = ["15:30", "06:00", "18:15", "22:00"]
+	var labels: Array[String] = ["Chiều Vàng", "Bình Minh", "Hoàng Hôn", "Đêm Khuya"]
+	if cl != null:
+		cl.text = clocks[_tod_idx]
+	if dl != null:
+		dl.text = labels[_tod_idx]
+	_sync_hud_vitals_only()
+
+
+func _sync_hud_vitals_only() -> void:
+	if _hud == null:
+		return
+	var hp_bar: ColorRect = _hud.get("hp_bar")
+	var st_bar: ColorRect = _hud.get("st_bar")
+	var rot_bar: ColorRect = _hud.get("rot_bar")
+	var hp_val: Label = _hud.get("hp_val")
+	var st_val: Label = _hud.get("st_val")
+	var rot_val: Label = _hud.get("rot_val")
+	if hp_bar != null:
+		hp_bar.size.x = float(hp_bar.get_meta("w", 104.0)) * clampf(_p_hp / _p_max_hp, 0.0, 1.0)
+	if st_bar != null:
+		st_bar.size.x = float(st_bar.get_meta("w", 88.0)) * clampf(_p_st / _p_max_st, 0.0, 1.0)
+	var rot: float = float(SaveManager.g("kael_status/rot_corruption", 10))
+	if rot_bar != null:
+		rot_bar.size.x = float(rot_bar.get_meta("w", 72.0)) * clampf(rot / 100.0, 0.0, 1.0)
+	if hp_val != null:
+		hp_val.text = "%d/%d" % [ceili(_p_hp), int(_p_max_hp)]
+	if st_val != null:
+		st_val.text = "%d/%d" % [ceili(_p_st), int(_p_max_st)]
+	if rot_val != null:
+		rot_val.text = "%d%%" % int(rot)
+
+
+func _say(lines: Array) -> void:
+	if _hud == null or not _hud.has_method("show_dialog"):
+		return
+	var done: Dictionary = {"ok": false}
+	_hud.call("show_dialog", lines, func() -> void: done["ok"] = true)
+	while not done["ok"]:
+		await get_tree().process_frame
+
+
+func _toast(msg: String) -> void:
+	if _hud != null and _hud.has_method("toast"):
+		_hud.call("toast", msg)
+
+
+func _flash(col: Color, dur: float = 0.45) -> void:
+	_flash_rect.color = col
+	var tw: Tween = create_tween()
+	tw.tween_property(_flash_rect, "color:a", 0.0, dur)
+
+
+func _shake(amp: float, dur: float) -> void:
+	_shake_amp = maxf(_shake_amp, amp)
+	_shake_t = maxf(_shake_t, dur)

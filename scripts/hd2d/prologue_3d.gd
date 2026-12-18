@@ -1,18 +1,19 @@
 extends Node3D
 ## Mở đầu · Phế Tích Battlefield Dưới Chân Tháp Nhật Thực (500 năm trước) — TRUE 3D HD-2D
 ## Triển khai trọn vẹn Prologue trong không gian 3D thật (Godot 4.3 GL Compatibility / WebGL2):
-## - Chiến trường đá bazan vỡ 3D, mỏm đá Aelion (trái), vòm cột vỡ Thrain (phải), Khe Nứt Balance phát sáng,
-##   Tháp Black Tower & Nhật thực đỏ tím sừng sững hậu cảnh, đá tiền cảnh mờ Tilt-Shift Bokeh DOF
+## - Chiến trường đá bazan vỡ 3D, 6 cột đá cao chọc trần gắn đuốc lửa cháy bập bùng, mỏm đá Aelion (trái),
+##   vòm cột vỡ Thrain (phải), Khe Nứt Balance phát sáng, Tháp Black Tower & Nhật thực đỏ tím hậu cảnh
 ## - Cutscene mở màn anime (cs01, cs02) -> Cutscene in-engine 3D (Aelion bắn tên -> Thrain dậm búa -> ??? hô xung trận)
 ## - Chiến đấu 3D thời gian thực: Đợt 1 (4 Quỷ Tro) -> Đợt 2 (2 Quỷ Khiên Sắt) -> Boss Quỷ Vương Malakor (f01..f24)
-## - Kết liễu & Cutscene phản bội in-engine 3D (mũi giáo đâm sau lưng, nổ Lumina-Nox, mảnh Hắc Thiết găm tay trái,
-##   lóe thẻ tên KAEL) -> cắt sang Quảng Trường Làng Peacehaven 3D!
+##   với vệt chém ánh sáng HD-2D, lóe starburst & tia lửa va chạm theo phong cách Star Ocean 2R / Octopath
+## - Kết thúc: Hạ Boss Malakor -> Boss sáng rực lên rồi vỡ tung thành mảnh pha lê phát sáng -> Tiên & Người Lùn hét lên
+##   -> tất cả trắng xoá -> cắt sang Quảng Trường Làng Peacehaven 3D!
 
 const HUD_SCRIPT: GDScript = preload("res://scripts/hud.gd")
 const CUTSCENE_GD: GDScript = preload("res://scripts/cutscene_prologue.gd")
 
 # Scene / stage state
-# 0=opening cutscene, 1=wave1 (thralls), 2=wave2 (iron guards), 3=boss Malakor, 4=malakor kneel finish, 5=betrayal
+# 0=opening cutscene, 1=wave1 (thralls), 2=wave2 (iron guards), 3=boss Malakor, 5=boss explosion finale
 var _stage: int = 0
 var _cinematic_lock: bool = true
 var _time_acc: float = 0.0
@@ -34,10 +35,14 @@ var _fade_rect: ColorRect
 var _flash_rect: ColorRect
 var _bar_top: ColorRect
 var _bar_bot: ColorRect
-var _badge_root: Control
 
-# Rift & lighting
+# Rift, torches & lighting
 var _rift_lights: Array[OmniLight3D] = []
+var _torch_lights: Array[OmniLight3D] = []
+var _torch_flames: Array[Sprite3D] = []
+var _torch_halos: Array[Sprite3D] = []
+var _torch_tops: Array[Vector3] = []
+var _ember_cd: float = 0.0
 var _chest_light: OmniLight3D
 
 # Audio
@@ -55,6 +60,13 @@ var _thrall_walk_tex: Texture2D
 var _thrall_combat_tex: Texture2D
 var _guard_walk_tex: Texture2D
 var _guard_combat_tex: Texture2D
+var _arrow_tex: Texture2D
+var _torch_flame_tex: Texture2D
+var _fire_halo_tex: Texture2D
+var _slash_hero_tex: Texture2D
+var _slash_crimson_tex: Texture2D
+var _slash_void_tex: Texture2D
+var _hit_starburst_tex: Texture2D
 var _slash_t: float = 0.0
 var _slash_row: int = 1
 var _p_face_left: bool = false
@@ -79,7 +91,7 @@ var _p_hurt_t: float = 0.0
 var _p_move_mult: float = 1.0
 var _ghost_cd: float = 0.0
 
-# Allies & Traitor
+# Allies (Aelion & Thrain)
 var _aelion_node: Node3D
 var _aelion_spr: Sprite3D
 var _aelion_idle: Array[Texture2D] = []
@@ -95,16 +107,13 @@ var _thrain_home: Vector3 = Vector3(5.6, 0.0, 0.6)
 var _thrain_busy: bool = false
 var _thrain_cd: float = 1.6
 
-var _traitor_node: Node3D
-var _traitor_spr: Sprite3D
-
 # Boss Malakor
 var _malakor_node: Node3D
 var _malakor_spr: Sprite3D
 var _malakor_tex: Array[Texture2D] = []
-var _m_hp: float = 540.0
-var _m_max_hp: float = 540.0
-var _m_state: String = "dormant" # dormant, chase, windup_slash, slash, windup_charge, charge, windup_slam, slam, recover, kneel, fall
+var _m_hp: float = 480.0
+var _m_max_hp: float = 480.0
+var _m_state: String = "dormant" # dormant, chase, windup_slash, slash, windup_charge, charge, windup_slam, slam, recover, explode
 var _m_st_t: float = 0.0
 var _m_hurt_t: float = 0.0
 var _m_slam_cd: float = 5.5
@@ -117,6 +126,11 @@ var _enemies: Array[Dictionary] = []
 var _projectiles: Array[Dictionary] = []
 var _rings: Array[Dictionary] = []
 var _ghosts: Array[Dictionary] = []
+var _slashes: Array[Dictionary] = []
+var _bursts: Array[Dictionary] = []
+var _sparks: Array[Dictionary] = []
+var _embers: Array[Dictionary] = []
+var _shards: Array[Dictionary] = []
 var _wave_transitioning: bool = false
 
 
@@ -145,6 +159,13 @@ func _load_textures() -> void:
 	_thrall_combat_tex = load("res://assets/hd2d/thrall_combat.png")
 	_guard_walk_tex = load("res://assets/anim8/iron_guard.png")
 	_guard_combat_tex = load("res://assets/hd2d/guard_combat.png")
+	_arrow_tex = load("res://assets/hd2d/arrow_light.png")
+	_torch_flame_tex = load("res://assets/hd2d/torch_flame.png")
+	_fire_halo_tex = load("res://assets/hd2d/fire_halo.png")
+	_slash_hero_tex = load("res://assets/hd2d/slash_hero.png")
+	_slash_crimson_tex = load("res://assets/hd2d/slash_crimson.png")
+	_slash_void_tex = load("res://assets/hd2d/slash_void.png")
+	_hit_starburst_tex = load("res://assets/hd2d/hit_starburst.png")
 	for i in range(4):
 		var pa: String = "res://assets/allies/aelion_idle_%d.png" % i
 		var pas: String = "res://assets/allies/aelion_shoot_%d.png" % i
@@ -317,15 +338,24 @@ func _build_battlefield_3d() -> void:
 	_add_box(geo, Vector3(7.1, 1.1, -1.6), Vector3(0.85, 2.2, 0.85), mat_basalt, true, true)
 	_add_box(geo, Vector3(5.6, 2.75, -1.6), Vector3(2.2, 0.45, 0.95), mat_basalt, false, true)
 
-	# Ruined perimeter pillars & shattered stones
-	var pillar_pts: Array[Vector3] = [
-		Vector3(-7.4, 0.0, -4.6), Vector3(-3.6, 0.0, -5.1),
-		Vector3(3.6, 0.0, -5.1), Vector3(7.4, 0.0, -4.6),
-		Vector3(-7.6, 0.0, 3.8), Vector3(7.6, 0.0, 3.8),
+	# Towering Ceiling-High Basalt Columns ("cột cao chọc trần") with Burning Wall-Mounted Torches!
+	var mat_col: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(1.5, 6.5, 1.0), 0.92, Color(0.38, 0.30, 0.34))
+	var mat_iron: StandardMaterial3D = StandardMaterial3D.new()
+	mat_iron.albedo_color = Color(0.14, 0.12, 0.16)
+	mat_iron.metallic = 0.65
+	mat_iron.roughness = 0.50
+	var col_specs: Array[Array] = [
+		[Vector3(-7.6, 0.0, -4.8), Vector3(0.0, 0.0, 0.72)],
+		[Vector3(-3.8, 0.0, -5.2), Vector3(0.0, 0.0, 0.72)],
+		[Vector3(3.8, 0.0, -5.2), Vector3(0.0, 0.0, 0.72)],
+		[Vector3(7.6, 0.0, -4.8), Vector3(0.0, 0.0, 0.72)],
+		[Vector3(-8.2, 0.0, 2.8), Vector3(0.72, 0.0, 0.15)],
+		[Vector3(8.2, 0.0, 2.8), Vector3(-0.72, 0.0, 0.15)],
 	]
-	for pp in pillar_pts:
-		var h_p: float = 2.4 if pp.z < 0.0 else 1.5
-		_add_box(geo, pp + Vector3(0.0, h_p * 0.5, 0.0), Vector3(0.85, h_p, 0.85), mat_basalt, true, true)
+	for cs in col_specs:
+		var cpos: Vector3 = cs[0]
+		var toff: Vector3 = cs[1]
+		_build_tall_torch_column(geo, cpos, toff, mat_col, mat_basalt, mat_iron)
 
 	# Organic Animated 3D BALANCE RIFT Fissure (replaces flat neon-purple boxes, positioned cleanly clear of Aelion's platform!)
 	var rift_quad: MeshInstance3D = MeshInstance3D.new()
@@ -367,6 +397,75 @@ func _build_battlefield_3d() -> void:
 
 	# BACKGROUND: TOWERING 3D BLACK TOWER, DARK SPIRES & CRIMSON ECLIPSE SUN!
 	_build_eclipse_tower_backdrop(geo, mat_obsidian)
+
+
+func _build_tall_torch_column(parent: Node3D, pos: Vector3, torch_off: Vector3, mat_col: Material, mat_trim: Material, mat_iron: Material) -> void:
+	var col_root: Node3D = Node3D.new()
+	col_root.position = pos
+	parent.add_child(col_root)
+
+	# Carved stone plinth base + towering 14.5m column soaring past top of screen ("cột cao chọc trần")
+	_add_box(col_root, Vector3(0.0, 0.35, 0.0), Vector3(1.42, 0.70, 1.42), mat_trim, true, true)
+	_add_box(col_root, Vector3(0.0, 7.6, 0.0), Vector3(1.06, 14.5, 1.06), mat_col, true, true)
+	# Decorative carved masonry collar rings along the tall column
+	_add_box(col_root, Vector3(0.0, 2.35, 0.0), Vector3(1.24, 0.28, 1.24), mat_trim, false, false)
+	_add_box(col_root, Vector3(0.0, 5.25, 0.0), Vector3(1.24, 0.30, 1.24), mat_trim, false, false)
+
+	# Wall-mounted wrought-iron torch sconce + glowing coal brazier at y = 2.85m
+	var t_base: Vector3 = Vector3(torch_off.x, 2.85, torch_off.z)
+	_add_box(col_root, t_base * Vector3(0.62, 1.0, 0.62), Vector3(0.24, 0.14, 0.44), mat_iron, false, false)
+	_add_box(col_root, t_base + Vector3(0.0, 0.12, 0.0), Vector3(0.18, 0.42, 0.18), mat_iron, false, false)
+	_add_box(col_root, t_base + Vector3(0.0, 0.36, 0.0), Vector3(0.36, 0.18, 0.36), mat_iron, false, false)
+
+	# Glowing orange coal core inside brazier
+	var coal_mat: StandardMaterial3D = StandardMaterial3D.new()
+	coal_mat.albedo_color = Color(1.0, 0.45, 0.12)
+	coal_mat.emission_enabled = true
+	coal_mat.emission = Color(1.0, 0.42, 0.10)
+	coal_mat.emission_energy_multiplier = 2.2
+	_add_box(col_root, t_base + Vector3(0.0, 0.46, 0.0), Vector3(0.26, 0.10, 0.26), coal_mat, false, false)
+
+	# Animated flickering 8-frame volumetric dancing fire Sprite3D ("đuốc lửa cháy bập bùng")
+	var flame_pos: Vector3 = t_base + Vector3(0.0, 0.48, 0.0)
+	var fl: Sprite3D = Sprite3D.new()
+	fl.texture = _torch_flame_tex
+	fl.hframes = 8
+	fl.vframes = 1
+	fl.frame = randi() % 8
+	fl.pixel_size = 0.0085
+	fl.offset = Vector2(0.0, 108.0)
+	fl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	fl.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	fl.shaded = false
+	fl.render_priority = 3
+	fl.modulate = Color(1.25, 1.15, 1.0, 0.98)
+	fl.position = flame_pos
+	col_root.add_child(fl)
+	_torch_flames.append(fl)
+
+	# Soft warm radial fire glow halo behind the dancing flame
+	var halo: Sprite3D = Sprite3D.new()
+	halo.texture = _fire_halo_tex
+	halo.pixel_size = 0.0145
+	halo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	halo.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	halo.shaded = false
+	halo.render_priority = 2
+	halo.modulate = Color(1.0, 0.65, 0.24, 0.48)
+	halo.position = flame_pos + Vector3(0.0, 0.58, 0.04)
+	col_root.add_child(halo)
+	_torch_halos.append(halo)
+
+	# Warm flickering firelight illuminating the column & floor
+	var ol: OmniLight3D = OmniLight3D.new()
+	ol.light_color = Color(1.0, 0.52, 0.16)
+	ol.light_energy = 1.95
+	ol.omni_range = 8.4
+	ol.omni_attenuation = 1.25
+	ol.position = flame_pos + Vector3(0.0, 0.65, 0.28)
+	col_root.add_child(ol)
+	_torch_lights.append(ol)
+	_torch_tops.append(pos + flame_pos + Vector3(0.0, 0.72, 0.0))
 
 
 func _build_eclipse_tower_backdrop(parent: Node3D, mat_obs: Material) -> void:
@@ -490,25 +589,7 @@ func _build_allies_and_malakor() -> void:
 	_thrain_spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_thrain_node.add_child(_thrain_spr)
 
-	# 3. Backlit Dark Silhouette Traitor (standing rear-right, face hidden in shadow)
-	_traitor_node = Node3D.new()
-	_traitor_node.position = Vector3(2.8, 0.0, 4.8)
-	add_child(_traitor_node)
-	_traitor_spr = Sprite3D.new()
-	_traitor_spr.texture = load("res://assets/anim8/traitor.png")
-	_traitor_spr.hframes = 12
-	_traitor_spr.vframes = 16
-	_traitor_spr.frame_coords = Vector2i(0, 4)
-	_traitor_spr.pixel_size = 0.027
-	_traitor_spr.offset = Vector2(0.0, 28.0)
-	_traitor_spr.modulate = Color(0.08, 0.06, 0.10) # Dark backlit silhouette
-	_traitor_spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_traitor_spr.shaded = true
-	_traitor_spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	_traitor_spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	_traitor_node.add_child(_traitor_spr)
-
-	# 4. Demon Lord Malakor (Towering 3D Boss Sprite in center-north)
+	# 3. Demon Lord Malakor (Towering 3D Boss Sprite in center-north)
 	_malakor_node = Node3D.new()
 	_malakor_node.position = Vector3(0.0, 0.0, -2.6)
 	add_child(_malakor_node)
@@ -524,10 +605,10 @@ func _build_allies_and_malakor() -> void:
 	_malakor_node.add_child(_malakor_spr)
 
 	_chest_light = OmniLight3D.new()
-	_chest_light.light_color = Color(1.0, 0.94, 1.0)
+	_chest_light.light_color = Color(1.0, 0.96, 0.88)
 	_chest_light.light_energy = 0.0
-	_chest_light.omni_range = 8.0
-	_chest_light.position = Vector3(0.0, 1.6, 0.5)
+	_chest_light.omni_range = 16.0
+	_chest_light.position = Vector3(0.0, 1.6, 0.6)
 	_malakor_node.add_child(_chest_light)
 
 
@@ -537,9 +618,9 @@ func _build_camera() -> void:
 	_cam.near = 0.2
 	_cam.far = 140.0
 	_cam_target = Vector3(0.0, 1.0, 0.8)
+	add_child(_cam)
 	_cam.position = _cam_target + _cam_offset
 	_cam.look_at(_cam_target + _cam_look_add, Vector3.UP)
-	add_child(_cam)
 
 
 func _build_hud_and_overlays() -> void:
@@ -590,30 +671,6 @@ func _build_hud_and_overlays() -> void:
 	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fx_layer.add_child(_flash_rect)
 
-	# KAEL metallic nametag closeup badge (shown during betrayal)
-	_badge_root = Control.new()
-	_badge_root.visible = false
-	_badge_root.position = Vector2(204, 108)
-	_fx_layer.add_child(_badge_root)
-	var b_bg: ColorRect = ColorRect.new()
-	b_bg.color = Color(0.10, 0.09, 0.14, 0.94)
-	b_bg.size = Vector2(72, 26)
-	_badge_root.add_child(b_bg)
-	var b_plate: ColorRect = ColorRect.new()
-	b_plate.color = Color(0.82, 0.84, 0.88, 1.0)
-	b_plate.position = Vector2(4, 4)
-	b_plate.size = Vector2(64, 18)
-	_badge_root.add_child(b_plate)
-	var b_lbl: Label = Label.new()
-	b_lbl.text = "KAEL"
-	b_lbl.position = Vector2(4, 4)
-	b_lbl.size = Vector2(64, 18)
-	b_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	b_lbl.add_theme_font_size_override("font_size", 11)
-	b_lbl.add_theme_color_override("font_color", Color(0.12, 0.10, 0.14, 1.0))
-	_badge_root.add_child(b_lbl)
-
 	# 100% ORIGINAL compact HUD (scripts/hud.gd) — Flashback mode hides MIR bar, clock, minimap & Q/E skills!
 	GS.player = null
 	_hud = HUD_SCRIPT.new()
@@ -647,7 +704,7 @@ func _sync_hud_vitals() -> void:
 	var boss_bar: ColorRect = _hud.get("boss_bar")
 	var boss_lbl: Label = _hud.get("boss_label")
 	if boss_root != null:
-		var show_b: bool = (_stage == 3 or _stage == 4)
+		var show_b: bool = (_stage == 3)
 		boss_root.visible = show_b
 		if show_b and boss_bar != null:
 			boss_bar.size.x = 198.0 * clampf(_m_hp / _m_max_hp, 0.0, 1.0)
@@ -663,8 +720,6 @@ func _sync_hud_vitals() -> void:
 				obj_lbl.text = "Hạ Quỷ Khiên Sắt (%d còn lại) · L: Đỡ/Parry" % _alive_enemies()
 			3:
 				obj_lbl.text = "Đánh bại Quỷ Vương Malakor cùng đồng đội"
-			4:
-				obj_lbl.text = "Tiến lại gần và Chém (J) kết liễu Malakor!"
 			_:
 				obj_lbl.text = ""
 
@@ -734,7 +789,7 @@ func _run_opening_sequence() -> void:
 	_shake(0.25, 0.4)
 	await get_tree().create_timer(0.50).timeout
 
-	# Pan to Aelion on his rock ledge -> fires 1 glowing golden 3D arrow -> "Bọn chúng đông quá!"
+	# Pan to Aelion on his rock ledge -> fires 1 detailed radiant 3D arrow -> "Bọn chúng đông quá!"
 	_cam_offset = Vector3(0.0, 4.8, 11.4)
 	_cam_target = _aelion_node.position + Vector3(1.2, 0.6, 0.0)
 	await get_tree().create_timer(0.45).timeout
@@ -747,10 +802,13 @@ func _run_opening_sequence() -> void:
 	await _thrain_cine_slam()
 	await _say([["Chiến binh Người Lùn", "Cố gắng trụ vững!"]])
 
-	# Pan to Protagonist (???) -> sword ready gleam -> "Xông lên nào!"
+	# Pan to Protagonist (???) -> gleaming sword slash arc -> "Xông lên nào!"
 	_cam_target = _player.position + Vector3(0.0, 0.6, -0.5)
 	await get_tree().create_timer(0.35).timeout
+	_p_combo = 3
 	_trigger_slash_visual()
+	_spawn_slash_fx_3d(_player.position, Vector2(0.25, -1.0).normalized(), _slash_hero_tex, Color(1.45, 1.32, 0.95, 1.0), 3.4, -22.0, 26.0, Color(1.0, 0.88, 0.48))
+	_spawn_hit_burst_3d(_player.position + Vector3(0.4, 1.05, -0.6), Color(1.3, 1.15, 0.75, 1.0), 1.9, Color(1.0, 0.86, 0.42), 8)
 	_play_sfx("horn", -5.0, 1.12)
 	await get_tree().create_timer(0.32).timeout
 	await _say([["???", "Xông lên nào!"]])
@@ -759,6 +817,7 @@ func _run_opening_sequence() -> void:
 	_cam_offset = Vector3(0.0, 5.2, 13.8)
 	await _cinema_bars(false, 0.30)
 	_stage = 1
+	_p_combo = 0
 	_cinematic_lock = false
 	for e in _enemies:
 		e["frozen"] = false
@@ -890,68 +949,202 @@ func _spawn_ring_3d(pos: Vector3, max_r: float, col: Color, dur: float = 0.45, d
 	})
 
 
+func _spawn_slash_fx_3d(pos: Vector3, dir_2d: Vector2, tex: Texture2D, tint: Color, size_m: float, tilt_x_deg: float, tilt_z_deg: float, light_col: Color) -> void:
+	var pivot: Node3D = Node3D.new()
+	var d2: Vector2 = dir_2d.normalized() if dir_2d.length_squared() > 0.001 else Vector2(1.0, 0.0)
+	pivot.position = pos + Vector3(d2.x * 0.45, 0.92, d2.y * 0.45)
+	pivot.rotation.y = atan2(-d2.y, d2.x)
+
+	var tilt_node: Node3D = Node3D.new()
+	tilt_node.rotation_degrees = Vector3(tilt_x_deg, 0.0, tilt_z_deg)
+	pivot.add_child(tilt_node)
+
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var qm: QuadMesh = QuadMesh.new()
+	qm.size = Vector2(size_m, size_m)
+	mi.mesh = qm
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_texture = tex
+	mat.albedo_color = tint
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	mat.render_priority = 4
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.rotation.z = -0.58
+	tilt_node.add_child(mi)
+
+	var ol: OmniLight3D = OmniLight3D.new()
+	ol.light_color = light_col
+	ol.light_energy = 2.85
+	ol.omni_range = 5.6
+	ol.position = Vector3(0.45, 0.15, 0.0)
+	pivot.add_child(ol)
+
+	add_child(pivot)
+	_slashes.append({
+		"root": pivot,
+		"quad": mi,
+		"mat": mat,
+		"light": ol,
+		"tint": tint,
+		"t": 0.0,
+		"dur": 0.25,
+		"start_roll": -0.58,
+		"sweep": 1.08,
+		"base_energy": 2.85,
+	})
+
+
+func _spawn_hit_burst_3d(pos: Vector3, tint: Color, size_m: float, light_col: Color, spark_count: int = 10) -> void:
+	var root: Node3D = Node3D.new()
+	root.position = pos
+
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var qm: QuadMesh = QuadMesh.new()
+	qm.size = Vector2(size_m, size_m)
+	mi.mesh = qm
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_texture = _hit_starburst_tex
+	mat.albedo_color = tint
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	mat.render_priority = 5
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.scale = Vector3(0.45, 0.45, 0.45)
+	root.add_child(mi)
+
+	var ol: OmniLight3D = OmniLight3D.new()
+	ol.light_color = light_col
+	ol.light_energy = 3.2
+	ol.omni_range = 6.2
+	root.add_child(ol)
+
+	add_child(root)
+	_bursts.append({
+		"root": root,
+		"mesh": mi,
+		"mat": mat,
+		"light": ol,
+		"tint": tint,
+		"t": 0.0,
+		"dur": 0.26,
+		"base_energy": 3.2,
+	})
+
+	if spark_count > 0:
+		_spawn_spark_spray_3d(pos, light_col, spark_count)
+
+
+func _spawn_spark_spray_3d(pos: Vector3, col: Color, count: int) -> void:
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(minf(1.5, col.r + 0.35), minf(1.5, col.g + 0.35), minf(1.5, col.b + 0.35), 1.0)
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 3.2
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	for i in range(count):
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		var bm: BoxMesh = BoxMesh.new()
+		var slen: float = randf_range(0.32, 0.72)
+		bm.size = Vector3(0.024, 0.024, slen)
+		mi.mesh = bm
+		var smat: StandardMaterial3D = mat.duplicate() as StandardMaterial3D
+		mi.material_override = smat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		mi.position = pos
+		var ang: float = randf() * TAU
+		var spd: float = randf_range(4.2, 10.5)
+		var vel: Vector3 = Vector3(cos(ang) * spd, randf_range(1.6, 7.2), sin(ang) * spd * 0.65)
+		if vel.length_squared() > 0.01:
+			mi.look_at(pos + vel, Vector3.UP)
+		_sparks.append({
+			"mesh": mi,
+			"mat": smat,
+			"vel": vel,
+			"t": 0.0,
+			"dur": randf_range(0.22, 0.44),
+		})
+
+
+func _spawn_ember_3d(pos: Vector3, col: Color = Color(1.0, 0.64, 0.18)) -> void:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var bm: BoxMesh = BoxMesh.new()
+	bm.size = Vector3(0.055, 0.055, 0.055)
+	mi.mesh = bm
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.90, 0.55, 0.95)
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 3.0
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos + Vector3(randf_range(-0.18, 0.18), randf_range(-0.08, 0.14), randf_range(-0.18, 0.18))
+	add_child(mi)
+	_embers.append({
+		"mesh": mi,
+		"mat": mat,
+		"t": 0.0,
+		"dur": randf_range(0.85, 1.45),
+		"phase": randf() * TAU,
+		"rise": randf_range(1.15, 2.05),
+	})
+
+
 func _spawn_arrow_3d(from: Vector3, to: Vector3, tgt_enemy: Dictionary, hit_boss: bool) -> void:
 	var arrow: Node3D = Node3D.new()
 
-	var shaft_mat: StandardMaterial3D = StandardMaterial3D.new()
-	shaft_mat.albedo_color = Color(1.0, 0.92, 0.56)
-	shaft_mat.emission_enabled = true
-	shaft_mat.emission = Color(1.0, 0.84, 0.36)
-	shaft_mat.emission_energy_multiplier = 2.0
+	var amat: StandardMaterial3D = StandardMaterial3D.new()
+	amat.albedo_texture = _arrow_tex
+	amat.albedo_color = Color(1.32, 1.24, 1.05, 1.0)
+	amat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	amat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	amat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	amat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	amat.render_priority = 4
 
-	var tip_mat: StandardMaterial3D = StandardMaterial3D.new()
-	tip_mat.albedo_color = Color(1.0, 0.99, 0.88)
-	tip_mat.emission_enabled = true
-	tip_mat.emission = Color(1.0, 0.95, 0.72)
-	tip_mat.emission_energy_multiplier = 2.8
+	# Crossed orthogonal 3D QuadMesh planes using detailed 512x128 Elven Light Arrow (+X texture -> -Z forward!)
+	var qm: QuadMesh = QuadMesh.new()
+	qm.size = Vector2(2.35, 0.58)
 
-	var trail_mat: StandardMaterial3D = StandardMaterial3D.new()
-	trail_mat.albedo_color = Color(1.0, 0.88, 0.42, 0.55)
-	trail_mat.emission_enabled = true
-	trail_mat.emission = Color(1.0, 0.80, 0.30)
-	trail_mat.emission_energy_multiplier = 1.6
-	trail_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var q1: MeshInstance3D = MeshInstance3D.new()
+	q1.mesh = qm
+	q1.material_override = amat
+	q1.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	q1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	arrow.add_child(q1)
 
-	# Slender arrow shaft aligned along -Z (forward)
-	var shaft: MeshInstance3D = MeshInstance3D.new()
-	var sbm: BoxMesh = BoxMesh.new()
-	sbm.size = Vector3(0.036, 0.036, 0.92)
-	shaft.mesh = sbm
-	shaft.material_override = shaft_mat
-	arrow.add_child(shaft)
+	var roll_node: Node3D = Node3D.new()
+	roll_node.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	arrow.add_child(roll_node)
+	var q2: MeshInstance3D = MeshInstance3D.new()
+	q2.mesh = qm
+	q2.material_override = amat
+	q2.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	q2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	roll_node.add_child(q2)
 
-	# Pointed glowing arrowhead cone at -Z tip
-	var tip: MeshInstance3D = MeshInstance3D.new()
-	var tcm: CylinderMesh = CylinderMesh.new()
-	tcm.top_radius = 0.0
-	tcm.bottom_radius = 0.085
-	tcm.height = 0.26
-	tcm.radial_segments = 6
-	tip.mesh = tcm
-	tip.material_override = tip_mat
-	tip.position = Vector3(0.0, 0.0, -0.56)
-	tip.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	arrow.add_child(tip)
-
-	# Crossed golden fletching vanes at +Z rear
-	for rot_z in [0.0, 90.0]:
-		var vane: MeshInstance3D = MeshInstance3D.new()
-		var vbm: BoxMesh = BoxMesh.new()
-		vbm.size = Vector3(0.16, 0.015, 0.22)
-		vane.mesh = vbm
-		vane.material_override = tip_mat
-		vane.position = Vector3(0.0, 0.0, 0.36)
-		vane.rotation_degrees = Vector3(0.0, 0.0, rot_z)
-		arrow.add_child(vane)
-
-	# Translucent golden streak trail behind fletching
-	var trail: MeshInstance3D = MeshInstance3D.new()
-	var trm: BoxMesh = BoxMesh.new()
-	trm.size = Vector3(0.03, 0.03, 0.85)
-	trail.mesh = trm
-	trail.material_override = trail_mat
-	trail.position = Vector3(0.0, 0.0, 0.88)
-	arrow.add_child(trail)
+	# Glowing golden light carried by the Elven Light Arrow
+	var ol: OmniLight3D = OmniLight3D.new()
+	ol.light_color = Color(1.0, 0.86, 0.42)
+	ol.light_energy = 1.9
+	ol.omni_range = 4.4
+	ol.position = Vector3(0.0, 0.0, -0.45)
+	arrow.add_child(ol)
 
 	# CRITICAL: add_child() BEFORE look_at() so Godot 4 orients the arrow properly!
 	add_child(arrow)
@@ -966,7 +1159,8 @@ func _spawn_arrow_3d(from: Vector3, to: Vector3, tgt_enemy: Dictionary, hit_boss
 		"to": to,
 		"arc_h": clampf(dist * 0.14, 0.35, 1.35),
 		"t": 0.0,
-		"dur": clampf(dist / 16.5, 0.22, 0.55),
+		"dur": clampf(dist / 16.5, 0.24, 0.55),
+		"spark_cd": 0.02,
 		"enemy": tgt_enemy,
 		"hit_boss": hit_boss,
 	})
@@ -990,6 +1184,7 @@ func _aelion_fire_arrow(cinematic: bool = false) -> void:
 		_aelion_spr.texture = _aelion_shoot[i]
 		if i == 2:
 			_spawn_arrow_3d(from, to, tgt_e, hit_b)
+			_spawn_hit_burst_3d(from, Color(1.25, 1.12, 0.72, 0.85), 1.15, Color(1.0, 0.86, 0.42), 4)
 			_play_sfx("clang", -7.0, 1.50)
 		await get_tree().create_timer(0.08).timeout
 	if cinematic:
@@ -1003,7 +1198,9 @@ func _thrain_cine_slam() -> void:
 		_thrain_spr.texture = _thrain_slam[i]
 		await get_tree().create_timer(0.08).timeout
 	_play_sfx("clang", -3.0, 0.72)
-	_spawn_ring_3d(_thrain_node.position + Vector3(-0.6, 0.0, 0.0), 2.4, Color(1.0, 0.76, 0.34, 0.85), 0.42)
+	var slam_p: Vector3 = _thrain_node.position + Vector3(-0.6, 0.0, 0.0)
+	_spawn_ring_3d(slam_p, 2.5, Color(1.0, 0.72, 0.28, 0.9), 0.42)
+	_spawn_hit_burst_3d(slam_p + Vector3(0.0, 0.45, 0.0), Color(1.4, 0.95, 0.45, 1.0), 2.8, Color(1.0, 0.62, 0.18), 14)
 	_shake(0.28, 0.25)
 	await get_tree().create_timer(0.22).timeout
 	_thrain_busy = false
@@ -1048,24 +1245,31 @@ func _player_attack() -> void:
 	_play_sfx("clang", -6.0, 1.05 + float(_p_combo) * 0.09)
 
 	# Auto-face nearest threat horizontally so sword slash always swings toward the enemy!
+	var atk_dir: Vector2 = _p_facing_vec.normalized()
 	var near_e: Dictionary = _find_nearest_enemy_dict(_player.position)
 	if not near_e.is_empty():
 		var diff_n: Vector3 = (near_e["node"] as Node3D).position - _player.position
-		if diff_n.length() < 4.5 and absf(diff_n.x) > 0.15:
-			_p_face_left = (diff_n.x < 0.0)
-	elif _stage >= 3 and _player.position.distance_to(_malakor_node.position) < 5.0:
-		var dx_m: float = _malakor_node.position.x - _player.position.x
-		if absf(dx_m) > 0.15:
-			_p_face_left = (dx_m < 0.0)
+		if diff_n.length() < 4.5:
+			atk_dir = Vector2(diff_n.x, diff_n.z).normalized()
+			if absf(diff_n.x) > 0.15:
+				_p_face_left = (diff_n.x < 0.0)
+	elif _stage == 3 and _player.position.distance_to(_malakor_node.position) < 5.0:
+		var diff_m: Vector3 = _malakor_node.position - _player.position
+		atk_dir = Vector2(diff_m.x, diff_m.z).normalized()
+		if absf(diff_m.x) > 0.15:
+			_p_face_left = (diff_m.x < 0.0)
+
+	# Spawn dazzling Star Ocean 2R sweeping light slash arc matching Combo 1 / 2 / 3!
+	if _p_combo == 1:
+		_spawn_slash_fx_3d(_player.position, atk_dir, _slash_hero_tex, Color(1.45, 1.38, 1.10, 1.0), 3.1, -64.0, 12.0, Color(1.0, 0.90, 0.54))
+	elif _p_combo == 2:
+		_spawn_slash_fx_3d(_player.position, atk_dir, _slash_hero_tex, Color(1.10, 1.42, 1.55, 1.0), 3.25, -24.0, -38.0, Color(0.70, 0.94, 1.0))
+	else:
+		_spawn_slash_fx_3d(_player.position, atk_dir, _slash_hero_tex, Color(1.55, 1.35, 0.82, 1.0), 4.0, -14.0, 74.0, Color(1.0, 0.82, 0.36))
 
 	# Subtle forward melee step-in on attack
-	_player.velocity.x = _p_facing_vec.x * 4.5
-	_player.velocity.z = _p_facing_vec.y * 4.5
-
-	# Stage 4: Finishing blow on kneeling Malakor!
-	if _stage == 4 and _player.position.distance_to(_malakor_node.position) < 3.6:
-		_run_betrayal_sequence()
-		return
+	_player.velocity.x = atk_dir.x * 4.5
+	_player.velocity.z = atk_dir.y * 4.5
 
 	var dmg: float = 26.0 if _p_combo == 3 else 17.0
 	for e in _enemies:
@@ -1073,7 +1277,7 @@ func _player_attack() -> void:
 			continue
 		var en: Node3D = e["node"]
 		var diff: Vector3 = en.position - _player.position
-		if diff.length() < 2.7:
+		if diff.length() < 2.85:
 			var blocked: bool = (e["kind"] == "guard" and float(e["stagger"]) <= 0.0 and _p_combo < 3)
 			var dealt: float = dmg * (0.35 if blocked else 1.0)
 			e["hp"] = float(e["hp"]) - dealt
@@ -1081,12 +1285,17 @@ func _player_attack() -> void:
 			var push: Vector3 = diff.normalized() * (0.45 if blocked else 1.05)
 			en.position.x = clampf(en.position.x + push.x, -8.2, 8.2)
 			en.position.z = clampf(en.position.z + push.z, -5.2, 5.2)
-			_spawn_ring_3d(en.position, 1.05, Color(1.0, 0.9, 0.55, 0.8), 0.22)
+			var hit_p: Vector3 = en.position + Vector3(0.0, 0.92, 0.0)
+			var burst_sz: float = 1.65 if blocked else (2.75 if _p_combo == 3 else 2.25)
+			var b_tint: Color = Color(0.85, 0.95, 1.25, 0.95) if blocked else Color(1.45, 1.18, 0.68, 1.0)
+			_spawn_hit_burst_3d(hit_p, b_tint, burst_sz, Color(1.0, 0.80, 0.36), 6 if blocked else (14 if _p_combo == 3 else 10))
 			if float(e["hp"]) <= 0.0:
 				_kill_enemy(e)
 
 	# Hit Boss Malakor in Stage 3
-	if _stage == 3 and _player.position.distance_to(_malakor_node.position) < 3.3:
+	if _stage == 3 and _player.position.distance_to(_malakor_node.position) < 3.4:
+		var m_hit: Vector3 = _malakor_node.position.lerp(_player.position, 0.32) + Vector3(0.0, 1.15, 0.0)
+		_spawn_hit_burst_3d(m_hit, Color(1.5, 1.22, 0.72, 1.0), 2.9 if _p_combo == 3 else 2.35, Color(1.0, 0.84, 0.40), 14 if _p_combo == 3 else 10)
 		_damage_malakor(dmg)
 
 
@@ -1112,8 +1321,10 @@ func _damage_player(amount: float, from_pos: Vector3) -> void:
 		return
 	if _p_parry_t > 0.0:
 		_play_sfx("clang", -1.0, 1.55)
-		_shake(0.24, 0.22)
-		_spawn_ring_3d(_player.position, 1.9, Color(1.0, 0.95, 0.62, 0.95), 0.30)
+		_shake(0.28, 0.24)
+		# Crisp dazzling weapon-clash starburst + flying golden sparks (NO parry circle!)
+		var clash_p: Vector3 = _player.position.lerp(from_pos, 0.35) + Vector3(0.0, 1.0, 0.0)
+		_spawn_hit_burst_3d(clash_p, Color(1.6, 1.48, 0.92, 1.0), 3.4, Color(1.0, 0.92, 0.52), 16)
 		_toast("PARRY HOÀN HẢO!")
 		for e in _enemies:
 			if not e["dead"] and not e["dying"] and (e["node"] as Node3D).position.distance_to(from_pos) < 2.5:
@@ -1130,6 +1341,7 @@ func _damage_player(amount: float, from_pos: Vector3) -> void:
 	_p_hurt_t = 0.24
 	_shake(0.22, 0.20)
 	_play_sfx("clang", -5.0, 0.72)
+	_spawn_hit_burst_3d(_player.position + Vector3(0.0, 0.95, 0.0), Color(1.4, 0.45, 0.45, 0.95), 1.9, Color(1.0, 0.30, 0.28), 8)
 
 
 func _kill_enemy(e: Dictionary) -> void:
@@ -1138,30 +1350,18 @@ func _kill_enemy(e: Dictionary) -> void:
 	e["dying"] = true
 	e["death_t"] = 0.45
 	var en: Node3D = e["node"]
-	_spawn_ring_3d(en.position, 1.4, Color(0.76, 0.42, 0.95, 0.85), 0.34)
+	_spawn_ring_3d(en.position, 1.5, Color(0.82, 0.44, 1.0, 0.9), 0.34)
+	_spawn_hit_burst_3d(en.position + Vector3(0.0, 0.85, 0.0), Color(1.35, 0.75, 1.45, 1.0), 2.4, Color(0.85, 0.42, 1.0), 12)
 
 
 func _damage_malakor(dmg: float) -> void:
 	if _stage != 3:
 		return
-	_m_hp = maxf(_m_max_hp * 0.08, _m_hp - dmg)
+	_m_hp = maxf(0.0, _m_hp - dmg)
 	_m_hurt_t = 0.16
-	_spawn_ring_3d(_malakor_node.position, 1.4, Color(0.95, 0.78, 1.0, 0.85), 0.26)
-	if _m_hp <= _m_max_hp * 0.09:
-		_to_malakor_kneel()
-
-
-func _to_malakor_kneel() -> void:
-	_stage = 4
-	_m_state = "kneel"
-	for e in _enemies:
-		if not e["dead"] and not e["dying"]:
-			_kill_enemy(e)
-	_play_sfx("clang", -2.0, 0.65)
-	_shake(0.32, 0.45)
-	_chest_light.light_energy = 2.6
-	_sync_hud_vitals()
-	_toast("Malakor đã quỵ gối! Tiến tới và Chém (J / Chuột trái) để kết liễu!")
+	_spawn_ring_3d(_malakor_node.position, 1.5, Color(0.95, 0.78, 1.0, 0.85), 0.26)
+	if _m_hp <= 0.0:
+		_run_boss_explosion_finale()
 
 
 # ------------------------------------------------------------ Main Physics Loop
@@ -1170,6 +1370,30 @@ func _physics_process(delta: float) -> void:
 	for i in range(_rift_lights.size()):
 		var ol: OmniLight3D = _rift_lights[i]
 		ol.light_energy = 1.45 + sin(_time_acc * (5.5 + float(i) * 1.7)) * 0.25
+
+	# Animate all 6 towering column torches ("đuốc có lửa cháy bập bùng kết hợp hiệu ứng")
+	for i in range(_torch_flames.size()):
+		var fl: Sprite3D = _torch_flames[i]
+		var ph: float = float(i) * 1.37
+		fl.frame = int(floor(_time_acc * 13.0 + float(i) * 2.3)) % 8
+		var flick_y: float = 1.0 + sin(_time_acc * 15.0 + ph) * 0.12 + cos(_time_acc * 27.0 + ph * 1.9) * 0.08
+		var flick_x: float = 1.0 + cos(_time_acc * 12.5 + ph * 0.8) * 0.07
+		fl.scale = Vector3(flick_x, flick_y, 1.0)
+		if i < _torch_halos.size():
+			var hl: Sprite3D = _torch_halos[i]
+			var h_sc: float = 0.92 + (flick_y - 0.85) * 0.48
+			hl.scale = Vector3(h_sc, h_sc, 1.0)
+			hl.modulate.a = clampf(0.40 + (flick_y - 0.88) * 0.45, 0.30, 0.62)
+		if i < _torch_lights.size():
+			var tl: OmniLight3D = _torch_lights[i]
+			tl.light_energy = 1.95 + sin(_time_acc * 13.5 + ph * 2.1) * 0.32 + cos(_time_acc * 22.0 + ph) * 0.20
+
+	# Spawn rising glowing fire embers from random burning torches
+	_ember_cd -= delta
+	if _ember_cd <= 0.0 and _torch_tops.size() > 0:
+		_ember_cd = 0.11
+		var t_idx: int = randi() % _torch_tops.size()
+		_spawn_ember_3d(_torch_tops[t_idx], Color(1.0, 0.58, 0.16))
 
 	if _slash_t > 0.0:
 		_slash_t = maxf(0.0, _slash_t - delta)
@@ -1313,12 +1537,8 @@ func _update_idle_allies_and_boss(delta: float) -> void:
 		_aelion_spr.texture = _aelion_idle[int(floor(_time_acc * 5.0)) % _aelion_idle.size()]
 	if not _thrain_busy and _thrain_idle.size() > 0:
 		_thrain_spr.texture = _thrain_idle[int(floor(_time_acc * 5.0)) % _thrain_idle.size()]
-	if _malakor_tex.size() >= 24:
-		if _m_state == "dormant":
-			_malakor_spr.texture = _malakor_tex[int(floor(_time_acc * 2.5)) % 2]
-		elif _m_state == "kneel":
-			_malakor_spr.texture = _malakor_tex[21]
-	_traitor_spr.frame_coords = Vector2i(int(floor(_time_acc * 6.0)) % 12, 4)
+	if _malakor_tex.size() >= 24 and _m_state == "dormant":
+		_malakor_spr.texture = _malakor_tex[int(floor(_time_acc * 2.5)) % 2]
 
 
 func _find_nearest_enemy_dict(from: Vector3) -> Dictionary:
@@ -1390,10 +1610,14 @@ func _update_enemies(delta: float) -> void:
 			spr.modulate = Color(1.35, 0.85, 0.72)
 			if float(e["windup"]) <= 0.0:
 				e["strike_t"] = 0.30
-				# Lunge forward on strike
+				# Lunge forward on strike + gleaming monster slash arc VFX!
 				en.position.x = clampf(en.position.x + v2.x * 0.55, -8.2, 8.2)
 				en.position.z = clampf(en.position.z + v2.y * 0.55, -5.2, 5.2)
-				if dist < 2.3:
+				if e["kind"] == "guard":
+					_spawn_slash_fx_3d(en.position, v2, _slash_void_tex, Color(1.35, 0.80, 1.55, 1.0), 3.4, -18.0, 72.0, Color(0.84, 0.42, 1.0))
+				else:
+					_spawn_slash_fx_3d(en.position, v2, _slash_crimson_tex, Color(1.50, 0.72, 0.78, 1.0), 2.7, -34.0, 26.0, Color(1.0, 0.32, 0.36))
+				if dist < 2.35:
 					_damage_player(16.0 if e["kind"] == "guard" else 10.0, en.position)
 				e["atk_cd"] = 1.45 if e["kind"] == "guard" else 1.10
 		elif dist > 1.55:
@@ -1451,7 +1675,8 @@ func _thrain_attack_step() -> void:
 		_thrain_spr.texture = _thrain_slam[i]
 		await get_tree().create_timer(0.07).timeout
 	_play_sfx("clang", -6.0, 0.78)
-	_spawn_ring_3d(_thrain_node.position, 2.0, Color(1.0, 0.75, 0.36, 0.8), 0.34)
+	_spawn_ring_3d(_thrain_node.position, 2.2, Color(1.0, 0.72, 0.30, 0.85), 0.34)
+	_spawn_hit_burst_3d(_thrain_node.position + Vector3(-0.4, 0.65, 0.0), Color(1.4, 0.95, 0.42, 1.0), 2.5, Color(1.0, 0.64, 0.20), 12)
 	if hit_boss and _stage == 3:
 		_damage_malakor(16.0)
 	elif not tgt_e.is_empty() and not tgt_e["dead"] and not tgt_e["dying"]:
@@ -1469,6 +1694,8 @@ func _update_malakor(delta: float) -> void:
 	_m_hurt_t = maxf(0.0, _m_hurt_t - delta)
 	if _malakor_tex.size() < 24:
 		return
+	if _stage >= 5 or _m_state == "explode":
+		return
 	if _m_hurt_t > 0.0 and _stage == 3 and _m_state == "chase":
 		_malakor_spr.texture = _malakor_tex[18] # Hurt flinch f19
 		_malakor_spr.modulate = Color(1.8, 0.7, 0.9)
@@ -1478,16 +1705,13 @@ func _update_malakor(delta: float) -> void:
 	if _stage < 3:
 		_malakor_spr.texture = _malakor_tex[int(floor(_time_acc * 2.5)) % 2]
 		return
-	if _stage == 4:
-		_malakor_spr.texture = _malakor_tex[21]
-		_chest_light.light_energy = 2.2 + sin(_time_acc * 14.0) * 0.9
-		return
 
 	_m_st_t -= delta
 	_m_slam_cd -= delta
 	_m_charge_cd -= delta
 	var to_p: Vector3 = _player.position - _malakor_node.position
 	var dist: float = to_p.length()
+	var dir_2d: Vector2 = Vector2(to_p.x, to_p.z).normalized()
 	if _m_state in ["chase", "windup_slash", "windup_charge"]:
 		_malakor_spr.flip_h = (to_p.x < 0.0)
 
@@ -1516,8 +1740,9 @@ func _update_malakor(delta: float) -> void:
 			_m_state = "slash"
 			_m_st_t = 0.28
 			_play_sfx("clang", -3.0, 0.68)
-			_spawn_ring_3d(_malakor_node.position, 2.8, Color(0.92, 0.36, 1.0, 0.85), 0.30)
-			if dist < 3.2:
+			_spawn_slash_fx_3d(_malakor_node.position, dir_2d, _slash_void_tex, Color(1.55, 0.82, 1.70, 1.0), 4.9, -46.0, 18.0, Color(0.95, 0.42, 1.0))
+			_spawn_ring_3d(_malakor_node.position, 2.9, Color(0.92, 0.36, 1.0, 0.85), 0.30)
+			if dist < 3.25:
 				_damage_player(22.0, _malakor_node.position)
 	elif _m_state == "slash":
 		_malakor_spr.texture = _malakor_tex[10 if _m_st_t > 0.14 else 11]
@@ -1538,6 +1763,7 @@ func _update_malakor(delta: float) -> void:
 		if int(floor(_time_acc * 25.0)) % 2 == 0:
 			_spawn_ghost_3d(_malakor_spr, _malakor_node.position, Color(0.70, 0.30, 1.0, 0.42), 0.20)
 		if dist < 2.2:
+			_spawn_slash_fx_3d(_malakor_node.position, Vector2(_m_charge_dir.x, _m_charge_dir.z), _slash_void_tex, Color(1.45, 0.78, 1.65, 1.0), 4.2, -24.0, -32.0, Color(0.92, 0.38, 1.0))
 			_damage_player(20.0, _malakor_node.position)
 			_m_st_t = 0.0
 		if _m_st_t <= 0.0:
@@ -1551,6 +1777,7 @@ func _update_malakor(delta: float) -> void:
 			_m_st_t = 0.35
 			_play_sfx("hiss", -2.0, 0.8)
 			_shake(0.35, 0.35)
+			_spawn_hit_burst_3d(_malakor_node.position + Vector3(0.0, 0.65, 0.0), Color(1.35, 0.68, 1.65, 1.0), 4.2, Color(0.85, 0.32, 1.0), 16)
 			_spawn_ring_3d(_malakor_node.position, 7.2, Color(0.75, 0.25, 1.0, 0.95), 0.95, true)
 	elif _m_state == "slam":
 		_malakor_spr.texture = _malakor_tex[16]
@@ -1593,7 +1820,110 @@ func _update_fx_arrays(delta: float) -> void:
 			sp.queue_free()
 			_ghosts.remove_at(i)
 
-	# Projectiles (Aelion's golden 3D light arrows with natural ballistic arc & tangent alignment)
+	# Luminous 3D Sweeping Slash Arcs (Hero, Thrall, Iron Guard, Malakor)
+	for i in range(_slashes.size() - 1, -1, -1):
+		var s: Dictionary = _slashes[i]
+		s["t"] = float(s["t"]) + delta
+		var frac: float = clampf(float(s["t"]) / float(s["dur"]), 0.0, 1.0)
+		var root: Node3D = s["root"]
+		var q: MeshInstance3D = s["quad"]
+		var mat: StandardMaterial3D = s["mat"]
+		var ol: OmniLight3D = s["light"]
+		var tint: Color = s["tint"]
+		var ease_out: float = 1.0 - pow(1.0 - frac, 2.4)
+		q.rotation.z = float(s["start_roll"]) + float(s["sweep"]) * ease_out
+		var sc: float = lerpf(0.72, 1.22, ease_out)
+		q.scale = Vector3(sc, sc, 1.0)
+		var fade: float = clampf(1.0 - maxf(0.0, (frac - 0.30) / 0.70), 0.0, 1.0)
+		mat.albedo_color = Color(tint.r, tint.g, tint.b, tint.a * fade)
+		ol.light_energy = float(s["base_energy"]) * (1.0 - frac)
+		if frac >= 1.0:
+			root.queue_free()
+			_slashes.remove_at(i)
+
+	# Star Ocean 2R Billboarded Impact Starburst Flares
+	for i in range(_bursts.size() - 1, -1, -1):
+		var b: Dictionary = _bursts[i]
+		b["t"] = float(b["t"]) + delta
+		var frac: float = clampf(float(b["t"]) / float(b["dur"]), 0.0, 1.0)
+		var root: Node3D = b["root"]
+		var mi: MeshInstance3D = b["mesh"]
+		var mat: StandardMaterial3D = b["mat"]
+		var ol: OmniLight3D = b["light"]
+		var tint: Color = b["tint"]
+		var pop: float = lerpf(0.42, 1.26, 1.0 - pow(1.0 - frac, 3.0))
+		mi.scale = Vector3(pop, pop, pop)
+		var fade: float = clampf(1.0 - maxf(0.0, (frac - 0.25) / 0.75), 0.0, 1.0)
+		mat.albedo_color = Color(tint.r, tint.g, tint.b, tint.a * fade)
+		ol.light_energy = float(b["base_energy"]) * (1.0 - frac)
+		if frac >= 1.0:
+			root.queue_free()
+			_bursts.remove_at(i)
+
+	# High-Speed Flying Needle Spark Streaks
+	for i in range(_sparks.size() - 1, -1, -1):
+		var spk: Dictionary = _sparks[i]
+		spk["t"] = float(spk["t"]) + delta
+		var frac: float = clampf(float(spk["t"]) / float(spk["dur"]), 0.0, 1.0)
+		var mi: MeshInstance3D = spk["mesh"]
+		var mat: StandardMaterial3D = spk["mat"]
+		var vel: Vector3 = spk["vel"]
+		vel.y -= 13.5 * delta
+		vel *= (1.0 - delta * 1.4)
+		spk["vel"] = vel
+		var next_p: Vector3 = mi.position + vel * delta
+		if mi.position.distance_to(next_p) > 0.005:
+			mi.look_at(next_p, Vector3.UP)
+		mi.position = next_p
+		mat.albedo_color.a = 1.0 - frac
+		mi.scale = Vector3(1.0 - frac * 0.6, 1.0 - frac * 0.6, 1.0 - frac * 0.45)
+		if frac >= 1.0:
+			mi.queue_free()
+			_sparks.remove_at(i)
+
+	# Rising Glowing Torch Fire Embers
+	for i in range(_embers.size() - 1, -1, -1):
+		var em: Dictionary = _embers[i]
+		em["t"] = float(em["t"]) + delta
+		var frac: float = clampf(float(em["t"]) / float(em["dur"]), 0.0, 1.0)
+		var mi: MeshInstance3D = em["mesh"]
+		var mat: StandardMaterial3D = em["mat"]
+		var ph: float = float(em["phase"])
+		mi.position.y += float(em["rise"]) * delta
+		mi.position.x += sin(_time_acc * 5.2 + ph) * 0.45 * delta
+		mi.position.z += cos(_time_acc * 4.4 + ph) * 0.25 * delta
+		var sc: float = maxf(0.05, 1.0 - frac * 0.85)
+		mi.scale = Vector3(sc, sc, sc)
+		mat.albedo_color.a = (1.0 - frac) * 0.95
+		if frac >= 1.0:
+			mi.queue_free()
+			_embers.remove_at(i)
+
+	# Exploding 3D Crystal Shards (Boss Malakor Shatter Finale)
+	for i in range(_shards.size() - 1, -1, -1):
+		var sh: Dictionary = _shards[i]
+		sh["t"] = float(sh["t"]) + delta
+		var frac: float = clampf(float(sh["t"]) / float(sh["dur"]), 0.0, 1.0)
+		var mi: MeshInstance3D = sh["mesh"]
+		var mat: StandardMaterial3D = sh["mat"]
+		var vel: Vector3 = sh["vel"]
+		vel.y -= 11.5 * delta
+		sh["vel"] = vel
+		mi.position += vel * delta
+		if mi.position.y < 0.12:
+			mi.position.y = 0.12
+			vel.y = absf(vel.y) * 0.35
+			vel.x *= 0.72
+			vel.z *= 0.72
+			sh["vel"] = vel
+		var spin: Vector3 = sh["spin"]
+		mi.rotation += spin * delta
+		mat.albedo_color.a = clampf(1.0 - maxf(0.0, (frac - 0.55) / 0.45), 0.0, 1.0)
+		if frac >= 1.0:
+			mi.queue_free()
+			_shards.remove_at(i)
+
+	# Projectiles (Aelion's detailed glowing 3D Elven Light Arrows with parabolic arc & golden spark wake)
 	for i in range(_projectiles.size() - 1, -1, -1):
 		var pr: Dictionary = _projectiles[i]
 		pr["t"] = float(pr["t"]) + delta
@@ -1617,8 +1947,15 @@ func _update_fx_arrays(delta: float) -> void:
 		if cur_p.distance_to(next_p) > 0.01:
 			m.look_at(next_p, Vector3.UP)
 
+		# Drop radiant golden spark motes along the arrow's flight arc
+		pr["spark_cd"] = float(pr["spark_cd"]) - delta
+		if float(pr["spark_cd"]) <= 0.0:
+			pr["spark_cd"] = 0.032
+			_spawn_ember_3d(cur_p, Color(1.0, 0.86, 0.36))
+
 		if frac >= 1.0:
-			_spawn_ring_3d(to_p, 1.1, Color(1.0, 0.94, 0.52, 0.9), 0.25)
+			_spawn_ring_3d(to_p, 1.2, Color(1.0, 0.94, 0.52, 0.9), 0.25)
+			_spawn_hit_burst_3d(to_p, Color(1.45, 1.24, 0.68, 1.0), 2.1, Color(1.0, 0.86, 0.38), 8)
 			if not en.is_empty() and not en["dead"] and not en["dying"]:
 				en["hp"] = float(en["hp"]) - 14.0
 				en["hurt"] = 0.16
@@ -1649,119 +1986,113 @@ func _update_fx_arrays(delta: float) -> void:
 			_rings.remove_at(i)
 
 
-# ------------------------------------------------------------ In-Engine 3D Betrayal & Lumina-Nox Explosion
-func _run_betrayal_sequence() -> void:
-	if _stage != 4:
+# ------------------------------------------------------------ Boss Defeat Finale: Blaze Bright -> Shatter -> Elf & Dwarf Cry -> Whiteout
+func _run_boss_explosion_finale() -> void:
+	if _stage == 5:
 		return
 	_stage = 5
+	_m_state = "explode"
 	_cinematic_lock = true
+	for e in _enemies:
+		if not e["dead"] and not e["dying"]:
+			_kill_enemy(e)
 	_sync_hud_vitals()
-	await _cinema_bars(true, 0.30)
+	await _cinema_bars(true, 0.28)
 
-	# Malakor collapses, chest glows white-black Lumina-Nox
-	_flash(Color(1.0, 1.0, 1.0, 0.92), 0.55)
-	_shake(0.45, 0.60)
+	# 1. Boss Malakor collapses and BLAZES BLINDINGLY BRIGHT ("sáng rực lên")
+	_cam_offset = Vector3(0.0, 4.8, 10.6)
+	_cam_target = _malakor_node.position + Vector3(0.0, 1.0, 0.0)
 	_play_sfx("clang", 0.0, 0.60)
-	for fi in [21, 22, 23]:
+	_shake(0.35, 1.5)
+	_heart.pitch_scale = 1.38
+
+	var collapse_frames: Array[int] = [21, 22, 23]
+	for step in range(9):
+		var fi: int = collapse_frames[mini(step / 3, 2)]
 		if fi < _malakor_tex.size():
 			_malakor_spr.texture = _malakor_tex[fi]
-		await get_tree().create_timer(0.18).timeout
+		var pct: float = float(step + 1) / 9.0
+		var glow_m: float = lerpf(1.4, 7.8, pct * pct)
+		_malakor_spr.modulate = Color(glow_m, glow_m * 0.96, glow_m * 1.06, 1.0)
+		_chest_light.light_color = Color(1.0, 0.96, 0.85)
+		_chest_light.light_energy = lerpf(2.8, 16.0, pct)
+		_chest_light.omni_range = lerpf(12.0, 28.0, pct)
+		if step % 2 == 0:
+			_spawn_ring_3d(_malakor_node.position, lerpf(2.8, 6.2, pct), Color(1.0, 0.96, 0.82, 0.92), 0.45)
+			_spawn_hit_burst_3d(_malakor_node.position + Vector3(0.0, 1.35, 0.2), Color(1.5, 1.4, 1.1, 1.0), lerpf(2.2, 4.6, pct), Color(1.0, 0.94, 0.72), 8)
+		_shake(lerpf(0.20, 0.58, pct), 0.22)
+		await get_tree().create_timer(0.16).timeout
 
-	_cam_offset = Vector3(0.0, 5.2, 11.2)
-	_cam_target = _malakor_node.position + Vector3(0.0, 0.8, 0.0)
-	for i in range(6):
-		_chest_light.light_color = Color(1.0, 1.0, 1.0) if i % 2 == 0 else Color(0.42, 0.14, 0.68)
-		_chest_light.light_energy = 4.2
-		await get_tree().create_timer(0.10).timeout
-
-	# Thrain cries distorted "...ren!"
-	_play_sfx("glitch", 0.0)
-	await _say([["Chiến binh Người Lùn", "...ren! Giữ chặt mặt đất bên đó! Kết giới sắp sụp rồi—!"]])
-
-	# Backlit Traitor steps up BEHIND Protagonist and thrusts a gleaming 3D steel spear into Protagonist's back!
-	_p_dir_idx = 4
-	_player_spr.frame_coords = Vector2i(0, 4)
-	_cam_target = _player.position + Vector3(0.0, 0.7, 0.4)
-	_cam_offset = Vector3(0.0, 4.4, 9.2)
-	_traitor_node.position = _player.position + Vector3(0.8, 0.0, 3.2)
-	var stab_pos: Vector3 = _player.position + Vector3(0.25, 0.0, 1.15)
-	var tw_t: Tween = create_tween()
-	tw_t.tween_property(_traitor_node, "position", stab_pos, 0.65)
-	await tw_t.finished
-
-	# Gleaming 3D Steel Spear thrust through Protagonist's back
-	var spear: MeshInstance3D = MeshInstance3D.new()
-	var sbm: BoxMesh = BoxMesh.new()
-	sbm.size = Vector3(0.12, 0.12, 2.2)
-	spear.mesh = sbm
-	var smat: StandardMaterial3D = StandardMaterial3D.new()
-	smat.albedo_color = Color(0.95, 0.98, 1.0)
-	smat.emission_enabled = true
-	smat.emission = Color(0.95, 0.98, 1.0)
-	smat.emission_energy_multiplier = 2.0
-	spear.material_override = smat
-	spear.position = stab_pos + Vector3(0.0, 0.85, -0.5)
-	add_child(spear)
-	var tw_s: Tween = create_tween()
-	tw_s.tween_property(spear, "position", _player.position + Vector3(0.0, 0.85, 0.0), 0.14).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-	await tw_s.finished
-	_play_sfx("clang", 2.0, 1.25)
-	_flash(Color(1.0, 0.88, 0.82, 0.9), 0.50)
-	_shake(0.55, 0.45)
-	_p_hurt_t = 0.9
-	await get_tree().create_timer(0.65).timeout
-	spear.queue_free()
-
-	# Lumina-Nox Explosion + Dark Obsidian Shard flies into Protagonist's LEFT ARM
-	_heart.pitch_scale = 1.35
-	_play_sfx("hiss", 1.0, 0.70)
-	_flash(Color(1.0, 1.0, 1.0, 1.0), 1.0)
-	_shake(0.75, 1.4)
+	# 2. Boss SHATTERS / EXPLODES into blazing 3D crystal shards & blinding shockwaves ("rồi vỡ tung")
+	var blast_pos: Vector3 = _malakor_node.position + Vector3(0.0, 1.35, 0.0)
+	_play_sfx("hiss", 1.5, 0.68)
+	_play_sfx("clang", 1.5, 0.52)
+	_flash(Color(1.0, 1.0, 1.0, 0.96), 0.78)
+	_shake(0.75, 1.05)
 	_malakor_node.visible = false
-	_spawn_ring_3d(_malakor_node.position, 14.0, Color(0.92, 0.86, 1.0, 0.95), 1.0)
+	_spawn_ring_3d(_malakor_node.position, 12.5, Color(1.0, 0.97, 0.85, 0.96), 0.85)
+	_spawn_ring_3d(_malakor_node.position, 17.0, Color(0.92, 0.80, 1.0, 0.90), 1.05)
+	_spawn_hit_burst_3d(blast_pos, Color(1.8, 1.72, 1.45, 1.0), 6.8, Color(1.0, 0.96, 0.82), 26)
 
-	var shard: MeshInstance3D = MeshInstance3D.new()
-	var sh_m: BoxMesh = BoxMesh.new()
-	sh_m.size = Vector3(0.24, 0.24, 0.55)
-	shard.mesh = sh_m
-	var sh_mat: StandardMaterial3D = StandardMaterial3D.new()
-	sh_mat.albedo_color = Color(0.14, 0.04, 0.22)
-	sh_mat.emission_enabled = true
-	sh_mat.emission = Color(0.68, 0.28, 1.0)
-	sh_mat.emission_energy_multiplier = 2.6
-	shard.material_override = sh_mat
-	shard.position = _malakor_node.position + Vector3(0.0, 1.2, 0.0)
-	add_child(shard)
-	var tw_sh: Tween = create_tween()
-	tw_sh.tween_property(shard, "position", _player.position + Vector3(-0.32, 0.82, 0.0), 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await tw_sh.finished
-	shard.queue_free()
-	_play_sfx("clang", 0.0, 1.4)
-	_flash(Color(0.20, 0.04, 0.30, 0.88), 0.75)
-	_spawn_ring_3d(_player.position + Vector3(-0.3, 0.0, 0.0), 2.4, Color(0.68, 0.28, 1.0, 0.95), 0.45)
+	for s_i in range(32):
+		var sh: MeshInstance3D = MeshInstance3D.new()
+		var sbm: BoxMesh = BoxMesh.new()
+		sbm.size = Vector3(randf_range(0.12, 0.34), randf_range(0.16, 0.46), randf_range(0.10, 0.28))
+		sh.mesh = sbm
+		var sh_mat: StandardMaterial3D = StandardMaterial3D.new()
+		var bright_gold: bool = (s_i % 3 != 0)
+		sh_mat.albedo_color = Color(1.0, 0.98, 0.90, 1.0) if bright_gold else Color(0.92, 0.72, 1.0, 1.0)
+		sh_mat.emission_enabled = true
+		sh_mat.emission = Color(1.0, 0.92, 0.62) if bright_gold else Color(0.84, 0.46, 1.0)
+		sh_mat.emission_energy_multiplier = 3.8
+		sh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sh.material_override = sh_mat
+		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sh.position = blast_pos + Vector3(randf_range(-0.6, 0.6), randf_range(-0.4, 0.8), randf_range(-0.5, 0.5))
+		add_child(sh)
+		var ang: float = randf() * TAU
+		var spd: float = randf_range(4.8, 13.5)
+		_shards.append({
+			"mesh": sh,
+			"mat": sh_mat,
+			"vel": Vector3(cos(ang) * spd, randf_range(3.2, 10.2), sin(ang) * spd),
+			"spin": Vector3(randf_range(-9.0, 9.0), randf_range(-9.0, 9.0), randf_range(-9.0, 9.0)),
+			"t": 0.0,
+			"dur": randf_range(1.4, 2.2),
+		})
 
-	# Traitor backlit at the Rift edge + gleaming metallic KAEL nametag closeup
-	_traitor_node.position = _player.position + Vector3(-2.4, 0.0, -2.0)
-	_cam_target = _traitor_node.position + Vector3(0.5, 0.8, 0.0)
-	_badge_root.visible = true
-	await get_tree().create_timer(2.4).timeout
-	_badge_root.visible = false
+	await get_tree().create_timer(0.85).timeout
 
-	# White-black Lumina-Nox flash -> absolute silence + water drip -> Peacehaven 3D!
-	_flash_rect.color = Color(1.0, 1.0, 1.0, 1.0)
-	await get_tree().create_timer(0.22).timeout
-	_flash_rect.color = Color(0.0, 0.0, 0.0, 1.0)
-	await get_tree().create_timer(0.16).timeout
-	_flash_rect.color = Color(1.0, 1.0, 1.0, 1.0)
-	await get_tree().create_timer(0.20).timeout
-	_fade_rect.color = Color(0.02, 0.01, 0.03, 1.0)
-	_flash_rect.color.a = 0.0
+	# 3. Elf (Tiên) & Dwarf (Người Lùn) cry out ("sau đó tiên và người lùn hét lên")
+	_cam_offset = Vector3(0.0, 4.6, 10.8)
+	_cam_target = _aelion_node.position + Vector3(0.8, 0.6, 0.0)
+	_shake(0.32, 0.45)
+	await get_tree().create_timer(0.28).timeout
+	await _say([["Cung thủ Tiên Tộc", "Không xong rồi! Lõi ánh sáng vỡ tung rồi— tránh ra mau!!"]])
 
+	_cam_target = _thrain_node.position + Vector3(-0.8, 0.6, 0.0)
+	_shake(0.40, 0.55)
+	await get_tree().create_timer(0.28).timeout
+	await _say([["Chiến binh Người Lùn", "Giữ chặt lấy!! Ánh sáng đang nuốt chửng tất cả—!!"]])
+
+	# 4. Everything floods PURE BLINDING WHITE ("rồi tất cả trắng xoá") -> silence + drip -> Peacehaven 3D!
+	_cam_target = _player.position + Vector3(0.0, 0.8, -0.6)
+	_play_sfx("hiss", 2.0, 0.58)
+	_shake(0.85, 1.25)
+	_spawn_ring_3d(_malakor_node.position, 22.0, Color(1.0, 1.0, 1.0, 1.0), 1.15)
+	_spawn_hit_burst_3d(_player.position + Vector3(0.0, 1.2, -1.0), Color(2.0, 2.0, 2.0, 1.0), 11.0, Color(1.0, 1.0, 1.0), 22)
+
+	_flash_rect.color = Color(1.0, 1.0, 1.0, 0.0)
+	var tw_white: Tween = create_tween()
+	tw_white.tween_property(_flash_rect, "color:a", 1.0, 1.10).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	await tw_white.finished
+
+	# Abrupt silence over pure blinding white screen -> single water drip -> Peacehaven 3D!
 	_drone.stop()
 	_heart.stop()
-	await get_tree().create_timer(0.65).timeout
+	await get_tree().create_timer(0.75).timeout
 	_drip.play()
-	await get_tree().create_timer(1.1).timeout
+	await get_tree().create_timer(1.15).timeout
 
 	SaveManager.set_quest("MQ_00_PROLOGUE_WAR", "DONE")
 	SaveManager.set_quest("MQ_00_PROLOGUE", "ACTIVE")
