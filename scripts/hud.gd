@@ -949,5 +949,8 @@ func _open_pause_menu() -> void:
 		{"text": "Lưu tiến trình", "enabled": GS.story != null and SaveManager.quest("MQ_00_PROLOGUE_WAR") != "ACTIVE" and not GS.story.cutscene, "cb": func():
 			if GS.story != null:
 				GS.story.checkpoint()},
+		{"text": "Trải nghiệm bản đồ HD-2D (3D thật)", "enabled": true, "cb": func():
+			get_tree().paused = false
+			get_tree().change_scene_to_file("res://scenes/HD2D_Peacehaven.tscn")},
 	]
 	show_menu("MENU GAME", "Tàn Dư Của Bình Minh", opts, true, false)
