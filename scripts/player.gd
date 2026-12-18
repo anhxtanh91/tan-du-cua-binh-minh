@@ -891,8 +891,6 @@ func _draw_overlay() -> void:
 		if combo == 2:
 			c = Color(1, 0.8, 0.4, swing_vis / 0.18)
 		overlay.draw_arc(center, 24, a0 - spread, a0 + spread, 12, c, 2)
-	if state == S.PARRY:
-		overlay.draw_arc(center, 14, 0, TAU, 16, Color(1, 0.95, 0.6, 0.8), 1)
 
 
 # ------------------------------------------------------------ ngồi ghế

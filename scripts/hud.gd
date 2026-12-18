@@ -805,23 +805,29 @@ var _menu_bottom := false
 ## options: Array của {text, enabled, cb}
 func show_menu(title: String, desc: String, options: Array, cancelable := true, bottom_dialog := false) -> void:
 	_menu_cancelable = cancelable
-	_menu_bottom = bottom_dialog
 	if help_panel != null:
 		help_panel.visible = false
 	if minimap != null:
 		minimap.visible = false
 	dialog_panel.visible = false
 	dialog_bust.visible = false
+	# Nếu tiêu đề khớp với một nhân vật có chân dung (Thương nhân, Garan, Lyra...), hiện như khung hội thoại phía dưới kèm chân dung!
+	var has_npc_portrait := false
+	for e in PORTRAITS:
+		if title == e[0] or (e[0] != "Lyra" and e[0] in title):
+			has_npc_portrait = true
+			break
+	_menu_bottom = bottom_dialog or has_npc_portrait
 	menu_title.text = title
 	menu_desc.text = desc
 	menu_desc.visible = desc != ""
 	_menu_opts = options
 	for c in menu_list.get_children():
 		c.queue_free()
-	var w_item := 384.0 if bottom_dialog else 340.0
+	var w_item := 384.0 if _menu_bottom else 340.0
 	for i in range(options.size()):
 		var o: Dictionary = options[i]
-		var col := Color("#ffe8b0") if (bottom_dialog and o["enabled"]) else (Color.WHITE if o["enabled"] else Color(0.5, 0.5, 0.55))
+		var col := Color("#ffe8b0") if (_menu_bottom and o["enabled"]) else (Color.WHITE if o["enabled"] else Color(0.5, 0.5, 0.55))
 		var ol := _label("[%d] %s" % [i + 1, o["text"]], FONT_S, col)
 		ol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ol.custom_minimum_size = Vector2(w_item, 0)
@@ -836,9 +842,11 @@ func show_menu(title: String, desc: String, options: Array, cancelable := true, 
 	var hint_l := menu_panel.find_child("Hint", true, false) as Label
 	if hint_l:
 		hint_l.text = "[1-%d / Click] chọn" % options.size() + ("  ·  [Esc / F] đóng" if cancelable else "")
-	menu_panel.custom_minimum_size = Vector2(400 if bottom_dialog else 352, 56)
-	menu_panel.size = Vector2(400 if bottom_dialog else 352, 56)
+	menu_panel.custom_minimum_size = Vector2(400 if _menu_bottom else 352, 56)
+	menu_panel.size = Vector2(400 if _menu_bottom else 352, 56)
 	menu_panel.visible = true
+	if has_npc_portrait:
+		_set_portrait(title)
 	_center_menu.call_deferred()
 	get_tree().paused = true
 
@@ -846,7 +854,9 @@ func show_menu(title: String, desc: String, options: Array, cancelable := true, 
 func _center_menu() -> void:
 	menu_panel.reset_size()
 	if _menu_bottom:
-		menu_panel.position = Vector2(40, maxf(110.0, 260.0 - menu_panel.size.y))
+		menu_panel.position = Vector2(40, maxf(96.0, 260.0 - menu_panel.size.y))
+		if dialog_bust.visible:
+			dialog_bust.position = Vector2(46, maxf(2.0, menu_panel.position.y + 16.0 - dialog_bust.size.y))
 	else:
 		menu_panel.position = Vector2(64, maxf(4.0, roundf((270.0 - menu_panel.size.y) / 2.0)))
 
@@ -860,6 +870,7 @@ func _choose(i: int) -> void:
 	var cb: Callable = o["cb"]
 	if cb.is_valid():
 		menu_panel.visible = false
+		dialog_bust.visible = false
 		_close_ui()
 		cb.call()
 
@@ -867,6 +878,7 @@ func _choose(i: int) -> void:
 func _close_ui() -> void:
 	_closed_at = Time.get_ticks_msec()
 	if not dialog_panel.visible and not menu_panel.visible and not victory_panel.visible:
+		dialog_bust.visible = false
 		get_tree().paused = false
 		if minimap != null:
 			minimap.visible = not _in_flashback
@@ -917,3 +929,25 @@ func _unhandled_input(event: InputEvent) -> void:
 			menu_panel.visible = false
 			_close_ui()
 		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+		_open_pause_menu()
+		get_viewport().set_input_as_handled()
+
+
+func _open_pause_menu() -> void:
+	var opts := [
+		{"text": "Tiếp tục chơi", "enabled": true, "cb": func(): pass},
+		{"text": "Nhật ký nhiệm vụ & Codex  [C]", "enabled": GS.story != null, "cb": func():
+			if GS.story != null:
+				GS.story.open_journal()},
+		{"text": "Bản đồ Thế giới  [M]", "enabled": not _in_flashback, "cb": func():
+			world_map.visible = true
+			get_tree().paused = true},
+		{"text": ("Ẩn" if help_panel.visible else "Hiện") + " hướng dẫn điều khiển  [H]", "enabled": true, "cb": func():
+			help_panel.visible = not help_panel.visible},
+		{"text": "Lưu tiến trình", "enabled": GS.story != null and SaveManager.quest("MQ_00_PROLOGUE_WAR") != "ACTIVE" and not GS.story.cutscene, "cb": func():
+			if GS.story != null:
+				GS.story.checkpoint()},
+	]
+	show_menu("MENU GAME", "Tàn Dư Của Bình Minh", opts, true, false)

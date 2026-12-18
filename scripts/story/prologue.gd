@@ -209,6 +209,8 @@ func begin() -> void:
 	GS.hud.set_flashback(true)
 	story.cam_base = Vector2(0, -108)
 	story.main.mute_ambience = true
+	if is_instance_valid(backdrop):
+		backdrop.visible = true
 	story.fade_rect.color.a = 1.0
 	story.go_instant(start_pos(), "Map_Prologue_Battlefield_Rift")
 	ash_fx.emitting = true
@@ -430,6 +432,7 @@ func _spawn_wave2() -> void:
 func _build_backdrop() -> void:
 	backdrop = CanvasLayer.new()
 	backdrop.layer = 1
+	backdrop.visible = false
 	story.main.add_child(backdrop)
 	var sh := Shader.new()
 	sh.code = """shader_type canvas_item;
