@@ -500,12 +500,12 @@ func _lyra_enters() -> void:
 	lyra_room.text_func = func(): return ""
 	var bowl := Sprite2D.new()
 	bowl.texture = load("res://assets/interior/bowl.png")
-	bowl.position = Vector2(7, -20)
+	bowl.position = Vector2(6, -18)
 	bowl.z_index = 1
 	preload("res://scripts/sprite_util.gd").apply_pixel_perfect(bowl)
 	lyra_room.add_child(bowl)
 	var steam := CPUParticles2D.new()
-	steam.position = Vector2(7, -26)
+	steam.position = Vector2(6, -23)
 	steam.amount = 8
 	steam.lifetime = 1.4
 	steam.direction = Vector2.UP
