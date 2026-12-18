@@ -39,8 +39,9 @@ void fragment() {
 		vec2 d = (uv - glow_pos) * vec2(1.777, 1.0);
 		float dist = length(d);
 		float pulse = 0.85 + 0.15 * sin(time_sec * 2.8);
-		float halo = exp(-dist * 3.8) * glow_strength * pulse;
-		float rays = pow(max(0.0001, 0.5 + 0.5 * sin(atan(d.y, d.x) * 8.0 + time_sec * 0.4)), 4.0) * exp(-dist * 5.0) * glow_strength * 0.55;
+		float ring_m = smoothstep(0.04, 0.12, dist);
+		float halo = exp(-dist * 3.8) * glow_strength * pulse * ring_m;
+		float rays = pow(max(0.0001, 0.5 + 0.5 * sin(atan(d.y, d.x) * 8.0 + time_sec * 0.4)), 4.0) * exp(-dist * 5.0) * glow_strength * 0.45 * ring_m;
 		col.rgb += glow_color * (halo + rays);
 	}
 

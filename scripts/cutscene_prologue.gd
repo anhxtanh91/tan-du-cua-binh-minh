@@ -147,17 +147,17 @@ func _ready() -> void:
 		})
 
 	bg_rect = ColorRect.new()
-	bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_rect.position = Vector2.ZERO
 	bg_rect.size = VIEW
 	bg_rect.color = Color(0.01, 0.01, 0.02, 1.0)
 	add_child(bg_rect)
 
-	# Ảnh anime HD với lọc tuyến tính (linear) + shader camera 60fps
+	# Ảnh anime HD đúng khung 16:9 (480x270 logic, lọc tuyến tính ở độ phân giải gốc trình duyệt)
 	art_rect = TextureRect.new()
-	art_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art_rect.position = Vector2.ZERO
 	art_rect.size = VIEW
 	art_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art_rect.stretch_mode = TextureRect.STRETCH_SCALE
 	art_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_mat = ShaderMaterial.new()
 	_mat.shader = ANIME_SHADER
@@ -181,7 +181,8 @@ func _ready() -> void:
 
 	# Lớp hiệu ứng hạt sống động phía trên tranh anime (chấm tiến độ hiển thị gọn trên thanh đen)
 	fx_layer = Control.new()
-	fx_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fx_layer.position = Vector2.ZERO
+	fx_layer.size = VIEW
 	fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fx_layer.draw.connect(_draw_fx)
 	add_child(fx_layer)
@@ -221,10 +222,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.physical_keycode == KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
 			_finish()
-		elif event.physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_F]:
+		elif scene_t >= 0.35 and event.physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_F]:
 			get_viewport().set_input_as_handled()
 			_next_scene()
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	elif scene_t >= 0.35 and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
 		_next_scene()
 
