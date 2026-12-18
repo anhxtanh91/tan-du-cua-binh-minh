@@ -936,6 +936,20 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _open_pause_menu() -> void:
+	var cur_scene: Node = get_tree().current_scene
+	var in_3d: bool = cur_scene != null and cur_scene.has_method("cycle_tod")
+	if in_3d:
+		var opts_3d := [
+			{"text": "Tiếp tục chơi", "enabled": true, "cb": func(): pass},
+			{"text": "Đổi thời gian trong ngày  [T]", "enabled": true, "cb": func():
+				if cur_scene != null and cur_scene.has_method("cycle_tod"):
+					cur_scene.call("cycle_tod")},
+			{"text": "Chuyển sang bản 2D đầy đủ cốt truyện", "enabled": true, "cb": func():
+				get_tree().paused = false
+				get_tree().change_scene_to_file("res://scenes/Main.tscn")},
+		]
+		show_menu("MENU GAME", "Quảng Trường Làng Peacehaven · HD-2D 3D", opts_3d, true, false)
+		return
 	var opts := [
 		{"text": "Tiếp tục chơi", "enabled": true, "cb": func(): pass},
 		{"text": "Nhật ký nhiệm vụ & Codex  [C]", "enabled": GS.story != null, "cb": func():
