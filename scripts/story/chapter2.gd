@@ -181,14 +181,20 @@ func _build_harbor() -> void:
 	story.sprite(CREF + "boat.png", H + Vector2(-190, 120), 0.8)
 	ship_docked = story.sprite(CREF + "boat.png", H + Vector2(-260, 10), 1.1, Color(0.75, 0.75, 0.8))
 	ship_docked.visible = false
-	# người
-	bram = story.npc("Trưởng bến cảng Bram", MERCHANT, H + Vector2(-40, 30), _talk_bram, Color(0.75, 0.85, 1.0))
-	tide = story.npc_tex("Lão ngư dân Tide", CREF + "oldman.png", H + Vector2(-150, 40), _talk_tide, Color(0.85, 0.85, 0.95))
+	# người (mỗi NPC cốt truyện có tạo hình & hoạt cảnh 8 hướng riêng)
+	bram = story.npc("Trưởng bến cảng Bram", MERCHANT, H + Vector2(-40, 30), _talk_bram)
+	bram.anim8_id = "bram"
+	tide = story.npc_tex("Lão ngư dân Tide", CREF + "oldman.png", H + Vector2(-150, 40), _talk_tide)
+	tide.anim8_id = "tide"
 	hanna = story.npc_tex("Thợ làm đèn Hanna", CREF + "lady.png", H + Vector2(300, -16), _talk_hanna)
-	doran = story.npc_tex("Lão Doran", CREF + "lord.png", H + Vector2(150, 206), _talk_doran, Color(0.85, 0.7, 0.65))
-	lena = story.npc_tex("Người mẹ Lena", CREF + "noble.png", T + Vector2(-160, 160), _talk_lena, Color(0.35, 0.33, 0.4))
+	hanna.anim8_id = "hanna"
+	doran = story.npc_tex("Lão Doran", CREF + "lord.png", H + Vector2(150, 206), _talk_doran)
+	doran.anim8_id = "doran"
+	lena = story.npc_tex("Người mẹ Lena", CREF + "noble.png", T + Vector2(-160, 160), _talk_lena)
+	lena.anim8_id = "lena"
 	lena.face = -1.0
-	aldous = story.npc_tex("Tu sĩ Aldous", CREF + "mage.png", H + Vector2(234, -46), _talk_aldous, Color(0.9, 0.8, 0.8))
+	aldous = story.npc_tex("Tu sĩ Aldous", CREF + "mage.png", H + Vector2(234, -46), _talk_aldous)
+	aldous.anim8_id = "aldous"
 	aldous.active = false
 	porter = story.npc_tex("Gã khuân vác", CREF + "porter.png", H + Vector2(40, -30), _talk_porter, Color(0.85, 0.85, 0.8))
 	ref_man = story.npc_tex("Người tị nạn", CREF + "walker.png", H + Vector2(80, -6), _talk_refugee, Color(0.75, 0.72, 0.7))
@@ -301,10 +307,9 @@ func _build_tower() -> void:
 	beacon = tower_room.prop("brazier", o + Vector2(160, 104), true, 1.2)       # chảo đốt lửa rỗng giữa đỉnh tháp
 	beacon_light = tower_room.light(o + Vector2(160, 80), 130, Color(0.7, 0.4, 1.0), 1.6, 0.25)
 	beacon_light.visible = false
-	wraith = story.npc("Bóng Ma Non", {"idle": [[13, 14, 15, 14], 4, true]}, o + Vector2(82, 72), _talk_wraith, Color(0.7, 0.95, 1.0, 0.85))
-	wraith.frames_dir = "res://assets/monsters"
-	wraith.frames_offset = Vector2(-21, -30)
-	wraith.sprite_scale = 0.7
+	wraith = story.npc("Bóng Ma Non", {"idle": [[13, 14, 15, 14], 4, true]}, o + Vector2(82, 72), _talk_wraith, Color(0.7, 0.95, 1.0, 0.88))
+	wraith.anim8_id = "ghost"
+	wraith.sprite_scale = 0.72
 	wraith.solid = false
 	# lớp kính lồng (vẽ đè lên Bóng Ma)
 	cage_glass = Node2D.new()
@@ -314,7 +319,8 @@ func _build_tower() -> void:
 		cage_glass.draw_rect(Rect2(-15, -46, 30, 44), Color(0.7, 0.9, 1.0, 0.14))
 		cage_glass.draw_line(Vector2(-10, -42), Vector2(-4, -30), Color(1, 1, 1, 0.35), 1.0))
 	story.main.add_child(cage_glass)
-	orin = story.npc("Lão gác tháp Orin", ELDER, o + Vector2(104, 108), _talk_orin, Color(0.85, 0.82, 0.9))
+	orin = story.npc("Lão gác tháp Orin", ELDER, o + Vector2(104, 108), _talk_orin)
+	orin.anim8_id = "orin"
 	orin.set("_dir", "n")
 	tower_room.light(o + Vector2(82, 60), 60, Color(0.6, 0.85, 1.0), 0.5, 0.2)
 	tower_room.light(o + Vector2(200, 60), 60, Color(1, 0.8, 0.55), 0.45, 0.15)
@@ -366,7 +372,8 @@ func _build_cellar() -> void:
 	cellar.light(o + Vector2(134, 50), 90, Color(0.45, 0.8, 1.0), 1.0, 0.2)
 	cellar.prop("res://assets/env/crates.png", o + Vector2(150, 120), true, 0.6)
 	cellar.decals.append([Rect2(o.x + 180, o.y + 70, 18, 60), Color(0.05, 0.05, 0.08, 0.8)])   # cống đá
-	vex = story.npc_tex("Tên buôn lậu Vex", CREF + "ranger.png", o + Vector2(170, 112), _talk_vex, Color(0.6, 0.6, 0.7))
+	vex = story.npc_tex("Tên buôn lậu Vex", CREF + "ranger.png", o + Vector2(170, 112), _talk_vex)
+	vex.anim8_id = "vex"
 	story.spot(o + Vector2(36, 132), func(): return "Leo lên" , func(): story.go(T + Vector2(130, 176)), 26.0)
 
 

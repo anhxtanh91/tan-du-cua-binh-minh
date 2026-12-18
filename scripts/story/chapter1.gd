@@ -229,6 +229,7 @@ func _build_crypt() -> void:
 	# bàn đá + Toma bị trói
 	crypt.prop("stone_table", o + Vector2(136, 132))
 	toma = story.npc("Kẻ lữ hành Toma", TOMA, o + Vector2(136, 128), _talk_toma)
+	toma.anim8_id = "toma"
 	toma.lying = true
 	toma.solid = false
 	# Lyra biến dị bóng tối
@@ -246,9 +247,11 @@ func _build_crypt() -> void:
 
 func _build_village() -> void:
 	maren = story.npc("Trưởng làng Maren", ELDER, W.FOUNTAIN + Vector2(58, 8), _talk_maren)
+	maren.anim8_id = "maren"
 	child = story.npc_tex("Đứa trẻ", "res://assets/env/cref/kid.png", W.WELL + Vector2(-34, 6), _talk_child)
 	toma_village = story.npc("Toma", {"idle": [[21, 37], 1.6, true]}, W.CHURCH_DOOR + Vector2(60, 40), func():
 		story.say([["Toma", "Ngươi... đã dùng chính máu mình thay cho ta. Ta không biết trả ơn thế nào. Nếu có dịp tới Bến Thuyền Gió, cứ nhắc tên Toma."]]))
+	toma_village.anim8_id = "toma"
 	toma_village.active = false
 	story.npc_tex("", "res://assets/interior/notice_board.png", W.NOTICE, _read_notice).text_func = func(): return "Đọc bảng thông báo"
 	story.spot(W.CHURCH_DOOR, func(): return "Vào Nhà Thờ Gỗ", _enter_church, 30.0)

@@ -10,28 +10,48 @@ var anims := {}                 # {"idle": [[frames], fps, loop], ...} từ fram
 var frames_dir := "res://assets/npc"
 var frames_offset := Vector2(-22, -46)
 var tex: Texture2D = null       # hoặc ảnh tĩnh
-var tint := Color.WHITE
-var sprite_scale := 1.0
+var tint := Color.WHITE:
+	set(v):
+		tint = v
+		_apply_visuals()
+var sprite_scale := 1.0:
+	set(v):
+		sprite_scale = v
+		_apply_visuals()
 var face := 1.0
 var reach := 24.0
 var talk: Callable              # gọi khi bấm F
 var text_func: Callable         # nhãn tương tác (mặc định "Nói chuyện với ...")
-var solid := true
+var solid := true:
+	set(v):
+		solid = v
+		if _cs:
+			_cs.set_deferred("disabled", (not v) or (not active))
 var active := true:
 	set(v):
 		active = v
 		visible = v
 		if _cs:
-			_cs.set_deferred("disabled", not v)
-var lying := false              # nằm (vật tế trên bàn đá)
-var silhouette := false         # bóng ngược sáng (Prologue)
+			_cs.set_deferred("disabled", (not v) or (not solid))
+var lying := false:             # nằm (vật tế trên bàn đá)
+	set(v):
+		lying = v
+		_apply_visuals()
+var silhouette := false:        # bóng ngược sáng (Prologue)
+	set(v):
+		silhouette = v
+		_apply_visuals()
 
 var sprite: Node2D
 var _cs: CollisionShape2D
 var _walk_to := Vector2.INF
 var _walk_speed := 40.0
 var _walk_done: Callable
-var anim8_id := ""            # sheet 8 hướng; để trống thì tự đoán
+var anim8_id := "":             # sheet 8 hướng; để trống thì tự đoán
+	set(v):
+		anim8_id = v
+		if is_node_ready() and v != "":
+			_attach_anim8(v)
 var _dir := "s"
 var _custom := false
 
@@ -60,15 +80,10 @@ func _ready() -> void:
 		var a := SU.make_sprite(frames_dir, anims, frames_offset)
 		A8.attach(a, anim8_id)
 		sprite = a
-		a.play("idle" if anims.has("idle") else anims.keys()[0])
-	sprite.scale = Vector2.ONE * sprite_scale
-	sprite.modulate = tint
-	if silhouette:
-		sprite.modulate = Color(0.05, 0.03, 0.05, 0.92)
-	if lying:
-		sprite.rotation = -PI / 2.0
-		sprite.position = Vector2(-22, 6)
+		if not anims.is_empty():
+			a.play("idle" if anims.has("idle") else anims.keys()[0])
 	add_child(sprite)
+	_apply_visuals()
 	if solid:
 		var body := StaticBody2D.new()
 		_cs = CollisionShape2D.new()
@@ -80,6 +95,34 @@ func _ready() -> void:
 		add_child(body)
 		_cs.disabled = not active
 	visible = active
+
+
+func _attach_anim8(id: String) -> void:
+	if not A8.available(id):
+		return
+	if not (sprite is AnimatedSprite2D):
+		if is_instance_valid(sprite):
+			sprite.queue_free()
+		var a8 := AnimatedSprite2D.new()
+		SU.apply_pixel_perfect(a8)
+		a8.sprite_frames = SpriteFrames.new()
+		sprite = a8
+		add_child(sprite)
+	A8.attach(sprite as AnimatedSprite2D, id)
+	_apply_visuals()
+
+
+func _apply_visuals() -> void:
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	sprite.scale = Vector2.ONE * sprite_scale
+	sprite.modulate = Color(0.05, 0.03, 0.05, 0.92) if silhouette else tint
+	if lying:
+		sprite.rotation = -PI / 2.0
+		sprite.position = Vector2(-22, 6)
+	else:
+		sprite.rotation = 0.0
+		sprite.position = Vector2.ZERO
 
 
 func play(anim_name: String) -> void:

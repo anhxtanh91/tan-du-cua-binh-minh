@@ -52,7 +52,7 @@ const MARKET_THEMES := [
 	["vukhi", "VŨ KHÍ & GIÁP", "Lão bán đồ sắt", "Hôm nay có hàng mới! Kiếm, khiên, rìu... toàn đồ rèn tay.", {"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}],
 	["duoclieu", "DƯỢC LIỆU", "Người bán thuốc", "Thuốc hồi máu, dầu đèn, nước thánh. Đi đường đêm thì phải có.", {"idle": [[21, 37], 1.6, true], "walk": [[38, 39, 40, 41], 6, true]}],
 	["ca", "CÁ & THỰC PHẨM", "Ông bán cá", "Cá từ Bến Thuyền Gió đây. Tươi lắm, còn giãy!", {"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}],
-	["sach", "SÁCH & BẢN ĐỒ", "Người bán sách", "Bản đồ, sách cổ... và vài lọ thuốc cho người đi xa.", {}],
+	["sach", "SÁCH & BẢN ĐỒ", "Người bán sách", "Bản đồ, sách cổ... và vài lọ thuốc cho người đi xa.", {"idle": [[23, 42], 1.4, true], "walk": [[43, 44, 45, 46], 4, true]}],
 	["vai", "VẢI & TRANG BỊ", "Cô bán vải", "Vải từ Thành Phố Cảng, dệt tay cả đấy.", {"idle": [[24, 47], 1.4, true], "walk": [[48, 49, 50, 51], 4, true]}],
 ]
 ## Thế giới mở Aethelgard bao quanh khối làng cũ. Dữ liệu sinh từ bản đồ của bạn (tools/gen_world.py):

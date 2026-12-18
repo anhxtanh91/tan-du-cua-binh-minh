@@ -105,18 +105,20 @@ func build() -> void:
 	rift.a_rel = Vector2(16, 40)
 	rift.b_rel = Vector2(372, 236)
 	story.main.add_child(rift)
-	# đồng minh phía trước, quay LƯNG về người chơi, ngược sáng trong khói tro
+	# đồng minh phía trước: Aelion (Tiên tộc cao mảnh mai), Thrain (Người Lùn thấp đô con), Kẻ phản bội (ngược sáng tối om)
 	aelion = story.npc("Cung thủ Tiên Tộc", {"idle": [[12, 27], 1.6, true]}, o + AELION_AT)
 	thrain = story.npc("Chiến binh Người Lùn", {"idle": [[17, 18], 3, true]}, o + THRAIN_AT)
 	traitor = story.npc("Kỵ sĩ", {"idle": [[1, 52], 1.4, true], "walk": [[53, 54, 55, 56], 6, true]}, o + TRAITOR_AT)
 	for n in [aelion, thrain, traitor]:
-		n.silhouette = true
 		n.solid = false
 		n.text_func = func(): return ""
 		n.set("_dir", "n")
-	aelion.anim8_id = "lyra"
-	thrain.anim8_id = "garan"
-	traitor.anim8_id = "guard"
+	aelion.anim8_id = "aelion"
+	aelion.tint = Color(0.86, 0.80, 0.88, 0.98)
+	thrain.anim8_id = "thrain"
+	thrain.tint = Color(0.88, 0.80, 0.84, 0.98)
+	traitor.anim8_id = "traitor"
+	traitor.silhouette = true
 	# Malakor giao chiến giữa sân đá ngay từ đầu (chưa nhận đòn: đang đấu với Aelion và Thrain)
 	malakor = MALAKOR_GD.new()
 	malakor.position = o + MALAKOR_AT
