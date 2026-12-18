@@ -170,17 +170,11 @@ func _add_ramp_collider(parent: Node3D, pos: Vector3, size: Vector3, rot_x_deg: 
 func _build_stone_balustrade(parent: Node3D, start_x: float, end_x: float, y: float, z: float, mat_stone: Material) -> void:
 	var width: float = absf(end_x - start_x)
 	var mid_x: float = (start_x + end_x) * 0.5
-	# Bottom plinth + top rail
-	_add_box(parent, Vector3(mid_x, y + 0.10, z), Vector3(width, 0.20, 0.34), mat_stone, true)
-	_add_box(parent, Vector3(mid_x, y + 0.66, z), Vector3(width + 0.10, 0.14, 0.40), mat_stone, false)
-	# Carved balusters every 0.55m
-	var count: int = maxi(2, int(width / 0.55))
-	for i in range(count + 1):
-		var bx: float = lerpf(start_x, end_x, float(i) / float(count))
-		var is_post: bool = (i == 0 or i == count or i % 4 == 0)
-		var pw: float = 0.28 if is_post else 0.14
-		var ph: float = 0.78 if is_post else 0.48
-		_add_box(parent, Vector3(bx, y + ph * 0.5, z), Vector3(pw, ph, pw), mat_stone, false)
+	# Clean carved stone parapet wall + top rail + corner pillars (fast low draw-call)
+	_add_box(parent, Vector3(mid_x, y + 0.30, z), Vector3(width, 0.58, 0.28), mat_stone, true)
+	_add_box(parent, Vector3(mid_x, y + 0.64, z), Vector3(width + 0.12, 0.14, 0.38), mat_stone, false)
+	_add_box(parent, Vector3(start_x, y + 0.40, z), Vector3(0.32, 0.80, 0.32), mat_stone, false)
+	_add_box(parent, Vector3(end_x, y + 0.40, z), Vector3(0.32, 0.80, 0.32), mat_stone, false)
 
 
 func _build_world_geometry() -> void:
@@ -281,34 +275,60 @@ func _build_world_geometry() -> void:
 		_build_street_lamp(geo, lp)
 
 
+func _build_far_house(parent: Node3D, pos: Vector3, wall_mat: Material, roof_mat: Material, rot_y_deg: float) -> void:
+	# Lightweight 2-mesh distant village house (no shadows/colliders for 60 FPS WebGL2)
+	var h: Node3D = Node3D.new()
+	h.position = pos
+	h.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
+	parent.add_child(h)
+	var body: MeshInstance3D = MeshInstance3D.new()
+	var bm: BoxMesh = BoxMesh.new()
+	bm.size = Vector3(4.6, 3.4, 3.6)
+	body.mesh = bm
+	body.material_override = wall_mat
+	body.position = Vector3(0.0, 1.7, 0.0)
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	h.add_child(body)
+	var roof: MeshInstance3D = MeshInstance3D.new()
+	var pm: PrismMesh = PrismMesh.new()
+	pm.size = Vector3(5.2, 2.4, 4.2)
+	roof.mesh = pm
+	roof.material_override = roof_mat
+	roof.position = Vector3(0.0, 4.55, 0.0)
+	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	h.add_child(roof)
+
+
 func _build_distant_backdrop() -> void:
-	## Eliminates the flat brown horizon (image_2.png) with a rich multi-layered distant village + alpine mountain ridge!
+	## Eliminates the flat brown horizon (image_2.png) with a lightweight distant village + alpine mountain ridge!
 	var bg: Node3D = Node3D.new()
 	bg.name = "DistantBackdrop"
 	add_child(bg)
 
-	var roof_far: StandardMaterial3D = _make_mat("res://assets/hd2d/roof_slate.png", Vector3(3.0, 2.0, 1.0), 0.85, Color(0.62, 0.72, 0.78))
-	var hill_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/ground_moss.png", Vector3(18.0, 6.0, 1.0), 0.96, Color(0.46, 0.56, 0.48))
+	var wall_far: StandardMaterial3D = _make_mat("res://assets/hd2d/gable_timber.png", Vector3(2.0, 1.4, 1.0), 0.92, Color(0.74, 0.74, 0.76))
+	var roof_far: StandardMaterial3D = _make_mat("res://assets/hd2d/roof_slate.png", Vector3(3.0, 2.0, 1.0), 0.85, Color(0.58, 0.68, 0.76))
+	var hill_mat: StandardMaterial3D = _make_mat("res://assets/hd2d/ground_moss.png", Vector3(18.0, 6.0, 1.0), 0.96, Color(0.44, 0.54, 0.46))
 
-	# Raised terraced hill behind the upper village square so distant roofs rise organically like Octopath!
-	_add_box(bg, Vector3(0.0, 1.2, -17.5), Vector3(56.0, 3.6, 10.0), hill_mat, false)
-	_add_box(bg, Vector3(0.0, 2.6, -24.5), Vector3(72.0, 6.0, 10.0), hill_mat, false)
+	# Raised terraced hill behind the upper village square (no shadow casting for speed)
+	var h1: MeshInstance3D = _add_box(bg, Vector3(0.0, 1.2, -17.5), Vector3(56.0, 3.6, 10.0), hill_mat, false)
+	h1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var h2: MeshInstance3D = _add_box(bg, Vector3(0.0, 2.6, -24.5), Vector3(72.0, 6.0, 10.0), hill_mat, false)
+	h2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Second row of distant Octopath half-timbered town houses on the hill (visible behind the main roofs!)
+	# Lightweight second row of distant village houses on the hill behind the main roofs
 	var far_houses: Array[Array] = [
-		[Vector3(-14.5, 2.8, -16.2), 14.0, true],
-		[Vector3(-6.2, 3.0, -16.6), 6.0, false],
-		[Vector3(5.8, 3.0, -16.6), -8.0, true],
-		[Vector3(14.2, 2.8, -16.2), -14.0, false],
-		[Vector3(-11.0, 4.6, -21.5), 10.0, false],
-		[Vector3(0.0, 4.8, -22.2), 0.0, true],
-		[Vector3(11.0, 4.6, -21.5), -10.0, false],
+		[Vector3(-14.0, 2.8, -16.4), 14.0],
+		[Vector3(-6.2, 3.0, -16.8), 6.0],
+		[Vector3(6.2, 3.0, -16.8), -8.0],
+		[Vector3(14.0, 2.8, -16.4), -14.0],
+		[Vector3(-10.5, 4.6, -21.5), 10.0],
+		[Vector3(0.0, 4.8, -22.2), 0.0],
+		[Vector3(10.5, 4.6, -21.5), -10.0],
 	]
 	for fh in far_houses:
 		var fpos: Vector3 = fh[0]
 		var frot: float = fh[1]
-		var fban: bool = fh[2]
-		_build_octopath_house(bg, fpos, roof_far, false, fban, frot, false)
+		_build_far_house(bg, fpos, wall_far, roof_far, frot)
 
 	# Wide panoramic 3D Mountain & Evergreen Pine Forest Ridge behind the distant village
 	var m_tex: Texture2D = load("res://assets/hd2d/mountain_backdrop.png")
@@ -324,10 +344,9 @@ func _build_distant_backdrop() -> void:
 			m_spr.position = Vector3(mx, 10.5, -29.5)
 			bg.add_child(m_spr)
 
-	# Dense background evergreen pines filling every gap between upper roofs
-	for px in [-18.0, -13.0, -9.0, -4.5, 4.5, 9.0, 13.0, 18.0]:
-		_add_prop_sprite3d(bg, "res://assets/env/tree_pine.png", Vector3(px, 2.8, -14.8), 0.062, false)
-		_add_prop_sprite3d(bg, "res://assets/env/tree_oak.png", Vector3(px + 2.0, 3.8, -19.2), 0.068, false)
+	# Background evergreen pines filling gaps between upper roofs
+	for px in [-14.0, -8.5, -4.2, 4.2, 8.5, 14.0]:
+		_add_prop_sprite3d(bg, "res://assets/env/tree_pine.png", Vector3(px, 2.8, -14.8), 0.064, false)
 
 
 func _build_fountain(parent: Node3D, pos: Vector3) -> void:
