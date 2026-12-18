@@ -324,6 +324,8 @@ void fragment(){
 	dialog_bust = TextureRect.new()
 	dialog_bust.visible = false
 	dialog_bust.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dialog_bust.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dialog_bust.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	dialog_bust.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	root.add_child(dialog_bust)
 	dialog_panel = _panel(Color(0.05, 0.05, 0.09, 0.95))
@@ -338,6 +340,8 @@ void fragment(){
 	dialog_face_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dialog_face = TextureRect.new()
 	dialog_face.custom_minimum_size = Vector2(40, 40)
+	dialog_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dialog_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	dialog_face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	dialog_face_box.add_child(dialog_face)
 	dh.add_child(dialog_face_box)
@@ -662,7 +666,11 @@ func blink_rot(t := 2.4) -> void:
 	_rot_blink = t
 
 
+var _in_flashback := false
+
+
 func set_flashback(on: bool) -> void:
+	_in_flashback = on
 	if minimap:
 		minimap.visible = not on
 	if clock_ui:
@@ -704,6 +712,8 @@ func show_dialog(lines: Array, on_done := Callable()) -> void:
 	menu_panel.visible = false
 	if help_panel != null:
 		help_panel.visible = false
+	if minimap != null:
+		minimap.visible = false
 	_dialog_lines = lines
 	_dialog_idx = 0
 	_dialog_done = on_done
@@ -724,7 +734,7 @@ const PORTRAITS := [
 	["Kael", "kael", Color.WHITE], ["???", "kael", Color.WHITE],
 	["Cung thủ Tiên Tộc", "aelion", Color.WHITE], ["Aelion", "aelion", Color.WHITE],
 	["Chiến binh Người Lùn", "thrain", Color.WHITE], ["Thrain", "thrain", Color.WHITE],
-	["Nữ tu Lyra", "lyra", Color.WHITE], ["Lyra", "lyra_dark", Color(1.0, 0.85, 1.0)],
+	["Nữ tu Lyra", "lyra", Color.WHITE], ["Lyra", "lyra_dark", Color.WHITE],
 	["Maren", "elder", Color.WHITE], ["Orin", "elder", Color(0.85, 0.82, 0.9)],
 	["Ông lão", "elder", Color.WHITE], ["Ông cụ", "elder", Color.WHITE], ["Cụ già", "elder", Color.WHITE],
 	["Bà cụ", "elder_f", Color.WHITE], ["Garan", "garan", Color.WHITE], ["Lính gác", "guard", Color.WHITE],
@@ -760,12 +770,17 @@ func _set_portrait(speaker: String) -> void:
 	dialog_face_box.visible = face != null
 	if bust:
 		dialog_bust.texture = bust
-		dialog_bust.size = bust.get_size()
+		var hd_bust := bust.get_height() > 220
+		dialog_bust.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if hd_bust else CanvasItem.TEXTURE_FILTER_NEAREST
+		var bh: float = 152.0 if hd_bust else float(bust.get_height())
+		var bw: float = roundf(bh * float(bust.get_width()) / maxf(1.0, float(bust.get_height()))) if hd_bust else float(bust.get_width())
+		dialog_bust.size = Vector2(bw, bh)
 		dialog_bust.modulate = tint
 		# đứng bên trái, phần thân dưới khuất sau khung thoại
-		dialog_bust.position = Vector2(46, dialog_panel.position.y + 20 - bust.get_height())
+		dialog_bust.position = Vector2(46, dialog_panel.position.y + 20 - bh)
 	if face:
 		dialog_face.texture = face
+		dialog_face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if face.get_height() > 64 else CanvasItem.TEXTURE_FILTER_NEAREST
 		dialog_face.modulate = tint
 
 
@@ -792,6 +807,8 @@ func show_menu(title: String, desc: String, options: Array, cancelable := true, 
 	_menu_bottom = bottom_dialog
 	if help_panel != null:
 		help_panel.visible = false
+	if minimap != null:
+		minimap.visible = false
 	dialog_panel.visible = false
 	dialog_bust.visible = false
 	menu_title.text = title
@@ -850,6 +867,8 @@ func _close_ui() -> void:
 	_closed_at = Time.get_ticks_msec()
 	if not dialog_panel.visible and not menu_panel.visible and not victory_panel.visible:
 		get_tree().paused = false
+		if minimap != null:
+			minimap.visible = not _in_flashback
 
 
 func recently_closed() -> bool:

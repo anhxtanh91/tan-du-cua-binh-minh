@@ -863,7 +863,7 @@ func _update_sprite() -> void:
 		hop = -sin(t * PI) * 14.0
 	if dust != null:
 		dust.emitting = running and state == S.IDLE and moving and not lying
-	sprite.position = Vector2(-10.0, 4.0) if lying else Vector2(0.0, hop + (-2.0 if seated else 0.0))
+	sprite.position = Vector2(0.0, -4.0) if lying else Vector2(0.0, hop + (-2.0 if seated else 0.0))
 	sprite.scale = Vector2(1.03, 0.88) if seated else Vector2.ONE
 	var m := Color(1, 1, 1, 0.6 if iframe_timer > 0.0 else 1.0)
 	if hurt_flash > 0.0:
@@ -873,7 +873,7 @@ func _update_sprite() -> void:
 	if state == S.DEAD:
 		m = Color(0.5, 0.5, 0.5, 0.8)
 	sprite.modulate = m
-	sprite.rotation = (-PI / 2.0) if lying else (PI / 2.0 if state == S.DEAD else 0.0)
+	sprite.rotation = PI / 2.0 if state == S.DEAD else 0.0
 	queue_redraw()
 	overlay.queue_redraw()
 

@@ -234,7 +234,8 @@ func _build_crypt() -> void:
 	toma.lying = true
 	toma.solid = false
 	# Lyra biến dị bóng tối
-	lyra_dark = story.npc("Lyra", LYRA_NIGHT, o + Vector2(176, 122), _talk_lyra_dark, Color(1.0, 0.85, 1.0))
+	lyra_dark = story.npc("Lyra", LYRA_NIGHT, o + Vector2(176, 122), _talk_lyra_dark, Color.WHITE)
+	_attach_lyra_frames(lyra_dark, "lyra_dark", "cast", 6.0, 9.0)
 	# nhật ký đẫm máu trên bàn đá cạnh lối vào
 	crypt.prop("table", o + Vector2(70, 180))
 	diary = crypt.prop("diary", o + Vector2(70, 170), false)
@@ -369,9 +370,10 @@ func _refresh() -> void:
 # ------------------------------------------------------------ Chương 1 · Cảnh 1: Căn Phòng Mùi Thuốc Đắng (06:00)
 func wake_up() -> void:
 	var o: Vector2 = backroom.rect.position
-	_wake_pos = o + Vector2(142, 118)
-	story.go_instant(o + Vector2(150, 98), "Map_Church_Backroom")
+	_wake_pos = o + Vector2(128, 120)
+	story.go_instant(o + Vector2(150, 102), "Map_Church_Backroom")
 	GS.player.lying = true
+	GS.player.facing = Vector2.DOWN
 	GS.player.weapon_unlocked = false
 	if sword_sprite != null:
 		sword_sprite.visible = true
@@ -459,6 +461,33 @@ func _read_nametag() -> void:
 	_lyra_enters()
 
 
+func _attach_lyra_frames(npc: Node2D, prefix: String, act_name: String, fps_idle := 6.0, fps_act := 9.0) -> void:
+	var spr: AnimatedSprite2D = npc.sprite as AnimatedSprite2D
+	if spr == null:
+		return
+	if spr.has_meta("a8"):
+		spr.remove_meta("a8")
+	var sf := SpriteFrames.new()
+	sf.add_animation("idle")
+	sf.set_animation_speed("idle", fps_idle)
+	sf.set_animation_loop("idle", true)
+	for i in range(6):
+		var t: Texture2D = load("res://assets/allies/%s_idle_%d.png" % [prefix, i])
+		if t != null:
+			sf.add_frame("idle", t)
+	sf.add_animation(act_name)
+	sf.set_animation_speed(act_name, fps_act)
+	sf.set_animation_loop(act_name, true)
+	for i in range(6):
+		var t2: Texture2D = load("res://assets/allies/%s_%s_%d.png" % [prefix, act_name, i])
+		if t2 != null:
+			sf.add_frame(act_name, t2)
+	spr.sprite_frames = sf
+	spr.centered = false
+	spr.offset = Vector2(-32, -60)
+	spr.play("idle")
+
+
 # ------------------------------------------------------------ Chương 1 · Cảnh 2: Lời Nói Dối Ấm Áp Của Nữ Tu Sĩ
 func _lyra_enters() -> void:
 	story.lock(true)
@@ -466,6 +495,7 @@ func _lyra_enters() -> void:
 	FX.spawn_text(story.ysort, o + Vector2(96, 128), "Kẹẹt...", Color(0.9, 0.85, 0.75))
 	await story.wait(0.6)
 	lyra_room = story.npc("Nữ tu Lyra", LYRA_DAY, o + Vector2(96, 140), Callable())
+	_attach_lyra_frames(lyra_room, "lyra", "walk", 6.0, 9.0)
 	lyra_room.solid = false
 	lyra_room.text_func = func(): return ""
 	var bowl := Sprite2D.new()
