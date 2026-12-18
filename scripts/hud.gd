@@ -291,10 +291,11 @@ void fragment(){
 	head_prompt.visible = false
 	root.add_child(head_prompt)
 
-	# Thông báo
+	# Thông báo (đặt phía trên cùng để không bao giờ bị chân dung bán thân đè lên chữ)
 	toast_box = VBoxContainer.new()
-	toast_box.position = Vector2(100, 118)
+	toast_box.position = Vector2(100, 22)
 	toast_box.size = Vector2(280, 60)
+	toast_box.z_index = 5
 	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_box.add_theme_constant_override("separation", 1)
 	root.add_child(toast_box)

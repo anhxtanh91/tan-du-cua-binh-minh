@@ -471,17 +471,17 @@ func _attach_lyra_frames(npc: Node2D, prefix: String, act_name: String, fps_idle
 	sf.add_animation("idle")
 	sf.set_animation_speed("idle", fps_idle)
 	sf.set_animation_loop("idle", true)
-	for i in range(6):
-		var t: Texture2D = load("res://assets/allies/%s_idle_%d.png" % [prefix, i])
-		if t != null:
-			sf.add_frame("idle", t)
+	for i in range(4):
+		var p1 := "res://assets/allies/%s_idle_%d.png" % [prefix, i]
+		if ResourceLoader.exists(p1):
+			sf.add_frame("idle", load(p1))
 	sf.add_animation(act_name)
 	sf.set_animation_speed(act_name, fps_act)
 	sf.set_animation_loop(act_name, true)
-	for i in range(6):
-		var t2: Texture2D = load("res://assets/allies/%s_%s_%d.png" % [prefix, act_name, i])
-		if t2 != null:
-			sf.add_frame(act_name, t2)
+	for i in range(4):
+		var p2 := "res://assets/allies/%s_%s_%d.png" % [prefix, act_name, i]
+		if ResourceLoader.exists(p2):
+			sf.add_frame(act_name, load(p2))
 	spr.sprite_frames = sf
 	spr.centered = false
 	spr.offset = Vector2(-32, -60)
