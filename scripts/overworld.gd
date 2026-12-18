@@ -1015,6 +1015,7 @@ func _tex_sprite(tex: Texture2D, p: Vector2) -> Node2D:
 func _market_stall(q: Vector2, th: Array) -> void:
 	var box := Node2D.new()
 	box.position = q
+	box.y_sort_enabled = true
 	_add(box)
 	var back: Node2D = PROP.new()
 	back.kind = "sprite"

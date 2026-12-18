@@ -8,6 +8,10 @@ var colors := [Color("#c8423a"), Color("#e8b84a"), Color("#4a7cc8"), Color("#5aa
 var _t := 0.0
 
 
+func _ready() -> void:
+	z_index = 2
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	queue_redraw()

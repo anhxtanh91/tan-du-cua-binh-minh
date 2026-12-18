@@ -236,9 +236,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var w := tex.get_size().x
-	draw_set_transform(Vector2(0, -1), 0.0, Vector2(1.0, 0.4))
-	draw_circle(Vector2.ZERO, minf(w * 0.32, 12.0), Color(0, 0, 0, 0.28))
+	SU.draw_char_shadow(self, spr, GS.sun_shadow_params())
 
 
 func _blocked_by_player() -> bool:

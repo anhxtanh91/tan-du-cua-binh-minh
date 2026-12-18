@@ -247,6 +247,7 @@ func _update_sprite() -> void:
 		if is_walking():
 			_dir = A8.dir8(path[0] - position, _dir)
 		A8.play(sprite, is_walking(), _dir)
+		queue_redraw()
 		return
 	A8.legacy(sprite)
 	sprite.flip_h = face < 0.0
@@ -257,11 +258,12 @@ func _update_sprite() -> void:
 		sprite.flip_h = false
 	else:
 		SU.play(sprite, "idle")
+	queue_redraw()
 
 
 func _draw() -> void:
 	if not is_hidden:
-		draw_circle(Vector2(0, -1), 6, Color(0, 0, 0, 0.3))
+		SU.draw_char_shadow(self, sprite, GS.sun_shadow_params())
 
 
 ## Thân va chạm ở chân để Kael không đi xuyên NPC

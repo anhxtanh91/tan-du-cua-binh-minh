@@ -181,6 +181,19 @@ func _play(k: String, db := -3.0, pitch := 1.0) -> void:
 	p.play()
 
 
+const CUTSCENE_GD := preload("res://scripts/cutscene_prologue.gd")
+
+
+func _play_cutscene(from_idx: int, to_idx: int) -> void:
+	if "--storytest" in OS.get_cmdline_user_args():
+		return
+	var cs := CUTSCENE_GD.new()
+	cs.start_scene = from_idx
+	cs.end_scene = to_idx
+	story.main.add_child(cs)
+	await cs.finished
+
+
 # ------------------------------------------------------------ Cảnh 1
 func begin() -> void:
 	active = true
@@ -198,10 +211,12 @@ func begin() -> void:
 	GS.player.facing = Vector2.UP
 	_drone.play()
 	_heart.play()
-	await story.wait(0.6)
-	story.fade(0.0, 1.6)
 	_play("horn", -2.0)
-	await story.title_card("500 năm trước", "Phế Tích Battlefield · dưới chân Tháp Black Tower", 2.2)
+	# Cutscene mở màn chậm rãi bằng hình ảnh (Nhật thực Lumina-Nox & 4 đồng minh dưới chân Tháp Đen)
+	await _play_cutscene(0, 1)
+	await story.wait(0.3)
+	story.fade(0.0, 1.4)
+	await story.title_card("500 năm trước", "Phế Tích Battlefield · dưới chân Tháp Black Tower", 2.0)
 	story.lock(false)
 	_spawn_wave1()
 
@@ -587,6 +602,8 @@ func _betrayal() -> void:
 		await story.wait(0.1)
 	story.lock(true)
 	tag.queue_free()
+	# Cutscene cận cảnh chậm rãi bằng hình ảnh: mũi giáo sau lưng, thẻ tên KAEL, Vết Nứt Balance & mảnh Hắc Thiết găm tay trái
+	await _play_cutscene(2, 3)
 	# Lumina-Nox lóe quầng sáng trắng–đen nuốt chửng màn hình
 	story.flash_rect.color = Color(1, 1, 1, 1)
 	await story.wait(0.2)
@@ -661,9 +678,10 @@ func _cut_to_peacehaven() -> void:
 		veins.queue_free()
 	if is_instance_valid(backdrop):
 		backdrop.queue_free()
-	await story.wait(1.0)
+	await story.wait(0.8)
 	_drip.play()
-	await story.wait(3.2)
+	# Cutscene thức tỉnh chậm rãi bằng hình ảnh: giọt nước rơi, nắng bình minh soi băng tay trái, kiếm mẻ & thẻ KAEL
+	await _play_cutscene(4, 4)
 	active = false
 	stage = 6
 	GS.player.move_mult = 1.0

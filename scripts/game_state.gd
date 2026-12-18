@@ -160,6 +160,29 @@ func darkness() -> float:
 	return clampf(1.0 - (ambient_color().get_luminance() - lo) / (hi - lo), 0.0, 1.0)
 
 
+## Thông số đổ bóng động theo thời gian trong ngày (mặt trời Đông -> Tây ban ngày, ánh trăng ban đêm).
+## Trong phòng nội thất tự động thu gọn thành bóng tiếp đất dịu nhẹ.
+func sun_shadow_params() -> Dictionary:
+	if main != null and "story" in main and main.story != null and main.story.current_room != null:
+		return {"skew": 0.0, "scale_y": 0.22, "alpha": 0.22, "color": Color(0.05, 0.04, 0.08, 0.22), "outdoor": false}
+	var h := hour_f()
+	if h >= 5.5 and h <= 18.5:
+		var t := (h - 5.5) / 13.0                 # 0 = bình minh, 0.5 = giữa trưa, 1 = hoàng hôn
+		var sun_arc := sin(t * PI)                # 0 ở chân trời, 1 ở đỉnh đầu
+		var skew := lerpf(-1.25, 1.25, t)         # sáng bóng ngả Tây (-), chiều ngả Đông (+)
+		var scale_y := lerpf(0.62, 0.26, sun_arc) # bóng dài sáng/chiều, ngắn giữa trưa
+		var alpha := lerpf(0.20, 0.38, smoothstep(0.0, 0.25, sun_arc))
+		var col := Color(0.08, 0.06, 0.14, alpha).lerp(Color(0.04, 0.05, 0.10, alpha), sun_arc)
+		return {"skew": skew, "scale_y": scale_y, "alpha": alpha, "color": col, "outdoor": true}
+	# Ban đêm: bóng ánh trăng dịu xanh tím
+	var nh := fmod(h - 18.5 + 24.0, 24.0) / 11.0
+	var moon_arc := sin(clampf(nh, 0.0, 1.0) * PI)
+	var m_skew := lerpf(-0.75, 0.75, clampf(nh, 0.0, 1.0))
+	var m_alpha := lerpf(0.14, 0.24, moon_arc)
+	return {"skew": m_skew, "scale_y": lerpf(0.45, 0.28, moon_arc), "alpha": m_alpha,
+		"color": Color(0.05, 0.04, 0.12, m_alpha), "outdoor": true}
+
+
 func add_item(kind: String, n: int) -> void:
 	if items.has(kind):
 		items[kind] = int(items[kind]) + n

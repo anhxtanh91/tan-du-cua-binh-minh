@@ -6,6 +6,10 @@ var tex: Texture2D        # ảnh đài nước cắt từ ảnh mẫu (null = v
 var _t := 0.0
 
 
+var _shadow_node: Node2D
+var _last_shadow_min := -999.0
+
+
 func _ready() -> void:
 	add_to_group("interactable")
 	var body := StaticBody2D.new()
@@ -17,6 +21,10 @@ func _ready() -> void:
 	if tex != null:
 		reach = 64.0
 		var sz := tex.get_size()
+		_shadow_node = Node2D.new()
+		_shadow_node.show_behind_parent = true
+		_shadow_node.draw.connect(_draw_fountain_shadow)
+		add_child(_shadow_node)
 		var spr := Sprite2D.new()
 		spr.texture = tex
 		spr.centered = false
@@ -30,8 +38,23 @@ func _ready() -> void:
 	add_child(body)
 
 
+func _draw_fountain_shadow() -> void:
+	if tex == null:
+		return
+	var sp := GS.sun_shadow_params()
+	var col: Color = sp["color"]
+	var sz := tex.get_size()
+	var xf := Transform2D(Vector2(1.0, 0.0), Vector2(sp["skew"], sp["scale_y"]), Vector2(0.0, 1.0))
+	_shadow_node.draw_set_transform_matrix(xf)
+	_shadow_node.draw_texture(tex, Vector2(-floor(sz.x / 2.0), -sz.y), Color(col.r * 0.15, col.g * 0.15, col.b * 0.25, col.a))
+	_shadow_node.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	if _shadow_node != null and absf(GS.minutes - _last_shadow_min) >= 4.0:
+		_last_shadow_min = GS.minutes
+		_shadow_node.queue_redraw()
 	queue_redraw()
 
 

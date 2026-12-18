@@ -177,7 +177,7 @@ func _ready() -> void:
 		"vault": [[15], 1, true],
 		"hurt": [[13], 1, true],
 	}, Vector2(-23, -38))
-	A8.attach(sprite, "kael")
+	A8.attach(sprite, "kael", A8.IDLE_FPS, A8.WALK_FPS, true)
 	add_child(sprite)
 	# bụi dưới chân khi chạy
 	dust = CPUParticles2D.new()
@@ -830,7 +830,7 @@ func _update_sprite() -> void:
 				# 8 hướng x 12 frame: hướng lấy theo vận tốc khi đang đi -> không bao giờ đi lùi
 				if moving:
 					_a8_dir = A8.dir8(velocity, _a8_dir)
-				A8.play(sprite, moving, _a8_dir, 1.5 if running else 1.0)
+				A8.play(sprite, moving, _a8_dir, 1.5 if running else 1.0, running)
 			elif moving:
 				idle_since = -1
 				SU.play(sprite, ("run_" if running else "walk_") + _dir_name(look))
@@ -858,11 +858,12 @@ func _update_sprite() -> void:
 		m = Color(0.5, 0.5, 0.5, 0.8)
 	sprite.modulate = m
 	sprite.rotation = PI / 2 if state == S.DEAD else 0.0
+	queue_redraw()
 	overlay.queue_redraw()
 
 
 func _draw() -> void:
-	draw_circle(Vector2(0, -1), 6, Color(0, 0, 0, 0.3))
+	SU.draw_char_shadow(self, sprite, GS.sun_shadow_params())
 
 
 func _draw_overlay() -> void:

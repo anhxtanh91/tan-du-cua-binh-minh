@@ -65,11 +65,13 @@ func _anim(nm: String) -> void:
 		if nm == "walk" and v.length() > 0.01:
 			_dir = A8.dir8(v, _dir)
 		A8.play(sprite, nm == "walk", _dir if nm == "walk" else "w")
+		queue_redraw()
 		return
 	_last = position
 	A8.legacy(sprite)
 	sprite.flip_h = true
 	SU.play(sprite, nm)
+	queue_redraw()
 
 
 func interact_text() -> String:
@@ -100,7 +102,7 @@ func interact() -> void:
 
 
 func _draw() -> void:
-	draw_circle(Vector2(0, -1), 6, Color(0, 0, 0, 0.3))
+	SU.draw_char_shadow(self, sprite, GS.sun_shadow_params())
 
 
 ## Thân va chạm ở chân để Kael không đi xuyên NPC

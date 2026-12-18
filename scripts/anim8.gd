@@ -18,8 +18,10 @@ const COLS := 12
 const PIVOT := Vector2(32, 60)
 const IDLE_FPS := 8.0
 const WALK_FPS := 14.0
+const RUN_FPS := 18.0
 
 static var _cache := {}
+static var _run_cache := {}
 
 
 static func sheet_path(id: String) -> String:
@@ -34,9 +36,9 @@ static func available(id: String) -> bool:
 	return _cache[id]
 
 
-## Thêm các animation "a8_idle_<hướng>", "a8_walk_<hướng>" vào sprite (nếu có sheet).
+## Thêm các animation "a8_idle_<hướng>", "a8_walk_<hướng>" (và "a8_run_<hướng>" nếu with_run=true) vào sprite.
 ## Trả về true khi đã gắn.
-static func attach(sprite: AnimatedSprite2D, id: String, idle_fps := IDLE_FPS, walk_fps := WALK_FPS) -> bool:
+static func attach(sprite: AnimatedSprite2D, id: String, idle_fps := IDLE_FPS, walk_fps := WALK_FPS, with_run := false) -> bool:
 	if not available(id):
 		return false
 	var tex: Texture2D = load(sheet_path(id))
@@ -57,10 +59,78 @@ static func attach(sprite: AnimatedSprite2D, id: String, idle_fps := IDLE_FPS, w
 			at.atlas = tex
 			at.region = Rect2(c * FW, r * FH, FW, FH)
 			sf.add_frame(nm, at)
+	if with_run and rows >= 16:
+		var run_tex: Texture2D = _get_run_sheet(id, tex)
+		if run_tex != null:
+			for d in range(8):
+				var nm := "a8_run_" + DIRS[d]
+				if sf.has_animation(nm):
+					sf.remove_animation(nm)
+				sf.add_animation(nm)
+				sf.set_animation_speed(nm, RUN_FPS)
+				sf.set_animation_loop(nm, true)
+				for c in range(COLS):
+					var at := AtlasTexture.new()
+					at.atlas = run_tex
+					at.region = Rect2(c * FW, d * FH, FW, FH)
+					sf.add_frame(nm, at)
 	sprite.set_meta("a8", id)
 	sprite.set_meta("a8_legacy_offset", sprite.offset)
 	sprite.set_meta("a8_legacy_centered", sprite.centered)
 	return true
+
+
+## Tạo sheet chạy nhanh 8 hướng x 12 frame (nghiêng thân theo hướng chạy + độ nảy bước sải dài).
+static func _get_run_sheet(id: String, walk_tex: Texture2D) -> Texture2D:
+	if _run_cache.has(id):
+		return _run_cache[id]
+	var src: Image = walk_tex.get_image()
+	if src == null:
+		return null
+	if src.is_compressed():
+		src.decompress()
+	if src.get_format() != Image.FORMAT_RGBA8:
+		src.convert(Image.FORMAT_RGBA8)
+	var out := Image.create(COLS * FW, 8 * FH, false, Image.FORMAT_RGBA8)
+	# Độ nghiêng ngang cho 8 hướng: s, sw, w, nw, n, ne, e, se
+	var lean_xs := [0.0, -2.5, -3.5, -2.5, 0.0, 2.5, 3.5, 2.5]
+	var crouch_ys := [2.0, 1.5, 1.5, 1.0, 1.5, 1.0, 1.5, 1.5]
+	for d in range(8):
+		var src_row := 8 + d
+		var lx: float = lean_xs[d]
+		var cy: float = crouch_ys[d]
+		for c in range(COLS):
+			var phase := float(c) / float(COLS) * TAU
+			var hop := int(round(absf(sin(phase)) * 3.0))
+			var sx0 := c * FW
+			var sy0 := src_row * FH
+			var dx0 := c * FW
+			var dy0 := d * FH
+			for y in range(FH):
+				# Tỉ lệ chiều cao từ chân (y=60) lên đỉnh đầu (y=12) để nghiêng thân trên về trước
+				var h_frac := clampf((60.0 - float(y)) / 42.0, 0.0, 1.0)
+				var shift_x := int(round(lx * h_frac))
+				var shift_y := int(round(cy * h_frac)) - hop
+				var ny := y + shift_y
+				if ny < 0 or ny >= FH:
+					continue
+				for x in range(FW):
+					var col := src.get_pixel(sx0 + x, sy0 + y)
+					if col.a < 0.05:
+						continue
+					var nx := x + shift_x
+					if nx >= 0 and nx < FW:
+						out.set_pixel(dx0 + nx, dy0 + ny, col)
+					# Vệt chuyển động mờ nhẹ phía sau thân áo khi sải bước
+					if hop >= 2 and h_frac > 0.25 and absf(lx) > 0.5:
+						var tx := nx - int(signf(lx)) * 2
+						if tx >= 0 and tx < FW:
+							var prev := out.get_pixel(dx0 + tx, dy0 + ny)
+							if prev.a < 0.05:
+								out.set_pixel(dx0 + tx, dy0 + ny, Color(col.r, col.g, col.b, col.a * 0.28))
+	var tex := ImageTexture.create_from_image(out)
+	_run_cache[id] = tex
+	return tex
 
 
 static func has(sprite: AnimatedSprite2D) -> bool:
@@ -75,13 +145,17 @@ static func dir8(v: Vector2, fallback := "s") -> String:
 	return ["e", "se", "s", "sw", "w", "nw", "n", "ne"][k]
 
 
-## Phát animation 8 hướng. speed: tỉ lệ tốc độ phát (chạy nhanh hơn đi).
-static func play(sprite: AnimatedSprite2D, moving: bool, dir: String, speed := 1.0) -> void:
+## Phát animation 8 hướng. running=true ưu tiên a8_run_<hướng> (nếu đã tạo), không thì tăng tốc a8_walk_.
+static func play(sprite: AnimatedSprite2D, moving: bool, dir: String, speed := 1.0, running := false) -> void:
 	sprite.centered = false
 	sprite.offset = -PIVOT
 	sprite.flip_h = false
-	sprite.speed_scale = speed
-	SU.play(sprite, ("a8_walk_" if moving else "a8_idle_") + dir)
+	if moving and running and sprite.sprite_frames != null and sprite.sprite_frames.has_animation("a8_run_" + dir):
+		sprite.speed_scale = 1.0
+		SU.play(sprite, "a8_run_" + dir)
+	else:
+		sprite.speed_scale = speed
+		SU.play(sprite, ("a8_walk_" if moving else "a8_idle_") + dir)
 
 
 ## Trở lại animation cũ (đòn đánh, đỡ, lướt...): khôi phục offset gốc.

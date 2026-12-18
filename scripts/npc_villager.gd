@@ -117,7 +117,7 @@ func interact() -> void:
 
 func _draw() -> void:
 	if not is_hidden:
-		draw_circle(Vector2(0, -1), 6, Color(0, 0, 0, 0.3))
+		SU.draw_char_shadow(self, sprite, GS.sun_shadow_params())
 
 
 ## Thân va chạm ở chân để Kael không đi xuyên NPC

@@ -36,6 +36,13 @@ static func sway_material(amp: float) -> ShaderMaterial:
 	return _sway_mats[amp]
 
 
+var _last_shadow_min := -999.0
+var _casts_shadow := true
+
+const NO_SHADOW := {"fern": true, "flower": true, "tuft_day0": true, "tuft_day1": true, "tuft_day2": true,
+		"tuft_night0": true, "tuft_night1": true, "tuft_night2": true}
+
+
 func _ready() -> void:
 	if SPRITE_KINDS.has(kind) and tex_day == null:
 		var k: Array = SPRITE_KINDS[kind]
@@ -45,22 +52,42 @@ func _ready() -> void:
 	var t := tex_day if tex_day != null else tex_night
 	if t != null:
 		var key := t.resource_path.get_file().get_basename()
+		_casts_shadow = not NO_SHADOW.has(key) and not key.begins_with("stall_front")
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		if SWAY.has(key):
 			material = sway_material(SWAY[key])
 		else:
 			material = preload("res://scripts/sprite_util.gd").pixel_perfect()
-	if tex_night != null or night_only:
-		set_process(true)
-	else:
-		set_process(false)
+	set_process(tex_night != null or night_only or _casts_shadow)
 
 
 func _process(_delta: float) -> void:
+	var dirty := false
 	var d := GS.darkness()
-	if abs(d - _last_dark) > 0.02:
+	if absf(d - _last_dark) > 0.02:
 		_last_dark = d
+		dirty = true
+	if _casts_shadow and absf(GS.minutes - _last_shadow_min) >= 4.0:
+		_last_shadow_min = GS.minutes
+		dirty = true
+	if dirty:
 		queue_redraw()
+
+
+func _draw_shadow(t: Texture2D, alpha_mult := 1.0) -> void:
+	if t == null or not _casts_shadow or alpha_mult <= 0.05:
+		return
+	var sp := GS.sun_shadow_params()
+	var col: Color = sp["color"]
+	col.a *= alpha_mult
+	var sz := t.get_size()
+	var sk: float = sp["skew"]
+	var sy: float = sp["scale_y"]
+	# Chiếu bóng hình dáng thật (silhouette) nghiêng theo góc nắng từ chân đế (y=0)
+	var xf := Transform2D(Vector2(1.0, 0.0), Vector2(sk, sy), Vector2(0.0, 1.0))
+	draw_set_transform_matrix(xf)
+	draw_texture(t, Vector2(-floor(sz.x / 2.0), -sz.y), Color(col.r * 0.15, col.g * 0.15, col.b * 0.25, col.a))
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 func _draw_tex(t: Texture2D, alpha: float) -> void:
@@ -73,11 +100,15 @@ func _draw() -> void:
 	if tex_day != null or night_only:
 		var d := GS.darkness()
 		if night_only:
+			_draw_shadow(tex_night, d)
 			_draw_tex(tex_night, d)
 		elif tex_night != null:
-			_draw_tex(tex_day, 1.0 - smoothstep(0.35, 0.75, d))
-			_draw_tex(tex_night, smoothstep(0.35, 0.75, d))
+			var nt := smoothstep(0.35, 0.75, d)
+			_draw_shadow(tex_night if nt > 0.5 else tex_day, 1.0)
+			_draw_tex(tex_day, 1.0 - nt)
+			_draw_tex(tex_night, nt)
 		else:
+			_draw_shadow(tex_day, 1.0)
 			_draw_tex(tex_day, 1.0)
 		return
 	match kind:

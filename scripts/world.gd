@@ -104,8 +104,8 @@ func _build_fence() -> void:
 	gate = GATE.new()
 	gate.position = Vector2(v.end.x, GATE_Y.x)
 	gate.height = GATE_Y.y - GATE_Y.x
-	add_child(gate)
-	gate.z_index = 11
+	ysort.add_child(gate)
+	_spawn_fence_sprites()
 
 	# Đoạn rào thấp: trèo qua
 	var breach := INTERACT.new()
@@ -191,11 +191,11 @@ func _build_village() -> void:
 	# Toạ độ làng = bố cục cũ x2. Nhà x2, đạo cụ x1.5 (theo tỉ lệ Kael ~35 px).
 	# Nhà Kael (Farmer's Cottage)
 	_add_sprite("bld_cottage", Vector2(240, 500))
-	_auto_footprint("bld_cottage", Vector2(240, 500), 0.42)
+	_auto_footprint("bld_cottage", Vector2(240, 500), 0.48)
 	_add_light(Vector2(264, 470), 44, Color(1, 0.8, 0.45), 0.7, 0.05)
 	# Lò rèn của Garan (Blacksmith Forge) + đe + giá vũ khí
 	_add_sprite("bld_forge", Vector2(600, 500))
-	_auto_footprint("bld_forge", Vector2(600, 500), 0.42)
+	_auto_footprint("bld_forge", Vector2(600, 500), 0.48)
 	_add_light(Vector2(624, 460), 70, Color(1, 0.55, 0.25), 1.1, 0.2)
 	_add_sprite("weapon_rack", Vector2(800, 492))
 	_auto_footprint("weapon_rack", Vector2(800, 492), 0.4)
@@ -203,11 +203,11 @@ func _build_village() -> void:
 	_auto_footprint("cart", Vector2(412, 500), 0.45)
 	# Nhà Thờ Ánh Sáng
 	_add_sprite("bld_church", Vector2(428, 772))
-	_auto_footprint("bld_church", Vector2(428, 772), 0.42)
+	_auto_footprint("bld_church", Vector2(428, 772), 0.48)
 	_add_light(Vector2(428, 730), 56, Color(0.7, 0.85, 1.0), 0.8, 0.02)
 	# Nhà dân, chợ, giếng
 	_add_sprite("bld_house", Vector2(820, 1260))
-	_auto_footprint("bld_house", Vector2(820, 1260), 0.42)
+	_auto_footprint("bld_house", Vector2(820, 1260), 0.48)
 	_add_light(Vector2(840, 1200), 44, Color(1, 0.8, 0.45), 0.7, 0.05)
 	# Đài phun nước giữa quảng trường (Elder Maren đứng cạnh ban ngày)
 	var fo: Node2D = preload("res://scripts/fountain.gd").new()
@@ -540,7 +540,8 @@ func _draw_paths(ci: CanvasItem, tint: Color) -> void:
 
 func _draw() -> void:
 	# Đường, quảng trường, đấu trường, nấm mộ: một lớp ảnh có viền răng cưa + viền tối 1px (ground_paths.png)
-	_draw_fence()
+	# Hàng rào đã được đặt vào ysort qua _spawn_fence_sprites() để nhân vật đi trước/sau đúng chiều sâu.
+	pass
 
 
 func _draw_night_layer() -> void:
@@ -576,7 +577,9 @@ func _fence_cells() -> Dictionary:
 	return cells
 
 
-func _draw_fence() -> void:
+func _spawn_fence_sprites() -> void:
+	if fence_tex == null:
+		fence_tex = load(TILES + "fences.png")
 	var cells := _fence_cells()
 	var y0 := int(VILLAGE.position.y / T)
 	for c in cells:
@@ -591,9 +594,14 @@ func _draw_fence() -> void:
 			var d := cells.has(cc + Vector2i.DOWN)
 			col = 2 if (l and r) else (1 if r else (3 if l else 0))
 			row = 1 if (u and d) else (0 if d else (2 if u else 3))
-		# căn giữa ô vào đường rào (va chạm nằm trên đường biên)
-		var pos := Vector2(cc) * T - Vector2(T, T) * 0.5
-		draw_texture_rect_region(fence_tex, Rect2(pos, Vector2(T, T)), Rect2(col * T, row * T, T, T))
+		var sp := Sprite2D.new()
+		sp.texture = fence_tex
+		sp.region_enabled = true
+		sp.region_rect = Rect2(col * T, row * T, T, T)
+		sp.centered = false
+		sp.offset = Vector2(-T * 0.5, -T)
+		sp.position = Vector2(cc) * T + Vector2(0, T * 0.5)
+		ysort.add_child(sp)
 
 
 func _is_low(c: Vector2i, y0: int) -> bool:

@@ -72,6 +72,7 @@ func _ready() -> void:
 	guard.gate = world.gate
 	ysort.add_child(guard)
 
+	add_child(preload("res://scripts/atmosphere.gd").new())
 	add_child(HUD.new())
 	_spawn_villagers()
 	for i in range(MAX_SLIMES):
