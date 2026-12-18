@@ -21,7 +21,7 @@ const ANIME_SHADER := preload("res://shaders/cutscene_anime.gdshader")
 const SCENES := [
 	{
 		"img": "res://assets/cutscene/cs01_eclipse_tower.jpg",
-		"dur": 7.5,
+		"dur": 7.0,
 		"z0": 1.15, "z1": 1.03,
 		"p0": Vector2(0.0, 0.055), "p1": Vector2(0.0, -0.04),
 		"heat": 0.45,
@@ -29,11 +29,11 @@ const SCENES := [
 		"sunbeam": 0.0,
 		"fx": "battle_up",
 		"cap": "500 năm trước  —  Tháp Black Tower",
-		"cap_t0": 0.9, "cap_t1": 6.4,
+		"cap_t0": 0.9, "cap_t1": 6.0,
 	},
 	{
 		"img": "res://assets/cutscene/cs02_four_allies.jpg",
-		"dur": 8.0,
+		"dur": 7.5,
 		"z0": 1.09, "z1": 1.01,
 		"p0": Vector2(0.0, 0.02), "p1": Vector2(0.0, -0.01),
 		"heat": 0.48,
@@ -43,58 +43,10 @@ const SCENES := [
 		"cap": "",
 		"cap_t0": 0.0, "cap_t1": 0.0,
 	},
-	{
-		"img": "res://assets/cutscene/cs03_betrayal_spear.jpg",
-		"dur": 7.5,
-		"z0": 1.03, "z1": 1.16,
-		"p0": Vector2(-0.025, 0.0), "p1": Vector2(0.055, -0.015),
-		"heat": 0.55,
-		"glow_pos": Vector2(0.42, 0.35), "glow_col": Color(1.0, 0.88, 0.58), "glow_str": 0.24,
-		"sunbeam": 0.0,
-		"fx": "betrayal",
-		"cap": "\"...ren!  Giữ chặt mặt đất bên đó—!\"",
-		"cap_t0": 0.4, "cap_t1": 3.4,
-	},
-	{
-		"img": "res://assets/cutscene/cs04_nametag_kael.jpg",
-		"dur": 7.0,
-		"z0": 1.04, "z1": 1.22,
-		"p0": Vector2(-0.01, -0.01), "p1": Vector2(0.015, 0.055),
-		"heat": 0.40,
-		"glow_pos": Vector2(0.49, 0.62), "glow_col": Color(1.0, 0.78, 0.42), "glow_str": 0.20,
-		"sunbeam": 0.0,
-		"fx": "nametag",
-		"cap": "",
-		"cap_t0": 0.0, "cap_t1": 0.0,
-	},
-	{
-		"img": "res://assets/cutscene/cs05_rift_left_arm.jpg",
-		"dur": 7.5,
-		"z0": 1.18, "z1": 1.04,
-		"p0": Vector2(0.055, -0.015), "p1": Vector2(0.0, 0.0),
-		"heat": 0.35,
-		"glow_pos": Vector2(0.69, 0.24), "glow_col": Color(0.92, 0.86, 1.0), "glow_str": 0.38,
-		"sunbeam": 0.0,
-		"fx": "rift_arm",
-		"cap": "Vết Nứt Balance",
-		"cap_t0": 1.0, "cap_t1": 4.4,
-	},
-	{
-		"img": "res://assets/cutscene/cs06_peacehaven_dawn.jpg",
-		"dur": 8.5,
-		"z0": 1.15, "z1": 1.04,
-		"p0": Vector2(-0.055, 0.018), "p1": Vector2(0.055, 0.008),
-		"heat": 0.0,
-		"glow_pos": Vector2(0.64, 0.12), "glow_col": Color(1.0, 0.90, 0.62), "glow_str": 0.22,
-		"sunbeam": 0.85,
-		"fx": "dawn_room",
-		"cap": "Làng Peacehaven  —  06:00",
-		"cap_t0": 4.6, "cap_t1": 8.1,
-	},
 ]
 
 var start_scene := 0
-var end_scene := 5
+var end_scene := 1
 
 var bg_rect: ColorRect
 var art_rect: TextureRect

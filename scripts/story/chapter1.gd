@@ -373,28 +373,65 @@ func wake_up() -> void:
 	GS.hud.show_rot(false)
 	_first_move_done = false
 	story.lock(true)
-	await story.wait(1.0)
-	await story.fade(0.0, 2.0)
-	await story.say([
-		["", "(Một căn buồng gỗ ẩm thấp, tối tăm. Ánh nắng sáng sớm gắt gao lọt qua khe cửa sổ đóng kín, rọi thẳng lên những hạt bụi bay lơ lửng.)"],
-		["", "(Ngươi tỉnh dậy trên chiếc giường rơm cứng ngắc. Đầu đau như búa bổ.)"],
-		["???", "...Đây là đâu? Ta... là ai?"],
-		["", "(Quá khứ, quê quán, thân phận... tất cả chỉ là một mảng sương mù trắng xóa.)"],
-	])
+	var o: Vector2 = backroom.rect.position
+	# Cutscene thức tỉnh in-engine: giọt nước rơi trên sàn gỗ + tia nắng sớm lướt qua ghế đẩu tới giường rơm
+	var drop_fx := _spawn_water_drip(o + Vector2(98, 116))
+	if not ("--storytest" in OS.get_cmdline_user_args()):
+		await story.cinema(true, 0.25)
+		story.cam_base = Vector2(-28, -14)
+		await story.fade(0.0, 1.8)
+		await story.cam_to(Vector2.ZERO, 1.12, 2.2)
+		await story.wait(0.4)
+		await story.say([["???", "...Đây là đâu? Ta... là ai?"]])
+		await story.cam_to(Vector2.ZERO, 1.0, 0.6)
+		await story.cinema(false, 0.35)
+	else:
+		await story.fade(0.0, 0.4)
+		await story.say([["???", "...Đây là đâu? Ta... là ai?"]])
+	if is_instance_valid(drop_fx):
+		drop_fx.queue_free()
 	story.lock(false)
 	GS.objectives_changed.emit()
 	story.checkpoint("")
 
 
-## Lần đầu cử động: luồng nhói buốt chạy dọc sống lưng, thanh mục rữa nhấp nháy ở 10%
+## Hiệu ứng giọt nước nhỏ xuống sàn gỗ tạo gợn sóng trong im lặng (in-engine)
+func _spawn_water_drip(pos: Vector2) -> Node2D:
+	var n := Node2D.new()
+	n.position = pos
+	n.z_index = 4
+	var st := {"t": 0.0}
+	n.draw.connect(func():
+		var cyc := fmod(st["t"], 1.9)
+		if cyc < 0.55:
+			var fy := lerpf(-44.0, 0.0, (cyc / 0.55) * (cyc / 0.55))
+			n.draw_circle(Vector2(0, fy), 1.3, Color(0.86, 0.95, 1.0, 0.85))
+		else:
+			var rt := (cyc - 0.55) / 1.35
+			n.draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.35))
+			n.draw_arc(Vector2.ZERO, 2.0 + rt * 14.0, 0.0, TAU, 20, Color(0.88, 0.96, 1.0, (1.0 - rt) * 0.6), 1.1)
+			n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE))
+	var tm := Timer.new()
+	tm.wait_time = 0.03
+	tm.autostart = true
+	tm.timeout.connect(func():
+		st["t"] += 0.03
+		n.queue_redraw())
+	n.add_child(tm)
+	story.ysort.add_child(n)
+	return n
+
+
+## Lần đầu cử động: thể hiện cơn đau nhói bằng hình ảnh & hiệu ứng (không mở hộp thoại kể lể)
 func _first_move_pain() -> void:
 	_first_move_done = true
-	story.shake(1.6, 0.4)
-	story.flash(Color(0.35, 0.05, 0.45, 0.55), 0.5)
-	GS.hud.blink_rot(2.6)
-	FX.spawn_text(story.ysort, GS.player.global_position + Vector2(0, -28), "Nhói buốt!", Color(0.8, 0.5, 1.0))
-	await story.say([["", "(Vừa nhấc người, một luồng nhói buốt chạy dọc sống lưng. Cánh tay trái, từ khuỷu trở xuống, quấn chặt những lớp băng vải thấm đầy dịch đen đặc quánh và tro bụi.)"]])
-	GS.hud.toast("Mục rữa (rot_corruption): 10%")
+	story.shake(2.2, 0.45)
+	story.flash(Color(0.35, 0.05, 0.45, 0.55), 0.55)
+	GS.hud.blink_rot(3.0)
+	GS.player.hurt_flash = 0.45
+	FX.spawn_ring(story.ysort, GS.player.global_position + Vector2(-6, -16), 22.0, Color(0.55, 0.25, 0.85))
+	FX.spawn_text(story.ysort, GS.player.global_position + Vector2(0, -30), "Nhói buốt!", Color(0.8, 0.5, 1.0))
+	GS.hud.toast("Cánh tay trái nhói buốt — Mục rữa: 10%")
 
 
 func _read_nametag() -> void:
@@ -402,11 +439,8 @@ func _read_nametag() -> void:
 	SaveManager.give_item("weapon_chipped_greatsword", true)
 	SaveManager.give_item("key_item_kael_nametag")
 	SaveManager.add_codex("RELIC_KAEL_NAMETAG")
-	await story.say([
-		["", "Trên chiếc ghế đẩu cạnh giường: thanh Trường Kiếm Sứt Mẻ, bộ giáp da cũ kỹ... và một tấm thẻ ghi tên bằng kim loại."],
-		["", "Trên thẻ khắc một chữ duy nhất:  K A E L"],
-		["???", "...Kael. (Không một ký ức nào trả lời.) Có lẽ... đó là tên của ta."],
-	])
+	GS.hud.toast("Nhặt được: Trường Kiếm Sứt Mẻ & Thẻ tên kim loại [KAEL]")
+	await story.say([["???", "...Kael. Có lẽ... đó là tên của ta."]])
 	SaveManager.s("kael_status/assumed_name", "KAEL")
 	GS.objectives_changed.emit()
 	await story.wait(0.8)

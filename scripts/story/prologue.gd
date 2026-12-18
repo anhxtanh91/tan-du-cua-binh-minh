@@ -196,7 +196,7 @@ func _play_cutscene(from_idx: int, to_idx: int) -> void:
 	await cs.finished
 
 
-# ------------------------------------------------------------ Cảnh 1
+# ------------------------------------------------------------ Cảnh 1: Cutscene anime mở màn + Cutscene in-engine 3 anh hùng
 func begin() -> void:
 	active = true
 	stage = 0
@@ -214,18 +214,103 @@ func begin() -> void:
 	_drone.play()
 	_heart.play()
 	_play("horn", -2.0)
-	# Cutscene anime mở màn chậm rãi (Nhật thực Lumina-Nox, Tháp Black Tower & 4 anh hùng đối đầu Malakor)
+	# 1. Giữ cutscene anime mở màn (Cảnh 1: Tháp Đen & Nhật thực, Cảnh 2: 4 anh hùng đối mặt Malakor)
 	await _play_cutscene(0, 1)
-	# Nối trực tiếp vào game thời gian thực: camera lướt chậm từ Malakor & Tháp Đen xuống vị trí nhân vật
-	story.fade(0.0, 1.2)
-	var cam_tw := create_tween()
-	cam_tw.tween_property(story, "cam_base", Vector2(0, -50), 2.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+	# 2. Cutscene thời gian thực (in-engine) ngay trên chiến trường trước khi vào trận
+	if "--storytest" in OS.get_cmdline_user_args():
+		story.cam_base = Vector2(0, -50)
+		story.fade_rect.color.a = 0.0
+		story.lock(false)
+		_spawn_wave1()
+		return
+
+	await story.cinema(true, 0.25)
+	story.fade(0.0, 1.0)
 	malakor.play("strike")
 	malakor.sprite.animation_finished.connect(func(): malakor.play("idle"), CONNECT_ONE_SHOT)
 	_play("clang", -6.0, 0.85)
-	await story.title_card("500 năm trước", "Phế Tích Battlefield · dưới chân Tháp Black Tower", 1.8)
+	await story.cam_to(Vector2(0, -54), 1.12, 1.4)
+
+	# Sinh trước 4 Quỷ Tro trèo lên từ khe nứt (tạm đứng yên trong lúc 3 anh hùng trao đổi)
+	_spawn_wave1(true)
+	await story.wait(0.45)
+
+	# Tiên Tộc Aelion bắn 1 mũi tên ánh sáng vàng rực rồi lên tiếng
+	await story.cam_to(Vector2(-52, -56), 1.18, 0.55)
+	await _cine_aelion_arrow()
+	await story.say([["Cung thủ Tiên Tộc", "Bọn chúng đông quá!"]])
+
+	# Người Lùn Thrain dậm búa cổ ngữ đáp lời
+	await story.cam_to(Vector2(54, -48), 1.18, 0.55)
+	await _cine_thrain_slam()
+	await story.say([["Chiến binh Người Lùn", "Cố gắng trụ vững!"]])
+
+	# Nhân vật chính (???) vung kiếm hô xung trận
+	await story.cam_to(Vector2(0, -34), 1.20, 0.55)
+	await _cine_hero_ready()
+	await story.say([["???", "Xông lên nào!"]])
+
+	# Mở khung hình & bắt đầu chiến đấu thời gian thực
+	await story.cam_to(Vector2(0, -50), 1.0, 0.55)
+	await story.cinema(false, 0.3)
+	_unfreeze_wave()
 	story.lock(false)
-	_spawn_wave1()
+	_hint("combo", "Chuột trái / J: chém, bấm liên tiếp ra combo 3 đòn")
+	await story.wait(4.0)
+	_hint("dash", "Space / K: lướt né qua đòn vồ")
+
+
+func _cine_aelion_arrow() -> void:
+	var tgt: Node2D = wave[0] if not wave.is_empty() and is_instance_valid(wave[0]) else malakor
+	var from: Vector2 = aelion.global_position + Vector2(0, -26)
+	var to: Vector2 = tgt.global_position + Vector2(0, -14)
+	aelion.set("_dir", A8.dir8(to - from, "se"))
+	var ar := Line2D.new()
+	ar.width = 2.6
+	ar.default_color = Color(1.0, 0.95, 0.58, 1.0)
+	var dirv := (to - from).normalized()
+	ar.points = PackedVector2Array([Vector2.ZERO, -dirv * 16.0])
+	ar.position = from
+	ar.z_index = 12
+	story.main.add_child(ar)
+	var tw := ar.create_tween()
+	tw.tween_property(ar, "position", to, maxf(0.18, from.distance_to(to) / 360.0))
+	await tw.finished
+	ar.queue_free()
+	_play("clang", -6.0, 1.35)
+	FX.spawn_ring(story.main, to, 16.0, Color(1.0, 0.94, 0.55))
+	story.shake(1.2, 0.2)
+
+
+func _cine_thrain_slam() -> void:
+	thrain.set("_dir", "nw")
+	var base: Vector2 = thrain.position
+	var tw := thrain.create_tween()
+	tw.tween_property(thrain, "position", base + Vector2(0, -8), 0.22).set_ease(Tween.EASE_OUT)
+	tw.tween_property(thrain, "position", base, 0.09).set_ease(Tween.EASE_IN)
+	await tw.finished
+	_play("clang", -3.0, 0.72)
+	FX.spawn_ring(story.main, thrain.position + Vector2(0, -2), 30.0, Color(1.0, 0.78, 0.38))
+	story.shake(2.0, 0.28)
+
+
+func _cine_hero_ready() -> void:
+	var p = GS.player
+	p.facing = Vector2.UP
+	p.aim = Vector2.UP
+	p.swing_vis = 0.22
+	_play("horn", -4.0, 1.08)
+	FX.spawn_ring(story.main, p.global_position + Vector2(0, -14), 24.0, Color(1.0, 0.92, 0.7))
+	await story.wait(0.28)
+
+
+func _unfreeze_wave() -> void:
+	stage = 1
+	for e in wave:
+		if is_instance_valid(e):
+			e.set_physics_process(true)
+	GS.objectives_changed.emit()
 
 
 ## Cánh tay trái quấn băng cháy xém rò rỉ vệt mạch đen lạnh buốt
@@ -263,8 +348,7 @@ func _hint(key: String, text: String) -> void:
 
 
 ## Đợt 1: Quỷ Tro trèo lên từ MÉP KHE NỨT
-func _spawn_wave1() -> void:
-	stage = 1
+func _spawn_wave1(frozen := false) -> void:
 	wave.clear()
 	_play("hiss", -4.0)
 	rift.grow(4.0)
@@ -274,7 +358,12 @@ func _spawn_wave1() -> void:
 		e.kind = "thrall"
 		e.position = pts[int(pts.size() * (0.45 + i * 0.12))] + Vector2(8, 10)
 		story.ysort.add_child(e)
+		if frozen:
+			e.set_physics_process(false)
 		wave.append(e)
+	if frozen:
+		return
+	stage = 1
 	_hint("combo", "Chuột trái / J: chém, bấm liên tiếp ra combo 3 đòn")
 	await story.wait(4.0)
 	_hint("dash", "Space / K: lướt né qua đòn vồ")
@@ -548,7 +637,7 @@ func _to_finish() -> void:
 	GS.objectives_changed.emit()
 
 
-# ------------------------------------------------------------ Cảnh 2 + 3
+# ------------------------------------------------------------ Cảnh 2 + 3: Phản bội & Nổ Lumina-Nox (100% IN-ENGINE)
 func _betrayal() -> void:
 	if stage != 4:
 		return
@@ -556,33 +645,49 @@ func _betrayal() -> void:
 	GS.objectives_changed.emit()
 	story.lock(true)
 	var p = GS.player
-	await story.wait(0.3)
+	await story.cinema(true, 0.3)
+	await story.wait(0.25)
 	story.flash(Color(1, 1, 1, 0.9), 0.5)
 	story.shake(3.0, 0.6)
 	_play("clang", 0.0, 0.6)
 	malakor.set_physics_process(false)
 	malakor.engaged = false
 	malakor.play("fall")
-	await story.wait(1.0)
-	# lồng ngực nứt toác: ánh trắng–đen chói lòa
+	await story.cam_to(Vector2(0, -56), 1.18, 0.75)
+	# Lồng ngực Malakor nứt toác: ánh trắng–đen chói lòa
 	for i in range(8):
 		chest_light.color = Color(1, 1, 1) if i % 2 == 0 else Color(0.25, 0.1, 0.35)
 		await story.wait(0.1)
 	# Thrain hét qua màn khói, tiếng bị bóp méo đúng chữ "Varen"
 	_play("glitch", 0.0)
-	await story.say([["Thrain", "\"...ren! Giữ chặt mặt đất bên đó! Kết giới sắp sụp rồi—!\""]])
-	# một mũi giáo thép sạch bóng không dính máu quỷ lóe lên giữa làn khói, phía sau lưng
-	var glint := _glint(traitor.global_position + Vector2(10, -48))
-	await story.wait(0.9)
-	glint.queue_free()
-	# Lumina-Nox nổ làm HAI luồng xung kích
+	await story.say([["Chiến binh Người Lùn", "...ren! Giữ chặt mặt đất bên đó! Kết giới sắp sụp rồi—!"]])
+
+	# === PHẢN BỘI IN-ENGINE: Kẻ phản bội bước tới ĐÂM NGAY SAU LƯNG NHÂN VẬT CHÍNH ===
+	p.facing = Vector2.UP
+	p.aim = Vector2.UP
+	await story.cam_to(Vector2(0, -18), 1.32, 0.55)
+	traitor.position = p.position + Vector2(18, 56)
+	traitor.set("_dir", "n")
+	var stab_pos: Vector2 = p.position + Vector2(5, 18)
+	var walked := {"done": false}
+	traitor.walk_to(stab_pos, 118.0, func(): walked["done"] = true)
+	var w_wait := 0.0
+	while not walked["done"] and w_wait < 0.75:
+		w_wait += 0.05
+		await story.wait(0.05)
+	traitor.position = stab_pos
+	traitor.set("_dir", "n")
+	# Mũi giáo thép sạch bóng lóe lên và đâm xuyên từ sau lưng NHÂN VẬT CHÍNH!
+	await _thrust_spear_into_player(traitor.global_position, p.global_position)
+
+	# === VỤ NỔ LUMINA-NOX & MẢNH HẮC THIẾT GĂM VÀO CÁNH TAY TRÁI ===
 	_heart.pitch_scale = 1.35
 	_play("hiss", 2.0, 0.7)
-	story.flash(Color(1, 1, 1, 1), 1.2)
-	story.shake(6.0, 2.0)
+	story.flash(Color(1, 1, 1, 1), 1.1)
+	story.shake(6.0, 1.8)
 	malakor.visible = false
 	chest_light.visible = false
-	# (1) xé toạc mặt đất thành Vết Nứt Balance, sân sụt thành đầm lầy tử khí
+	# (1) Xé toạc mặt đất thành Vết Nứt Balance, sân sụt thành đầm lầy tử khí
 	rift.widen()
 	_shockwave(malakor.position, Color(0.85, 0.8, 1.0, 0.9))
 	var tw := room.create_tween()
@@ -590,30 +695,106 @@ func _betrayal() -> void:
 	tw.parallel().tween_property(room, "ambient", Color(0.62, 0.55, 0.62, 1), 2.0)
 	room.queue_redraw()
 	tw.tween_callback(room.queue_redraw)
-	await story.wait(0.5)
-	# (2) mảnh Hắc Thiết găm thẳng vào cánh tay trái
+	await story.wait(0.45)
+	# (2) Mảnh Hắc Thiết găm thẳng vào CÁNH TAY TRÁI nhân vật chính
 	await _shard_to_arm(malakor.position + Vector2(0, -26))
-	veins.amount = 40
-	veins.initial_velocity_max = 16.0
-	# người chơi cố xoay lại trong game thời gian thực nhưng trọng lực kéo chậm dần
+	veins.amount = 44
+	veins.initial_velocity_max = 18.0
+
+	# === TRỌNG LỰC CHẬM DẦN & LÓE THẺ TÊN KIM LOẠI KAEL BÊN THẮT LƯNG KẺ PHẢN BỘI ===
+	traitor.position = p.position + Vector2(-42, -32)   # đứng ngược sáng ngay rìa khe nứt, mặt tối om
+	traitor.set("_dir", "se")
+	await story.cam_to(Vector2(-18, -26), 1.24, 0.7)
+	var badge := _nametag_badge(traitor.global_position + Vector2(6, -16))
+	var tag := _glint(traitor.global_position + Vector2(6, -16), Color(1.0, 0.88, 0.45))
 	story.lock(false)
-	traitor.position = room.rect.position + Vector2(150, 150)   # đứng ngược sáng ngay rìa khe nứt
-	traitor.set("_dir", "s")
-	var tag := _glint(traitor.global_position + Vector2(4, -20), Color(1.0, 0.85, 0.4))   # thẻ tên kim loại bên thắt lưng
 	var t := 0.0
-	while t < 2.6:
-		p.move_mult = lerpf(1.0, 0.08, t / 2.6)
-		_heart.pitch_scale = lerpf(1.35, 0.8, t / 2.6)
+	while t < 3.4:
+		p.move_mult = lerpf(0.85, 0.06, t / 3.4)
+		_heart.pitch_scale = lerpf(1.35, 0.75, t / 3.4)
 		room.queue_redraw()
 		t += 0.1
 		await story.wait(0.1)
 	story.lock(true)
 	tag.queue_free()
-	# Cutscene anime cao trào (3 khung cận cảnh: Mũi giáo đâm sau lưng -> Thẻ tên KAEL -> Vết Nứt Balance & mảnh Hắc Thiết găm tay trái)
-	await _play_cutscene(2, 4)
+	badge.queue_free()
+	# Quầng sáng trắng–đen Lumina-Nox nuốt chửng màn hình
+	story.flash_rect.color = Color(1, 1, 1, 1)
+	await story.wait(0.22)
+	story.flash_rect.color = Color(0, 0, 0, 1)
+	await story.wait(0.14)
+	story.flash_rect.color = Color(1, 1, 1, 1)
+	await story.wait(0.22)
 	story.fade_rect.color = Color(0.02, 0.01, 0.03, 1.0)
 	story.flash_rect.color.a = 0.0
 	_cut_to_peacehaven()
+
+
+## Diễn hoạt in-engine: mũi giáo thép sạch bóng lóe sáng và đâm thẳng vào sau lưng nhân vật chính
+func _thrust_spear_into_player(from_pos: Vector2, player_pos: Vector2) -> void:
+	var p = GS.player
+	var glint := _glint(from_pos + Vector2(6, -34), Color(1.0, 0.98, 0.92))
+	await story.wait(0.45)
+	glint.queue_free()
+	# Thanh giáo thép sạch bóng lao từ tay kẻ phản bội xuyên qua lưng nhân vật chính
+	var spear := Node2D.new()
+	spear.position = from_pos + Vector2(2, -16)
+	spear.z_index = 14
+	var tip_dir: Vector2 = (player_pos + Vector2(0, -18) - spear.position).normalized()
+	spear.draw.connect(func():
+		spear.draw_line(-tip_dir * 18.0, tip_dir * 16.0, Color(0.48, 0.34, 0.22), 2.0)
+		spear.draw_line(tip_dir * 12.0, tip_dir * 26.0, Color(0.95, 0.98, 1.0), 2.6)
+		spear.draw_line(tip_dir * 14.0, tip_dir * 28.0, Color(1.0, 1.0, 1.0), 1.2))
+	story.main.add_child(spear)
+	var tw := spear.create_tween()
+	tw.tween_property(spear, "position", player_pos + Vector2(0, -18) - tip_dir * 6.0, 0.14).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	await tw.finished
+	# Khoảnh khắc trúng đòn: chớp sáng, rung màn hình, nhân vật chính khựng & ngã chúi về trước
+	_play("clang", 2.0, 1.25)
+	story.flash(Color(1.0, 0.92, 0.85, 0.85), 0.45)
+	story.shake(4.5, 0.45)
+	p.hurt_flash = 0.85
+	p._set_state(p.S.HURT)
+	p.state_timer = 0.9
+	FX.spawn_ring(story.main, player_pos + Vector2(0, -18), 26.0, Color(1.0, 0.85, 0.6))
+	var ptw := p.create_tween()
+	ptw.tween_property(p, "position", p.position + Vector2(0, -10), 0.16).set_ease(Tween.EASE_OUT)
+	await story.wait(0.75)
+	# Rút giáo lại
+	var rtw := spear.create_tween()
+	rtw.tween_property(spear, "position", from_pos + Vector2(2, -16), 0.22)
+	await rtw.finished
+	spear.queue_free()
+
+
+## Cận cảnh tấm thẻ kim loại KAEL lóe sáng bên thắt lưng kẻ phản bội (thuần hình ảnh, không hộp thoại)
+func _nametag_badge(pos: Vector2) -> Node2D:
+	var n := Node2D.new()
+	n.position = pos + Vector2(14, -22)
+	n.z_index = 22
+	var bg := ColorRect.new()
+	bg.color = Color(0.14, 0.13, 0.17, 0.94)
+	bg.position = Vector2(-17, -9)
+	bg.size = Vector2(34, 15)
+	n.add_child(bg)
+	var plate := ColorRect.new()
+	plate.color = Color(0.76, 0.78, 0.84, 1.0)
+	plate.position = Vector2(-15, -7)
+	plate.size = Vector2(30, 11)
+	n.add_child(plate)
+	var lb := Label.new()
+	lb.text = "KAEL"
+	lb.position = Vector2(-15, -8)
+	lb.size = Vector2(30, 13)
+	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lb.add_theme_font_size_override("font_size", 7)
+	lb.add_theme_color_override("font_color", Color(0.12, 0.10, 0.14, 1.0))
+	n.add_child(lb)
+	story.main.add_child(n)
+	n.scale = Vector2(0.1, 0.1)
+	var tw := n.create_tween()
+	tw.tween_property(n, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return n
 
 
 func _shockwave(at: Vector2, col: Color) -> void:
@@ -644,7 +825,7 @@ func _shard_to_arm(from: Vector2) -> void:
 	story.flash(Color(0.1, 0.0, 0.12, 0.85), 0.8)
 	p.hurt_flash = 0.6
 	story.shake(3.0, 0.4)
-	FX.spawn_text(p.get_parent(), p.global_position + Vector2(-10, -30), "Mảnh Hắc Thiết găm vào cánh tay trái!", Color(0.8, 0.6, 1.0))
+	FX.spawn_ring(p.get_parent(), p.global_position + Vector2(-6, -17), 22.0, Color(0.65, 0.35, 1.0))
 
 
 func _glint(pos: Vector2, col := Color(1, 1, 1)) -> Node2D:
@@ -666,9 +847,9 @@ func _glint(pos: Vector2, col := Color(1, 1, 1)) -> Node2D:
 	return g
 
 
-# ------------------------------------------------------------ Cảnh 4: cắt cứng
+# ------------------------------------------------------------ Cảnh 4: cắt cứng sang Peacehaven (IN-ENGINE)
 func _cut_to_peacehaven() -> void:
-	# toàn bộ tiếng nổ cắt phụt về im lặng tuyệt đối
+	# Toàn bộ tiếng nổ cắt phụt về im lặng tuyệt đối
 	_drone.stop()
 	_heart.stop()
 	for k in _sfx:
@@ -678,15 +859,16 @@ func _cut_to_peacehaven() -> void:
 		veins.queue_free()
 	if is_instance_valid(backdrop):
 		backdrop.queue_free()
-	await story.wait(0.7)
+	await story.wait(0.8)
 	_drip.play()
-	# Cutscene anime bình minh 06:00: giọt nước rơi, nắng sớm soi băng tay trái, kiếm mẻ & thẻ KAEL
-	await _play_cutscene(5, 5)
+	await story.wait(1.2)
 	active = false
 	stage = 6
 	GS.player.move_mult = 1.0
 	GS.hud.set_flashback(false)
 	story.cam_base = Vector2.ZERO
+	if story._cam != null:
+		story._cam.zoom = Vector2.ONE
 	SaveManager.set_quest("MQ_00_PROLOGUE_WAR", "DONE")
 	SaveManager.set_quest("MQ_00_PROLOGUE", "ACTIVE")
 	SaveManager.s("kael_status/assumed_name", "???")   # tên chỉ được "đoán" khi đọc thẻ kim loại ở Chương 1

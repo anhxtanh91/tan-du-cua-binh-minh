@@ -113,8 +113,28 @@ func respawn_player() -> void:
 		go_instant(rooms["Map_Church_Backroom"].rect.get_center())
 
 
-# ------------------------------------------------------------ lớp phủ: mờ dần, chớp sáng, tiêu đề
+var bar_top: ColorRect
+var bar_bot: ColorRect
+
+
+# ------------------------------------------------------------ lớp phủ: thanh điện ảnh, mờ dần, chớp sáng, tiêu đề
 func _build_overlay() -> void:
+	var cine := CanvasLayer.new()
+	cine.layer = 8
+	cine.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(cine)
+	bar_top = ColorRect.new()
+	bar_top.color = Color(0.02, 0.015, 0.025, 1.0)
+	bar_top.position = Vector2(0, -24)
+	bar_top.size = Vector2(480, 22)
+	bar_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cine.add_child(bar_top)
+	bar_bot = ColorRect.new()
+	bar_bot.color = Color(0.02, 0.015, 0.025, 1.0)
+	bar_bot.position = Vector2(0, 272)
+	bar_bot.size = Vector2(480, 22)
+	bar_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cine.add_child(bar_bot)
 	overlay = CanvasLayer.new()
 	overlay.layer = 30
 	overlay.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -150,6 +170,25 @@ func _build_overlay() -> void:
 	sub_label.add_theme_constant_override("outline_size", 3)
 	sub_label.modulate.a = 0.0
 	overlay.add_child(sub_label)
+
+
+## Bật/tắt khung điện ảnh in-engine (thanh đen trên/dưới trượt mượt)
+func cinema(on: bool, dur := 0.35) -> void:
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(bar_top, "position:y", 0.0 if on else -24.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(bar_bot, "position:y", 248.0 if on else 272.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await tw.finished
+
+
+## Di chuyển & thu phóng camera mượt trong cắt cảnh in-engine
+func cam_to(off: Vector2, zoom_val := 1.0, dur := 0.7) -> void:
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(self, "cam_base", off, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if _cam != null:
+		tw.parallel().tween_property(_cam, "zoom", Vector2(zoom_val, zoom_val), dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tw.finished
 
 
 func wait(t: float) -> void:
@@ -200,10 +239,33 @@ func _process(_delta: float) -> void:
 		GS.ambient_override = Color(0, 0, 0, 0)
 
 
-# ------------------------------------------------------------ thoại & lựa chọn (await được)
+# ------------------------------------------------------------ thoại & lựa chọn (chỉ hiện HỘI THOẠI thật)
 func say(lines: Array) -> void:
-	GS.hud.show_dialog(_paginate(lines), func(): _said.emit())
+	var clean := _dialogue_only(lines)
+	if clean.is_empty():
+		return
+	GS.hud.show_dialog(_paginate(clean), func(): _said.emit())
 	await _said
+
+
+## Lọc bỏ các dòng mô tả hành động/cảnh vật trong ngoặc (...); chỉ giữ lời thoại thật của nhân vật.
+static func _dialogue_only(lines: Array) -> Array:
+	var rx := RegEx.new()
+	rx.compile("\\([^)]*\\)")
+	var out := []
+	for ln in lines:
+		var who: String = str(ln[0]).strip_edges()
+		var text: String = str(ln[1]).strip_edges()
+		if who == "" and text.begins_with("(") and text.ends_with(")"):
+			continue
+		if who != "":
+			text = rx.sub(text, "", true).strip_edges()
+			while text.find("  ") != -1:
+				text = text.replace("  ", " ")
+		if text == "":
+			continue
+		out.append([who, text])
+	return out
 
 
 ## Câu thoại dài quá khung hộp thoại (~3 dòng) được tách thành nhiều trang tại ranh giới câu, giữ nguyên chữ.
@@ -430,7 +492,7 @@ func open_journal() -> void:
 		"cb": func():
 			var cs := preload("res://scripts/cutscene_prologue.gd").new()
 			cs.start_scene = 0
-			cs.end_scene = 5
+			cs.end_scene = 1
 			main.add_child(cs)})
 	opts.append({"text": "Lưu tiến trình", "enabled": SaveManager.quest("MQ_00_PROLOGUE_WAR") != "ACTIVE" and not cutscene,
 		"cb": func(): checkpoint()})
