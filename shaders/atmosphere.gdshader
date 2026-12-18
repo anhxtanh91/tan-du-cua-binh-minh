@@ -15,7 +15,7 @@ void fragment() {
 	vec2 px = SCREEN_PIXEL_SIZE;
 
 	// 1. Tilt-Shift Depth-of-Field Blur nhẹ ở rìa trên/dưới (giữ trung tâm sắc nét 100%)
-	float edge_top = smoothstep(0.20, 0.0, uv.y);
+	float edge_top = 1.0 - smoothstep(0.0, 0.20, uv.y);
 	float edge_bot = smoothstep(0.84, 1.0, uv.y);
 	float blur_amt = max(edge_top * 0.85, edge_bot * 0.65);
 
@@ -44,9 +44,9 @@ void fragment() {
 	// 3. Tia nắng xiên (Light Shafts) ban ngày & hoàng hôn/bình minh
 	if (daylight > 0.05) {
 		float ray_coord = uv.x * 6.5 - uv.y * (1.8 + sun_tilt * 1.6);
-		float ray = pow(0.5 + 0.5 * sin(ray_coord * 3.14159 + time_sec * 0.18), 3.0);
-		float ray2 = pow(0.5 + 0.5 * sin(ray_coord * 5.2 - time_sec * 0.11 + 1.4), 4.0);
-		float top_fade = smoothstep(0.95, 0.0, uv.y);
+		float ray = pow(max(0.0001, 0.5 + 0.5 * sin(ray_coord * 3.14159 + time_sec * 0.18)), 3.0);
+		float ray2 = pow(max(0.0001, 0.5 + 0.5 * sin(ray_coord * 5.2 - time_sec * 0.11 + 1.4)), 4.0);
+		float top_fade = 1.0 - smoothstep(0.0, 0.95, uv.y);
 		vec3 sun_col = mix(vec3(1.0, 0.96, 0.82), vec3(1.0, 0.72, 0.42), dusk_warmth);
 		float ray_strength = (0.045 + 0.06 * dusk_warmth) * daylight;
 		col.rgb += sun_col * (ray * 0.65 + ray2 * 0.35) * top_fade * ray_strength;

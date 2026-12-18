@@ -1,81 +1,217 @@
 extends CanvasLayer
-## Cutscene Mở Đầu (MQ_00_PROLOGUE_WAR -> Chương 1 Làng Peacehaven):
-## Kể chuyện chậm rãi bằng HÌNH ẢNH (hạn chế tối đa câu văn) theo đúng 01.Prologue.md & 02.Chuong_1.md:
-##   Cảnh 1 (7.0s): Quả Nhật Thực Lumina-Nox & Tháp Black Tower (tro bay ngược lên trời)
-##   Cảnh 2 (7.5s): 4 đồng minh (Tiên cung thủ, Lùn cầm búa, ???, Kỵ sĩ Khiên Mặt Trời) dưới chân tháp
-##   Cảnh 3 (8.0s): Mũi giáo sạch đâm xuyên Kỵ sĩ từ phía sau + bóng kẻ phản bội + cận cảnh thẻ tên KAEL
-##   Cảnh 4 (6.5s): Vết Nứt Balance xé đất + mảnh Hắc Thiết găm vào CÁNH TAY TRÁI + vụ nổ trắng-đen
-##   Cảnh 5 (7.5s): Cắt cứng sang giọt nước rơi + tia nắng bình minh chiếu băng tay trái, kiếm mẻ & thẻ KAEL
+## Cutscene Anime Mở Đầu (MQ_00_PROLOGUE_WAR -> Chương 1 Làng Peacehaven):
+## Trình chiếu 6 khung tranh anime dark-fantasy độ phân giải HD (1280x720) kèm camera Ken Burns
+## 60fps siêu mượt qua shader, hiệu ứng hạt sống động (tro bay ngược, tia lửa, giọt nước rơi,
+## bụi nắng bình minh) và nhịp độ chậm rãi để người xem hiểu trọn câu chuyện bằng HÌNH ẢNH.
+##
+## Phân cảnh chuẩn 01.Prologue.md & 02.Chuong_1.md:
+##   0: cs01_eclipse_tower  (7.5s) — Tháp Black Tower & Nhật thực Lumina-Nox, tro bay ngược
+##   1: cs02_four_allies    (8.0s) — 4 anh hùng (xích tay TRÁI) đối đầu Quỷ Vương Malakor
+##   2: cs03_betrayal_spear (7.5s) — Mũi giáo thép sạch đâm xuyên Kỵ sĩ Khiên Mặt Trời từ sau lưng
+##   3: cs04_nametag_kael   (7.0s) — Cận cảnh thắt lưng kẻ phản bội (không lộ mặt) & thẻ tên KAEL
+##   4: cs05_rift_left_arm  (7.5s) — Vết Nứt Balance & mảnh Hắc Thiết găm vào CÁNH TAY TRÁI
+##   5: cs06_peacehaven_dawn(8.5s) — Cắt cứng sang giọt nước rơi & bình minh 06:00 buồng sau nhà thờ
 
 signal finished
 
 const VIEW := Vector2(480, 270)
-const BAR_H := 26.0
-const SCENE_DUR := [7.0, 7.5, 8.0, 6.5, 7.5]
+const BAR_H := 22.0
+const ANIME_SHADER := preload("res://shaders/cutscene_anime.gdshader")
 
-var canvas: Control
+const SCENES := [
+	{
+		"img": "res://assets/cutscene/cs01_eclipse_tower.jpg",
+		"dur": 7.5,
+		"z0": 1.15, "z1": 1.03,
+		"p0": Vector2(0.0, 0.055), "p1": Vector2(0.0, -0.04),
+		"heat": 0.45,
+		"glow_pos": Vector2(0.50, 0.14), "glow_col": Color(0.95, 0.85, 1.0), "glow_str": 0.34,
+		"sunbeam": 0.0,
+		"fx": "battle_up",
+		"cap": "500 năm trước  —  Tháp Black Tower",
+		"cap_t0": 0.9, "cap_t1": 6.4,
+	},
+	{
+		"img": "res://assets/cutscene/cs02_four_allies.jpg",
+		"dur": 8.0,
+		"z0": 1.15, "z1": 1.04,
+		"p0": Vector2(-0.045, 0.025), "p1": Vector2(0.035, -0.015),
+		"heat": 0.50,
+		"glow_pos": Vector2(0.67, 0.25), "glow_col": Color(0.75, 0.45, 1.0), "glow_str": 0.22,
+		"sunbeam": 0.0,
+		"fx": "battle_allies",
+		"cap": "",
+		"cap_t0": 0.0, "cap_t1": 0.0,
+	},
+	{
+		"img": "res://assets/cutscene/cs03_betrayal_spear.jpg",
+		"dur": 7.5,
+		"z0": 1.03, "z1": 1.16,
+		"p0": Vector2(-0.025, 0.0), "p1": Vector2(0.055, -0.015),
+		"heat": 0.55,
+		"glow_pos": Vector2(0.42, 0.35), "glow_col": Color(1.0, 0.88, 0.58), "glow_str": 0.24,
+		"sunbeam": 0.0,
+		"fx": "betrayal",
+		"cap": "\"...ren!  Giữ chặt mặt đất bên đó—!\"",
+		"cap_t0": 0.4, "cap_t1": 3.4,
+	},
+	{
+		"img": "res://assets/cutscene/cs04_nametag_kael.jpg",
+		"dur": 7.0,
+		"z0": 1.04, "z1": 1.22,
+		"p0": Vector2(-0.01, -0.01), "p1": Vector2(0.015, 0.055),
+		"heat": 0.40,
+		"glow_pos": Vector2(0.49, 0.62), "glow_col": Color(1.0, 0.78, 0.42), "glow_str": 0.20,
+		"sunbeam": 0.0,
+		"fx": "nametag",
+		"cap": "",
+		"cap_t0": 0.0, "cap_t1": 0.0,
+	},
+	{
+		"img": "res://assets/cutscene/cs05_rift_left_arm.jpg",
+		"dur": 7.5,
+		"z0": 1.18, "z1": 1.04,
+		"p0": Vector2(0.055, -0.015), "p1": Vector2(0.0, 0.0),
+		"heat": 0.35,
+		"glow_pos": Vector2(0.69, 0.24), "glow_col": Color(0.92, 0.86, 1.0), "glow_str": 0.38,
+		"sunbeam": 0.0,
+		"fx": "rift_arm",
+		"cap": "Vết Nứt Balance",
+		"cap_t0": 1.0, "cap_t1": 4.4,
+	},
+	{
+		"img": "res://assets/cutscene/cs06_peacehaven_dawn.jpg",
+		"dur": 8.5,
+		"z0": 1.15, "z1": 1.04,
+		"p0": Vector2(-0.055, 0.018), "p1": Vector2(0.055, 0.008),
+		"heat": 0.0,
+		"glow_pos": Vector2(0.64, 0.12), "glow_col": Color(1.0, 0.90, 0.62), "glow_str": 0.22,
+		"sunbeam": 0.85,
+		"fx": "dawn_room",
+		"cap": "Làng Peacehaven  —  06:00",
+		"cap_t0": 4.6, "cap_t1": 8.1,
+	},
+]
+
+var start_scene := 0
+var end_scene := 5
+
+var bg_rect: ColorRect
+var art_rect: TextureRect
+var fx_layer: Control
+var bar_top: ColorRect
+var bar_bot: ColorRect
 var caption: Label
 var skip_hint: Label
-var start_scene := 0
-var end_scene := 4
+
+var _mat: ShaderMaterial
+var _textures: Array = []
 var scene_idx := 0
 var scene_t := 0.0
 var total_t := 0.0
 var _done := false
 var _embers: Array = []
-var _drops: Array = []
-
-var _tex_spire: Texture2D
-var _tex_kael: Texture2D
-var _tex_guard: Texture2D
+var _motes: Array = []
+var _drop_t := 0.0
 
 
 func _ready() -> void:
 	layer = 35
-	scene_idx = clampi(start_scene, 0, SCENE_DUR.size() - 1)
+	scene_idx = clampi(start_scene, 0, SCENES.size() - 1)
+	end_scene = clampi(end_scene, scene_idx, SCENES.size() - 1)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().paused = true
 
-	_tex_spire = load("res://assets/world/dark_spire.png")
-	_tex_kael = load("res://assets/kael/f01.png")
-	_tex_guard = load("res://assets/npc/f01.png")
+	for s in SCENES:
+		_textures.append(load(s["img"]))
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 500
-	for i in 70:
+	for i in 68:
 		_embers.append({
 			"x": rng.randf() * VIEW.x,
 			"y": rng.randf() * VIEW.y,
-			"spd": rng.randf_range(16.0, 42.0),
-			"sz": rng.randf_range(0.8, 2.2),
+			"spd": rng.randf_range(18.0, 48.0),
+			"sz": rng.randf_range(0.7, 2.0),
+			"ph": rng.randf() * TAU,
+			"violet": (i % 4 == 0),
+		})
+	for i in 42:
+		_motes.append({
+			"x": rng.randf() * VIEW.x,
+			"y": rng.randf() * VIEW.y,
+			"vx": rng.randf_range(-4.0, 5.0),
+			"vy": rng.randf_range(-2.5, 3.0),
+			"sz": rng.randf_range(0.5, 1.4),
 			"ph": rng.randf() * TAU,
 		})
-	for i in 4:
-		_drops.append({"x": 160.0 + i * 52.0, "t": i * 1.1})
 
-	canvas = Control.new()
-	canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
-	canvas.draw.connect(_draw_scene)
-	add_child(canvas)
+	bg_rect = ColorRect.new()
+	bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_rect.size = VIEW
+	bg_rect.color = Color(0.01, 0.01, 0.02, 1.0)
+	add_child(bg_rect)
+
+	# Ảnh anime HD với lọc tuyến tính (linear) + shader camera 60fps
+	art_rect = TextureRect.new()
+	art_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art_rect.size = VIEW
+	art_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_mat = ShaderMaterial.new()
+	_mat.shader = ANIME_SHADER
+	art_rect.material = _mat
+	add_child(art_rect)
+
+	# Thanh đen điện ảnh trên / dưới (letterbox)
+	bar_top = ColorRect.new()
+	bar_top.color = Color(0.02, 0.015, 0.025, 1.0)
+	bar_top.position = Vector2(0, 0)
+	bar_top.size = Vector2(VIEW.x, BAR_H)
+	bar_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bar_top)
+
+	bar_bot = ColorRect.new()
+	bar_bot.color = Color(0.02, 0.015, 0.025, 1.0)
+	bar_bot.position = Vector2(0, VIEW.y - BAR_H)
+	bar_bot.size = Vector2(VIEW.x, BAR_H)
+	bar_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bar_bot)
+
+	# Lớp hiệu ứng hạt sống động phía trên tranh anime (chấm tiến độ hiển thị gọn trên thanh đen)
+	fx_layer = Control.new()
+	fx_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_layer.draw.connect(_draw_fx)
+	add_child(fx_layer)
 
 	caption = Label.new()
 	caption.add_theme_font_size_override("font_size", 9)
 	caption.add_theme_color_override("font_color", Color("#f5ebd2"))
-	caption.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	caption.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.03, 0.95))
 	caption.add_theme_constant_override("outline_size", 3)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.position = Vector2(20, VIEW.y - BAR_H + 5)
-	caption.size = Vector2(VIEW.x - 40, 16)
+	caption.position = Vector2(18, VIEW.y - BAR_H + 3)
+	caption.size = Vector2(VIEW.x - 36, 16)
 	add_child(caption)
 
 	skip_hint = Label.new()
-	skip_hint.text = "[Space] cảnh tiếp   ·   [Esc] bỏ qua"
+	skip_hint.text = "[Space / Click] cảnh tiếp   ·   [Esc] bỏ qua"
 	skip_hint.add_theme_font_size_override("font_size", 6)
-	skip_hint.add_theme_color_override("font_color", Color(0.75, 0.72, 0.68, 0.65))
+	skip_hint.add_theme_color_override("font_color", Color(0.82, 0.78, 0.72, 0.65))
 	skip_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	skip_hint.position = Vector2(VIEW.x - 160, 6)
-	skip_hint.size = Vector2(152, 12)
+	skip_hint.position = Vector2(VIEW.x - 190, 5)
+	skip_hint.size = Vector2(182, 12)
 	add_child(skip_hint)
+
+	_apply_scene_texture()
+
+
+func _apply_scene_texture() -> void:
+	art_rect.texture = _textures[scene_idx]
+	scene_t = 0.0
+	_drop_t = 0.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -95,9 +231,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _next_scene() -> void:
 	scene_idx += 1
-	scene_t = 0.0
-	if scene_idx > end_scene or scene_idx >= SCENE_DUR.size():
+	if scene_idx > end_scene or scene_idx >= SCENES.size():
 		_finish()
+		return
+	_apply_scene_texture()
 
 
 func _finish() -> void:
@@ -109,279 +246,185 @@ func _finish() -> void:
 	queue_free()
 
 
+func _ease_smooth(t: float) -> float:
+	var c := clampf(t, 0.0, 1.0)
+	return c * c * (3.0 - 2.0 * c)
+
+
 func _process(delta: float) -> void:
 	if _done:
 		return
 	total_t += delta
 	scene_t += delta
+	_drop_t += delta
+
+	# Cập nhật hạt tro bay ngược (chiến trường) & hạt bụi nắng (bình minh)
 	for e in _embers:
-		e["y"] -= e["spd"] * delta   # tro bay NGƯỢC từ dưới lên trời
-		e["x"] += sin(total_t * 1.4 + e["ph"]) * 6.0 * delta
-		if e["y"] < -4.0:
-			e["y"] = VIEW.y + 4.0
-	if scene_t >= SCENE_DUR[scene_idx]:
+		e["y"] -= e["spd"] * delta
+		e["x"] += sin(total_t * 1.6 + e["ph"]) * 8.0 * delta
+		if e["y"] < BAR_H - 4.0:
+			e["y"] = VIEW.y - BAR_H + 4.0
+			e["x"] = fposmod(e["x"] + 37.0, VIEW.x)
+	for m in _motes:
+		m["x"] = fposmod(m["x"] + (m["vx"] + sin(total_t * 0.7 + m["ph"]) * 2.0) * delta, VIEW.x)
+		m["y"] = fposmod(m["y"] + (m["vy"] + cos(total_t * 0.6 + m["ph"]) * 1.5) * delta, VIEW.y)
+
+	var spec: Dictionary = SCENES[scene_idx]
+	var dur: float = spec["dur"]
+	if scene_t >= dur:
 		_next_scene()
 		if _done:
 			return
-	_update_caption()
-	canvas.queue_redraw()
+		spec = SCENES[scene_idx]
+		dur = spec["dur"]
 
-
-func _update_caption() -> void:
-	var dur: float = SCENE_DUR[scene_idx]
-	var a := clampf(minf(scene_t / 0.8, (dur - scene_t) / 0.8), 0.0, 1.0)
-	match scene_idx:
-		0:
-			caption.text = "500 năm trước  —  Tháp Black Tower"
-		1:
-			caption.text = "\"...ren!  Giữ chặt!\"" if scene_t > 3.2 else ""
-		2:
-			caption.text = ""
-		3:
-			caption.text = "Vết Nứt Balance" if (scene_t > 1.2 and scene_t < 4.8) else ""
-		4:
-			caption.text = "Làng Peacehaven  —  06:00" if scene_t > 4.2 else ""
-	caption.modulate.a = a
-
-
-func _draw_scene() -> void:
-	var c := canvas
-	var dur: float = SCENE_DUR[scene_idx]
 	var p := clampf(scene_t / dur, 0.0, 1.0)
-	match scene_idx:
-		0:
-			_scene_1_eclipse(c, p)
-		1:
-			_scene_2_allies(c, p)
-		2:
-			_scene_3_betrayal(c, p)
-		3:
-			_scene_4_rift_explosion(c, p)
-		4:
-			_scene_5_awakening(c, p)
+	var ep := _ease_smooth(p)
 
-	# Thanh đen điện ảnh (letterbox 16:9)
-	c.draw_rect(Rect2(0, 0, VIEW.x, BAR_H), Color(0.02, 0.02, 0.03, 1.0))
-	c.draw_rect(Rect2(0, VIEW.y - BAR_H, VIEW.x, BAR_H), Color(0.02, 0.02, 0.03, 1.0))
+	# 1. Camera Ken Burns mượt 60fps
+	var z := lerpf(spec["z0"], spec["z1"], ep)
+	var pan: Vector2 = (spec["p0"] as Vector2).lerp(spec["p1"] as Vector2, ep)
 
-	# Fade mượt giữa các cảnh (trừ cú cắt cứng từ Cảnh 4 -> Cảnh 5)
+	# 2. Chấn động nhẹ ở cú đâm giáo (cảnh 2) và vụ nổ Vết Nứt (cảnh 4)
+	var shake := Vector2.ZERO
+	if scene_idx == 2 and scene_t < 0.75:
+		var amp := (1.0 - scene_t / 0.75) * 0.008
+		shake = Vector2(sin(total_t * 68.0), cos(total_t * 53.0)) * amp
+	elif scene_idx == 4:
+		var amp := 0.0045 if scene_t < 1.2 else (0.006 if scene_t > 5.8 else 0.0018)
+		shake = Vector2(sin(total_t * 60.0), cos(total_t * 47.0)) * amp
+
+	# 3. Tia sáng lướt chéo qua mũi giáo / thẻ tên KAEL
+	var gleam := -1.0
+	var gleam_c := Vector2(0.5, 0.5)
+	if scene_idx == 2:
+		gleam_c = Vector2(0.39, 0.32)
+		gleam = fmod(scene_t * 0.42, 1.6)
+	elif scene_idx == 3:
+		gleam_c = Vector2(0.48, 0.68)
+		gleam = fmod((scene_t - 0.6) * 0.36, 1.45) if scene_t > 0.6 else -1.0
+
+	# 4. Chớp sáng (cú đâm giáo & vụ nổ trắng-đen Lumina-Nox)
+	var flash_col := Color(1.0, 1.0, 1.0, 0.0)
+	if scene_idx == 2 and scene_t < 0.45:
+		flash_col = Color(1.0, 0.96, 0.85, (1.0 - scene_t / 0.45) * 0.72)
+	elif scene_idx == 4:
+		if scene_t < 0.4:
+			flash_col = Color(0.85, 0.72, 1.0, (1.0 - scene_t / 0.4) * 0.65)
+		elif scene_t > dur - 1.1:
+			var ft := (scene_t - (dur - 1.1)) / 1.1
+			if ft < 0.35:
+				flash_col = Color(1.0, 1.0, 1.0, ft / 0.35)
+			elif ft < 0.58:
+				flash_col = Color(0.02, 0.01, 0.04, 1.0)
+			else:
+				flash_col = Color(1.0, 1.0, 1.0, 1.0)
+
+	# 5. Mờ đen mượt đầu/cuối mỗi cảnh (Cảnh 5 có nhịp tối tĩnh lặng lúc mở đầu giọt nước)
 	var fade := 0.0
-	if scene_t < 0.7 and scene_idx != 4:
-		fade = 1.0 - scene_t / 0.7
-	elif scene_idx < 3 and scene_t > dur - 0.7:
-		fade = (scene_t - (dur - 0.7)) / 0.7
-	if fade > 0.01:
-		c.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(0.0, 0.0, 0.0, clampf(fade, 0.0, 1.0)))
+	if scene_idx == 5:
+		if scene_t < 1.3:
+			fade = 1.0 - smoothstep(0.25, 1.3, scene_t)
+		elif scene_t > dur - 0.9:
+			fade = (scene_t - (dur - 0.9)) / 0.9
+	else:
+		if scene_t < 0.75 and scene_idx != 2:
+			fade = 1.0 - scene_t / 0.75
+		elif scene_idx != 4 and scene_t > dur - 0.75:
+			fade = (scene_t - (dur - 0.75)) / 0.75
+
+	_mat.set_shader_parameter("zoom", z)
+	_mat.set_shader_parameter("pan", pan)
+	_mat.set_shader_parameter("shake_uv", shake)
+	_mat.set_shader_parameter("time_sec", total_t)
+	_mat.set_shader_parameter("heat_amt", spec["heat"])
+	_mat.set_shader_parameter("glow_pos", spec["glow_pos"])
+	_mat.set_shader_parameter("glow_color", Vector3(spec["glow_col"].r, spec["glow_col"].g, spec["glow_col"].b))
+	_mat.set_shader_parameter("glow_strength", spec["glow_str"])
+	_mat.set_shader_parameter("gleam_phase", gleam)
+	_mat.set_shader_parameter("gleam_center", gleam_c)
+	_mat.set_shader_parameter("sunbeam_amt", spec["sunbeam"])
+	_mat.set_shader_parameter("flash_color", flash_col)
+	_mat.set_shader_parameter("fade_black", fade)
+
+	# 6. Phụ đề cực ngắn gọn, xuất hiện chậm rãi
+	var cap: String = spec["cap"]
+	if cap == "" or scene_t < spec["cap_t0"] or scene_t > spec["cap_t1"]:
+		caption.text = ""
+		caption.modulate.a = 0.0
+	else:
+		caption.text = cap
+		var ca := minf((scene_t - spec["cap_t0"]) / 0.65, (spec["cap_t1"] - scene_t) / 0.65)
+		caption.modulate.a = clampf(ca, 0.0, 1.0)
+
+	fx_layer.queue_redraw()
 
 
-## CẢNH 1: Quả Nhật Thực Lumina-Nox & Tháp Black Tower — tro bay ngược lên trời
-func _scene_1_eclipse(c: Control, p: float) -> void:
-	# Bầu trời đỏ cam pha khói tro
-	for i in 18:
-		var t := float(i) / 18.0
-		var col := Color(0.14, 0.05, 0.08).lerp(Color(0.55, 0.18, 0.09), t)
-		c.draw_rect(Rect2(0, t * VIEW.y, VIEW.x, VIEW.y / 18.0 + 1.0), col)
-	# Quầng nhật thực Lumina-Nox (nở dần)
-	var sun := Vector2(VIEW.x * 0.5, 92.0 - p * 8.0)
-	var r := 24.0 + p * 6.0
-	c.draw_circle(sun, r * 2.4, Color(1.0, 0.62, 0.25, 0.12))
-	c.draw_circle(sun, r * 1.55, Color(1.0, 0.85, 0.55, 0.30))
-	c.draw_circle(sun, r * 1.12, Color(1.0, 0.94, 0.76, 0.88))
-	c.draw_circle(sun, r * 0.92, Color(0.03, 0.02, 0.05, 1.0))
-	# Dãy núi Shadow & Tháp Black Tower sừng sững
-	var pan_y := (1.0 - p) * 14.0
-	c.draw_colored_polygon(PackedVector2Array([
-		Vector2(0, 245), Vector2(70, 175 + pan_y), Vector2(150, 200 + pan_y),
-		Vector2(240, 160 + pan_y), Vector2(335, 195 + pan_y), Vector2(420, 170 + pan_y),
-		Vector2(480, 245)
-	]), Color(0.06, 0.03, 0.06))
-	if _tex_spire != null:
-		var sw := _tex_spire.get_width() * 1.15
-		var sh := _tex_spire.get_height() * 1.15
-		c.draw_texture_rect(_tex_spire, Rect2(VIEW.x * 0.5 - sw * 0.5, 108.0 + pan_y, sw, sh), false, Color(0.14, 0.08, 0.14))
-	# Tro bay NGƯỢC lên phía quả nhật thực
+func _draw_fx() -> void:
+	var spec: Dictionary = SCENES[scene_idx]
+	var fx_kind: String = spec["fx"]
+	var dur: float = spec["dur"]
+	var alpha_env := 1.0
+	if scene_t < 0.7:
+		alpha_env = scene_t / 0.7
+	elif scene_t > dur - 0.7:
+		alpha_env = maxf(0.0, (dur - scene_t) / 0.7)
+
+	# Chấm tiến độ nhỏ gọn ở góc trên trái (hiểu rõ đang ở cảnh nào)
+	var count := end_scene - start_scene + 1
+	if count > 1:
+		for i in count:
+			var idx := start_scene + i
+			var x := 14.0 + i * 10.0
+			var y := 10.0
+			var active := (idx == scene_idx)
+			var col := Color(0.96, 0.86, 0.62, 0.9) if active else Color(0.65, 0.62, 0.58, 0.35)
+			fx_layer.draw_circle(Vector2(x, y), 2.2 if active else 1.4, col)
+
+	if fx_kind == "dawn_room":
+		# Hạt bụi vàng trôi trong vệt nắng bình minh 06:00
+		for m in _motes:
+			var pos := Vector2(m["x"], m["y"])
+			if pos.y < BAR_H + 4.0 or pos.y > VIEW.y - BAR_H - 4.0:
+				continue
+			var pulse := 0.45 + 0.55 * sin(total_t * 2.1 + m["ph"])
+			var a := pulse * alpha_env * 0.48
+			fx_layer.draw_circle(pos, m["sz"] * 1.9, Color(1.0, 0.92, 0.66, a * 0.28))
+			fx_layer.draw_circle(pos, m["sz"] * 0.75, Color(1.0, 0.97, 0.82, a))
+		# Giọt nước rơi tí tách xuống sàn gỗ tạo gợn sóng trong im lặng
+		var cycle := fmod(_drop_t, 2.3)
+		var drop_x := 236.0
+		var floor_y := 222.0
+		if cycle < 0.7:
+			var fy := lerpf(168.0, floor_y, (cycle / 0.7) * (cycle / 0.7))
+			fx_layer.draw_circle(Vector2(drop_x, fy), 1.4, Color(0.86, 0.95, 1.0, 0.85 * alpha_env))
+		else:
+			var rt := (cycle - 0.7) / 1.6
+			var rx := 2.0 + rt * 22.0
+			var ra := (1.0 - rt) * 0.55 * alpha_env
+			fx_layer.draw_set_transform(Vector2(drop_x, floor_y), 0.0, Vector2(1.0, 0.32))
+			fx_layer.draw_arc(Vector2.ZERO, rx, 0.0, TAU, 24, Color(0.88, 0.96, 1.0, ra), 1.2)
+			if rt > 0.2:
+				fx_layer.draw_arc(Vector2.ZERO, rx * 0.55, 0.0, TAU, 20, Color(0.88, 0.96, 1.0, ra * 0.7), 0.9)
+			fx_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+
+	# Các cảnh chiến trường: tro & tàn lửa bay NGƯỢC từ dưới lên trời
 	for e in _embers:
-		c.draw_circle(Vector2(e["x"], e["y"]), e["sz"], Color(1.0, 0.45, 0.2, 0.72))
+		var pos := Vector2(e["x"], e["y"])
+		if pos.y < BAR_H or pos.y > VIEW.y - BAR_H:
+			continue
+		var pulse := 0.55 + 0.45 * sin(total_t * 4.5 + e["ph"])
+		var a := pulse * alpha_env * (0.65 if not e["violet"] else 0.52)
+		var col := Color(0.76, 0.52, 1.0, a) if e["violet"] else Color(1.0, 0.62, 0.25, a)
+		fx_layer.draw_circle(pos, e["sz"] * 1.8, Color(col.r, col.g, col.b, a * 0.24))
+		fx_layer.draw_circle(pos, e["sz"] * 0.72, col)
 
-
-## CẢNH 2: Chiến trường dưới chân tháp — 4 đồng minh bóng mờ (Tiên, Lùn, ???, Kỵ sĩ Khiên Mặt Trời)
-func _scene_2_allies(c: Control, p: float) -> void:
-	# Nền bầu trời tro đỏ + mặt đất nứt
-	c.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(0.18, 0.07, 0.08))
-	c.draw_rect(Rect2(0, 175, VIEW.x, 95), Color(0.10, 0.06, 0.06))
-	var cam_x := -18.0 + p * 36.0
-	# Đỉnh Nhật Thực phía xa
-	c.draw_circle(Vector2(240 - cam_x * 0.3, 62), 18.0, Color(1.0, 0.88, 0.65, 0.65))
-	c.draw_circle(Vector2(240 - cam_x * 0.3, 62), 14.5, Color(0.04, 0.02, 0.05))
-	# 1. Cung thủ Tiên tộc trên mỏm đá bên trái + mũi tên ánh sáng bay sang phải
-	var elf_pos := Vector2(88 - cam_x, 142)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(40 - cam_x, 195), Vector2(78 - cam_x, 144), Vector2(118 - cam_x, 152), Vector2(130 - cam_x, 195)]), Color(0.08, 0.05, 0.07))
-	_draw_silhouette_hero(c, elf_pos, Color(0.10, 0.16, 0.14), 1.0)
-	# Mũi tên ánh sáng (Sylvalen)
-	for i in 3:
-		var at := fmod(scene_t * 1.1 + i * 0.45, 1.4)
-		if at < 0.9:
-			var ax := elf_pos.x + 12.0 + at * 290.0
-			var ay := elf_pos.y - 18.0 - sin(at * PI) * 26.0
-			c.draw_line(Vector2(ax - 18, ay + 2), Vector2(ax, ay), Color(0.75, 1.0, 0.85, 0.9), 1.6)
-			c.draw_circle(Vector2(ax, ay), 2.5, Color(1.0, 1.0, 0.9, 0.9))
-	# 2. Chiến binh Người Lùn cầm búa nặng (Khaz-Rûn)
-	var dwarf_pos := Vector2(174 - cam_x, 186)
-	_draw_silhouette_hero(c, dwarf_pos, Color(0.14, 0.10, 0.09), 0.88)
-	var swing := sin(scene_t * 4.2) * 0.35
-	c.draw_line(dwarf_pos + Vector2(6, -16), dwarf_pos + Vector2(20 + swing * 12, -26 - swing * 10), Color(0.45, 0.35, 0.25), 2.2)
-	c.draw_rect(Rect2(dwarf_pos + Vector2(17 + swing * 12, -31 - swing * 10), Vector2(10, 7)), Color(0.52, 0.50, 0.55))
-	# 3. Nhân vật chính (??? — không hiện tên, chỉ hiện thanh ??? mờ phía trên)
-	var hero_pos := Vector2(246 - cam_x, 190)
-	if _tex_kael != null:
-		c.draw_texture(_tex_kael, hero_pos + Vector2(-23, -38), Color(0.22, 0.18, 0.22))
-	# Xích sắt & ánh đen mờ quanh cánh tay trái
-	c.draw_circle(hero_pos + Vector2(-7, -18), 5.0 + sin(scene_t * 5.0) * 1.2, Color(0.28, 0.12, 0.42, 0.55))
-	# 4. Kỵ sĩ loài người cầm Khiên Mặt Trời
-	var k_pos := Vector2(320 - cam_x, 188)
-	_draw_silhouette_hero(c, k_pos, Color(0.16, 0.14, 0.18), 1.05)
-	c.draw_circle(k_pos + Vector2(9, -16), 9.0, Color(1.0, 0.82, 0.36, 0.25))
-	c.draw_rect(Rect2(k_pos + Vector2(4, -24), Vector2(10, 15)), Color(0.88, 0.70, 0.28))
-	c.draw_circle(k_pos + Vector2(9, -17), 3.0, Color(1.0, 0.96, 0.72))
-	# Quỷ tro (Ash-Thralls) lờ mờ phía xa bên phải
-	for i in 4:
-		var ex := 380.0 + i * 24.0 - cam_x - p * 22.0
-		var ey := 182.0 + (i % 2) * 10.0
-		c.draw_circle(Vector2(ex, ey - 10), 7.0, Color(0.06, 0.03, 0.08, 0.85))
-		c.draw_circle(Vector2(ex - 2, ey - 12), 1.5, Color(1.0, 0.3, 0.2))
-	for e in _embers:
-		c.draw_circle(Vector2(e["x"], e["y"]), e["sz"] * 0.9, Color(1.0, 0.5, 0.22, 0.65))
-
-
-## CẢNH 3: Mũi giáo thép sạch bóng đâm xuyên Kỵ sĩ từ sau + bóng kẻ phản bội + cận cảnh thẻ tên KAEL
-func _scene_3_betrayal(c: Control, p: float) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(0.11, 0.04, 0.06))
-	c.draw_rect(Rect2(0, 178, VIEW.x, 92), Color(0.07, 0.04, 0.05))
-	# Ánh lửa phía sau kẻ phản bội (ngược sáng hoàn toàn -> không lộ mặt!)
-	c.draw_circle(Vector2(150, 150), 95.0, Color(0.95, 0.36, 0.12, 0.22))
-	# Kỵ sĩ đồng minh (bên phải)
-	var kp := Vector2(308, 192)
-	var hit_t := clampf((p - 0.18) / 0.18, 0.0, 1.0)
-	var fall := clampf((p - 0.36) / 0.35, 0.0, 1.0)
-	_draw_silhouette_hero(c, kp + Vector2(fall * 10.0, fall * 14.0), Color(0.16, 0.14, 0.18), 1.08)
-	# Mũi giáo thép SẠCH BÓNG (không dính máu quỷ) lao từ sau lưng (trái) đâm xuyên vai Kỵ sĩ
-	var spear_x := lerpf(168.0, 336.0, clampf(p / 0.32, 0.0, 1.0))
-	c.draw_line(Vector2(spear_x - 115, 168), Vector2(spear_x, 164), Color(0.82, 0.88, 0.94), 2.5)
-	c.draw_colored_polygon(PackedVector2Array([
-		Vector2(spear_x, 160), Vector2(spear_x + 14, 164), Vector2(spear_x, 168)
-	]), Color(0.96, 0.98, 1.0))
-	if hit_t > 0.0 and hit_t < 1.0:
-		c.draw_circle(Vector2(308, 165), 18.0 * (1.0 - hit_t), Color(1.0, 0.95, 0.85, 0.85 * (1.0 - hit_t)))
-	# Khiên Mặt Trời rơi vỡ xuống đất
-	var sh_y := lerpf(174.0, 198.0, fall)
-	c.draw_rect(Rect2(Vector2(322 + fall * 16.0, sh_y), Vector2(11, 14)), Color(0.86, 0.68, 0.26))
-	if fall > 0.5:
-		c.draw_line(Vector2(322 + fall * 16.0, sh_y + 2), Vector2(333 + fall * 16.0, sh_y + 12), Color(0.1, 0.05, 0.05), 1.5)
-
-	# Bóng dáng kẻ phản bội ngược sáng bên trái (không lộ mặt)
-	_draw_silhouette_hero(c, Vector2(142, 192), Color(0.03, 0.02, 0.04), 1.15)
-	# Khung phóng to cận cảnh tấm thẻ kim loại khắc chữ KAEL bên thắt lưng (hiện từ p > 0.42)
-	if p > 0.42:
-		var zm := clampf((p - 0.42) / 0.22, 0.0, 1.0)
-		var box := Rect2(266, 52, 174, 102)
-		c.draw_rect(box.grow(2), Color(0.92, 0.55, 0.22, zm))
-		c.draw_rect(box, Color(0.06, 0.04, 0.05, 0.95 * zm))
-		# Dây xích treo thẻ lắc nhẹ
-		var sw := sin(total_t * 3.0) * 4.0
-		var tag_top := Vector2(box.position.x + box.size.x * 0.5, box.position.y + 8)
-		var tag_c := tag_top + Vector2(sw, 44)
-		c.draw_line(tag_top, tag_c + Vector2(0, -18), Color(0.55, 0.52, 0.50, zm), 2.0)
-		# Tấm thẻ kim loại phản chiếu ánh lửa
-		var tag := Rect2(tag_c - Vector2(36, 18), Vector2(72, 36))
-		c.draw_rect(tag.grow(1), Color(0.22, 0.16, 0.14, zm))
-		c.draw_rect(tag, Color(0.68, 0.64, 0.58, zm))
-		c.draw_rect(Rect2(tag.position + Vector2(2, 2), Vector2(tag.size.x - 4, 4)), Color(1.0, 0.84, 0.55, 0.6 * zm))
-		c.draw_string(ThemeDB.fallback_font, tag.position + Vector2(15, 24), "K A E L", HORIZONTAL_ALIGNMENT_CENTER, -1, 12, Color(0.14, 0.10, 0.09, zm))
-
-
-## CẢNH 4: Vết Nứt Balance xé đất + mảnh Hắc Thiết găm vào CÁNH TAY TRÁI + vụ nổ trắng-đen
-func _scene_4_rift_explosion(c: Control, p: float) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(0.09, 0.04, 0.12))
-	var shake := Vector2(sin(total_t * 55.0), cos(total_t * 62.0)) * (2.5 * p)
-	# Mặt đất tách làm đôi -> Vết Nứt Balance
-	var split := p * 34.0
-	c.draw_rect(Rect2(Vector2(-10 - split, 165) + shake, Vector2(250, 120)), Color(0.08, 0.05, 0.07))
-	c.draw_rect(Rect2(Vector2(240 + split, 165) + shake, Vector2(250, 120)), Color(0.08, 0.05, 0.07))
-	# Khe nứt ánh sáng tím đen rực lên từ lòng đất
-	c.draw_colored_polygon(PackedVector2Array([
-		Vector2(240 - split, 165) + shake, Vector2(240 + split, 165) + shake,
-		Vector2(240 + split * 0.4, 270) + shake, Vector2(240 - split * 0.4, 270) + shake
-	]), Color(0.45, 0.16, 0.72, 0.85))
-	# Nhân vật chính bên trái khe nứt, mảnh Hắc Thiết bay găm vào CÁNH TAY TRÁI
-	var hp := Vector2(182 - split * 0.6, 178) + shake
-	if _tex_kael != null:
-		c.draw_texture(_tex_kael, hp + Vector2(-23, -38), Color(0.85, 0.82, 0.9))
-	var shard_p := clampf(p / 0.48, 0.0, 1.0)
-	var sp_pos := Vector2(240, 175).lerp(hp + Vector2(-8, -18), shard_p)
-	c.draw_line(sp_pos + Vector2(14, 4), sp_pos, Color(0.75, 0.3, 1.0, 0.9), 2.4)
-	c.draw_circle(sp_pos, 3.2, Color(0.15, 0.05, 0.25))
-	if shard_p >= 0.95:
-		c.draw_circle(hp + Vector2(-8, -18), 10.0 + sin(total_t * 20.0) * 3.0, Color(0.55, 0.18, 0.85, 0.75))
-	# Quả Nhật Thực Lumina-Nox nổ tung quầng trắng-đen nuốt chửng màn hình
-	var sun := Vector2(240, 82)
-	var blast := clampf((p - 0.55) / 0.42, 0.0, 1.0)
-	c.draw_circle(sun, 22.0 + blast * 320.0, Color(1.0, 0.98, 0.92, 0.95))
-	c.draw_circle(sun, 16.0 + blast * 180.0, Color(0.03, 0.02, 0.06, 0.85 * (1.0 - blast * 0.6)))
-	if blast > 0.65:
-		var wb := (blast - 0.65) / 0.35
-		c.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(1.0, 0.98, 0.95, wb))
-
-
-## CẢNH 5: Cắt cứng -> Giọt nước rơi trong buồng gỗ tối -> Nắng bình minh soi cánh tay trái quấn băng, kiếm mẻ & thẻ KAEL
-func _scene_5_awakening(c: Control, p: float) -> void:
-	# Nền phòng gỗ tối dần sáng theo tia nắng bình minh
-	var dawn := clampf((p - 0.18) / 0.55, 0.0, 1.0)
-	c.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(0.04, 0.03, 0.04).lerp(Color(0.14, 0.10, 0.07), dawn))
-	# Vân sàn gỗ
-	for y in range(150, 250, 14):
-		c.draw_line(Vector2(0, y), Vector2(VIEW.x, y), Color(0.08, 0.05, 0.04, 0.7), 1.0)
-	# Giọt nước nhỏ xuống sàn gỗ (từ đầu cảnh)
-	for dr in _drops:
-		var dt := fmod(scene_t + dr["t"], 2.2)
-		var dx: float = dr["x"]
-		if dt < 0.7:
-			var dy := lerpf(32.0, 212.0, dt / 0.7)
-			c.draw_circle(Vector2(dx, dy), 1.5, Color(0.75, 0.88, 1.0, 0.85))
-		elif dt < 1.3:
-			var rt := (dt - 0.7) / 0.6
-			c.draw_arc(Vector2(dx, 212.0), 2.0 + rt * 14.0, 0, TAU, 20, Color(0.75, 0.88, 1.0, (1.0 - rt) * 0.5), 1.0)
-	# Luồng nắng sáng sớm rọi xiên qua khe cửa gỗ
-	if dawn > 0.05:
-		c.draw_colored_polygon(PackedVector2Array([
-			Vector2(56, 26), Vector2(138, 26), Vector2(340, 244), Vector2(170, 244)
-		]), Color(1.0, 0.90, 0.62, 0.14 * dawn))
-		# Bụi nắng lơ lửng trong tia sáng
-		for i in 18:
-			var bx := 110.0 + fmod(i * 37.0 + total_t * 6.0, 200.0)
-			var by := 60.0 + fmod(i * 23.0 + sin(total_t + i) * 8.0, 160.0)
-			c.draw_circle(Vector2(bx, by), 1.1, Color(1.0, 0.96, 0.78, 0.45 * dawn))
-		# 1. Cánh tay trái quấn băng vải thấm dịch đen (trái)
-		var arm_p := Vector2(125, 168)
-		c.draw_rect(Rect2(arm_p, Vector2(68, 20)), Color(0.74, 0.68, 0.58, dawn))
-		for k in 5:
-			c.draw_line(arm_p + Vector2(10 + k * 12, 0), arm_p + Vector2(6 + k * 12, 20), Color(0.32, 0.25, 0.22, dawn), 1.5)
-		# Vệt dịch đen tím rỉ qua băng
-		c.draw_circle(arm_p + Vector2(36, 10), 7.0, Color(0.14, 0.06, 0.22, 0.85 * dawn))
-		c.draw_circle(arm_p + Vector2(36, 10), 3.0 + sin(total_t * 4.0), Color(0.45, 0.18, 0.72, 0.55 * dawn))
-		# 2. Thanh Trường Kiếm Sứt Mẻ (giữa)
-		c.draw_line(Vector2(215, 198), Vector2(288, 128), Color(0.68, 0.70, 0.74, dawn), 5.0)
-		c.draw_rect(Rect2(Vector2(252, 160), Vector2(4, 3)), Color(0.12, 0.09, 0.07, dawn))  # vết sứt trên lưỡi
-		c.draw_line(Vector2(204, 188), Vector2(226, 208), Color(0.55, 0.42, 0.24, dawn), 3.5)
-		c.draw_line(Vector2(200, 212), Vector2(216, 196), Color(0.38, 0.24, 0.16, dawn), 4.0)
-		# 3. Tấm thẻ kim loại khắc chữ KAEL nằm cạnh chuôi kiếm (phải)
-		var tag := Rect2(Vector2(304, 166), Vector2(64, 30))
-		c.draw_rect(tag.grow(1), Color(0.20, 0.14, 0.12, dawn))
-		c.draw_rect(tag, Color(0.68, 0.64, 0.56, dawn))
-		c.draw_string(ThemeDB.fallback_font, tag.position + Vector2(12, 20), "K A E L", HORIZONTAL_ALIGNMENT_CENTER, -1, 11, Color(0.12, 0.09, 0.08, dawn))
-
-
-func _draw_silhouette_hero(c: Control, foot: Vector2, col: Color, sc: float) -> void:
-	c.draw_circle(foot + Vector2(0, -32 * sc), 5.0 * sc, col)
-	c.draw_rect(Rect2(foot + Vector2(-6 * sc, -26 * sc), Vector2(12 * sc, 15 * sc)), col)
-	c.draw_rect(Rect2(foot + Vector2(-5 * sc, -11 * sc), Vector2(4 * sc, 11 * sc)), col)
-	c.draw_rect(Rect2(foot + Vector2(1 * sc, -11 * sc), Vector2(4 * sc, 11 * sc)), col)
+	# Tia sét tím-đen nhói quanh cánh tay trái ở cảnh Vết Nứt Balance
+	if fx_kind == "rift_arm" and alpha_env > 0.2:
+		var arm_pt := Vector2(288.0, 128.0)
+		for k in 3:
+			var ang := total_t * 3.0 + k * 2.1
+			var p1 := arm_pt + Vector2(cos(ang), sin(ang)) * 6.0
+			var p2 := arm_pt + Vector2(cos(ang + 0.35), sin(ang + 0.35)) * (16.0 + 6.0 * sin(total_t * 14.0 + k))
+			fx_layer.draw_line(p1, p2, Color(0.75, 0.42, 1.0, 0.55 * alpha_env), 1.2)

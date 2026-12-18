@@ -201,7 +201,7 @@ func begin() -> void:
 	SaveManager.s("kael_status/assumed_name", "???")
 	GS.ambient_override = room.ambient
 	GS.hud.set_flashback(true)
-	story.cam_base = Vector2(0, -50)
+	story.cam_base = Vector2(0, -108)
 	story.main.mute_ambience = true
 	story.fade_rect.color.a = 1.0
 	story.go_instant(start_pos(), "Map_Prologue_Battlefield_Rift")
@@ -212,11 +212,16 @@ func begin() -> void:
 	_drone.play()
 	_heart.play()
 	_play("horn", -2.0)
-	# Cutscene mở màn chậm rãi bằng hình ảnh (Nhật thực Lumina-Nox & 4 đồng minh dưới chân Tháp Đen)
+	# Cutscene anime mở màn chậm rãi (Nhật thực Lumina-Nox, Tháp Black Tower & 4 anh hùng đối đầu Malakor)
 	await _play_cutscene(0, 1)
-	await story.wait(0.3)
-	story.fade(0.0, 1.4)
-	await story.title_card("500 năm trước", "Phế Tích Battlefield · dưới chân Tháp Black Tower", 2.0)
+	# Nối trực tiếp vào game thời gian thực: camera lướt chậm từ Malakor & Tháp Đen xuống vị trí nhân vật
+	story.fade(0.0, 1.2)
+	var cam_tw := create_tween()
+	cam_tw.tween_property(story, "cam_base", Vector2(0, -50), 2.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	malakor.play("strike")
+	malakor.sprite.animation_finished.connect(func(): malakor.play("idle"), CONNECT_ONE_SHOT)
+	_play("clang", -6.0, 0.85)
+	await story.title_card("500 năm trước", "Phế Tích Battlefield · dưới chân Tháp Black Tower", 1.8)
 	story.lock(false)
 	_spawn_wave1()
 
@@ -588,30 +593,23 @@ func _betrayal() -> void:
 	await _shard_to_arm(malakor.position + Vector2(0, -26))
 	veins.amount = 40
 	veins.initial_velocity_max = 16.0
-	# người chơi cố xoay lại nhưng trọng lực kéo chậm dần
+	# người chơi cố xoay lại trong game thời gian thực nhưng trọng lực kéo chậm dần
 	story.lock(false)
 	traitor.position = room.rect.position + Vector2(150, 150)   # đứng ngược sáng ngay rìa khe nứt
 	traitor.set("_dir", "s")
 	var tag := _glint(traitor.global_position + Vector2(4, -20), Color(1.0, 0.85, 0.4))   # thẻ tên kim loại bên thắt lưng
 	var t := 0.0
-	while t < 4.0:
-		p.move_mult = lerpf(1.0, 0.08, t / 4.0)
-		_heart.pitch_scale = lerpf(1.35, 0.8, t / 4.0)
+	while t < 2.6:
+		p.move_mult = lerpf(1.0, 0.08, t / 2.6)
+		_heart.pitch_scale = lerpf(1.35, 0.8, t / 2.6)
 		room.queue_redraw()
 		t += 0.1
 		await story.wait(0.1)
 	story.lock(true)
 	tag.queue_free()
-	# Cutscene cận cảnh chậm rãi bằng hình ảnh: mũi giáo sau lưng, thẻ tên KAEL, Vết Nứt Balance & mảnh Hắc Thiết găm tay trái
-	await _play_cutscene(2, 3)
-	# Lumina-Nox lóe quầng sáng trắng–đen nuốt chửng màn hình
-	story.flash_rect.color = Color(1, 1, 1, 1)
-	await story.wait(0.2)
-	story.flash_rect.color = Color(0, 0, 0, 1)
-	await story.wait(0.12)
-	story.flash_rect.color = Color(1, 1, 1, 1)
-	await story.wait(0.2)
-	story.fade_rect.color = Color(0.05, 0, 0.08, 1)
+	# Cutscene anime cao trào (3 khung cận cảnh: Mũi giáo đâm sau lưng -> Thẻ tên KAEL -> Vết Nứt Balance & mảnh Hắc Thiết găm tay trái)
+	await _play_cutscene(2, 4)
+	story.fade_rect.color = Color(0.02, 0.01, 0.03, 1.0)
 	story.flash_rect.color.a = 0.0
 	_cut_to_peacehaven()
 
@@ -678,10 +676,10 @@ func _cut_to_peacehaven() -> void:
 		veins.queue_free()
 	if is_instance_valid(backdrop):
 		backdrop.queue_free()
-	await story.wait(0.8)
+	await story.wait(0.7)
 	_drip.play()
-	# Cutscene thức tỉnh chậm rãi bằng hình ảnh: giọt nước rơi, nắng bình minh soi băng tay trái, kiếm mẻ & thẻ KAEL
-	await _play_cutscene(4, 4)
+	# Cutscene anime bình minh 06:00: giọt nước rơi, nắng sớm soi băng tay trái, kiếm mẻ & thẻ KAEL
+	await _play_cutscene(5, 5)
 	active = false
 	stage = 6
 	GS.player.move_mult = 1.0

@@ -426,6 +426,12 @@ func open_journal() -> void:
 			for id in sm.data["inventory"]:
 				t += "· " + sm.ITEM_NAMES.get(id, id) + "\n"
 			GS.hud.show_dialog([["Hành trang", t.strip_edges()]], open_journal)})
+	opts.append({"text": "Xem lại cắt cảnh Mở Đầu", "enabled": not cutscene,
+		"cb": func():
+			var cs := preload("res://scripts/cutscene_prologue.gd").new()
+			cs.start_scene = 0
+			cs.end_scene = 5
+			main.add_child(cs)})
 	opts.append({"text": "Lưu tiến trình", "enabled": SaveManager.quest("MQ_00_PROLOGUE_WAR") != "ACTIVE" and not cutscene,
 		"cb": func(): checkpoint()})
 	opts.append({"text": "Đóng", "enabled": true, "cb": func(): pass})
