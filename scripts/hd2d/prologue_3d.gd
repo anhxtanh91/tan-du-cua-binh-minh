@@ -22,8 +22,8 @@ var _world_env: WorldEnvironment
 var _sun: DirectionalLight3D
 var _cam: Camera3D
 var _cam_target: Vector3 = Vector3(0.0, 1.0, 1.5)
-var _cam_offset: Vector3 = Vector3(0.0, 6.2, 13.8)
-var _cam_look_add: Vector3 = Vector3(0.0, 1.1, -2.0)
+var _cam_offset: Vector3 = Vector3(0.0, 5.2, 13.8)
+var _cam_look_add: Vector3 = Vector3(0.0, 1.75, -2.4)
 var _shake_amp: float = 0.0
 var _shake_t: float = 0.0
 
@@ -214,8 +214,8 @@ func _build_environment_and_lights() -> void:
 	env.tonemap_exposure = 0.92
 	env.glow_enabled = false
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.42, 0.18, 0.20)
-	env.fog_density = 0.018
+	env.fog_light_color = Color(0.42, 0.16, 0.22)
+	env.fog_density = 0.011
 	_world_env.environment = env
 	add_child(_world_env)
 
@@ -277,7 +277,7 @@ func _build_battlefield_3d() -> void:
 	var mat_outer: StandardMaterial3D = _make_mat("res://assets/env/ground_void.png", Vector3(18.0, 14.0, 1.0), 0.96, Color(0.32, 0.22, 0.26))
 	var mat_basalt: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(3.0, 1.2, 1.0), 0.94, Color(0.34, 0.28, 0.32))
 	var mat_obsidian: StandardMaterial3D = StandardMaterial3D.new()
-	mat_obsidian.albedo_color = Color(0.11, 0.08, 0.14)
+	mat_obsidian.albedo_color = Color(0.10, 0.07, 0.13)
 	mat_obsidian.roughness = 0.72
 
 	# Outer volcanic void abyss floor
@@ -311,26 +311,32 @@ func _build_battlefield_3d() -> void:
 		var h_p: float = 2.4 if pp.z < 0.0 else 1.5
 		_add_box(geo, pp + Vector3(0.0, h_p * 0.5, 0.0), Vector3(0.85, h_p, 0.85), mat_basalt, true, true)
 
-	# Glowing Diagonal 3D BALANCE RIFT Crack on the northwest ground
+	# Glowing Diagonal 3D BALANCE RIFT Crack (rich dark-violet chasm + controlled crimson-purple glow, never blown-out white!)
+	var rift_rim_mat: StandardMaterial3D = StandardMaterial3D.new()
+	rift_rim_mat.albedo_color = Color(0.12, 0.04, 0.16)
+	rift_rim_mat.roughness = 0.95
 	var rift_mat: StandardMaterial3D = StandardMaterial3D.new()
-	rift_mat.albedo_color = Color(0.92, 0.36, 1.0)
+	rift_mat.albedo_color = Color(0.32, 0.06, 0.42)
 	rift_mat.emission_enabled = true
-	rift_mat.emission = Color(0.86, 0.24, 0.95)
-	rift_mat.emission_energy_multiplier = 2.4
+	rift_mat.emission = Color(0.68, 0.16, 0.85)
+	rift_mat.emission_energy_multiplier = 0.92
 	var rift_pts: Array[Vector3] = [
-		Vector3(-7.5, 0.02, -4.2),
-		Vector3(-5.2, 0.02, -2.8),
-		Vector3(-3.2, 0.02, -1.4),
-		Vector3(-1.4, 0.02, -0.3),
+		Vector3(-7.5, 0.015, -4.2),
+		Vector3(-5.2, 0.015, -2.8),
+		Vector3(-3.2, 0.015, -1.4),
+		Vector3(-1.4, 0.015, -0.3),
 	]
 	for i in range(rift_pts.size()):
-		var seg: MeshInstance3D = _add_box(geo, rift_pts[i], Vector3(2.3, 0.06, 0.42), rift_mat, false, false)
-		seg.rotation_degrees = Vector3(0.0, -32.0 + float(i % 2) * 8.0, 0.0)
+		var ang_y: float = -32.0 + float(i % 2) * 8.0
+		var rim: MeshInstance3D = _add_box(geo, rift_pts[i], Vector3(2.45, 0.03, 0.68), rift_rim_mat, false, false)
+		rim.rotation_degrees = Vector3(0.0, ang_y, 0.0)
+		var seg: MeshInstance3D = _add_box(geo, rift_pts[i] + Vector3(0.0, 0.02, 0.0), Vector3(2.3, 0.03, 0.28), rift_mat, false, false)
+		seg.rotation_degrees = Vector3(0.0, ang_y, 0.0)
 	# Warm crimson/violet rift & hero accent OmniLights
 	var lspecs: Array[Array] = [
 		[Vector3(-5.8, 2.2, -0.6), Color(1.0, 0.88, 0.48), 1.6, 6.0], # Aelion golden light
 		[Vector3(5.8, 2.0, -0.4), Color(1.0, 0.52, 0.22), 1.6, 6.0],  # Thrain forge-ember light
-		[Vector3(-4.5, 0.8, -2.2), Color(0.86, 0.26, 0.98), 2.1, 7.5], # Rift glow
+		[Vector3(-4.5, 0.8, -2.2), Color(0.76, 0.22, 0.92), 1.9, 7.5], # Rift glow
 		[Vector3(0.0, 2.2, -2.8), Color(0.75, 0.30, 1.0), 1.8, 8.0],  # Malakor dark aura
 	]
 	for ls in lspecs:
@@ -362,53 +368,53 @@ func _build_eclipse_tower_backdrop(parent: Node3D, mat_obs: Material) -> void:
 			ms.pixel_size = 0.075
 			ms.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			ms.shaded = false
-			ms.modulate = Color(0.22, 0.11, 0.16)
+			ms.modulate = Color(0.24, 0.12, 0.18)
 			ms.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-			ms.position = Vector3(mx, 8.2, -26.0)
+			ms.position = Vector3(mx, 6.4, -25.0)
 			parent.add_child(ms)
 
-	# Central Towering 3D Black Tower + flanking dark spires
-	_add_box(parent, Vector3(0.0, 8.5, -20.5), Vector3(3.6, 18.0, 3.6), mat_obs, false, false)
+	# Central Towering 3D Black Tower + flanking dark spires (framed cleanly right above Malakor!)
+	_add_box(parent, Vector3(0.0, 4.2, -18.5), Vector3(2.8, 9.0, 2.8), mat_obs, false, false)
 	var spire: MeshInstance3D = MeshInstance3D.new()
 	var scyl: CylinderMesh = CylinderMesh.new()
-	scyl.top_radius = 0.15
-	scyl.bottom_radius = 2.4
-	scyl.height = 7.0
+	scyl.top_radius = 0.12
+	scyl.bottom_radius = 1.9
+	scyl.height = 4.6
 	scyl.radial_segments = 6
 	spire.mesh = scyl
 	spire.material_override = mat_obs
-	spire.position = Vector3(0.0, 20.5, -20.5)
+	spire.position = Vector3(0.0, 10.6, -18.5)
 	parent.add_child(spire)
 
 	# Flanking gothic spires
-	_add_prop_3d(parent, "res://assets/world/tower_dark.png", Vector3(-9.5, 0.0, -17.0), 0.085, false, Color(0.55, 0.36, 0.45))
-	_add_prop_3d(parent, "res://assets/world/dark_spire.png", Vector3(9.8, 0.0, -17.5), 0.095, false, Color(0.58, 0.38, 0.48))
+	_add_prop_3d(parent, "res://assets/world/tower_dark.png", Vector3(-9.2, 0.0, -16.0), 0.082, false, Color(0.62, 0.38, 0.48))
+	_add_prop_3d(parent, "res://assets/world/dark_spire.png", Vector3(9.4, 0.0, -16.2), 0.090, false, Color(0.64, 0.40, 0.50))
 
-	# Glowing Lumina-Nox Eclipse Ring behind the Black Tower peak
+	# Glowing Lumina-Nox Eclipse Ring looming behind the Black Tower right inside the combat frame!
 	var ring_m: MeshInstance3D = MeshInstance3D.new()
 	var tor: TorusMesh = TorusMesh.new()
-	tor.inner_radius = 3.2
-	tor.outer_radius = 3.85
+	tor.inner_radius = 2.4
+	tor.outer_radius = 2.95
 	ring_m.mesh = tor
 	var rmat: StandardMaterial3D = StandardMaterial3D.new()
-	rmat.albedo_color = Color(1.0, 0.84, 0.65)
+	rmat.albedo_color = Color(1.0, 0.80, 0.58)
 	rmat.emission_enabled = true
-	rmat.emission = Color(1.0, 0.56, 0.36)
-	rmat.emission_energy_multiplier = 2.2
+	rmat.emission = Color(1.0, 0.50, 0.28)
+	rmat.emission_energy_multiplier = 2.4
 	ring_m.material_override = rmat
-	ring_m.position = Vector3(0.0, 12.2, -23.0)
+	ring_m.position = Vector3(0.0, 7.2, -20.8)
 	ring_m.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	parent.add_child(ring_m)
 
 	var core_m: MeshInstance3D = MeshInstance3D.new()
 	var sph: SphereMesh = SphereMesh.new()
-	sph.radius = 3.15
+	sph.radius = 2.35
 	core_m.mesh = sph
 	var cmat: StandardMaterial3D = StandardMaterial3D.new()
 	cmat.albedo_color = Color(0.03, 0.01, 0.05)
 	cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	core_m.material_override = cmat
-	core_m.position = Vector3(0.0, 12.2, -22.9)
+	core_m.position = Vector3(0.0, 7.2, -20.6)
 	parent.add_child(core_m)
 
 
@@ -725,19 +731,18 @@ func _run_opening_sequence() -> void:
 
 	# 2. In-Engine 3D Battlefield Cutscene (matching user's exact requested choreography!)
 	await _cinema_bars(true, 0.25)
-	_cam_offset = Vector3(0.0, 8.6, 16.5)
-	_cam_target = Vector3(0.0, 2.2, -3.0)
-	_fade_to(0.0, 1.0)
-	await get_tree().create_timer(0.6).timeout
+	_cam_offset = Vector3(0.0, 6.8, 15.8)
+	_cam_target = Vector3(0.0, 1.8, -2.5)
+	await _fade_to(0.0, 0.75)
 
 	# Spawn 4 Ash-Thralls frozen along the glowing Rift
 	_spawn_wave1(true)
 	_play_sfx("hiss", -4.0)
 	_shake(0.25, 0.4)
-	await get_tree().create_timer(0.55).timeout
+	await get_tree().create_timer(0.50).timeout
 
 	# Pan to Aelion on his rock ledge -> fires 1 glowing golden 3D arrow -> "Bọn chúng đông quá!"
-	_cam_offset = Vector3(0.0, 5.2, 11.4)
+	_cam_offset = Vector3(0.0, 4.8, 11.4)
 	_cam_target = _aelion_node.position + Vector3(1.2, 0.6, 0.0)
 	await get_tree().create_timer(0.45).timeout
 	await _aelion_fire_arrow(true)
@@ -758,7 +763,7 @@ func _run_opening_sequence() -> void:
 	await _say([["???", "Xông lên nào!"]])
 
 	# Open combat!
-	_cam_offset = Vector3(0.0, 6.2, 13.8)
+	_cam_offset = Vector3(0.0, 5.2, 13.8)
 	await _cinema_bars(false, 0.30)
 	_stage = 1
 	_cinematic_lock = false
