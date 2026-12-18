@@ -317,7 +317,7 @@ func choose(title: String, desc: String, options: Array) -> int:
 	for i in range(options.size()):
 		var k := i
 		opts.append({"text": options[i], "enabled": true, "cb": func(): _chosen.emit(k)})
-	GS.hud.show_menu(title, desc, opts, false)
+	GS.hud.show_menu(title, desc, opts, false, true)
 	var r: int = await _chosen
 	return r
 

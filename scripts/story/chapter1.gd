@@ -34,6 +34,7 @@ var crystal: Sprite2D
 var crystal_light: Node2D
 var diary: Sprite2D
 var tag_sprite: Sprite2D
+var sword_sprite: Sprite2D
 var lyra_room: Node2D
 var _first_move_done := false
 var _wake_pos := Vector2.ZERO
@@ -123,12 +124,12 @@ func _build_backroom() -> void:
 	var o: Vector2 = backroom.rect.position
 	backroom.wall_prop("window", o.x + 60)
 	backroom.wall_prop("bookshelf", o.x + 28)
-	backroom.prop("bed", o + Vector2(150, 96))                  # giường rơm cứng
+	backroom.prop("bed", o + Vector2(150, 96), true, 1.0, 14.0)  # giường rơm cứng (có va chạm)
 	backroom.prop("stool", o + Vector2(122, 104), true, 1.0, 6.0)
 	backroom.prop("armor_old", o + Vector2(121, 96), false).z_index = 1
 	tag_sprite = backroom.prop("nametag", o + Vector2(127, 95), false)
 	tag_sprite.z_index = 2
-	backroom.prop("sword_chipped", o + Vector2(108, 116), false)
+	sword_sprite = backroom.prop("sword_chipped", o + Vector2(108, 116), false)
 	backroom.prop("res://assets/env/cref/barrel1.png", o + Vector2(20, 136))
 	backroom.prop("table", o + Vector2(40, 80))
 	backroom.prop("candle", o + Vector2(46, 66), false)
@@ -367,13 +368,17 @@ func _refresh() -> void:
 
 # ------------------------------------------------------------ Chương 1 · Cảnh 1: Căn Phòng Mùi Thuốc Đắng (06:00)
 func wake_up() -> void:
-	_wake_pos = backroom.rect.position + Vector2(144, 112)
-	story.go_instant(_wake_pos, "Map_Church_Backroom")
+	var o: Vector2 = backroom.rect.position
+	_wake_pos = o + Vector2(142, 118)
+	story.go_instant(o + Vector2(150, 98), "Map_Church_Backroom")
+	GS.player.lying = true
+	GS.player.weapon_unlocked = false
+	if sword_sprite != null:
+		sword_sprite.visible = true
 	GS.hud.set_vitals(false)        # chưa có HUD máu/thể lực cho tới khi uống bát thuốc của Lyra
 	GS.hud.show_rot(false)
 	_first_move_done = false
 	story.lock(true)
-	var o: Vector2 = backroom.rect.position
 	# Cutscene thức tỉnh in-engine: giọt nước rơi trên sàn gỗ + tia nắng sớm lướt qua ghế đẩu tới giường rơm
 	var drop_fx := _spawn_water_drip(o + Vector2(98, 116))
 	if not ("--storytest" in OS.get_cmdline_user_args()):
@@ -388,6 +393,10 @@ func wake_up() -> void:
 	else:
 		await story.fade(0.0, 0.4)
 		await story.say([["???", "...Đây là đâu? Ta... là ai?"]])
+	# Ngồi dậy bước xuống khỏi giường rơm trước khi cho phép di chuyển
+	GS.player.lying = false
+	GS.player.global_position = _wake_pos
+	GS.player.facing = Vector2.LEFT
 	if is_instance_valid(drop_fx):
 		drop_fx.queue_free()
 	story.lock(false)
@@ -436,6 +445,9 @@ func _first_move_pain() -> void:
 
 func _read_nametag() -> void:
 	tag_sprite.visible = false
+	if sword_sprite != null:
+		sword_sprite.visible = false
+	GS.player.weapon_unlocked = true
 	SaveManager.give_item("weapon_chipped_greatsword", true)
 	SaveManager.give_item("key_item_kael_nametag")
 	SaveManager.add_codex("RELIC_KAEL_NAMETAG")
@@ -873,6 +885,12 @@ func _arm_points_southwest() -> void:
 func on_loaded() -> void:
 	_refresh()
 	var pre_bowl: bool = SaveManager.quest("MQ_00_PROLOGUE") == "ACTIVE" and not SaveManager.flag("mq00_drank_bowl")
+	var has_sword: bool = SaveManager.has_item("weapon_chipped_greatsword")
+	if sword_sprite != null:
+		sword_sprite.visible = not has_sword
+	if GS.player != null:
+		GS.player.lying = false
+		GS.player.weapon_unlocked = has_sword or SaveManager.quest("MQ_00_PROLOGUE_WAR") == "ACTIVE"
 	GS.hud.set_vitals(not pre_bowl)
 	GS.hud.show_rot(not pre_bowl)
 	_first_move_done = true

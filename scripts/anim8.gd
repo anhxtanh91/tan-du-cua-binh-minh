@@ -92,25 +92,27 @@ static func _get_run_sheet(id: String, walk_tex: Texture2D) -> Texture2D:
 	if src.get_format() != Image.FORMAT_RGBA8:
 		src.convert(Image.FORMAT_RGBA8)
 	var out := Image.create(COLS * FW, 8 * FH, false, Image.FORMAT_RGBA8)
-	# Độ nghiêng ngang cho 8 hướng: s, sw, w, nw, n, ne, e, se
-	var lean_xs := [0.0, -2.5, -3.5, -2.5, 0.0, 2.5, 3.5, 2.5]
-	var crouch_ys := [2.0, 1.5, 1.5, 1.0, 1.5, 1.0, 1.5, 1.5]
+	# Độ nghiêng mạnh về phía trước cho 8 hướng: s, sw, w, nw, n, ne, e, se (ngả người lao mình chạy)
+	var lean_xs := [0.0, -4.5, -6.5, -4.5, 0.0, 4.5, 6.5, 4.5]
+	var crouch_ys := [3.5, 2.8, 2.8, 2.2, 3.0, 2.2, 2.8, 2.8]
 	for d in range(8):
 		var src_row := 8 + d
 		var lx: float = lean_xs[d]
 		var cy: float = crouch_ys[d]
 		for c in range(COLS):
 			var phase := float(c) / float(COLS) * TAU
-			var hop := int(round(absf(sin(phase)) * 3.0))
+			# Bước chạy thấp trọng tâm, không nhảy tưng tưng lên xuống
+			var stride_bob := 1 if absf(sin(phase)) > 0.72 else 0
 			var sx0 := c * FW
 			var sy0 := src_row * FH
 			var dx0 := c * FW
 			var dy0 := d * FH
 			for y in range(FH):
-				# Tỉ lệ chiều cao từ chân (y=60) lên đỉnh đầu (y=12) để nghiêng thân trên về trước
-				var h_frac := clampf((60.0 - float(y)) / 42.0, 0.0, 1.0)
-				var shift_x := int(round(lx * h_frac))
-				var shift_y := int(round(cy * h_frac)) - hop
+				# Tỉ lệ chiều cao từ chân (y=60) lên đỉnh đầu (y=12) để ngả thân trên lao về phía trước
+				var h_frac := clampf((60.0 - float(y)) / 40.0, 0.0, 1.0)
+				var curve := h_frac * (0.65 + 0.35 * h_frac)
+				var shift_x := int(round(lx * curve))
+				var shift_y := int(round(cy * h_frac)) - stride_bob
 				var ny := y + shift_y
 				if ny < 0 or ny >= FH:
 					continue
@@ -121,13 +123,13 @@ static func _get_run_sheet(id: String, walk_tex: Texture2D) -> Texture2D:
 					var nx := x + shift_x
 					if nx >= 0 and nx < FW:
 						out.set_pixel(dx0 + nx, dy0 + ny, col)
-					# Vệt chuyển động mờ nhẹ phía sau thân áo khi sải bước
-					if hop >= 2 and h_frac > 0.25 and absf(lx) > 0.5:
-						var tx := nx - int(signf(lx)) * 2
+					# Vệt gió nhẹ phía sau thân/áo choàng khi đang lao chạy
+					if h_frac > 0.30 and absf(lx) > 0.5:
+						var tx := nx - int(signf(lx)) * 3
 						if tx >= 0 and tx < FW:
 							var prev := out.get_pixel(dx0 + tx, dy0 + ny)
 							if prev.a < 0.05:
-								out.set_pixel(dx0 + tx, dy0 + ny, Color(col.r, col.g, col.b, col.a * 0.28))
+								out.set_pixel(dx0 + tx, dy0 + ny, Color(col.r, col.g, col.b, col.a * 0.24))
 	var tex := ImageTexture.create_from_image(out)
 	_run_cache[id] = tex
 	return tex

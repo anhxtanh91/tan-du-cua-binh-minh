@@ -96,7 +96,8 @@ func build() -> void:
 		room.prop("res://assets/world/pillar_full.png", o + p, true, 1.3)
 	for p in [Vector2(120, 270), Vector2(200, 372), Vector2(470, 372), Vector2(540, 300)]:
 		room.prop("res://assets/env/rock2.png", o + p, true, 1.0)
-	room.prop("res://assets/env/rock.png", o + AELION_AT + Vector2(0, 14), true, 2.0)   # mỏm đá của Aelion
+	var aelion_rock := room.prop("res://assets/env/rock.png", o + AELION_AT + Vector2(0, 10), true, 1.65)   # mỏm đá của Aelion
+	aelion_rock.z_index = -1
 	# khe nứt (Vết Nứt Balance đang mở) chạy chéo phía tây
 	rift = Node2D.new()
 	rift.z_index = -7
@@ -105,18 +106,20 @@ func build() -> void:
 	rift.a_rel = Vector2(16, 40)
 	rift.b_rel = Vector2(372, 236)
 	story.main.add_child(rift)
-	# đồng minh phía trước: Aelion (Tiên tộc cao mảnh mai), Thrain (Người Lùn thấp đô con), Kẻ phản bội (ngược sáng tối om)
-	aelion = story.npc("Cung thủ Tiên Tộc", {"idle": [[12, 27], 1.6, true]}, o + AELION_AT)
+	# đồng minh phía trước: Aelion (Tiên tộc cao mảnh mai đứng trên mỏm đá), Thrain (Người Lùn thấp đô con), Kẻ phản bội (ngược sáng tối om)
+	aelion = story.npc("Cung thủ Tiên Tộc", {"idle": [[12, 27], 1.6, true]}, o + AELION_AT + Vector2(0, -10))
 	thrain = story.npc("Chiến binh Người Lùn", {"idle": [[17, 18], 3, true]}, o + THRAIN_AT)
 	traitor = story.npc("Kỵ sĩ", {"idle": [[1, 52], 1.4, true], "walk": [[53, 54, 55, 56], 6, true]}, o + TRAITOR_AT)
 	for n in [aelion, thrain, traitor]:
 		n.solid = false
 		n.text_func = func(): return ""
 		n.set("_dir", "n")
-	aelion.anim8_id = "aelion"
-	aelion.tint = Color(0.86, 0.80, 0.88, 0.98)
-	thrain.anim8_id = "thrain"
-	thrain.tint = Color(0.88, 0.80, 0.84, 0.98)
+	_attach_ally_frames(aelion, "aelion", "shoot", 6.0, 10.0)
+	aelion.face = 1.0
+	aelion.tint = Color(0.96, 0.94, 0.98, 1.0)
+	_attach_ally_frames(thrain, "thrain", "slam", 6.0, 10.0)
+	thrain.face = -1.0
+	thrain.tint = Color(0.98, 0.94, 0.92, 1.0)
 	traitor.anim8_id = "traitor"
 	traitor.silhouette = true
 	# Malakor giao chiến giữa sân đá ngay từ đầu (chưa nhận đòn: đang đấu với Aelion và Thrain)
@@ -262,16 +265,47 @@ func begin() -> void:
 	_hint("dash", "Space / K: lướt né qua đòn vồ")
 
 
+func _attach_ally_frames(npc: Node2D, prefix: String, act_name: String, fps_idle := 6.0, fps_act := 10.0) -> void:
+	var spr: AnimatedSprite2D = npc.sprite as AnimatedSprite2D
+	if spr == null:
+		return
+	if spr.has_meta("a8"):
+		spr.remove_meta("a8")
+	var sf := SpriteFrames.new()
+	sf.add_animation("idle")
+	sf.set_animation_speed("idle", fps_idle)
+	sf.set_animation_loop("idle", true)
+	for i in range(6):
+		var t: Texture2D = load("res://assets/allies/%s_idle_%d.png" % [prefix, i])
+		if t != null:
+			sf.add_frame("idle", t)
+	sf.add_animation(act_name)
+	sf.set_animation_speed(act_name, fps_act)
+	sf.set_animation_loop(act_name, false)
+	for i in range(6):
+		var t2: Texture2D = load("res://assets/allies/%s_%s_%d.png" % [prefix, act_name, i])
+		if t2 != null:
+			sf.add_frame(act_name, t2)
+	spr.sprite_frames = sf
+	spr.centered = false
+	spr.offset = Vector2(-32, -60)
+	spr.play("idle")
+
+
 func _cine_aelion_arrow() -> void:
 	var tgt: Node2D = wave[0] if not wave.is_empty() and is_instance_valid(wave[0]) else malakor
-	var from: Vector2 = aelion.global_position + Vector2(0, -26)
+	var from: Vector2 = aelion.global_position + Vector2(12, -24)
 	var to: Vector2 = tgt.global_position + Vector2(0, -14)
-	aelion.set("_dir", A8.dir8(to - from, "se"))
+	aelion.face = 1.0 if to.x >= aelion.global_position.x else -1.0
+	var spr: AnimatedSprite2D = aelion.sprite as AnimatedSprite2D
+	if spr != null and spr.sprite_frames.has_animation("shoot"):
+		spr.play("shoot")
+		await story.wait(0.32)   # giương cung tới frame 3 (nhả tên)
 	var ar := Line2D.new()
-	ar.width = 2.6
+	ar.width = 2.8
 	ar.default_color = Color(1.0, 0.95, 0.58, 1.0)
 	var dirv := (to - from).normalized()
-	ar.points = PackedVector2Array([Vector2.ZERO, -dirv * 16.0])
+	ar.points = PackedVector2Array([Vector2.ZERO, -dirv * 18.0])
 	ar.position = from
 	ar.z_index = 12
 	story.main.add_child(ar)
@@ -280,20 +314,25 @@ func _cine_aelion_arrow() -> void:
 	await tw.finished
 	ar.queue_free()
 	_play("clang", -6.0, 1.35)
-	FX.spawn_ring(story.main, to, 16.0, Color(1.0, 0.94, 0.55))
+	FX.spawn_ring(story.main, to, 18.0, Color(1.0, 0.94, 0.55))
 	story.shake(1.2, 0.2)
+	await story.wait(0.22)
+	if spr != null and spr.sprite_frames.has_animation("idle"):
+		spr.play("idle")
 
 
 func _cine_thrain_slam() -> void:
-	thrain.set("_dir", "nw")
-	var base: Vector2 = thrain.position
-	var tw := thrain.create_tween()
-	tw.tween_property(thrain, "position", base + Vector2(0, -8), 0.22).set_ease(Tween.EASE_OUT)
-	tw.tween_property(thrain, "position", base, 0.09).set_ease(Tween.EASE_IN)
-	await tw.finished
+	thrain.face = -1.0
+	var spr: AnimatedSprite2D = thrain.sprite as AnimatedSprite2D
+	if spr != null and spr.sprite_frames.has_animation("slam"):
+		spr.play("slam")
+		await story.wait(0.32)   # vung búa lên cao -> giáng xuống đúng frame 3!
 	_play("clang", -3.0, 0.72)
-	FX.spawn_ring(story.main, thrain.position + Vector2(0, -2), 30.0, Color(1.0, 0.78, 0.38))
-	story.shake(2.0, 0.28)
+	FX.spawn_ring(story.main, thrain.position + Vector2(-8, -2), 32.0, Color(1.0, 0.78, 0.38))
+	story.shake(2.2, 0.30)
+	await story.wait(0.26)
+	if spr != null and spr.sprite_frames.has_animation("idle"):
+		spr.play("idle")
 
 
 func _cine_hero_ready() -> void:

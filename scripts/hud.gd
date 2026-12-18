@@ -722,6 +722,8 @@ func _show_line() -> void:
 ## Người nói -> [id chân dung, màu nhuộm]. Thứ tự quan trọng (tên dài trước).
 const PORTRAITS := [
 	["Kael", "kael", Color.WHITE], ["???", "kael", Color.WHITE],
+	["Cung thủ Tiên Tộc", "aelion", Color.WHITE], ["Aelion", "aelion", Color.WHITE],
+	["Chiến binh Người Lùn", "thrain", Color.WHITE], ["Thrain", "thrain", Color.WHITE],
 	["Nữ tu Lyra", "lyra", Color.WHITE], ["Lyra", "lyra_dark", Color(1.0, 0.85, 1.0)],
 	["Maren", "elder", Color.WHITE], ["Orin", "elder", Color(0.85, 0.82, 0.9)],
 	["Ông lão", "elder", Color.WHITE], ["Ông cụ", "elder", Color.WHITE], ["Cụ già", "elder", Color.WHITE],
@@ -751,7 +753,8 @@ func _set_portrait(speaker: String) -> void:
 			id = e[1]
 			tint = e[2]
 			break
-	var bust := _portrait_tex(id) if id != "" else null
+	var bust_id := "kael_prologue" if (id == "kael" and SaveManager.quest("MQ_00_PROLOGUE_WAR") == "ACTIVE") else id
+	var bust := _portrait_tex(bust_id) if bust_id != "" else null
 	var face := _portrait_tex(id + "_face") if id != "" else null
 	dialog_bust.visible = bust != null
 	dialog_face_box.visible = face != null
@@ -780,27 +783,43 @@ func _advance_dialog() -> void:
 		_show_line()
 
 
+var _menu_bottom := false
+
+
 ## options: Array của {text, enabled, cb}
-func show_menu(title: String, desc: String, options: Array, cancelable := true) -> void:
+func show_menu(title: String, desc: String, options: Array, cancelable := true, bottom_dialog := false) -> void:
 	_menu_cancelable = cancelable
+	_menu_bottom = bottom_dialog
+	if help_panel != null:
+		help_panel.visible = false
 	dialog_panel.visible = false
 	dialog_bust.visible = false
 	menu_title.text = title
 	menu_desc.text = desc
+	menu_desc.visible = desc != ""
 	_menu_opts = options
 	for c in menu_list.get_children():
 		c.queue_free()
+	var w_item := 384.0 if bottom_dialog else 340.0
 	for i in range(options.size()):
 		var o: Dictionary = options[i]
-		var col := Color.WHITE if o["enabled"] else Color(0.5, 0.5, 0.55)
+		var col := Color("#ffe8b0") if (bottom_dialog and o["enabled"]) else (Color.WHITE if o["enabled"] else Color(0.5, 0.5, 0.55))
 		var ol := _label("[%d] %s" % [i + 1, o["text"]], FONT_S, col)
 		ol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ol.custom_minimum_size = Vector2(340, 0)
+		ol.custom_minimum_size = Vector2(w_item, 0)
+		if o["enabled"]:
+			ol.mouse_filter = Control.MOUSE_FILTER_STOP
+			ol.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			var idx := i
+			ol.gui_input.connect(func(ev: InputEvent):
+				if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+					_choose(idx))
 		menu_list.add_child(ol)
 	var hint_l := menu_panel.find_child("Hint", true, false) as Label
 	if hint_l:
-		hint_l.text = "[1-%d] chọn" % options.size() + ("  ·  [Esc / F] đóng" if cancelable else "")
-	menu_panel.size = Vector2(352, 60)
+		hint_l.text = "[1-%d / Click] chọn" % options.size() + ("  ·  [Esc / F] đóng" if cancelable else "")
+	menu_panel.custom_minimum_size = Vector2(400 if bottom_dialog else 352, 56)
+	menu_panel.size = Vector2(400 if bottom_dialog else 352, 56)
 	menu_panel.visible = true
 	_center_menu.call_deferred()
 	get_tree().paused = true
@@ -808,7 +827,10 @@ func show_menu(title: String, desc: String, options: Array, cancelable := true) 
 
 func _center_menu() -> void:
 	menu_panel.reset_size()
-	menu_panel.position = Vector2(64, maxf(4.0, roundf((270.0 - menu_panel.size.y) / 2.0)))
+	if _menu_bottom:
+		menu_panel.position = Vector2(40, maxf(110.0, 260.0 - menu_panel.size.y))
+	else:
+		menu_panel.position = Vector2(64, maxf(4.0, roundf((270.0 - menu_panel.size.y) / 2.0)))
 
 
 func _choose(i: int) -> void:

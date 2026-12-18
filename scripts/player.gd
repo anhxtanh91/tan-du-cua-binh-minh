@@ -390,7 +390,17 @@ func _set_state(s: S) -> void:
 		can_cancel = true
 
 
+var weapon_unlocked := true
+var lying := false
+
+
 func _try_attack() -> void:
+	if lying:
+		return
+	if not weapon_unlocked:
+		if GS.hud != null:
+			GS.hud.toast("Chưa có vũ khí — hãy kiểm tra đồ trên ghế đẩu cạnh giường.")
+		return
 	if not _can_enter(S.ATTACK):
 		return
 	if state == S.ATTACK:
@@ -407,7 +417,7 @@ func _try_attack() -> void:
 
 
 func _try_dash() -> void:
-	if stamina < DASH_COST or not _can_enter(S.DASH):
+	if lying or stamina < DASH_COST or not _can_enter(S.DASH):
 		return
 	_set_state(S.DASH)
 	stamina -= DASH_COST
@@ -420,7 +430,7 @@ func _try_dash() -> void:
 
 
 func _try_parry() -> void:
-	if not _can_enter(S.PARRY):
+	if lying or not weapon_unlocked or not _can_enter(S.PARRY):
 		return
 	_set_state(S.PARRY)
 	parry_started_at = _now()
@@ -447,6 +457,10 @@ func _try_skill(which: String) -> void:
 
 
 func _process_state(delta: float) -> void:
+	if lying:
+		velocity = Vector2.ZERO
+		running = false
+		return
 	var mv := _move_input()
 	match state:
 		S.IDLE:
@@ -847,12 +861,9 @@ func _update_sprite() -> void:
 	if state == S.VAULT:
 		var t := 1.0 - clampf(state_timer / 0.4, 0.0, 1.0)
 		hop = -sin(t * PI) * 14.0
-	if running and state == S.IDLE and moving:
-		# bật nảy mỗi bước chạy
-		hop -= absf(sin(Time.get_ticks_msec() / 1000.0 * 11.0 * PI / 2.0)) * 2.0
 	if dust != null:
-		dust.emitting = running and state == S.IDLE and moving
-	sprite.position.y = hop + (-2.0 if seated else 0.0)
+		dust.emitting = running and state == S.IDLE and moving and not lying
+	sprite.position = Vector2(-10.0, 4.0) if lying else Vector2(0.0, hop + (-2.0 if seated else 0.0))
 	sprite.scale = Vector2(1.03, 0.88) if seated else Vector2.ONE
 	var m := Color(1, 1, 1, 0.6 if iframe_timer > 0.0 else 1.0)
 	if hurt_flash > 0.0:
@@ -862,7 +873,7 @@ func _update_sprite() -> void:
 	if state == S.DEAD:
 		m = Color(0.5, 0.5, 0.5, 0.8)
 	sprite.modulate = m
-	sprite.rotation = PI / 2 if state == S.DEAD else 0.0
+	sprite.rotation = (-PI / 2.0) if lying else (PI / 2.0 if state == S.DEAD else 0.0)
 	queue_redraw()
 	overlay.queue_redraw()
 

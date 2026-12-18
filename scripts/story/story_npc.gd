@@ -142,7 +142,9 @@ func walk_to(p: Vector2, speed := 40.0, done := Callable()) -> void:
 
 
 func _process(delta: float) -> void:
-	if _walk_to != Vector2.INF:
+	if lying:
+		_walk_to = Vector2.INF
+	elif _walk_to != Vector2.INF:
 		var d := _walk_to - position
 		if absf(d.x) > 0.5:
 			face = signf(d.x)
