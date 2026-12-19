@@ -8,7 +8,7 @@ render_mode cull_disabled, depth_prepass_alpha, diffuse_lambert, specular_disabl
 
 uniform sampler2D tex : source_color, filter_nearest;
 uniform float sway = 0.0;       // nghiêng cả sprite (chỉ dùng cho cỏ)
-uniform float speed = 1.1;
+uniform float speed = 0.45;
 uniform float leaf_px = 0.0;    // độ lay tối đa của tán (điểm ảnh)
 uniform float trunk_y = 0.7;    // UV.y bắt đầu phần thân đứng yên (0 = đỉnh, 1 = gốc)
 uniform float ripple = 0.0;     // lá gợn lăn tăn theo hàng (điểm ảnh)
@@ -34,7 +34,7 @@ void fragment() {
 		float canopy = clamp((trunk_y - uv.y) / 0.28, 0.0, 1.0);
 		canopy = smoothstep(0.0, 1.0, canopy);
 		float w = sin(TIME * speed + v_phase) * 0.7 + sin(TIME * speed * 2.1 + v_phase * 1.3 + row * 0.05) * 0.3;
-		float flutter = sin(TIME * speed * 3.3 + row * 0.9 + v_phase * 3.0) * ripple;
+		float flutter = sin(TIME * speed * 1.7 + row * 0.9 + v_phase * 3.0) * ripple;
 		float shift = floor((w * leaf_px + flutter) * canopy + 0.5);
 		uv.x -= shift / tex_size.x;
 	}

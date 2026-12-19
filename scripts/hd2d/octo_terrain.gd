@@ -649,9 +649,9 @@ static func set_atmosphere(env: Environment, sky_mat: ProceduralSkyMaterial, sun
 
 ## Gió: mọi sprite cây / cỏ / bụi trong khu được thay material bằng shader đung đưa (shaders/sway_sprite.gdshader).
 # [nghiêng cả khóm (cỏ), độ lay tán theo điểm ảnh, UV.y nơi thân cây bắt đầu (đứng yên), gợn lá]
-const SWAY_KEYS := {"pine_": [0.0, 2.0, 0.88, 0.8], "tree_": [0.0, 2.0, 0.68, 0.8], "ancient_tree": [0.0, 2.5, 0.48, 0.8],
-	"grass": [0.10, 0.0, 1.0, 0.0], "clump": [0.10, 0.0, 1.0, 0.0], "bush": [0.0, 1.0, 1.0, 0.6], "fern": [0.08, 0.0, 1.0, 0.0],
-	"flower": [0.08, 0.0, 1.0, 0.0], "thorns": [0.05, 0.0, 1.0, 0.0], "reed": [0.10, 0.0, 1.0, 0.0], "shrub": [0.0, 1.0, 1.0, 0.6]}
+const SWAY_KEYS := {"pine_": [0.0, 1.2, 0.88, 0.5], "tree_": [0.0, 1.2, 0.68, 0.5], "ancient_tree": [0.0, 1.5, 0.48, 0.5],
+	"grass": [0.06, 0.0, 1.0, 0.0], "clump": [0.06, 0.0, 1.0, 0.0], "bush": [0.0, 0.8, 1.0, 0.4], "fern": [0.08, 0.0, 1.0, 0.0],
+	"flower": [0.08, 0.0, 1.0, 0.0], "thorns": [0.05, 0.0, 1.0, 0.0], "reed": [0.10, 0.0, 1.0, 0.0], "shrub": [0.0, 0.8, 1.0, 0.4]}
 static var _sway_cache: Dictionary = {}
 
 
