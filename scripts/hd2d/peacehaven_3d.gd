@@ -623,6 +623,7 @@ func _apply_zone_atmosphere() -> void:
 	var env: Environment = _world_env.environment
 	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
 	OCTO.set_post(_dof_mat, false, _is_night)
+	_sun.shadow_opacity = 1.0
 	if _side != null and _cur_zone in SIDE_QUESTS.ZONES:
 		_side.apply_atmosphere(env, sky_mat, _sun)
 		return

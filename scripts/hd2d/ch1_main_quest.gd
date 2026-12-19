@@ -232,16 +232,8 @@ func _build_cliff(p: Node3D) -> Dictionary:
 	_ramp = Node3D.new()
 	_ramp.position = Vector3(-5.0, 0.3, 1.6)
 	p.add_child(_ramp)
-	# thân gỗ tròn (hai khúc ghép) — va chạm của dốc là hộp riêng tạo khi đẩy
-	var bark: StandardMaterial3D = B.make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(0.6, 3.0, 1.0), 0.92, Color(0.56, 0.44, 0.32))
-	for zz in [-0.33, 0.33]:
-		var lg: MeshInstance3D = B.add_cyl(_ramp, Vector3(0.0, 0.0, zz), 0.3, 0.32, 6.4, bark, 10, false, true)
-		lg.rotation.z = PI * 0.5
-	var cut_m: StandardMaterial3D = _mat(Color(0.78, 0.66, 0.46))
-	for ex in [-3.21, 3.21]:
-		for zz in [-0.33, 0.33]:
-			var cap: MeshInstance3D = B.add_cyl(_ramp, Vector3(ex, 0.0, zz), 0.29, 0.29, 0.02, cut_m, 10, false, false)
-			cap.rotation.z = PI * 0.5
+	# thân gỗ thông đổ vẽ chi tiết: vỏ rãnh, rêu, mắt gỗ, mặt cắt vòng tuổi — va chạm của dốc là hộp riêng tạo khi đẩy
+	O.fallen_log(_ramp, Vector3(0.0, 0.12, 0.0), 6.4, 0.44, 31)
 	refs["herb"] = _herb_node(p, Vector3(6.2, 2.45, -4.9))
 	# vòng cây phía trước & hai bên
 	for i in range(14):

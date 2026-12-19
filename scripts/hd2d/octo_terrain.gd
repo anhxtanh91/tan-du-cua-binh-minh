@@ -74,7 +74,8 @@ static func _lip_strip_mat() -> StandardMaterial3D:
 static func _blob_wall_mat() -> StandardMaterial3D:
 	if _cache.has("blob_wall"):
 		return _cache["blob_wall"]
-	var m: StandardMaterial3D = side_mat().duplicate()
+	# thớ đất/rễ dựng đứng như ảnh mẫu chân núi (tools/gen_octo_cliff.py)
+	var m: StandardMaterial3D = tri_mat("cliff_roots", 2.6, Color(0.92, 0.9, 0.86)).duplicate()
 	m.disable_receive_shadows = true
 	_cache["blob_wall"] = m
 	return m
@@ -86,8 +87,17 @@ static func _foot_mat() -> StandardMaterial3D:
 		return _cache["blob_foot"]
 	var m: StandardMaterial3D = grass_mat().duplicate()
 	m.disable_receive_shadows = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_cache["blob_foot"] = m
+	return m
+
+
+static func _fringe_mat() -> StandardMaterial3D:
+	if _cache.has("fringe"):
+		return _cache["fringe"]
+	var m: StandardMaterial3D = _lip_strip_mat().duplicate()
+	m.albedo_texture = _tex("grass_fringe")
+	m.disable_receive_shadows = true
+	_cache["fringe"] = m
 	return m
 
 
@@ -142,6 +152,12 @@ static func _band_lit(st: SurfaceTool, a: PackedVector3Array, b: PackedVector3Ar
 			st.add_vertex(v)
 
 
+## Dải hai mặt (mỗi mặt một tam giác riêng, cùng pháp tuyến hướng lên) — sáng như nhau từ mọi phía.
+static func _band2(st: SurfaceTool, a: PackedVector3Array, b: PackedVector3Array) -> void:
+	_band(st, a, b)
+	_band(st, b, a)
+
+
 ## Một khối bậc thềm mềm: trả về MeshInstance3D của vách (để gắn va chạm).
 static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float, seed_v: int, wobble: float = 0.07, trimesh: bool = true) -> MeshInstance3D:
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -151,10 +167,16 @@ static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float
 	var jit: Array = []
 	for i in range(n):
 		jit.append(r.randf_range(-1.0, 1.0))
+	# làm mượt nhiễu theo vòng: vách gồ ghề mềm, không có nếp gấp/khía dọc giữa hai đỉnh kề nhau
+	for _pass in range(3):
+		var sm: Array = []
+		for i in range(n):
+			sm.append((float(jit[(i - 1 + n) % n]) + 2.0 * float(jit[i]) + float(jit[(i + 1) % n])) * 0.25)
+		jit = sm
 	# Vách: chân loe nhẹ, giữa phình, gần đỉnh thắt vào một chút dưới mép cỏ
 	var rings: Array = []
-	var levels: Array = [[0.0, 1.06, 0.05], [0.22, 1.02, 0.045], [0.45, 1.04, 0.05], [0.68, 1.0, 0.04], [0.86, 1.01, 0.03], [0.97, 0.975, 0.015]]
-	rings.append(_ring(pts, 1.06, -0.5, jit, 0.05))
+	var levels: Array = [[0.0, 1.0, 0.03], [0.22, 1.02, 0.045], [0.45, 1.04, 0.05], [0.68, 1.0, 0.04], [0.86, 1.01, 0.03], [0.97, 0.975, 0.015]]
+	rings.append(_ring(pts, 1.0, -0.5, jit, 0.03))
 	for lv in levels:
 		rings.append(_ring(pts, float(lv[1]), h * float(lv[0]), jit, float(lv[2])))
 	var st: SurfaceTool = SurfaceTool.new()
@@ -170,24 +192,24 @@ static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float
 	# Mép cỏ bo tròn phủ ra ngoài vách + mặt trên hơi vồng
 	var g: SurfaceTool = SurfaceTool.new()
 	g.begin(Mesh.PRIMITIVE_TRIANGLES)
-	g.set_smooth_group(0)
+	g.set_normal(Vector3.UP)  # cả mép bo lẫn mặt dưới mép đều sáng xanh như mặt cỏ, không thành vệt tối
 	var r_under: PackedVector3Array = _ring(pts, 0.985, h - 0.16, jit, 0.01)
 	var r_out: PackedVector3Array = _ring(pts, 1.035, h - 0.05, jit, 0.012)
 	var r_rim: PackedVector3Array = _ring(pts, 1.02, h + 0.03, jit, 0.01)
 	var r_in: PackedVector3Array = _ring(pts, 0.93, h + 0.08, jit, 0.0)
 	var r_mid: PackedVector3Array = _ring(pts, 0.55, h + 0.12, jit, 0.0)
-	_band(g, r_under, r_out)
-	_band(g, r_out, r_rim)
-	_band(g, r_in, r_rim)
-	_band(g, r_mid, r_in)
+	_band2(g, r_under, r_out)
+	_band2(g, r_out, r_rim)
+	_band2(g, r_in, r_rim)
+	_band2(g, r_mid, r_in)
 	var top_c: Vector3 = Vector3(0.0, h + 0.14, 0.0)
 	for i in range(n):
 		var j: int = (i + 1) % n
 		g.add_vertex(top_c); g.add_vertex(r_mid[i]); g.add_vertex(r_mid[j])
-	g.generate_normals()
+		g.add_vertex(top_c); g.add_vertex(r_mid[j]); g.add_vertex(r_mid[i])
 	var cap: MeshInstance3D = MeshInstance3D.new()
 	cap.mesh = g.commit()
-	cap.material_override = grass_mat()
+	cap.material_override = _foot_mat()
 	cap.position = center
 	parent.add_child(cap)
 	# Cỏ rủ chạy theo đường cong (UV ngang theo chiều dài thực)
@@ -214,26 +236,118 @@ static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float
 	lip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lip.position = center
 	parent.add_child(lip)
-	# Chân vách: dải cỏ rêu loe ra, vùi xuống đất để vách liền với mặt đất (không hở khe)
-	var f: SurfaceTool = SurfaceTool.new()
-	f.begin(Mesh.PRIMITIVE_TRIANGLES)
-	f.set_smooth_group(0)
-	var foot_top: PackedVector3Array = _ring(pts, 1.035, minf(0.32, h * 0.25), jit, 0.04)
-	var foot_mid: PackedVector3Array = _ring(pts, 1.1, 0.06, jit, 0.05)
-	var foot_out: PackedVector3Array = _ring(pts, 1.2, -0.06, jit, 0.06)
-	_band(f, foot_mid, foot_top)
-	_band(f, foot_out, foot_mid)
-	f.generate_normals()
-	var foot: MeshInstance3D = MeshInstance3D.new()
-	foot.mesh = f.commit()
-	foot.material_override = _foot_mat()
-	foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	foot.position = center
-	parent.add_child(foot)
+	# Dải cỏ mọc thẳng lên ôm chân vách (như ảnh mẫu chân núi): chân vách liền với mặt cỏ
+	var fs: SurfaceTool = SurfaceTool.new()
+	fs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	fs.set_normal(Vector3.UP)
+	var f_bot: PackedVector3Array = _ring(pts, 1.012, -0.03, jit, 0.03)
+	var f_top: PackedVector3Array = _ring(pts, 1.03, minf(0.5, h * 0.4), jit, 0.03)
+	var fu: float = 0.0
+	for i in range(n):
+		var j: int = (i + 1) % n
+		var fu2: float = fu + f_bot[i].distance_to(f_bot[j]) / 2.6
+		# thứ tự đỉnh để mặt trước quay ra ngoài (mặt sau bị lật pháp tuyến sẽ tối đen)
+		fs.set_uv(Vector2(fu, 1.0)); fs.add_vertex(f_bot[i])
+		fs.set_uv(Vector2(fu2, 0.0)); fs.add_vertex(f_top[j])
+		fs.set_uv(Vector2(fu, 0.0)); fs.add_vertex(f_top[i])
+		fs.set_uv(Vector2(fu, 1.0)); fs.add_vertex(f_bot[i])
+		fs.set_uv(Vector2(fu2, 1.0)); fs.add_vertex(f_bot[j])
+		fs.set_uv(Vector2(fu2, 0.0)); fs.add_vertex(f_top[j])
+		fu = fu2
+	var fringe: MeshInstance3D = MeshInstance3D.new()
+	fringe.mesh = fs.commit()
+	fringe.material_override = _fringe_mat()
+	fringe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fringe.position = center
+	parent.add_child(fringe)
 	if trimesh:
 		wall.create_trimesh_collision()
 		cap.create_trimesh_collision()
 	return wall
+
+
+## Khúc gỗ đổ chi tiết (tools/gen_octo_log.py): thân hơi cong và gồ ghề dọc trục X, vỏ có rãnh + rêu,
+## hai đầu là mặt cắt vân vòng tuổi, thêm cành gãy cụt. Gốc toạ độ ở tâm khúc gỗ.
+static func fallen_log(parent: Node3D, pos: Vector3, length: float, radius: float, seed_v: int) -> Node3D:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = seed_v
+	var root: Node3D = Node3D.new()
+	root.position = pos
+	parent.add_child(root)
+	var bark: StandardMaterial3D = StandardMaterial3D.new()
+	bark.albedo_texture = _tex("log_bark")
+	bark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	bark.texture_repeat = true
+	bark.roughness = 1.0
+	var endm: StandardMaterial3D = StandardMaterial3D.new()
+	endm.albedo_texture = _tex("log_end")
+	endm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	endm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	endm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var seg_a: int = 16
+	var seg_l: int = 14
+	var bumps: Array = []
+	for i in range(seg_l + 1):
+		bumps.append(r.randf_range(-0.04, 0.04))
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	var rings: Array = []
+	for i in range(seg_l + 1):
+		var t: float = float(i) / float(seg_l)
+		var x: float = (t - 0.5) * length
+		var rad: float = radius * (1.06 - 0.12 * t) * (1.0 + float(bumps[i]))
+		var bend: float = sin(t * PI) * 0.08
+		var ring: Array = []
+		for k in range(seg_a + 1):
+			var a: float = TAU * float(k) / float(seg_a)
+			ring.append([Vector3(x, cos(a) * rad + bend, sin(a) * rad), Vector2(t * length / 3.2, float(k) / float(seg_a) + 0.25)])
+		rings.append(ring)
+	for i in range(seg_l):
+		for k in range(seg_a):
+			var q: Array = [rings[i][k], rings[i + 1][k], rings[i + 1][k + 1], rings[i][k + 1]]
+			for idx in [0, 2, 1, 0, 3, 2]:
+				st.set_uv(q[idx][1])
+				st.add_vertex(q[idx][0])
+	st.generate_normals()
+	var body: MeshInstance3D = MeshInstance3D.new()
+	body.mesh = st.commit()
+	body.material_override = bark
+	root.add_child(body)
+	# hai mặt cắt
+	for e in [0, seg_l]:
+		var ce: SurfaceTool = SurfaceTool.new()
+		ce.begin(Mesh.PRIMITIVE_TRIANGLES)
+		ce.set_normal(Vector3(-1.0 if e == 0 else 1.0, 0.0, 0.0))
+		var ring2: Array = rings[e]
+		var cpos: Vector3 = Vector3(ring2[0][0].x, sin(float(e) / float(seg_l) * PI) * 0.08, 0.0)
+		for k in range(seg_a):
+			var p0: Vector3 = ring2[k][0]
+			var p1: Vector3 = ring2[k + 1][0]
+			var rr: float = cpos.distance_to(p0)
+			for pv in [cpos, p0, p1]:
+				var d: Vector3 = pv - cpos
+				ce.set_uv(Vector2(0.5 + d.z / (rr * 2.04), 0.5 - d.y / (rr * 2.04)))
+				ce.add_vertex(pv)
+		var cap: MeshInstance3D = MeshInstance3D.new()
+		cap.mesh = ce.commit()
+		cap.material_override = endm
+		root.add_child(cap)
+	# cành gãy cụt
+	for b in range(2):
+		var stub: MeshInstance3D = MeshInstance3D.new()
+		var cm: CylinderMesh = CylinderMesh.new()
+		cm.top_radius = radius * 0.16
+		cm.bottom_radius = radius * 0.3
+		cm.height = radius * 1.4
+		cm.radial_segments = 7
+		stub.mesh = cm
+		stub.material_override = bark
+		var bx: float = r.randf_range(-0.35, 0.3) * length
+		stub.position = Vector3(bx, radius * 0.9, r.randf_range(-0.2, 0.2) * radius)
+		stub.rotation = Vector3(r.randf_range(-0.6, 0.6), 0.0, r.randf_range(-0.8, 0.8))
+		root.add_child(stub)
+	return root
 
 
 ## Miệng hang hình vòm: tấm tối có đỉnh bo tròn, quay về phía camera (trục +Z).
@@ -280,7 +394,7 @@ static func terrace(parent: Node3D, center: Vector3, w: float, d: float, h: floa
 	blob(parent, center, w * 0.5, d * 0.5, h, seed_v, 0.08, collide)
 	var nb: int = 1 + int(w * d / 30.0)
 	for i in range(mini(nb, 3)):
-		var off: Vector3 = Vector3(r.randf_range(-0.35, 0.35) * w, 0.0, r.randf_range(-0.3, 0.3) * d)
+		var off: Vector3 = Vector3(r.randf_range(-0.3, 0.3) * w, 0.0, r.randf_range(-0.32, -0.12) * d)  # chỉ chồng phía sau: mặt trước liền một khối, không lộ khe
 		blob(parent, center + off, w * r.randf_range(0.22, 0.32), d * r.randf_range(0.25, 0.4), h + r.randf_range(-0.25, 0.12), seed_v + 31 * (i + 1), 0.1, collide)
 	if tiers > 1:
 		var c2: Vector3 = center + Vector3(r.randf_range(-0.15, 0.15) * w, h, r.randf_range(-0.2, 0.0) * d)
@@ -469,6 +583,7 @@ static func set_atmosphere(env: Environment, sky_mat: ProceduralSkyMaterial, sun
 		sun.light_color = Color(1.0, 0.90, 0.70)
 		sun.light_energy = 1.0
 	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
+	sun.shadow_opacity = 1.0 if night else 0.55  # bóng ban ngày dịu như ảnh mẫu, không thành mảng đen dưới chân vách
 	for n in zone.get_tree().get_nodes_in_group("octo_day_fx"):
 		if zone.is_ancestor_of(n):
 			(n as Node3D).visible = not night
