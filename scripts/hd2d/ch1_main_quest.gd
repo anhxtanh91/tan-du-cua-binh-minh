@@ -13,6 +13,7 @@ extends RefCounted
 
 const B := preload("res://scripts/hd2d/ch1_builders.gd")
 const SCHED := preload("res://scripts/hd2d/npc_schedule.gd")
+const O := preload("res://scripts/hd2d/octo_terrain.gd")
 
 const ZONES: Array[String] = ["cliff", "den", "crypt_f1", "crypt_f2"]
 const MQ := "MQ_01_ROTTING_PRAYER"
@@ -97,6 +98,7 @@ func build(host) -> void:
 	h._zone_refs["crypt_f1"] = _build_crypt_f1(h._zone_roots["crypt_f1"])
 	h._zone_refs["crypt_f2"] = _build_crypt_f2(h._zone_roots["crypt_f2"])
 	h._zone_refs["woods_main"] = _build_woods_extras(h._zone_roots["woods"])
+	_octo_restyle()
 	h._zone_refs["church_main"] = _build_church_ledger(h._zone_roots["church"])
 	h._zone_refs["village_main"] = _build_village_extras(h._zone_roots["village"])
 
@@ -186,53 +188,32 @@ func _invisible_walls(parent: Node3D, rx: float, rz: float) -> void:
 	B.add_box(parent, Vector3(0.0, 1.5, rz), Vector3(rx * 2.0, 4.0, 0.6), stone, true, false).visible = false
 
 
-func _rock_mat(uv: Vector3, tint: Color) -> StandardMaterial3D:
-	return B.make_mat("res://assets/hd2d/rock_cliff.png", uv, 0.96, tint)
-
-
-## Vách đá gồ ghề: nhiều khối đá cao thấp lệch nhau, mép trên phủ rêu, đá vụn dưới chân
-func _rock_wall(p: Node3D, x0: float, x1: float, zc: float, hgt: float, depth: float, seed_v: int) -> void:
-	var rnd: RandomNumberGenerator = RandomNumberGenerator.new()
-	rnd.seed = seed_v
-	var moss: StandardMaterial3D = B.make_mat("res://assets/hd2d/ground_moss.png", Vector3(1.0, 1.0, 1.0), 0.96, Color(0.50, 0.60, 0.40))
-	var x: float = x0
-	while x < x1:
-		var w: float = rnd.randf_range(1.3, 2.4)
-		var hh: float = hgt + rnd.randf_range(-0.9, 0.9)
-		var dz: float = rnd.randf_range(-0.35, 0.35)
-		var rm: StandardMaterial3D = _rock_mat(Vector3(w * 0.45, hh * 0.45, 1.0), Color(0.80, 0.78, 0.74).lerp(Color(0.66, 0.62, 0.58), rnd.randf()))
-		var blk: MeshInstance3D = B.add_box(p, Vector3(x + w * 0.5, hh * 0.5, zc + dz), Vector3(w + 0.3, hh, depth), rm, true, true)
-		blk.rotation.y = rnd.randf_range(-0.12, 0.12)
-		B.add_box(p, Vector3(x + w * 0.5, hh + 0.05, zc + dz + 0.1), Vector3(w + 0.2, 0.12, depth * 0.8), moss, false, false)
-		if rnd.randf() < 0.55:
-			B.add_prop_spr(p, "res://assets/env/rock2.png" if rnd.randf() < 0.5 else "res://assets/env/rock.png", Vector3(x + w * 0.5 + rnd.randf_range(-0.4, 0.4), 0.0, zc + depth * 0.5 + 0.5), rnd.randf_range(0.022, 0.032), true)
-		x += w
-
-
 ## Vách Đá phía Bắc: gờ đá cao 2.4m, dây leo mục, khúc gỗ đổ có thể đẩy thành dốc
 func _build_cliff(p: Node3D) -> Dictionary:
 	var refs: Dictionary = {}
 	var ground: StandardMaterial3D = B.make_mat("res://assets/hd2d/ground_moss.png", Vector3(13.0, 10.0, 1.0), 0.96, Color(0.40, 0.46, 0.36))
-	var ledge_m: StandardMaterial3D = _rock_mat(Vector3(3.2, 1.2, 1.0), Color(0.86, 0.82, 0.76))
-	var moss_top: StandardMaterial3D = B.make_mat("res://assets/hd2d/ground_moss.png", Vector3(3.0, 1.5, 1.0), 0.96, Color(0.46, 0.56, 0.38))
 	B.add_box(p, Vector3(0.0, -0.25, 0.0), Vector3(26.0, 0.5, 20.0), ground, true, false)
 	B.add_road(p, Vector3(0.0, 0.02, 4.0), 9.0, 1.8, 90.0, Color(0.70, 0.64, 0.54))
 	# Vách đá dựng đứng phía Bắc (khối đá gồ ghề, cao thấp lệch nhau)
-	_rock_wall(p, -12.0, 12.0, -8.2, 6.0, 3.0, 11)
-	_rock_wall(p, -11.0, -6.0, -6.2, 3.6, 1.8, 12)
+	# Vách bậc thềm phía Bắc kiểu Octopath: nhiều tầng cỏ, thông trên đỉnh
+	O.terrace(p, Vector3(-7.5, 0.0, -8.8), 9.5, 4.0, 3.8, 11, 2)
+	O.terrace(p, Vector3(1.0, 0.0, -9.2), 8.0, 4.0, 4.6, 12, 2)
+	O.terrace(p, Vector3(9.5, 0.0, -8.8), 7.0, 4.0, 4.0, 13, 2)
+	O.terrace(p, Vector3(-9.2, 0.0, -5.6), 4.6, 2.6, 2.0, 14, 1)
 	# Gờ đá: x 1.8..9.2, z -6.5..-3.0, mặt trên y = 2.4
-	B.add_box(p, Vector3(5.5, 1.2, -4.75), Vector3(7.4, 2.4, 3.5), ledge_m, true, true)
-	B.add_box(p, Vector3(5.5, 2.43, -4.75), Vector3(7.4, 0.06, 3.5), moss_top, false, false)
-	# mặt trước gờ đá lồi lõm (không chặn đường)
-	for i in range(5):
-		var fx: float = 2.4 + 1.45 * float(i)
-		var fh: float = [1.7, 2.2, 1.3, 2.0, 1.6][i]
-		B.add_box(p, Vector3(fx, fh * 0.5, -2.92 + 0.07 * float(i % 2)), Vector3(1.3, fh, 0.22), _rock_mat(Vector3(0.6, fh * 0.45, 1.0), Color(0.78, 0.74, 0.70)), false, true)
-	for bp in [Vector3(9.6, 2.45, -4.0), Vector3(2.4, 2.45, -6.0)]:
-		B.add_prop_spr(p, "res://assets/env/bush.png", bp, 0.03, true)
+	# Gờ đá = một bậc thềm cỏ cao 2.4m (mặt trên phẳng để đứng hái hoa)
+	O.block(p, Vector3(5.5, 0.0, -4.75), 7.4, 3.5, 2.4)
+	O.block(p, Vector3(8.6, 0.0, -5.2), 1.6, 2.4, 2.48)
+	for bp in [Vector3(9.0, 2.4, -5.6), Vector3(3.0, 2.4, -6.0), Vector3(7.6, 2.4, -3.4)]:
+		O.clump(p, bp, 0.03)
+	O.pine(p, Vector3(8.8, 2.48, -5.8), 1, 0.024)
 	for rp in [Vector3(-3.0, 0.0, -5.6), Vector3(10.4, 0.0, -2.6), Vector3(-9.6, 0.0, -3.4)]:
 		B.add_prop_spr(p, "res://assets/env/rock2.png", rp, 0.032, true)
 	B.add_prop_spr(p, "res://assets/env/rock.png", Vector3(1.0, 0.0, -2.2), 0.026, true)
+	for i in range(18):
+		O.clump(p, Vector3(-10.0 + float((i * 37) % 20), 0.0, -3.0 + float((i * 13) % 9)), 0.022)
+	O.sun_shaft(p, Vector3(-3.0, 3.6, -5.0), 3.0, 9.0, 0.20)
+	O.sun_shaft(p, Vector3(4.5, 4.4, -6.5), 2.2, 9.0, 0.16)
 	# Dây leo rũ xuống từ mép gờ
 	_vine = Node3D.new()
 	_vine.position = Vector3(5.0, 0.0, -2.95)
@@ -276,7 +257,7 @@ func _build_cliff(p: Node3D) -> Dictionary:
 ## Đẩy khúc gỗ: xoay lên thành con dốc từ mặt đất (x=-3.4) tới mép Tây gờ đá (x=2.3, y=2.4)
 func _raise_ramp(instant: bool) -> void:
 	var p: Node3D = h._zone_roots["cliff"]
-	var target_pos: Vector3 = Vector3(-0.75, 1.05, -4.6)
+	var target_pos: Vector3 = Vector3(-0.85, 0.9, -4.6)
 	var ang: float = atan2(2.4, 5.6)
 	if instant:
 		_ramp.position = target_pos
@@ -289,10 +270,11 @@ func _raise_ramp(instant: bool) -> void:
 		await tw.finished
 	# Va chạm của dốc (hộp nghiêng, đi lên được vì góc ~23°)
 	var col_root: Node3D = Node3D.new()
-	col_root.position = Vector3(-0.35, 1.05, -4.6)
+	# mặt trên dốc chạm đúng mặt gờ (y 2.32) ở mép x≈1.9 để đi thẳng lên được
+	col_root.position = Vector3(-0.85, 1.03, -4.6)
 	col_root.rotation.z = ang
 	p.add_child(col_root)
-	B.add_box(col_root, Vector3.ZERO, Vector3(6.6, 0.3, 1.6), _mat(Color.WHITE), true, false).visible = false
+	B.add_box(col_root, Vector3.ZERO, Vector3(6.4, 0.3, 1.6), _mat(Color.WHITE), true, false).visible = false
 
 
 ## Hang Sói Bờm Mặt Trời: khoảng đất đá, xương thú, miệng hang tối, bông hoa phía trong
@@ -302,10 +284,11 @@ func _build_den(p: Node3D) -> Dictionary:
 	B.add_box(p, Vector3(0.0, -0.25, 0.0), Vector3(24.0, 0.5, 18.0), ground, true, false)
 	B.add_road(p, Vector3(4.6, 0.02, 1.6), 9.0, 1.8, 0.0, Color(0.62, 0.56, 0.46))
 	# vách đá sau hang, chừa miệng hang ở giữa
-	_rock_wall(p, -11.0, -2.3, -7.4, 4.6, 2.6, 21)
-	_rock_wall(p, 1.1, 11.0, -7.4, 4.4, 2.6, 22)
-	var rock_m: StandardMaterial3D = _rock_mat(Vector3(2.0, 1.0, 1.0), Color(0.72, 0.68, 0.64))
-	B.add_box(p, Vector3(-0.6, 3.6, -7.4), Vector3(3.6, 2.4, 2.6), rock_m, true, true)
+	O.terrace(p, Vector3(-6.8, 0.0, -7.6), 8.6, 3.2, 3.6, 21, 2)
+	O.terrace(p, Vector3(6.0, 0.0, -7.6), 9.8, 3.2, 3.4, 22, 2)
+	O.block(p, Vector3(-0.6, 2.4, -7.6), 3.8, 3.2, 1.8)
+	var rock_m: StandardMaterial3D = O.side_mat()
+	B.add_box(p, Vector3(-0.6, 1.2, -8.4), Vector3(3.6, 2.4, 1.6), rock_m, true, true)
 	# miệng hang tối: lòng hang sâu hút + hai tảng đá chắn mép
 	var cave: MeshInstance3D = B.add_box(p, Vector3(-0.6, 1.2, -6.4), Vector3(3.2, 2.4, 0.6), _mat(Color(0.02, 0.015, 0.02)), true, false)
 	cave.name = "cave"
@@ -319,6 +302,9 @@ func _build_den(p: Node3D) -> Dictionary:
 		bn.rotation.y = float(i) * 1.3
 	B.add_prop_spr(p, "res://assets/env/stump.png", Vector3(4.0, 0.0, 3.4), 0.03, true)
 	B.add_prop_spr(p, "res://assets/env/rock2.png", Vector3(-5.0, 0.0, 3.6), 0.03, true)
+	for i in range(14):
+		O.clump(p, Vector3(-9.0 + float((i * 41) % 18), 0.0, -1.0 + float((i * 17) % 8)), 0.022)
+	O.sun_shaft(p, Vector3(-4.0, 3.8, -4.0), 2.6, 8.0, 0.18)
 	refs["herb"] = _herb_node(p, Vector3(-0.6, 0.0, -4.9))
 	for i in range(14):
 		var a: float = PI * 0.05 + PI * 0.9 * float(i) / 13.0
@@ -331,6 +317,31 @@ func _build_den(p: Node3D) -> Dictionary:
 			B._tag_tree(B.add_prop_spr(p, "res://assets/env/tree_oak.png" if i % 2 == 0 else "res://assets/env/tree_pine.png", tp, 0.056, true))
 	_invisible_walls(p, 11.0, 8.0)
 	return refs
+
+
+## v1.01: các khu rừng theo phong cách ảnh mẫu Octopath của người dùng (octo_terrain.gd)
+func _octo_restyle() -> void:
+	var w: Node3D = h._zone_roots["woods"]
+	O.restyle_ground(w)
+	O.restyle_trees(w, 5, 7.5)
+	O.frame_zone(w, Rect2(-13.2, -10.6, 26.4, 21.2), [
+		Vector3(11.8, 0, 0), Vector3(-12.0, 0, 0), Vector3(0.0, 0, 9.6), Vector3(7.5, 0, -9.6),
+		Vector3(-5.6, 0, -9.4), Vector3(-10.6, 0, 6.6)], 31)
+	for i in range(30):
+		O.clump(w, Vector3(-11.0 + float((i * 53) % 22), 0.0, -8.5 + float((i * 29) % 17)), 0.022)
+	O.sun_shaft(w, Vector3(-6.0, 4.0, -7.0), 3.0, 10.0, 0.18)
+	O.sun_shaft(w, Vector3(3.5, 4.4, -8.5), 2.4, 10.0, 0.15)
+	O.sun_shaft(w, Vector3(9.0, 3.6, -5.0), 2.0, 8.0, 0.12)
+	for z in ["cliff", "den"]:
+		O.restyle_ground(h._zone_roots[z])
+		O.restyle_trees(h._zone_roots[z], 6, 5.5)
+	O.frame_zone(h._zone_roots["cliff"], Rect2(-11.6, -9.0, 23.2, 18.0), [Vector3(0.0, 0, 8.4)], 41)
+	O.frame_zone(h._zone_roots["den"], Rect2(-11.0, -8.0, 22.0, 16.0), [Vector3(9.4, 0, 2.0)], 42)
+	# 4 khu rừng của nhiệm vụ phụ: mặt cỏ, lối sỏi và thông mới
+	for z in ["grove", "well", "camp", "wagon"]:
+		if h._zone_roots.has(z):
+			O.restyle_ground(h._zone_roots[z])
+			O.restyle_trees(h._zone_roots[z], 7)
 
 
 ## Thêm vào Rừng Dawnlight: lối đi tới Vách Đá & Hang Sói, xác hươu bị hút cạn + mảnh pha lê tím
@@ -1249,36 +1260,10 @@ func apply_atmosphere(env: Environment, sky_mat: ProceduralSkyMaterial, sun: Dir
 		h._cam_offset = Vector3(0.0, 6.8, 10.8)
 		h._cam_look_add = Vector3(0.0, 1.0, -1.2)
 		return true
-	env.background_mode = Environment.BG_SKY
-	env.fog_enabled = true
-	env.fog_density = 0.014
 	h._cam_offset = Vector3(0.0, 7.2, 13.8)
 	h._cam_look_add = Vector3(0.0, 1.1, -1.5)
-	sun.rotation_degrees = Vector3(-52.0, -36.0, 0.0)
-	if z == "den":
-		env.fog_light_color = Color(0.36, 0.30, 0.22)
-		sky_mat.sky_top_color = Color(0.20, 0.20, 0.18)
-		sky_mat.sky_horizon_color = Color(0.48, 0.40, 0.30)
-		env.ambient_light_color = Color(0.46, 0.40, 0.32)
-		env.ambient_light_energy = 0.55
-		sun.light_color = Color(1.0, 0.86, 0.62)
-		sun.light_energy = 0.80
-	else:
-		env.fog_light_color = Color(0.26, 0.30, 0.32)
-		sky_mat.sky_top_color = Color(0.18, 0.26, 0.34)
-		sky_mat.sky_horizon_color = Color(0.44, 0.50, 0.50)
-		env.ambient_light_color = Color(0.44, 0.48, 0.48)
-		env.ambient_light_energy = 0.58
-		sun.light_color = Color(0.94, 0.94, 0.86)
-		sun.light_energy = 0.85
-	if h._is_night:
-		env.ambient_light_color = Color(0.20, 0.22, 0.36)
-		env.ambient_light_energy = 0.45
-		env.fog_light_color = Color(0.06, 0.07, 0.14)
-		sky_mat.sky_top_color = Color(0.02, 0.03, 0.08)
-		sky_mat.sky_horizon_color = Color(0.06, 0.08, 0.14)
-		sun.light_color = Color(0.55, 0.62, 0.95)
-		sun.light_energy = 0.30
+	O.set_atmosphere(env, sky_mat, sun, h._zone_roots[z], h._is_night)
+	O.set_post(h._dof_mat, true, h._is_night)
 	return true
 
 

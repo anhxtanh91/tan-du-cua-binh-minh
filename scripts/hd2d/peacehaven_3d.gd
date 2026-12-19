@@ -14,6 +14,7 @@ const SCHED := preload("res://scripts/hd2d/npc_schedule.gd")
 const LYRA_BOSS := preload("res://scripts/hd2d/lyra_boss.gd")
 const SIDE_QUESTS := preload("res://scripts/hd2d/ch1_side_quests.gd")
 const MAIN_QUEST := preload("res://scripts/hd2d/ch1_main_quest.gd")
+const OCTO := preload("res://scripts/hd2d/octo_terrain.gd")
 ## v0.94: đồng hồ chạy liên tục — 1 giây thực = 2 phút trong game (24h = 12 phút), giống GDD.
 const CLOCK_SPEED: float = 2.0
 const TOD_ANCHORS: Array[float] = [360.0, 720.0, 930.0, 1095.0, 1320.0]
@@ -621,6 +622,7 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 func _apply_zone_atmosphere() -> void:
 	var env: Environment = _world_env.environment
 	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
+	OCTO.set_post(_dof_mat, false, _is_night)
 	if _side != null and _cur_zone in SIDE_QUESTS.ZONES:
 		_side.apply_atmosphere(env, sky_mat, _sun)
 		return
@@ -687,16 +689,9 @@ func _apply_zone_atmosphere() -> void:
 		_dof_mat.set_shader_parameter("mote_intensity", 0.60)
 		_dof_mat.set_shader_parameter("grade_tint", Vector3(0.95, 0.86, 1.12))
 	elif _cur_zone == "woods":
-		env.background_mode = Environment.BG_SKY
-		env.fog_enabled = true
-		env.fog_light_color = Color(0.18, 0.24, 0.26)
-		env.fog_density = 0.016
-		sky_mat.sky_top_color = Color(0.10, 0.16, 0.22)
-		sky_mat.sky_horizon_color = Color(0.28, 0.36, 0.34)
-		env.ambient_light_color = Color(0.26, 0.34, 0.32)
-		env.ambient_light_energy = 0.42
-		_sun.light_color = Color(0.76, 0.88, 0.78)
-		_sun.light_energy = 0.65
+		# v1.01: sương sáng, nắng ấm, nhoè hai đầu kiểu Octopath (theo ảnh mẫu của người dùng)
+		OCTO.set_atmosphere(env, sky_mat, _sun, _zone_roots["woods"], _is_night)
+		OCTO.set_post(_dof_mat, true, _is_night)
 		_cam_offset = Vector3(0.0, 7.2, 13.8)
 		_cam_look_add = Vector3(0.0, 1.1, -1.5)
 		if _side != null:
