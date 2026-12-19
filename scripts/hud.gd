@@ -403,24 +403,7 @@ void fragment(){
 	menu_panel.add_child(mv)
 	root.add_child(menu_panel)
 
-	# Bảng điều khiển
-	help_panel = _panel(Color(0.04, 0.04, 0.08, 0.85), Color("#6a7aa0"))
-	help_panel.position = Vector2(6, 86)
-	var hl := _label(
-		"ĐIỀU KHIỂN  (H: ẩn/hiện)\n" +
-		"WASD / mũi tên: di chuyển  ·  giữ Shift: chạy\n" +
-		"Chuột trái / J: chém (combo 3 đòn)\n" +
-		"Space / K: Bước Nhảy Hư Không\n" +
-		"Chuột phải / L: đỡ (bấm đúng lúc = Parry)\n" +
-		"Q: Nhát Chém Tàn Dư\n" +
-		"E: Ấn Chú Phong Ấn\n" +
-		"1 2 3 4: dùng vật phẩm  ·  F: tương tác  ·  M: bản đồ\n" +
-		"C / Tab: nhật ký nhiệm vụ & Codex\n" +
-		"F5: +1 giờ  ·  T: tua x20", 7, Color(0.85, 0.9, 1))
-	help_panel.add_child(hl)
-	root.add_child(help_panel)
-	# Người chơi yêu cầu bỏ bảng hướng dẫn điều khiển (v0.93): luôn ẩn.
-	help_panel.visible = false
+	# Bảng hướng dẫn điều khiển đã bị bỏ hẳn theo yêu cầu người chơi (help_panel luôn null).
 	# tên vùng khi đi vào
 	region_label = _label("", FONT_M + 3, Color("#ffe8a8"))
 	region_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -10,6 +10,10 @@ extends Node3D
 
 const HUD_SCRIPT: GDScript = preload("res://scripts/hud.gd")
 const BUILDERS := preload("res://scripts/hd2d/ch1_builders.gd")
+const SCHED := preload("res://scripts/hd2d/npc_schedule.gd")
+## v0.94: đồng hồ chạy liên tục — 1 giây thực = 2 phút trong game (24h = 12 phút), giống GDD.
+const CLOCK_SPEED: float = 2.0
+const TOD_ANCHORS: Array[float] = [360.0, 720.0, 930.0, 1095.0, 1320.0]
 
 const ZONE_OFFSETS: Dictionary = {
 	"backroom": Vector3(0.0, 0.0, 0.0),
@@ -106,6 +110,15 @@ var _maren_village: Node3D
 var _garan_village: Node3D
 var _child_village: Node3D
 
+# v0.94 — đồng hồ 24h & lịch trình dân làng
+var _minutes: float = 360.0
+var _village_graph: AStar3D
+var _sched_npcs: Array[Dictionary] = []
+var _zzz_marks: Dictionary = {}
+var _light_acc: float = 0.0
+var _kael_ext_tex: Texture2D
+var _p_sitting: bool = false
+
 
 func _ready() -> void:
 	_load_assets()
@@ -133,10 +146,13 @@ func _ready() -> void:
 		_enter_zone("village", Vector3(0.0, 0.05, 4.2), false)
 		_refresh_story_entities()
 		_sync_hud()
+		# v0.94: đường "tiếp tục" trước đây để màn hình đen (lớp mờ dần không được tắt)
+		create_tween().tween_property(_fade_rect, "color:a", 0.0, 0.6)
 
 
 func _load_assets() -> void:
 	_kael_walk_tex = load("res://assets/anim8/kael.png")
+	_kael_ext_tex = load("res://assets/anim8/ext/kael.png")
 	_kael_act_tex = load("res://assets/hd2d/kael_actions.png")
 	_thrall_combat_tex = load("res://assets/hd2d/thrall_combat.png")
 	_slash_hero_tex = load("res://assets/hd2d/slash_hero.png")
@@ -341,6 +357,7 @@ func _spawn_npc_in(zone: String, id: String, display_name: String, sheet: String
 		"dir": dir_i,
 		"moving": false,
 		"phase": randf() * TAU,
+		"base_tex": spr.texture,
 	})
 	return root
 
@@ -413,6 +430,7 @@ func _build_all_npcs_and_interactables() -> void:
 	_spawn_npc_in("village", "hanna", "Cô Hanna", "hanna", Vector3(4.2, 0.0, 5.4), 1)
 	_spawn_npc_in("village", "elder_f", "Bà cụ Elma", "elder_f", Vector3(-3.8, 0.0, 1.6), 6)
 	_add_interactable("village", "notice_board", "Đọc Bảng Thông Báo", Vector3(3.05, 0.0, -1.2), 2.5)
+	_add_interactable("village", "bench_sit", "Ngồi nghỉ (thời gian trôi nhanh)", Vector3(-3.4, 0.0, -1.5), 1.5)
 	_add_interactable("village", "enter_church", "Vào Gian Chính Nhà Thờ", Vector3(-14.6, 1.45, -7.6), 2.8)
 	_add_interactable("village", "maren_door", "Gõ cửa nhà Maren", Vector3(5.0, 0.0, -6.8), 2.8)
 	_add_interactable("village", "west_gate", "Ra Rừng Dawnlight", Vector3(-24.2, 0.0, 0.0), 3.2)
@@ -438,6 +456,7 @@ func _build_all_npcs_and_interactables() -> void:
 		_add_interactable("woods", "sun_herb_%d" % i, "Hái Thảo Mộc Ánh Sáng", hp, 2.3)
 
 	_spawn_woods_enemies()
+	_setup_schedules()
 
 
 func _spawn_woods_enemies() -> void:
@@ -610,6 +629,8 @@ func _apply_zone_atmosphere() -> void:
 			env.ambient_light_energy = 0.46
 			_sun.light_color = Color(1.0, 0.92, 0.72)
 			_sun.light_energy = 0.75
+			# v0.94: đồng hồ chạy liên tục nên mặt trời làng có thể đang lặn; trong nhà thờ giữ góc chiếu cố định
+			_sun.rotation_degrees = Vector3(-50.0, -40.0, 0.0)
 			for l in clights:
 				(l as OmniLight3D).light_energy = 1.85
 			for sb in csuns:
@@ -650,79 +671,121 @@ func _apply_zone_atmosphere() -> void:
 		env.fog_enabled = true
 		_cam_offset = Vector3(0.0, 8.2, 15.6)
 		_cam_look_add = Vector3(0.0, 1.1, -1.6)
-		_apply_time_of_day(3 if _is_night else (_tod_idx if _tod_idx < 3 else 1))
+		_apply_village_light(_minutes)
 
 
 func cycle_tod() -> void:
+	## Phím T: nhảy tới mốc giờ kế tiếp (06:00 -> 12:00 -> 15:30 -> 18:15 -> 22:00 -> 06:00).
 	var now: int = Time.get_ticks_msec()
 	if now - _last_tod_ms < 180:
 		return
 	_last_tod_ms = now
-	_tod_idx = (_tod_idx + 1) % 4
-	_is_night = (_tod_idx == 3)
+	var nxt: float = TOD_ANCHORS[0]
+	for a in TOD_ANCHORS:
+		if a > _minutes + 1.0:
+			nxt = a
+			break
+	_set_clock(nxt)
+
+
+func _set_clock(m: float) -> void:
+	## Đặt giờ tức thì (phím T/N, ngủ trên giường): dân làng nhảy thẳng tới đúng chỗ theo lịch.
+	if m < _minutes - 1.0:
+		GS.day += 1
+	_minutes = fposmod(m, 1440.0)
+	_is_night = _calc_is_night(_minutes)
+	_tod_idx = _tod_from_minutes(_minutes)
+	_snap_schedules()
 	_apply_zone_atmosphere()
 	_refresh_story_entities()
 	_sync_hud()
 
 
+func _calc_is_night(m: float) -> bool:
+	return m >= 1320.0 or m < 300.0
+
+
+func _tod_from_minutes(m: float) -> int:
+	if _calc_is_night(m):
+		return 3
+	if m < 780.0:
+		return 1
+	if m < 1020.0:
+		return 0
+	return 2
+
+
 func _apply_time_of_day(idx: int) -> void:
 	_tod_idx = idx
 	_is_night = (idx == 3)
+	_apply_light_dict(_tod_preset(idx))
+
+
+## Bộ thông số ánh sáng của từng mốc giờ (0 = chiều 15:30, 1 = sáng 06:00, 2 = hoàng hôn, 3 = đêm, 4 = trưa).
+func _tod_preset(idx: int) -> Dictionary:
+	if idx == 0:
+		return {"sun_rot": Vector3(-34.0, -36.0, 0.0), "sun_col": Color(1.0, 0.88, 0.68), "sun_e": 1.05,
+			"amb_col": Color(0.42, 0.40, 0.44), "amb_e": 0.42, "fog_col": Color(0.78, 0.74, 0.64), "fog_d": 0.008,
+			"sky_top": Color(0.24, 0.46, 0.76), "sky_hor": Color(0.86, 0.78, 0.64), "warmth": 0.05,
+			"grade": Vector3(1.03, 1.0, 0.94), "lamp": 0.35, "win": 0.18}
+	if idx == 1:
+		return {"sun_rot": Vector3(-44.0, 32.0, 0.0), "sun_col": Color(1.0, 0.96, 0.86), "sun_e": 1.08,
+			"amb_col": Color(0.46, 0.50, 0.54), "amb_e": 0.46, "fog_col": Color(0.78, 0.84, 0.86), "fog_d": 0.007,
+			"sky_top": Color(0.22, 0.52, 0.84), "sky_hor": Color(0.84, 0.88, 0.92), "warmth": 0.02,
+			"grade": Vector3(1.01, 1.01, 0.99), "lamp": 0.35, "win": 0.18}
+	if idx == 2:
+		return {"sun_rot": Vector3(-18.0, -56.0, 0.0), "sun_col": Color(1.0, 0.56, 0.30), "sun_e": 0.92,
+			"amb_col": Color(0.36, 0.26, 0.34), "amb_e": 0.38, "fog_col": Color(0.76, 0.48, 0.38), "fog_d": 0.011,
+			"sky_top": Color(0.20, 0.16, 0.38), "sky_hor": Color(0.88, 0.48, 0.32), "warmth": 0.08,
+			"grade": Vector3(1.05, 0.97, 0.92), "lamp": 1.6, "win": 0.58}
+	if idx == 4:
+		return {"sun_rot": Vector3(-62.0, 6.0, 0.0), "sun_col": Color(1.0, 0.97, 0.90), "sun_e": 1.12,
+			"amb_col": Color(0.47, 0.50, 0.53), "amb_e": 0.47, "fog_col": Color(0.80, 0.84, 0.86), "fog_d": 0.006,
+			"sky_top": Color(0.20, 0.50, 0.86), "sky_hor": Color(0.82, 0.87, 0.92), "warmth": 0.02,
+			"grade": Vector3(1.01, 1.01, 0.99), "lamp": 0.2, "win": 0.12}
+	return {"sun_rot": Vector3(-42.0, 24.0, 0.0), "sun_col": Color(0.42, 0.54, 0.88), "sun_e": 0.30,
+		"amb_col": Color(0.14, 0.16, 0.28), "amb_e": 0.34, "fog_col": Color(0.08, 0.10, 0.18), "fog_d": 0.014,
+		"sky_top": Color(0.04, 0.06, 0.14), "sky_hor": Color(0.10, 0.13, 0.24), "warmth": -0.04,
+		"grade": Vector3(0.90, 0.92, 1.10), "lamp": 2.4, "win": 0.25}
+
+
+## Ánh sáng làng theo phút trong ngày: nội suy mượt giữa các mốc (đêm -> bình minh -> trưa -> chiều -> hoàng hôn -> đêm).
+func _apply_village_light(m: float) -> void:
+	var keys: Array = [[0.0, 3], [300.0, 3], [390.0, 1], [720.0, 4], [930.0, 0], [1095.0, 2], [1290.0, 3], [1440.0, 3]]
+	var a: Array = keys[0]
+	var b: Array = keys[1]
+	for i in range(keys.size() - 1):
+		if m >= float(keys[i][0]) and m <= float(keys[i + 1][0]):
+			a = keys[i]
+			b = keys[i + 1]
+			break
+	var span: float = maxf(1.0, float(b[0]) - float(a[0]))
+	var t: float = clampf((m - float(a[0])) / span, 0.0, 1.0)
+	t = t * t * (3.0 - 2.0 * t)
+	var pa: Dictionary = _tod_preset(int(a[1]))
+	var pb: Dictionary = _tod_preset(int(b[1]))
+	var d: Dictionary = {}
+	for k in pa.keys():
+		d[k] = lerp(pa[k], pb[k], t)
+	_apply_light_dict(d)
+
+
+func _apply_light_dict(d: Dictionary) -> void:
 	var env: Environment = _world_env.environment
 	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
-	var lamp_e: float = 0.35
-	var win_e: float = 0.18
-
-	if idx == 0: # 15:30 Golden Afternoon
-		_sun.rotation_degrees = Vector3(-34.0, -36.0, 0.0)
-		_sun.light_color = Color(1.0, 0.88, 0.68)
-		_sun.light_energy = 1.05
-		env.ambient_light_color = Color(0.42, 0.40, 0.44)
-		env.ambient_light_energy = 0.42
-		env.fog_light_color = Color(0.78, 0.74, 0.64)
-		env.fog_density = 0.008
-		sky_mat.sky_top_color = Color(0.24, 0.46, 0.76)
-		sky_mat.sky_horizon_color = Color(0.86, 0.78, 0.64)
-		_dof_mat.set_shader_parameter("warmth", 0.05)
-		_dof_mat.set_shader_parameter("grade_tint", Vector3(1.03, 1.0, 0.94))
-	elif idx == 1: # 06:00-09:00 Bright Harsh Dawn Sunlight
-		_sun.rotation_degrees = Vector3(-44.0, 32.0, 0.0)
-		_sun.light_color = Color(1.0, 0.96, 0.86)
-		_sun.light_energy = 1.08
-		env.ambient_light_color = Color(0.46, 0.50, 0.54)
-		env.ambient_light_energy = 0.46
-		env.fog_light_color = Color(0.78, 0.84, 0.86)
-		env.fog_density = 0.007
-		sky_mat.sky_top_color = Color(0.22, 0.52, 0.84)
-		sky_mat.sky_horizon_color = Color(0.84, 0.88, 0.92)
-		_dof_mat.set_shader_parameter("warmth", 0.02)
-		_dof_mat.set_shader_parameter("grade_tint", Vector3(1.01, 1.01, 0.99))
-	elif idx == 2: # 18:15 Sunset
-		_sun.rotation_degrees = Vector3(-18.0, -56.0, 0.0)
-		_sun.light_color = Color(1.0, 0.56, 0.30)
-		_sun.light_energy = 0.92
-		env.ambient_light_color = Color(0.36, 0.26, 0.34)
-		env.ambient_light_energy = 0.38
-		env.fog_light_color = Color(0.76, 0.48, 0.38)
-		env.fog_density = 0.011
-		sky_mat.sky_top_color = Color(0.20, 0.16, 0.38)
-		sky_mat.sky_horizon_color = Color(0.88, 0.48, 0.32)
-		lamp_e = 1.6
-		win_e = 0.58
-	else: # 22:00 Eerie Silent Night
-		_sun.rotation_degrees = Vector3(-42.0, 24.0, 0.0)
-		_sun.light_color = Color(0.42, 0.54, 0.88)
-		_sun.light_energy = 0.30
-		env.ambient_light_color = Color(0.14, 0.16, 0.28)
-		env.ambient_light_energy = 0.34
-		env.fog_light_color = Color(0.08, 0.10, 0.18)
-		env.fog_density = 0.014
-		sky_mat.sky_top_color = Color(0.04, 0.06, 0.14)
-		sky_mat.sky_horizon_color = Color(0.10, 0.13, 0.24)
-		_dof_mat.set_shader_parameter("warmth", -0.04)
-		_dof_mat.set_shader_parameter("grade_tint", Vector3(0.90, 0.92, 1.10))
-		lamp_e = 2.4
-		win_e = 0.25
+	_sun.rotation_degrees = d["sun_rot"]
+	_sun.light_color = d["sun_col"]
+	_sun.light_energy = d["sun_e"]
+	env.ambient_light_color = d["amb_col"]
+	env.ambient_light_energy = d["amb_e"]
+	env.fog_light_color = d["fog_col"]
+	env.fog_density = d["fog_d"]
+	sky_mat.sky_top_color = d["sky_top"]
+	sky_mat.sky_horizon_color = d["sky_hor"]
+	_dof_mat.set_shader_parameter("warmth", d["warmth"])
+	_dof_mat.set_shader_parameter("grade_tint", d["grade"])
+	var lamp_e: float = d["lamp"]
+	var win_e: float = d["win"]
 
 	var vrefs: Dictionary = _zone_refs["village"]
 	for ol in vrefs["lantern_lights"]:
@@ -747,6 +810,8 @@ func _apply_time_of_day(idx: int) -> void:
 func _start_chapter1_opening() -> void:
 	_is_night = false
 	_tod_idx = 1
+	_minutes = 360.0
+	_snap_schedules()
 	_enter_zone("backroom", Vector3(-2.35, 0.05, -1.65), false)
 	if _hud != null and _hud.has_method("set_vitals"):
 		_hud.call("set_vitals", false) # Hide HP/ST until Lyra gives herbal medicine (per 02.Chuong_1.md Cảnh 2!)
@@ -864,20 +929,24 @@ func _refresh_story_entities() -> void:
 	var mq_outcome: String = str(SaveManager.flag("mq01_outcome"))
 	var destroyed: bool = (mq_outcome == "DESTROYED_CRYSTAL")
 	for n in _npcs:
-		if n["zone"] == "village":
-			var nid: String = n["id"]
+		var nid: String = str(n["id"]).split("@")[0]
+		if n.has("sched"):
+			# v0.94: dân làng tự về nhà ngủ theo lịch; cốt truyện chỉ "xoá" người đã rời làng.
+			n["story_ok"] = not (destroyed and (nid == "hanna" or nid == "elder_f" or nid == "child"))
+			_apply_npc_vis(n)
+		elif n["zone"] == "village":
 			var node: Node3D = n["node"]
-			if _is_night:
-				node.visible = false
-			elif destroyed and (nid == "hanna" or nid == "elder_f" or nid == "child"):
-				node.visible = false
-			else:
-				node.visible = true
+			node.visible = not _is_night
 
 	# Church interior: Lyra HEALER stands by altar in daytime (if alive); at night she's in Crypt & black blood trail appears!
 	var lyra_alive: bool = bool(SaveManager.g("peacehaven_state/lyra_alive", true))
 	var q_stage: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
-	_lyra_church.visible = (not _is_night) and lyra_alive
+	var ly: Dictionary = _npc_dict("lyra_church")
+	if not ly.is_empty():
+		ly["story_ok"] = (not _is_night) and lyra_alive
+		_apply_npc_vis(ly)
+	else:
+		_lyra_church.visible = (not _is_night) and lyra_alive
 	var btrail: Node3D = _zone_refs["church"]["blood_trail"]
 	if btrail != null:
 		btrail.visible = _is_night and (q_stage >= 1) and (mq_outcome == "NONE")
@@ -925,15 +994,18 @@ func _interact_object(id: String) -> void:
 		])
 		if not _lyra_intro_done:
 			_run_scene2_lyra_intro()
+	elif id == "bench_sit":
+		_p_sitting = true
+		_player.position = ZONE_OFFSETS["village"] + Vector3(-3.4, 0.05, -1.75)
+		_player.velocity = Vector3.ZERO
+		_p_dir_idx = 0
+		_p_facing_vec = Vector2(0.0, 1.0)
+		_toast("Kael ngồi nghỉ trên ghế — thời gian trôi nhanh gấp 8. Bấm phím di chuyển để đứng dậy.")
 	elif id == "backroom_bed":
 		if q_state == "ACTIVE" and q_stage == 1 and not _is_night:
 			_cinematic_lock = true
 			await _say([["Kael", "Nghỉ tạm một lát tới lúc màn đêm buông xuống (22:00)..."]])
-			_is_night = true
-			_tod_idx = 3
-			_apply_zone_atmosphere()
-			_refresh_story_entities()
-			_sync_hud()
+			_set_clock(1320.0)
 			_cinematic_lock = false
 			_toast("Đã 22:00 đêm! Hãy kiểm tra Nhà Thờ Gỗ (phía Tây Bắc làng)!")
 		else:
@@ -1054,7 +1126,10 @@ func _face_each_other(npc_id: String) -> int:
 	_p_face_left = _p_facing_vec.x < 0.0
 	# Hộp thoại tạm dừng cây cảnh (paused) nên phải cập nhật khung hình ngay lập tức
 	var spr: Sprite3D = n["spr"]
-	spr.frame_coords = Vector2i(spr.frame_coords.x, int(n["dir"]))
+	if n.has("base_tex") and spr.texture != n["base_tex"]:
+		spr.texture = n["base_tex"]
+		spr.vframes = 16
+	spr.frame_coords = Vector2i(0, int(n["dir"]))
 	if _player_spr.texture != _kael_walk_tex:
 		_player_spr.texture = _kael_walk_tex
 		_player_spr.hframes = 12
@@ -1068,11 +1143,14 @@ func _interact_npc(id: String) -> void:
 	var prev_dir: int = _face_each_other(id)
 	await _interact_npc_talk(id)
 	var n: Dictionary = _npc_dict(id)
-	if prev_dir >= 0 and not n.is_empty() and not bool(n.get("moving", false)):
+	if not n.is_empty() and n.has("sched"):
+		n["talk_hold"] = 2.5   # đứng nhìn Kael thêm chút rồi mới quay lại việc đang làm
+	elif prev_dir >= 0 and not n.is_empty() and not bool(n.get("moving", false)):
 		n["dir"] = prev_dir
 
 
 func _interact_npc_talk(id: String) -> void:
+	id = id.split("@")[0]
 	var q_state: String = SaveManager.quest("MQ_01_ROTTING_PRAYER")
 	var q_stage: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
 	var mq_out: String = str(SaveManager.flag("mq01_outcome"))
@@ -1143,6 +1221,16 @@ func _interact_npc_talk(id: String) -> void:
 		await _say([["Cô Hanna", "Bầu trời dưới vòm kết giới vàng lúc nào cũng thật ấm áp... chỉ mong đừng có gì xảy ra vào ban đêm."]])
 	elif id == "elder_f":
 		await _say([["Bà cụ Elma", "Khách lạ từ ngoài rừng tới sao? Nhớ đóng chặt cửa khi chuông điểm 10 giờ đêm nhé cháu."]])
+	elif id == "fenn":
+		await _say([
+			["Nông dân Fenn", "Sáng bốc rơm, trưa chẻ củi, tối uống với lão Garan. Ngày nào ở Peacehaven cũng như ngày nào."],
+			["Nông dân Fenn", "Chỉ có đêm là khác... Nghe tiếng gõ cửa thì đừng mở, cậu nhớ đấy."],
+		])
+	elif id == "rolf":
+		await _say([
+			["Lính canh Rolf", "Ta tuần quanh kết giới từ sáng tới chiều, rồi canh Cổng Tây tới tối."],
+			["Lính canh Rolf", "Sau 22 giờ thì... trưởng làng bảo kết giới tự lo được. Ta cũng chẳng muốn ở ngoài."],
+		])
 
 
 func _run_crypt_discovery_cutscene() -> void:
@@ -1460,11 +1548,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif k == KEY_N:
 			if SaveManager.quest("MQ_01_ROTTING_PRAYER") == "ACTIVE" and SaveManager.stage("MQ_01_ROTTING_PRAYER") >= 1 and not _is_night:
-				_is_night = true
-				_tod_idx = 3
-				_apply_zone_atmosphere()
-				_refresh_story_entities()
-				_sync_hud()
+				_set_clock(1320.0)
 				_toast("Màn đêm 22:00 đã buông xuống! Hãy vào Nhà Thờ Gỗ điều tra vệt máu đen sau tấm rèm!")
 				get_viewport().set_input_as_handled()
 		elif k == KEY_F:
@@ -1536,6 +1620,8 @@ func _physics_process(delta: float) -> void:
 
 	var busy: bool = _hud != null and _hud.has_method("is_busy") and _hud.call("is_busy")
 	if not _cinematic_lock and not busy and not get_tree().paused:
+		_update_clock(delta)
+		_update_schedules(delta)
 		_update_player(delta)
 		if _cur_zone == "woods":
 			_update_woods_enemies(delta)
@@ -1628,6 +1714,19 @@ func _update_player(delta: float) -> void:
 	_p_guarding = Input.is_key_pressed(KEY_L) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	_p_st = minf(_p_max_st, _p_st + 26.0 * delta)
 
+	if _p_sitting:
+		var any_key: bool = false
+		for kk in [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
+			if Input.is_key_pressed(kk):
+				any_key = true
+		if any_key:
+			_p_sitting = false
+			_toast("Kael đứng dậy.")
+		else:
+			_player.velocity = Vector3.ZERO
+			_p_moving = false
+			_update_player_anim(delta)
+			return
 	if _p_dash_t > 0.0:
 		_p_dash_t -= delta
 		_player.velocity.x = _p_dash_dir.x * 11.2
@@ -1690,14 +1789,23 @@ func _update_player_anim(delta: float) -> void:
 			_player_spr.vframes = 6
 		_player_spr.flip_h = _p_face_left
 		_player_spr.frame_coords = Vector2i(int(clampf(1.0 - _p_dash_t / 0.22, 0.0, 0.999) * 6.0), 4)
-	elif _p_moving and _p_sprinting:
-		if _player_spr.texture != _kael_act_tex:
-			_player_spr.texture = _kael_act_tex
-			_player_spr.hframes = 6
-			_player_spr.vframes = 6
-		_player_spr.flip_h = _p_face_left
-		_p_anim_t += delta * 13.0
-		_player_spr.frame_coords = Vector2i(int(floor(_p_anim_t)) % 6, 0)
+	elif _p_moving and _p_sprinting and _kael_ext_tex != null:
+		# v0.94: chạy 8 hướng (sheet ext hàng 0-7), có pha bay & đổ người về trước
+		if _player_spr.texture != _kael_ext_tex:
+			_player_spr.texture = _kael_ext_tex
+			_player_spr.hframes = 12
+			_player_spr.vframes = _kael_ext_tex.get_height() / 64
+		_player_spr.flip_h = false
+		_p_anim_t += delta * 19.0
+		_player_spr.frame_coords = Vector2i(int(floor(_p_anim_t)) % 12, _p_dir_idx)
+	elif _p_sitting and _kael_ext_tex != null:
+		if _player_spr.texture != _kael_ext_tex:
+			_player_spr.texture = _kael_ext_tex
+			_player_spr.hframes = 12
+			_player_spr.vframes = _kael_ext_tex.get_height() / 64
+		_player_spr.flip_h = false
+		_p_anim_t += delta * 4.0
+		_player_spr.frame_coords = Vector2i(int(floor(_p_anim_t)) % 12, SCHED.act_row("sit", 0))
 	else:
 		if _player_spr.texture != _kael_walk_tex:
 			_player_spr.texture = _kael_walk_tex
@@ -1877,10 +1985,13 @@ func _update_npcs_and_prompt(delta: float, busy: bool) -> void:
 		var spr: Sprite3D = n["spr"]
 		var bub: Sprite3D = n["bub"]
 		var ph: float = float(n["phase"])
-		var is_mv: bool = bool(n.get("moving", false))
-		var row_i: int = (int(n["dir"]) + 8) if is_mv else int(n["dir"])
-		var fps: float = 11.5 if is_mv else 5.8
-		spr.frame_coords = Vector2i(int(floor((_time_acc + ph) * fps)) % 12, row_i)
+		if n.has("sched"):
+			_animate_sched_npc(n)
+		else:
+			var is_mv: bool = bool(n.get("moving", false))
+			var row_i: int = (int(n["dir"]) + 8) if is_mv else int(n["dir"])
+			var fps: float = 11.5 if is_mv else 5.8
+			spr.frame_coords = Vector2i(int(floor((_time_acc + ph) * fps)) % 12, row_i)
 		var has_q: bool = _npc_has_quest(str(n["id"]))
 		var is_near: bool = (node == near_node)
 		bub.position.y = float(n["bub_y"]) + sin(_time_acc * (5.0 if has_q else 3.0) + ph) * (0.08 if has_q else 0.04)
@@ -1903,6 +2014,7 @@ func _update_npcs_and_prompt(delta: float, busy: bool) -> void:
 				var vs: Vector2 = get_viewport().get_visible_rect().size
 				var ui_pt: Vector2 = Vector2(sp.x * (480.0 / maxf(1.0, vs.x)), sp.y * (270.0 / maxf(1.0, vs.y)))
 				var lbl_txt: String = str(near["name"]) if near.has("name") else str(near["label"])
+
 				if _hud.has_method("set_head_prompt_3d"):
 					_hud.call("set_head_prompt_3d", ui_pt, lbl_txt)
 				else:
@@ -1971,17 +2083,7 @@ func _sync_hud() -> void:
 		ol.text = _objective_text()
 	var cl: Label = _hud.get("clock_label")
 	var dl: Label = _hud.get("day_label")
-	var clocks: Array[String] = ["15:30", "06:00", "18:15", "22:00"]
-	var labels: Array[String] = ["Chiều Vàng", "Bình Minh", "Hoàng Hôn", "Đêm Khuya"]
-	# Đồng hồ HUD (ui_clock đọc GS) phải khớp đúng mốc giờ của cảnh 3D: đứng yên ở mốc giờ hiện tại.
-	var mins: Array[float] = [930.0, 360.0, 1095.0, 1320.0]
-	GS.time_speed = 0.0
-	GS.minutes = mins[_tod_idx]
-	GS.is_night = GS._calc_night()
-	if cl != null:
-		cl.text = clocks[_tod_idx]
-	if dl != null:
-		dl.text = labels[_tod_idx]
+	_sync_hud_clock(cl, dl)
 	_sync_hud_vitals_only()
 
 
@@ -2032,3 +2134,368 @@ func _flash(col: Color, dur: float = 0.45) -> void:
 func _shake(amp: float, dur: float) -> void:
 	_shake_amp = maxf(_shake_amp, amp)
 	_shake_t = maxf(_shake_t, dur)
+
+
+# ==============================================================================
+# v0.94 — ĐỒNG HỒ 24 GIỜ & LỊCH TRÌNH HẰNG NGÀY CỦA DÂN LÀNG (scripts/hd2d/npc_schedule.gd)
+# ==============================================================================
+func _setup_schedules() -> void:
+	_village_graph = SCHED.build_graph()
+	# Dân làng mới cho đủ nhà: nông dân Fenn & lính canh Rolf
+	_spawn_npc_in("village", "fenn", "Nông dân Fenn", "farmer", Vector3(16.0, 0.0, 5.3), 6)
+	_spawn_npc_in("village", "rolf", "Lính canh Rolf", "guard", Vector3(-21.6, 0.0, 0.9), 2)
+	# Bản thể trong nhà thờ của người có lịch đi lễ / đi gặp Nữ tu
+	_spawn_npc_in("church", "elder_f@church", "Bà cụ Elma", "elder_f", Vector3(0.0, 0.0, 5.6), 4)
+	_spawn_npc_in("church", "maren@church", "Trưởng làng Maren", "maren", Vector3(0.0, 0.0, 5.6), 4)
+	var keymap: Dictionary = {
+		"maren": "maren", "garan": "garan", "child": "child", "bram": "bram", "hanna": "hanna",
+		"elder_f": "elder_f", "fenn": "fenn", "rolf": "rolf", "elder_f@church": "elder_f",
+		"maren@church": "maren", "lyra_church": "lyra_church",
+	}
+	for n in _npcs:
+		var nid: String = str(n["id"])
+		if not keymap.has(nid):
+			continue
+		var key: String = keymap[nid]
+		n["sched"] = key
+		n["home"] = str(SCHED.SCHEDULES[key]["home"])
+		var spr: Sprite3D = n["spr"]
+		var sheet_path: String = (spr.texture.resource_path if spr.texture != null else "")
+		var ext_path: String = sheet_path.replace("/anim8/", "/anim8/ext/")
+		n["ext_tex"] = load(ext_path) if (ext_path != "" and ResourceLoader.exists(ext_path)) else null
+		n["state"] = "init"
+		n["sched_vis"] = true
+		n["story_ok"] = true
+		n["entry_key"] = -1
+		n["story_spot"] = (n["node"] as Node3D).position
+		n["story_dir"] = int(n["dir"])
+		n["talk_hold"] = 0.0
+		n["bark_show"] = 0.0
+		n["last_f"] = -1
+		var lb: Label3D = Label3D.new()
+		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lb.pixel_size = 0.0085
+		lb.font_size = 24
+		lb.outline_size = 8
+		lb.modulate = Color(1.0, 0.97, 0.88)
+		lb.outline_modulate = Color(0.10, 0.07, 0.10, 0.9)
+		lb.no_depth_test = true
+		lb.render_priority = 8
+		lb.position = Vector3(0.0, 2.55, 0.0)
+		lb.width = 300.0
+		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lb.visible = false
+		(n["node"] as Node3D).add_child(lb)
+		n["bark"] = lb
+		_sched_npcs.append(n)
+	# Chữ "Zzz" bay ra từ cửa nhà có người đang ngủ
+	for key in SCHED.SCHEDULES.keys():
+		var home: String = str(SCHED.SCHEDULES[key]["home"])
+		if home == "" or _zzz_marks.has(home):
+			continue
+		var z: Label3D = Label3D.new()
+		z.text = "z Z z"
+		z.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		z.pixel_size = 0.008
+		z.font_size = 30
+		z.outline_size = 8
+		z.modulate = Color(0.85, 0.90, 1.0)
+		z.outline_modulate = Color(0.08, 0.08, 0.18, 0.85)
+		z.position = SCHED.spot_pos(home) + Vector3(0.0, 2.3, 0.5)
+		z.visible = false
+		(_zone_roots["village"] as Node3D).add_child(z)
+		_zzz_marks[home] = z
+	_snap_schedules()
+
+
+func _snap_schedules() -> void:
+	for n in _sched_npcs:
+		n["entry_key"] = -1
+		n["talk_hold"] = 0.0
+		_sched_apply_entry(n, true)
+
+
+func _apply_npc_vis(n: Dictionary) -> void:
+	var node: Node3D = n["node"]
+	node.visible = bool(n.get("sched_vis", true)) and bool(n.get("story_ok", true))
+
+
+func _npc_activity_label(n: Dictionary) -> String:
+	var st: String = str(n.get("state", ""))
+	if st == "walk":
+		return "đang đi làm việc" if str(n.get("then", "")) == "act" else "đang về nhà"
+	return str(SCHED.ACT_LABEL.get(str(n.get("act", "idle")), ""))
+
+
+func _sched_apply_entry(n: Dictionary, snap: bool) -> void:
+	var plan: Array = SCHED.SCHEDULES[str(n["sched"])]["plan"]
+	var e: Array = SCHED.entry_at(plan, _minutes)
+	n["entry_key"] = int(e[0])
+	var act: String = str(e[1])
+	var spot: String = str(e[2])
+	n["bark_text"] = str(e[3]) if e.size() > 3 else ""
+	n["bark_t"] = randf_range(0.6, 3.0)
+	n["running"] = false
+	n["route"] = []
+	var zone: String = str(n["zone"])
+	# Cốt truyện ưu tiên hơn lịch: Maren đứng chờ Kael bên giếng khi có nhiệm vụ cho cậu.
+	n["held"] = zone == "village" and _npc_has_quest(str(n["id"]))
+	if bool(n["held"]):
+		_sched_show_if_hidden(n, "village")
+		n["act"] = "idle"
+		_sched_goto(n, n["story_spot"], "act", snap, int(n["story_dir"]))
+		return
+	var home_like: bool = act == "sleep" or act == "home" or act == "inside"
+	var tz: String = "village" if home_like else SCHED.spot_zone(spot)
+	if zone != tz:
+		var gk: String = zone + ">" + tz
+		if SCHED.ZONE_GATES.has(gk) and bool(n["sched_vis"]) and not snap:
+			n["act"] = "idle"
+			var exit_spot: String = SCHED.ZONE_GATES[gk][0]
+			_sched_goto(n, SCHED.spot_pos(exit_spot), "hide_away", false, 0)
+		else:
+			n["act"] = "idle"
+			_sched_hide(n, "away")
+		return
+	_sched_show_if_hidden(n, zone)
+	if home_like:
+		n["act"] = act
+		_sched_goto(n, SCHED.spot_pos(str(n["home"])), "hide_home", snap, 0)
+		return
+	if act.begins_with("roam:"):
+		var route: Array = SCHED.ROUTES[spot]
+		n["route"] = route
+		n["act"] = act.substr(5)
+		n["running"] = (n["act"] == "play")
+		n["roam_i"] = (randi() % route.size()) if snap else 0
+		var rs: String = str(route[int(n["roam_i"])])
+		_sched_goto(n, SCHED.spot_pos(rs), "act", snap, SCHED.spot_dir(rs))
+		return
+	n["act"] = act
+	_sched_goto(n, SCHED.spot_pos(spot), "act", snap, SCHED.spot_dir(spot))
+
+
+func _sched_show_if_hidden(n: Dictionary, zone: String) -> void:
+	if bool(n["sched_vis"]):
+		return
+	var node: Node3D = n["node"]
+	var where: String = str(n.get("hidden_where", "home"))
+	if where == "away":
+		var other: String = "church" if zone == "village" else "village"
+		var gk: String = other + ">" + zone
+		if SCHED.ZONE_GATES.has(gk):
+			node.position = SCHED.spot_pos(SCHED.ZONE_GATES[gk][1])
+	elif str(n["home"]) != "":
+		node.position = SCHED.spot_pos(str(n["home"]))
+	n["sched_vis"] = true
+	_apply_npc_vis(n)
+
+
+func _sched_hide(n: Dictionary, where: String) -> void:
+	n["sched_vis"] = false
+	n["hidden_where"] = where
+	n["state"] = "hidden"
+	n["moving"] = false
+	(n["bark"] as Label3D).visible = false
+	_apply_npc_vis(n)
+
+
+func _sched_goto(n: Dictionary, pos: Vector3, then: String, snap: bool, dir_i: int) -> void:
+	n["then"] = then
+	n["act_dir"] = dir_i
+	var node: Node3D = n["node"]
+	if snap or node.position.distance_to(pos) < 0.08:
+		node.position = pos
+		_sched_arrive(n)
+		return
+	var path: PackedVector3Array
+	if str(n["zone"]) == "village":
+		path = SCHED.find_path(_village_graph, node.position, pos)
+	else:
+		path = PackedVector3Array([pos])
+	n["path"] = path
+	n["path_i"] = 0
+	n["state"] = "walk"
+
+
+func _sched_arrive(n: Dictionary) -> void:
+	var then: String = str(n.get("then", "act"))
+	n["moving"] = false
+	if then == "hide_away":
+		_sched_hide(n, "away")
+	elif then == "hide_home":
+		_sched_hide(n, "home")
+	else:
+		n["state"] = "act"
+		n["dir"] = int(n.get("act_dir", 0))
+		n["roam_t"] = randf_range(5.0, 9.0)
+
+
+func _update_clock(delta: float) -> void:
+	var mult: float = 8.0 if _p_sitting else 1.0
+	_minutes += delta * CLOCK_SPEED * mult
+	if _minutes >= 1440.0:
+		_minutes -= 1440.0
+		GS.day += 1
+	var n_now: bool = _calc_is_night(_minutes)
+	if n_now != _is_night:
+		_is_night = n_now
+		_tod_idx = _tod_from_minutes(_minutes)
+		_apply_zone_atmosphere()
+		_refresh_story_entities()
+		_toast("22:00 — Chuông giới nghiêm. Peacehaven chìm vào im lặng..." if n_now else "05:00 — Gà gáy. Một ngày mới ở Peacehaven.")
+	_light_acc += delta
+	if _light_acc >= 0.25:
+		_light_acc = 0.0
+		_tod_idx = _tod_from_minutes(_minutes)
+		if _cur_zone == "village":
+			_apply_village_light(_minutes)
+		_sync_hud_clock(_hud.get("clock_label") if _hud != null else null, _hud.get("day_label") if _hud != null else null)
+
+
+func _sync_hud_clock(cl: Label, dl: Label) -> void:
+	GS.time_speed = 0.0
+	GS.minutes = _minutes
+	GS.is_night = GS._calc_night()
+	var h: int = int(_minutes / 60.0) % 24
+	var mi: int = int(_minutes) % 60
+	if cl != null:
+		cl.text = "%02d:%02d" % [h, mi]
+	if dl != null:
+		var hf: float = _minutes / 60.0
+		var lab: String = "Đêm Khuya"
+		if hf >= 5.0 and hf < 8.0:
+			lab = "Bình Minh"
+		elif hf >= 8.0 and hf < 11.0:
+			lab = "Buổi Sáng"
+		elif hf >= 11.0 and hf < 13.0:
+			lab = "Giữa Trưa"
+		elif hf >= 13.0 and hf < 17.0:
+			lab = "Buổi Chiều"
+		elif hf >= 17.0 and hf < 19.5:
+			lab = "Hoàng Hôn"
+		elif hf >= 19.5 and hf < 22.0:
+			lab = "Chạng Vạng"
+		dl.text = lab
+
+
+func _update_schedules(delta: float) -> void:
+	var spd_mult: float = minf(6.0, 8.0 if _p_sitting else 1.0)
+	var zoff_cur: Vector3 = ZONE_OFFSETS[_cur_zone]
+	var lp: Vector3 = _player.position - zoff_cur
+	for n in _sched_npcs:
+		var plan: Array = SCHED.SCHEDULES[str(n["sched"])]["plan"]
+		var e: Array = SCHED.entry_at(plan, _minutes)
+		var held_now: bool = str(n["zone"]) == "village" and _npc_has_quest(str(n["id"]))
+		if int(e[0]) != int(n["entry_key"]) or held_now != bool(n.get("held", false)):
+			_sched_apply_entry(n, false)
+		var node: Node3D = n["node"]
+		if float(n["talk_hold"]) > 0.0:
+			n["talk_hold"] = float(n["talk_hold"]) - delta
+			n["moving"] = false
+			continue
+		var st: String = str(n["state"])
+		if st == "walk":
+			var path: PackedVector3Array = n["path"]
+			var pi: int = int(n["path_i"])
+			if pi >= path.size():
+				_sched_arrive(n)
+				continue
+			var tgt: Vector3 = path[pi]
+			var v: Vector3 = tgt - node.position
+			v.y = 0.0
+			var dist: float = v.length()
+			var base_spd: float = 2.7 if bool(n.get("running", false)) else (1.75 if str(n["sched"]) == "child" else 1.45)
+			var step: float = base_spd * spd_mult * delta
+			if dist <= step:
+				node.position = Vector3(tgt.x, tgt.y, tgt.z)
+				n["path_i"] = pi + 1
+				if pi + 1 >= path.size():
+					_sched_arrive(n)
+			else:
+				node.position += v / dist * step
+				node.position.y = move_toward(node.position.y, tgt.y, delta)
+				n["dir"] = _vec_to_dir8(Vector2(v.x, v.z))
+				n["moving"] = true
+		elif st == "act":
+			var route: Array = n.get("route", [])
+			if route.size() > 0:
+				n["roam_t"] = float(n["roam_t"]) - delta * spd_mult
+				if float(n["roam_t"]) <= 0.0:
+					n["roam_i"] = (int(n["roam_i"]) + 1) % route.size()
+					var rs: String = str(route[int(n["roam_i"])])
+					_sched_goto(n, SCHED.spot_pos(rs), "act", false, SCHED.spot_dir(rs))
+			# Câu nói vu vơ khi Kael đứng gần
+			var lb: Label3D = n["bark"]
+			if str(n["bark_text"]) != "" and str(n["zone"]) == _cur_zone and node.visible:
+				n["bark_t"] = float(n["bark_t"]) - delta
+				if float(n["bark_t"]) <= 0.0:
+					n["bark_t"] = randf_range(14.0, 24.0)
+					if node.position.distance_to(lp) < 9.0:
+						lb.text = str(n["bark_text"])
+						n["bark_show"] = 3.4
+		var bl: Label3D = n["bark"]
+		if float(n["bark_show"]) > 0.0:
+			n["bark_show"] = float(n["bark_show"]) - delta
+			bl.visible = node.visible and float(n["bark_show"]) > 0.0 and str(n["zone"]) == _cur_zone
+		elif bl.visible:
+			bl.visible = false
+	# Zzz trên cửa nhà có người đang ngủ
+	for home in _zzz_marks.keys():
+		var z: Label3D = _zzz_marks[home]
+		var sleeping: bool = false
+		if _cur_zone == "village":
+			for n2 in _sched_npcs:
+				if str(n2["home"]) == home and str(n2["state"]) == "hidden" and str(n2.get("act", "")) == "sleep" and bool(n2.get("story_ok", true)):
+					sleeping = true
+					break
+		z.visible = sleeping
+		if sleeping:
+			var ph: float = fmod(_time_acc * 0.45 + float(home.length()) * 0.13, 1.0)
+			z.position.y = 2.2 + ph * 0.9
+			z.modulate.a = 1.0 - ph
+
+
+func _animate_sched_npc(n: Dictionary) -> void:
+	var spr: Sprite3D = n["spr"]
+	var ph: float = float(n["phase"])
+	var ext: Texture2D = n.get("ext_tex")
+	var st: String = str(n["state"])
+	var tex: Texture2D = n["base_tex"]
+	var row: int = int(n["dir"])
+	var fps: float = 5.8
+	var act: String = str(n.get("act", "idle"))
+	if float(n.get("talk_hold", 0.0)) > 0.0:
+		pass
+	elif st == "walk" or bool(n.get("moving", false)):
+		if bool(n.get("running", false)) and ext != null:
+			tex = ext
+			fps = 17.0
+		else:
+			row += 8
+			fps = 12.5
+	elif st == "act" and act != "idle" and ext != null:
+		var r: int = SCHED.act_row(act, int(n["dir"]))
+		if r >= 0 and r < ext.get_height() / 64:
+			tex = ext
+			row = r
+			fps = float(SCHED.ACT_FPS.get(act, 7.0))
+	if spr.texture != tex:
+		spr.texture = tex
+		spr.hframes = 12
+		spr.vframes = tex.get_height() / 64
+	var f: int = int(floor((_time_acc + ph) * fps)) % 12
+	spr.frame_coords = Vector2i(f, row)
+	# Tia lửa khi búa nện xuống đe / rìu bổ vào củi
+	if tex == ext and (act == "hammer" or act == "chop") and f == 7 and int(n["last_f"]) != 7 and str(n["zone"]) == _cur_zone:
+		var node: Node3D = n["node"]
+		var lp: Vector3 = _player.global_position
+		if node.global_position.distance_to(lp) < 14.0:
+			var fwd: Vector2 = Vector2(0.0, 1.0).rotated(float(int(n["dir"])) * PI / 4.0)
+			var hit: Vector3 = node.global_position + Vector3(fwd.x * 0.45, 0.62, fwd.y * 0.45)
+			if act == "hammer":
+				_spawn_hit_burst_3d(hit, Color(1.0, 0.62, 0.22), 0.32, Color(1.0, 0.55, 0.2), 5)
+				_play_sfx("clang", -20.0, randf_range(1.35, 1.6))
+			else:
+				_spawn_hit_burst_3d(hit, Color(0.86, 0.72, 0.5), 0.26, Color(0.0, 0.0, 0.0), 4)
+	n["last_f"] = f

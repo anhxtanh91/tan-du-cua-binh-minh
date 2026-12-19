@@ -35,3 +35,22 @@ Mỗi nhân vật một file PNG nền trong suốt: `assets/anim8/<id>.png`. C�
 Đòn đánh, đỡ, lướt, kỹ năng của Kael và đòn của quái vẫn dùng frame cũ.
 
 Các sheet hiện tại được dựng bằng code: `python3 tools/build_anim8.py` (hoặc `python3 tools/build_anim8.py kael garan` cho vài id). File mẫu trống: `python3 tools/build_anim8.py template out.png`.
+
+## v0.94 — Làm lại chuyển động + sheet mở rộng `ext/`
+`python3 tools/gen_motion_v2.py` (chạy SAU `build_anim8.py`) dựng lại toàn bộ chuyển động từ frame đứng yên của mỗi hướng:
+- **Ghi đè hàng 9–16 (đi bộ)** của mọi sheet: chân tách 2 lớp (chân xa tối hơn) xén quanh hông theo pha bước, chân đang đưa lên nhấc 1–2px, thân nhún, tay đung đưa khi nhìn thẳng. Thú 4 chân bước kiệu, slime nảy nén-giãn, gà/chim nhảy lò cò, ma lơ lửng với vạt áo bay.
+- **`assets/anim8/ext/<id>.png`** (12 cột):
+  - hàng 1–8: **CHẠY** 8 hướng (bước dài, nhún 2px, có pha bay, đổ người về trước);
+  - từ hàng 9: **HOẠT ĐỘNG** (chỉ nhân vật có lịch trình), mỗi hoạt động 4 hàng theo hướng S, W, N, E, thứ tự:
+    `hammer, sweep, water, hoe, pray, sit, eat, read, talk, hawk, stretch, knit, play, draw_water, lamp, lift, doze, stir, chop, wave`.
+- Đạo cụ (búa, rìu, cuốc, chổi, bình tưới, sách, bát, thùng gỗ, len, sào thắp đèn…) là pixel-art nhỏ có viền 1px; thân người chỉ được dịch/xén/gập từ pixel gốc.
+- Lịch trình dùng các hàng này: xem `docs/lich_trinh_npc.md` và `scripts/hd2d/npc_schedule.gd`.
+
+## v0.95 — khung xương 3D (tools/voxrig.py + tools/gen_motion_v3.py)
+- Hình gốc 4 hướng giữ ở `src/<id>.png` (S, W, N, E). Giao 4 bóng hình -> khối voxel mang màu gốc,
+  chia đầu / thân / tay trên + cẳng tay / đùi + cẳng chân / đồ cầm tay, diễn bằng góc khớp.
+- Mốc tay & đồ cầm tay của 11 nhân vật có lịch trình: `ARMS` (hình nhìn thẳng) và `SIDE` (hình nhìn ngang)
+  trong gen_motion_v3.py. Nhân vật khác: tay không tách (chỉ chân bước).
+- Ghi đè hàng 0-15 sheet gốc (thở + đi 8 hướng thật) và toàn bộ sheet ext (chạy + 20 hoạt động).
+- Lyra nhìn từ sau: `python3 tools/gen_lyra_back.py` (vẽ lại ô N trong src/lyra.png).
+- Chạy lại: `python3 tools/gen_motion_v3.py [id...]` rồi `godot --headless --import --path .`
