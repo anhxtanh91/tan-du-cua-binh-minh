@@ -645,3 +645,41 @@ static func set_atmosphere(env: Environment, sky_mat: ProceduralSkyMaterial, sun
 	for n in zone.get_tree().get_nodes_in_group("octo_day_fx"):
 		if zone.is_ancestor_of(n):
 			(n as Node3D).visible = not night
+
+
+## Gió: mọi sprite cây / cỏ / bụi trong khu được thay material bằng shader đung đưa (shaders/sway_sprite.gdshader).
+const SWAY_KEYS := {"pine_": [0.022, 0.003], "tree_": [0.028, 0.004], "ancient_tree": [0.010, 0.003],
+	"grass": [0.10, 0.0], "clump": [0.10, 0.0], "bush": [0.04, 0.004], "fern": [0.08, 0.004], "flower": [0.08, 0.0],
+	"thorns": [0.05, 0.0], "reed": [0.10, 0.0], "shrub": [0.04, 0.004]}
+static var _sway_cache: Dictionary = {}
+
+
+static func add_sway(root: Node) -> int:
+	var n: int = 0
+	for c in root.get_children():
+		n += add_sway(c)
+		var sp: Sprite3D = c as Sprite3D
+		if sp == null or sp.texture == null or not sp.shaded or sp.material_override != null:
+			continue
+		if sp.hframes > 1 or sp.vframes > 1 or sp.billboard != BaseMaterial3D.BILLBOARD_DISABLED:
+			continue
+		var path: String = sp.texture.resource_path.get_file()
+		var cfg: Array = []
+		for k in SWAY_KEYS.keys():
+			if path.contains(k):
+				cfg = SWAY_KEYS[k]
+				break
+		if cfg.is_empty():
+			continue
+		var key: String = sp.texture.resource_path
+		if not _sway_cache.has(key):
+			var m: ShaderMaterial = ShaderMaterial.new()
+			m.shader = load("res://shaders/sway_sprite.gdshader")
+			m.set_shader_parameter("tex", sp.texture)
+			m.set_shader_parameter("sway", cfg[0])
+			m.set_shader_parameter("ripple", cfg[1])
+			m.set_shader_parameter("tex_h", float(sp.texture.get_height()))
+			_sway_cache[key] = m
+		sp.material_override = _sway_cache[key]
+		n += 1
+	return n

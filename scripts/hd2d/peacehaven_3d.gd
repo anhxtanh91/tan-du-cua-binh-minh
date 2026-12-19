@@ -486,6 +486,9 @@ func _build_all_npcs_and_interactables() -> void:
 	_main = MAIN_QUEST.new()
 	_main.build(self)
 	_side.build_world()
+	# gió: cây, cỏ, bụi trong mọi khu đều đung đưa
+	for zr in _zone_roots.values():
+		OCTO.add_sway(zr)
 	_setup_schedules()
 
 

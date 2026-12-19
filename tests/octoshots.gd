@@ -38,6 +38,21 @@ func _run() -> void:
 	sc._sword_picked = true
 	sc._set_clock(600.0)
 	var args: Array = OS.get_cmdline_user_args()
+	if "--village" in args:
+		sc._set_clock(520.0)
+		await at("village", Vector3(0.0, 0.1, -8.0), "lang_bac")
+		await at("village", Vector3(-12.0, 0.1, -12.0), "lang_tay_bac")
+		await at("village", Vector3(12.0, 0.1, 4.0), "lang_dong")
+		await at("woods", Vector3(0.0, 0.1, 2.0), "rung_gio_0")
+		for i in range(12):
+			await wait(0.12)
+			await shot("gio_%02d" % i)
+		await at("village", Vector3(-6.0, 0.1, -14.0), "lang_bac_xa")
+		for i in range(12):
+			await wait(0.12)
+			await shot("giolang_%02d" % i)
+		get_tree().quit()
+		return
 	if "--flame" in args:
 		sc._set_clock(1290.0)
 		await at("crypt_f1", Vector3(2.6, 0.1, 0.4), "flame_f1")
