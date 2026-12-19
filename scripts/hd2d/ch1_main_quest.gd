@@ -329,6 +329,9 @@ func _octo_restyle() -> void:
 		O.restyle_trees(h._zone_roots[z], 6, 5.5)
 	O.frame_zone(h._zone_roots["cliff"], Rect2(-11.6, -9.0, 23.2, 18.0), [Vector3(0.0, 0, 8.4)], 41)
 	O.frame_zone(h._zone_roots["den"], Rect2(-11.0, -8.0, 22.0, 16.0), [Vector3(9.4, 0, 2.0)], 42)
+	# cây mọc xuyên khối bậc thềm -> bỏ
+	for z in ["woods", "cliff", "den"]:
+		O.drop_buried_trees(h._zone_roots[z])
 	# 4 khu rừng của nhiệm vụ phụ: mặt cỏ, lối sỏi và thông mới
 	for z in ["grove", "well", "camp", "wagon"]:
 		if h._zone_roots.has(z):

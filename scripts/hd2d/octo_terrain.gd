@@ -7,6 +7,8 @@ const B := preload("res://scripts/hd2d/ch1_builders.gd")
 const DIR := "res://assets/hd2d/octo/"
 
 static var _cache: Dictionary = {}
+## Dấu chân các khối bậc thềm theo từng node cha: [tâm, rx, rz, cao] — để dọn cây mọc xuyên khối
+static var _foot: Dictionary = {}
 
 
 static func _tex(n: String) -> Texture2D:
@@ -163,6 +165,10 @@ static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = seed_v * 7 + 3
 	var pts: PackedVector2Array = _outline(rx, rz, seed_v, wobble)
+	var fk: int = parent.get_instance_id()
+	if not _foot.has(fk):
+		_foot[fk] = []
+	_foot[fk].append([center, rx, rz, h])
 	var n: int = pts.size()
 	var jit: Array = []
 	for i in range(n):
@@ -487,6 +493,54 @@ static func restyle_trees(zone: Node3D, seed_v: int, south_cut: float = 99.0) ->
 				sp.offset.y = float(sp.texture.get_height()) * 0.5 - 2.0
 				n += 1
 	return n
+
+
+## Bỏ những cây đứng dưới đất mà gốc nằm trong (hoặc sát) một khối bậc thềm: thân sẽ mọc xuyên qua mặt cỏ.
+## Cây trang trí đặt trên mặt khối (y cao hơn mặt đất) không bị đụng tới.
+static func drop_buried_trees(zone: Node3D) -> int:
+	# gom dấu chân mọi khối trong khu (khối có thể nằm trong node con), quy về toạ độ của khu
+	var feet: Array = []
+	for k in _foot.keys():
+		var par: Object = instance_from_id(k)
+		if par == null or not (par is Node3D):
+			continue
+		var pn: Node3D = par
+		if pn != zone and not zone.is_ancestor_of(pn):
+			continue
+		var xf: Transform3D = _rel_xf(zone, pn)
+		for f in _foot[k]:
+			feet.append([xf * (f[0] as Vector3), f[1], f[2], f[3]])
+	var n: int = 0
+	for c in zone.find_children("*", "Sprite3D", true, false):
+		var sp: Sprite3D = c
+		if sp.texture == null:
+			continue
+		var path: String = sp.texture.resource_path
+		if not (path.contains("pine_") or path.contains("tree_")):
+			continue
+		var pos: Vector3 = _rel_xf(zone, sp.get_parent() as Node3D) * sp.position
+		for f in feet:
+			var ctr: Vector3 = f[0]
+			if pos.y > ctr.y + 0.3:
+				continue
+			var dx: float = (pos.x - ctr.x) / (float(f[1]) * 1.15 + 0.3)
+			var dz: float = (pos.z - ctr.z) / (float(f[2]) * 1.15 + 0.3)
+			if dx * dx + dz * dz < 1.0:
+				sp.queue_free()
+				n += 1
+				break
+	return n
+
+
+## Biến đổi từ toạ độ của node con sang toạ độ của khu (không cần node nằm trong cây cảnh).
+static func _rel_xf(zone: Node3D, n: Node3D) -> Transform3D:
+	var xf: Transform3D = Transform3D.IDENTITY
+	var cur: Node = n
+	while cur != null and cur != zone:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
 
 
 ## Viền rừng: bậc thềm bao quanh khu chơi (chừa lối ở các cửa ra), nhiều tầng phía Bắc làm phông nền,
