@@ -12,12 +12,17 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if "--b" in OS.get_cmdline_user_args():
 		br = "b"
+	if "--early" in OS.get_cmdline_user_args():
+		br = "e"
 	SaveManager.reset()
 	SaveManager.set_quest("MQ_01_ROTTING_PRAYER", "ACTIVE")
 	sc = load("res://scenes/HD2D_Peacehaven.tscn").instantiate()
 	add_child(sc)
 	_auto()
-	_run()
+	if br == "e":
+		_run_early()
+	else:
+		_run()
 
 
 func shot(n: String) -> void:
@@ -190,5 +195,69 @@ func _run() -> void:
 	await wait(1.0)
 	await shot("15_rung_dawnlight")
 	print("gold=", SaveManager.gold(), " items=", SaveManager.data["inventory"], " axes=", SaveManager.data["moral_axes"], " day=", GS.day)
+	print("FLOW DONE")
+	get_tree().quit()
+
+
+## Làm mọi việc của nhiệm vụ phụ TRƯỚC khi nhận nhiệm vụ, rồi mới gặp người giao việc.
+func _run_early() -> void:
+	await wait(2.0)
+	sc._sword_picked = true
+	sc._set_clock(600.0)
+	# SQ01: tới hốc đá khi chưa gặp Garan, cướp đá
+	await goto("grove", Vector3(3.0, 0.05, 2.0))
+	picks = [1]
+	shoot_dialog = "1_ve_than_som"
+	obj("sq_grove_stone")
+	await kill_boss()
+	await idle()
+	print("E SQ01 st=", sc._side.st("sq01"), " ", sc._side.sq("sq01"), " stone=", SaveManager.has_item("item_sunheart_stone"))
+	# SQ02: manh mối + trại cướp + nhẫn khi chưa gặp Julian
+	await goto("well", Vector3(0.0, 0.05, -6.0))
+	for c in ["sq_clue_footprints", "sq_clue_well_edge", "sq_clue_letter"]:
+		await obj(c)
+	await obj("sq_to_camp")
+	await idle()
+	print("E zone after camp door=", sc._cur_zone)
+	for e in sc._side._enemies:
+		if e["zone"] == "camp":
+			var n: Node3D = e["node"]
+			sc._player.position = n.global_position + Vector3(0.0, 0.05, 1.0)
+			n.hp = 1.0
+			n.take_hit(10.0)
+	await wait(1.0)
+	await obj("sq_camp_chest")
+	await goto("well", Vector3(0.0, 0.05, 2.0))
+	await obj("sq_well_ring")
+	await idle()
+	print("E SQ02 st=", sc._side.st("sq02"), " ", sc._side.sq("sq02"))
+	# SQ03: xe lật khi chưa gặp Bramwell
+	await goto("wagon", Vector3(0.0, 0.05, 5.0))
+	picks = [0]
+	await obj("sq_wagon_sacks")
+	await idle()
+	print("E SQ03 st=", sc._side.st("sq03"), " ", sc._side.sq("sq03"))
+	# SQ04: 00:30 bắt gặp Soren khi Lão Mort chưa nhờ
+	sc._set_clock(30.0)
+	await goto("village", Vector3(10.0, 0.05, -15.5))
+	await wait(1.0)
+	await shot("13_soren_som")
+	picks = [0]
+	await npc("soren_grave")
+	await idle()
+	print("E SQ04 st=", sc._side.st("sq04"), " ", sc._side.sq("sq04"))
+	# Gặp người giao việc
+	sc._set_clock(600.0)
+	await goto("garan_house", Vector3(0.0, 0.05, 1.4))
+	shoot_dialog = "2_garan_som"
+	await npc("garan_home")
+	await goto("village", Vector3(0.0, 0.05, 6.0))
+	shoot_dialog = "3_julian_som"
+	await npc("julian")
+	await goto("village", Vector3(8.0, 0.05, 2.0))
+	shoot_dialog = "4_bram_som"
+	await npc("bram")
+	await idle()
+	print("E END ", SaveManager.g("ch01_side_quests"), " gold=", SaveManager.gold())
 	print("FLOW DONE")
 	get_tree().quit()

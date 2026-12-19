@@ -290,7 +290,7 @@ func refresh() -> void:
 	var so: Dictionary = h._npc_dict("soren")
 	if not so.is_empty():
 		(so["node"] as Node3D).visible = day and bool(SaveManager.flag("apothecary_shop_open"))
-	_soren_grave.visible = (st("sq04") == 2)
+	_update_soren_dig()
 	var stall: Node3D = h._zone_refs["village_side"]["soren_stall"]
 	for c in stall.get_children():
 		if str(c.name).begins_with("jar"):
@@ -345,22 +345,23 @@ func interactable_ok(id: String) -> bool:
 	match id:
 		"sq_garan_forge":
 			return st("sq01") < 3
+		# Manh mối, oán linh Clara và chiếc nhẫn: gặp được cả khi chưa nhận việc của Julian
 		"sq_clue_footprints":
-			return st("sq02") >= 1 and not _has_clue("footprints")
+			return st("sq02") <= 2 and not _has_clue("footprints")
 		"sq_clue_well_edge":
-			return st("sq02") >= 1 and not _has_clue("well_edge")
+			return st("sq02") <= 2 and not _has_clue("well_edge")
 		"sq_clue_letter":
-			return st("sq02") >= 1 and not _has_clue("letter")
+			return st("sq02") <= 2 and not _has_clue("letter")
 		"sq_well_night":
-			return st("sq02") == 2 and _clara_hours() and not SaveManager.has_item("item_clara_silver_ring")
+			return st("sq02") <= 2 and sq("sq02") == "NOT_STARTED" and _clara_hours() and not SaveManager.has_item("item_clara_silver_ring")
 		"sq_well_ring":
-			return st("sq02") == 2 and SaveManager.has_item("item_clara_silver_ring")
+			return st("sq02") <= 2 and sq("sq02") == "NOT_STARTED" and SaveManager.has_item("item_clara_silver_ring")
 		"sq_to_camp":
-			return _has_clue("footprints") and sq("sq02") != "SLAIN_WRAITH"
+			return sq("sq02") != "SLAIN_WRAITH"
 		"sq_camp_chest":
 			return bool(SaveManager.flag("bandit_camp_cleared")) and not SaveManager.has_item("item_clara_silver_ring") and sq("sq02") == "NOT_STARTED"
 		"sq_wagon_sacks":
-			return st("sq03") == 1
+			return st("sq03") <= 1
 	return true
 
 
@@ -504,7 +505,7 @@ func talk(id: String) -> bool:
 		"bram":
 			return await _sq03_bram()
 		"refugee_man", "refugee_woman", "refugee_kid1", "refugee_kid2":
-			if st("sq03") == 1:
+			if st("sq03") <= 1:
 				await _sq03_wagon()
 			elif sq("sq03") == "SPARED_REFUGEES":
 				await h._say([["Người Đàn Ông Tị Nạn", "Cảm ơn anh... cả nhà tôi sẽ sống sót qua mùa đông này."]])
@@ -553,7 +554,8 @@ func _sq01_scene1() -> void:
 
 
 func _sq01_grove() -> void:
-	if st("sq01") != 1:
+	var early: bool = st("sq01") == 0 and sq("sq01") == "NOT_STARTED"
+	if st("sq01") != 1 and not early:
 		if sq("sq01") == "TOOK_STONE":
 			h._toast("Hốc đá trống rỗng giữa rễ cây khô héo.")
 		else:
@@ -581,6 +583,39 @@ func _sq01_grove() -> void:
 		["Vệ Thần Rừng Già", "Dừng tay lại, kẻ mang dấu ấn tro tàn... Viên đá ấm áp này là trái tim duy nhất đang giữ cho mảnh rừng này không bị bóng tối từ Vết Nứt Balance nuốt chửng."],
 		["Vệ Thần Rừng Già", "Nếu ngươi cạy nó đi để cứu lấy một sinh mạng nhỏ bé ngoài kia, từng gốc cây, ngọn cỏ và muông thú ở Rừng Dawnlight sẽ héo khô và mục rữa trong vài ngày tới. Ngươi vẫn muốn rút kiếm sao?"],
 	])
+	if early:
+		# Chưa gặp Garan: Kael tình cờ tới hốc đá, chưa biết gì về Toby
+		var ke: int = await _choose(["Ta chỉ đi ngang qua. Ngươi cứ giữ lấy nó.", "Viên đá này giờ là của ta."])
+		if ke == 0:
+			await h._say([["Kael", "Ta chỉ đi ngang qua. Ngươi cứ giữ lấy nó."]])
+			var twe: Tween = h.create_tween()
+			twe.tween_property(boss, "scale", Vector3(1.0, 0.05, 1.0), 1.2).set_ease(Tween.EASE_IN)
+			await twe.finished
+			boss.queue_free()
+			boss = null
+			h._cinematic_lock = false
+			h._sync_hud()
+			return
+		await h._say([["Kael", "Viên đá này giờ là của ta."]])
+		var won_e: bool = await _boss_fight("Đánh bại Vệ Thần Rừng Già!")
+		if not won_e:
+			return
+		SaveManager.s("ch01_side/sq01_early", true)
+		set_sq("sq01", "TOOK_STONE")
+		SaveManager.set_flag("garan_shop_open", true)
+		SaveManager.set_flag("dawn_woods_state", "DYING_ROT")
+		SaveManager.s("ch01_side/rot_day", _day() + 2)
+		SaveManager.add_axis("human_sacrifice", 2)
+		SaveManager.add_axis("void_corruption", 1)
+		SaveManager.give_item("item_sunheart_stone")
+		h._play_sfx("glitch", -4.0, 0.6)
+		h._flash(Color(1.0, 0.85, 0.5, 0.7), 1.2)
+		set_st("sq01", 2)
+		refresh()
+		h._apply_zone_atmosphere()
+		h._toast("Nhận Đá Tâm Dương. Ánh sáng trong rừng tắt lịm.")
+		h._sync_hud()
+		return
 	var k: int = await _choose(["Ta không thể giết cả khu rừng để cứu một người.", "Mạng của đứa trẻ quan trọng hơn đám cây cối này."])
 	if k == 0:
 		await h._say([["Kael", "Ta không thể giết cả khu rừng để cứu một người."]])
@@ -628,6 +663,11 @@ func _sq01_return() -> void:
 			["", "Garan đau đớn tột cùng, dập tắt lò rèn và đóng cửa tiệm rèn tại Làng Peacehaven vĩnh viễn, rồi rời bỏ làng ra đi."],
 		])
 	else:
+		if bool(SaveManager.g("ch01_side/sq01_early", false)):
+			await h._say([
+				["Thợ rèn Garan", "Người lạ... Toby nhà ta dính sương độc từ Vết Nứt Balance hai đêm rồi, trong làng không ai còn thuốc..."],
+				["Thợ rèn Garan", "Khoan đã... hơi ấm này... Thứ ngươi đang cầm là Đá Tâm Dương sao?! Các cụ kể chỉ có nó mới trung hòa được độc Hư Không!"],
+			])
 		SaveManager.take_item("item_sunheart_stone")
 		SaveManager.give_item("weapon_sunheart_blade")
 		await h._say([
@@ -710,11 +750,16 @@ func _sq02_julian() -> void:
 		])
 		set_st("sq02", 1)
 		h._toast("Nhiệm vụ phụ mới: Giếng Nước Lời Thề Vỡ — tới giếng cổ bìa Nam Rừng Dawnlight")
+		# Đã tìm đủ manh mối từ trước khi nhận việc
+		await _sq02_clue_done()
 	elif s < 3:
 		await h._say([["Julian", "Con quái vật ở chiếc giếng ngoài bìa rừng... đừng hỏi nhiều, cứ diệt trừ nó đi."]])
 	elif s == 3:
+		var first: String = "Ngươi quay lại rồi... Con quái vật ở chiếc giếng ngoài bìa rừng đã bị diệt trừ chưa? Đêm nào ta cũng nghe tiếng nó gào thét vọng về tận đây..."
+		if bool(SaveManager.g("ch01_side/sq02_early", false)):
+			first = "Này lữ khách... Đêm qua tiếng gào thét ở chiếc giếng cổ bìa rừng bỗng im bặt. Ngươi... ngươi đã tới đó sao?"
 		await h._say([
-			["Julian", "Ngươi quay lại rồi... Con quái vật ở chiếc giếng ngoài bìa rừng đã bị diệt trừ chưa? Đêm nào ta cũng nghe tiếng nó gào thét vọng về tận đây..."],
+			["Julian", first],
 			["", "Kael đặt bức thư hẹn ước đẫm bùn và kỷ vật lên bàn, kể lại toàn bộ sự thật về đêm Clara đợi ở giếng hoang và cái chết của cô."],
 			["Julian", "Không... không thể nào... Đêm đó cha ta khóa cửa nhốt ta trong phòng, ta đã sợ hãi không dám trèo qua cửa sổ... Ta đã để cô ấy đứng đợi một mình trong bóng tối... Chính sự hèn nhát của ta đã giết chết Clara!"],
 			["Julian", "Cầm lấy số vàng này đi, lữ khách. Cảm ơn ngươi đã chấm dứt nỗi đau cho cô ấy... Còn ta, ta không còn mặt mũi nào sống dưới ánh mặt trời này nữa."],
@@ -791,6 +836,8 @@ func _sq02_clara_fight() -> void:
 	var won: bool = await _boss_fight("Hạ gục Oán Linh Clara!")
 	if not won:
 		return
+	if st("sq02") == 0:
+		SaveManager.s("ch01_side/sq02_early", true)
 	set_sq("sq02", "SLAIN_WRAITH")
 	SaveManager.set_flag("bandit_camp_cleared", false)
 	SaveManager.add_axis("human_sacrifice", 2)
@@ -815,6 +862,8 @@ func _sq02_free_clara() -> void:
 	await tw.finished
 	_clara_spirit.visible = false
 	h._flash(Color(0.85, 0.95, 1.0, 0.6), 0.9)
+	if st("sq02") == 0:
+		SaveManager.s("ch01_side/sq02_early", true)
 	set_sq("sq02", "AVENGER_FREED")
 	SaveManager.set_flag("bandit_camp_cleared", true)
 	SaveManager.add_axis("light_zeal", 1)
@@ -840,6 +889,11 @@ func _sq03_bram() -> bool:
 		await h._say([["Thương nhân Bramwell", "3 bao hạt giống trên chiếc xe lật ở đường mòn phía Đông. Ta vẫn trả 150 Vàng."]])
 		return true
 	if s == 2:
+		if bool(SaveManager.g("ch01_side/sq03_early", false)):
+			SaveManager.s("ch01_side/sq03_early", false)
+			await h._say([
+				["Thương nhân Bramwell", "Kho thóc chung của làng bị chuột phá và sương đêm làm mốc sạch rồi. Ngoài đoạn đường mòn phía Đông có một chiếc xe chở hàng bị lật... Ngươi vừa đi lối đó về phải không? 3 bao hạt giống trên xe thì sao?"],
+			])
 		if sq("sq03") == "SEIZED_GRAIN":
 			SaveManager.take_item("item_vance_grain_sacks")
 			SaveManager.add_gold(150)
@@ -867,8 +921,10 @@ func _sq03_bram() -> bool:
 
 
 func _sq03_wagon() -> void:
-	if st("sq03") != 1:
+	if st("sq03") > 1:
 		return
+	if st("sq03") == 0:
+		SaveManager.s("ch01_side/sq03_early", true)
 	h._cinematic_lock = true
 	h._face_each_other("refugee_man")
 	await h._say([
@@ -940,8 +996,16 @@ func _sq04_watch() -> void:
 	h._sync_hud()
 
 
+## Soren lén đào mộ 00:00–02:00 mỗi đêm, kể cả khi Lão Mort chưa nhờ Kael canh gác.
+func _update_soren_dig() -> void:
+	if _soren_grave == null:
+		return
+	var s4: int = st("sq04")
+	_soren_grave.visible = s4 == 2 or (s4 <= 1 and h._minutes < 120.0)
+
+
 func _sq04_soren() -> void:
-	if st("sq04") != 2:
+	if st("sq04") > 2 or not _soren_grave.visible:
 		return
 	h._cinematic_lock = true
 	h._face_each_other("soren_grave")
@@ -1050,6 +1114,8 @@ func tick(delta: float) -> void:
 		n.tick(delta)
 	if world != null:
 		world.tick(delta)
+	if h._cur_zone == "village":
+		_update_soren_dig()
 	# Bùa Rễ Sống: tự hồi máu chậm khi đứng trong vùng rừng cây
 	if SaveManager.has_item("charm_living_root") and h._cur_zone in FOREST_ZONES and h._p_hp < h._p_max_hp:
 		h._p_hp = minf(h._p_max_hp, h._p_hp + 1.2 * delta)
