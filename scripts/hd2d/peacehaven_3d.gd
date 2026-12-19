@@ -431,7 +431,7 @@ func _build_all_npcs_and_interactables() -> void:
 	_spawn_npc_in("village", "elder_f", "Bà cụ Elma", "elder_f", Vector3(-3.8, 0.0, 1.6), 6)
 	_add_interactable("village", "notice_board", "Đọc Bảng Thông Báo", Vector3(3.05, 0.0, -1.2), 2.5)
 	_add_interactable("village", "bench_sit", "Ngồi nghỉ (thời gian trôi nhanh)", Vector3(-3.4, 0.0, -1.5), 1.5)
-	_add_interactable("village", "enter_church", "Vào Gian Chính Nhà Thờ", Vector3(-14.6, 1.45, -7.6), 2.8)
+	_add_interactable("village", "enter_church", "Vào Gian Chính Nhà Thờ", Vector3(-14.6, 0.0, -5.6), 2.6)
 	_add_interactable("village", "maren_door", "Gõ cửa nhà Maren", Vector3(5.0, 0.0, -6.8), 2.8)
 	_add_interactable("village", "west_gate", "Ra Rừng Dawnlight", Vector3(-24.2, 0.0, 0.0), 3.2)
 
@@ -1028,7 +1028,7 @@ func _interact_object(id: String) -> void:
 	elif id == "church_exit":
 		# Step out onto the raised cobblestone Hilltop Church courtyard above the grand stone steps!
 		_p_dir_idx = 0
-		_enter_zone("village", Vector3(-14.6, 1.52, -7.2), true)
+		_enter_zone("village", Vector3(-14.6, 0.05, -4.2), true)
 	elif id == "church_to_backroom":
 		# Exiting RIGHT wall of Church Main Hall -> emerge from LEFT wall of Backroom facing East!
 		_p_dir_idx = 6
