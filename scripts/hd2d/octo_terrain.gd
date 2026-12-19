@@ -149,7 +149,7 @@ static func _band_lit(st: SurfaceTool, a: PackedVector3Array, b: PackedVector3Ar
 	var n: int = a.size()
 	for i in range(n):
 		var j: int = (i + 1) % n
-		for v in [a[i], b[i], b[j], a[i], b[j], a[j]]:
+		for v in [a[i], b[j], b[i], a[i], a[j], b[j]]:  # mặt trước quay ra ngoài (trước đây bị ngược: chỉ thấy vách trong phía sau)
 			st.set_normal(_wall_n(v, rx, rz))
 			st.add_vertex(v)
 
@@ -182,7 +182,8 @@ static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float
 	# Vách: chân loe nhẹ, giữa phình, gần đỉnh thắt vào một chút dưới mép cỏ
 	var rings: Array = []
 	var levels: Array = [[0.0, 1.0, 0.03], [0.22, 1.02, 0.045], [0.45, 1.04, 0.05], [0.68, 1.0, 0.04], [0.86, 1.01, 0.03], [0.97, 0.975, 0.015]]
-	rings.append(_ring(pts, 1.0, -0.5, jit, 0.03))
+	# chân vách luôn cắm xuống tận mặt đất (y thế giới -0.5): khối tầng trên nhô ra ngoài tầng dưới không còn lơ lửng
+	rings.append(_ring(pts, 1.0, -center.y - 0.5, jit, 0.03))
 	for lv in levels:
 		rings.append(_ring(pts, float(lv[1]), h * float(lv[0]), jit, float(lv[2])))
 	var st: SurfaceTool = SurfaceTool.new()
@@ -403,8 +404,8 @@ static func terrace(parent: Node3D, center: Vector3, w: float, d: float, h: floa
 		var off: Vector3 = Vector3(r.randf_range(-0.3, 0.3) * w, 0.0, r.randf_range(-0.32, -0.12) * d)  # chỉ chồng phía sau: mặt trước liền một khối, không lộ khe
 		blob(parent, center + off, w * r.randf_range(0.22, 0.32), d * r.randf_range(0.25, 0.4), h + r.randf_range(-0.25, 0.12), seed_v + 31 * (i + 1), 0.1, collide)
 	if tiers > 1:
-		var c2: Vector3 = center + Vector3(r.randf_range(-0.15, 0.15) * w, h, r.randf_range(-0.2, 0.0) * d)
-		terrace(parent, c2, w * r.randf_range(0.55, 0.7), d * r.randf_range(0.5, 0.65), h * r.randf_range(0.7, 1.0), seed_v + 17, tiers - 1, decorate, collide, max_tree_z)
+		var c2: Vector3 = center + Vector3(r.randf_range(-0.12, 0.12) * w, h, r.randf_range(-0.1, 0.0) * d)  # tầng trên nằm gọn trong tầng dưới
+		terrace(parent, c2, w * r.randf_range(0.5, 0.62), d * r.randf_range(0.45, 0.58), h * r.randf_range(0.7, 1.0), seed_v + 17, tiers - 1, decorate, collide, max_tree_z)
 	if decorate:
 		var top_y: float = center.y + h
 		var n_trees: int = int(w * d / 9.0) + 1
@@ -523,8 +524,10 @@ static func drop_buried_trees(zone: Node3D) -> int:
 			var ctr: Vector3 = f[0]
 			if pos.y > ctr.y + 0.3:
 				continue
-			var dx: float = (pos.x - ctr.x) / (float(f[1]) * 1.15 + 0.3)
-			var dz: float = (pos.z - ctr.z) / (float(f[2]) * 1.15 + 0.3)
+			# tán cây là tấm phẳng rộng: khối nào lấn vào bề ngang tán cũng cắt mất tán -> nới theo nửa bề rộng sprite
+			var half_w: float = float(sp.texture.get_width()) * sp.pixel_size * 0.4
+			var dx: float = (pos.x - ctr.x) / (float(f[1]) * 1.12 + 0.3 + half_w)
+			var dz: float = (pos.z - ctr.z) / (float(f[2]) * 1.12 + 0.35)
 			if dx * dx + dz * dz < 1.0:
 				sp.queue_free()
 				n += 1
