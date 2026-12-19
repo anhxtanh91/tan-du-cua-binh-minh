@@ -240,7 +240,7 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	# --- kệ lọ thuốc gỗ sáng ấm phía sau giường (như ảnh mẫu)
 	add_box(parent, Vector3(2.05, 0.95, -3.26), Vector3(2.30, 1.70, 0.16), wood_dk, false, true)
 	add_box(parent, Vector3(2.05, 0.98, -3.17), Vector3(2.0, 1.30, 0.03), warm_glow, false, false)
-	var jar_cols: Array = [Color(0.86, 0.80, 0.66), Color(0.56, 0.38, 0.26), Color(0.72, 0.62, 0.44), Color(0.92, 0.88, 0.80), Color(0.48, 0.30, 0.22)]
+	var jar_cols: Array = [Color(0.30, 0.18, 0.12), Color(0.40, 0.26, 0.16), Color(0.24, 0.14, 0.10), Color(0.46, 0.32, 0.20), Color(0.34, 0.22, 0.14)]
 	var ji: int = 0
 	for sy in [0.86, 1.36]:
 		add_box(parent, Vector3(2.05, sy, -3.05), Vector3(2.10, 0.06, 0.30), wood_carved, false, true)
@@ -277,24 +277,26 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	# giường vẽ pixel art theo ảnh mẫu (tools/gen_church_bed.py): sprite đứng, đặt ở mép trước giường
 	var bed_spr: Sprite3D = Sprite3D.new()
 	bed_spr.texture = load("res://assets/hd2d/church_bed.png")
-	bed_spr.pixel_size = 0.022
+	bed_spr.pixel_size = 0.032
 	bed_spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	bed_spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	bed_spr.shaded = false
-	bed_spr.modulate = Color(0.86, 0.76, 0.64)
-	bed_spr.offset = Vector2(0, 32)
+	bed_spr.modulate = Color(0.94, 0.84, 0.72)
+	bed_spr.offset = Vector2(0, 24)
 	bed_spr.position = Vector3(bed_x, 0.12, bed_z + 0.55)
+	bed_spr.rotation_degrees = Vector3(-30.0, 0.0, 0.0)  # nghiêng đối diện camera
 	parent.add_child(bed_spr)
 	# Kael nằm trên giường lúc mở đầu Chương 1; ẩn khi Kael ngồi dậy (phủ đúng lên sprite giường trống)
 	var kb: Sprite3D = Sprite3D.new()
 	kb.texture = load("res://assets/hd2d/church_bed_kael.png")
-	kb.pixel_size = 0.022
+	kb.pixel_size = 0.032
 	kb.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	kb.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	kb.shaded = false
-	kb.modulate = Color(0.86, 0.76, 0.64)
-	kb.offset = Vector2(0, 32)
+	kb.modulate = Color(0.94, 0.84, 0.72)
+	kb.offset = Vector2(0, 24)
 	kb.position = Vector3(bed_x, 0.12, bed_z + 0.56)
+	kb.rotation_degrees = Vector3(-30.0, 0.0, 0.0)
 	kb.visible = false
 	parent.add_child(kb)
 	refs["kael_bed"] = kb
