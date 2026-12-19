@@ -2,7 +2,7 @@
 Giường dựng bằng khối 3D trong ch1_builders.gd để đúng phối cảnh phòng; file này chỉ vẽ texture:
 - bed_sheet.png  : mặt ga vàng nâu ấm, hoa văn thoi mờ, mép tối dần (không viền đen)
 - bed_front.png  : ván khung trước gỗ sẫm, dải chạm vàng
-- kael_lying_head.png : đầu + vai Kael (sprite mặt trước xoay nằm, đỉnh đầu bên phải). Sprite này quay
+- kael_lying_head.png : đầu Kael nhìn ngang, mắt nhắm, xoay nằm (đỉnh đầu bên phải, mặt ngửa lên). Sprite này quay
                    thẳng về camera để không bị dẹt; thân nằm dưới khối chăn 3D."""
 import numpy as np
 from PIL import Image
@@ -60,14 +60,31 @@ def front():
 
 
 def kael_head():
-    """chỉ đầu + vai của Kael nằm (đỉnh đầu bên phải), phần thân nằm dưới khối chăn 3D"""
-    src = Image.open("assets/anim8/kael.png").convert("RGBA").crop((0, 0, 64, 64))
-    body = src.crop(src.getbbox())
-    ly = body.rotate(-90, expand=True)                  # 34x20
-    w = ly.width
-    head = ly.crop((w - 17, 0, w, ly.height))           # 17x20: đầu + khăn quàng + vai
-    head.save("assets/hd2d/kael_lying_head.png")
-    head.resize((head.width * 10, head.height * 10), Image.NEAREST).save("/tmp/kh.png")
+    """đầu Kael lấy từ khung nhìn ngang (hàng idle hướng Tây của assets/anim8/kael.png), sửa mắt nhắm,
+    xoay 90 độ: đỉnh đầu sang phải (về đầu giường), mặt ngửa lên trần. Sprite quay thẳng về camera;
+    cổ và thân nằm dưới khối chăn 3D."""
+    src = Image.open("assets/anim8/kael.png").convert("RGBA").crop((0, 128, 64, 192))
+    side = np.array(src.crop(src.getbbox()))           # 16x35, mặt hướng trái
+    head = side[0:12, 0:14].copy()                       # đầu + cổ
+    # bỏ khăn quàng/áo choàng lẫn ở góc dưới phải, viền lại bằng màu viền của sprite
+    head[11, 6:, 3] = 0
+    head[8:11, 11:, 3] = 0
+    OUTL = (45, 27, 28)
+    m = head[..., 3] > 0
+    for y, x in zip(*np.where(m)):
+        if y in (8, 9, 10, 11) and (x >= 10 or y == 11) and not all(
+                0 <= y + dy < 12 and 0 <= x + dx < 14 and m[y + dy, x + dx] for dy, dx in ((0, 1), (1, 0))):
+            head[y, x, :3] = OUTL
+    # mắt nhắm: mắt mở (xám, hàng 7 cột 3) thành nét mi nâu sẫm, vùng mí phía trên là da
+    head[7, 3, :3] = (74, 42, 34)
+    head[7, 4, :3] = (150, 96, 70)
+    head[6, 4, :3] = (210, 150, 110)
+    img = Image.fromarray(head).rotate(-90, expand=True)   # đỉnh đầu sang phải, mặt ngửa lên
+    img.save("assets/hd2d/kael_lying_head.png")
+    up = Image.fromarray(head)
+    c = Image.new("RGBA", (34, 16), (90, 90, 90, 255))
+    c.paste(up, (1, 1), up); c.paste(img, (18, 1), img)
+    c.resize((c.width * 12, c.height * 12), Image.NEAREST).save("/tmp/kh.png")
 
 
 sheet(); front(); kael_head()
