@@ -1,0 +1,69 @@
+extends Node
+## Ảnh chụp nhanh các khu rừng kiểu Octopath (v1.01):
+## xvfb-run -a godot --path . --rendering-driver opengl3 res://tests/octoshots.tscn
+## Ảnh lưu ở tests/shots/octo_*.png
+
+var sc
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	SaveManager.reset()
+	SaveManager.set_quest("MQ_01_ROTTING_PRAYER", "ACTIVE")
+	sc = load("res://scenes/HD2D_Peacehaven.tscn").instantiate()
+	add_child(sc)
+	_run()
+
+
+func wait(t: float) -> void:
+	await get_tree().create_timer(t, true).timeout
+
+
+func shot(n: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://tests/shots/octo_%s.png" % n)
+	print("shot ", n)
+
+
+func at(z: String, p: Vector3, n: String) -> void:
+	await sc._enter_zone(z, p, false)
+	sc._fade_rect.color.a = 0.0
+	sc._cinematic_lock = false
+	await wait(1.6)
+	await shot(n)
+
+
+func _run() -> void:
+	await wait(2.0)
+	sc._sword_picked = true
+	sc._set_clock(600.0)
+	var args: Array = OS.get_cmdline_user_args()
+	if "--ramp" in args:
+		SaveManager.s("ch01_main/vine_snapped", true)
+		SaveManager.s("ch01_main/log_pushed", true)
+		sc._main.refresh()
+		await at("cliff", Vector3(-4.6, 0.1, -4.6), "ramp_0")
+		var ev: InputEventKey = InputEventKey.new()
+		ev.keycode = KEY_D
+		ev.physical_keycode = KEY_D
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		for i in range(8):
+			await wait(0.4)
+			var lp: Vector3 = sc._player.position - sc.ZONE_OFFSETS["cliff"]
+			print("ramp x=%.2f y=%.2f" % [lp.x, lp.y])
+		await shot("ramp_1")
+		get_tree().quit()
+		return
+	await at("woods", Vector3(4.0, 0.05, 0.0), "1_rung")
+	await at("woods", Vector3(-8.0, 0.05, -6.0), "2_rung_tay_bac")
+	await at("woods", Vector3(-2.0, 0.05, 6.5), "3_rung_nam")
+	await at("cliff", Vector3(0.0, 0.05, 2.0), "4_vach_da")
+	await at("den", Vector3(4.0, 0.05, 1.0), "5_hang_soi")
+	if not "--quick" in args:
+		await at("grove", Vector3(3.0, 0.05, 2.0), "6_rung_thieng")
+		sc._set_clock(1350.0)
+		await at("woods", Vector3(4.0, 0.05, 0.0), "7_rung_dem")
+		await at("village", Vector3(0.0, 0.05, 4.2), "8_lang_dem")
+	print("OCTO DONE")
+	get_tree().quit()

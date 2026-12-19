@@ -13,6 +13,8 @@ const BUILDERS := preload("res://scripts/hd2d/ch1_builders.gd")
 const SCHED := preload("res://scripts/hd2d/npc_schedule.gd")
 const LYRA_BOSS := preload("res://scripts/hd2d/lyra_boss.gd")
 const SIDE_QUESTS := preload("res://scripts/hd2d/ch1_side_quests.gd")
+const MAIN_QUEST := preload("res://scripts/hd2d/ch1_main_quest.gd")
+const OCTO := preload("res://scripts/hd2d/octo_terrain.gd")
 ## v0.94: đồng hồ chạy liên tục — 1 giây thực = 2 phút trong game (24h = 12 phút), giống GDD.
 const CLOCK_SPEED: float = 2.0
 const TOD_ANCHORS: Array[float] = [360.0, 720.0, 930.0, 1095.0, 1320.0]
@@ -29,6 +31,11 @@ const ZONE_OFFSETS: Dictionary = {
 	"well": Vector3(840.0, 0.0, 0.0),
 	"camp": Vector3(960.0, 0.0, 0.0),
 	"wagon": Vector3(1080.0, 0.0, 0.0),
+	# Nhiệm vụ chính Chương 1 kéo dài (ch1_main_quest.gd)
+	"cliff": Vector3(1200.0, 0.0, 0.0),
+	"den": Vector3(1320.0, 0.0, 0.0),
+	"crypt_f1": Vector3(1440.0, 0.0, 0.0),
+	"crypt_f2": Vector3(1560.0, 0.0, 0.0),
 }
 
 # Core 3D nodes & UI
@@ -117,6 +124,7 @@ var _toma_crypt: Node3D
 var _lyra_boss = null # Boss "Lyra Hóa Quỷ" (nhánh phá huỷ Pha Lê)
 var _lyra_fight_on: bool = false
 var _side = null # 4 nhiệm vụ phụ Chương 1
+var _main = null # các chặng thêm của nhiệm vụ chính Chương 1
 var _maren_village: Node3D
 var _garan_village: Node3D
 var _child_village: Node3D
@@ -469,6 +477,8 @@ func _build_all_npcs_and_interactables() -> void:
 	_spawn_woods_enemies()
 	_side = SIDE_QUESTS.new()
 	_side.build(self)
+	_main = MAIN_QUEST.new()
+	_main.build(self)
 	_setup_schedules()
 
 
@@ -590,7 +600,12 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 		"woods": "Bìa Rừng Dawnlight",
 	}
 	if _hud != null and _hud.has_method("show_region"):
-		_hud.call("show_region", reg_names.get(zid, _side.region_name(zid) if _side != null else zid))
+		var reg: String = str(reg_names.get(zid, ""))
+		if reg == "" and _side != null:
+			reg = _side.region_name(zid)
+		if reg == "" and _main != null:
+			reg = _main.region_name(zid)
+		_hud.call("show_region", reg if reg != "" else zid)
 
 	# Snap camera right away so there is zero slide-in across 120m offsets
 	_cam_target = _compute_cam_desired()
@@ -607,8 +622,13 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 func _apply_zone_atmosphere() -> void:
 	var env: Environment = _world_env.environment
 	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
+	OCTO.set_post(_dof_mat, false, _is_night)
+	_sun.shadow_opacity = 1.0
 	if _side != null and _cur_zone in SIDE_QUESTS.ZONES:
 		_side.apply_atmosphere(env, sky_mat, _sun)
+		return
+	if _main != null and _cur_zone in MAIN_QUEST.ZONES:
+		_main.apply_atmosphere(env, sky_mat, _sun)
 		return
 
 	if _cur_zone == "backroom":
@@ -670,16 +690,9 @@ func _apply_zone_atmosphere() -> void:
 		_dof_mat.set_shader_parameter("mote_intensity", 0.60)
 		_dof_mat.set_shader_parameter("grade_tint", Vector3(0.95, 0.86, 1.12))
 	elif _cur_zone == "woods":
-		env.background_mode = Environment.BG_SKY
-		env.fog_enabled = true
-		env.fog_light_color = Color(0.18, 0.24, 0.26)
-		env.fog_density = 0.016
-		sky_mat.sky_top_color = Color(0.10, 0.16, 0.22)
-		sky_mat.sky_horizon_color = Color(0.28, 0.36, 0.34)
-		env.ambient_light_color = Color(0.26, 0.34, 0.32)
-		env.ambient_light_energy = 0.42
-		_sun.light_color = Color(0.76, 0.88, 0.78)
-		_sun.light_energy = 0.65
+		# v1.01: sương sáng, nắng ấm, nhoè hai đầu kiểu Octopath (theo ảnh mẫu của người dùng)
+		OCTO.set_atmosphere(env, sky_mat, _sun, _zone_roots["woods"], _is_night)
+		OCTO.set_post(_dof_mat, true, _is_night)
 		_cam_offset = Vector3(0.0, 7.2, 13.8)
 		_cam_look_add = Vector3(0.0, 1.1, -1.5)
 		if _side != null:
@@ -952,7 +965,7 @@ func _refresh_story_entities() -> void:
 			# v0.94: dân làng tự về nhà ngủ theo lịch; cốt truyện chỉ "xoá" người đã rời làng.
 			n["story_ok"] = not (destroyed and (nid == "hanna" or nid == "elder_f" or nid == "child"))
 			_apply_npc_vis(n)
-		elif n["zone"] == "village":
+		elif n["zone"] == "village" and nid != "mq_hooded":
 			var node: Node3D = n["node"]
 			node.visible = not _is_night
 
@@ -980,6 +993,8 @@ func _refresh_story_entities() -> void:
 		beam.visible = (mq_outcome == "NONE")
 	if _side != null:
 		_side.refresh()
+	if _main != null:
+		_main.refresh()
 
 
 # ==============================================================================
@@ -999,6 +1014,9 @@ func _interact_object(id: String) -> void:
 
 	if _side != null and _side.handles(id):
 		await _side.interact(id)
+		return
+	if _main != null and _main.handles(id):
+		await _main.interact(id)
 		return
 	if id == "stool_gear":
 		if _sword_picked:
@@ -1026,11 +1044,14 @@ func _interact_object(id: String) -> void:
 		_toast("Kael ngồi nghỉ trên ghế — thời gian trôi nhanh gấp 8. Bấm phím di chuyển để đứng dậy.")
 	elif id == "backroom_bed":
 		if q_state == "ACTIVE" and q_stage == 1 and not _is_night:
+			if _main != null and not _main.investigation_done():
+				_toast("Chưa phải lúc nghỉ. Còn nhiều điều cần điều tra trong làng.")
+				return
 			_cinematic_lock = true
 			await _say([["Kael", "Nghỉ tạm một lát tới lúc màn đêm buông xuống (22:00)..."]])
 			_set_clock(1320.0)
 			_cinematic_lock = false
-			_toast("Đã 22:00 đêm! Hãy kiểm tra Nhà Thờ Gỗ (phía Tây Bắc làng)!")
+			_toast("Đã 22:00 đêm! " + _objective_text())
 		else:
 			_toast("Chiếc giường rơm cứng ngắc mùi thảo dược đắng.")
 	elif id == "backroom_door":
@@ -1057,6 +1078,8 @@ func _interact_object(id: String) -> void:
 		_p_dir_idx = 6
 		_enter_zone("backroom", Vector3(-3.2, 0.05, 1.85), true)
 	elif id == "church_curtain":
+		if _main != null and await _main.curtain():
+			return
 		if _is_night and q_stage >= 1 and mq_out == "NONE":
 			await _say([["Kael", "Vệt máu đen đặc dẫn thẳng xuống một cầu thang đá bí mật sau tấm rèm..."]])
 			await _enter_zone("crypt", Vector3(0.0, 0.05, 5.4), true)
@@ -1069,6 +1092,8 @@ func _interact_object(id: String) -> void:
 	elif id == "crypt_exit":
 		await _enter_zone("church", Vector3(0.0, 0.05, -4.6), true)
 		if mq_out != "NONE" and not _ch2_bridge_seen:
+			if _main != null:
+				await _main.run_aftermath()
 			_run_chapter2_bridge()
 	elif id == "lyra_diary":
 		SaveManager.give_item("item_lyra_diary", true)
@@ -1113,6 +1138,11 @@ func _interact_object(id: String) -> void:
 		var idx: int = int(id.replace("sun_herb_", ""))
 		var herbs: Array = _zone_refs["woods"]["herbs"]
 		if idx >= 0 and idx < herbs.size() and not bool(herbs[idx]["collected"]):
+			# Bông hoa trong rừng chỉ nở lúc giữa trưa
+			if _main != null and not _main.noon_herb_ok():
+				return
+			if _main != null:
+				_main.sset("herb_noon", true)
 			herbs[idx]["collected"] = true
 			(herbs[idx]["node"] as Node3D).visible = false
 			_herbs_collected += 1
@@ -1174,6 +1204,10 @@ func _interact_npc(id: String) -> void:
 
 func _interact_npc_talk(id: String) -> void:
 	id = id.split("@")[0]
+	if _main != null:
+		var mh: bool = await _main.talk(id)
+		if mh:
+			return
 	if _side != null:
 		var handled: bool = await _side.talk(id)
 		if handled:
@@ -1214,7 +1248,11 @@ func _interact_npc_talk(id: String) -> void:
 				await _say([
 					["Nữ tu Lyra", "Kael, mừng là ngươi đã đi lại được. Ta cần nhờ ngươi ra bìa Rừng Dawnlight (qua Cổng Tây) hái giúp 3 Thảo Mộc Ánh Sáng."],
 					["Nữ tu Lyra", "Ta cần chúng để duy trì 'kết giới cầu nguyện' che chở ngôi làng khỏi bóng tối ngoài rừng. Cẩn thận lũ Quỷ Tro ngoài đó nhé."],
+					["Nữ tu Lyra", "Năm nay hoa mọc thưa lắm. Một bông trên Vách Đá phía Bắc, một bông trước hang của con Sói Bờm Mặt Trời... còn bông trong rừng thì chỉ nở lúc giữa trưa."],
 				])
+				if _main != null:
+					_main.sset("lyra_asked", true)
+				_sync_hud()
 				_toast("Mục tiêu: Ra Cổng Tây tới Rừng Dawnlight hái 3 Thảo Mộc Ánh Sáng (%d/3)" % _herbs_collected)
 			else:
 				SaveManager.set_stage("MQ_01_ROTTING_PRAYER", 1)
@@ -1223,7 +1261,7 @@ func _interact_npc_talk(id: String) -> void:
 					["Nữ tu Lyra", "Tuyệt vời quá, đủ cả 3 Thảo Mộc Ánh Sáng rồi! Cảm ơn ngươi rất nhiều, Kael."],
 					["Nữ tu Lyra", "Trời cũng sắp tối rồi, ngươi hãy về buồng sau nghỉ ngơi sớm đi... Đừng ra ngoài sau 22:00 nhé."],
 				])
-				_toast("Stage 1: Nhấn [N] hoặc về giường Buồng Sau để chờ tới Đêm 22:00 rồi quay lại điều tra Nhà Thờ!")
+				_toast("Có quá nhiều điều bất thường ở Peacehaven. Hãy điều tra trong làng trước khi đêm xuống.")
 		elif mq_out == "SPARED_LYRA_SECRET":
 			_p_hp = _p_max_hp
 			await _say([["Nữ tu Lyra", "Cảm ơn ngươi đã giữ bí mật... Phép chữa lành của ta sẽ giúp giảm 5% tốc độ mục rữa mỗi ngày cho ngươi."]])
@@ -1759,7 +1797,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif k == KEY_N:
 			if SaveManager.quest("MQ_01_ROTTING_PRAYER") == "ACTIVE" and SaveManager.stage("MQ_01_ROTTING_PRAYER") >= 1 and not _is_night:
 				_set_clock(1320.0)
-				_toast("Màn đêm 22:00 đã buông xuống! Hãy vào Nhà Thờ Gỗ điều tra vệt máu đen sau tấm rèm!")
+				_toast("Màn đêm 22:00 đã buông xuống! " + _objective_text())
 				get_viewport().set_input_as_handled()
 		elif k == KEY_F:
 			var near: Dictionary = _find_nearest_interaction()
@@ -1816,6 +1854,8 @@ func _find_nearest_interaction() -> Dictionary:
 		var oid: String = obj["id"]
 		if _side != null and not _side.interactable_ok(oid):
 			continue
+		if _main != null and not _main.interactable_ok(oid):
+			continue
 		if oid == "stool_gear" and _sword_picked:
 			continue
 		if oid == "backroom_bed" and (SaveManager.stage("MQ_01_ROTTING_PRAYER") < 1 or _is_night):
@@ -1850,6 +1890,8 @@ func _physics_process(delta: float) -> void:
 			_lyra_boss.tick(delta)
 		if _side != null:
 			_side.tick(delta)
+		if _main != null:
+			_main.tick(delta)
 	else:
 		_p_moving = false
 		_update_player_anim(delta)
@@ -2264,7 +2306,7 @@ func _update_npcs_and_prompt(delta: float, busy: bool) -> void:
 			var row_i: int = (int(n["dir"]) + 8) if is_mv else int(n["dir"])
 			var fps: float = 11.5 if is_mv else 5.8
 			spr.frame_coords = Vector2i(int(floor((_time_acc + ph) * fps)) % 12, row_i)
-		var has_q: bool = _npc_has_quest(str(n["id"]))
+		var has_q: bool = _npc_has_quest(str(n["id"])) or (_main != null and _main.npc_marker(str(n["id"])))
 		var is_near: bool = (node == near_node)
 		bub.position.y = float(n["bub_y"]) + sin(_time_acc * (5.0 if has_q else 3.0) + ph) * (0.08 if has_q else 0.04)
 		if has_q:
@@ -2306,6 +2348,8 @@ func _compute_cam_desired() -> Vector3:
 		return zoff + Vector3(clampf(lp.x, -18.5, 18.5), 0.85, clampf(lp.z, -16.5, 16.5))
 	elif _cur_zone == "woods":
 		return zoff + Vector3(clampf(lp.x, -8.5, 8.5), 0.85, clampf(lp.z, -6.5, 6.5))
+	elif _main != null and _cur_zone in MAIN_QUEST.ZONES:
+		return _main.camera_bounds(_cur_zone, lp, zoff)
 	return zoff + Vector3(clampf(lp.x * 0.45, -3.5, 3.5), 0.85, clampf(lp.z * 0.45, -3.0, 3.0))
 
 
@@ -2331,6 +2375,10 @@ func _objective_text() -> String:
 		return "Nói chuyện với Nữ tu Lyra"
 	if q == "LOCKED" or q == "":
 		return "Ra Quảng Trường Peacehaven gặp Trưởng làng Maren bên giếng"
+	if _main != null:
+		var mo: String = _main.objective()
+		if mo != "":
+			return mo
 	if q == "ACTIVE" and st == 0:
 		if _herbs_collected < 3:
 			return "Vào Nhà Thờ gặp Lyra -> Ra Rừng Dawnlight (Cổng Tây) hái Thảo Mộc (%d/3)" % _herbs_collected
@@ -2604,6 +2652,9 @@ func _sched_arrive(n: Dictionary) -> void:
 
 
 func _update_clock(delta: float) -> void:
+	# Dưới hầm mộ (đêm, khi chưa ngã ngũ) thời gian như ngừng trôi để Lyra không biến mất giữa chừng
+	if _main != null and _main.hold_clock():
+		return
 	var mult: float = 8.0 if _p_sitting else 1.0
 	_minutes += delta * CLOCK_SPEED * mult
 	if _minutes >= 1440.0:
