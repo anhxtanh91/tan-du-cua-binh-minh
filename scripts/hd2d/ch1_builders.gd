@@ -1889,10 +1889,9 @@ static func build_dawnlight_woods(parent: Node3D) -> Dictionary:
 	add_box(rel_root, Vector3(0.35, 0.28, 0.12), Vector3(0.28, 0.04, 0.22), note_m, false, false)
 	refs["relic_node"] = rel_root
 
+	# v1.00: chỉ còn bông nở giữa trưa trong rừng; 2 bông kia ở Vách Đá & Hang Sói (ch1_main_quest.gd)
 	var herb_positions: Array[Vector3] = [
-		Vector3(3.2, 0.0, -5.6),
 		Vector3(-2.4, 0.0, 5.4),
-		Vector3(-9.6, 0.0, 1.8),
 	]
 	for i in range(herb_positions.size()):
 		var hp: Vector3 = herb_positions[i]

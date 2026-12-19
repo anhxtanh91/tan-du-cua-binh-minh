@@ -19,6 +19,12 @@ const CODEX := {
 		"\"Ngày nào Mặt Trời bị mây đen che khuất, Thủy Triều sẽ dong buồm cứu viện...\" Dân chài Bến Thuyền Gió than: Void-Bound Corsairs chặn tuyến biển quanh Aethelport, còn người trong đất liền chẳng ai nhớ lời thề giữa Solaria và Aethelmark nữa."],
 	"RELIC_PLAGUE_TREATISE": ["RELIC", "Hồ Sơ Y Thuật Cổ",
 		"Ghi chép về Lúa Mì Kháng Độc có thể kìm hãm sự ăn mòn của Hư Không, được trồng tại Đồi Windswept gần Trấn Dawnlight."],
+	"RELIC_VOID_SHARD": ["RELIC", "Mảnh Pha Lê Tím",
+		"Nhặt cạnh xác một con hươu bị hút cạn sự sống ngoài Rừng Dawnlight. Thợ rèn Garan nhận ra đó là kim loại Hư Không, thứ rỉ ra từ Vết Nứt Balance, vỡ ra từ một khối pha lê lớn hơn được nuôi bằng sự sống."],
+	"RELIC_MAREN_LEDGER": ["RELIC", "Sổ ghi chép của Trưởng làng Maren",
+		"Năm cái tên trên bảng thông báo người mất tích, tên nào cũng bị gạch bằng mực đỏ. Dòng cuối: \"Toma, thương nhân từ Trấn Dawnlight — đêm ...\" vẫn chưa bị gạch."],
+	"RELIC_LYRA_PAGES": ["RELIC", "Những trang nhật ký rách của Lyra",
+		"Ba trang rải rác trong hầm mộ: Lyra là con gái người giữ đền; Maren mang tới khối pha lê đào dưới chân tháp canh đổ; Pha Lê đòi sự sống, và Maren dẫn xuống người lữ hành đầu tiên."],
 	"RELIC_KAEL_NAMETAG": ["RELIC", "Thẻ tên kim loại KAEL",
 		"Tấm thẻ kim loại nằm cạnh thanh kiếm gãy khi ngươi tỉnh dậy. Khắc một chữ duy nhất: KAEL."],
 }
@@ -52,6 +58,10 @@ const ITEM_NAMES := {
 	"item_vance_grain_sacks": "3 bao hạt giống lúa mì (gia huy Gia Tộc Vance)",
 	"charm_dry_straw": "Bùa Hộ Mệnh Rơm Khô (giảm 15% sát thương từ quái vật rừng)",
 	"item_corpse_moss_salve": "Thuốc Mỡ Tử Thi",
+	# Nhiệm vụ chính Chương 1 kéo dài
+	"item_void_shard": "Mảnh Pha Lê Tím",
+	"item_void_shard_wrapped": "Mảnh Pha Lê Tím (Garan bọc trong vải dầu)",
+	"key_crypt_iron": "Chìa Khóa Sắt Khắc Mặt Trời",
 }
 
 var data := {}

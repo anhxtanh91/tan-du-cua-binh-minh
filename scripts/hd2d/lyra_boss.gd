@@ -343,6 +343,9 @@ func _spawn_eruptions(target: Vector3) -> void:
 
 func _update_hazards(delta: float) -> void:
 	for i in range(_hazards.size() - 1, -1, -1):
+		# Kael gục giữa vòng lặp -> reset_fight() xoá sạch đòn đánh
+		if i >= _hazards.size():
+			continue
 		var h: Dictionary = _hazards[i]
 		h["t"] = float(h["t"]) + delta
 		var mi: MeshInstance3D = h["node"]
@@ -357,7 +360,8 @@ func _update_hazards(delta: float) -> void:
 			if Vector2(pp.x - wp.x, pp.z - wp.z).length() < float(h["r"]):
 				_hurt_player(float(h["dmg"]))
 			mi.queue_free()
-			_hazards.remove_at(i)
+			if i < _hazards.size():
+				_hazards.remove_at(i)
 
 
 func _spawn_spike(wp: Vector3) -> void:
@@ -422,6 +426,9 @@ func _fire_orbs(to_p: Vector2) -> void:
 func _update_orbs(delta: float) -> void:
 	var zone: Node3D = get_parent()
 	for i in range(_orbs.size() - 1, -1, -1):
+		# Kael gục giữa vòng lặp -> reset_fight() xoá sạch đòn đánh
+		if i >= _orbs.size():
+			continue
 		var o: Dictionary = _orbs[i]
 		o["t"] = float(o["t"]) + delta
 		var mi: MeshInstance3D = o["node"]
@@ -438,7 +445,8 @@ func _update_orbs(delta: float) -> void:
 		if dead:
 			host._spawn_hit_burst_3d(wp, Color(1.0, 1.5, 0.9, 1.0), 1.4, Color(0.55, 1.0, 0.4), 4)
 			mi.queue_free()
-			_orbs.remove_at(i)
+			if i < _orbs.size():
+				_orbs.remove_at(i)
 
 
 ## Trả về true nếu Kael thực sự trúng đòn.
