@@ -1616,6 +1616,7 @@ func _physics_process(delta: float) -> void:
 	_time_acc += delta
 	_update_zone_animations(delta)
 	_update_house_occlusion(delta)
+	_update_tree_occlusion(delta)
 	_update_vfx(delta)
 
 	var busy: bool = _hud != null and _hud.has_method("is_busy") and _hud.call("is_busy")
@@ -1683,6 +1684,29 @@ func _update_house_occlusion(delta: float) -> void:
 				continue
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if cur > 0.01 else BaseMaterial3D.TRANSPARENCY_DISABLED
 			m.albedo_color.a = 1.0 - cur
+
+
+## Cây đứng giữa camera và Kael (phía trước, tán phủ lên người) mờ dần như nhà.
+func _update_tree_occlusion(delta: float) -> void:
+	var pp: Vector3 = _player.global_position
+	for t in get_tree().get_nodes_in_group("occluder_tree"):
+		var sp: Sprite3D = t as Sprite3D
+		if sp == null or sp.texture == null or not sp.is_visible_in_tree():
+			continue
+		var tp: Vector3 = sp.global_position
+		var w: float = float(sp.texture.get_width()) * sp.pixel_size
+		var h: float = float(sp.texture.get_height()) * sp.pixel_size
+		var dz: float = tp.z - pp.z
+		var occl: bool = dz > 0.1 and dz < h * 0.85 and absf(tp.x - pp.x) < w * 0.45
+		var cur: float = float(sp.get_meta("fade", 0.0))
+		var tgt: float = 0.7 if occl else 0.0
+		if is_equal_approx(cur, tgt):
+			continue
+		cur = move_toward(cur, tgt, delta * 3.0)
+		sp.set_meta("fade", cur)
+		# alpha_cut DISCARD cắt mất pixel khi alpha < 0.5 -> tắt lúc đang mờ, bật lại khi rõ hẳn.
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD if cur <= 0.0 else SpriteBase3D.ALPHA_CUT_DISABLED
+		sp.modulate.a = 1.0 - cur
 
 
 func _update_zone_animations(delta: float) -> void:
