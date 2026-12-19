@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cuun55aydgf0t"
-path="res://.godot/imported/church_bed_kael.png-1d9b0b7c33e5ce5bee8b5f546b288c28.ctex"
+uid="uid://bqqapuvefbtt4"
+path="res://.godot/imported/kael_lying.png-5cb8257ea835d7eb0dbb8f72fd66e1e5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hd2d/church_bed_kael.png"
-dest_files=["res://.godot/imported/church_bed_kael.png-1d9b0b7c33e5ce5bee8b5f546b288c28.ctex"]
+source_file="res://assets/hd2d/kael_lying.png"
+dest_files=["res://.godot/imported/kael_lying.png-5cb8257ea835d7eb0dbb8f72fd66e1e5.ctex"]
 
 [params]
 

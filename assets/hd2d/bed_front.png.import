@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ogvlipbi7166"
-path="res://.godot/imported/church_bed.png-c122f2cebcdb51b72bdee9d86b15aafe.ctex"
+uid="uid://cmx73hi2ktdgb"
+path="res://.godot/imported/bed_front.png-eae8e68beb045c1ef51992c560da839d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hd2d/church_bed.png"
-dest_files=["res://.godot/imported/church_bed.png-c122f2cebcdb51b72bdee9d86b15aafe.ctex"]
+source_file="res://assets/hd2d/bed_front.png"
+dest_files=["res://.godot/imported/bed_front.png-eae8e68beb045c1ef51992c560da839d.ctex"]
 
 [params]
 

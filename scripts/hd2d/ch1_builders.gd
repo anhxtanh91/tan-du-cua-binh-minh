@@ -130,7 +130,7 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	var wood_carved: StandardMaterial3D = make_mat("res://assets/hd2d/wood_carved.png", Vector3(1.0, 1.0, 1.0), 0.80, Color(0.86, 0.74, 0.60))
 	var quilt_tex: StandardMaterial3D = make_mat("res://assets/hd2d/quilt_patchwork.png", Vector3(1.4, 1.0, 1.0), 0.92, Color(0.92, 0.86, 0.80))
 	var pillow_mat: StandardMaterial3D = StandardMaterial3D.new()
-	pillow_mat.albedo_color = Color(0.90, 0.87, 0.80)
+	pillow_mat.albedo_color = Color(0.72, 0.70, 0.66)
 	pillow_mat.roughness = 0.92
 	var iron_mat: StandardMaterial3D = StandardMaterial3D.new()
 	iron_mat.albedo_color = Color(0.22, 0.21, 0.24)
@@ -270,35 +270,51 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	# --- giường bốn cột ga trắng ngà kê trên bục gỗ; đầu giường + gối ở bên PHẢI (như ảnh mẫu)
 	var bed_x: float = 1.95
 	var bed_z: float = -1.75
-	add_box(parent, Vector3(bed_x, 0.06, bed_z), Vector3(2.40, 0.12, 1.50), wood_mid, true, true)   # bục gỗ
-	# va chạm của giường (khối khung ẩn sau sprite)
-	var bed_col: MeshInstance3D = add_box(parent, Vector3(bed_x, 0.30, bed_z), Vector3(1.96, 0.20, 1.10), wood_dk, true, false)
-	bed_col.visible = false
-	# giường vẽ pixel art theo ảnh mẫu (tools/gen_church_bed.py): sprite đứng, đặt ở mép trước giường
-	var bed_spr: Sprite3D = Sprite3D.new()
-	bed_spr.texture = load("res://assets/hd2d/church_bed.png")
-	bed_spr.pixel_size = 0.032
-	bed_spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	bed_spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	bed_spr.shaded = false
-	bed_spr.modulate = Color(0.94, 0.84, 0.72)
-	bed_spr.offset = Vector2(0, 24)
-	bed_spr.position = Vector3(bed_x, 0.12, bed_z + 0.55)
-	bed_spr.rotation_degrees = Vector3(-30.0, 0.0, 0.0)  # nghiêng đối diện camera
-	parent.add_child(bed_spr)
-	# Kael nằm trên giường lúc mở đầu Chương 1; ẩn khi Kael ngồi dậy (phủ đúng lên sprite giường trống)
+	# khối 3D phủ texture pixel art (tools/gen_church_bed.py) để đúng phối cảnh của phòng
+	var BW: float = 2.0
+	var BD: float = 1.16
+	var frame_m: StandardMaterial3D = StandardMaterial3D.new()
+	frame_m.albedo_color = Color(0.30, 0.17, 0.11)
+	frame_m.roughness = 0.8
+	add_box(parent, Vector3(bed_x, 0.16, bed_z), Vector3(BW, 0.30, BD), frame_m, true, true)        # khung
+	var front_m: StandardMaterial3D = make_mat("res://assets/hd2d/bed_front.png", Vector3(1, 1, 1), 0.8)
+	front_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_bed_quad(parent, Vector3(bed_x, 0.16, bed_z + BD * 0.5 + 0.004), Vector2(BW, 0.30), Vector3.ZERO, front_m)
+	var side_m: StandardMaterial3D = StandardMaterial3D.new()
+	side_m.albedo_color = Color(0.46, 0.34, 0.22)
+	side_m.roughness = 0.95
+	add_box(parent, Vector3(bed_x, 0.36, bed_z), Vector3(BW - 0.08, 0.10, BD - 0.06), side_m, false, true)  # nệm
+	var sheet_m: StandardMaterial3D = make_mat("res://assets/hd2d/bed_sheet.png", Vector3(1, 1, 1), 0.95, Color(0.72, 0.64, 0.56))
+	sheet_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_bed_quad(parent, Vector3(bed_x, 0.412, bed_z), Vector2(BW - 0.08, BD - 0.06), Vector3(-90, 0, 0), sheet_m)
+	add_box(parent, Vector3(bed_x + 0.70, 0.45, bed_z - 0.02), Vector3(0.36, 0.09, 0.70), pillow_mat, false, true)  # gối (phải)
+	# 4 cột tròn gỗ đỏ sẫm có đốt tiện + núm
+	var post_m: StandardMaterial3D = StandardMaterial3D.new()
+	post_m.albedo_color = Color(0.22, 0.09, 0.07)
+	post_m.roughness = 0.7
+	var ring_m: StandardMaterial3D = StandardMaterial3D.new()
+	ring_m.albedo_color = Color(0.20, 0.08, 0.06)
+	for bpx in [bed_x - BW * 0.5, bed_x + BW * 0.5]:
+		for bpz in [bed_z - BD * 0.5, bed_z + BD * 0.5]:
+			add_cyl(parent, Vector3(bpx, 0.36, bpz), 0.075, 0.08, 0.72, post_m, 10, false, true)
+			for ry in [0.22, 0.50]:
+				add_cyl(parent, Vector3(bpx, ry, bpz), 0.088, 0.088, 0.035, ring_m, 10, false, false)
+			add_cyl(parent, Vector3(bpx, 0.76, bpz), 0.035, 0.09, 0.09, post_m, 10, false, false)
+	# chăn gấp ở chân giường (khi giường trống)
+	var fold: MeshInstance3D = add_box(parent, Vector3(bed_x - 0.68, 0.44, bed_z), Vector3(0.40, 0.06, 0.90), pillow_mat, false, true)
+	# Kael nằm (mở đầu Chương 1): sprite Kael xoay nằm + chăn, ngả về camera; ẩn khi Kael ngồi dậy
 	var kb: Sprite3D = Sprite3D.new()
-	kb.texture = load("res://assets/hd2d/church_bed_kael.png")
-	kb.pixel_size = 0.032
+	kb.texture = load("res://assets/hd2d/kael_lying.png")
+	kb.pixel_size = 0.035
 	kb.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	kb.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	kb.shaded = false
-	kb.modulate = Color(0.94, 0.84, 0.72)
-	kb.offset = Vector2(0, 24)
-	kb.position = Vector3(bed_x, 0.12, bed_z + 0.56)
-	kb.rotation_degrees = Vector3(-30.0, 0.0, 0.0)
+	kb.modulate = Color(0.86, 0.78, 0.68)
+	kb.position = Vector3(bed_x + 0.02, 0.50, bed_z - 0.02)
+	kb.rotation_degrees = Vector3(-76.0, 0.0, 0.0)
 	kb.visible = false
 	parent.add_child(kb)
+	kb.visibility_changed.connect(func() -> void: fold.visible = not kb.visible)
 	refs["kael_bed"] = kb
 
 	# --- ghế đẩu cạnh đầu giường: kiếm mẻ + thẻ tên KAEL
@@ -936,6 +952,17 @@ static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material
 		_add_window(h, Vector3(dx, dy + 0.02, dz + 0.46), Vector2(0.78, 0.78), win_mats)
 
 	add_box(h, Vector3(mw * 0.34, 0.32 + mh + 1.32, -0.55), Vector3(0.40, 1.05, 0.40), stone_mat, false, true)
+
+
+static func _bed_quad(parent: Node3D, pos: Vector3, size: Vector2, rot: Vector3, mat: Material) -> void:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var q: QuadMesh = QuadMesh.new()
+	q.size = size
+	mi.mesh = q
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot
+	parent.add_child(mi)
 
 
 static func _add_window(parent: Node3D, pos: Vector3, size: Vector2, win_mats: Array) -> void:
