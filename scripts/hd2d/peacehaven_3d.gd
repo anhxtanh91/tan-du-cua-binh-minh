@@ -396,8 +396,8 @@ func _build_all_npcs_and_interactables() -> void:
 	# Dedicated gentle warm light on Lyra so she's always bright & crystal clear!
 	var ly_ol: OmniLight3D = OmniLight3D.new()
 	ly_ol.light_color = Color(1.0, 0.92, 0.78)
-	ly_ol.light_energy = 1.25
-	ly_ol.omni_range = 3.8
+	ly_ol.light_energy = 0.45
+	ly_ol.omni_range = 3.0
 	ly_ol.position = Vector3(0.0, 1.4, 0.55)
 	_lyra_backroom.add_child(ly_ol)
 
@@ -407,10 +407,10 @@ func _build_all_npcs_and_interactables() -> void:
 
 	# --- VILLAGE (Map_Village_Peacehaven — wide clearances, ZERO stuck NPCs/benches!) ---
 	_maren_village = _spawn_npc_in("village", "maren", "Trưởng làng Maren", "maren", Vector3(-1.8, 0.0, 2.5), 0)
-	_garan_village = _spawn_npc_in("village", "garan", "Thợ rèn Garan", "garan", Vector3(-8.2, 0.0, 9.6), 0)
+	_garan_village = _spawn_npc_in("village", "garan", "Thợ rèn Garan", "garan", Vector3(-8.0, 0.0, 10.2), 0)
 	_child_village = _spawn_npc_in("village", "child", "Đứa trẻ bên giếng", "boy1", Vector3(1.8, 0.0, 1.8), 2, 0.027)
 	_spawn_npc_in("village", "bram", "Thương nhân Bram", "bram", Vector3(10.6, 0.0, 2.2), 2)
-	_spawn_npc_in("village", "hanna", "Cô Hanna", "hanna", Vector3(4.2, 0.0, 5.4), 3)
+	_spawn_npc_in("village", "hanna", "Cô Hanna", "hanna", Vector3(4.2, 0.0, 5.4), 1)
 	_spawn_npc_in("village", "elder_f", "Bà cụ Elma", "elder_f", Vector3(-3.8, 0.0, 1.6), 6)
 	_add_interactable("village", "notice_board", "Đọc Bảng Thông Báo", Vector3(3.05, 0.0, -1.2), 2.5)
 	_add_interactable("village", "enter_church", "Vào Gian Chính Nhà Thờ", Vector3(-14.6, 1.45, -7.6), 2.8)
@@ -524,6 +524,7 @@ func _build_hud_and_overlays() -> void:
 	add_child(_hud)
 	if _hud.get("minimap") != null:
 		_hud.get("minimap").visible = false
+	_hud.set_meta("no_minimap", true)
 	if _hud.get("vignette") != null:
 		_hud.get("vignette").visible = false
 
@@ -788,17 +789,18 @@ func _run_scene2_lyra_intro() -> void:
 	var tw: Tween = create_tween()
 	tw.tween_property(_lyra_backroom, "position", Vector3(0.55, 0.0, 1.35), 0.90)
 	await tw.finished
-	# Segment 2: Walk North up beside apothecary desk (dir 4 = North, WALK row 12!)
-	_set_npc_motion("lyra_backroom", 4, true)
-	var tw_n: Tween = create_tween()
-	tw_n.tween_property(_lyra_backroom, "position", Vector3(0.55, 0.0, -0.35), 0.55)
-	await tw_n.finished
-	# Stop & turn directly toward Kael!
+	# Segment 2: Walk North-West up beside the bed so she ends up BEHIND Kael (further from camera)
+	# and talks to him facing the camera — the player sees Lyra's face, not her back (v0.93).
+	_set_npc_motion("lyra_backroom", 3, true)
 	var zoff_b: Vector3 = ZONE_OFFSETS["backroom"]
 	var k_local: Vector3 = _player.position - zoff_b
-	var face_v: Vector2 = Vector2(k_local.x - _lyra_backroom.position.x, k_local.z - _lyra_backroom.position.z)
-	var face_dir: int = _vec_to_dir8(face_v) if face_v.length() > 0.05 else 2
-	_set_npc_motion("lyra_backroom", face_dir, false)
+	# Chỗ trống sát tường sau, giữa ghế đẩu và bàn thuốc: Kael luôn ở phía trước (gần camera) hơn cô ấy
+	var stand_p: Vector3 = Vector3(clampf(k_local.x + 1.0, -0.6, 0.6), 0.0, -2.75)
+	var tw_n: Tween = create_tween()
+	tw_n.tween_property(_lyra_backroom, "position", stand_p, 0.75)
+	await tw_n.finished
+	# Stop & both turn to face each other!
+	_face_each_other("lyra_backroom")
 
 	await _say([
 		["Nữ tu Lyra", "Đừng cử động mạnh, vết thương trên tay ngươi không phải vết chém thông thường..."],
@@ -1028,7 +1030,49 @@ func _interact_object(id: String) -> void:
 			_toast("Đã hái Thảo Mộc Ánh Sáng (%d/3)" % _herbs_collected + (" — Quay về Nhà Thờ giao cho Lyra!" if _herbs_collected >= 3 else ""))
 
 
+## v0.93: khi nói chuyện, NPC và Kael quay mặt vào nhau; xong thoại NPC trở lại hướng cũ.
+func _npc_dict(npc_id: String) -> Dictionary:
+	for n in _npcs:
+		if str(n["id"]) == npc_id:
+			return n
+	return {}
+
+
+func _face_each_other(npc_id: String) -> int:
+	var n: Dictionary = _npc_dict(npc_id)
+	if n.is_empty():
+		return -1
+	var prev: int = int(n["dir"])
+	var node: Node3D = n["node"]
+	var v: Vector2 = Vector2(_player.global_position.x - node.global_position.x, _player.global_position.z - node.global_position.z)
+	if v.length() < 0.05:
+		return prev
+	n["dir"] = _vec_to_dir8(v)
+	n["moving"] = false
+	_p_dir_idx = _vec_to_dir8(-v)
+	_p_facing_vec = (-v).normalized()
+	_p_face_left = _p_facing_vec.x < 0.0
+	# Hộp thoại tạm dừng cây cảnh (paused) nên phải cập nhật khung hình ngay lập tức
+	var spr: Sprite3D = n["spr"]
+	spr.frame_coords = Vector2i(spr.frame_coords.x, int(n["dir"]))
+	if _player_spr.texture != _kael_walk_tex:
+		_player_spr.texture = _kael_walk_tex
+		_player_spr.hframes = 12
+		_player_spr.vframes = 16
+	_player_spr.flip_h = false
+	_player_spr.frame_coords = Vector2i(0, _p_dir_idx)
+	return prev
+
+
 func _interact_npc(id: String) -> void:
+	var prev_dir: int = _face_each_other(id)
+	await _interact_npc_talk(id)
+	var n: Dictionary = _npc_dict(id)
+	if prev_dir >= 0 and not n.is_empty() and not bool(n.get("moving", false)):
+		n["dir"] = prev_dir
+
+
+func _interact_npc_talk(id: String) -> void:
 	var q_state: String = SaveManager.quest("MQ_01_ROTTING_PRAYER")
 	var q_stage: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
 	var mq_out: String = str(SaveManager.flag("mq01_outcome"))
@@ -1487,6 +1531,7 @@ func _find_nearest_interaction() -> Dictionary:
 func _physics_process(delta: float) -> void:
 	_time_acc += delta
 	_update_zone_animations(delta)
+	_update_house_occlusion(delta)
 	_update_vfx(delta)
 
 	var busy: bool = _hud != null and _hud.has_method("is_busy") and _hud.call("is_busy")
@@ -1501,6 +1546,57 @@ func _physics_process(delta: float) -> void:
 	_update_npcs_and_prompt(delta, busy)
 	_update_camera(delta)
 	_sync_hud_vitals_only()
+
+
+## v0.93: nhà to hơn nên dễ che nhân vật — nhà nằm giữa camera và Kael sẽ mờ dần (kiểu HD-2D cắt lớp).
+func _update_house_occlusion(delta: float) -> void:
+	if _cur_zone != "village":
+		return
+	var pp: Vector3 = _player.global_position
+	for h in get_tree().get_nodes_in_group("occluder_house"):
+		var hn: Node3D = h as Node3D
+		if hn == null or not hn.is_visible_in_tree():
+			continue
+		var hp: Vector3 = hn.global_position
+		var occl: bool = hp.z > pp.z + 0.6 and hp.z - pp.z < 9.5 and absf(hp.x - pp.x) < 4.2
+		var cur: float = float(hn.get_meta("fade", 0.0))
+		var tgt: float = 0.88 if occl else 0.0
+		if is_equal_approx(cur, tgt):
+			continue
+		cur = move_toward(cur, tgt, delta * 3.0)
+		hn.set_meta("fade", cur)
+		if not hn.has_meta("geo"):
+			var geo: Array = []
+			var stack: Array = [hn]
+			while stack.size() > 0:
+				var n: Node = stack.pop_back()
+				if n is GeometryInstance3D:
+					geo.append(n)
+				for c in n.get_children():
+					stack.append(c)
+			hn.set_meta("geo", geo)
+		# Renderer Compatibility không hỗ trợ GeometryInstance3D.transparency -> làm mờ bằng alpha của vật liệu
+		# (mỗi nhà nhân bản vật liệu riêng một lần để không làm mờ lây sang nhà khác).
+		for g in hn.get_meta("geo"):
+			if g is SpriteBase3D:
+				(g as SpriteBase3D).modulate.a = 1.0 - cur
+				continue
+			var mi: MeshInstance3D = g as MeshInstance3D
+			if mi == null:
+				continue
+			var m: BaseMaterial3D = mi.material_override as BaseMaterial3D
+			if m == null:
+				continue
+			if not mi.has_meta("own_mat"):
+				m = m.duplicate() as BaseMaterial3D
+				mi.material_override = m
+				mi.set_meta("own_mat", m.transparency)
+			var base_mode: int = int(mi.get_meta("own_mat"))
+			if base_mode != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				mi.visible = cur < 0.3
+				continue
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if cur > 0.01 else BaseMaterial3D.TRANSPARENCY_DISABLED
+			m.albedo_color.a = 1.0 - cur
 
 
 func _update_zone_animations(delta: float) -> void:
@@ -1877,6 +1973,11 @@ func _sync_hud() -> void:
 	var dl: Label = _hud.get("day_label")
 	var clocks: Array[String] = ["15:30", "06:00", "18:15", "22:00"]
 	var labels: Array[String] = ["Chiều Vàng", "Bình Minh", "Hoàng Hôn", "Đêm Khuya"]
+	# Đồng hồ HUD (ui_clock đọc GS) phải khớp đúng mốc giờ của cảnh 3D: đứng yên ở mốc giờ hiện tại.
+	var mins: Array[float] = [930.0, 360.0, 1095.0, 1320.0]
+	GS.time_speed = 0.0
+	GS.minutes = mins[_tod_idx]
+	GS.is_night = GS._calc_night()
 	if cl != null:
 		cl.text = clocks[_tod_idx]
 	if dl != null:
