@@ -648,9 +648,10 @@ static func set_atmosphere(env: Environment, sky_mat: ProceduralSkyMaterial, sun
 
 
 ## Gió: mọi sprite cây / cỏ / bụi trong khu được thay material bằng shader đung đưa (shaders/sway_sprite.gdshader).
-const SWAY_KEYS := {"pine_": [0.022, 0.003], "tree_": [0.028, 0.004], "ancient_tree": [0.010, 0.003],
-	"grass": [0.10, 0.0], "clump": [0.10, 0.0], "bush": [0.04, 0.004], "fern": [0.08, 0.004], "flower": [0.08, 0.0],
-	"thorns": [0.05, 0.0], "reed": [0.10, 0.0], "shrub": [0.04, 0.004]}
+# [nghiêng cả khóm (cỏ), độ lay tán theo điểm ảnh, UV.y nơi thân cây bắt đầu (đứng yên), gợn lá]
+const SWAY_KEYS := {"pine_": [0.0, 2.0, 0.88, 0.8], "tree_": [0.0, 2.0, 0.68, 0.8], "ancient_tree": [0.0, 2.5, 0.48, 0.8],
+	"grass": [0.10, 0.0, 1.0, 0.0], "clump": [0.10, 0.0, 1.0, 0.0], "bush": [0.0, 1.0, 1.0, 0.6], "fern": [0.08, 0.0, 1.0, 0.0],
+	"flower": [0.08, 0.0, 1.0, 0.0], "thorns": [0.05, 0.0, 1.0, 0.0], "reed": [0.10, 0.0, 1.0, 0.0], "shrub": [0.0, 1.0, 1.0, 0.6]}
 static var _sway_cache: Dictionary = {}
 
 
@@ -677,8 +678,10 @@ static func add_sway(root: Node) -> int:
 			m.shader = load("res://shaders/sway_sprite.gdshader")
 			m.set_shader_parameter("tex", sp.texture)
 			m.set_shader_parameter("sway", cfg[0])
-			m.set_shader_parameter("ripple", cfg[1])
-			m.set_shader_parameter("tex_h", float(sp.texture.get_height()))
+			m.set_shader_parameter("leaf_px", cfg[1])
+			m.set_shader_parameter("trunk_y", cfg[2])
+			m.set_shader_parameter("ripple", cfg[3])
+			m.set_shader_parameter("tex_size", Vector2(sp.texture.get_width(), sp.texture.get_height()))
 			_sway_cache[key] = m
 		sp.material_override = _sway_cache[key]
 		n += 1

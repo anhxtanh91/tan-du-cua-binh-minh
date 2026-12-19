@@ -1301,8 +1301,8 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 
 	# 6. Cây thu lá cam quanh nhà thờ + lá rụng
 	var autumn: Color = Color(1.35, 0.74, 0.46)
-	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(-wing_out - 1.6, 0.0, -1.4), 0.048, true, autumn))
-	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(wing_out + 0.6, 0.0, -5.2), 0.044, true, autumn))
+	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(-wing_out - 2.8, 0.0, -1.4), 0.048, true, autumn))  # tán không chạm tường
+	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(wing_out + 2.6, 0.0, -5.2), 0.044, true, autumn))
 	var leaf_m: StandardMaterial3D = StandardMaterial3D.new()
 	leaf_m.albedo_color = Color(0.62, 0.26, 0.12)
 	leaf_m.roughness = 1.0

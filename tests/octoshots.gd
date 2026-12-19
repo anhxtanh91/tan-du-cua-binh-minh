@@ -51,6 +51,12 @@ func _run() -> void:
 	if "--village" in args:
 		sc._set_clock(520.0)
 		await at("village", Vector3(0.0, 0.1, -8.0), "lang_bac")
+		if "--quickv" in args:
+			await at("village", Vector3(-6.0, 0.1, -14.0), "lang_bac_xa")
+			await at("village", Vector3(-14.6, 0.1, -2.0), "lang_nha_tho")
+			await at("village", Vector3(-22.0, 0.1, -12.0), "lang_tay")
+			get_tree().quit()
+			return
 		await at("village", Vector3(-12.0, 0.1, -12.0), "lang_tay_bac")
 		await at("village", Vector3(12.0, 0.1, 4.0), "lang_dong")
 		await at("woods", Vector3(0.0, 0.1, 2.0), "rung_gio_0")
@@ -58,6 +64,7 @@ func _run() -> void:
 			await wait(0.12)
 			await shot("gio_%02d" % i)
 		await at("village", Vector3(-6.0, 0.1, -14.0), "lang_bac_xa")
+		await at("village", Vector3(-14.6, 0.1, -2.0), "lang_nha_tho")
 		for i in range(12):
 			await wait(0.12)
 			await shot("giolang_%02d" % i)
