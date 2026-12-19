@@ -7,6 +7,8 @@ const B := preload("res://scripts/hd2d/ch1_builders.gd")
 const DIR := "res://assets/hd2d/octo/"
 
 static var _cache: Dictionary = {}
+## Dấu chân các khối bậc thềm theo từng node cha: [tâm, rx, rz, cao] — để dọn cây mọc xuyên khối
+static var _foot: Dictionary = {}
 
 
 static func _tex(n: String) -> Texture2D:
@@ -147,7 +149,7 @@ static func _band_lit(st: SurfaceTool, a: PackedVector3Array, b: PackedVector3Ar
 	var n: int = a.size()
 	for i in range(n):
 		var j: int = (i + 1) % n
-		for v in [a[i], b[i], b[j], a[i], b[j], a[j]]:
+		for v in [a[i], b[j], b[i], a[i], a[j], b[j]]:  # mặt trước quay ra ngoài (trước đây bị ngược: chỉ thấy vách trong phía sau)
 			st.set_normal(_wall_n(v, rx, rz))
 			st.add_vertex(v)
 
@@ -163,6 +165,10 @@ static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = seed_v * 7 + 3
 	var pts: PackedVector2Array = _outline(rx, rz, seed_v, wobble)
+	var fk: int = parent.get_instance_id()
+	if not _foot.has(fk):
+		_foot[fk] = []
+	_foot[fk].append([center, rx, rz, h])
 	var n: int = pts.size()
 	var jit: Array = []
 	for i in range(n):
@@ -176,7 +182,8 @@ static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float
 	# Vách: chân loe nhẹ, giữa phình, gần đỉnh thắt vào một chút dưới mép cỏ
 	var rings: Array = []
 	var levels: Array = [[0.0, 1.0, 0.03], [0.22, 1.02, 0.045], [0.45, 1.04, 0.05], [0.68, 1.0, 0.04], [0.86, 1.01, 0.03], [0.97, 0.975, 0.015]]
-	rings.append(_ring(pts, 1.0, -0.5, jit, 0.03))
+	# chân vách luôn cắm xuống tận mặt đất (y thế giới -0.5): khối tầng trên nhô ra ngoài tầng dưới không còn lơ lửng
+	rings.append(_ring(pts, 1.0, -center.y - 0.5, jit, 0.03))
 	for lv in levels:
 		rings.append(_ring(pts, float(lv[1]), h * float(lv[0]), jit, float(lv[2])))
 	var st: SurfaceTool = SurfaceTool.new()
@@ -397,8 +404,8 @@ static func terrace(parent: Node3D, center: Vector3, w: float, d: float, h: floa
 		var off: Vector3 = Vector3(r.randf_range(-0.3, 0.3) * w, 0.0, r.randf_range(-0.32, -0.12) * d)  # chỉ chồng phía sau: mặt trước liền một khối, không lộ khe
 		blob(parent, center + off, w * r.randf_range(0.22, 0.32), d * r.randf_range(0.25, 0.4), h + r.randf_range(-0.25, 0.12), seed_v + 31 * (i + 1), 0.1, collide)
 	if tiers > 1:
-		var c2: Vector3 = center + Vector3(r.randf_range(-0.15, 0.15) * w, h, r.randf_range(-0.2, 0.0) * d)
-		terrace(parent, c2, w * r.randf_range(0.55, 0.7), d * r.randf_range(0.5, 0.65), h * r.randf_range(0.7, 1.0), seed_v + 17, tiers - 1, decorate, collide, max_tree_z)
+		var c2: Vector3 = center + Vector3(r.randf_range(-0.12, 0.12) * w, h, r.randf_range(-0.1, 0.0) * d)  # tầng trên nằm gọn trong tầng dưới
+		terrace(parent, c2, w * r.randf_range(0.5, 0.62), d * r.randf_range(0.45, 0.58), h * r.randf_range(0.7, 1.0), seed_v + 17, tiers - 1, decorate, collide, max_tree_z)
 	if decorate:
 		var top_y: float = center.y + h
 		var n_trees: int = int(w * d / 9.0) + 1
@@ -487,6 +494,56 @@ static func restyle_trees(zone: Node3D, seed_v: int, south_cut: float = 99.0) ->
 				sp.offset.y = float(sp.texture.get_height()) * 0.5 - 2.0
 				n += 1
 	return n
+
+
+## Bỏ những cây đứng dưới đất mà gốc nằm trong (hoặc sát) một khối bậc thềm: thân sẽ mọc xuyên qua mặt cỏ.
+## Cây trang trí đặt trên mặt khối (y cao hơn mặt đất) không bị đụng tới.
+static func drop_buried_trees(zone: Node3D) -> int:
+	# gom dấu chân mọi khối trong khu (khối có thể nằm trong node con), quy về toạ độ của khu
+	var feet: Array = []
+	for k in _foot.keys():
+		var par: Object = instance_from_id(k)
+		if par == null or not (par is Node3D):
+			continue
+		var pn: Node3D = par
+		if pn != zone and not zone.is_ancestor_of(pn):
+			continue
+		var xf: Transform3D = _rel_xf(zone, pn)
+		for f in _foot[k]:
+			feet.append([xf * (f[0] as Vector3), f[1], f[2], f[3]])
+	var n: int = 0
+	for c in zone.find_children("*", "Sprite3D", true, false):
+		var sp: Sprite3D = c
+		if sp.texture == null:
+			continue
+		var path: String = sp.texture.resource_path
+		if not (path.contains("pine_") or path.contains("tree_")):
+			continue
+		var pos: Vector3 = _rel_xf(zone, sp.get_parent() as Node3D) * sp.position
+		for f in feet:
+			var ctr: Vector3 = f[0]
+			if pos.y > ctr.y + 0.3:
+				continue
+			# tán cây là tấm phẳng rộng: khối nào lấn vào bề ngang tán cũng cắt mất tán -> nới theo nửa bề rộng sprite
+			var half_w: float = float(sp.texture.get_width()) * sp.pixel_size * 0.4
+			var dx: float = (pos.x - ctr.x) / (float(f[1]) * 1.12 + 0.3 + half_w)
+			var dz: float = (pos.z - ctr.z) / (float(f[2]) * 1.12 + 0.35)
+			if dx * dx + dz * dz < 1.0:
+				sp.queue_free()
+				n += 1
+				break
+	return n
+
+
+## Biến đổi từ toạ độ của node con sang toạ độ của khu (không cần node nằm trong cây cảnh).
+static func _rel_xf(zone: Node3D, n: Node3D) -> Transform3D:
+	var xf: Transform3D = Transform3D.IDENTITY
+	var cur: Node = n
+	while cur != null and cur != zone:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
 
 
 ## Viền rừng: bậc thềm bao quanh khu chơi (chừa lối ở các cửa ra), nhiều tầng phía Bắc làm phông nền,
