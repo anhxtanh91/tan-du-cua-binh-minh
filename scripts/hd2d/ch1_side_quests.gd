@@ -1158,6 +1158,8 @@ func apply_atmosphere(env: Environment, sky_mat: ProceduralSkyMaterial, sun: Dir
 		sky_mat.sky_horizon_color = Color(0.06, 0.08, 0.14)
 		sun.light_color = Color(0.55, 0.62, 0.95)
 		sun.light_energy = 0.30
+	# hậu kỳ kiểu Octopath (DoF hai đầu, bloom, bụi sáng) như các khu rừng chính
+	(load("res://scripts/hd2d/octo_terrain.gd")).set_post(h._dof_mat, true, night)
 	return true
 
 

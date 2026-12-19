@@ -333,10 +333,21 @@ func _octo_restyle() -> void:
 	for z in ["woods", "cliff", "den"]:
 		O.drop_buried_trees(h._zone_roots[z])
 	# 4 khu rừng của nhiệm vụ phụ: mặt cỏ, lối sỏi và thông mới
+	# viền bậc thềm nhiều tầng làm phông nền (không còn trời trống phía sau), chừa lối ra của từng khu
+	var side_gaps: Dictionary = {
+		"grove": [Vector3(10.6, 0, 0)],
+		"well": [Vector3(0.0, 0, -9.2), Vector3(11.2, 0, 0.5)],
+		"camp": [Vector3(-11.2, 0, 0.5)],
+		"wagon": [Vector3(0.0, 0, 8.8)],
+	}
+	var sd: int = 51
 	for z in ["grove", "well", "camp", "wagon"]:
 		if h._zone_roots.has(z):
 			O.restyle_ground(h._zone_roots[z])
 			O.restyle_trees(h._zone_roots[z], 7)
+			O.frame_zone(h._zone_roots[z], Rect2(-11.3, -9.5, 22.6, 19.0), side_gaps[z], sd)
+			O.drop_buried_trees(h._zone_roots[z])
+			sd += 1
 
 
 ## Thêm vào Rừng Dawnlight: lối đi tới Vách Đá & Hang Sói, xác hươu bị hút cạn + mảnh pha lê tím

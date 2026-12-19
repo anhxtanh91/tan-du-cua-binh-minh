@@ -155,21 +155,18 @@ static func build_grove(parent: Node3D) -> Dictionary:
 	# Cổ thụ khổng lồ ở trung tâm
 	var big: Sprite3D = B.add_prop_spr(parent, "res://assets/env/tree_oak.png", Vector3(-1.5, 0.0, -4.2), 0.11, true)
 	refs["big_tree"] = big
-	# Rễ cây nổi trên mặt đất quanh gốc
-	var root_m: StandardMaterial3D = _mat(Color(0.36, 0.26, 0.18))
-	for i in range(7):
-		var a: float = PI + float(i) / 6.0 * PI
-		var rr: MeshInstance3D = B.add_cyl(parent, Vector3(-1.5 + cos(a) * 1.4, 0.12, -4.0 - sin(a) * 0.9), 0.08, 0.16, 2.0, root_m, 6, false, true)
-		rr.rotation = Vector3(0.0, -a, PI * 0.5 - 0.15)
-	# Hốc đá phát sáng + Đá Tâm Dương nhịp đập
+	# Hốc đá rêu phủ có rễ cổ thụ ôm quanh, giữa là hốc sáng ấm (pixel art: tools/gen_grove_shrine.py); va chạm hộp ẩn
 	var rock_m: StandardMaterial3D = _mat(Color(0.42, 0.40, 0.36))
-	B.add_box(parent, Vector3(-1.5, 0.25, -2.8), Vector3(1.4, 0.5, 0.9), rock_m, true, true)
+	B.add_box(parent, Vector3(-1.5, 0.25, -2.8), Vector3(1.4, 0.5, 0.9), rock_m, true, false).visible = false
+	var shrine: Sprite3D = B.add_prop_spr(parent, "res://assets/hd2d/octo/grove_shrine.png", Vector3(-1.5, 0.0, -3.0), 0.016, true)
+	if shrine != null:
+		shrine.offset.y = float(shrine.texture.get_height()) * 0.5 - 2.0
 	var stone: MeshInstance3D = MeshInstance3D.new()
 	stone.mesh = B.make_crystal_mesh(0.16, 0.30, 0.20, 0.12, 6, 21)
 	var sm: StandardMaterial3D = _glow(Color(1.0, 0.72, 0.28), 3.0)
 	sm.albedo_color = Color(1.0, 0.85, 0.5)
 	stone.material_override = sm
-	stone.position = Vector3(-1.5, 0.78, -2.8)
+	stone.position = Vector3(-1.5, 0.5, -2.9)
 	parent.add_child(stone)
 	refs["stone"] = stone
 	var sl: OmniLight3D = OmniLight3D.new()

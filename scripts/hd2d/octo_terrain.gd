@@ -489,8 +489,9 @@ static func restyle_trees(zone: Node3D, seed_v: int, south_cut: float = 99.0) ->
 				if sp.position.z > south_cut:
 					sp.queue_free()
 					continue
-				sp.texture = _tex("pine_%d" % r.randi_range(0, 3))
-				sp.pixel_size = r.randf_range(0.022, 0.03)
+				var giant: bool = sp.pixel_size > 0.08  # cổ thụ khổng lồ (Rừng Thiêng) giữ dáng to
+				sp.texture = _tex("pine_2" if giant else "pine_%d" % r.randi_range(0, 3))
+				sp.pixel_size = 0.036 if giant else r.randf_range(0.022, 0.03)
 				sp.offset.y = float(sp.texture.get_height()) * 0.5 - 2.0
 				n += 1
 	return n
@@ -517,7 +518,7 @@ static func drop_buried_trees(zone: Node3D) -> int:
 		if sp.texture == null:
 			continue
 		var path: String = sp.texture.resource_path
-		if not (path.contains("pine_") or path.contains("tree_")):
+		if not (path.contains("pine_") or path.contains("tree_") or path.ends_with("bush.png") or path.ends_with("fern.png")):
 			continue
 		var pos: Vector3 = _rel_xf(zone, sp.get_parent() as Node3D) * sp.position
 		for f in feet:

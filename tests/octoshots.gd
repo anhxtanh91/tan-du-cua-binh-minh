@@ -62,6 +62,10 @@ func _run() -> void:
 	await at("den", Vector3(4.0, 0.05, 1.0), "5_hang_soi")
 	if not "--quick" in args:
 		await at("grove", Vector3(3.0, 0.05, 2.0), "6_rung_thieng")
+		await at("well", Vector3(2.0, 0.05, 2.0), "6b_gieng")
+		await at("camp", Vector3(-2.0, 0.05, 2.0), "6c_trai")
+		await at("wagon", Vector3(0.0, 0.05, 4.0), "6d_duong_mon")
+		await at("woods", Vector3(-6.0, 0.05, -1.0), "6e_xac_linh")
 		sc._set_clock(1350.0)
 		await at("woods", Vector3(4.0, 0.05, 0.0), "7_rung_dem")
 		await at("village", Vector3(0.0, 0.05, 4.2), "8_lang_dem")

@@ -1871,22 +1871,27 @@ static func build_dawnlight_woods(parent: Node3D) -> Dictionary:
 	add_box(parent, Vector3(0.0, 1.5, -10.6), Vector3(28.0, 4.0, 0.6), mat_stone, true, false).visible = false
 	add_box(parent, Vector3(0.0, 1.5, 10.6), Vector3(28.0, 4.0, 0.6), mat_stone, true, false).visible = false
 
-	add_box(parent, Vector3(-8.4, 1.4, -6.2), Vector3(1.4, 2.8, 1.4), mat_stone, true, true)
-	add_box(parent, Vector3(-6.2, 0.75, -6.6), Vector3(1.1, 1.5, 1.1), mat_stone, true, true)
-	add_box(parent, Vector3(-7.4, 0.35, -4.6), Vector3(2.4, 0.7, 0.9), mat_stone, true, true)
+	# Chân tháp canh đổ nát: vẽ pixel art (tools/gen_patrol_corpse.py), va chạm vẫn là các hộp ẩn như cũ
+	add_box(parent, Vector3(-8.4, 1.4, -6.2), Vector3(1.4, 2.8, 1.4), mat_stone, true, false).visible = false
+	add_box(parent, Vector3(-6.2, 0.75, -6.6), Vector3(1.1, 1.5, 1.1), mat_stone, true, false).visible = false
+	add_box(parent, Vector3(-7.4, 0.35, -4.6), Vector3(2.4, 0.7, 0.9), mat_stone, true, false).visible = false
+	var ruin: Sprite3D = add_prop_spr(parent, "res://assets/hd2d/octo/tower_ruin.png", Vector3(-7.5, 0.0, -6.3), 0.019, true)
+	if ruin != null:
+		ruin.offset.y = float(ruin.texture.get_height()) * 0.5 - 4.0
 
 	var rel_root: Node3D = Node3D.new()
 	rel_root.position = Vector3(-7.0, 0.0, -3.2)
 	parent.add_child(rel_root)
-	var body_m: StandardMaterial3D = StandardMaterial3D.new()
-	body_m.albedo_color = Color(0.32, 0.36, 0.44)
-	add_box(rel_root, Vector3(0.0, 0.16, 0.0), Vector3(1.15, 0.28, 0.55), body_m, false, true)
-	var note_m: StandardMaterial3D = StandardMaterial3D.new()
-	note_m.albedo_color = Color(1.0, 0.94, 0.72)
-	note_m.emission_enabled = true
-	note_m.emission = Color(1.0, 0.85, 0.45)
-	note_m.emission_energy_multiplier = 1.4
-	add_box(rel_root, Vector3(0.35, 0.28, 0.12), Vector3(0.28, 0.04, 0.22), note_m, false, false)
+	# Xác lính tuần tra biên giới nằm úp, giáo gãy, mũ rơi, mảnh giấy nhàu trong tay (pixel art chi tiết)
+	var corpse: Sprite3D = add_prop_spr(rel_root, "res://assets/hd2d/octo/patrol_corpse.png", Vector3(0.0, 0.0, 0.0), 0.016, true)
+	if corpse != null:
+		corpse.offset.y = float(corpse.texture.get_height()) * 0.5 - 2.0
+	var nl: OmniLight3D = OmniLight3D.new()
+	nl.light_color = Color(1.0, 0.86, 0.5)
+	nl.light_energy = 0.5
+	nl.omni_range = 1.2
+	nl.position = Vector3(0.75, 0.25, 0.25)
+	rel_root.add_child(nl)
 	refs["relic_node"] = rel_root
 
 	# v1.00: chỉ còn bông nở giữa trưa trong rừng; 2 bông kia ở Vách Đá & Hang Sói (ch1_main_quest.gd)
