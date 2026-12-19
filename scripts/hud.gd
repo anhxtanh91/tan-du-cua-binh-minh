@@ -741,8 +741,17 @@ func show_dialog(lines: Array, on_done := Callable()) -> void:
 		help_panel.visible = false
 	if minimap != null:
 		minimap.visible = false
-	_dialog_lines = lines
+	# Chữ trong ( ) là ghi chú kịch bản cho người làm game, không hiển thị cho người chơi
+	_dialog_lines = []
+	for ln in lines:
+		var t := strip_notes(str(ln[1]))
+		if t != "":
+			_dialog_lines.append([ln[0], t])
 	_dialog_idx = 0
+	if _dialog_lines.is_empty():
+		if on_done.is_valid():
+			on_done.call()
+		return
 	_dialog_done = on_done
 	dialog_panel.visible = true
 	_show_line()
@@ -751,7 +760,7 @@ func show_dialog(lines: Array, on_done := Callable()) -> void:
 
 func _show_line() -> void:
 	var ln: Array = _dialog_lines[_dialog_idx]
-	dialog_name.text = ln[0]
+	dialog_name.text = strip_notes(str(ln[0]))
 	dialog_text.text = ln[1]
 	_set_portrait(str(ln[0]))
 
@@ -830,6 +839,19 @@ var _menu_bottom := false
 var _menu_sel := 0
 var _menu_items: Array[PanelContainer] = []
 var _menu_regex := RegEx.create_from_string("\\[[^\\]]*\\]\\s*")
+static var _paren_regex := RegEx.create_from_string("\\([^()]*\\)")
+static var _space_regex := RegEx.create_from_string("[ \\t]{2,}")
+
+
+## Bỏ mọi đoạn trong ( ) (ghi chú/diễn xuất trong kịch bản) và dọn khoảng trắng thừa.
+static func strip_notes(t: String) -> String:
+	var prev := ""
+	while prev != t:  # xử lý cả ngoặc lồng nhau
+		prev = t
+		t = _paren_regex.sub(t, "", true)
+	t = _space_regex.sub(t, " ", true)
+	t = t.replace(" .", ".").replace(" ,", ",").replace(" !", "!").replace(" ?", "?").replace(" …", "…")
+	return t.strip_edges()
 
 
 ## options: Array của {text, enabled, cb}
@@ -848,8 +870,8 @@ func show_menu(title: String, desc: String, options: Array, cancelable := true, 
 			has_npc_portrait = true
 			break
 	_menu_bottom = bottom_dialog or has_npc_portrait
-	menu_title.text = title
-	menu_desc.text = desc
+	menu_title.text = strip_notes(title)
+	menu_desc.text = strip_notes(desc)
 	menu_desc.visible = desc != ""
 	_menu_opts = options
 	for c in menu_list.get_children():
@@ -860,7 +882,7 @@ func show_menu(title: String, desc: String, options: Array, cancelable := true, 
 	for i in range(options.size()):
 		var o: Dictionary = options[i]
 		# Không đánh số, bỏ các nhãn trong ngoặc vuông: lựa chọn đang trỏ tới sẽ sáng lên
-		var txt := _menu_regex.sub(str(o["text"]), "", true).strip_edges()
+		var txt := strip_notes(_menu_regex.sub(str(o["text"]), "", true))
 		var item := PanelContainer.new()
 		item.custom_minimum_size = Vector2(w_item, 0)
 		var ol := _label(txt, FONT_S, Color.WHITE)

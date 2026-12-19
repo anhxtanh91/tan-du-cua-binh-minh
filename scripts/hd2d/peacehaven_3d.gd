@@ -876,9 +876,9 @@ func _run_scene2_lyra_intro() -> void:
 	])
 
 	var chosen: Dictionary = {"idx": -1}
-	_hud.call("show_menu", "Kael", "Phản ứng của ngươi trước lời Nữ Tu Sĩ:", [
-		{"text": "[Hỏi về bản thân] Ta là ai? Chuyện gì đã xảy ra với cánh tay này?", "enabled": true, "cb": func(): chosen["idx"] = 0},
-		{"text": "[Cảnh giác - Sờ chuôi kiếm] Ngươi đã lục lọi đồ của ta? Sao lại cứu kẻ lạ mặt?", "enabled": true, "cb": func(): chosen["idx"] = 1},
+	_hud.call("show_menu", "Kael", "", [
+		{"text": "Ta là ai? Chuyện gì đã xảy ra với cánh tay này?", "enabled": true, "cb": func(): chosen["idx"] = 0},
+		{"text": "Ngươi đã lục lọi đồ của ta? Tại sao lại cứu một kẻ lạ mặt?", "enabled": true, "cb": func(): chosen["idx"] = 1},
 	], false, true)
 	while chosen["idx"] < 0:
 		await get_tree().process_frame
@@ -1252,19 +1252,19 @@ func _run_crypt_discovery_cutscene() -> void:
 
 
 func _open_stage3_fate_choice() -> void:
-	_hud.call("show_menu", "Lyra", "Chọn định mệnh của Làng Peacehaven & Nữ Tu Lyra:", [
+	_hud.call("show_menu", "Kael", "", [
 		{
-			"text": "[Nhánh A] Đập vỡ Pha Lê Kết Giới & kết liễu Lyra (Kết giới sụp đổ)",
+			"text": "Thứ pha lê này sống bằng máu người vô tội. Ta sẽ đập vỡ nó!",
 			"enabled": true,
 			"cb": func(): _resolve_stage3("DESTROYED_CRYSTAL"),
 		},
 		{
-			"text": "[Nhánh B] Tha cho Lyra & chấp nhận tiếp tục hiến tế (Toma chết, giảm 5% mục rữa/ngày)",
+			"text": "Ta sẽ quay đi... coi như chưa từng thấy gì dưới hầm này.",
 			"enabled": true,
 			"cb": func(): _resolve_stage3("SPARED_LYRA_SECRET"),
 		},
 		{
-			"text": "[Nhánh C] Dùng mảnh vỡ Hư Không tay trái truyền lực thay thế (Cứu Toma, +15 Mục rữa)",
+			"text": "Dùng thứ trong tay ta thay cho mạng người vô tội!",
 			"enabled": true,
 			"cb": func(): _resolve_stage3("SACRIFICED_SELF"),
 		},
@@ -1310,6 +1310,7 @@ func _resolve_stage3(outcome: String) -> void:
 		_flash(Color(0.25, 0.08, 0.36, 0.70), 0.65)
 		_refresh_story_entities()
 		await _say([
+			["Kael", "Ta sẽ quay đi... coi như chưa từng thấy gì dưới hầm này."],
 			["Lyra (Biến dị)", "...Ngươi chọn quay đi sao? Vậy hãy giữ kín bí mật này. Ngôi làng sẽ tiếp tục bình yên... và phép chữa lành của ta sẽ giúp ngươi giảm 5% tốc độ mục rữa mỗi ngày."],
 			["Kael", "Vòm kết giới vàng phía trên lại tỏa sáng rực rỡ... đánh đổi bằng hơi thở cuối cùng của Toma."],
 		])

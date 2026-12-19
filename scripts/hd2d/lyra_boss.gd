@@ -1,5 +1,5 @@
 extends Node3D
-## Boss "Lyra Hóa Quỷ" — nhánh A (phá huỷ Pha Lê Kết Giới) ở Hầm Mộ Nhà Thờ, Chương 1.
+## Boss "Lyra Hóa Quỷ" (và các boss phụ Chương 1 dùng chung khung này) — nhánh A (phá huỷ Pha Lê Kết Giới) ở Hầm Mộ Nhà Thờ, Chương 1.
 ## Khi Kael định đập vỡ Pha Lê, Lyra hoá thành quái vật xúc tu và chặn đường.
 ##
 ## Đòn đánh (pha 1 / pha 2 khi còn ≤ 50% máu):
@@ -13,18 +13,33 @@ extends Node3D
 signal defeated
 signal player_down
 
-const MAX_HP: float = 520.0
-const PX: float = 0.035 # cùng tỉ lệ với Kael và NPC (boss cỡ người thường)
-const BOSS_NAME: String = "LYRA HÓA QUỶ"
-# Biên di chuyển (toạ độ cục bộ trong Hầm Mộ; phía trước bệ hiến tế)
-const MIN_X: float = -5.6
-const MAX_X: float = 5.6
-const MIN_Z: float = -0.2
-const MAX_Z: float = 5.8
+# --- Cấu hình (gán trước setup(); mặc định là Lyra Hóa Quỷ) — dùng lại cho các boss phụ Chương 1 ---
+var max_hp: float = 520.0
+var boss_name: String = "LYRA HÓA QUỶ"
+var tex_dir: String = "res://assets/boss_lyra"
+var px: float = 0.035 # cùng tỉ lệ với Kael và NPC (boss cỡ người thường)
+var offset_y: float = 32.0
+var aura_color: Color = Color(0.72, 0.38, 1.0)
+var orb_albedo: Color = Color(0.55, 1.0, 0.38)
+var burst_color: Color = Color(0.85, 0.45, 1.0)
+var spike_modulate: Color = Color.WHITE
+var hand_offset: Vector3 = Vector3(0.45, 1.25, 0.3)
+var hit_range: float = 2.3
+var sweep_radius: float = 2.4
+var dmg_mult: float = 1.0
+var enrage_toast: String = "Lyra gào thét — Pha Lê Kết Giới đổ sức mạnh vào cô ta!"
+# Biên di chuyển (toạ độ cục bộ trong khu; mặc định: phía trước bệ hiến tế Hầm Mộ)
+var min_x: float = -5.6
+var max_x: float = 5.6
+var min_z: float = -0.2
+var max_z: float = 5.8
+var hazard_clamp: Rect2 = Rect2(-6.6, -0.3, 13.2, 6.9)
+var orb_bounds: float = 6.9
+
 
 var host
 var active: bool = false
-var hp: float = MAX_HP
+var hp: float = 520.0
 var phase: int = 1
 
 var _spr: Sprite3D
@@ -52,7 +67,7 @@ func setup(h) -> void:
 	for k in ["idle", "cast", "slam"]:
 		var n: int = 6 if k == "idle" else 4
 		for i in range(n):
-			var p: String = "res://assets/boss_lyra/%s_%d.png" % [k, i]
+			var p: String = "%s/%s_%d.png" % [tex_dir, k, i]
 			if ResourceLoader.exists(p):
 				(_tex[k] as Array).append(load(p))
 	for i in range(1, 9):
@@ -63,8 +78,8 @@ func setup(h) -> void:
 	_spr = Sprite3D.new()
 	if (_tex["idle"] as Array).size() > 0:
 		_spr.texture = _tex["idle"][0]
-	_spr.pixel_size = PX
-	_spr.offset = Vector2(0.0, 32.0)
+	_spr.pixel_size = px
+	_spr.offset = Vector2(0.0, offset_y)
 	_spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	# Không đổ bóng sáng tím lên thân để giữ màu nguyên bản của sprite
 	_spr.shaded = false
@@ -74,7 +89,7 @@ func setup(h) -> void:
 
 	# Ánh sáng tím quanh thân để boss nổi bật trong hầm tối
 	_aura = OmniLight3D.new()
-	_aura.light_color = Color(0.72, 0.38, 1.0)
+	_aura.light_color = aura_color
 	_aura.light_energy = 1.4
 	_aura.omni_range = 4.5
 	_aura.position = Vector3(0.0, 1.2, 0.8)
@@ -83,8 +98,8 @@ func setup(h) -> void:
 	# Vòng cảnh báo cho đòn Quật Xúc Tu
 	_ring = MeshInstance3D.new()
 	var cm: CylinderMesh = CylinderMesh.new()
-	cm.top_radius = 2.4
-	cm.bottom_radius = 2.4
+	cm.top_radius = sweep_radius
+	cm.bottom_radius = sweep_radius
 	cm.height = 0.02
 	cm.radial_segments = 40
 	_ring.mesh = cm
@@ -96,6 +111,7 @@ func setup(h) -> void:
 
 
 func start() -> void:
+	hp = max_hp
 	active = true
 	_state = "idle"
 	_cd = 1.4
@@ -103,7 +119,7 @@ func start() -> void:
 
 
 func reset_fight() -> void:
-	hp = MAX_HP
+	hp = max_hp
 	phase = 1
 	_state = "idle"
 	_cd = 1.8
@@ -127,18 +143,18 @@ func take_hit(dmg: float) -> bool:
 	var pp: Vector3 = host._player.position
 	var me: Vector3 = global_position
 	var d: float = Vector2(pp.x - me.x, pp.z - me.z).length()
-	if d > 2.3:
+	if d > hit_range:
 		return false
 	hp = maxf(0.0, hp - dmg)
 	_hurt_t = 0.16
-	host._spawn_hit_burst_3d(me + Vector3(clampf(pp.x - me.x, -0.4, 0.4), 1.0, 0.3), Color(1.5, 1.1, 1.6, 1.0), 2.6, Color(0.85, 0.45, 1.0), 12)
+	host._spawn_hit_burst_3d(me + Vector3(clampf(pp.x - me.x, -0.4, 0.4), 1.0, 0.3), Color(1.5, 1.1, 1.6, 1.0), 2.6, burst_color, 12)
 	_update_bar()
 	if hp <= 0.0:
 		active = false
 		_clear_attacks()
 		_ring.visible = false
 		defeated.emit()
-	elif phase == 1 and hp <= MAX_HP * 0.5:
+	elif phase == 1 and hp <= max_hp * 0.5:
 		_enter_phase2()
 	return true
 
@@ -171,8 +187,8 @@ func tick(delta: float) -> void:
 			if dist > 1.8:
 				var spd: float = 1.8 if phase == 2 else 1.25
 				var mv: Vector2 = to_p.normalized() * spd * delta
-				position.x = clampf(position.x + mv.x, MIN_X, MAX_X)
-				position.z = clampf(position.z + mv.y, MIN_Z, MAX_Z)
+				position.x = clampf(position.x + mv.x, min_x, max_x)
+				position.z = clampf(position.z + mv.y, min_z, max_z)
 			_cd -= delta
 			if _cd <= 0.0:
 				_choose_attack(dist)
@@ -253,7 +269,7 @@ func _end_attack() -> void:
 
 
 func _choose_attack(dist: float) -> void:
-	if dist < 2.6 and _last_attack != "sweep" and randf() < 0.75:
+	if dist < sweep_radius + 0.2 and _last_attack != "sweep" and randf() < 0.75:
 		_last_attack = "sweep"
 		host._play_sfx("hiss", -4.0, 0.7)
 		_go("sweep_wind")
@@ -281,7 +297,7 @@ func _enter_phase2() -> void:
 	host._flash(Color(0.55, 0.18, 0.80, 0.75), 0.8)
 	host._shake(0.55, 1.1)
 	host._spawn_hit_burst_3d(global_position + Vector3(0.0, 1.1, 0.3), Color(1.5, 0.9, 1.8, 1.0), 3.6, Color(0.8, 0.35, 1.0), 20)
-	host._toast("Lyra gào thét — Pha Lê Kết Giới đổ sức mạnh vào cô ta!")
+	host._toast(enrage_toast)
 
 
 func _do_sweep(dist: float, to_p: Vector2) -> void:
@@ -290,8 +306,8 @@ func _do_sweep(dist: float, to_p: Vector2) -> void:
 	host._shake(0.32, 0.3)
 	for i in range(8):
 		var a: float = TAU * float(i) / 8.0
-		host._spawn_hit_burst_3d(me + Vector3(cos(a) * 1.9, 0.3, sin(a) * 1.9), Color(1.2, 0.6, 1.5, 1.0), 1.6, Color(0.75, 0.3, 1.0), 2)
-	if dist < 2.4:
+		host._spawn_hit_burst_3d(me + Vector3(cos(a) * sweep_radius * 0.8, 0.3, sin(a) * sweep_radius * 0.8), Color(1.2, 0.6, 1.5, 1.0), 1.6, Color(0.75, 0.3, 1.0), 2)
+	if dist < sweep_radius:
 		if _hurt_player(16.0):
 			var kb: Vector2 = to_p.normalized() if dist > 0.05 else Vector2(0.0, 1.0)
 			host._player.move_and_collide(Vector3(kb.x, 0.0, kb.y) * 1.6)
@@ -307,8 +323,8 @@ func _spawn_eruptions(target: Vector3) -> void:
 	var zone: Node3D = get_parent()
 	for p in pts:
 		var lp: Vector3 = p - zone.global_position
-		lp.x = clampf(lp.x, -6.6, 6.6)
-		lp.z = clampf(lp.z, -0.3, 6.6)
+		lp.x = clampf(lp.x, hazard_clamp.position.x, hazard_clamp.end.x)
+		lp.z = clampf(lp.z, hazard_clamp.position.y, hazard_clamp.end.y)
 		lp.y = 0.04
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		var cm: CylinderMesh = CylinderMesh.new()
@@ -352,6 +368,7 @@ func _spawn_spike(wp: Vector3) -> void:
 	s.offset = Vector2(0.0, 30.0)
 	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	s.shaded = false
+	s.modulate = spike_modulate
 	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	var zone: Node3D = get_parent()
 	zone.add_child(s)
@@ -379,7 +396,7 @@ func _fire_orbs(to_p: Vector2) -> void:
 	var spread: float = deg_to_rad(16.0)
 	var base_a: float = atan2(to_p.y, to_p.x)
 	var me: Vector3 = global_position
-	var hand: Vector3 = me + Vector3(0.45 if not _spr.flip_h else -0.45, 1.25, 0.3)
+	var hand: Vector3 = me + Vector3(hand_offset.x if not _spr.flip_h else -hand_offset.x, hand_offset.y, hand_offset.z)
 	host._play_sfx("glitch", -7.0, 1.4)
 	var zone: Node3D = get_parent()
 	for i in range(n):
@@ -392,7 +409,7 @@ func _fire_orbs(to_p: Vector2) -> void:
 		sm.rings = 6
 		mi.mesh = sm
 		var mat: StandardMaterial3D = StandardMaterial3D.new()
-		mat.albedo_color = Color(0.55, 1.0, 0.38)
+		mat.albedo_color = orb_albedo
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mi.material_override = mat
 		zone.add_child(mi)
@@ -412,7 +429,7 @@ func _update_orbs(delta: float) -> void:
 		mi.global_position = wp
 		mi.scale = Vector3.ONE * (1.0 + 0.15 * sin(float(o["t"]) * 20.0))
 		var lp: Vector3 = wp - zone.global_position
-		var dead: bool = float(o["t"]) > 3.2 or absf(lp.x) > 6.9 or lp.z > 6.9 or lp.z < -6.9
+		var dead: bool = float(o["t"]) > 3.2 or absf(lp.x) > orb_bounds or lp.z > orb_bounds or lp.z < -orb_bounds
 		var pp: Vector3 = host._player.position
 		if not dead and Vector2(pp.x - wp.x, pp.z - wp.z).length() < 0.6:
 			_hurt_player(10.0)
@@ -425,6 +442,9 @@ func _update_orbs(delta: float) -> void:
 
 ## Trả về true nếu Kael thực sự trúng đòn.
 func _hurt_player(dmg: float) -> bool:
+	dmg *= dmg_mult
+	if host.has_method("_side_damage_mult"):
+		dmg *= host._side_damage_mult()
 	if host._p_dash_t > 0.0:
 		return false
 	var pp: Vector3 = host._player.position
@@ -485,7 +505,7 @@ func _show_bar(on: bool) -> void:
 	br.set_meta("manual_boss", on)
 	br.visible = on
 	if on:
-		hud.boss_label.text = BOSS_NAME
+		hud.boss_label.text = boss_name
 		_update_bar()
 
 
@@ -493,4 +513,4 @@ func _update_bar() -> void:
 	var hud = host._hud
 	if hud == null or hud.get("boss_bar") == null:
 		return
-	(hud.boss_bar as ColorRect).size.x = 198.0 * clampf(hp / MAX_HP, 0.0, 1.0)
+	(hud.boss_bar as ColorRect).size.x = 198.0 * clampf(hp / max_hp, 0.0, 1.0)
