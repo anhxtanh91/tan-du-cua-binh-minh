@@ -2,8 +2,8 @@
 Giường dựng bằng khối 3D trong ch1_builders.gd để đúng phối cảnh phòng; file này chỉ vẽ texture:
 - bed_sheet.png  : mặt ga vàng nâu ấm, hoa văn thoi mờ, mép tối dần (không viền đen)
 - bed_front.png  : ván khung trước gỗ sẫm, dải chạm vàng
-- kael_lying.png : sprite Kael (assets/anim8/kael.png, khung mặt trước) xoay nằm, đỉnh đầu bên phải,
-                   chăn trắng ngà đắp từ ngực xuống chân."""
+- kael_lying_head.png : đầu + vai Kael (sprite mặt trước xoay nằm, đỉnh đầu bên phải). Sprite này quay
+                   thẳng về camera để không bị dẹt; thân nằm dưới khối chăn 3D."""
 import numpy as np
 from PIL import Image
 
@@ -59,40 +59,15 @@ def front():
     Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save("assets/hd2d/bed_front.png")
 
 
-def kael_lying():
+def kael_head():
+    """chỉ đầu + vai của Kael nằm (đỉnh đầu bên phải), phần thân nằm dưới khối chăn 3D"""
     src = Image.open("assets/anim8/kael.png").convert("RGBA").crop((0, 0, 64, 64))
-    body = src.crop(src.getbbox())                       # 20x34
-    ly = np.array(body.rotate(-90, expand=True))         # 34x20, đỉnh đầu bên phải
-    H, W = ly.shape[:2]
-    pad = 3
-    a = np.zeros((H + 2 * pad, W + 4, 4), np.uint8)
-    a[pad:pad + H, 2:2 + W] = ly
-    # chăn: từ chân (trái) tới ngực (bỏ chừa đầu + khăn quàng ~13px bên phải)
-    x0, x1 = 0, 2 + W - 13
-    y0, y1 = 2, H + 2 * pad - 2
-    OUTC = (96, 86, 78)
-    for y in range(y0, y1):
-        k = (y - y0) / (y1 - y0 - 1)
-        for x in range(x0, x1):
-            c = np.array([226, 220, 206], np.float32)
-            c *= 1.04 - 0.22 * abs(k - 0.42) * 2          # phồng theo thân
-            if (x - y) % 11 == 0 and 0.15 < k < 0.85:
-                c *= 0.92                                   # nếp chéo nhẹ
-            if y in (y0, y1 - 1) or x == x0:
-                c = np.array(OUTC, np.float32)
-            a[y, x] = (*np.clip(c, 0, 255).astype(np.uint8), 255)
-    # mép gập ở ngực: dải trắng sáng + đường sẫm
-    for y in range(y0, y1):
-        a[y, x1 - 3, :3] = (176, 168, 156)
-        a[y, x1 - 2, :3] = (240, 236, 226)
-        a[y, x1 - 1, :3] = (232, 226, 214)
-        a[y, x1, :3] = OUTC
-        a[y, x1, 3] = 255
-    for x in (x0, x1):
-        a[y0, x, 3] = 0
-        a[y1 - 1, x, 3] = 0
-    Image.fromarray(a).save("assets/hd2d/kael_lying.png")
-    Image.fromarray(a).resize((a.shape[1] * 10, a.shape[0] * 10), Image.NEAREST).save("/tmp/kl.png")
+    body = src.crop(src.getbbox())
+    ly = body.rotate(-90, expand=True)                  # 34x20
+    w = ly.width
+    head = ly.crop((w - 17, 0, w, ly.height))           # 17x20: đầu + khăn quàng + vai
+    head.save("assets/hd2d/kael_lying_head.png")
+    head.resize((head.width * 10, head.height * 10), Image.NEAREST).save("/tmp/kh.png")
 
 
-sheet(); front(); kael_lying()
+sheet(); front(); kael_head()

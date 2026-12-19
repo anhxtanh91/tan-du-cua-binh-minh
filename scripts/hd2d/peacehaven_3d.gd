@@ -879,7 +879,7 @@ func _start_chapter1_opening() -> void:
 func _set_kael_in_bed(on: bool) -> void:
 	var kb = _zone_refs.get("backroom", {}).get("kael_bed")
 	if kb != null:
-		(kb as Sprite3D).visible = on
+		(kb as Node3D).visible = on
 	if _player_spr != null:
 		_player_spr.visible = not on
 
