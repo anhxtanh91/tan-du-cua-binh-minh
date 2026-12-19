@@ -115,9 +115,11 @@ static func _tag_tree(sp: Sprite3D) -> void:
 # 1. MAP_CHURCH_BACKROOM (1:1 human-scaled Church Backroom diorama!)
 # ==============================================================================
 static func build_church_backroom(parent: Node3D) -> Dictionary:
-	var refs: Dictionary = {"lights": [], "sword_node": null, "sunbeam": null}
+	var refs: Dictionary = {"lights": [], "sword_node": null, "sunbeam": null, "kael_bed": null}
 	var floor_mat: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(3.4, 2.6, 1.0), 0.88, Color(0.92, 0.88, 0.82))
-	var wall_plaster: StandardMaterial3D = make_mat("res://assets/hd2d/gable_timber.png", Vector3(2.8, 1.3, 1.0), 0.92, Color(0.84, 0.78, 0.68))
+	# Phòng ngủ nhà thờ kiểu Octopath (ảnh mẫu người dùng assets/source/bedroom_ref): tường đá cao, cửa sổ vòm sáng
+	var wall_plaster: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(3.2, 1.4, 1.0), 0.94, Color(0.56, 0.54, 0.58))
+	var stone_dk: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(0.6, 1.6, 1.0), 0.94, Color(0.36, 0.32, 0.32))
 	var wood_dk: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(1.5, 1.0, 1.0), 0.86, Color(0.56, 0.44, 0.34))
 	var wood_mid: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(1.2, 1.0, 1.0), 0.85, Color(0.76, 0.62, 0.46))
 	var iron_mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -140,7 +142,8 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	var rq: QuadMesh = QuadMesh.new()
 	rq.size = Vector2(3.4, 2.3)
 	rug_mi.mesh = rq
-	var rug_mat: StandardMaterial3D = make_mat("res://assets/hd2d/vintage_rug.png", Vector3(1, 1, 1), 0.94, Color.WHITE)
+	var rug_mat: StandardMaterial3D = make_mat("res://assets/hd2d/rug_red_diamond.png", Vector3(1, 1, 1), 0.94, Color.WHITE)
+	rug_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	rug_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	rug_mi.material_override = rug_mat
 	rug_mi.position = Vector3(0.0, 0.015, 0.45)
@@ -149,40 +152,33 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	parent.add_child(rug_mi)
 
 	# Walls (3.0m high so 1.55m humans feel natural inside!)
-	add_box(parent, Vector3(0.0, 1.50, -3.52), Vector3(9.0, 3.0, 0.28), wall_plaster, true, true)
-	add_box(parent, Vector3(-4.42, 1.50, 0.0), Vector3(0.28, 3.0, 7.2), wall_plaster, true, true)
-	add_box(parent, Vector3(4.42, 1.50, 0.0), Vector3(0.28, 3.0, 7.2), wall_plaster, true, true)
+	add_box(parent, Vector3(0.0, 1.75, -3.52), Vector3(9.0, 3.5, 0.28), wall_plaster, true, true)
+	add_box(parent, Vector3(-4.42, 1.75, 0.0), Vector3(0.28, 3.5, 7.2), wall_plaster, true, true)
+	add_box(parent, Vector3(4.42, 1.75, 0.0), Vector3(0.28, 3.5, 7.2), wall_plaster, true, true)
 	add_box(parent, Vector3(0.0, 0.16, 3.48), Vector3(8.8, 0.32, 0.26), wood_dk, true, false)
 
-	# Heavy dark oak corner posts & overhead ceiling rafters
-	for px in [-4.22, 0.0, 4.22]:
-		add_box(parent, Vector3(px, 1.50, -3.34), Vector3(0.26, 3.0, 0.26), wood_dk, false, true)
-	add_box(parent, Vector3(-4.22, 1.50, 3.34), Vector3(0.26, 3.0, 0.26), wood_dk, false, false)
-	add_box(parent, Vector3(4.22, 1.50, 3.34), Vector3(0.26, 3.0, 0.26), wood_dk, false, false)
-	add_box(parent, Vector3(0.0, 2.92, -3.32), Vector3(8.7, 0.22, 0.22), wood_dk, false, true)
-	add_box(parent, Vector3(0.0, 2.86, -1.65), Vector3(8.6, 0.20, 0.20), wood_dk, false, true)
-	add_box(parent, Vector3(-1.3, 2.86, -2.50), Vector3(0.18, 0.18, 1.8), wood_dk, false, true)
-	add_box(parent, Vector3(1.6, 2.86, -2.50), Vector3(0.18, 0.18, 1.8), wood_dk, false, true)
-
-	# Hanging dried herbs & garlic suspended from rafters
-	for hx in [-1.95, 1.45]:
-		var hs: Sprite3D = Sprite3D.new()
-		hs.texture = load("res://assets/hd2d/hanging_herbs.png")
-		hs.pixel_size = 0.0072
-		hs.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		hs.shaded = true
-		hs.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		hs.position = Vector3(hx, 2.38, -1.65)
-		parent.add_child(hs)
-
-	# LEFT WALL: Shuttered window + SOFT FEATHERED morning sunbeam (zero hard box borders!)
-	add_box(parent, Vector3(-4.24, 1.62, -0.75), Vector3(0.12, 1.05, 0.90), wood_dk, false, false)
-	var crack_mat: StandardMaterial3D = StandardMaterial3D.new()
-	crack_mat.albedo_color = Color(1.0, 0.96, 0.78)
-	crack_mat.emission_enabled = true
-	crack_mat.emission = Color(1.0, 0.90, 0.56)
-	crack_mat.emission_energy_multiplier = 2.6
-	add_box(parent, Vector3(-4.17, 1.62, -0.75), Vector3(0.05, 0.90, 0.10), crack_mat, false, false)
+	# Cột đá sẫm dọc tường, gờ đá chạy ngang chân tường
+	for px in [-4.16, -2.3, 1.6, 4.16]:
+		add_box(parent, Vector3(px, 1.75, -3.30), Vector3(0.34, 3.5, 0.26), stone_dk, false, true)
+	for pz in [-1.0, 1.6]:
+		add_box(parent, Vector3(-4.22, 1.75, pz), Vector3(0.26, 3.5, 0.34), stone_dk, false, true)
+		add_box(parent, Vector3(4.22, 1.75, pz), Vector3(0.26, 3.5, 0.34), stone_dk, false, true)
+	add_box(parent, Vector3(0.0, 0.16, -3.36), Vector3(8.6, 0.32, 0.10), stone_dk, false, false)
+	# Cặp cửa sổ vòm nhọn kính sáng + cờ treo tím (tools/gen_church_bedroom.py)
+	var win: Sprite3D = add_prop_spr(parent, "res://assets/hd2d/church_window_pair.png", Vector3(-0.35, 0.98, -3.36), 0.023, false)
+	if win != null:
+		win.offset.y = float(win.texture.get_height()) * 0.5
+		win.shaded = false
+		win.modulate = Color(1.05, 1.02, 1.0)
+	for bx in [-1.95, 1.25]:
+		var ban: Sprite3D = add_prop_spr(parent, "res://assets/hd2d/church_banner.png", Vector3(bx, 1.55, -3.35), 0.021, false)
+		if ban != null:
+			ban.offset.y = float(ban.texture.get_height()) * 0.5
+	var rug2: MeshInstance3D = rug_mi.duplicate()
+	(rug2.mesh as QuadMesh).size = Vector2(3.4, 2.3)
+	rug2.scale = Vector3(0.55, 0.62, 1.0)
+	rug2.position = Vector3(-2.55, 0.016, -1.0)
+	parent.add_child(rug2)
 
 	var beam: MeshInstance3D = MeshInstance3D.new()
 	var bq: QuadMesh = QuadMesh.new()
@@ -190,24 +186,26 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	beam.mesh = bq
 	var bmat: StandardMaterial3D = StandardMaterial3D.new()
 	bmat.albedo_texture = load("res://assets/hd2d/sunbeam_soft.png")
-	bmat.albedo_color = Color(1.0, 0.92, 0.65, 0.52)
+	bmat.albedo_color = Color(0.92, 0.95, 1.0, 0.75)
 	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	beam.material_override = bmat
-	beam.position = Vector3(-2.75, 0.95, -0.45)
-	beam.rotation_degrees = Vector3(12.0, 14.0, -32.0)
+	# vệt nắng từ cửa sổ vòm đổ chéo xuống sàn
+	bq.size = Vector2(1.5, 3.6)
+	beam.position = Vector3(-0.35, 1.25, -1.75)
+	beam.rotation_degrees = Vector3(-58.0, 0.0, 0.0)
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(beam)
 	refs["sunbeam"] = beam
 
 	var sun_ol: OmniLight3D = OmniLight3D.new()
-	sun_ol.light_color = Color(1.0, 0.88, 0.60)
-	sun_ol.light_energy = 1.45
-	sun_ol.omni_range = 6.0
-	sun_ol.position = Vector3(-3.3, 1.55, -0.65)
+	sun_ol.light_color = Color(0.92, 0.94, 1.0)
+	sun_ol.light_energy = 1.6
+	sun_ol.omni_range = 6.5
+	sun_ol.position = Vector3(-0.35, 2.3, -2.4)
 	parent.add_child(sun_ol)
 	refs["lights"].append(sun_ol)
 
@@ -262,6 +260,19 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	add_box(parent, Vector3(bed_x - 0.44, 0.44, bed_z), Vector3(0.14, 0.10, 0.95), pillow_mat, false, false)
 	add_box(parent, Vector3(bed_x - 0.62, 0.47, bed_z), Vector3(0.36, 0.14, 0.66), pillow_mat, false, true)
 
+	# Kael nằm trên giường lúc mở đầu Chương 1 (tools/gen_kael_in_bed.py); ẩn khi Kael ngồi dậy
+	var kb: Sprite3D = Sprite3D.new()
+	kb.texture = load("res://assets/hd2d/kael_in_bed.png")
+	kb.pixel_size = 0.033
+	kb.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	kb.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	kb.shaded = true
+	kb.position = Vector3(bed_x + 0.02, 0.62, bed_z + 0.12)
+	kb.rotation_degrees = Vector3(-45.0, 0.0, 0.0)
+	kb.visible = false
+	parent.add_child(kb)
+	refs["kael_bed"] = kb
+
 	# BEDSIDE 4-LEGGED STOOL holding detailed weapon_chipped_greatsword + metallic KAEL tag!
 	var stool_pos: Vector3 = Vector3(-1.45, 0.0, -2.55)
 	add_box(parent, stool_pos + Vector3(0.0, 0.36, 0.0), Vector3(0.58, 0.06, 0.48), wood_carved, true, true)
@@ -299,19 +310,11 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	# Ceramic ointment jar + rolled bandages on cabinet top
 	add_cyl(parent, Vector3(-0.52, 1.08, -3.06), 0.07, 0.08, 0.16, ceramic_mat, 8, false, false)
 	add_cyl(parent, Vector3(-0.22, 1.06, -3.04), 0.06, 0.06, 0.12, pillow_mat, 8, false, false)
-	# Wall shelf with brackets + glowing candle in brass saucer
-	add_box(parent, Vector3(-0.35, 1.64, -3.26), Vector3(1.02, 0.06, 0.28), wood_dk, false, false)
-	add_box(parent, Vector3(-0.74, 1.54, -3.28), Vector3(0.06, 0.18, 0.20), wood_dk, false, false)
-	add_box(parent, Vector3(0.04, 1.54, -3.28), Vector3(0.06, 0.18, 0.20), wood_dk, false, false)
-	add_cyl(parent, Vector3(-0.62, 1.68, -3.22), 0.09, 0.09, 0.025, brass_mat, 8, false, false)
-	add_cyl(parent, Vector3(-0.62, 1.79, -3.22), 0.036, 0.04, 0.20, pillow_mat, 8, false, false)
-	add_cyl(parent, Vector3(-0.62, 1.92, -3.22), 0.008, 0.024, 0.07, flame_mat, 6, false, false)
-	add_cyl(parent, Vector3(-0.18, 1.75, -3.22), 0.055, 0.065, 0.16, ceramic_mat, 8, false, false)
 	var candle_ol: OmniLight3D = OmniLight3D.new()
 	candle_ol.light_color = Color(1.0, 0.74, 0.34)
 	candle_ol.light_energy = 1.35
 	candle_ol.omni_range = 5.4
-	candle_ol.position = Vector3(-0.62, 1.98, -2.95)
+	candle_ol.position = Vector3(-2.4, 1.2, -2.0)
 	parent.add_child(candle_ol)
 	refs["lights"].append(candle_ol)
 

@@ -38,6 +38,16 @@ func _run() -> void:
 	sc._sword_picked = true
 	sc._set_clock(600.0)
 	var args: Array = OS.get_cmdline_user_args()
+	if "--bedroom" in args:
+		sc._set_clock(380.0)
+		await at("backroom", Vector3(-2.35, 0.05, -1.65), "phong_ngu_0")
+		sc._set_kael_in_bed(true)
+		await wait(0.5)
+		await shot("phong_ngu")
+		sc._set_kael_in_bed(false)
+		await at("backroom", Vector3(0.5, 0.05, 1.0), "phong_ngu_2")
+		get_tree().quit()
+		return
 	if "--village" in args:
 		sc._set_clock(520.0)
 		await at("village", Vector3(0.0, 0.1, -8.0), "lang_bac")

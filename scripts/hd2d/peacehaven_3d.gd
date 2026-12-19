@@ -861,6 +861,7 @@ func _start_chapter1_opening() -> void:
 		_hud.call("show_rot", false)
 	_fade_rect.color.a = 1.0
 	_cinematic_lock = true
+	_set_kael_in_bed(true)
 	var tw: Tween = create_tween()
 	tw.tween_property(_fade_rect, "color:a", 0.0, 1.1)
 	await tw.finished
@@ -869,8 +870,18 @@ func _start_chapter1_opening() -> void:
 	_toast("Cảnh 1 · Căn Phòng Mùi Thuốc Đắng (06:00) — Thử cử động (WASD) và kiểm tra ghế đẩu cạnh giường [F]")
 
 
+## Mở đầu Chương 1: Kael nằm trên giường cho tới lần cử động đầu tiên.
+func _set_kael_in_bed(on: bool) -> void:
+	var kb = _zone_refs.get("backroom", {}).get("kael_bed")
+	if kb != null:
+		(kb as Sprite3D).visible = on
+	if _player_spr != null:
+		_player_spr.visible = not on
+
+
 func _trigger_first_movement_pain() -> void:
 	_woke_moved = true
+	_set_kael_in_bed(false)
 	_play_sfx("glitch", -4.0, 0.85)
 	_shake(0.28, 0.35)
 	_flash(Color(0.32, 0.06, 0.45, 0.55), 0.45)
