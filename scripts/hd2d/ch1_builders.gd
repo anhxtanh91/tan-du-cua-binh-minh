@@ -322,7 +322,7 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	kh.shaded = false
 	kh.modulate = Color(1.0, 0.92, 0.82)
 	kh.offset = Vector2(0, 7)
-	kh.position = Vector3(bed_x + 0.61, 0.45, bed_z + 0.16)
+	kh.position = Vector3(bed_x + 0.68, 0.47, bed_z + 0.30)
 	kh.rotation_degrees = Vector3(-23.0, 0.0, 0.0)   # đối diện camera phòng (cam nghiêng ~23 độ)
 	kb.add_child(kh)
 	kb.visibility_changed.connect(func() -> void: fold.visible = not kb.visible)
