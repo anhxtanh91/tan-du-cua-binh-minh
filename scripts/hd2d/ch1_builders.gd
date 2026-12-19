@@ -738,8 +738,8 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 		add_road(parent, rd[0] + Vector3(0.0, 0.004 * float(r_i), 0.0), sz.x, sz.z, float(rd[2]), Color(0.86, 0.82, 0.78))
 		r_i += 1
 
-	# 1. WEST-NORTHWEST: HILLTOP GOTHIC STONE CHURCH (+1.45m Hill + Stone Stairs + Braziers + Rose Window!)
-	_build_cruciform_church(parent, Vector3(-14.6, 0.0, -10.0), mat_stone, mat_roof_slate, mat_cobble)
+	# 1. WEST-NORTHWEST: nhà thờ gothic đá vàng theo ảnh mẫu (v0.96)
+	_build_cruciform_church(parent, Vector3(-14.6, 0.0, -6.4), mat_stone, mat_roof_slate, mat_cobble)
 
 	# 2. NORTH-NORTHWEST: Compact Octopath Garden Cottage + LUSH MULTI-CROP OCTOPATH VEGETABLE GARDEN!
 	_build_octo_cottage(parent, Vector3(-6.0, 0.0, -10.6), mat_roof_gold, true, false, false, refs["window_mats"])
@@ -866,7 +866,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 		var r_tr: float = 29.0 + float(i % 3) * 2.6
 		var tp: String = "res://assets/env/tree_pine.png" if i % 2 == 0 else "res://assets/env/tree_oak.png"
 		_tag_tree(add_prop_spr(parent, tp, Vector3(cos(a) * r_tr, 0.0, sin(a) * r_tr), 0.056, false))
-	for tp_in in [Vector3(-9.5, 0.0, -14.2), Vector3(10.6, 0.0, -7.8), Vector3(-13.8, 0.0, 3.6), Vector3(9.8, 0.0, 7.6)]:
+	for tp_in in [Vector3(-9.5, 0.0, -14.2), Vector3(10.6, 0.0, -7.8), Vector3(-19.4, 0.0, 3.4), Vector3(9.8, 0.0, 7.6)]:
 		_tag_tree(add_prop_spr(parent, "res://assets/env/tree_oak.png", tp_in, 0.042, true))
 
 	# Warm Street Lanterns across central plaza & crossroads
@@ -1166,130 +1166,152 @@ static func _build_garden_plot(parent: Node3D, pos: Vector3, mat_soil: Material,
 
 
 static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Material, mat_roof: Material, mat_cobble: Material) -> void:
-	## HILLTOP GOTHIC STONE CHAPEL (Octopath Traveler style: +1.45m Stone Hill Terrace + Wide Stone Steps +
-	## Twin Brazier Gate Pillars + Steep Sandstone Gable + Stepped Buttresses + Arched Oak Doors + Rose Window!)
+	## v0.96: nhà thờ vẽ lại theo ảnh mẫu của người dùng (assets/source/church_ref.png, kiểu Octopath):
+	## mặt tiền gothic đá vàng cắt từ ảnh (tools/gen_church_facade.py) dán lên khối 3D gian giữa + hai cánh mái dốc,
+	## bậc đá bán nguyệt trước cửa, hàng rào sắt hai bên, bồn đá xanh đồng trước sân, lá thu rụng.
+	## pos = chân mặt tiền, chính giữa cửa; nhà quay mặt về +z.
+	const S: float = 0.021  # 1px ảnh mặt tiền = 0.021 m (cửa ~2.1 m, cao hơn Kael rõ)
+	const DEPTH: float = 7.6
 	var c: Node3D = Node3D.new()
 	c.position = pos
 	parent.add_child(c)
 
-	var warm_stone: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.6, 2.0, 1.0), 0.90, Color(0.95, 0.88, 0.74))
-	var moss_wall: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(4.5, 1.1, 1.0), 0.94, Color(0.76, 0.78, 0.68))
-	var door_m: StandardMaterial3D = make_mat("res://assets/hd2d/door_arch_wood.png", Vector3(1.0, 1.0, 1.0), 0.84, Color.WHITE)
+	var warm_stone: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(3.0, 2.2, 1.0), 0.90, Color(0.93, 0.87, 0.70))
 	var iron_m: StandardMaterial3D = StandardMaterial3D.new()
-	iron_m.albedo_color = Color(0.20, 0.22, 0.26)
-	iron_m.metallic = 0.62
-	iron_m.roughness = 0.48
-	var gold_m: StandardMaterial3D = StandardMaterial3D.new()
-	gold_m.albedo_color = Color(0.95, 0.80, 0.34)
-	gold_m.metallic = 0.75
-	gold_m.roughness = 0.28
-	var fire_m: StandardMaterial3D = StandardMaterial3D.new()
-	fire_m.albedo_color = Color(1.0, 0.88, 0.44)
-	fire_m.emission_enabled = true
-	fire_m.emission = Color(1.0, 0.66, 0.20)
-	fire_m.emission_energy_multiplier = 2.6
+	iron_m.albedo_color = Color(0.13, 0.14, 0.16)
+	iron_m.metallic = 0.55
+	iron_m.roughness = 0.5
+	var bronze_m: StandardMaterial3D = StandardMaterial3D.new()
+	bronze_m.albedo_color = Color(0.20, 0.28, 0.27)
+	bronze_m.metallic = 0.45
+	bronze_m.roughness = 0.42
 
-	var hill_h: float = 1.45
+	var fac_tex: Texture2D = load("res://assets/hd2d/church_facade.png") if ResourceLoader.exists("res://assets/hd2d/church_facade.png") else null
+	var fw: float = 474.0 * S
+	var fh: float = 492.0 * S
+	if fac_tex != null:
+		fw = float(fac_tex.get_width()) * S
+		fh = float(fac_tex.get_height()) * S
+	var eave_h: float = (492.0 - 192.0) * S      # chân mái gian giữa
+	var nave_hw: float = (432.0 - 262.5) * S      # nửa bề ngang gian giữa (tới mép trụ)
+	var wing_out: float = fw * 0.5               # mép ngoài cánh
+	var wing_h_out: float = (492.0 - 296.0) * S   # chiều cao tường ngoài cánh
+	var wing_h_in: float = (492.0 - 199.0) * S
 
-	# 1. RAISED COBBLESTONE HILL TERRACE (+1.45m elevation, 8.6m x 9.6m!)
-	add_box(c, Vector3(0.0, hill_h * 0.5, 0.0), Vector3(8.6, hill_h, 9.6), moss_wall, true, true)
-	add_box(c, Vector3(0.0, hill_h + 0.02, 0.0), Vector3(8.4, 0.04, 9.4), mat_cobble, false, false)
+	# 1. Khối 3D phía sau mặt tiền
+	add_box(c, Vector3(0.0, eave_h * 0.5, -DEPTH * 0.5), Vector3(nave_hw * 2.0, eave_h, DEPTH), warm_stone, true, true)
+	var roof: MeshInstance3D = MeshInstance3D.new()
+	var rpm: PrismMesh = PrismMesh.new()
+	rpm.size = Vector3(nave_hw * 2.0 + 0.5, fh - eave_h, DEPTH + 0.3)
+	roof.mesh = rpm
+	roof.material_override = mat_roof
+	roof.position = Vector3(0.0, eave_h + (fh - eave_h) * 0.5, -DEPTH * 0.5 - 0.2)
+	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	c.add_child(roof)
+	var wing_w: float = wing_out - nave_hw
+	var wing_d: float = DEPTH - 1.2
+	for sd in [-1.0, 1.0]:
+		var wx: float = sd * (nave_hw + wing_w * 0.5)
+		add_box(c, Vector3(wx, wing_h_out * 0.5, -wing_d * 0.5), Vector3(wing_w, wing_h_out, wing_d), warm_stone, true, true)
+		var wr: MeshInstance3D = MeshInstance3D.new()
+		var wpm: PrismMesh = PrismMesh.new()
+		wpm.size = Vector3(wing_w + 0.12, wing_h_in - wing_h_out, wing_d)
+		wpm.left_to_right = 1.0 if sd < 0.0 else 0.0
+		wr.mesh = wpm
+		wr.material_override = mat_roof
+		wr.position = Vector3(wx - sd * 0.06, wing_h_out + (wing_h_in - wing_h_out) * 0.5, -wing_d * 0.5 - 0.05)
+		wr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		c.add_child(wr)
+	# tháp chuông nhỏ trên đỉnh mái (ảnh mẫu bị cắt ở trên, dựng thêm cho trọn)
+	add_box(c, Vector3(0.0, fh + 0.55, -0.9), Vector3(0.95, 1.5, 0.95), warm_stone, false, true)
+	var spire: MeshInstance3D = MeshInstance3D.new()
+	var spm: PrismMesh = PrismMesh.new()
+	spm.size = Vector3(1.15, 1.3, 1.15)
+	spire.mesh = spm
+	spire.material_override = mat_roof
+	spire.position = Vector3(0.0, fh + 1.95, -0.9)
+	c.add_child(spire)
 
-	# Low medieval stone parapet walls around the hilltop terrace (0.48m tall, leaving wide 3.6m stair gap!)
-	add_box(c, Vector3(-4.15, hill_h + 0.26, 0.0), Vector3(0.32, 0.52, 9.5), moss_wall, true, true)
-	add_box(c, Vector3(4.15, hill_h + 0.26, 0.0), Vector3(0.32, 0.52, 9.5), moss_wall, true, true)
-	add_box(c, Vector3(0.0, hill_h + 0.26, -4.65), Vector3(8.6, 0.52, 0.32), moss_wall, true, true)
-	add_box(c, Vector3(-3.05, hill_h + 0.26, 4.65), Vector3(2.4, 0.52, 0.32), moss_wall, true, true)
-	add_box(c, Vector3(3.05, hill_h + 0.26, 4.65), Vector3(2.4, 0.52, 0.32), moss_wall, true, true)
+	# 2. Mặt tiền vẽ từ ảnh mẫu
+	if fac_tex != null:
+		var fq: MeshInstance3D = MeshInstance3D.new()
+		var qm: QuadMesh = QuadMesh.new()
+		qm.size = Vector2(fw, fh)
+		fq.mesh = qm
+		var fm: StandardMaterial3D = StandardMaterial3D.new()
+		fm.albedo_texture = fac_tex
+		fm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		fm.alpha_scissor_threshold = 0.5
+		fm.roughness = 0.92
+		fq.material_override = fm
+		fq.position = Vector3(0.0, fh * 0.5, 0.03)
+		fq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		c.add_child(fq)
 
-	# 2. WIDE MOSSY STONE STAIRCASE (6 visual stone steps + smooth invisible walk-ramp collider!)
-	var stair_steps: int = 6
-	for si in range(stair_steps):
-		var frac: float = float(si + 1) / float(stair_steps)
-		var sh: float = hill_h * frac
-		var sz: float = 7.45 - float(si) * 0.46
-		add_box(c, Vector3(0.0, sh * 0.5, sz), Vector3(3.55, sh, 0.52), mat_stone, false, true)
-	# Smooth invisible walkable ramp collider so Kael walks effortlessly up/down the hill!
-	var ramp_sb: StaticBody3D = StaticBody3D.new()
-	var ramp_cs: CollisionShape3D = CollisionShape3D.new()
-	var ramp_bs: BoxShape3D = BoxShape3D.new()
-	ramp_bs.size = Vector3(3.55, 0.25, 3.25)
-	ramp_cs.shape = ramp_bs
-	ramp_sb.position = Vector3(0.0, hill_h * 0.5 - 0.10, 6.25)
-	ramp_sb.rotation_degrees = Vector3(26.5, 0.0, 0.0)
-	ramp_sb.add_child(ramp_cs)
-	c.add_child(ramp_sb)
+	# 3. Sân lát đá + bậc bán nguyệt trước cửa
+	var yard: MeshInstance3D = add_box(c, Vector3(0.0, 0.012, 2.9), Vector3(fw + 1.6, 0.024, 5.8), mat_cobble, false, false)
+	yard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var step_m: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(1.6, 0.4, 1.0), 0.92, Color(0.72, 0.68, 0.58))
+	var step_r: Array = [1.55, 1.25, 0.95]
+	for k in range(step_r.size()):
+		add_cyl(c, Vector3(0.0, 0.05 * float(k + 1), 0.0), step_r[k], step_r[k], 0.1 * float(k + 1), step_m, 24, false, true)
 
-	# Twin Stone Gate Pillars + Iron Flame Braziers flanking the top of the stone steps!
-	for px in [-1.95, 1.95]:
-		add_box(c, Vector3(px, hill_h * 0.5 + 0.38, 4.78), Vector3(0.58, hill_h + 0.76, 0.58), moss_wall, true, true)
-		add_box(c, Vector3(px, hill_h + 0.80, 4.78), Vector3(0.68, 0.12, 0.68), mat_stone, false, false)
-		add_cyl(c, Vector3(px, hill_h + 1.00, 4.78), 0.28, 0.12, 0.32, iron_m, 8, false, true)
-		add_cyl(c, Vector3(px, hill_h + 1.18, 4.78), 0.12, 0.18, 0.14, fire_m, 6, false, false)
+	# 4. Hàng rào sắt hai bên cửa (trụ đá ở đầu, chấn song có mũi giáo)
+	var fence_z: float = 1.25
+	var fence_h: float = 0.95
+	for sd in [-1.0, 1.0]:
+		var x_in: float = sd * 1.75
+		var x_out: float = sd * (wing_out - 0.1)
+		add_box(c, Vector3(x_in, 0.62, fence_z), Vector3(0.34, 1.24, 0.34), warm_stone, false, true)
+		add_box(c, Vector3(x_in, 1.28, fence_z), Vector3(0.42, 0.10, 0.42), mat_stone, false, false)
+		add_box(c, Vector3(x_out, 0.62, fence_z), Vector3(0.30, 1.24, 0.30), warm_stone, false, true)
+		var run: float = absf(x_out - x_in) - 0.3
+		var mid: float = (x_in + x_out) * 0.5
+		for ry in [0.16, fence_h - 0.12]:
+			add_box(c, Vector3(mid, ry, fence_z), Vector3(run, 0.05, 0.05), iron_m, false, false)
+		add_box(c, Vector3(mid, fence_h * 0.55, fence_z), Vector3(run, 0.03, 0.03), iron_m, false, false)
+		var nb: int = int(run / 0.15)
+		for b in range(nb + 1):
+			var bx: float = mid - run * 0.5 + run * float(b) / float(nb)
+			add_box(c, Vector3(bx, fence_h * 0.5 + 0.04, fence_z), Vector3(0.028, fence_h, 0.028), iron_m, false, false)
+			add_box(c, Vector3(bx, fence_h + 0.1, fence_z), Vector3(0.06, 0.07, 0.06), iron_m, false, false)
+		# đoạn rào quay vào tường ở góc ngoài
+		add_box(c, Vector3(x_out, fence_h * 0.5, fence_z * 0.5), Vector3(0.05, fence_h, fence_z), iron_m, false, false)
+		# va chạm: một khối vô hình cho cả đoạn rào
+		var sb: StaticBody3D = StaticBody3D.new()
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		var bs: BoxShape3D = BoxShape3D.new()
+		bs.size = Vector3(run + 0.4, 1.2, 0.3)
+		cs.shape = bs
+		sb.position = Vector3(mid, 0.6, fence_z)
+		sb.add_child(cs)
+		c.add_child(sb)
 
-	# 3. REDESIGNED OCTOPATH GOTHIC STONE CHAPEL atop the Hill (y = hill_h, z_center = -1.6)
-	var ch: Node3D = Node3D.new()
-	ch.position = Vector3(0.0, hill_h, -1.6)
-	c.add_child(ch)
+	# 5. Bồn đá xanh đồng trước sân (như ảnh mẫu)
+	var ux: float = 2.5
+	var uz: float = 2.9
+	add_box(c, Vector3(ux, 0.2, uz), Vector3(0.75, 0.4, 0.75), mat_stone, true, true)
+	add_cyl(c, Vector3(ux, 0.75, uz), 0.13, 0.18, 0.75, bronze_m, 10, false, true)
+	add_cyl(c, Vector3(ux, 1.32, uz), 0.62, 0.16, 0.42, bronze_m, 14, false, true)
+	add_cyl(c, Vector3(ux, 1.55, uz), 0.64, 0.64, 0.05, bronze_m, 14, false, false)
 
-	# Main Stone Nave Body + Side Wings (compact crisp proportions!)
-	add_box(ch, Vector3(0.0, 1.45, 0.0), Vector3(4.5, 2.9, 5.4), warm_stone, true, true)
-	add_box(ch, Vector3(0.0, 1.18, -0.35), Vector3(6.4, 2.35, 2.6), warm_stone, true, true)
-	# Stepped Stone Corner Buttresses flanking front facade (iconic look from image_4.png!)
-	for bx in [-2.35, 2.35]:
-		add_box(ch, Vector3(bx, 0.65, 2.55), Vector3(0.62, 1.30, 0.62), warm_stone, false, true)
-		add_box(ch, Vector3(bx * 0.96, 1.65, 2.55), Vector3(0.46, 1.00, 0.48), warm_stone, false, true)
-		add_box(ch, Vector3(bx * 0.92, 2.45, 2.55), Vector3(0.32, 0.72, 0.36), warm_stone, false, true)
-	# Steep Pitched Dark-Slate Nave Roof + Transversal Wing Roof
-	var r1: MeshInstance3D = MeshInstance3D.new()
-	var pm1: PrismMesh = PrismMesh.new()
-	pm1.size = Vector3(5.2, 2.65, 5.95)
-	r1.mesh = pm1
-	r1.material_override = mat_roof
-	r1.position = Vector3(0.0, 4.20, 0.0)
-	r1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	ch.add_child(r1)
-	var r2: MeshInstance3D = MeshInstance3D.new()
-	var pm2: PrismMesh = PrismMesh.new()
-	pm2.size = Vector3(3.1, 1.55, 6.85)
-	r2.mesh = pm2
-	r2.material_override = mat_roof
-	r2.position = Vector3(0.0, 3.12, -0.35)
-	r2.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-	r2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	ch.add_child(r2)
-	# Tall Stone Front Gable Triangle beneath the steep roof peak!
-	var gtri: MeshInstance3D = MeshInstance3D.new()
-	var gpm: PrismMesh = PrismMesh.new()
-	gpm.size = Vector3(4.45, 2.38, 0.24)
-	gtri.mesh = gpm
-	gtri.material_override = warm_stone
-	gtri.position = Vector3(0.0, 4.08, 2.68)
-	ch.add_child(gtri)
-	# Golden Cross Spire atop front gable peak!
-	add_box(ch, Vector3(0.0, 5.88, 2.68), Vector3(0.14, 0.96, 0.14), gold_m, false, true)
-	add_box(ch, Vector3(0.0, 6.04, 2.68), Vector3(0.56, 0.14, 0.14), gold_m, false, false)
-	# Circular Glowing Stained-Glass ROSE WINDOW centered in upper stone gable!
-	if ResourceLoader.exists("res://assets/hd2d/rose_window.png"):
-		var rw: Sprite3D = Sprite3D.new()
-		rw.texture = load("res://assets/hd2d/rose_window.png")
-		rw.pixel_size = 0.0052
-		rw.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		rw.shaded = false
-		rw.modulate = Color(1.0, 0.94, 0.80)
-		rw.position = Vector3(0.0, 3.56, 2.84)
-		ch.add_child(rw)
-	# Recessed Arched Oak Entrance Portal + Twin Warm Wall Lantern Sconces!
-	add_box(ch, Vector3(0.0, 1.06, 2.74), Vector3(1.62, 2.12, 0.22), mat_stone, false, true)
-	var dq: MeshInstance3D = MeshInstance3D.new()
-	var dqm: QuadMesh = QuadMesh.new()
-	dqm.size = Vector2(1.36, 1.98)
-	dq.mesh = dqm
-	dq.material_override = door_m
-	dq.position = Vector3(0.0, 1.02, 2.86)
-	ch.add_child(dq)
-	for lx in [-1.18, 1.18]:
-		add_box(ch, Vector3(lx, 1.34, 2.82), Vector3(0.16, 0.24, 0.16), fire_m, false, false)
+	# 6. Cây thu lá cam quanh nhà thờ + lá rụng
+	var autumn: Color = Color(1.35, 0.74, 0.46)
+	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(-wing_out - 1.6, 0.0, -1.4), 0.048, true, autumn))
+	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(wing_out + 0.6, 0.0, -5.2), 0.044, true, autumn))
+	var leaf_m: StandardMaterial3D = StandardMaterial3D.new()
+	leaf_m.albedo_color = Color(0.62, 0.26, 0.12)
+	leaf_m.roughness = 1.0
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 1906
+	for li in range(70):
+		var lp: Vector3 = Vector3(rng.randf_range(-wing_out - 0.6, wing_out + 0.6), 0.03, rng.randf_range(0.3, 6.2))
+		if absf(lp.x) < 1.2 and lp.z < 2.0:
+			continue
+		var lf: MeshInstance3D = add_box(c, lp, Vector3(rng.randf_range(0.10, 0.22), 0.01, rng.randf_range(0.08, 0.16)), leaf_m, false, false)
+		lf.rotation.y = rng.randf() * TAU
+		lf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func _build_garan_forge(parent: Node3D, pos: Vector3, mat_stone: Material, mat_roof: Material) -> OmniLight3D:
