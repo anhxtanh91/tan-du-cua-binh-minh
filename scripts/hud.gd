@@ -365,7 +365,8 @@ void fragment(){
 	dialog_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	dialog_face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	dialog_face_box.add_child(dialog_face)
-	dh.add_child(dialog_face_box)
+	# Người chơi yêu cầu chỉ dùng ảnh bán thân: không thêm ô mặt vào khung thoại.
+	dialog_face_box.visible = false
 	var dv := VBoxContainer.new()
 	dv.add_theme_constant_override("separation", 2)
 	dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -768,6 +769,7 @@ const PORTRAITS := [
 	["Bóng Ma Non", "wraith", Color(0.7, 0.95, 1.0)], ["Malakor", "malakor", Color.WHITE],
 	["Tide", "elder", Color(0.85, 0.85, 0.95)], ["Hanna", "lady", Color.WHITE], ["Doran", "lord", Color(0.85, 0.7, 0.65)],
 	["Lena", "noble", Color(0.35, 0.33, 0.4)], ["Aldous", "mage", Color(0.9, 0.8, 0.8)], ["Vex", "ranger", Color(0.6, 0.6, 0.7)],
+	["Fenn", "porter", Color.WHITE], ["Rolf", "guard", Color.WHITE], ["Lính canh", "guard", Color.WHITE],
 	["khuân vác", "porter", Color(0.85, 0.85, 0.8)], ["Dân chài", "porter", Color.WHITE],
 	["tị nạn", "ranger", Color(0.75, 0.72, 0.7)], ["Người bệnh", "ranger", Color(0.6, 0.68, 0.62)],
 ]
@@ -791,9 +793,9 @@ func _set_portrait(speaker: String) -> void:
 			break
 	var bust_id := "kael_prologue" if (id == "kael" and SaveManager.quest("MQ_00_PROLOGUE_WAR") == "ACTIVE") else id
 	var bust := _portrait_tex(bust_id) if bust_id != "" else null
-	var face := _portrait_tex(id + "_face") if id != "" else null
+	var face: Texture2D = null   # chỉ dùng ảnh bán thân cho mọi nhân vật
 	dialog_bust.visible = bust != null
-	dialog_face_box.visible = face != null
+	dialog_face_box.visible = false
 	if bust:
 		dialog_bust.texture = bust
 		var hd_bust := bust.get_height() > 220

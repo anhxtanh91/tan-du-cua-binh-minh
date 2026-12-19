@@ -105,6 +105,12 @@ static func add_prop_spr(parent: Node3D, tex_path: String, pos: Vector3, px_size
 	return sp
 
 
+## Cây che người chơi sẽ mờ dần (xem _update_tree_occlusion trong peacehaven_3d.gd).
+static func _tag_tree(sp: Sprite3D) -> void:
+	if sp != null:
+		sp.add_to_group("occluder_tree")
+
+
 # ==============================================================================
 # 1. MAP_CHURCH_BACKROOM (1:1 human-scaled Church Backroom diorama!)
 # ==============================================================================
@@ -859,9 +865,9 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 		var a: float = (float(i) / 34.0) * TAU + 0.06
 		var r_tr: float = 29.0 + float(i % 3) * 2.6
 		var tp: String = "res://assets/env/tree_pine.png" if i % 2 == 0 else "res://assets/env/tree_oak.png"
-		add_prop_spr(parent, tp, Vector3(cos(a) * r_tr, 0.0, sin(a) * r_tr), 0.056, false)
+		_tag_tree(add_prop_spr(parent, tp, Vector3(cos(a) * r_tr, 0.0, sin(a) * r_tr), 0.056, false))
 	for tp_in in [Vector3(-9.5, 0.0, -14.2), Vector3(10.6, 0.0, -7.8), Vector3(-13.8, 0.0, 3.6), Vector3(9.8, 0.0, 7.6)]:
-		add_prop_spr(parent, "res://assets/env/tree_oak.png", tp_in, 0.042, true)
+		_tag_tree(add_prop_spr(parent, "res://assets/env/tree_oak.png", tp_in, 0.042, true))
 
 	# Warm Street Lanterns across central plaza & crossroads
 	var lamps: Array[Vector3] = [
@@ -1542,6 +1548,6 @@ static func build_dawnlight_woods(parent: Node3D) -> Dictionary:
 		var tx: float = cos(a) * 14.5
 		var tz: float = sin(a) * 11.8
 		var tp: String = "res://assets/env/tree_pine.png" if i % 2 == 0 else "res://assets/env/tree_oak.png"
-		add_prop_spr(parent, tp, Vector3(tx, 0.0, tz), 0.056, true)
+		_tag_tree(add_prop_spr(parent, tp, Vector3(tx, 0.0, tz), 0.056, true))
 
 	return refs
