@@ -629,6 +629,8 @@ func _apply_zone_atmosphere() -> void:
 			env.ambient_light_energy = 0.46
 			_sun.light_color = Color(1.0, 0.92, 0.72)
 			_sun.light_energy = 0.75
+			# v0.94: đồng hồ chạy liên tục nên mặt trời làng có thể đang lặn; trong nhà thờ giữ góc chiếu cố định
+			_sun.rotation_degrees = Vector3(-50.0, -40.0, 0.0)
 			for l in clights:
 				(l as OmniLight3D).light_energy = 1.85
 			for sb in csuns:
@@ -2012,10 +2014,7 @@ func _update_npcs_and_prompt(delta: float, busy: bool) -> void:
 				var vs: Vector2 = get_viewport().get_visible_rect().size
 				var ui_pt: Vector2 = Vector2(sp.x * (480.0 / maxf(1.0, vs.x)), sp.y * (270.0 / maxf(1.0, vs.y)))
 				var lbl_txt: String = str(near["name"]) if near.has("name") else str(near["label"])
-				if near.has("sched"):
-					var sub: String = _npc_activity_label(near)
-					if sub != "":
-						lbl_txt += " · " + sub
+
 				if _hud.has_method("set_head_prompt_3d"):
 					_hud.call("set_head_prompt_3d", ui_pt, lbl_txt)
 				else:

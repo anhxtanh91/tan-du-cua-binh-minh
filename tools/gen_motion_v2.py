@@ -422,35 +422,125 @@ def bresenham(x0, y0, x1, y1):
     return pts
 
 
+PAL_RGB = np.load(os.path.join(ROOT, "tools", "palette.npy")).astype(np.uint8)
+CUR_OL = [OUTLINE]   # viền của nhân vật đang dựng (lấy từ sprite gốc)
+
+
+def _lab(rgb):
+    """sRGB (0-255) -> CIELAB (D65), không cần OpenCV."""
+    c = rgb.reshape(-1, 3).astype(np.float32) / 255.0
+    c = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92)
+    M = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]], np.float32)
+    xyz = c @ M.T / np.array([0.95047, 1.0, 1.08883], np.float32)
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16.0 / 116.0)
+    L = 116.0 * f[:, 1] - 16.0
+    A = 500.0 * (f[:, 0] - f[:, 1])
+    B = 200.0 * (f[:, 1] - f[:, 2])
+    return np.stack([L, A, B], 1)
+
+
+PAL_LAB = None
+
+
+def to_palette(layer):
+    """Đưa màu đạo cụ về bảng 64 màu chung của dự án (CIELAB) như mọi sprite khác."""
+    global PAL_LAB
+    if PAL_LAB is None:
+        PAL_LAB = _lab(PAL_RGB)
+    m = layer[..., 3] > 0
+    if not m.any():
+        return layer
+    rgb = layer[..., :3][m]
+    lab = _lab(rgb)
+    idx = np.argmin(((lab[:, None, :] - PAL_LAB[None]) ** 2).sum(-1), axis=1)
+    out = layer.copy()
+    out[..., :3][m] = PAL_RGB[idx]
+    return out
+
+
+def _tone(col, k):
+    return tuple(int(max(0, min(255, c * k))) for c in col[:3])
+
+
 class Prop:
-    """Đạo cụ = danh sách nét (đoạn thẳng có màu) + khối, quay quanh bàn tay, tự thêm viền 1px."""
+    """Đạo cụ vẽ ở độ phân giải x4 có khối & đổ bóng (sáng trên-trái, tối dưới-phải), rồi thu nhỏ kiểu
+    box-downscale giống cách các sprite gốc được làm, thêm viền 1px bằng màu viền của nhân vật,
+    cuối cùng ép về bảng màu chung — để khớp style với nhân vật."""
+    S = 4
 
     def __init__(self):
-        self.layer = empty()
+        from PIL import ImageDraw
+        self.hi = Image.new("RGBA", (FW * self.S, FW * self.S), (0, 0, 0, 0))
+        self.d = ImageDraw.Draw(self.hi)
+        self.raw = empty()   # pixel đặt tay (giữ nguyên, không thu nhỏ)
+
+    def _c(self, x, y):
+        return ((x + 0.5) * self.S, (y + 0.5) * self.S)
 
     def px(self, x, y, col):
         if 0 <= x < FW and 0 <= y < FW:
-            self.layer[y, x] = (*col, 255) if len(col) == 3 else col
+            self.raw[int(y), int(x)] = (*col[:3], 255)
 
-    def line(self, p0, p1, col):
-        for x, y in bresenham(int(round(p0[0])), int(round(p0[1])), int(round(p1[0])), int(round(p1[1]))):
-            self.px(x, y, col)
+    def line(self, p0, p1, col, w=1.5):
+        a, b = self._c(*p0), self._c(*p1)
+        S = self.S
+        self.d.line([a, b], fill=(*_tone(col, 0.72), 255), width=int(w * S + 2))
+        self.d.line([a, b], fill=(*col[:3], 255), width=int(w * S))
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        L = max(1e-3, (dx * dx + dy * dy) ** 0.5)
+        nx, ny = -dy / L, dx / L
+        if nx + ny > 0:
+            nx, ny = -nx, -ny
+        o = w * S * 0.28
+        self.d.line([(a[0] + nx * o, a[1] + ny * o), (b[0] + nx * o, b[1] + ny * o)],
+                    fill=(*_tone(col, 1.22), 255), width=max(1, int(w * S * 0.35)))
 
     def rect(self, x, y, w, h, col):
-        for yy in range(int(round(y)), int(round(y)) + h):
-            for xx in range(int(round(x)), int(round(x)) + w):
-                self.px(xx, yy, col)
+        S = self.S
+        x0, y0 = x * S, y * S
+        x1, y1 = (x + w) * S - 1, (y + h) * S - 1
+        self.d.rectangle([x0, y0, x1, y1], fill=(*col[:3], 255))
+        e = max(1, S // 2)
+        self.d.rectangle([x0, y0, x1, y0 + e], fill=(*_tone(col, 1.2), 255))
+        self.d.rectangle([x0, y0, x0 + e, y1], fill=(*_tone(col, 1.12), 255))
+        self.d.rectangle([x0, y1 - e, x1, y1], fill=(*_tone(col, 0.72), 255))
+        self.d.rectangle([x1 - e, y0, x1, y1], fill=(*_tone(col, 0.8), 255))
 
-    def done(self, ol=OUTLINE):
-        m = self.layer[..., 3] > 0
+    def ellipse(self, x, y, w, h, col):
+        S = self.S
+        self.d.ellipse([x * S, y * S, (x + w) * S - 1, (y + h) * S - 1], fill=(*_tone(col, 0.78), 255))
+        self.d.ellipse([x * S + 1, y * S + 1, (x + w) * S - 3, (y + h) * S - 4], fill=(*col[:3], 255))
+        self.d.ellipse([x * S + S * 0.6, y * S + S * 0.5, x * S + S * 1.6, y * S + S * 1.3], fill=(*_tone(col, 1.25), 255))
+
+    @property
+    def layer(self):
+        a = np.array(self.hi).astype(np.float32)
+        al = a[..., 3:4] / 255.0
+        pre = a[..., :3] * al
+        S = self.S
+        pre = pre.reshape(FW, S, FW, S, 3).mean((1, 3))
+        al2 = al.reshape(FW, S, FW, S, 1).mean((1, 3))
+        rgb = np.where(al2 > 0, pre / np.maximum(al2, 1e-6), 0)
+        out = empty()
+        m = al2[..., 0] >= 0.42
+        out[..., :3][m] = np.clip(rgb[m], 0, 255).astype(np.uint8)
+        out[..., 3][m] = 255
+        rm = self.raw[..., 3] > 0
+        out[rm] = self.raw[rm]
+        return to_palette(out)
+
+    def done(self, ol=None):
+        lay = self.layer
+        m = lay[..., 3] > 0
         ring = np.zeros_like(m)
         ring[1:] |= m[:-1]
         ring[:-1] |= m[1:]
         ring[:, 1:] |= m[:, :-1]
         ring[:, :-1] |= m[:, 1:]
         ring &= ~m
-        out = self.layer.copy()
-        out[ring] = ol
+        out = lay.copy()
+        col = ol if ol is not None else CUR_OL[0]
+        out[ring] = (*col[:3], 255) if len(col) == 3 else col
         return out
 
 
@@ -477,37 +567,40 @@ YARN = (196, 84, 96)
 
 
 def tool_on_stick(hand, ang, fx, length, head):
-    """Cán dài `length` từ tay theo góc ang (0 = thẳng lên, + = nghiêng về trước). head: 'hammer'..."""
+    """Cán gỗ dài `length` từ tay theo góc ang (0 = thẳng lên, + = nghiêng về trước); đầu dụng cụ có khối."""
     hx, hy = hand
     p = Prop()
-    # góc màn hình: 0 rad = hướng lên (-y)
     a = ang * (fx if fx else 1)
-    dxu, dyu = math.sin(a), -math.cos(a)
-    grip_back = 2
-    p0 = (hx - dxu * grip_back, hy - dyu * grip_back)
-    p1 = (hx + dxu * length, hy + dyu * length)
-    p.line(p0, p1, WOOD)
+    ux, uy = math.sin(a), -math.cos(a)
+    nx, ny = -uy, ux                       # pháp tuyến
+    f = fx if fx else 1
+    p0 = (hx - ux * 2, hy - uy * 2)
+    p1 = (hx + ux * length, hy + uy * length)
+    p.line(p0, p1, WOOD, 1.4)
     ex, ey = p1
-    nx, ny = -dyu, dxu  # pháp tuyến
     if head == "hammer":
-        for k in (-2, -1, 0, 1, 2):
-            for t in (0, 1):
-                p.px(int(round(ex + nx * k + dxu * t)), int(round(ey + ny * k + dyu * t)), IRON if t == 0 else IRON_D)
+        p.line((ex - nx * 2.2, ey - ny * 2.2), (ex + nx * 2.2, ey + ny * 2.2), IRON, 2.6)
     elif head == "axe":
-        for k in range(0, 4):
-            for t in (-1, 0, 1):
-                p.px(int(round(ex + nx * k * (fx or 1) + dxu * t)), int(round(ey + ny * k * (fx or 1) + dyu * t)), IRON)
+        # lưỡi rìu: hình quạt về phía trước
+        pts = [(ex - ux * 1.5, ey - uy * 1.5), (ex + nx * f * 3.6 - ux * 2.2, ey + ny * f * 3.6 - uy * 2.2),
+               (ex + nx * f * 3.6 + ux * 1.6, ey + ny * f * 3.6 + uy * 1.6), (ex + ux * 0.8, ey + uy * 0.8)]
+        S = p.S
+        p.d.polygon([((x + 0.5) * S, (y + 0.5) * S) for x, y in pts], fill=(*IRON, 255))
+        p.line((ex + nx * f * 3.4 - ux * 1.8, ey + ny * f * 3.4 - uy * 1.8), (ex + nx * f * 3.4 + ux * 1.3, ey + ny * f * 3.4 + uy * 1.3), _tone(IRON, 1.3), 0.8)
     elif head == "hoe":
-        for k in range(1, 4):
-            p.px(int(round(ex + nx * k * (fx or 1))), int(round(ey + ny * k * (fx or 1))), IRON)
-            p.px(int(round(ex + nx * k * (fx or 1) - dxu)), int(round(ey + ny * k * (fx or 1) - dyu)), IRON_D)
+        p.line((ex, ey), (ex + nx * f * 3.2 + ux * 1.0, ey + ny * f * 3.2 + uy * 1.0), IRON, 1.8)
     elif head == "broom":
-        for k in (-2, -1, 0, 1, 2):
-            for t in range(1, 4):
-                p.px(int(round(ex + nx * k * (0.6 + 0.2 * t) + dxu * t)), int(round(ey + ny * k * (0.6 + 0.2 * t) + dyu * t)), STRAW if (k + t) % 2 else STRAW_D)
+        S = p.S
+        tip = (ex + ux * 4.5, ey + uy * 4.5)
+        pts = [(ex - nx * 1.0, ey - ny * 1.0), (ex + nx * 1.0, ey + ny * 1.0),
+               (tip[0] + nx * 2.6, tip[1] + ny * 2.6), (tip[0] - nx * 2.6, tip[1] - ny * 2.6)]
+        p.d.polygon([((x + 0.5) * S, (y + 0.5) * S) for x, y in pts], fill=(*STRAW, 255))
+        for k in (-1.6, 0.0, 1.6):
+            p.line((ex + nx * k * 0.4 + ux, ey + ny * k * 0.4 + uy), (tip[0] + nx * k, tip[1] + ny * k), STRAW_D, 0.5)
+        p.line((ex - nx * 1.2, ey - ny * 1.2), (ex + nx * 1.2, ey + ny * 1.2), (150, 60, 50), 0.9)
     elif head == "lamp":
-        p.rect(ex - 1, ey - 2, 3, 3, GOLD)
-        p.px(int(ex), int(ey - 1), FLAME)
+        p.rect(ex - 1.5, ey - 3, 3, 4, GOLD)
+        p.px(int(round(ex)), int(round(ey - 1)), FLAME)
     return p
 
 
@@ -624,7 +717,7 @@ def bend(b: Body, amt, dy=0):
         over(out, body)
         over(out, shift(head, 0, k if amt > 0 else -k))
         if amt < 0:  # ưỡn: thân giãn 1px
-            fill_hip_gap(out, b.img, b.neck, -1)
+            fill_hip_gap(out, b.img, b.neck, k)
         return shift(out, 0, dy)
     over(out, shear_rows(up, b.hip, b.y0, amt, fx))
     return shift(out, 0, dy)
@@ -653,6 +746,43 @@ def act_frame(name, b: Body, i):
             for (x, y) in hands:
                 hand_blob(out, int(round(x)), int(round(y)), skin, ol)
         return out
+
+    if name == "hammer" and getattr(b, "tool", None) is not None:
+        # Dùng chính cây búa trong hình gốc: nâng ra sau qua đầu (0-5), bổ xuống phía trước (6-7), nảy (8-11).
+        # rot: độ xoay theo chiều kim đồng hồ so với tư thế cầm thõng xuống.
+        fwd = fx if fx else 1
+        if i < 6:
+            k = i / 5.0
+            rot, lift, lean = -150.0 * k, 7.0 * k, -1.0 * k
+        elif i < 8:
+            k = (i - 5) / 2.0
+            rot, lift, lean = -150.0 - 140.0 * k, 7.0 - 5.0 * k, 2.0 * k
+        else:
+            k = (i - 8) / 3.0
+            rot, lift, lean = -290.0 + 18.0 * k, 2.0 + 1.0 * k, 2.0 - 1.5 * k
+        if fx == 0:
+            rot = rot * 0.55 if i < 8 else -160.0 * 0.55 * 0 + 0.0
+            if i < 6:
+                rot = -150.0 * (i / 5.0)
+            elif i < 8:
+                rot = -150.0 + 160.0 * ((i - 5) / 2.0)
+            else:
+                rot = 10.0 - 10.0 * ((i - 8) / 3.0)
+        elif fx > 0:
+            rot = -rot
+        body = bend(Body(b.clean, b.d), lean)
+        ys, xs = np.where(b.tool[..., 3] > 0)
+        grip = (int(round(xs.mean())), int(ys.min()))
+        back = -fwd if fx else 1
+        hand = (grip[0] + int(round(back * lift * 0.3 + (fwd * 2 if 6 <= i <= 9 and fx else 0))),
+                grip[1] - int(round(lift)) + int(round(max(0.0, lean))))
+        tl = rotate_tool(b.tool, rot, grip, hand)
+        if 2 <= i <= 5 and fx != 0:   # búa giơ cao ra sau đầu: vẽ sau thân
+            tmp = tl.copy()
+            over(tmp, body)
+            hand_blob(tmp, int(hand[0]), int(hand[1]), b.skin)
+            return tmp
+        return finish(body, tl, [hand])
 
     if name in ("hammer", "chop", "hoe"):
         # 0-5 nâng lên chậm, 6-7 bổ xuống nhanh, 8-11 giữ & nảy
@@ -879,6 +1009,97 @@ def act_frame(name, b: Body, i):
     return b.img.copy()
 
 
+# Nhân vật vốn cầm sẵn đồ sắt trong tay ở hình gốc (Garan cầm búa): khi làm việc khác thì cất đi,
+# khi rèn thì dùng búa vẽ theo động tác — tránh "hai cái búa".
+HELD_TOOL = {"garan"}
+
+
+def remove_held_tool(a):
+    """Gỡ cụm pixel xám kim loại ở nửa dưới (đồ cầm tay), vá lỗ bằng màu bên cạnh trong cùng hàng."""
+    b = a.copy()
+    bb = bbox(a)
+    if bb is None:
+        return b
+    y0, y1, _, _ = bb
+    mid = y0 + (y1 - y0) // 2
+    grey = np.zeros((FW, FW), bool)
+    for y in range(mid, FW):
+        for x in range(FW):
+            r, g, bl, al = a[y, x]
+            if al == 0:
+                continue
+            h, sat, v = colorsys.rgb_to_hsv(r / 255, g / 255, bl / 255)
+            if sat < 0.13 and 0.3 < v < 0.8:
+                grey[y, x] = True
+    # chỉ giữ cụm xám lớn nhất (đầu búa), bỏ đốm lẻ
+    seen = np.zeros_like(grey)
+    best = []
+    for sy, sx in zip(*np.where(grey)):
+        if seen[sy, sx]:
+            continue
+        comp, st = [], [(sy, sx)]
+        seen[sy, sx] = True
+        while st:
+            cy, cx_ = st.pop()
+            comp.append((cy, cx_))
+            for ny, nx in ((cy + 1, cx_), (cy - 1, cx_), (cy, cx_ + 1), (cy, cx_ - 1)):
+                if 0 <= ny < FW and 0 <= nx < FW and grey[ny, nx] and not seen[ny, nx]:
+                    seen[ny, nx] = True
+                    st.append((ny, nx))
+        if len(comp) > len(best):
+            best = comp
+    grey[:] = False
+    for cy, cx_ in best:
+        grey[cy, cx_] = True
+    # nới 1px để lấy cả viền của búa
+    ring = grey.copy()
+    ring[1:] |= grey[:-1]
+    ring[:-1] |= grey[1:]
+    ring[:, 1:] |= grey[:, :-1]
+    ring[:, :-1] |= grey[:, 1:]
+    dark = a[..., :3].astype(int).sum(-1) < 150
+    tool = grey | (ring & dark & (a[..., 3] > 0))
+    if tool.sum() < 6:
+        return b, None
+    tool_layer = empty()
+    tool_layer[tool] = a[tool]
+    for y in range(FW):
+        xs = np.where(tool[y])[0]
+        if len(xs) == 0:
+            continue
+        body = np.where((a[y, :, 3] > 0) & ~tool[y])[0]
+        for x in xs:
+            left = body[body < x]
+            right = body[body > x]
+            if len(left) and len(right):
+                b[y, x] = a[y, left.max()]
+            else:
+                b[y, x] = 0
+    return b, tool_layer
+
+
+def rotate_tool(tool_layer, ang_deg, pivot_xy, dest_xy):
+    """Xoay đồ vật gốc (giữ nguyên pixel art) quanh điểm cầm rồi đặt điểm cầm vào dest."""
+    ys, xs = np.where(tool_layer[..., 3] > 0)
+    x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+    crop = Image.fromarray(tool_layer[y0:y1 + 1, x0:x1 + 1])
+    pad = 24
+    big = Image.new("RGBA", (pad * 2, pad * 2), (0, 0, 0, 0))
+    px, py = pivot_xy[0] - x0, pivot_xy[1] - y0
+    big.paste(crop, (pad - px, pad - py))
+    rot = big.rotate(-ang_deg, resample=Image.NEAREST, center=(pad, pad))
+    out = empty()
+    r = np.array(rot)
+    dx, dy = int(dest_xy[0]) - pad, int(dest_xy[1]) - pad
+    for yy in range(pad * 2):
+        for xx in range(pad * 2):
+            if r[yy, xx, 3] > 0:
+                tx, ty = xx + dx, yy + dy
+                if 0 <= tx < FW and 0 <= ty < FW:
+                    out[ty, tx] = r[yy, xx]
+    return out
+
+
 # ------------------------------------------------------------------ dựng sheet
 def build(id_, preview=False):
     path = os.path.join(A8, id_ + ".png")
@@ -910,9 +1131,23 @@ def build(id_, preview=False):
         for i in range(COLS):
             ext[d * FW:(d + 1) * FW, i * FW:(i + 1) * FW] = move_frame(id_, b, i, True)
     dir_idx = {dn: k for k, dn in enumerate(DIRS)}
+    if bodies[0] is not None:
+        CUR_OL[0] = bodies[0].ol
+    act_bodies = bodies
+    if id_ in HELD_TOOL:
+        act_bodies = []
+        for bd in bodies:
+            if bd is None:
+                act_bodies.append(None)
+                continue
+            clean, tool = remove_held_tool(bd.img)
+            nb = Body(bd.img, bd.d)          # các việc khác: vẫn cầm búa gốc trong tay
+            nb.clean = clean
+            nb.tool = tool
+            act_bodies.append(nb)
     for a_i, name in enumerate(acts):
         for k, dn in enumerate(ACT_DIRS):
-            b = bodies[dir_idx[dn]]
+            b = act_bodies[dir_idx[dn]]
             if b is None:
                 continue
             r = 8 + a_i * 4 + k
