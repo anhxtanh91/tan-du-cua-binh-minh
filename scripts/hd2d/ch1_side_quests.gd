@@ -433,6 +433,30 @@ func interact(id: String) -> void:
 
 
 ## Người giao nhiệm vụ phụ (chưa nhận) có dấu "!" màu đỏ trên đầu (người dùng yêu cầu)
+# Lời đồn trong làng: trả về một câu bàn tán (hoặc "") cho dân làng nói khi Kael đi ngang.
+const RUMOR_JULIAN := [
+	"Nghe gì chưa? Sáng nay người ta thấy Julian treo cổ trong nhà kho sau vườn...",
+	"Tội nghiệp Julian. Từ hôm con bé mất tích, anh ta chẳng còn thiết sống nữa.",
+	"Vợ con Julian đã thu dọn đồ đạc rời làng từ lúc trời còn chưa sáng.",
+	"Cái nhà kho đó... từ giờ chẳng ai dám bén mảng tới nữa đâu.",
+	"Lời thề bên giếng nước... cuối cùng cũng chỉ mang lại tang tóc.",
+]
+
+
+func rumor_line(minutes: float) -> String:
+	if str(SaveManager.flag("julian_status")) != "SUICIDE":
+		return ""
+	var rd = SaveManager.flag("rumor_julian_day")
+	if rd == null:
+		return ""
+	var d: int = _day()
+	if d < int(rd) or d > int(rd) + 1:
+		return ""
+	if minutes < 300.0 or minutes >= 1320.0:
+		return ""
+	return str(RUMOR_JULIAN[randi() % RUMOR_JULIAN.size()])
+
+
 func npc_marker(id: String) -> bool:
 	var nid: String = id.split("@")[0]
 	match nid:
@@ -700,7 +724,8 @@ func _sq02_julian() -> void:
 			await tw.finished
 			jn["moving"] = false
 			node.visible = false
-		await h._say([["", "Julian vào nhà kho sau vườn và treo cổ tự vẫn. Gia đình Julian rời khỏi Làng Peacehaven."]])
+		# Không kể thẳng kết cục: sáng hôm sau dân làng sẽ bàn tán khi Kael đi ngang qua
+		SaveManager.set_flag("rumor_julian_day", _day() + 1)
 		h._toast("Hoàn thành nhiệm vụ phụ: Giếng Nước Lời Thề Vỡ")
 	h._sync_hud()
 

@@ -38,6 +38,26 @@ func _run() -> void:
 	sc._sword_picked = true
 	sc._set_clock(600.0)
 	var args: Array = OS.get_cmdline_user_args()
+	if "--rumor" in args:
+		# kết cục Julian: sáng hôm sau dân làng bàn tán khi Kael đi ngang
+		await at("grove", Vector3(0.0, 0.1, 3.0), "6_rung_thieng")
+		SaveManager.set_flag("julian_status", "SUICIDE")
+		SaveManager.set_flag("rumor_julian_day", sc._side._day())
+		sc._set_clock(540.0)
+		var best = null
+		await at("village", Vector3(0.0, 0.1, 2.0), "rumor_0")
+		for n in sc._sched_npcs:
+			if str(n["zone"]) == "village" and (n["node"] as Node3D).visible:
+				best = n
+				break
+		if best != null:
+			var np: Vector3 = (best["node"] as Node3D).position + Vector3(0.0, 0.1, 2.2)
+			await at("village", np, "rumor_1")
+			await wait(1.0)
+			await shot("rumor_2")
+			print("rumor bark=", (best["bark"] as Label3D).text, " vis=", (best["bark"] as Label3D).visible)
+		get_tree().quit()
+		return
 	if "--edge" in args:
 		# đi bộ về phía Đông rừng -> phải tự sang làng, rồi đi về phía Tây làng -> tự về rừng
 		await at("woods", Vector3(6.0, 0.1, 0.0), "edge_0")

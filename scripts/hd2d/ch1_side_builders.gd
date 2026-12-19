@@ -153,7 +153,10 @@ static func build_grove(parent: Node3D) -> Dictionary:
 	B.add_road(parent, Vector3(7.0, 0.02, 0.0), 9.0, 2.4, 0.0, Color(0.80, 0.74, 0.64))
 
 	# Cổ thụ khổng lồ ở trung tâm
-	var big: Sprite3D = B.add_prop_spr(parent, "res://assets/env/tree_oak.png", Vector3(-1.5, 0.0, -4.2), 0.11, true)
+	# cây cổ thụ khổng lồ vẽ pixel art (tools/gen_ancient_tree.py): thân xoắn, hốc cây, rễ trồi, tán rộng, dây leo
+	var big: Sprite3D = B.add_prop_spr(parent, "res://assets/hd2d/octo/ancient_tree.png", Vector3(-1.5, 0.0, -4.6), 0.022, true)
+	if big != null:
+		big.offset.y = float(big.texture.get_height()) * 0.5 - 6.0
 	refs["big_tree"] = big
 	# Hốc đá rêu phủ có rễ cổ thụ ôm quanh, giữa là hốc sáng ấm (pixel art: tools/gen_grove_shrine.py); va chạm hộp ẩn
 	var rock_m: StandardMaterial3D = _mat(Color(0.42, 0.40, 0.36))

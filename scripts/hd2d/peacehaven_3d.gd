@@ -2804,10 +2804,21 @@ func _update_schedules(delta: float) -> void:
 				n["bark_t"] = float(n["bark_t"]) - delta
 				if float(n["bark_t"]) <= 0.0:
 					n["bark_t"] = randf_range(14.0, 24.0)
-					if node.position.distance_to(lp) < 9.0:
-						lb.text = str(n["bark_text"])
+					if node.position.distance_to(lp) < 9.0 and float(n.get("rumor_cd", 0.0)) <= 0.0:
+						var rl0: String = _side.rumor_line(_minutes) if (_side != null and str(n["zone"]) == "village") else ""
+						lb.text = rl0 if rl0 != "" else str(n["bark_text"])
 						n["bark_show"] = 3.4
 		var bl: Label3D = n["bark"]
+		# Dân làng bàn tán lời đồn khi Kael đi ngang qua
+		if _cur_zone == "village" and str(n["zone"]) == "village" and node.visible \
+				and node.position.distance_to(lp) < 4.5 and float(n.get("rumor_cd", 0.0)) <= 0.0:
+			var rl: String = _side.rumor_line(_minutes) if _side != null else ""
+			if rl != "":
+				bl.text = rl
+				n["bark_show"] = 4.5
+				n["rumor_cd"] = 25.0
+		if float(n.get("rumor_cd", 0.0)) > 0.0:
+			n["rumor_cd"] = float(n["rumor_cd"]) - delta
 		if float(n["bark_show"]) > 0.0:
 			n["bark_show"] = float(n["bark_show"]) - delta
 			bl.visible = node.visible and float(n["bark_show"]) > 0.0 and str(n["zone"]) == _cur_zone
