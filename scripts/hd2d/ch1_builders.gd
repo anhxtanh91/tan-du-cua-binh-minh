@@ -283,7 +283,7 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	add_box(parent, Vector3(bed_x - 0.94, 0.52, bed_z), Vector3(0.08, 0.30, 1.00), wood_carved, false, true)  # chân giường (trái)
 	add_box(parent, Vector3(bed_x, 0.45, bed_z), Vector3(1.80, 0.12, 1.00), pillow_mat, false, true)   # nệm
 	add_box(parent, Vector3(bed_x - 0.20, 0.53, bed_z), Vector3(1.40, 0.08, 1.04), sheet_m, false, true) # chăn ga
-	add_box(parent, Vector3(bed_x + 0.64, 0.56, bed_z), Vector3(0.34, 0.14, 0.70), pillow_mat, false, true) # gối
+	add_box(parent, Vector3(bed_x + 0.70, 0.53, bed_z - 0.18), Vector3(0.30, 0.06, 0.50), pillow_mat, false, true) # gối (thấp, nằm sau đầu)
 	# Kael nằm trên giường lúc mở đầu Chương 1 (tools/gen_kael_in_bed.py); ẩn khi Kael ngồi dậy
 	var kb: Sprite3D = Sprite3D.new()
 	kb.texture = load("res://assets/hd2d/kael_in_bed.png")
