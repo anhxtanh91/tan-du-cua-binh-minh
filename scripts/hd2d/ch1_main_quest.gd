@@ -357,16 +357,21 @@ func _build_woods_extras(w: Node3D) -> Dictionary:
 	var c: Node3D = Node3D.new()
 	c.position = Vector3(5.6, 0.0, -4.4)
 	w.add_child(c)
-	var hide_m: StandardMaterial3D = _mat(Color(0.42, 0.38, 0.36))
-	B.add_box(c, Vector3(0.0, 0.18, 0.0), Vector3(1.2, 0.34, 0.5), hide_m, false, true)
-	B.add_box(c, Vector3(0.72, 0.24, 0.05), Vector3(0.34, 0.26, 0.26), hide_m, false, true)
-	for lx in [-0.4, 0.3]:
-		var lgm: MeshInstance3D = B.add_box(c, Vector3(lx, 0.06, 0.34), Vector3(0.08, 0.08, 0.5), hide_m, false, false)
-		lgm.rotation.y = 0.4
-	B.add_box(c, Vector3(0.86, 0.42, 0.0), Vector3(0.05, 0.3, 0.05), _mat(Color(0.55, 0.45, 0.35)), false, false)
-	# vết đất đen + mảnh pha lê tím
-	var scorch: MeshInstance3D = B.add_box(c, Vector3(0.0, 0.015, 0.0), Vector3(2.4, 0.02, 1.8), _mat(Color(0.12, 0.10, 0.14)), false, false)
+	# xác hươu vẽ pixel art chi tiết (tools/gen_deer_corpse.py): thân teo tóp lộ sườn, mạch tím ở cổ
+	var body: Sprite3D = B.add_prop_spr(c, "res://assets/hd2d/octo/deer_corpse.png", Vector3(0.0, -0.06, 0.0), 0.016, true)
+	body.name = "deer"
+	# vệt đất cháy đen loang có mạch tím, nằm phẳng trên mặt đất
+	var scorch: Sprite3D = Sprite3D.new()
+	scorch.texture = load("res://assets/hd2d/octo/deer_scorch.png")
+	scorch.pixel_size = 0.014
+	scorch.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	scorch.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	scorch.shaded = true
+	scorch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scorch.rotation_degrees.x = -90.0
+	scorch.position = Vector3(0.0, 0.025, 0.1)
 	scorch.name = "scorch"
+	c.add_child(scorch)
 	var shard: MeshInstance3D = MeshInstance3D.new()
 	shard.mesh = B.make_crystal_mesh(0.07, 0.16, 0.09, 0.05, 5, 7)
 	shard.material_override = _glow(Color(0.72, 0.30, 1.0), 2.2)

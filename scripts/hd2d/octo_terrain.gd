@@ -80,6 +80,17 @@ static func _blob_wall_mat() -> StandardMaterial3D:
 	return m
 
 
+## Cỏ chân vách: như cỏ mặt đất, không nhận bóng để khỏi thành vệt đen ở chân.
+static func _foot_mat() -> StandardMaterial3D:
+	if _cache.has("blob_foot"):
+		return _cache["blob_foot"]
+	var m: StandardMaterial3D = grass_mat().duplicate()
+	m.disable_receive_shadows = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_cache["blob_foot"] = m
+	return m
+
+
 ## Đường viền kín của một bậc thềm: siêu-elip (góc bo tròn) + gợn sóng nhiều tần số.
 static func _outline(rx: float, rz: float, seed_v: int, wobble: float) -> PackedVector2Array:
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -115,6 +126,22 @@ static func _band(st: SurfaceTool, a: PackedVector3Array, b: PackedVector3Array)
 		st.add_vertex(a[i]); st.add_vertex(b[j]); st.add_vertex(a[j])
 
 
+## Vách có pháp tuyến tự tính: hướng ra ngoài theo elip nhưng nghiêng về phía camera (+Z) và lên trên,
+## nên mặt bên/khuất sáng không tối đen thành vệt, khối vẫn tròn trịa.
+static func _wall_n(p: Vector3, rx: float, rz: float) -> Vector3:
+	var n: Vector3 = Vector3(p.x / (rx * rx), 0.0, p.z / (rz * rz)).normalized()
+	return (n * 0.62 + Vector3(0.0, 0.28, 0.5)).normalized()
+
+
+static func _band_lit(st: SurfaceTool, a: PackedVector3Array, b: PackedVector3Array, rx: float, rz: float) -> void:
+	var n: int = a.size()
+	for i in range(n):
+		var j: int = (i + 1) % n
+		for v in [a[i], b[i], b[j], a[i], b[j], a[j]]:
+			st.set_normal(_wall_n(v, rx, rz))
+			st.add_vertex(v)
+
+
 ## Một khối bậc thềm mềm: trả về MeshInstance3D của vách (để gắn va chạm).
 static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float, seed_v: int, wobble: float = 0.07, trimesh: bool = true) -> MeshInstance3D:
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -127,14 +154,14 @@ static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float
 	# Vách: chân loe nhẹ, giữa phình, gần đỉnh thắt vào một chút dưới mép cỏ
 	var rings: Array = []
 	var levels: Array = [[0.0, 1.06, 0.05], [0.22, 1.02, 0.045], [0.45, 1.04, 0.05], [0.68, 1.0, 0.04], [0.86, 1.01, 0.03], [0.97, 0.975, 0.015]]
+	rings.append(_ring(pts, 1.06, -0.5, jit, 0.05))
 	for lv in levels:
 		rings.append(_ring(pts, float(lv[1]), h * float(lv[0]), jit, float(lv[2])))
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(0)
 	for k in range(rings.size() - 1):
-		_band(st, rings[k], rings[k + 1])
-	st.generate_normals()
+		_band_lit(st, rings[k], rings[k + 1], rx, rz)
 	var wall: MeshInstance3D = MeshInstance3D.new()
 	wall.mesh = st.commit()
 	wall.material_override = _blob_wall_mat()
@@ -187,6 +214,22 @@ static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float
 	lip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lip.position = center
 	parent.add_child(lip)
+	# Chân vách: dải cỏ rêu loe ra, vùi xuống đất để vách liền với mặt đất (không hở khe)
+	var f: SurfaceTool = SurfaceTool.new()
+	f.begin(Mesh.PRIMITIVE_TRIANGLES)
+	f.set_smooth_group(0)
+	var foot_top: PackedVector3Array = _ring(pts, 1.035, minf(0.32, h * 0.25), jit, 0.04)
+	var foot_mid: PackedVector3Array = _ring(pts, 1.1, 0.06, jit, 0.05)
+	var foot_out: PackedVector3Array = _ring(pts, 1.2, -0.06, jit, 0.06)
+	_band(f, foot_mid, foot_top)
+	_band(f, foot_out, foot_mid)
+	f.generate_normals()
+	var foot: MeshInstance3D = MeshInstance3D.new()
+	foot.mesh = f.commit()
+	foot.material_override = _foot_mat()
+	foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	foot.position = center
+	parent.add_child(foot)
 	if trimesh:
 		wall.create_trimesh_collision()
 		cap.create_trimesh_collision()
@@ -350,6 +393,14 @@ static func frame_zone(parent: Node3D, rect: Rect2, gaps: Array, seed_v: int) ->
 	_edge_row(parent, r, Vector3(x0 - 2.4, 0, z0), Vector3(x0 - 2.4, 0, z1), 4.0, 1.2, 2.2, gaps, 2, false, tz)
 	_edge_row(parent, r, Vector3(x1 + 2.4, 0, z0), Vector3(x1 + 2.4, 0, z1), 4.0, 1.2, 2.2, gaps, 2, false, tz)
 	# Nam: thấp, không cây, để không che Kael
+	# nền cỏ rộng dưới toàn bộ viền: chân bậc thềm ngoài mép nền khu vực không còn treo trên khoảng tối
+	var under: MeshInstance3D = MeshInstance3D.new()
+	var pm: PlaneMesh = PlaneMesh.new()
+	pm.size = Vector2(rect.size.x + 40.0, rect.size.y + 40.0)
+	under.mesh = pm
+	under.material_override = _foot_mat()
+	under.position = Vector3(rect.get_center().x, -0.04, rect.get_center().y)
+	parent.add_child(under)
 	_edge_row(parent, r, Vector3(x0 - 2.0, 0, z1 + 2.0), Vector3(x1 + 2.0, 0, z1 + 2.0), 3.6, 0.5, 0.8, gaps, 1, false, -99.0)
 
 
