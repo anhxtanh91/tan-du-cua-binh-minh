@@ -265,16 +265,12 @@ static func build_camp(parent: Node3D) -> Dictionary:
 	_ground(parent, 30.0, 26.0, Color(0.40, 0.40, 0.30))
 	_forest_ring(parent, 12.5, 10.5, [PI])
 	B.add_road(parent, Vector3(-7.5, 0.02, 0.5), 8.0, 1.8, 0.0, Color(0.62, 0.56, 0.48))
+	# Lều vải bạt chắp vá vẽ pixel art (tools/gen_camp_props.py); va chạm hộp ẩn như cũ
 	var canvas: StandardMaterial3D = _mat(Color(0.52, 0.42, 0.30))
-	var canvas2: StandardMaterial3D = _mat(Color(0.40, 0.30, 0.24))
-	for t in [[Vector3(-2.5, 0.0, -4.5), canvas], [Vector3(3.0, 0.0, -4.0), canvas2], [Vector3(5.2, 0.0, 1.5), canvas]]:
-		var tent: MeshInstance3D = MeshInstance3D.new()
-		var pm: PrismMesh = PrismMesh.new()
-		pm.size = Vector3(2.6, 1.8, 2.4)
-		tent.mesh = pm
-		tent.material_override = t[1]
-		tent.position = (t[0] as Vector3) + Vector3(0.0, 0.9, 0.0)
-		parent.add_child(tent)
+	for t in [[Vector3(-2.5, 0.0, -4.5), "tent_a"], [Vector3(3.0, 0.0, -4.0), "tent_b"], [Vector3(5.2, 0.0, 1.5), "tent_a"]]:
+		var tsp: Sprite3D = B.add_prop_spr(parent, "res://assets/hd2d/octo/%s.png" % t[1], t[0], 0.026, true)
+		if tsp != null:
+			tsp.offset.y = float(tsp.texture.get_height()) * 0.5 - 6.0
 		B.add_box(parent, (t[0] as Vector3) + Vector3(0.0, 0.9, 0.0), Vector3(2.2, 1.6, 2.0), canvas, true, false).visible = false
 	# Lửa trại
 	var fire: Vector3 = Vector3(0.5, 0.0, 0.0)
@@ -294,7 +290,10 @@ static func build_camp(parent: Node3D) -> Dictionary:
 	B.add_prop_spr(parent, "res://assets/env/weapon_rack.png", Vector3(0.6, 0.0, -5.2), 0.032, true)
 	# Rương chiến lợi phẩm của Vane
 	var chest_m: StandardMaterial3D = B.make_mat("res://assets/hd2d/wood_carved.png", Vector3(1, 1, 1), 0.85, Color(0.62, 0.46, 0.30))
-	var chest: MeshInstance3D = B.add_box(parent, Vector3(3.0, 0.3, -2.2), Vector3(0.9, 0.6, 0.6), chest_m, true, true)
+	B.add_box(parent, Vector3(3.0, 0.3, -2.2), Vector3(0.9, 0.6, 0.6), chest_m, true, false).visible = false
+	var chest: Sprite3D = B.add_prop_spr(parent, "res://assets/hd2d/octo/loot_chest.png", Vector3(3.0, 0.0, -2.0), 0.014, true)
+	if chest != null:
+		chest.offset.y = float(chest.texture.get_height()) * 0.5 - 4.0
 	refs["chest"] = chest
 	return refs
 

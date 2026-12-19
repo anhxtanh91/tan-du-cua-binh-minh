@@ -1883,14 +1883,14 @@ static func build_dawnlight_woods(parent: Node3D) -> Dictionary:
 	rel_root.position = Vector3(-7.0, 0.0, -3.2)
 	parent.add_child(rel_root)
 	# Xác lính tuần tra biên giới nằm úp, giáo gãy, mũ rơi, mảnh giấy nhàu trong tay (pixel art chi tiết)
-	var corpse: Sprite3D = add_prop_spr(rel_root, "res://assets/hd2d/octo/patrol_corpse.png", Vector3(0.0, 0.0, 0.0), 0.016, true)
+	var corpse: Sprite3D = add_prop_spr(rel_root, "res://assets/hd2d/octo/patrol_corpse.png", Vector3(0.0, 0.0, 0.0), 0.017, true)
 	if corpse != null:
-		corpse.offset.y = float(corpse.texture.get_height()) * 0.5 - 2.0
+		corpse.offset.y = float(corpse.texture.get_height()) * 0.5 - 6.0
 	var nl: OmniLight3D = OmniLight3D.new()
 	nl.light_color = Color(1.0, 0.86, 0.5)
-	nl.light_energy = 0.5
-	nl.omni_range = 1.2
-	nl.position = Vector3(0.75, 0.25, 0.25)
+	nl.light_energy = 0.25
+	nl.omni_range = 1.0
+	nl.position = Vector3(0.9, 0.25, 0.25)
 	rel_root.add_child(nl)
 	refs["relic_node"] = rel_root
 

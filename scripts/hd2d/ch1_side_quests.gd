@@ -432,6 +432,21 @@ func interact(id: String) -> void:
 			await _sq03_wagon()
 
 
+## Người giao nhiệm vụ phụ (chưa nhận) có dấu "!" màu đỏ trên đầu (người dùng yêu cầu)
+func npc_marker(id: String) -> bool:
+	var nid: String = id.split("@")[0]
+	match nid:
+		"garan_home":
+			return st("sq01") == 0
+		"julian":
+			return st("sq02") == 0 and sq("sq02") == "NOT_STARTED"
+		"bram":
+			return st("sq03") == 0 and not h._is_night
+		"mort":
+			return st("sq04") == 0
+	return false
+
+
 func talk(id: String) -> bool:
 	match id:
 		"garan_home":

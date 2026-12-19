@@ -38,6 +38,29 @@ func _run() -> void:
 	sc._sword_picked = true
 	sc._set_clock(600.0)
 	var args: Array = OS.get_cmdline_user_args()
+	if "--edge" in args:
+		# đi bộ về phía Đông rừng -> phải tự sang làng, rồi đi về phía Tây làng -> tự về rừng
+		await at("woods", Vector3(6.0, 0.1, 0.0), "edge_0")
+		var ev: InputEventKey = InputEventKey.new()
+		ev.keycode = KEY_D
+		ev.physical_keycode = KEY_D
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		for i in range(14):
+			await wait(0.5)
+			print("edge zone=%s" % sc._cur_zone)
+		ev.pressed = false
+		Input.parse_input_event(ev)
+		var ev2: InputEventKey = ev.duplicate()
+		ev2.keycode = KEY_A
+		ev2.physical_keycode = KEY_A
+		ev2.pressed = true
+		Input.parse_input_event(ev2)
+		for i in range(14):
+			await wait(0.5)
+			print("edge2 zone=%s" % sc._cur_zone)
+		get_tree().quit()
+		return
 	if "--ramp" in args:
 		SaveManager.s("ch01_main/vine_snapped", true)
 		SaveManager.s("ch01_main/log_pushed", true)
@@ -56,6 +79,13 @@ func _run() -> void:
 		get_tree().quit()
 		return
 	await at("woods", Vector3(4.0, 0.05, 0.0), "1_rung")
+	if "--corpse" in args:
+		sc._set_clock(480.0)
+		await at("woods", Vector3(-6.0, 0.05, -1.0), "6e_xac_linh")
+		await at("camp", Vector3(-2.0, 0.05, 2.0), "6c_trai")
+		await at("village", Vector3(-4.0, 0.05, 2.0), "9_lang")
+		get_tree().quit()
+		return
 	await at("woods", Vector3(-8.0, 0.05, -6.0), "2_rung_tay_bac")
 	await at("woods", Vector3(-2.0, 0.05, 6.5), "3_rung_nam")
 	await at("cliff", Vector3(0.0, 0.05, 2.0), "4_vach_da")
