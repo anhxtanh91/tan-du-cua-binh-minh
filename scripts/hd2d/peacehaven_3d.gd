@@ -42,6 +42,7 @@ const ZONE_OFFSETS: Dictionary = {
 var _world_env: WorldEnvironment
 var _sun: DirectionalLight3D
 var _cam: Camera3D
+var _bokeh = null  # đốm sáng bokeh nhiều lớp (bokeh_layer.gd)
 var _dof_mat: ShaderMaterial
 var _hud: CanvasLayer
 var _fade_rect: ColorRect
@@ -155,6 +156,9 @@ func _ready() -> void:
 	_build_player()
 	_build_all_npcs_and_interactables()
 	_build_camera()
+	_bokeh = load("res://scripts/hd2d/bokeh_layer.gd").new()
+	add_child(_bokeh)
+	_bokeh.setup(_cam)
 	_build_hud_and_overlays()
 
 	# Initialize Chapter 1 SaveManager state faithfully per 02.Chuong_1.md!
@@ -432,7 +436,7 @@ func _make_hp_bar_3d(parent: Node3D, y_height: float, width_m: float, fill_col: 
 
 func _build_all_npcs_and_interactables() -> void:
 	# --- BACKROOM (Map_Church_Backroom -> connects to Gian chính Nhà Thờ!) ---
-	_lyra_backroom = _spawn_npc_in("backroom", "lyra_backroom", "Nữ tu Lyra", "lyra", Vector3(-3.6, 0.0, 1.8), 6, 0.035)
+	_lyra_backroom = _spawn_npc_in("backroom", "lyra_backroom", "Nữ tu Lyra", "lyra", Vector3(-2.8, 0.0, 1.85), 6, 0.035)
 	_lyra_backroom.visible = false
 	_lyra_backroom_spr = _lyra_backroom.get_child(0) as Sprite3D
 	# Dedicated gentle warm light on Lyra so she's always bright & crystal clear!
@@ -443,9 +447,9 @@ func _build_all_npcs_and_interactables() -> void:
 	ly_ol.position = Vector3(0.0, 1.4, 0.55)
 	_lyra_backroom.add_child(ly_ol)
 
-	_add_interactable("backroom", "stool_gear", "Kiểm tra kiếm & thẻ tên", Vector3(-1.45, 0.0, -2.15), 2.1)
-	_add_interactable("backroom", "backroom_bed", "Nghỉ tới đêm (22:00)", Vector3(-2.6, 0.0, -1.6), 2.0)
-	_add_interactable("backroom", "backroom_door", "Ra Gian Chính Nhà Thờ", Vector3(-3.9, 0.0, 1.85), 2.1)
+	_add_interactable("backroom", "stool_gear", "Kiểm tra kiếm & thẻ tên", Vector3(0.55, 0.0, -1.95), 2.1)
+	_add_interactable("backroom", "backroom_bed", "Nghỉ tới đêm (22:00)", Vector3(2.0, 0.0, -1.1), 2.0)
+	_add_interactable("backroom", "backroom_door", "Ra Gian Chính Nhà Thờ", Vector3(-2.9, 0.0, 1.85), 2.1)
 
 	# --- VILLAGE (Map_Village_Peacehaven — wide clearances, ZERO stuck NPCs/benches!) ---
 	_maren_village = _spawn_npc_in("village", "maren", "Trưởng làng Maren", "maren", Vector3(-1.8, 0.0, 2.5), 0)
@@ -631,6 +635,7 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 
 
 func _apply_zone_atmosphere() -> void:
+	_apply_bokeh_mood()
 	var env: Environment = _world_env.environment
 	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
 	OCTO.set_post(_dof_mat, false, _is_night)
@@ -651,8 +656,8 @@ func _apply_zone_atmosphere() -> void:
 		_sun.light_color = Color(1.0, 0.88, 0.64)
 		_sun.light_energy = 0.68
 		_sun.rotation_degrees = Vector3(-44.0, -52.0, 0.0)
-		_cam_offset = Vector3(0.0, 5.8, 8.6)
-		_cam_look_add = Vector3(0.0, 0.85, -0.5)
+		_cam_offset = Vector3(0.0, 6.0, 9.8)
+		_cam_look_add = Vector3(0.0, 1.5, -0.8)
 		_dof_mat.set_shader_parameter("warmth", 0.06)
 		_dof_mat.set_shader_parameter("bloom_strength", 0.16)
 		_dof_mat.set_shader_parameter("mote_intensity", 0.55)
@@ -854,7 +859,7 @@ func _start_chapter1_opening() -> void:
 	_tod_idx = 1
 	_minutes = 360.0
 	_snap_schedules()
-	_enter_zone("backroom", Vector3(-2.35, 0.05, -1.65), false)
+	_enter_zone("backroom", Vector3(0.9, 0.05, -1.05), false)
 	if _hud != null and _hud.has_method("set_vitals"):
 		_hud.call("set_vitals", false) # Hide HP/ST until Lyra gives herbal medicine (per 02.Chuong_1.md Cảnh 2!)
 	if _hud != null and _hud.has_method("show_rot"):
@@ -901,7 +906,7 @@ func _run_scene2_lyra_intro() -> void:
 	_cinematic_lock = true
 	_play_sfx("clang", -10.0, 0.65)
 	_lyra_backroom.visible = true
-	_lyra_backroom.position = Vector3(-3.6, 0.0, 1.85)
+	_lyra_backroom.position = Vector3(-2.8, 0.0, 1.85)
 	# Segment 1: Walk East from left wooden door across rug (dir 6 = East, WALK row 14!)
 	_set_npc_motion("lyra_backroom", 6, true)
 	var tw: Tween = create_tween()
@@ -913,7 +918,7 @@ func _run_scene2_lyra_intro() -> void:
 	var zoff_b: Vector3 = ZONE_OFFSETS["backroom"]
 	var k_local: Vector3 = _player.position - zoff_b
 	# Chỗ trống sát tường sau, giữa ghế đẩu và bàn thuốc: Kael luôn ở phía trước (gần camera) hơn cô ấy
-	var stand_p: Vector3 = Vector3(clampf(k_local.x + 1.0, -0.6, 0.6), 0.0, -2.75)
+	var stand_p: Vector3 = Vector3(clampf(k_local.x - 1.0, -0.9, -0.2), 0.0, -2.55)
 	var tw_n: Tween = create_tween()
 	tw_n.tween_property(_lyra_backroom, "position", stand_p, 0.75)
 	await tw_n.finished
@@ -962,7 +967,7 @@ func _run_scene2_lyra_intro() -> void:
 	# Segment 2 exit: Walk West back through left wooden door (dir 2 = West, WALK row 10!)
 	_set_npc_motion("lyra_backroom", 2, true)
 	var tw2b: Tween = create_tween()
-	tw2b.tween_property(_lyra_backroom, "position", Vector3(-3.7, 0.0, 1.85), 0.85)
+	tw2b.tween_property(_lyra_backroom, "position", Vector3(-2.9, 0.0, 1.85), 0.85)
 	await tw2b.finished
 	_set_npc_motion("lyra_backroom", 6, false)
 	_lyra_backroom.visible = false
@@ -1098,7 +1103,7 @@ func _interact_object(id: String) -> void:
 	elif id == "church_to_backroom":
 		# Exiting RIGHT wall of Church Main Hall -> emerge from LEFT wall of Backroom facing East!
 		_p_dir_idx = 6
-		_enter_zone("backroom", Vector3(-3.2, 0.05, 1.85), true)
+		_enter_zone("backroom", Vector3(-2.5, 0.05, 1.85), true)
 	elif id == "church_curtain":
 		if _main != null and await _main.curtain():
 			return
@@ -1961,7 +1966,28 @@ func _physics_process(delta: float) -> void:
 	_update_npcs_and_prompt(delta, busy)
 	_check_edge_exits(busy)
 	_update_camera(delta)
+	if _bokeh != null:
+		_bokeh.tick(delta)
 	_sync_hud_vitals_only()
+
+
+## Màu đốm bokeh theo khu và ngày/đêm: nắng vàng ấm ngoài trời, đom đóm xanh lạnh ban đêm,
+## ánh nến ấm trong nhà, tím mờ trong hầm mộ.
+func _apply_bokeh_mood() -> void:
+	if _bokeh == null:
+		return
+	var col: Color = Color(1.0, 0.84, 0.50)
+	var st: float = 1.0
+	if _cur_zone.begins_with("crypt"):
+		col = Color(0.74, 0.52, 1.0)
+		st = 0.55
+	elif _cur_zone in ["backroom", "church", "garan_house"]:
+		col = Color(1.0, 0.74, 0.42)
+		st = 0.6
+	elif _is_night:
+		col = Color(0.55, 0.74, 1.0)
+		st = 0.7
+	_bokeh.set_mood(col, st, true)
 
 
 ## v0.93: nhà to hơn nên dễ che nhân vật — nhà nằm giữa camera và Kael sẽ mờ dần (kiểu HD-2D cắt lớp).

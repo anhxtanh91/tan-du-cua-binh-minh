@@ -40,12 +40,21 @@ func _run() -> void:
 	var args: Array = OS.get_cmdline_user_args()
 	if "--bedroom" in args:
 		sc._set_clock(380.0)
-		await at("backroom", Vector3(-2.35, 0.05, -1.65), "phong_ngu_0")
+		await at("backroom", Vector3(0.9, 0.05, -1.05), "phong_ngu_0")
 		sc._set_kael_in_bed(true)
 		await wait(0.5)
 		await shot("phong_ngu")
 		sc._set_kael_in_bed(false)
 		await at("backroom", Vector3(0.5, 0.05, 1.0), "phong_ngu_2")
+		get_tree().quit()
+		return
+	if "--bokeh" in args:
+		sc._set_clock(520.0)
+		await at("woods", Vector3(-4.0, 0.1, 2.0), "bokeh_rung")
+		await at("village", Vector3(0.0, 0.1, 2.0), "bokeh_lang")
+		await at("backroom", Vector3(0.9, 0.05, -1.05), "bokeh_phong")
+		sc._set_clock(1300.0)
+		await at("woods", Vector3(-4.0, 0.1, 2.0), "bokeh_dem")
 		get_tree().quit()
 		return
 	if "--village" in args:
