@@ -761,7 +761,7 @@ const PORTRAITS := [
 	["Kael", "kael", Color.WHITE], ["???", "kael", Color.WHITE],
 	["Cung thủ Tiên Tộc", "aelion", Color.WHITE], ["Aelion", "aelion", Color.WHITE],
 	["Chiến binh Người Lùn", "thrain", Color.WHITE], ["Thrain", "thrain", Color.WHITE],
-	["Nữ tu Lyra", "lyra", Color.WHITE], ["Lyra", "lyra_dark", Color.WHITE],
+	["Lyra (Biến dị)", "lyra_dark", Color.WHITE], ["Nữ tu Lyra", "lyra", Color.WHITE], ["Lyra", "lyra_dark", Color.WHITE],
 	["Maren", "elder", Color.WHITE], ["Orin", "elder", Color(0.85, 0.82, 0.9)],
 	["Ông lão", "elder", Color.WHITE], ["Ông cụ", "elder", Color.WHITE], ["Cụ già", "elder", Color.WHITE],
 	["Bà cụ", "elder_f", Color.WHITE], ["Garan", "garan", Color.WHITE], ["Lính gác", "guard", Color.WHITE],

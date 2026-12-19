@@ -1409,6 +1409,8 @@ static func build_church_crypt(parent: Node3D) -> Dictionary:
 		"crystal_light": null,
 		"beam": null,
 		"diary_node": null,
+		"candle_lights": [],
+		"candle_flames": [],
 	}
 	var floor_m: StandardMaterial3D = make_mat("res://assets/hd2d/cobble.png", Vector3(7.0, 7.0, 1.0), 0.94, Color(0.32, 0.28, 0.38))
 	var wall_m: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(5.0, 2.2, 1.0), 0.95, Color(0.28, 0.24, 0.34))
@@ -1482,7 +1484,141 @@ static func build_church_crypt(parent: Node3D) -> Dictionary:
 	parent.add_child(diary)
 	refs["diary_node"] = diary
 
+	_build_crypt_candles(parent, refs)
 	return refs
+
+
+## Đèn nến cho tầng hầm bí mật: chân nến hai bên bệ đá, đèn tường, cụm nến chảy sáp quanh cột.
+static func _build_crypt_candles(parent: Node3D, refs: Dictionary) -> void:
+	var gold_m: StandardMaterial3D = StandardMaterial3D.new()
+	gold_m.albedo_color = Color(0.52, 0.40, 0.20)
+	gold_m.metallic = 0.6
+	gold_m.roughness = 0.45
+	var iron_m: StandardMaterial3D = StandardMaterial3D.new()
+	iron_m.albedo_color = Color(0.16, 0.15, 0.18)
+	var wax_m: StandardMaterial3D = StandardMaterial3D.new()
+	wax_m.albedo_color = Color(0.80, 0.70, 0.52)
+	wax_m.emission_enabled = true
+	wax_m.emission = Color(0.62, 0.38, 0.14)
+	wax_m.emission_energy_multiplier = 0.55
+	var drip_m: StandardMaterial3D = StandardMaterial3D.new()
+	drip_m.albedo_color = Color(0.46, 0.38, 0.28)
+	drip_m.emission_enabled = true
+	drip_m.emission = Color(0.30, 0.18, 0.06)
+	drip_m.emission_energy_multiplier = 0.4
+	var flame_m: StandardMaterial3D = StandardMaterial3D.new()
+	flame_m.albedo_color = Color(1.0, 0.92, 0.56)
+	flame_m.emission_enabled = true
+	flame_m.emission = Color(1.0, 0.70, 0.24)
+	flame_m.emission_energy_multiplier = 3.2
+	flame_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var lights: Array = refs["candle_lights"]
+	var flames: Array = refs["candle_flames"]
+
+	# 1) Hai chân nến cao đứng hai bên bệ hiến tế
+	for sx in [-2.15, 2.15]:
+		var base: Vector3 = Vector3(sx, 0.36, -1.05)
+		_build_candelabra(parent, base, gold_m, wax_m, flame_m)
+		_add_candle_light(parent, base + Vector3(0.0, 1.55, 0.0), 2.2, 7.0, lights)
+		for arm_x in [-0.24, 0.0, 0.24]:
+			var cy: float = 1.24 if arm_x == 0.0 else 1.18
+			flames.append(_add_flame_glow(parent, base + Vector3(arm_x, cy + 0.26, 0.0), 0.26))
+
+	# 2) Đèn nến gắn tường hai bên
+	for sx in [-6.92, 6.92]:
+		for pz in [-1.0, 4.6]:
+			var p: Vector3 = Vector3(sx, 2.15, pz)
+			var inward: float = -signf(sx)
+			add_box(parent, p + Vector3(inward * 0.10, -0.10, 0.0), Vector3(0.22, 0.06, 0.22), iron_m, false, false)
+			add_box(parent, p + Vector3(inward * 0.03, -0.30, 0.0), Vector3(0.06, 0.40, 0.06), iron_m, false, false)
+			add_cyl(parent, p + Vector3(inward * 0.10, 0.06, 0.0), 0.05, 0.055, 0.26, wax_m, 8, false, false)
+			add_cyl(parent, p + Vector3(inward * 0.10, 0.25, 0.0), 0.010, 0.032, 0.10, flame_m, 6, false, false)
+			flames.append(_add_flame_glow(parent, p + Vector3(inward * 0.10, 0.27, 0.0), 0.30))
+			# Chỉ cặp đèn gần lối vào mới phát sáng thật (GL Compatibility giới hạn 8 đèn/vật thể)
+			if pz > 0.0:
+				_add_candle_light(parent, p + Vector3(inward * 0.35, 0.30, 0.0), 2.0, 9.5, lights)
+
+	# Ánh nến hắt xuống từ cầu thang lối vào: soi mặt trước nhân vật (sprite chỉ nhận sáng từ phía camera)
+	_add_candle_light(parent, Vector3(0.0, 2.6, 7.0), 1.5, 9.0, lights)
+
+	# 3) Cụm nến chảy sáp dưới chân cột, dọc tường sau và trên bục nhật ký (chỉ phát sáng, không thêm đèn)
+	var clusters: Array = [
+		Vector3(-3.95, 0.0, -3.55), Vector3(3.95, 0.0, -3.55),
+		Vector3(-3.95, 0.0, 3.05), Vector3(3.95, 0.0, 3.05),
+		Vector3(-5.9, 0.0, -6.4), Vector3(5.9, 0.0, -6.4),
+		Vector3(-1.2, 0.36, -4.4), Vector3(1.2, 0.36, -4.4),
+	]
+	var rnd: RandomNumberGenerator = RandomNumberGenerator.new()
+	rnd.seed = 4242
+	for c in clusters:
+		add_cyl(parent, c + Vector3(0.0, 0.012, 0.0), 0.24, 0.27, 0.025, drip_m, 12, false, false)
+		var n: int = 3 + rnd.randi_range(0, 2)
+		for i in range(n):
+			var ang: float = TAU * float(i) / float(n) + rnd.randf() * 0.6
+			var r: float = 0.08 + rnd.randf() * 0.14
+			var h: float = 0.14 + rnd.randf() * 0.30
+			var cp: Vector3 = c + Vector3(cos(ang) * r, h * 0.5, sin(ang) * r)
+			add_cyl(parent, cp, 0.035, 0.042, h, wax_m, 8, false, false)
+			add_cyl(parent, cp + Vector3(0.0, h * 0.5 + 0.045, 0.0), 0.008, 0.026, 0.08, flame_m, 6, false, false)
+			flames.append(_add_flame_glow(parent, cp + Vector3(0.0, h * 0.5 + 0.06, 0.0), 0.22))
+	var dp: Vector3 = Vector3(-2.52, 0.96, 2.62)
+	add_cyl(parent, dp + Vector3(0.0, 0.09, 0.0), 0.035, 0.04, 0.18, wax_m, 8, false, false)
+	add_cyl(parent, dp + Vector3(0.0, 0.22, 0.0), 0.008, 0.026, 0.08, flame_m, 6, false, false)
+	flames.append(_add_flame_glow(parent, dp + Vector3(0.0, 0.24, 0.0), 0.24))
+
+
+## Quầng lửa nến: tấm billboard cộng sáng, gradient tròn cam ấm.
+static func _add_flame_glow(parent: Node3D, pos: Vector3, size_m: float) -> MeshInstance3D:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var qm: QuadMesh = QuadMesh.new()
+	qm.size = Vector2(size_m * 0.7, size_m)
+	mi.mesh = qm
+	mi.material_override = _flame_glow_mat()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+static var _glow_mat_cache: StandardMaterial3D = null
+
+
+static func _flame_glow_mat() -> StandardMaterial3D:
+	if _glow_mat_cache != null:
+		return _glow_mat_cache
+	var g: Gradient = Gradient.new()
+	g.set_color(0, Color(1.0, 0.95, 0.70, 1.0))
+	g.set_color(1, Color(1.0, 0.45, 0.05, 0.0))
+	g.add_point(0.35, Color(1.0, 0.72, 0.25, 0.85))
+	var gt: GradientTexture2D = GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.62)
+	gt.fill_to = Vector2(0.5, 0.0)
+	gt.width = 32
+	gt.height = 32
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_texture = gt
+	m.albedo_color = Color(1.3, 1.1, 0.9, 1.0)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	m.render_priority = 2
+	_glow_mat_cache = m
+	return m
+
+
+static func _add_candle_light(parent: Node3D, pos: Vector3, energy: float, rng: float, list: Array) -> void:
+	var ol: OmniLight3D = OmniLight3D.new()
+	ol.light_color = Color(1.0, 0.70, 0.36)
+	ol.light_energy = energy
+	ol.omni_range = rng
+	ol.position = pos
+	ol.set_meta("base_energy", energy)
+	parent.add_child(ol)
+	list.append(ol)
 
 
 # ==============================================================================
