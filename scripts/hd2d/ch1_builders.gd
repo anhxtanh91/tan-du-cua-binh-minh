@@ -1411,6 +1411,10 @@ static func build_church_crypt(parent: Node3D) -> Dictionary:
 		"diary_node": null,
 		"candle_lights": [],
 		"candle_flames": [],
+		"crystal_mat": null,
+		"crystal_core": null,
+		"crystal_cracks": [],
+		"crystal_rings": [],
 	}
 	var floor_m: StandardMaterial3D = make_mat("res://assets/hd2d/cobble.png", Vector3(7.0, 7.0, 1.0), 0.94, Color(0.32, 0.28, 0.38))
 	var wall_m: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(5.0, 2.2, 1.0), 0.95, Color(0.28, 0.24, 0.34))
@@ -1431,25 +1435,7 @@ static func build_church_crypt(parent: Node3D) -> Dictionary:
 	var crys_root: Node3D = Node3D.new()
 	crys_root.position = Vector3(0.0, 2.75, -3.4)
 	parent.add_child(crys_root)
-	var crys_mat: StandardMaterial3D = StandardMaterial3D.new()
-	crys_mat.albedo_color = Color(0.92, 0.80, 1.0, 0.92)
-	crys_mat.emission_enabled = true
-	crys_mat.emission = Color(0.76, 0.42, 1.0)
-	crys_mat.emission_energy_multiplier = 2.8
-	crys_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var crys_mesh: MeshInstance3D = MeshInstance3D.new()
-	var pm: PrismMesh = PrismMesh.new()
-	pm.size = Vector3(0.92, 1.75, 0.92)
-	crys_mesh.mesh = pm
-	crys_mesh.material_override = crys_mat
-	crys_root.add_child(crys_mesh)
-	var col: OmniLight3D = OmniLight3D.new()
-	col.light_color = Color(0.78, 0.45, 1.0)
-	col.light_energy = 2.8
-	col.omni_range = 12.0
-	crys_root.add_child(col)
-	refs["crystal"] = crys_root
-	refs["crystal_light"] = col
+	_build_barrier_crystal(crys_root, refs)
 
 	var beam: MeshInstance3D = MeshInstance3D.new()
 	var bcm: CylinderMesh = CylinderMesh.new()
@@ -1486,6 +1472,164 @@ static func build_church_crypt(parent: Node3D) -> Dictionary:
 
 	_build_crypt_candles(parent, refs)
 	return refs
+
+
+## Mặt khối tinh thể có cạnh sắc: lăng trụ n mặt + chóp nhọn trên/dưới, pháp tuyến phẳng từng mặt.
+static func make_crystal_mesh(r: float, body_h: float, top_h: float, bot_h: float, sides: int = 6, seed_v: int = 1, twist: float = 0.0) -> ArrayMesh:
+	var rnd: RandomNumberGenerator = RandomNumberGenerator.new()
+	rnd.seed = seed_v
+	var lo: Array[Vector3] = []
+	var hi: Array[Vector3] = []
+	for i in range(sides):
+		var a: float = TAU * float(i) / float(sides) + rnd.randf_range(-0.12, 0.12)
+		var k1: float = r * rnd.randf_range(0.82, 1.0)
+		var k2: float = r * rnd.randf_range(0.70, 0.92)
+		lo.append(Vector3(cos(a) * k1, -body_h * 0.5, sin(a) * k1))
+		hi.append(Vector3(cos(a + twist) * k2, body_h * 0.5 + rnd.randf_range(-0.06, 0.06) * body_h, sin(a + twist) * k2))
+	var top: Vector3 = Vector3(rnd.randf_range(-0.08, 0.08) * r, body_h * 0.5 + top_h, rnd.randf_range(-0.08, 0.08) * r)
+	var bot: Vector3 = Vector3(0.0, -body_h * 0.5 - bot_h, 0.0)
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for i in range(sides):
+		var j: int = (i + 1) % sides
+		_tri(st, lo[i], hi[i], hi[j])
+		_tri(st, lo[i], hi[j], lo[j])
+		_tri(st, hi[i], top, hi[j])
+		_tri(st, lo[j], bot, lo[i])
+	st.generate_normals()
+	return st.commit()
+
+
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	st.add_vertex(a)
+	st.add_vertex(b)
+	st.add_vertex(c)
+
+
+## Pha Lê Kết Giới chi tiết: tinh thể chính nhiều mặt, lõi sáng bên trong, cụm tinh thể nhỏ quanh chân,
+## hai vòng phù văn xoay quanh, các vết nứt phát sáng (ẩn, hiện dần khi Pha Lê sắp vỡ).
+static func _build_barrier_crystal(root: Node3D, refs: Dictionary) -> void:
+	var shell: StandardMaterial3D = StandardMaterial3D.new()
+	shell.albedo_color = Color(0.70, 0.50, 1.0, 0.78)
+	shell.emission_enabled = true
+	shell.emission = Color(0.50, 0.22, 0.90)
+	shell.emission_energy_multiplier = 0.7
+	shell.roughness = 0.08
+	shell.metallic_specular = 0.9
+	shell.rim_enabled = true
+	shell.rim = 0.8
+	shell.rim_tint = 0.6
+	shell.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shell.cull_mode = BaseMaterial3D.CULL_DISABLED
+	refs["crystal_mat"] = shell
+	var dark: StandardMaterial3D = StandardMaterial3D.new()
+	dark.albedo_color = Color(0.32, 0.16, 0.52)
+	dark.emission_enabled = true
+	dark.emission = Color(0.38, 0.12, 0.70)
+	dark.emission_energy_multiplier = 0.9
+	dark.roughness = 0.15
+	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var core_m: StandardMaterial3D = StandardMaterial3D.new()
+	core_m.albedo_color = Color(1.0, 0.90, 1.0)
+	core_m.emission_enabled = true
+	core_m.emission = Color(0.95, 0.65, 1.0)
+	core_m.emission_energy_multiplier = 4.0
+	core_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	# Tinh thể chính (vỏ trong suốt) + lõi sáng
+	var main: MeshInstance3D = MeshInstance3D.new()
+	main.mesh = make_crystal_mesh(0.36, 0.95, 0.62, 0.48, 6, 11, 0.10)
+	main.material_override = shell
+	root.add_child(main)
+	var core: MeshInstance3D = MeshInstance3D.new()
+	core.mesh = make_crystal_mesh(0.13, 0.55, 0.30, 0.26, 5, 5)
+	core.material_override = core_m
+	root.add_child(core)
+	refs["crystal_core"] = core
+
+	# Cụm tinh thể vệ tinh mọc chéo quanh chân và hai bên
+	var sats: Array = [
+		[Vector3(0.30, -0.42, 0.10), Vector3(0, 0, -38), 0.13, 0.36],
+		[Vector3(-0.30, -0.38, 0.06), Vector3(0, 0, 42), 0.12, 0.32],
+		[Vector3(0.06, -0.46, 0.30), Vector3(36, 0, 0), 0.10, 0.28],
+		[Vector3(-0.08, -0.44, -0.30), Vector3(-40, 0, 0), 0.11, 0.30],
+		[Vector3(0.36, 0.18, -0.06), Vector3(0, 0, -64), 0.07, 0.20],
+		[Vector3(-0.34, 0.28, 0.04), Vector3(10, 0, 58), 0.06, 0.18],
+	]
+	var si: int = 0
+	for sd in sats:
+		var m: MeshInstance3D = MeshInstance3D.new()
+		m.mesh = make_crystal_mesh(float(sd[2]), float(sd[3]), float(sd[3]) * 0.55, 0.06, 5, 30 + si)
+		m.material_override = dark if si % 2 == 0 else shell
+		m.position = sd[0]
+		m.rotation_degrees = sd[1]
+		root.add_child(m)
+		si += 1
+
+	# Hai vòng phù văn xoay quanh (mảnh, phát sáng)
+	var ring_m: StandardMaterial3D = StandardMaterial3D.new()
+	ring_m.albedo_color = Color(0.95, 0.75, 1.0, 0.85)
+	ring_m.emission_enabled = true
+	ring_m.emission = Color(0.80, 0.45, 1.0)
+	ring_m.emission_energy_multiplier = 2.2
+	ring_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for rd in [[0.78, Vector3(72, 0, 12)], [0.62, Vector3(-60, 0, -28)]]:
+		var ring: MeshInstance3D = MeshInstance3D.new()
+		var tm: TorusMesh = TorusMesh.new()
+		tm.inner_radius = float(rd[0]) - 0.025
+		tm.outer_radius = float(rd[0])
+		tm.rings = 48
+		tm.ring_segments = 4
+		ring.mesh = tm
+		ring.material_override = ring_m
+		ring.rotation_degrees = rd[1]
+		root.add_child(ring)
+		# hạt phù văn trên vòng
+		for k in range(6):
+			var a: float = TAU * float(k) / 6.0
+			var rune: MeshInstance3D = MeshInstance3D.new()
+			var bm: BoxMesh = BoxMesh.new()
+			bm.size = Vector3(0.07, 0.07, 0.07)
+			rune.mesh = bm
+			rune.material_override = core_m
+			rune.position = Vector3(cos(a) * float(rd[0]), 0.0, sin(a) * float(rd[0]))
+			rune.rotation_degrees = Vector3(45, 45, 0)
+			ring.add_child(rune)
+		(refs["crystal_rings"] as Array).append(ring)
+
+	# Vết nứt phát sáng trên bề mặt (ẩn cho tới lúc vỡ)
+	var crack_m: StandardMaterial3D = StandardMaterial3D.new()
+	crack_m.albedo_color = Color(1.0, 0.95, 1.0)
+	crack_m.emission_enabled = true
+	crack_m.emission = Color(1.0, 0.85, 1.0)
+	crack_m.emission_energy_multiplier = 5.0
+	crack_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var crnd: RandomNumberGenerator = RandomNumberGenerator.new()
+	crnd.seed = 77
+	for i in range(14):
+		var a: float = crnd.randf() * TAU
+		var y: float = crnd.randf_range(-0.45, 0.55)
+		var rr: float = 0.33 * (1.0 - maxf(0.0, y - 0.3) * 1.2)
+		var c: MeshInstance3D = MeshInstance3D.new()
+		var bm2: BoxMesh = BoxMesh.new()
+		bm2.size = Vector3(0.018, crnd.randf_range(0.18, 0.42), 0.018)
+		c.mesh = bm2
+		c.material_override = crack_m
+		c.position = Vector3(cos(a) * rr, y, sin(a) * rr)
+		c.rotation = Vector3(crnd.randf_range(-0.6, 0.6), -a, crnd.randf_range(-0.9, 0.9))
+		c.visible = false
+		root.add_child(c)
+		(refs["crystal_cracks"] as Array).append(c)
+
+	var col: OmniLight3D = OmniLight3D.new()
+	col.light_color = Color(0.78, 0.45, 1.0)
+	col.light_energy = 2.8
+	col.omni_range = 12.0
+	root.add_child(col)
+	refs["crystal"] = root
+	refs["crystal_light"] = col
 
 
 ## Đèn nến cho tầng hầm bí mật: chân nến hai bên bệ đá, đèn tường, cụm nến chảy sáp quanh cột.

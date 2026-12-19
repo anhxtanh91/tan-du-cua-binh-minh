@@ -1289,16 +1289,8 @@ func _resolve_stage3(outcome: String) -> void:
 		SaveManager.s("peacehaven_state/lyra_alive", false)
 		SaveManager.s("peacehaven_state/villager_casualty_rate", 0.6)
 
-		_play_sfx("clang", 1.0, 0.55)
-		_play_sfx("hiss", 1.0, 0.72)
-		_flash(Color(1.0, 0.92, 1.0, 0.92), 0.70)
-		_shake(0.65, 0.85)
-		_spawn_hit_burst_3d(crys_pos, Color(1.6, 1.1, 1.8, 1.0), 5.2, Color(0.90, 0.45, 1.0), 22)
-		_spawn_crystal_shards(crys_pos)
-		# Lyra (đã trở lại hình người, gục trên nền đá) còn thốt lời cuối rồi mới biến mất
-		(_zone_refs["crypt"]["crystal"] as Node3D).visible = false
-		(_zone_refs["crypt"]["beam"] as Node3D).visible = false
-		await get_tree().create_timer(0.85).timeout
+		# Pha Lê nứt dần rồi vỡ tung; Lyra (đã trở lại hình người) còn thốt lời cuối rồi mới biến mất
+		await _shatter_barrier_crystal()
 		await _say([
 			["Lyra (Biến dị)", "Không...!! Ngươi đã phá vỡ kết giới rồi... lũ quỷ ngoài rừng sẽ nuốt chửng tất cả...!!"],
 			["Kael", "Pha Lê Kết Giới vỡ tan. Tiếng gào thét từ phía bìa Rừng Dawnlight vọng vào khắp ngôi làng... 60% dân làng sẽ không qua nổi đêm nay."],
@@ -1458,30 +1450,115 @@ func _run_chapter2_bridge() -> void:
 	_sync_hud()
 
 
+## Nhánh A sau khi hạ Lyra: Kael chém vào Pha Lê -> vết nứt sáng lan dần, Pha Lê rung lắc, lõi loé sáng
+## -> vỡ tung thành mảnh tinh thể văng khắp hầm, sóng xung kích tím quét qua.
+func _shatter_barrier_crystal() -> void:
+	var refs: Dictionary = _zone_refs["crypt"]
+	var root: Node3D = refs["crystal"]
+	var light: OmniLight3D = refs["crystal_light"]
+	var core: Node3D = refs["crystal_core"]
+	var shell: StandardMaterial3D = refs["crystal_mat"]
+	var cracks: Array = refs["crystal_cracks"]
+	var zoff: Vector3 = ZONE_OFFSETS["crypt"]
+	_cam_target = zoff + Vector3(0.0, 1.6, -2.0)
+	var center: Vector3 = zoff + root.position
+	_play_sfx("clang", 0.0, 0.62)
+	_spawn_hit_burst_3d(center, Color(1.6, 1.4, 1.8, 1.0), 2.6, Color(1.0, 0.8, 1.0), 10)
+	_shake(0.22, 0.3)
+	var base_x: float = root.position.x
+	for i in range(cracks.size()):
+		(cracks[i] as Node3D).visible = true
+		if i % 3 == 0:
+			_play_sfx("clang", -9.0, 1.5 + float(i) * 0.06)
+		light.light_energy = 3.0 + float(i) * 0.4 + randf() * 0.8
+		shell.emission_energy_multiplier = 0.7 + float(i) * 0.15
+		root.position.x = base_x + randf_range(-0.05, 0.05) * (1.0 + float(i) * 0.1)
+		await get_tree().create_timer(0.08).timeout
+	core.scale = Vector3(1.5, 1.5, 1.5)
+	_play_sfx("hiss", 0.0, 1.3)
+	_shake(0.3, 0.5)
+	await get_tree().create_timer(0.35).timeout
+	root.position.x = base_x
+
+	# Vỡ tung
+	center = zoff + root.position
+	root.visible = false
+	(refs["beam"] as Node3D).visible = false
+	_play_sfx("clang", 1.0, 0.45)
+	_play_sfx("hiss", 1.0, 0.72)
+	_play_sfx("glitch", -2.0, 0.6)
+	_flash(Color(1.0, 0.92, 1.0, 0.95), 0.9)
+	_shake(0.7, 0.95)
+	_spawn_hit_burst_3d(center, Color(1.6, 1.1, 1.8, 1.0), 5.6, Color(0.90, 0.45, 1.0), 26)
+	_spawn_crystal_shards(center)
+	_spawn_shockwave(zoff + Vector3(0.0, 0.08, root.position.z), Color(0.85, 0.5, 1.0, 0.85))
+	_spawn_shockwave(center, Color(1.0, 0.85, 1.0, 0.9))
+	await get_tree().create_timer(1.2).timeout
+
+
+func _spawn_shockwave(pos: Vector3, col: Color) -> void:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var tm: TorusMesh = TorusMesh.new()
+	tm.inner_radius = 0.82
+	tm.outer_radius = 1.0
+	tm.rings = 40
+	tm.ring_segments = 4
+	mi.mesh = tm
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = Color(col.r, col.g, col.b)
+	m.emission_energy_multiplier = 2.5
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = m
+	mi.position = pos
+	mi.scale = Vector3(0.3, 0.3, 0.3)
+	add_child(mi)
+	var tw: Tween = create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3(7.0, 1.0, 7.0), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.7)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+var _shard_meshes: Array[ArrayMesh] = []
+
+
 func _spawn_crystal_shards(origin: Vector3) -> void:
-	for i in range(24):
+	if _shard_meshes.is_empty():
+		for k in range(8):
+			var r: float = randf_range(0.04, 0.10)
+			var h: float = randf_range(0.08, 0.26)
+			_shard_meshes.append(BUILDERS.make_crystal_mesh(r, h, h * randf_range(0.4, 0.9), h * randf_range(0.2, 0.6), 4 + k % 3, 100 + k))
+	for i in range(40):
 		var sh: MeshInstance3D = MeshInstance3D.new()
-		var bm: BoxMesh = BoxMesh.new()
-		bm.size = Vector3(randf_range(0.10, 0.28), randf_range(0.14, 0.36), randf_range(0.08, 0.22))
-		sh.mesh = bm
+		sh.mesh = _shard_meshes[i % _shard_meshes.size()]
+		var sc: float = randf_range(0.7, 1.6)
+		sh.scale = Vector3(sc, sc, sc)
 		var mat: StandardMaterial3D = StandardMaterial3D.new()
-		mat.albedo_color = Color(0.95, 0.80, 1.0, 1.0)
+		var bright: bool = i % 3 == 0
+		mat.albedo_color = Color(0.95, 0.82, 1.0, 0.9) if bright else Color(0.62, 0.40, 0.95, 0.85)
 		mat.emission_enabled = true
-		mat.emission = Color(0.82, 0.42, 1.0)
-		mat.emission_energy_multiplier = 3.2
+		mat.emission = Color(0.85, 0.50, 1.0) if bright else Color(0.48, 0.20, 0.85)
+		mat.emission_energy_multiplier = 3.0 if bright else 1.4
+		mat.roughness = 0.1
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		sh.material_override = mat
-		sh.position = origin
+		sh.position = origin + Vector3(randf_range(-0.25, 0.25), randf_range(-0.4, 0.5), randf_range(-0.25, 0.25))
+		sh.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
 		add_child(sh)
 		var ang: float = randf() * TAU
-		var spd: float = randf_range(3.5, 9.5)
+		var spd: float = randf_range(2.5, 8.5)
 		_shards.append({
 			"mesh": sh,
 			"mat": mat,
-			"vel": Vector3(cos(ang) * spd, randf_range(2.2, 7.5), sin(ang) * spd),
-			"spin": Vector3(randf_range(-8.0, 8.0), randf_range(-8.0, 8.0), randf_range(-8.0, 8.0)),
+			"vel": Vector3(cos(ang) * spd, randf_range(1.5, 7.0), sin(ang) * spd),
+			"spin": Vector3(randf_range(-9.0, 9.0), randf_range(-9.0, 9.0), randf_range(-9.0, 9.0)),
 			"t": 0.0,
-			"dur": randf_range(1.1, 1.8),
+			"dur": randf_range(2.4, 3.4),
+			"floor": ZONE_OFFSETS[_cur_zone].y + 0.03,
 		})
 
 
@@ -1834,6 +1911,14 @@ func _update_zone_animations(delta: float) -> void:
 			(fm as Node3D).scale.y = 0.85 + 0.25 * absf(sin(_time_acc * 7.0 + fi * 2.3))
 			fi += 1
 		var cr: Node3D = _zone_refs["crypt"]["crystal"]
+		var ri: int = 0
+		for rg in _zone_refs["crypt"]["crystal_rings"]:
+			(rg as Node3D).rotate_object_local(Vector3.UP, delta * (0.9 if ri == 0 else -1.3))
+			ri += 1
+		var core: Node3D = _zone_refs["crypt"]["crystal_core"]
+		if core != null:
+			var pulse: float = 1.0 + 0.08 * sin(_time_acc * 4.0)
+			core.scale = Vector3(pulse, pulse, pulse)
 		if cr != null and cr.visible:
 			cr.rotation.y += delta * 1.15
 			cr.position.y = 2.85 + sin(_time_acc * 2.6) * 0.16
@@ -2089,6 +2174,12 @@ func _update_vfx(delta: float) -> void:
 		vel.y -= 11.5 * delta
 		sh["vel"] = vel
 		mi.position += vel * delta
+		if sh.has("floor") and mi.position.y < float(sh["floor"]) and vel.y < 0.0:
+			# mảnh pha lê nảy trên nền đá rồi nằm lại, mờ dần
+			mi.position.y = float(sh["floor"])
+			vel = Vector3(vel.x * 0.45, -vel.y * 0.32, vel.z * 0.45)
+			sh["vel"] = vel
+			sh["spin"] = (sh["spin"] as Vector3) * 0.4
 		mi.rotation += (sh["spin"] as Vector3) * delta
 		mat.albedo_color.a = clampf(1.0 - maxf(0.0, (f - 0.55) / 0.45), 0.0, 1.0)
 		if f >= 1.0:

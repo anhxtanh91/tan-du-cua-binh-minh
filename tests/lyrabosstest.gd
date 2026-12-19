@@ -50,6 +50,17 @@ func _run() -> void:
 	sc._player.position = sc.ZONE_OFFSETS["crypt"] + Vector3(-3.0, 0.05, -0.2)
 	await wait(0.6)
 	await shot("2_ham_mo_nen_gan")
+	sc._player.position = sc.ZONE_OFFSETS["crypt"] + Vector3(0.0, 0.05, 0.2)
+	await wait(0.8)
+	await shot("2b_pha_le_gan")
+	if "--shatter" in OS.get_cmdline_user_args():
+		sc._cinematic_lock = true
+		sc._shatter_barrier_crystal()
+		for i in range(14):
+			await wait(0.16)
+			await shot("s_%02d" % i)
+		get_tree().quit()
+		return
 	sc._player.position = sc.ZONE_OFFSETS["crypt"] + Vector3(0.0, 0.05, 4.0)
 
 	sc._resolve_stage3("DESTROYED_CRYSTAL")
@@ -110,6 +121,16 @@ func _run() -> void:
 	await wait(1.2)
 	await shot("8b_loi_cuoi")
 	print("lyra local=", sc._lyra_crypt.position, " vis=", sc._lyra_crypt.visible, " player local=", sc._player.position - sc.ZONE_OFFSETS["crypt"])
+	# Bỏ qua 2 câu lời cuối rồi chụp cảnh Pha Lê nứt và vỡ
+	for i in range(2):
+		while not sc._hud.is_busy():
+			await wait(0.05)
+		sc._hud._advance_dialog()
+		sc._hud._advance_dialog()
+		await wait(0.3)
+	for i in range(6):
+		await wait(0.45)
+		await shot("8c_pha_le_vo_%d" % i)
 	await skip_dialogs(8.0)
 	await wait(1.0)
 	await shot("9_sau_tran")
