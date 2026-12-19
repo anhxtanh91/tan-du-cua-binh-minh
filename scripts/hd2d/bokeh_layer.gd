@@ -6,7 +6,7 @@ extends Node3D
 
 const TEX := "res://assets/hd2d/fx/bokeh.png"
 # [số đốm, độ sâu min, max, cỡ min, max (m), độ đậm]
-const LAYERS := [[9, 2.6, 4.5, 0.8, 1.6, 0.30], [16, 6.5, 11.0, 0.30, 0.62, 0.55], [24, 13.0, 24.0, 0.18, 0.36, 0.75]]
+const LAYERS := [[3, 2.6, 4.5, 0.7, 1.3, 0.14], [6, 6.5, 11.0, 0.26, 0.50, 0.26], [9, 13.0, 24.0, 0.16, 0.30, 0.36]]
 
 var cam: Camera3D
 var _dots: Array[Dictionary] = []
