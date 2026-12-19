@@ -165,9 +165,35 @@ func _play_sfx(k: String, db: float = -5.0, pitch: float = 1.0) -> void:
 	p.play()
 
 
+var _quest_excl_tex: ImageTexture
+
+
 func _build_bubble_textures() -> void:
-	_bubble_tex = _make_speech_bubble(Color(0.96, 0.94, 0.88, 0.96), Color(0.22, 0.17, 0.14, 1.0))
+	_bubble_tex = _make_speech_bubble(Color(0.96, 0.94, 0.88, 0.92), Color(0.22, 0.17, 0.14, 1.0))
 	_bubble_hi_tex = _make_speech_bubble(Color(1.0, 0.94, 0.72, 1.0), Color(0.75, 0.45, 0.10, 1.0))
+	_quest_excl_tex = _make_quest_exclamation()
+
+
+func _make_quest_exclamation() -> ImageTexture:
+	## Crisp gleaming golden-yellow '!' marker above NPCs with an active quest!
+	var w: int = 18
+	var h: int = 24
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var out_c: Color = Color(0.20, 0.12, 0.02, 1.0)
+	var gold_c: Color = Color(1.0, 0.84, 0.14, 1.0)
+	var hi_c: Color = Color(1.0, 0.98, 0.74, 1.0)
+	# Upper bar of '!' (x: 6..11, y: 2..14)
+	for y in range(2, 15):
+		for x in range(6, 12):
+			var edge: bool = (y == 2 or y == 14 or x == 6 or x == 11)
+			img.set_pixel(x, y, out_c if edge else (hi_c if x == 7 and y < 12 else gold_c))
+	# Bottom dot of '!' (x: 6..11, y: 17..22)
+	for y in range(17, 23):
+		for x in range(6, 12):
+			var edge: bool = (y == 17 or y == 22 or x == 6 or x == 11)
+			img.set_pixel(x, y, out_c if edge else (hi_c if x == 7 and y == 18 else gold_c))
+	return ImageTexture.create_from_image(img)
 
 
 func _make_speech_bubble(bg: Color, border: Color) -> ImageTexture:
@@ -251,10 +277,10 @@ func _build_player() -> void:
 	_player.name = "Kael3D"
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var cap: CapsuleShape3D = CapsuleShape3D.new()
-	cap.radius = 0.30
-	cap.height = 1.25
+	cap.radius = 0.24
+	cap.height = 1.35
 	cs.shape = cap
-	cs.position = Vector3(0.0, 0.625, 0.0)
+	cs.position = Vector3(0.0, 0.675, 0.0)
 	_player.add_child(cs)
 
 	_player_spr = Sprite3D.new()
@@ -262,8 +288,8 @@ func _build_player() -> void:
 	_player_spr.hframes = 12
 	_player_spr.vframes = 16
 	_player_spr.frame_coords = Vector2i(0, 0)
-	_player_spr.pixel_size = 0.025
-	_player_spr.offset = Vector2(0.0, 28.0)
+	_player_spr.pixel_size = 0.035
+	_player_spr.offset = Vector2(0.0, 27.0)
 	_player_spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_player_spr.shaded = true
 	_player_spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -272,7 +298,7 @@ func _build_player() -> void:
 	add_child(_player)
 
 
-func _spawn_npc_in(zone: String, id: String, display_name: String, sheet: String, local_pos: Vector3, dir_i: int, px: float = 0.025) -> Node3D:
+func _spawn_npc_in(zone: String, id: String, display_name: String, sheet: String, local_pos: Vector3, dir_i: int, px: float = 0.035) -> Node3D:
 	var parent: Node3D = _zone_roots[zone]
 	var root: Node3D = Node3D.new()
 	root.position = local_pos
@@ -286,7 +312,7 @@ func _spawn_npc_in(zone: String, id: String, display_name: String, sheet: String
 	spr.vframes = 16
 	spr.frame_coords = Vector2i(0, dir_i)
 	spr.pixel_size = px
-	spr.offset = Vector2(0.0, 28.0)
+	spr.offset = Vector2(0.0, 27.0)
 	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	spr.shaded = true
 	spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -295,11 +321,11 @@ func _spawn_npc_in(zone: String, id: String, display_name: String, sheet: String
 
 	var bub: Sprite3D = Sprite3D.new()
 	bub.texture = _bubble_tex
-	bub.pixel_size = 0.021
+	bub.pixel_size = 0.017
 	bub.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	bub.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	bub.shaded = false
-	bub.position = Vector3(0.0, 1.85, 0.0)
+	bub.position = Vector3(0.0, 2.05 if px >= 0.030 else 1.72, 0.0)
 	root.add_child(bub)
 
 	_npcs.append({
@@ -309,7 +335,7 @@ func _spawn_npc_in(zone: String, id: String, display_name: String, sheet: String
 		"node": root,
 		"spr": spr,
 		"bub": bub,
-		"bub_y": 1.85,
+		"bub_y": bub.position.y,
 		"dir": dir_i,
 		"phase": randf() * TAU,
 	})
@@ -326,38 +352,79 @@ func _add_interactable(zone: String, id: String, label: String, local_pos: Vecto
 	})
 
 
+func _make_hp_bar_3d(parent: Node3D, y_height: float, width_m: float, fill_col: Color) -> Dictionary:
+	var root: Node3D = Node3D.new()
+	root.position = Vector3(0.0, y_height, 0.0)
+	parent.add_child(root)
+	var bg_m: MeshInstance3D = MeshInstance3D.new()
+	var bg_q: QuadMesh = QuadMesh.new()
+	bg_q.size = Vector2(width_m + 0.08, 0.15)
+	bg_m.mesh = bg_q
+	var bg_mat: StandardMaterial3D = StandardMaterial3D.new()
+	bg_mat.albedo_color = Color(0.06, 0.05, 0.09, 0.90)
+	bg_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bg_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	bg_mat.billboard_keep_scale = true
+	bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bg_mat.render_priority = 6
+	bg_m.material_override = bg_mat
+	root.add_child(bg_m)
+	var fill_m: MeshInstance3D = MeshInstance3D.new()
+	var fq: QuadMesh = QuadMesh.new()
+	fq.size = Vector2(width_m, 0.09)
+	fill_m.mesh = fq
+	var fmat: StandardMaterial3D = StandardMaterial3D.new()
+	fmat.albedo_color = fill_col
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	fmat.billboard_keep_scale = true
+	fmat.render_priority = 7
+	fill_m.material_override = fmat
+	fill_m.position = Vector3(0.0, 0.0, 0.01)
+	root.add_child(fill_m)
+	return {"root": root, "fill": fill_m}
+
+
 func _build_all_npcs_and_interactables() -> void:
-	# --- BACKROOM (Map_Church_Backroom) ---
-	_lyra_backroom = _spawn_npc_in("backroom", "lyra_backroom", "Nữ tu Lyra", "lyra", Vector3(-3.6, 0.0, 1.8), 6)
+	# --- BACKROOM (Map_Church_Backroom -> connects to Gian chính Nhà Thờ!) ---
+	_lyra_backroom = _spawn_npc_in("backroom", "lyra_backroom", "Nữ tu Lyra", "lyra", Vector3(-3.6, 0.0, 1.8), 6, 0.035)
 	_lyra_backroom.visible = false
 	_lyra_backroom_spr = _lyra_backroom.get_child(0) as Sprite3D
-	_add_interactable("backroom", "stool_gear", "Kiểm tra kiếm & thẻ tên", Vector3(-1.38, 0.0, -2.25), 2.1)
+	# Dedicated gentle warm light on Lyra so she's always bright & crystal clear!
+	var ly_ol: OmniLight3D = OmniLight3D.new()
+	ly_ol.light_color = Color(1.0, 0.92, 0.78)
+	ly_ol.light_energy = 1.25
+	ly_ol.omni_range = 3.8
+	ly_ol.position = Vector3(0.0, 1.4, 0.55)
+	_lyra_backroom.add_child(ly_ol)
+
+	_add_interactable("backroom", "stool_gear", "Kiểm tra kiếm & thẻ tên", Vector3(-1.45, 0.0, -2.15), 2.1)
 	_add_interactable("backroom", "backroom_bed", "Nghỉ tới đêm (22:00)", Vector3(-2.6, 0.0, -1.6), 2.0)
-	_add_interactable("backroom", "backroom_door", "Ra Làng Peacehaven", Vector3(-4.1, 0.0, 1.95), 2.0)
+	_add_interactable("backroom", "backroom_door", "Ra Gian Chính Nhà Thờ", Vector3(-3.9, 0.0, 1.85), 2.1)
 
-	# --- VILLAGE (Map_Village_Peacehaven) ---
-	_maren_village = _spawn_npc_in("village", "maren", "Trưởng làng Maren", "maren", Vector3(-1.8, 0.0, 2.2), 0)
-	_garan_village = _spawn_npc_in("village", "garan", "Thợ rèn Garan", "garan", Vector3(-7.4, 0.0, 8.6), 0)
-	_child_village = _spawn_npc_in("village", "child", "Đứa trẻ bên giếng", "boy1", Vector3(1.6, 0.0, 1.5), 2, 0.021)
-	_spawn_npc_in("village", "bram", "Thương nhân Bram", "bram", Vector3(11.6, 0.0, 3.2), 2)
-	_spawn_npc_in("village", "hanna", "Cô Hanna", "hanna", Vector3(3.8, 0.0, 5.2), 3)
-	_spawn_npc_in("village", "elder_f", "Bà cụ Elma", "elder_f", Vector3(-3.0, 0.0, 0.5), 6)
-	_add_interactable("village", "notice_board", "Đọc Bảng Thông Báo", Vector3(2.75, 0.0, -0.8), 2.4)
-	_add_interactable("village", "enter_church", "Vào Nhà Thờ", Vector3(-11.2, 0.0, -3.8), 2.8)
-	_add_interactable("village", "maren_door", "Gõ cửa nhà Trưởng làng Maren", Vector3(4.5, 0.0, -3.5), 2.6)
-	_add_interactable("village", "west_gate", "Ra Rừng Dawnlight", Vector3(-20.4, 0.0, 0.0), 3.0)
+	# --- VILLAGE (Map_Village_Peacehaven — wide clearances, ZERO stuck NPCs/benches!) ---
+	_maren_village = _spawn_npc_in("village", "maren", "Trưởng làng Maren", "maren", Vector3(-1.8, 0.0, 2.5), 0)
+	_garan_village = _spawn_npc_in("village", "garan", "Thợ rèn Garan", "garan", Vector3(-8.2, 0.0, 9.6), 0)
+	_child_village = _spawn_npc_in("village", "child", "Đứa trẻ bên giếng", "boy1", Vector3(1.8, 0.0, 1.8), 2, 0.027)
+	_spawn_npc_in("village", "bram", "Thương nhân Bram", "bram", Vector3(10.6, 0.0, 2.2), 2)
+	_spawn_npc_in("village", "hanna", "Cô Hanna", "hanna", Vector3(4.2, 0.0, 5.4), 3)
+	_spawn_npc_in("village", "elder_f", "Bà cụ Elma", "elder_f", Vector3(-3.8, 0.0, 1.6), 6)
+	_add_interactable("village", "notice_board", "Đọc Bảng Thông Báo", Vector3(3.05, 0.0, -1.2), 2.5)
+	_add_interactable("village", "enter_church", "Vào Gian Chính Nhà Thờ", Vector3(-13.8, 0.0, -5.2), 2.8)
+	_add_interactable("village", "maren_door", "Gõ cửa nhà Maren", Vector3(5.0, 0.0, -6.8), 2.8)
+	_add_interactable("village", "west_gate", "Ra Rừng Dawnlight", Vector3(-24.2, 0.0, 0.0), 3.2)
 
-	# --- CHURCH INTERIOR (Map_Church_Interior) ---
-	_lyra_church = _spawn_npc_in("church", "lyra_church", "Nữ tu Lyra", "lyra", Vector3(0.0, 0.36, -3.5), 0)
-	_add_interactable("church", "church_exit", "Ra Quảng Trường Peacehaven", Vector3(0.0, 0.0, 6.2), 2.6)
-	_add_interactable("church", "church_to_backroom", "Vào Buồng Sau", Vector3(-5.2, 0.0, -4.8), 2.2)
-	_add_interactable("church", "church_curtain", "Vén tấm rèm sau bệ thờ", Vector3(0.0, 0.36, -5.8), 2.4)
+	# --- CHURCH INTERIOR (Map_Church_Interior — Gian chính Nhà Thờ!) ---
+	_lyra_church = _spawn_npc_in("church", "lyra_church", "Nữ tu Lyra", "lyra", Vector3(0.0, 0.28, -3.3), 0, 0.035)
+	_add_interactable("church", "church_exit", "Ra Quảng Trường Peacehaven", Vector3(0.0, 0.0, 6.2), 2.8)
+	_add_interactable("church", "church_to_backroom", "Vào Buồng Trong Nhà Thờ", Vector3(-5.5, 0.0, -4.8), 2.4)
+	_add_interactable("church", "church_curtain", "Vén tấm rèm sau bệ thờ", Vector3(0.0, 0.28, -5.8), 2.4)
 
 	# --- CHURCH CRYPT (Map_Church_Crypt) ---
-	_lyra_crypt = _spawn_npc_in("crypt", "lyra_crypt", "Lyra (Biến dị)", "lyra_dark", Vector3(-1.35, 0.44, -2.2), 0)
-	_toma_crypt = _spawn_npc_in("crypt", "toma_crypt", "Kẻ lữ hành Toma", "merchant", Vector3(0.0, 0.44, -1.6), 0)
-	_add_interactable("crypt", "lyra_diary", "Đọc Nhật Ký Đẫm Máu", Vector3(-2.8, 0.0, 2.8), 2.2)
-	_add_interactable("crypt", "crypt_exit", "Lên lại Nhà Thờ", Vector3(0.0, 0.0, 6.2), 2.6)
+	_lyra_crypt = _spawn_npc_in("crypt", "lyra_crypt", "Lyra (Biến dị)", "lyra_dark", Vector3(-1.35, 0.36, -2.2), 0, 0.035)
+	_toma_crypt = _spawn_npc_in("crypt", "toma_crypt", "Kẻ lữ hành Toma", "merchant", Vector3(0.0, 0.36, -1.6), 0, 0.034)
+	_add_interactable("crypt", "lyra_diary", "Đọc Nhật Ký Đẫm Máu", Vector3(-2.8, 0.0, 2.8), 2.4)
+	_add_interactable("crypt", "crypt_exit", "Lên lại Nhà Thờ", Vector3(0.0, 0.0, 6.2), 2.8)
 
 	# --- DAWNLIGHT WOODS (Map_Dawnlight_Woods) ---
 	_add_interactable("woods", "woods_to_village", "Về Làng Peacehaven", Vector3(11.8, 0.0, 0.0), 3.0)
@@ -365,9 +432,8 @@ func _build_all_npcs_and_interactables() -> void:
 	var herbs: Array = _zone_refs["woods"]["herbs"]
 	for i in range(herbs.size()):
 		var hp: Vector3 = herbs[i]["pos"]
-		_add_interactable("woods", "sun_herb_%d" % i, "Hái Thảo Mộc Ánh Sáng", hp, 2.2)
+		_add_interactable("woods", "sun_herb_%d" % i, "Hái Thảo Mộc Ánh Sáng", hp, 2.3)
 
-	# Spawn 3 low-level forest Ash-Thralls in Dawnlight Woods for combat tutorial!
 	_spawn_woods_enemies()
 
 
@@ -387,18 +453,21 @@ func _spawn_woods_enemies() -> void:
 		spr.hframes = 6
 		spr.vframes = 3
 		spr.frame_coords = Vector2i(0, 0)
-		spr.pixel_size = 0.025
-		spr.offset = Vector2(0.0, 28.0)
+		spr.pixel_size = 0.031
+		spr.offset = Vector2(0.0, 27.0)
 		spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		spr.shaded = true
 		spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(spr)
+		var hpbar: Dictionary = _make_hp_bar_3d(root, 1.95, 0.95, Color(0.95, 0.24, 0.28))
 		_woods_enemies.append({
 			"node": root,
 			"spr": spr,
+			"hpbar": hpbar,
 			"home": p,
 			"hp": 42.0,
+			"max_hp": 42.0,
 			"atk_cd": 1.1,
 			"windup": 0.0,
 			"strike_t": 0.0,
@@ -523,19 +592,24 @@ func _apply_zone_atmosphere() -> void:
 		env.background_color = Color(0.04, 0.04, 0.07)
 		env.fog_enabled = false
 		var clights: Array = _zone_refs["church"]["lights"]
+		var csuns: Array = _zone_refs["church"]["sunbeams"]
 		if _is_night:
 			env.ambient_light_color = Color(0.14, 0.10, 0.22)
 			env.ambient_light_energy = 0.30
 			_sun.light_energy = 0.12
 			for l in clights:
 				(l as OmniLight3D).light_energy = 0.15
+			for sb in csuns:
+				(sb as Node3D).visible = false
 		else:
 			env.ambient_light_color = Color(0.45, 0.42, 0.38)
 			env.ambient_light_energy = 0.46
 			_sun.light_color = Color(1.0, 0.92, 0.72)
 			_sun.light_energy = 0.75
 			for l in clights:
-				(l as OmniLight3D).light_energy = 1.65
+				(l as OmniLight3D).light_energy = 1.85
+			for sb in csuns:
+				(sb as Node3D).visible = true
 		_cam_offset = Vector3(0.0, 7.0, 11.2)
 		_cam_look_add = Vector3(0.0, 1.0, -1.2)
 	elif _cur_zone == "crypt":
@@ -698,10 +772,14 @@ func _run_scene2_lyra_intro() -> void:
 	_cinematic_lock = true
 	_play_sfx("clang", -10.0, 0.65)
 	_lyra_backroom.visible = true
-	_lyra_backroom.position = Vector3(-3.8, 0.0, 1.95)
+	_lyra_backroom.position = Vector3(-3.6, 0.0, 1.85)
+	# Walk Lyra cleanly into the well-lit center-right of the room so she is 100% visible & clear of dialog_bust!
 	var tw: Tween = create_tween()
-	tw.tween_property(_lyra_backroom, "position", Vector3(-1.4, 0.0, 0.35), 1.05)
+	tw.tween_property(_lyra_backroom, "position", Vector3(0.55, 0.0, -0.35), 1.15)
 	await tw.finished
+	for n in _npcs:
+		if n["id"] == "lyra_backroom":
+			n["dir"] = 2 # Face left toward Kael
 
 	await _say([
 		["Nữ tu Lyra", "Đừng cử động mạnh, vết thương trên tay ngươi không phải vết chém thông thường..."],
@@ -729,7 +807,7 @@ func _run_scene2_lyra_intro() -> void:
 		])
 
 	await _say([
-		["Nữ tu Lyra", "Uống bát thảo dược này đi. Khi thấy đỡ hơn, hãy ra quảng trường Làng Peacehaven hít thở không khí trong lành trước khi mặt trời lên cao."],
+		["Nữ tu Lyra", "Uống bát thảo dược này đi. Khi thấy đỡ hơn, hãy đi qua gian chính Nhà Thờ ra quảng trường Làng Peacehaven hít thở không khí trong lành nhé."],
 	])
 
 	_lyra_intro_done = true
@@ -738,13 +816,13 @@ func _run_scene2_lyra_intro() -> void:
 	if _hud != null and _hud.has_method("show_rot"):
 		_hud.call("show_rot", true)
 	var tw2: Tween = create_tween()
-	tw2.tween_property(_lyra_backroom, "position", Vector3(-3.9, 0.0, 1.95), 0.9)
+	tw2.tween_property(_lyra_backroom, "position", Vector3(-3.7, 0.0, 1.85), 1.0)
 	await tw2.finished
 	_lyra_backroom.visible = false
 	_cinematic_lock = false
 	_refresh_story_entities()
 	_sync_hud()
-	_toast("Đã uống thảo dược (Mở khóa HP / ST). Đi qua cánh cửa gỗ bên trái [F] để ra Làng Peacehaven!")
+	_toast("Đã uống thảo dược (Mở khóa HP / ST). Đi qua cửa gỗ bên trái [F] ra Gian Chính Nhà Thờ!")
 
 
 func _refresh_story_entities() -> void:
@@ -835,7 +913,7 @@ func _interact_object(id: String) -> void:
 		if not _lyra_intro_done:
 			_toast("Hãy kiểm tra ghế đẩu cạnh giường và nói chuyện với Nữ Tu Sĩ Lyra trước!")
 			return
-		_enter_zone("village", Vector3(-9.8, 0.05, -3.0), true)
+		_enter_zone("church", Vector3(-4.6, 0.05, -4.5), true)
 	elif id == "notice_board":
 		await _say([
 			["Bảng Thông Báo Peacehaven", "Có tới 5 tờ giấy tìm người mất tích được đóng vội lên bảng gỗ..."],
@@ -844,9 +922,9 @@ func _interact_object(id: String) -> void:
 	elif id == "enter_church":
 		_enter_zone("church", Vector3(0.0, 0.05, 5.2), true)
 	elif id == "church_exit":
-		_enter_zone("village", Vector3(-9.8, 0.05, -3.2), true)
+		_enter_zone("village", Vector3(-13.8, 0.05, -4.5), true)
 	elif id == "church_to_backroom":
-		_enter_zone("backroom", Vector3(-3.3, 0.05, 1.8), true)
+		_enter_zone("backroom", Vector3(-3.2, 0.05, 1.8), true)
 	elif id == "church_curtain":
 		if _is_night and q_stage >= 1 and mq_out == "NONE":
 			await _say([["Kael", "Vệt máu đen đặc dẫn thẳng xuống một cầu thang đá bí mật sau tấm rèm..."]])
@@ -891,7 +969,7 @@ func _interact_object(id: String) -> void:
 	elif id == "west_gate":
 		_enter_zone("woods", Vector3(10.6, 0.05, 0.0), true)
 	elif id == "woods_to_village":
-		_enter_zone("village", Vector3(-18.6, 0.05, 0.0), true)
+		_enter_zone("village", Vector3(-22.4, 0.05, 0.0), true)
 	elif id == "watchtower_relic":
 		if not _relic_watchtower_picked:
 			_relic_watchtower_picked = true
@@ -1509,6 +1587,11 @@ func _update_woods_enemies(delta: float) -> void:
 			continue
 		var en: Node3D = e["node"]
 		var spr: Sprite3D = e["spr"]
+		var hpbar: Dictionary = e["hpbar"]
+		if not hpbar.is_empty():
+			(hpbar["root"] as Node3D).visible = not e["dying"]
+			var fill_m: MeshInstance3D = hpbar["fill"]
+			fill_m.scale.x = maxf(0.001, clampf(float(e["hp"]) / maxf(1.0, float(e["max_hp"])), 0.0, 1.0))
 		if e["dying"]:
 			e["death_t"] = float(e["death_t"]) - delta
 			var f: float = clampf(1.0 - float(e["death_t"]) / 0.45, 0.0, 0.999)
@@ -1558,6 +1641,14 @@ func _update_woods_enemies(delta: float) -> void:
 		else:
 			e["anim_t"] = float(e["anim_t"]) + delta * 5.0
 			spr.frame_coords = Vector2i(int(floor(float(e["anim_t"]))) % 6, 0)
+
+		# Prevent forest thralls from overlapping Kael
+		var dp: Vector2 = Vector2(en.position.x - local_p.x, en.position.z - local_p.z)
+		var d_ep: float = dp.length()
+		if d_ep < 0.95:
+			var pd: Vector2 = dp.normalized() if d_ep > 0.01 else Vector2(1.0, 0.0)
+			en.position.x = clampf(en.position.x + pd.x * (0.95 - d_ep), -12.2, 11.2)
+			en.position.z = clampf(en.position.z + pd.y * (0.95 - d_ep), -9.6, 9.6)
 
 
 func _update_vfx(delta: float) -> void:
@@ -1630,6 +1721,19 @@ func _update_vfx(delta: float) -> void:
 			_shards.remove_at(i)
 
 
+func _npc_has_quest(npc_id: String) -> bool:
+	var q: String = SaveManager.quest("MQ_01_ROTTING_PRAYER")
+	var st: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
+	var out: String = str(SaveManager.flag("mq01_outcome"))
+	if npc_id == "maren" and (q == "LOCKED" or q == "") and _lyra_intro_done:
+		return true
+	if npc_id == "lyra_church" and q == "ACTIVE" and st == 0:
+		return true
+	if npc_id == "lyra_crypt" and q == "ACTIVE" and st >= 1 and out == "NONE":
+		return true
+	return false
+
+
 func _update_npcs_and_prompt(delta: float, busy: bool) -> void:
 	var near: Dictionary = _find_nearest_interaction()
 	var near_node: Node3D = near["node"] if (not near.is_empty() and near.has("node")) else null
@@ -1644,25 +1748,34 @@ func _update_npcs_and_prompt(delta: float, busy: bool) -> void:
 		var bub: Sprite3D = n["bub"]
 		var ph: float = float(n["phase"])
 		spr.frame_coords = Vector2i(int(floor((_time_acc + ph) * 6.5)) % 12, int(n["dir"]))
-		bub.position.y = float(n["bub_y"]) + sin(_time_acc * 3.0 + ph) * 0.05
+		var has_q: bool = _npc_has_quest(str(n["id"]))
 		var is_near: bool = (node == near_node)
-		bub.texture = _bubble_hi_tex if is_near else _bubble_tex
-		var ts: float = 1.22 if is_near else 0.92
+		bub.position.y = float(n["bub_y"]) + sin(_time_acc * (5.0 if has_q else 3.0) + ph) * (0.08 if has_q else 0.04)
+		if has_q:
+			bub.texture = _quest_excl_tex
+			bub.pixel_size = 0.024
+		else:
+			bub.texture = _bubble_hi_tex if is_near else _bubble_tex
+			bub.pixel_size = 0.017
+		var ts: float = 1.25 if (has_q or is_near) else 0.90
 		bub.scale = bub.scale.lerp(Vector3(ts, ts, ts), clampf(delta * 10.0, 0.0, 1.0))
 
 	if _hud != null and _hud.get("head_prompt") != null:
 		var hp: Control = _hud.get("head_prompt")
 		if not near.is_empty() and not busy and not _cinematic_lock and not get_tree().paused:
-			hp.visible = true
 			var zoff: Vector3 = ZONE_OFFSETS[_cur_zone]
-			var wpt: Vector3 = (near_node.global_position + Vector3(0.0, 2.1, 0.0)) if near_node != null else (zoff + (near["pos"] as Vector3) + Vector3(0.0, 1.6, 0.0))
+			var wpt: Vector3 = (near_node.global_position + Vector3(0.0, 2.35, 0.0)) if near_node != null else (zoff + (near["pos"] as Vector3) + Vector3(0.0, 1.65, 0.0))
 			if not _cam.is_position_behind(wpt):
 				var sp: Vector2 = _cam.unproject_position(wpt)
 				var vs: Vector2 = get_viewport().get_visible_rect().size
-				hp.position = Vector2(sp.x * (480.0 / maxf(1.0, vs.x)), sp.y * (270.0 / maxf(1.0, vs.y))).round()
-				var ht: Label = _hud.get("head_text")
-				if ht != null:
-					ht.text = str(near["name"]) if near.has("name") else str(near["label"])
+				var ui_pt: Vector2 = Vector2(sp.x * (480.0 / maxf(1.0, vs.x)), sp.y * (270.0 / maxf(1.0, vs.y)))
+				var lbl_txt: String = str(near["name"]) if near.has("name") else str(near["label"])
+				if _hud.has_method("set_head_prompt_3d"):
+					_hud.call("set_head_prompt_3d", ui_pt, lbl_txt)
+				else:
+					hp.visible = true
+			else:
+				hp.visible = false
 		else:
 			hp.visible = false
 
@@ -1673,7 +1786,7 @@ func _compute_cam_desired() -> Vector3:
 	if _cur_zone == "backroom":
 		return zoff + Vector3(clampf(lp.x * 0.25, -1.2, 1.2), 0.75, clampf(lp.z * 0.20, -0.8, 0.8))
 	elif _cur_zone == "village":
-		return zoff + Vector3(clampf(lp.x, -14.5, 14.5), 0.85, clampf(lp.z, -12.5, 12.5))
+		return zoff + Vector3(clampf(lp.x, -18.5, 18.5), 0.85, clampf(lp.z, -16.5, 16.5))
 	elif _cur_zone == "woods":
 		return zoff + Vector3(clampf(lp.x, -8.5, 8.5), 0.85, clampf(lp.z, -6.5, 6.5))
 	return zoff + Vector3(clampf(lp.x * 0.45, -3.5, 3.5), 0.85, clampf(lp.z * 0.45, -3.0, 3.0))

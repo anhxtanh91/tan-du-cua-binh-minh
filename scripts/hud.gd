@@ -256,8 +256,8 @@ void fragment(){
 	clock.position = Vector2(480 - 43, 2)
 	root.add_child(clock)
 	obj_label = _label("", 6, Color("#e0e6ff"))
-	obj_label.position = Vector2(246, 56)
-	obj_label.size = Vector2(230, 42)
+	obj_label.position = Vector2(224, 56)
+	obj_label.size = Vector2(248, 42)
 	obj_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	obj_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(obj_label)
@@ -271,39 +271,41 @@ void fragment(){
 	prompt_label.visible = false
 	head_prompt = Control.new()
 	head_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# nhãn kiểu ảnh mẫu: khung tối bo góc, ô phím [F] viền sáng + chữ hành động trên một dòng
+	# nhãn gọn gàng: khung tối bo góc, ô phím [F] viền sáng + tên gọn không đè chữ
 	head_bg = Panel.new()
 	var bs := StyleBoxFlat.new()
-	bs.bg_color = Color(0.13, 0.13, 0.12, 0.86)   # xám than như ảnh mẫu
+	bs.bg_color = Color(0.10, 0.10, 0.12, 0.86)
+	bs.border_color = Color(0.85, 0.72, 0.40, 0.75)
+	bs.set_border_width_all(1)
 	bs.set_corner_radius_all(3)
 	bs.anti_aliasing = false
 	head_bg.add_theme_stylebox_override("panel", bs)
 	head_prompt.add_child(head_bg)
 	var bold := FontVariation.new()
 	bold.base_font = ThemeDB.fallback_font
-	bold.variation_embolden = 0.7
+	bold.variation_embolden = 0.5
 	head_key = Panel.new()
 	var ks := StyleBoxFlat.new()
-	ks.bg_color = Color(0, 0, 0, 0)
-	ks.border_color = Color("#f2f0ec")
+	ks.bg_color = Color(0.18, 0.16, 0.12, 0.9)
+	ks.border_color = Color("#ffe69a")
 	ks.set_border_width_all(1)
 	ks.set_corner_radius_all(2)
 	ks.anti_aliasing = false
 	head_key.add_theme_stylebox_override("panel", ks)
-	head_key.size = Vector2(11, 11)
-	var kl := _label("F", FONT_M, Color("#f2f0ec"))
+	head_key.size = Vector2(10, 10)
+	var kl := _label("F", 7, Color("#ffe69a"))
 	kl.add_theme_font_override("font", bold)
 	kl.add_theme_constant_override("outline_size", 0)
 	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	kl.position = Vector2(0, -5)
-	kl.size = Vector2(11, 13)
+	kl.position = Vector2(0, -2)
+	kl.size = Vector2(10, 13)
 	head_key.add_child(kl)
 	head_prompt.add_child(head_key)
-	head_text = _label("", FONT_M + 1, Color("#f2f0ec"))
+	head_text = _label("", 7, Color("#f5f2ea"))
 	head_text.add_theme_font_override("font", bold)
-	head_text.add_theme_constant_override("outline_size", 0)
-	head_text.size = Vector2(200, 17)
+	head_text.add_theme_constant_override("outline_size", 1)
+	head_text.size = Vector2(160, 13)
 	head_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	head_prompt.add_child(head_text)
 	head_prompt.visible = false
@@ -603,6 +605,8 @@ func _update_cd(box: Control, frac: float) -> void:
 
 
 func _update_boss() -> void:
+	if boss_root != null and boss_root.get_meta("manual_boss", false):
+		return
 	var show := false
 	for b in get_tree().get_nodes_in_group("boss"):
 		if is_instance_valid(b) and not b.dead and b.engaged and GS.player != null and b.global_position.distance_to(GS.player.global_position) < 260:
@@ -610,6 +614,22 @@ func _update_boss() -> void:
 			boss_bar.size.x = 198.0 * clampf(b.hp / b.max_hp, 0.0, 1.0)
 			boss_label.text = b.get("boss_name") if b.get("boss_name") != null else "KỴ SĨ HƯ KHÔNG"
 	boss_root.visible = show
+
+
+func set_head_prompt_3d(ui_pt: Vector2, label_text: String) -> void:
+	if head_prompt == null:
+		return
+	head_prompt.visible = true
+	head_text.text = label_text
+	var tw: float = maxf(28.0, float(label_text.length()) * 4.2 + 8.0)
+	var total_w: float = 18.0 + tw
+	var total_h: float = 14.0
+	head_bg.position = Vector2(-total_w * 0.5, -total_h)
+	head_bg.size = Vector2(total_w, total_h)
+	head_key.position = Vector2(-total_w * 0.5 + 3.0, -total_h + 2.0)
+	head_text.position = Vector2(-total_w * 0.5 + 16.0, -total_h + 0.5)
+	head_text.size = Vector2(tw, 13.0)
+	head_prompt.position = Vector2(clampf(ui_pt.x, total_w * 0.5 + 4.0, 476.0 - total_w * 0.5), clampf(ui_pt.y, 18.0, 260.0)).round()
 
 
 func _refresh_objectives() -> void:

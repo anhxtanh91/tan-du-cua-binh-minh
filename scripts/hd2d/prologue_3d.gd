@@ -611,6 +611,59 @@ func _build_allies_and_malakor() -> void:
 	_chest_light.position = Vector3(0.0, 1.6, 0.6)
 	_malakor_node.add_child(_chest_light)
 
+	_malakor_hpbar = _make_hp_bar_3d(_malakor_node, 2.85, 1.85, Color(0.78, 0.30, 1.0))
+	(_malakor_hpbar["root"] as Node3D).visible = false
+
+
+var _malakor_hpbar: Dictionary = {}
+
+
+func _make_hp_bar_3d(parent: Node3D, y_height: float, width_m: float, fill_col: Color) -> Dictionary:
+	var root: Node3D = Node3D.new()
+	root.position = Vector3(0.0, y_height, 0.0)
+	parent.add_child(root)
+
+	var bg_m: MeshInstance3D = MeshInstance3D.new()
+	var bg_q: QuadMesh = QuadMesh.new()
+	bg_q.size = Vector2(width_m + 0.08, 0.16)
+	bg_m.mesh = bg_q
+	var bg_mat: StandardMaterial3D = StandardMaterial3D.new()
+	bg_mat.albedo_color = Color(0.06, 0.05, 0.09, 0.90)
+	bg_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bg_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	bg_mat.billboard_keep_scale = true
+	bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bg_mat.render_priority = 6
+	bg_m.material_override = bg_mat
+	bg_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(bg_m)
+
+	var fill_m: MeshInstance3D = MeshInstance3D.new()
+	var fq: QuadMesh = QuadMesh.new()
+	fq.size = Vector2(width_m, 0.10)
+	fill_m.mesh = fq
+	var fmat: StandardMaterial3D = StandardMaterial3D.new()
+	fmat.albedo_color = fill_col
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	fmat.billboard_keep_scale = true
+	fmat.render_priority = 7
+	fill_m.material_override = fmat
+	fill_m.position = Vector3(0.0, 0.0, 0.01)
+	fill_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(fill_m)
+
+	return {"root": root, "fill": fill_m, "w": width_m}
+
+
+func _update_hp_bar_3d(bar: Dictionary, frac: float) -> void:
+	if bar.is_empty():
+		return
+	var fill: MeshInstance3D = bar["fill"]
+	var cf: float = clampf(frac, 0.0, 1.0)
+	fill.visible = cf > 0.001
+	fill.scale.x = maxf(0.001, cf)
+
 
 func _build_camera() -> void:
 	_cam = Camera3D.new()
@@ -681,6 +734,9 @@ func _build_hud_and_overlays() -> void:
 		_hud.call("set_region", "Phế Tích Battlefield · 500 năm trước")
 	if _hud.get("vignette") != null:
 		_hud.get("vignette").visible = false
+	var boss_root_init: Control = _hud.get("boss_root")
+	if boss_root_init != null:
+		boss_root_init.set_meta("manual_boss", true)
 	_sync_hud_vitals()
 
 
@@ -703,13 +759,17 @@ func _sync_hud_vitals() -> void:
 	var boss_root: Control = _hud.get("boss_root")
 	var boss_bar: ColorRect = _hud.get("boss_bar")
 	var boss_lbl: Label = _hud.get("boss_label")
+	var show_b: bool = (_stage == 3)
 	if boss_root != null:
-		var show_b: bool = (_stage == 3)
 		boss_root.visible = show_b
 		if show_b and boss_bar != null:
 			boss_bar.size.x = 198.0 * clampf(_m_hp / _m_max_hp, 0.0, 1.0)
 		if show_b and boss_lbl != null:
-			boss_lbl.text = "QUỶ VƯƠNG MALAKOR"
+			boss_lbl.text = "QUỶ VƯƠNG MALAKOR  (%d / %d)" % [ceili(_m_hp), int(_m_max_hp)]
+	if not _malakor_hpbar.is_empty():
+		(_malakor_hpbar["root"] as Node3D).visible = show_b
+		if show_b:
+			_update_hp_bar_3d(_malakor_hpbar, _m_hp / _m_max_hp)
 
 	var obj_lbl: Label = _hud.get("obj_label")
 	if obj_lbl != null:
@@ -844,9 +904,12 @@ func _spawn_enemy(kind: String, pos: Vector3, frozen: bool = false) -> void:
 	spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	root.add_child(spr)
 
+	var hpbar: Dictionary = _make_hp_bar_3d(root, 1.95 if kind == "guard" else 1.65, 1.15 if kind == "guard" else 0.90, Color(0.95, 0.24, 0.28))
+
 	_enemies.append({
 		"node": root,
 		"spr": spr,
+		"hpbar": hpbar,
 		"kind": kind,
 		"hp": 90.0 if kind == "guard" else 48.0,
 		"max_hp": 90.0 if kind == "guard" else 48.0,
@@ -1562,6 +1625,12 @@ func _update_enemies(delta: float) -> void:
 		var en: Node3D = e["node"]
 		var spr: Sprite3D = e["spr"]
 
+		# Update floating 3D overhead HP bar
+		var hpbar: Dictionary = e["hpbar"]
+		if not hpbar.is_empty():
+			(hpbar["root"] as Node3D).visible = (not e["dying"]) and (not e["frozen"])
+			_update_hp_bar_3d(hpbar, float(e["hp"]) / maxf(1.0, float(e["max_hp"])))
+
 		# Animated ash-dissolve / collapse death (Row 2 cols 0..5)
 		if e["dying"]:
 			e["death_t"] = float(e["death_t"]) - delta
@@ -1745,7 +1814,8 @@ func _update_malakor(delta: float) -> void:
 			if dist < 3.25:
 				_damage_player(22.0, _malakor_node.position)
 	elif _m_state == "slash":
-		_malakor_spr.texture = _malakor_tex[10 if _m_st_t > 0.14 else 11]
+		# Use cleaned full-body forward cleave frames f09..f10 (all purple slash energy is real-time 3D VFX!)
+		_malakor_spr.texture = _malakor_tex[8 if _m_st_t > 0.14 else 9]
 		if _m_st_t <= 0.0:
 			_m_state = "recover"
 			_m_st_t = 0.70
@@ -1770,7 +1840,7 @@ func _update_malakor(delta: float) -> void:
 			_m_state = "recover"
 			_m_st_t = 0.72
 	elif _m_state == "windup_slam":
-		_malakor_spr.texture = _malakor_tex[15]
+		_malakor_spr.texture = _malakor_tex[6] # Clean raised-greatsword windup
 		_malakor_spr.modulate = Color(0.95, 0.55, 1.6)
 		if _m_st_t <= 0.0:
 			_m_state = "slam"
@@ -1785,10 +1855,55 @@ func _update_malakor(delta: float) -> void:
 			_m_state = "recover"
 			_m_st_t = 0.90
 	elif _m_state == "recover":
-		_malakor_spr.texture = _malakor_tex[11]
+		_malakor_spr.texture = _malakor_tex[0] # Clean standing recovery (ZERO baked purple crescent!)
 		if _m_st_t <= 0.0:
 			_m_state = "chase"
 			_m_st_t = 0.5
+
+	_resolve_character_separation()
+
+
+func _resolve_character_separation() -> void:
+	## Solid XZ soft-body separation so Boss & monsters NEVER overlap or visually climb onto Kael's head!
+	if _stage == 3 and _malakor_node != null and _malakor_node.visible:
+		var dm: Vector2 = Vector2(_malakor_node.position.x - _player.position.x, _malakor_node.position.z - _player.position.z)
+		var dist_m: float = dm.length()
+		var min_boss_d: float = 1.75
+		if dist_m < min_boss_d:
+			var push_dir: Vector2 = dm.normalized() if dist_m > 0.01 else Vector2(0.0, -1.0)
+			var overlap: float = min_boss_d - dist_m
+			_malakor_node.position.x = clampf(_malakor_node.position.x + push_dir.x * overlap * 0.72, -7.4, 7.4)
+			_malakor_node.position.z = clampf(_malakor_node.position.z + push_dir.y * overlap * 0.72, -4.6, 4.4)
+			_player.position.x = clampf(_player.position.x - push_dir.x * overlap * 0.28, -8.2, 8.2)
+			_player.position.z = clampf(_player.position.z - push_dir.y * overlap * 0.28, -5.0, 5.2)
+
+	for i in range(_enemies.size()):
+		var e: Dictionary = _enemies[i]
+		if e["dead"] or e["dying"]:
+			continue
+		var en: Node3D = e["node"]
+		var dp: Vector2 = Vector2(en.position.x - _player.position.x, en.position.z - _player.position.z)
+		var dist_p: float = dp.length()
+		var min_ep: float = 1.05 if e["kind"] == "guard" else 0.92
+		if dist_p < min_ep:
+			var pd: Vector2 = dp.normalized() if dist_p > 0.01 else Vector2(1.0, 0.0)
+			var ov: float = min_ep - dist_p
+			en.position.x = clampf(en.position.x + pd.x * ov, -8.2, 8.2)
+			en.position.z = clampf(en.position.z + pd.y * ov, -5.0, 5.2)
+		for j in range(i + 1, _enemies.size()):
+			var e2: Dictionary = _enemies[j]
+			if e2["dead"] or e2["dying"]:
+				continue
+			var en2: Node3D = e2["node"]
+			var de: Vector2 = Vector2(en.position.x - en2.position.x, en.position.z - en2.position.z)
+			var d_ee: float = de.length()
+			if d_ee < 0.90:
+				var ed: Vector2 = de.normalized() if d_ee > 0.01 else Vector2(1.0, 0.0)
+				var ov2: float = (0.90 - d_ee) * 0.5
+				en.position.x = clampf(en.position.x + ed.x * ov2, -8.2, 8.2)
+				en.position.z = clampf(en.position.z + ed.y * ov2, -5.0, 5.2)
+				en2.position.x = clampf(en2.position.x - ed.x * ov2, -8.2, 8.2)
+				en2.position.z = clampf(en2.position.z - ed.y * ov2, -5.0, 5.2)
 
 
 func _check_wave_progression() -> void:
