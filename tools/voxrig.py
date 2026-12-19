@@ -210,11 +210,16 @@ def clean_side(W, arm, items):
         kx = np.where(keep[y])[0]
         for x in xs:
             left, right = kx[kx < x], kx[kx > x]
-            if len(left) and len(right):
+            col = keep[:, x]
+            above = col[max(0, y - 6):y].any()
+            below = col[y + 1:y + 7].any()
+            if len(right) and (len(left) or (above and below)):
                 src = right[right > x].min()
                 # lấy màu phía lưng (bên phải), cách 1 px để tránh viền
                 src2 = min(src + 1, right.max()) if (right > src).any() else src
                 out[y, x] = W[y, src2] if keep[y, src2] else W[y, src]
+            elif len(left) and above and below:
+                out[y, x] = W[y, left.max()]
             else:
                 out[y, x] = 0
     # bỏ mảnh vụn rời khỏi thân
@@ -327,6 +332,7 @@ class Model:
                              exp["-x"][Y, X, K], exp["-y"][Y, X, K], exp["+y"][Y, X, K]], 1)
         self.normals = np.array([[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, -1, 0], [0, 1, 0]], np.float32)
         self._finish_parts()
+        self._joint_overlap()
 
     # ------------------------------------------------------------- chia bộ phận theo hình nhìn thẳng
     def segment(self, S, arms_override=None):
@@ -494,12 +500,42 @@ class Model:
         self.joints["footY"] = y1 + 0.5
         self.part_px = part_px
 
+    def _joint_overlap(self):
+        """Nhân đôi 2 hàng voxel ở mỗi khớp sang bộ phận con để khi gập không bị hở."""
+        add = []
+        y = self.vy
+        for par, child, y0, y1 in ((THIGH_L, SHIN_L, self.knee - 2, self.knee), (THIGH_R, SHIN_R, self.knee - 2, self.knee),
+                                   (TORSO, THIGH_L, self.hip - 2, self.hip), (TORSO, THIGH_R, self.hip - 2, self.hip)):
+            sel = (self.part == par) & (y >= y0) & (y < y1)
+            if child in (THIGH_L, THIGH_R):
+                sel &= (self.vx < 32) if child == THIGH_L else (self.vx >= 32)
+            add.append((np.where(sel)[0], child))
+        for side, U, F in (("L", UARM_L, FARM_L), ("R", UARM_R, FARM_R)):
+            if "el" + side in self.joints:
+                ey = self.joints["el" + side][1]
+                sel = (self.part == U) & (y >= ey - 2.5)
+                add.append((np.where(sel)[0], F))
+        if not add:
+            return
+        idx = np.concatenate([a for a, _ in add])
+        parts = np.concatenate([np.full(len(a), c, np.int16) for a, c in add])
+        for name in ("vy", "vx", "vk"):
+            setattr(self, name, np.concatenate([getattr(self, name), getattr(self, name)[idx]]))
+        self.pos = np.concatenate([self.pos, self.pos[idx]])
+        self.col = np.concatenate([self.col, self.col[idx]])
+        self.exp = np.concatenate([self.exp, self.exp[idx]])
+        self.part = np.concatenate([self.part, parts])
+
     def _finish_parts(self):
         self.part = self.part_px[self.vy, self.vx].astype(np.int16)
         inband = self.band3[self.vy, self.vx, self.vk]
         limb = np.isin(self.part, [UARM_L, FARM_L, UARM_R, FARM_R])
         if self.capsules:
-            self.part[limb & ~inband] = TORSO
+            nb = limb & ~inband
+            vy_, vx_ = self.vy[nb], self.vx[nb]
+            leg = np.where(vy_ >= self.knee, np.where(vx_ < 32, SHIN_L, SHIN_R),
+                           np.where(vx_ < 32, THIGH_L, THIGH_R))
+            self.part[nb] = np.where(vy_ >= self.hip, leg, TORSO)
             # tay/đồ cầm tay lấy màu hình gốc (trước khi xoá tay khỏi thân)
             lv = limb & inband
             self.col[lv, 0] = self.fillS_orig[self.vy[lv], self.vx[lv]]
@@ -514,7 +550,7 @@ class Model:
         zs, zh = self.arm_z
         tv = self.t_px[self.vy, self.vx]
         zc = zs + tv * (zh - zs)
-        drop = (arm & ~item & (np.abs(z - zc) > w)) | (item & (np.abs(z - zh) > 1.2))
+        drop = (arm & ~item & (np.abs(z - zc) > w)) | (arm & item & (np.abs(z - zh) > 1.2))
         keep = ~drop
         for name in ("vy", "vx", "vk"):
             setattr(self, name, getattr(self, name)[keep])
