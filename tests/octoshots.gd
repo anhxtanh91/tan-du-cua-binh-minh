@@ -38,6 +38,17 @@ func _run() -> void:
 	sc._sword_picked = true
 	sc._set_clock(600.0)
 	var args: Array = OS.get_cmdline_user_args()
+	if "--flame" in args:
+		sc._set_clock(1290.0)
+		await at("crypt_f1", Vector3(2.6, 0.1, 0.4), "flame_f1")
+		sc._main._candle_seq = ["e", "s"]
+		sc._main.refresh()
+		await wait(0.6)
+		await shot("flame_f1_lit")
+		await at("crypt_f2", Vector3(5.6, 0.1, 0.0), "flame_f2")
+		await at("crypt", Vector3(0.0, 0.1, 1.6), "flame_crypt")
+		get_tree().quit()
+		return
 	if "--world" in args:
 		# rương, sói rừng và trùm tự do (không cần nhận nhiệm vụ)
 		var W = sc._side.world

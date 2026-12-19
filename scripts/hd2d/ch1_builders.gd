@@ -1801,16 +1801,40 @@ static func _build_crypt_candles(parent: Node3D, refs: Dictionary) -> void:
 
 
 ## Quầng lửa nến: tấm billboard cộng sáng, gradient tròn cam ấm.
+## Ngọn lửa pixel art có chuyển động (tools/gen_flame_sheet.py) + quầng sáng mờ phía sau.
+## pos là chỗ chân ngọn lửa (đầu bấc / miệng đuốc) hơi nhô lên; size_m là chiều cao lửa.
 static func _add_flame_glow(parent: Node3D, pos: Vector3, size_m: float) -> MeshInstance3D:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	var qm: QuadMesh = QuadMesh.new()
-	qm.size = Vector2(size_m * 0.7, size_m)
+	qm.size = Vector2(size_m * 0.62, size_m)
 	mi.mesh = qm
-	mi.material_override = _flame_glow_mat()
+	mi.material_override = _flame_sprite_mat()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.position = pos
+	mi.position = pos + Vector3(0.0, size_m * 0.22, 0.0)
 	parent.add_child(mi)
+	var glow: MeshInstance3D = MeshInstance3D.new()
+	var gq: QuadMesh = QuadMesh.new()
+	gq.size = Vector2(size_m * 1.5, size_m * 1.5)
+	glow.mesh = gq
+	glow.material_override = _flame_glow_mat()
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glow.position = Vector3(0.0, -size_m * 0.12, -0.02)
+	mi.add_child(glow)
 	return mi
+
+
+static var _flame_sprite_cache: ShaderMaterial = null
+
+
+static func _flame_sprite_mat() -> ShaderMaterial:
+	if _flame_sprite_cache != null:
+		return _flame_sprite_cache
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = load("res://shaders/flame_sprite.gdshader")
+	m.set_shader_parameter("sheet", load("res://assets/hd2d/fx/flame_sheet.png"))
+	m.render_priority = 3
+	_flame_sprite_cache = m
+	return m
 
 
 static var _glow_mat_cache: StandardMaterial3D = null
@@ -1832,7 +1856,7 @@ static func _flame_glow_mat() -> StandardMaterial3D:
 	gt.height = 32
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	m.albedo_texture = gt
-	m.albedo_color = Color(1.3, 1.1, 0.9, 1.0)
+	m.albedo_color = Color(0.75, 0.50, 0.30, 0.55)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
