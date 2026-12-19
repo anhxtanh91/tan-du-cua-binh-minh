@@ -54,52 +54,191 @@ static func _lip_mat(len_m: float) -> StandardMaterial3D:
 	return m
 
 
-## Viền cỏ rủ xuống trên một cạnh mặt trên (a -> b), mặt quay ra phía ngoài (out).
-static func _lip(parent: Node3D, a: Vector3, b: Vector3, out: Vector3) -> void:
-	var len_m: float = a.distance_to(b)
-	if len_m < 0.3:
-		return
+## v1.02: bậc thềm mềm mại kiểu ảnh mẫu — viền cong lượn sóng, vách hơi phình, mép cỏ bo tròn
+## phủ ra ngoài vách, cỏ rủ chạy theo đường cong. Pháp tuyến mượt nên khối trông tròn trịa, không vuông vức.
+static func _lip_strip_mat() -> StandardMaterial3D:
+	if _cache.has("lip_strip"):
+		return _cache["lip_strip"]
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_texture = _tex("grass_lip")
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 1.0
+	_cache["lip_strip"] = m
+	return m
+
+
+## Vách khối mềm: không nhận bóng tự đổ (bóng răng cưa trên lưới thô trông như vạt đen), sáng tối theo pháp tuyến mượt.
+static func _blob_wall_mat() -> StandardMaterial3D:
+	if _cache.has("blob_wall"):
+		return _cache["blob_wall"]
+	var m: StandardMaterial3D = side_mat().duplicate()
+	m.disable_receive_shadows = true
+	_cache["blob_wall"] = m
+	return m
+
+
+## Đường viền kín của một bậc thềm: siêu-elip (góc bo tròn) + gợn sóng nhiều tần số.
+static func _outline(rx: float, rz: float, seed_v: int, wobble: float) -> PackedVector2Array:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = seed_v
+	var n: int = clampi(int((rx + rz) * 5.0), 22, 56)
+	var ph: Array = [r.randf() * TAU, r.randf() * TAU, r.randf() * TAU, r.randf() * TAU]
+	var expo: float = r.randf_range(2.4, 3.2)
+	var pts: PackedVector2Array = PackedVector2Array()
+	for i in range(n):
+		var t: float = TAU * float(i) / float(n)
+		var c: float = cos(t)
+		var sn: float = sin(t)
+		var ex: float = signf(c) * pow(absf(c), 2.0 / expo)
+		var ez: float = signf(sn) * pow(absf(sn), 2.0 / expo)
+		var k: float = 1.0 + wobble * (0.55 * sin(2.0 * t + ph[0]) + 0.35 * sin(3.0 * t + ph[1]) + 0.22 * sin(5.0 * t + ph[2]) + 0.12 * sin(9.0 * t + ph[3]))
+		pts.append(Vector2(ex * rx * k, ez * rz * k))
+	return pts
+
+
+static func _ring(pts: PackedVector2Array, scale_v: float, y: float, jitter: Array, amp: float) -> PackedVector3Array:
+	var out: PackedVector3Array = PackedVector3Array()
+	for i in range(pts.size()):
+		var p: Vector2 = pts[i] * (scale_v + amp * float(jitter[i]))
+		out.append(Vector3(p.x, y, p.y))
+	return out
+
+
+static func _band(st: SurfaceTool, a: PackedVector3Array, b: PackedVector3Array) -> void:
+	var n: int = a.size()
+	for i in range(n):
+		var j: int = (i + 1) % n
+		st.add_vertex(a[i]); st.add_vertex(b[i]); st.add_vertex(b[j])
+		st.add_vertex(a[i]); st.add_vertex(b[j]); st.add_vertex(a[j])
+
+
+## Một khối bậc thềm mềm: trả về MeshInstance3D của vách (để gắn va chạm).
+static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float, seed_v: int, wobble: float = 0.07, trimesh: bool = true) -> MeshInstance3D:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = seed_v * 7 + 3
+	var pts: PackedVector2Array = _outline(rx, rz, seed_v, wobble)
+	var n: int = pts.size()
+	var jit: Array = []
+	for i in range(n):
+		jit.append(r.randf_range(-1.0, 1.0))
+	# Vách: chân loe nhẹ, giữa phình, gần đỉnh thắt vào một chút dưới mép cỏ
+	var rings: Array = []
+	var levels: Array = [[0.0, 1.06, 0.05], [0.22, 1.02, 0.045], [0.45, 1.04, 0.05], [0.68, 1.0, 0.04], [0.86, 1.01, 0.03], [0.97, 0.975, 0.015]]
+	for lv in levels:
+		rings.append(_ring(pts, float(lv[1]), h * float(lv[0]), jit, float(lv[2])))
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	for k in range(rings.size() - 1):
+		_band(st, rings[k], rings[k + 1])
+	st.generate_normals()
+	var wall: MeshInstance3D = MeshInstance3D.new()
+	wall.mesh = st.commit()
+	wall.material_override = _blob_wall_mat()
+	wall.position = center
+	parent.add_child(wall)
+	# Mép cỏ bo tròn phủ ra ngoài vách + mặt trên hơi vồng
+	var g: SurfaceTool = SurfaceTool.new()
+	g.begin(Mesh.PRIMITIVE_TRIANGLES)
+	g.set_smooth_group(0)
+	var r_under: PackedVector3Array = _ring(pts, 0.985, h - 0.16, jit, 0.01)
+	var r_out: PackedVector3Array = _ring(pts, 1.035, h - 0.05, jit, 0.012)
+	var r_rim: PackedVector3Array = _ring(pts, 1.02, h + 0.03, jit, 0.01)
+	var r_in: PackedVector3Array = _ring(pts, 0.93, h + 0.08, jit, 0.0)
+	var r_mid: PackedVector3Array = _ring(pts, 0.55, h + 0.12, jit, 0.0)
+	_band(g, r_under, r_out)
+	_band(g, r_out, r_rim)
+	_band(g, r_in, r_rim)
+	_band(g, r_mid, r_in)
+	var top_c: Vector3 = Vector3(0.0, h + 0.14, 0.0)
+	for i in range(n):
+		var j: int = (i + 1) % n
+		g.add_vertex(top_c); g.add_vertex(r_mid[i]); g.add_vertex(r_mid[j])
+	g.generate_normals()
+	var cap: MeshInstance3D = MeshInstance3D.new()
+	cap.mesh = g.commit()
+	cap.material_override = grass_mat()
+	cap.position = center
+	parent.add_child(cap)
+	# Cỏ rủ chạy theo đường cong (UV ngang theo chiều dài thực)
+	var l: SurfaceTool = SurfaceTool.new()
+	l.begin(Mesh.PRIMITIVE_TRIANGLES)
+	l.set_normal(Vector3.UP)
+	var top_r: PackedVector3Array = _ring(pts, 1.04, h - 0.03, jit, 0.012)
+	var bot_r: PackedVector3Array = _ring(pts, 1.045, h - 0.42, jit, 0.012)
+	var u: float = 0.0
+	for i in range(n):
+		var j: int = (i + 1) % n
+		var seg: float = top_r[i].distance_to(top_r[j]) / 3.0
+		var u2: float = u + seg
+		l.set_uv(Vector2(u, 0.0)); l.add_vertex(top_r[i])
+		l.set_uv(Vector2(u, 1.0)); l.add_vertex(bot_r[i])
+		l.set_uv(Vector2(u2, 1.0)); l.add_vertex(bot_r[j])
+		l.set_uv(Vector2(u, 0.0)); l.add_vertex(top_r[i])
+		l.set_uv(Vector2(u2, 1.0)); l.add_vertex(bot_r[j])
+		l.set_uv(Vector2(u2, 0.0)); l.add_vertex(top_r[j])
+		u = u2
+	var lip: MeshInstance3D = MeshInstance3D.new()
+	lip.mesh = l.commit()
+	lip.material_override = _lip_strip_mat()
+	lip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lip.position = center
+	parent.add_child(lip)
+	if trimesh:
+		wall.create_trimesh_collision()
+		cap.create_trimesh_collision()
+	return wall
+
+
+## Miệng hang hình vòm: tấm tối có đỉnh bo tròn, quay về phía camera (trục +Z).
+static func arch(parent: Node3D, base: Vector3, w: float, h: float, col: Color) -> MeshInstance3D:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3(0, 0, 1))
+	var hw: float = w * 0.5
+	var sh: float = h - hw * 0.9
+	var outline: PackedVector3Array = PackedVector3Array()
+	outline.append(Vector3(-hw * 1.04, 0.0, 0.0))
+	for i in range(17):
+		var t: float = PI - PI * float(i) / 16.0
+		var wob: float = 1.0 + 0.04 * sin(float(i) * 2.3)
+		outline.append(Vector3(cos(t) * hw * wob, sh + sin(t) * hw * 0.9 * wob, 0.0))
+	outline.append(Vector3(hw * 1.04, 0.0, 0.0))
+	var c: Vector3 = Vector3(0.0, sh * 0.6, 0.0)
+	for i in range(outline.size()):
+		var j: int = (i + 1) % outline.size()
+		st.add_vertex(c); st.add_vertex(outline[j]); st.add_vertex(outline[i])
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_color = col
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mi: MeshInstance3D = MeshInstance3D.new()
-	var q: QuadMesh = QuadMesh.new()
-	q.size = Vector2(len_m + 0.1, 0.55)
-	mi.mesh = q
-	mi.material_override = _lip_mat(len_m)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.mesh = st.commit()
+	mi.material_override = m
+	mi.position = base
 	parent.add_child(mi)
-	mi.position = (a + b) * 0.5 + out * 0.03 + Vector3(0.0, -0.22, 0.0)
-	mi.rotation.y = atan2(out.x, out.z)
+	return mi
 
 
-## Một khối bậc thềm (hộp vách đất + lớp cỏ trên + viền cỏ rủ ba mặt nhìn thấy).
+## Khối có mặt trên phẳng cho lối chơi (gờ đá hái hoa...): hình mềm nhưng va chạm là hộp chính xác.
 static func block(parent: Node3D, center: Vector3, w: float, d: float, h: float, collide: bool = true) -> void:
-	var base_y: float = center.y
-	B.add_box(parent, Vector3(center.x, base_y + h * 0.5 - 0.04, center.z), Vector3(w, h - 0.08, d), side_mat(), collide, true)
-	B.add_box(parent, Vector3(center.x, base_y + h - 0.05, center.z), Vector3(w + 0.06, 0.1, d + 0.06), grass_mat(), false, true)
-	var top: float = base_y + h
-	var hw: float = w * 0.5 + 0.03
-	var hd: float = d * 0.5 + 0.03
-	_lip(parent, Vector3(center.x - hw, top, center.z + hd), Vector3(center.x + hw, top, center.z + hd), Vector3(0, 0, 1))
-	_lip(parent, Vector3(center.x - hw, top, center.z - hd), Vector3(center.x - hw, top, center.z + hd), Vector3(-1, 0, 0))
-	_lip(parent, Vector3(center.x + hw, top, center.z - hd), Vector3(center.x + hw, top, center.z + hd), Vector3(1, 0, 0))
+	blob(parent, center, w * 0.5, d * 0.5, h - 0.1, int(absf(center.x * 13.0 + center.z * 7.0)) + 5, 0.04, false)
+	if collide:
+		B.add_box(parent, Vector3(center.x, center.y + h * 0.5 - 0.04, center.z), Vector3(w, h - 0.08, d), side_mat(), true, false).visible = false
 
 
-## Bậc thềm hữu cơ: khối chính + vài khối phụ lệch mép cho viền lồi lõm tự nhiên, có thể chồng thêm tầng trên.
+## Bậc thềm hữu cơ: khối mềm chính + vài khối nhỏ chồng lấn cho viền lượn, có thể chồng thêm tầng trên.
 static func terrace(parent: Node3D, center: Vector3, w: float, d: float, h: float, seed_v: int, tiers: int = 1, decorate: bool = true, collide: bool = true, max_tree_z: float = 99.0) -> void:
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = seed_v
-	block(parent, center, w, d, h, collide)
-	var nb: int = 2 + int(w * d / 14.0)
-	for i in range(mini(nb, 6)):
-		var bw: float = r.randf_range(0.35, 0.6) * w
-		var bd: float = r.randf_range(0.35, 0.6) * d
-		var side_i: int = r.randi_range(0, 3)
-		var off: Vector3 = Vector3.ZERO
-		match side_i:
-			0: off = Vector3(r.randf_range(-0.3, 0.3) * w, 0, d * 0.5 - bd * 0.25)
-			1: off = Vector3(r.randf_range(-0.3, 0.3) * w, 0, -d * 0.5 + bd * 0.25)
-			2: off = Vector3(-w * 0.5 + bw * 0.25, 0, r.randf_range(-0.3, 0.3) * d)
-			3: off = Vector3(w * 0.5 - bw * 0.25, 0, r.randf_range(-0.3, 0.3) * d)
-		block(parent, center + off, bw, bd, h + r.randf_range(-0.12, 0.08), collide)
+	blob(parent, center, w * 0.5, d * 0.5, h, seed_v, 0.08, collide)
+	var nb: int = 1 + int(w * d / 30.0)
+	for i in range(mini(nb, 3)):
+		var off: Vector3 = Vector3(r.randf_range(-0.35, 0.35) * w, 0.0, r.randf_range(-0.3, 0.3) * d)
+		blob(parent, center + off, w * r.randf_range(0.22, 0.32), d * r.randf_range(0.25, 0.4), h + r.randf_range(-0.25, 0.12), seed_v + 31 * (i + 1), 0.1, collide)
 	if tiers > 1:
 		var c2: Vector3 = center + Vector3(r.randf_range(-0.15, 0.15) * w, h, r.randf_range(-0.2, 0.0) * d)
 		terrace(parent, c2, w * r.randf_range(0.55, 0.7), d * r.randf_range(0.5, 0.65), h * r.randf_range(0.7, 1.0), seed_v + 17, tiers - 1, decorate, collide, max_tree_z)

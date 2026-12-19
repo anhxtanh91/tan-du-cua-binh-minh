@@ -204,6 +204,9 @@ func _build_cliff(p: Node3D) -> Dictionary:
 	# Gờ đá = một bậc thềm cỏ cao 2.4m (mặt trên phẳng để đứng hái hoa)
 	O.block(p, Vector3(5.5, 0.0, -4.75), 7.4, 3.5, 2.4)
 	O.block(p, Vector3(8.6, 0.0, -5.2), 1.6, 2.4, 2.48)
+	# mô đất thấp chồng lấn phía trước cho gờ đá bớt giống bồn tròn
+	O.blob(p, Vector3(8.4, 0.0, -3.3), 1.3, 0.8, 1.2, 77, 0.12)
+	O.blob(p, Vector3(3.0, 0.0, -3.15), 1.0, 0.6, 0.8, 78, 0.12)
 	for bp in [Vector3(9.0, 2.4, -5.6), Vector3(3.0, 2.4, -6.0), Vector3(7.6, 2.4, -3.4)]:
 		O.clump(p, bp, 0.03)
 	O.pine(p, Vector3(8.8, 2.48, -5.8), 1, 0.024)
@@ -286,15 +289,15 @@ func _build_den(p: Node3D) -> Dictionary:
 	# vách đá sau hang, chừa miệng hang ở giữa
 	O.terrace(p, Vector3(-6.8, 0.0, -7.6), 8.6, 3.2, 3.6, 21, 2)
 	O.terrace(p, Vector3(6.0, 0.0, -7.6), 9.8, 3.2, 3.4, 22, 2)
-	O.block(p, Vector3(-0.6, 2.4, -7.6), 3.8, 3.2, 1.8)
-	var rock_m: StandardMaterial3D = O.side_mat()
-	B.add_box(p, Vector3(-0.6, 1.2, -8.4), Vector3(3.6, 2.4, 1.6), rock_m, true, true)
-	# miệng hang tối: lòng hang sâu hút + hai tảng đá chắn mép
-	var cave: MeshInstance3D = B.add_box(p, Vector3(-0.6, 1.2, -6.4), Vector3(3.2, 2.4, 0.6), _mat(Color(0.02, 0.015, 0.02)), true, false)
+	# khối đá tròn trịa ôm lấy miệng hang
+	O.blob(p, Vector3(-0.6, 0.0, -8.5), 2.9, 1.9, 4.0, 23, 0.06)
+	# miệng hang tối hình vòm (không vuông) + va chạm ẩn
+	var cave: MeshInstance3D = O.arch(p, Vector3(-0.6, 0.0, -6.52), 2.9, 2.5, Color(0.02, 0.015, 0.02))
 	cave.name = "cave"
+	B.add_box(p, Vector3(-0.6, 1.2, -6.9), Vector3(3.0, 2.4, 0.6), O.side_mat(), true, false).visible = false
+	# hai tảng đá rêu tròn chắn hai bên mép hang
 	for cx in [-2.4, 1.2]:
-		var cb: MeshInstance3D = B.add_box(p, Vector3(cx, 1.1, -5.9), Vector3(0.7, 2.2, 0.9), rock_m, true, true)
-		cb.rotation.y = 0.2 * signf(cx)
+		O.blob(p, Vector3(cx, 0.0, -6.1), 0.62, 0.5, 1.5, 40 + int(cx * 10.0), 0.12)
 	var bone_m: StandardMaterial3D = _mat(Color(0.86, 0.82, 0.72))
 	for i in range(9):
 		var bp: Vector3 = Vector3(-4.0 + float(i) * 1.1, 0.06, -2.0 + float((i * 7) % 5) * 0.8)
