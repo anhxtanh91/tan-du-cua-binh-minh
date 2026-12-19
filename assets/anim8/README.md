@@ -45,3 +45,12 @@ Các sheet hiện tại được dựng bằng code: `python3 tools/build_anim8.
     `hammer, sweep, water, hoe, pray, sit, eat, read, talk, hawk, stretch, knit, play, draw_water, lamp, lift, doze, stir, chop, wave`.
 - Đạo cụ (búa, rìu, cuốc, chổi, bình tưới, sách, bát, thùng gỗ, len, sào thắp đèn…) là pixel-art nhỏ có viền 1px; thân người chỉ được dịch/xén/gập từ pixel gốc.
 - Lịch trình dùng các hàng này: xem `docs/lich_trinh_npc.md` và `scripts/hd2d/npc_schedule.gd`.
+
+## v0.95 — khung xương 3D (tools/voxrig.py + tools/gen_motion_v3.py)
+- Hình gốc 4 hướng giữ ở `src/<id>.png` (S, W, N, E). Giao 4 bóng hình -> khối voxel mang màu gốc,
+  chia đầu / thân / tay trên + cẳng tay / đùi + cẳng chân / đồ cầm tay, diễn bằng góc khớp.
+- Mốc tay & đồ cầm tay của 11 nhân vật có lịch trình: `ARMS` (hình nhìn thẳng) và `SIDE` (hình nhìn ngang)
+  trong gen_motion_v3.py. Nhân vật khác: tay không tách (chỉ chân bước).
+- Ghi đè hàng 0-15 sheet gốc (thở + đi 8 hướng thật) và toàn bộ sheet ext (chạy + 20 hoạt động).
+- Lyra nhìn từ sau: `python3 tools/gen_lyra_back.py` (vẽ lại ô N trong src/lyra.png).
+- Chạy lại: `python3 tools/gen_motion_v3.py [id...]` rồi `godot --headless --import --path .`
