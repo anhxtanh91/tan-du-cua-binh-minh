@@ -153,23 +153,23 @@ static func build_grove(parent: Node3D) -> Dictionary:
 	B.add_road(parent, Vector3(7.0, 0.02, 0.0), 9.0, 2.4, 0.0, Color(0.80, 0.74, 0.64))
 
 	# Cổ thụ khổng lồ ở trung tâm
-	var big: Sprite3D = B.add_prop_spr(parent, "res://assets/env/tree_oak.png", Vector3(-1.5, 0.0, -4.2), 0.11, true)
+	# cây cổ thụ khổng lồ vẽ pixel art (tools/gen_ancient_tree.py): thân xoắn, hốc cây, rễ trồi, tán rộng, dây leo
+	var big: Sprite3D = B.add_prop_spr(parent, "res://assets/hd2d/octo/ancient_tree.png", Vector3(-1.5, 0.0, -4.6), 0.022, true)
+	if big != null:
+		big.offset.y = float(big.texture.get_height()) * 0.5 - 6.0
 	refs["big_tree"] = big
-	# Rễ cây nổi trên mặt đất quanh gốc
-	var root_m: StandardMaterial3D = _mat(Color(0.36, 0.26, 0.18))
-	for i in range(7):
-		var a: float = PI + float(i) / 6.0 * PI
-		var rr: MeshInstance3D = B.add_cyl(parent, Vector3(-1.5 + cos(a) * 1.4, 0.12, -4.0 - sin(a) * 0.9), 0.08, 0.16, 2.0, root_m, 6, false, true)
-		rr.rotation = Vector3(0.0, -a, PI * 0.5 - 0.15)
-	# Hốc đá phát sáng + Đá Tâm Dương nhịp đập
+	# Hốc đá rêu phủ có rễ cổ thụ ôm quanh, giữa là hốc sáng ấm (pixel art: tools/gen_grove_shrine.py); va chạm hộp ẩn
 	var rock_m: StandardMaterial3D = _mat(Color(0.42, 0.40, 0.36))
-	B.add_box(parent, Vector3(-1.5, 0.25, -2.8), Vector3(1.4, 0.5, 0.9), rock_m, true, true)
+	B.add_box(parent, Vector3(-1.5, 0.25, -2.8), Vector3(1.4, 0.5, 0.9), rock_m, true, false).visible = false
+	var shrine: Sprite3D = B.add_prop_spr(parent, "res://assets/hd2d/octo/grove_shrine.png", Vector3(-1.5, 0.0, -3.0), 0.016, true)
+	if shrine != null:
+		shrine.offset.y = float(shrine.texture.get_height()) * 0.5 - 2.0
 	var stone: MeshInstance3D = MeshInstance3D.new()
 	stone.mesh = B.make_crystal_mesh(0.16, 0.30, 0.20, 0.12, 6, 21)
 	var sm: StandardMaterial3D = _glow(Color(1.0, 0.72, 0.28), 3.0)
 	sm.albedo_color = Color(1.0, 0.85, 0.5)
 	stone.material_override = sm
-	stone.position = Vector3(-1.5, 0.78, -2.8)
+	stone.position = Vector3(-1.5, 0.5, -2.9)
 	parent.add_child(stone)
 	refs["stone"] = stone
 	var sl: OmniLight3D = OmniLight3D.new()
@@ -268,16 +268,12 @@ static func build_camp(parent: Node3D) -> Dictionary:
 	_ground(parent, 30.0, 26.0, Color(0.40, 0.40, 0.30))
 	_forest_ring(parent, 12.5, 10.5, [PI])
 	B.add_road(parent, Vector3(-7.5, 0.02, 0.5), 8.0, 1.8, 0.0, Color(0.62, 0.56, 0.48))
+	# Lều vải bạt chắp vá vẽ pixel art (tools/gen_camp_props.py); va chạm hộp ẩn như cũ
 	var canvas: StandardMaterial3D = _mat(Color(0.52, 0.42, 0.30))
-	var canvas2: StandardMaterial3D = _mat(Color(0.40, 0.30, 0.24))
-	for t in [[Vector3(-2.5, 0.0, -4.5), canvas], [Vector3(3.0, 0.0, -4.0), canvas2], [Vector3(5.2, 0.0, 1.5), canvas]]:
-		var tent: MeshInstance3D = MeshInstance3D.new()
-		var pm: PrismMesh = PrismMesh.new()
-		pm.size = Vector3(2.6, 1.8, 2.4)
-		tent.mesh = pm
-		tent.material_override = t[1]
-		tent.position = (t[0] as Vector3) + Vector3(0.0, 0.9, 0.0)
-		parent.add_child(tent)
+	for t in [[Vector3(-2.5, 0.0, -4.5), "tent_a"], [Vector3(3.0, 0.0, -4.0), "tent_b"], [Vector3(5.2, 0.0, 1.5), "tent_a"]]:
+		var tsp: Sprite3D = B.add_prop_spr(parent, "res://assets/hd2d/octo/%s.png" % t[1], t[0], 0.026, true)
+		if tsp != null:
+			tsp.offset.y = float(tsp.texture.get_height()) * 0.5 - 6.0
 		B.add_box(parent, (t[0] as Vector3) + Vector3(0.0, 0.9, 0.0), Vector3(2.2, 1.6, 2.0), canvas, true, false).visible = false
 	# Lửa trại
 	var fire: Vector3 = Vector3(0.5, 0.0, 0.0)
@@ -297,7 +293,10 @@ static func build_camp(parent: Node3D) -> Dictionary:
 	B.add_prop_spr(parent, "res://assets/env/weapon_rack.png", Vector3(0.6, 0.0, -5.2), 0.032, true)
 	# Rương chiến lợi phẩm của Vane
 	var chest_m: StandardMaterial3D = B.make_mat("res://assets/hd2d/wood_carved.png", Vector3(1, 1, 1), 0.85, Color(0.62, 0.46, 0.30))
-	var chest: MeshInstance3D = B.add_box(parent, Vector3(3.0, 0.3, -2.2), Vector3(0.9, 0.6, 0.6), chest_m, true, true)
+	B.add_box(parent, Vector3(3.0, 0.3, -2.2), Vector3(0.9, 0.6, 0.6), chest_m, true, false).visible = false
+	var chest: Sprite3D = B.add_prop_spr(parent, "res://assets/hd2d/octo/loot_chest.png", Vector3(3.0, 0.0, -2.0), 0.014, true)
+	if chest != null:
+		chest.offset.y = float(chest.texture.get_height()) * 0.5 - 4.0
 	refs["chest"] = chest
 	return refs
 

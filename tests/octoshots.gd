@@ -38,6 +38,114 @@ func _run() -> void:
 	sc._sword_picked = true
 	sc._set_clock(600.0)
 	var args: Array = OS.get_cmdline_user_args()
+	if "--bedroom" in args:
+		sc._set_clock(380.0)
+		await at("backroom", Vector3(0.9, 0.05, -1.05), "phong_ngu_0")
+		sc._set_kael_in_bed(true)
+		await wait(0.5)
+		await shot("phong_ngu")
+		sc._set_kael_in_bed(false)
+		await at("backroom", Vector3(0.5, 0.05, 1.0), "phong_ngu_2")
+		get_tree().quit()
+		return
+	if "--bokeh" in args:
+		sc._set_clock(520.0)
+		await at("woods", Vector3(-4.0, 0.1, 2.0), "bokeh_rung")
+		await at("village", Vector3(0.0, 0.1, 2.0), "bokeh_lang")
+		await at("backroom", Vector3(0.9, 0.05, -1.05), "bokeh_phong")
+		sc._set_clock(1300.0)
+		await at("woods", Vector3(-4.0, 0.1, 2.0), "bokeh_dem")
+		get_tree().quit()
+		return
+	if "--village" in args:
+		sc._set_clock(520.0)
+		await at("village", Vector3(0.0, 0.1, -8.0), "lang_bac")
+		if "--quickv" in args:
+			await at("village", Vector3(-6.0, 0.1, -14.0), "lang_bac_xa")
+			await at("village", Vector3(-14.6, 0.1, -2.0), "lang_nha_tho")
+			await at("village", Vector3(-22.0, 0.1, -12.0), "lang_tay")
+			get_tree().quit()
+			return
+		await at("village", Vector3(-12.0, 0.1, -12.0), "lang_tay_bac")
+		await at("village", Vector3(12.0, 0.1, 4.0), "lang_dong")
+		await at("woods", Vector3(0.0, 0.1, 2.0), "rung_gio_0")
+		for i in range(12):
+			await wait(0.12)
+			await shot("gio_%02d" % i)
+		await at("village", Vector3(-6.0, 0.1, -14.0), "lang_bac_xa")
+		await at("village", Vector3(-14.6, 0.1, -2.0), "lang_nha_tho")
+		for i in range(12):
+			await wait(0.12)
+			await shot("giolang_%02d" % i)
+		get_tree().quit()
+		return
+	if "--flame" in args:
+		sc._set_clock(1290.0)
+		await at("crypt_f1", Vector3(2.6, 0.1, 0.4), "flame_f1")
+		sc._main._candle_seq = ["e", "s"]
+		sc._main.refresh()
+		await wait(0.6)
+		await shot("flame_f1_lit")
+		await at("crypt_f2", Vector3(5.6, 0.1, 0.0), "flame_f2")
+		await at("crypt", Vector3(0.0, 0.1, 1.6), "flame_crypt")
+		get_tree().quit()
+		return
+	if "--world" in args:
+		# rương, sói rừng và trùm tự do (không cần nhận nhiệm vụ)
+		var W = sc._side.world
+		for id in W.LOOT.keys():
+			var d: Array = W.LOOT[id]
+			await at(str(d[0]), (d[1] as Vector3) + Vector3(0.0, 0.1, 2.0), "world_" + id)
+		var g0: int = int(SaveManager.gold()) if SaveManager.has_method("gold") else -1
+		await sc._side.interact("sq_wl_loot_woods_stump")
+		print("world loot ok=", sc._side.interactable_ok("sq_wl_loot_woods_stump"), " potion=", GS.items["potion"], " gold0=", g0)
+		await at("wagon", Vector3(5.0, 0.1, -1.5), "world_alpha")
+		await at("well", Vector3(3.0, 0.1, 3.0), "world_wolves")
+		get_tree().quit()
+		return
+	if "--rumor" in args:
+		# kết cục Julian: sáng hôm sau dân làng bàn tán khi Kael đi ngang
+		await at("grove", Vector3(0.0, 0.1, 3.0), "6_rung_thieng")
+		SaveManager.set_flag("julian_status", "SUICIDE")
+		SaveManager.set_flag("rumor_julian_day", sc._side._day())
+		sc._set_clock(540.0)
+		var best = null
+		await at("village", Vector3(0.0, 0.1, 2.0), "rumor_0")
+		for n in sc._sched_npcs:
+			if str(n["zone"]) == "village" and (n["node"] as Node3D).visible:
+				best = n
+				break
+		if best != null:
+			var np: Vector3 = (best["node"] as Node3D).position + Vector3(0.0, 0.1, 2.2)
+			await at("village", np, "rumor_1")
+			await wait(1.0)
+			await shot("rumor_2")
+			print("rumor bark=", (best["bark"] as Label3D).text, " vis=", (best["bark"] as Label3D).visible)
+		get_tree().quit()
+		return
+	if "--edge" in args:
+		# đi bộ về phía Đông rừng -> phải tự sang làng, rồi đi về phía Tây làng -> tự về rừng
+		await at("woods", Vector3(6.0, 0.1, 0.0), "edge_0")
+		var ev: InputEventKey = InputEventKey.new()
+		ev.keycode = KEY_D
+		ev.physical_keycode = KEY_D
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		for i in range(14):
+			await wait(0.5)
+			print("edge zone=%s" % sc._cur_zone)
+		ev.pressed = false
+		Input.parse_input_event(ev)
+		var ev2: InputEventKey = ev.duplicate()
+		ev2.keycode = KEY_A
+		ev2.physical_keycode = KEY_A
+		ev2.pressed = true
+		Input.parse_input_event(ev2)
+		for i in range(14):
+			await wait(0.5)
+			print("edge2 zone=%s" % sc._cur_zone)
+		get_tree().quit()
+		return
 	if "--ramp" in args:
 		SaveManager.s("ch01_main/vine_snapped", true)
 		SaveManager.s("ch01_main/log_pushed", true)
@@ -56,12 +164,23 @@ func _run() -> void:
 		get_tree().quit()
 		return
 	await at("woods", Vector3(4.0, 0.05, 0.0), "1_rung")
+	if "--corpse" in args:
+		sc._set_clock(480.0)
+		await at("woods", Vector3(-6.0, 0.05, -1.0), "6e_xac_linh")
+		await at("camp", Vector3(-2.0, 0.05, 2.0), "6c_trai")
+		await at("village", Vector3(-4.0, 0.05, 2.0), "9_lang")
+		get_tree().quit()
+		return
 	await at("woods", Vector3(-8.0, 0.05, -6.0), "2_rung_tay_bac")
 	await at("woods", Vector3(-2.0, 0.05, 6.5), "3_rung_nam")
 	await at("cliff", Vector3(0.0, 0.05, 2.0), "4_vach_da")
 	await at("den", Vector3(4.0, 0.05, 1.0), "5_hang_soi")
 	if not "--quick" in args:
 		await at("grove", Vector3(3.0, 0.05, 2.0), "6_rung_thieng")
+		await at("well", Vector3(2.0, 0.05, 2.0), "6b_gieng")
+		await at("camp", Vector3(-2.0, 0.05, 2.0), "6c_trai")
+		await at("wagon", Vector3(0.0, 0.05, 4.0), "6d_duong_mon")
+		await at("woods", Vector3(-6.0, 0.05, -1.0), "6e_xac_linh")
 		sc._set_clock(1350.0)
 		await at("woods", Vector3(4.0, 0.05, 0.0), "7_rung_dem")
 		await at("village", Vector3(0.0, 0.05, 4.2), "8_lang_dem")

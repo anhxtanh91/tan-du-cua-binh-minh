@@ -333,10 +333,52 @@ func _octo_restyle() -> void:
 	for z in ["woods", "cliff", "den"]:
 		O.drop_buried_trees(h._zone_roots[z])
 	# 4 khu rừng của nhiệm vụ phụ: mặt cỏ, lối sỏi và thông mới
+	# viền bậc thềm nhiều tầng làm phông nền (không còn trời trống phía sau), chừa lối ra của từng khu
+	var side_gaps: Dictionary = {
+		"grove": [Vector3(10.6, 0, 0)],
+		"well": [Vector3(0.0, 0, -9.2), Vector3(11.2, 0, 0.5)],
+		"camp": [Vector3(-11.2, 0, 0.5)],
+		"wagon": [Vector3(0.0, 0, 8.8)],
+	}
+	var sd: int = 51
 	for z in ["grove", "well", "camp", "wagon"]:
 		if h._zone_roots.has(z):
 			O.restyle_ground(h._zone_roots[z])
 			O.restyle_trees(h._zone_roots[z], 7)
+			O.frame_zone(h._zone_roots[z], Rect2(-11.3, -9.5, 22.6, 19.0), side_gaps[z], sd)
+			O.drop_buried_trees(h._zone_roots[z])
+			sd += 1
+	# Làng: phông nền phía sau không còn trống trải (người dùng yêu cầu) -> viền đồi bậc thềm phủ thông
+	# quanh làng, chừa Cổng Tây; thêm khóm cỏ ở rìa làng.
+	var v: Node3D = h._zone_roots["village"]
+	O.frame_zone(v, Rect2(-31.0, -28.0, 62.0, 52.0), [Vector3(-31.0, 0, 0.0)], 61)
+	var rr: RandomNumberGenerator = RandomNumberGenerator.new()
+	rr.seed = 62
+	for i in range(70):
+		var a: float = rr.randf() * TAU
+		var r: float = rr.randf_range(21.0, 28.5)
+		var cp: Vector3 = Vector3(cos(a) * r, 0.0, sin(a) * r * 0.9)
+		if cp.x < -17.0 and absf(cp.z) < 4.0:
+			continue
+		O.clump(v, cp, 0.022)
+	# dải cây giữa nhà và đồi (phía Bắc, hai bên), tránh nghĩa trang và Cổng Tây
+	for i in range(46):
+		var tp: Vector3
+		if i < 26:
+			tp = Vector3(rr.randf_range(-29.0, 29.0), 0.0, rr.randf_range(-27.5, -21.5))
+		else:
+			var sx: float = -1.0 if i % 2 == 0 else 1.0
+			tp = Vector3(sx * rr.randf_range(24.0, 29.0), 0.0, rr.randf_range(-21.0, 6.0))
+		if tp.x > 6.0 and tp.x < 24.0 and tp.z > -22.5:
+			continue
+		if tp.x < -20.0 and absf(tp.z) < 5.0:
+			continue
+		if i % 3 == 0:
+			B._tag_tree(B.add_prop_spr(v, "res://assets/env/tree_oak.png", tp, rr.randf_range(0.040, 0.052), true))
+		else:
+			O.pine(v, tp, rr.randi() % 4, rr.randf_range(0.030, 0.040))
+		B.add_prop_spr(v, "res://assets/env/bush.png", tp + Vector3(rr.randf_range(-1.6, 1.6), 0.0, rr.randf_range(0.8, 1.8)), 0.03, true)
+	O.drop_buried_trees(v)
 
 
 ## Thêm vào Rừng Dawnlight: lối đi tới Vách Đá & Hang Sói, xác hươu bị hút cạn + mảnh pha lê tím

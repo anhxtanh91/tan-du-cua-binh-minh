@@ -489,8 +489,9 @@ static func restyle_trees(zone: Node3D, seed_v: int, south_cut: float = 99.0) ->
 				if sp.position.z > south_cut:
 					sp.queue_free()
 					continue
-				sp.texture = _tex("pine_%d" % r.randi_range(0, 3))
-				sp.pixel_size = r.randf_range(0.022, 0.03)
+				var giant: bool = sp.pixel_size > 0.08  # cổ thụ khổng lồ (Rừng Thiêng) giữ dáng to
+				sp.texture = _tex("pine_2" if giant else "pine_%d" % r.randi_range(0, 3))
+				sp.pixel_size = 0.036 if giant else r.randf_range(0.022, 0.03)
 				sp.offset.y = float(sp.texture.get_height()) * 0.5 - 2.0
 				n += 1
 	return n
@@ -517,7 +518,7 @@ static func drop_buried_trees(zone: Node3D) -> int:
 		if sp.texture == null:
 			continue
 		var path: String = sp.texture.resource_path
-		if not (path.contains("pine_") or path.contains("tree_")):
+		if not (path.contains("pine_") or path.contains("tree_") or path.ends_with("bush.png") or path.ends_with("fern.png")):
 			continue
 		var pos: Vector3 = _rel_xf(zone, sp.get_parent() as Node3D) * sp.position
 		for f in feet:
@@ -644,3 +645,44 @@ static func set_atmosphere(env: Environment, sky_mat: ProceduralSkyMaterial, sun
 	for n in zone.get_tree().get_nodes_in_group("octo_day_fx"):
 		if zone.is_ancestor_of(n):
 			(n as Node3D).visible = not night
+
+
+## Gió: mọi sprite cây / cỏ / bụi trong khu được thay material bằng shader đung đưa (shaders/sway_sprite.gdshader).
+# [nghiêng cả khóm (cỏ), độ lay tán theo điểm ảnh, UV.y nơi thân cây bắt đầu (đứng yên), gợn lá]
+const SWAY_KEYS := {"pine_": [0.0, 1.2, 0.88, 0.5], "tree_": [0.0, 1.2, 0.68, 0.5], "ancient_tree": [0.0, 1.5, 0.48, 0.5],
+	"grass": [0.06, 0.0, 1.0, 0.0], "clump": [0.06, 0.0, 1.0, 0.0], "bush": [0.0, 0.8, 1.0, 0.4], "fern": [0.08, 0.0, 1.0, 0.0],
+	"flower": [0.08, 0.0, 1.0, 0.0], "thorns": [0.05, 0.0, 1.0, 0.0], "reed": [0.10, 0.0, 1.0, 0.0], "shrub": [0.0, 0.8, 1.0, 0.4]}
+static var _sway_cache: Dictionary = {}
+
+
+static func add_sway(root: Node) -> int:
+	var n: int = 0
+	for c in root.get_children():
+		n += add_sway(c)
+		var sp: Sprite3D = c as Sprite3D
+		if sp == null or sp.texture == null or not sp.shaded or sp.material_override != null:
+			continue
+		if sp.hframes > 1 or sp.vframes > 1 or sp.billboard != BaseMaterial3D.BILLBOARD_DISABLED:
+			continue
+		var path: String = sp.texture.resource_path.get_file()
+		var cfg: Array = []
+		for k in SWAY_KEYS.keys():
+			if path.contains(k):
+				cfg = SWAY_KEYS[k]
+				break
+		if cfg.is_empty():
+			continue
+		var key: String = sp.texture.resource_path
+		if not _sway_cache.has(key):
+			var m: ShaderMaterial = ShaderMaterial.new()
+			m.shader = load("res://shaders/sway_sprite.gdshader")
+			m.set_shader_parameter("tex", sp.texture)
+			m.set_shader_parameter("sway", cfg[0])
+			m.set_shader_parameter("leaf_px", cfg[1])
+			m.set_shader_parameter("trunk_y", cfg[2])
+			m.set_shader_parameter("ripple", cfg[3])
+			m.set_shader_parameter("tex_size", Vector2(sp.texture.get_width(), sp.texture.get_height()))
+			_sway_cache[key] = m
+		sp.material_override = _sway_cache[key]
+		n += 1
+	return n

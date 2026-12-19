@@ -42,6 +42,7 @@ const ZONE_OFFSETS: Dictionary = {
 var _world_env: WorldEnvironment
 var _sun: DirectionalLight3D
 var _cam: Camera3D
+var _bokeh = null  # đốm sáng bokeh nhiều lớp (bokeh_layer.gd)
 var _dof_mat: ShaderMaterial
 var _hud: CanvasLayer
 var _fade_rect: ColorRect
@@ -55,6 +56,13 @@ var _tod_idx: int = 1 # 0=Afternoon, 1=Morning 06:00, 2=Sunset, 3=Night 22:00
 var _last_tod_ms: int = 0
 var _time_acc: float = 0.0
 var _cinematic_lock: bool = false
+## Lối ra ở mép bản đồ ngoài trời: Kael bước tới là tự sang khu mới, không cần ấn F (người dùng chọn).
+## Cửa nhà/hầm vẫn ấn F như cũ.
+const EDGE_EXITS: Array[String] = ["west_gate", "woods_to_village", "sq_to_grove", "sq_to_well", "sq_to_wagon",
+	"sq_grove_exit", "sq_well_exit", "sq_to_camp", "sq_camp_exit", "sq_wagon_exit",
+	"mq_to_cliff", "mq_to_den", "mq_cliff_exit", "mq_den_exit"]
+var _edge_armed: bool = false  # chỉ kích hoạt sau khi Kael đã rời xa mọi lối ra (tránh vừa tới đã bị đẩy ngược)
+var _edge_busy: bool = false
 var _cam_target: Vector3 = Vector3.ZERO
 var _cam_offset: Vector3 = Vector3(0.0, 5.2, 8.8)
 var _cam_look_add: Vector3 = Vector3(0.0, 0.9, -0.6)
@@ -148,6 +156,9 @@ func _ready() -> void:
 	_build_player()
 	_build_all_npcs_and_interactables()
 	_build_camera()
+	_bokeh = load("res://scripts/hd2d/bokeh_layer.gd").new()
+	add_child(_bokeh)
+	_bokeh.setup(_cam)
 	_build_hud_and_overlays()
 
 	# Initialize Chapter 1 SaveManager state faithfully per 02.Chuong_1.md!
@@ -201,23 +212,22 @@ func _play_sfx(k: String, db: float = -5.0, pitch: float = 1.0) -> void:
 
 
 var _quest_excl_tex: ImageTexture
+var _side_excl_tex: ImageTexture  # dấu ! đỏ cho người giao nhiệm vụ phụ
 
 
 func _build_bubble_textures() -> void:
 	_bubble_tex = _make_speech_bubble(Color(0.96, 0.94, 0.88, 0.92), Color(0.22, 0.17, 0.14, 1.0))
 	_bubble_hi_tex = _make_speech_bubble(Color(1.0, 0.94, 0.72, 1.0), Color(0.75, 0.45, 0.10, 1.0))
 	_quest_excl_tex = _make_quest_exclamation()
+	_side_excl_tex = _make_quest_exclamation(Color(0.92, 0.16, 0.12), Color(1.0, 0.62, 0.52), Color(0.22, 0.03, 0.02))
 
 
-func _make_quest_exclamation() -> ImageTexture:
+func _make_quest_exclamation(gold_c: Color = Color(1.0, 0.84, 0.14, 1.0), hi_c: Color = Color(1.0, 0.98, 0.74, 1.0), out_c: Color = Color(0.20, 0.12, 0.02, 1.0)) -> ImageTexture:
 	## Crisp gleaming golden-yellow '!' marker above NPCs with an active quest!
 	var w: int = 18
 	var h: int = 24
 	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	var out_c: Color = Color(0.20, 0.12, 0.02, 1.0)
-	var gold_c: Color = Color(1.0, 0.84, 0.14, 1.0)
-	var hi_c: Color = Color(1.0, 0.98, 0.74, 1.0)
 	# Upper bar of '!' (x: 6..11, y: 2..14)
 	for y in range(2, 15):
 		for x in range(6, 12):
@@ -426,7 +436,7 @@ func _make_hp_bar_3d(parent: Node3D, y_height: float, width_m: float, fill_col: 
 
 func _build_all_npcs_and_interactables() -> void:
 	# --- BACKROOM (Map_Church_Backroom -> connects to Gian chính Nhà Thờ!) ---
-	_lyra_backroom = _spawn_npc_in("backroom", "lyra_backroom", "Nữ tu Lyra", "lyra", Vector3(-3.6, 0.0, 1.8), 6, 0.035)
+	_lyra_backroom = _spawn_npc_in("backroom", "lyra_backroom", "Nữ tu Lyra", "lyra", Vector3(-2.8, 0.0, 1.85), 6, 0.035)
 	_lyra_backroom.visible = false
 	_lyra_backroom_spr = _lyra_backroom.get_child(0) as Sprite3D
 	# Dedicated gentle warm light on Lyra so she's always bright & crystal clear!
@@ -437,9 +447,9 @@ func _build_all_npcs_and_interactables() -> void:
 	ly_ol.position = Vector3(0.0, 1.4, 0.55)
 	_lyra_backroom.add_child(ly_ol)
 
-	_add_interactable("backroom", "stool_gear", "Kiểm tra kiếm & thẻ tên", Vector3(-1.45, 0.0, -2.15), 2.1)
-	_add_interactable("backroom", "backroom_bed", "Nghỉ tới đêm (22:00)", Vector3(-2.6, 0.0, -1.6), 2.0)
-	_add_interactable("backroom", "backroom_door", "Ra Gian Chính Nhà Thờ", Vector3(-3.9, 0.0, 1.85), 2.1)
+	_add_interactable("backroom", "stool_gear", "Kiểm tra kiếm & thẻ tên", Vector3(0.55, 0.0, -1.95), 2.1)
+	_add_interactable("backroom", "backroom_bed", "Nghỉ tới đêm (22:00)", Vector3(2.0, 0.0, -1.1), 2.0)
+	_add_interactable("backroom", "backroom_door", "Ra Gian Chính Nhà Thờ", Vector3(-2.9, 0.0, 1.85), 2.1)
 
 	# --- VILLAGE (Map_Village_Peacehaven — wide clearances, ZERO stuck NPCs/benches!) ---
 	_maren_village = _spawn_npc_in("village", "maren", "Trưởng làng Maren", "maren", Vector3(-1.8, 0.0, 2.5), 0)
@@ -479,6 +489,10 @@ func _build_all_npcs_and_interactables() -> void:
 	_side.build(self)
 	_main = MAIN_QUEST.new()
 	_main.build(self)
+	_side.build_world()
+	# gió: cây, cỏ, bụi trong mọi khu đều đung đưa
+	for zr in _zone_roots.values():
+		OCTO.add_sway(zr)
 	_setup_schedules()
 
 
@@ -575,6 +589,7 @@ func _build_hud_and_overlays() -> void:
 # ZONE SWITCHING & ATMOSPHERE
 # ==============================================================================
 func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> void:
+	_edge_armed = false
 	if with_fade:
 		_cinematic_lock = true
 		var tw_out: Tween = create_tween()
@@ -620,6 +635,7 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 
 
 func _apply_zone_atmosphere() -> void:
+	_apply_bokeh_mood()
 	var env: Environment = _world_env.environment
 	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
 	OCTO.set_post(_dof_mat, false, _is_night)
@@ -640,8 +656,8 @@ func _apply_zone_atmosphere() -> void:
 		_sun.light_color = Color(1.0, 0.88, 0.64)
 		_sun.light_energy = 0.68
 		_sun.rotation_degrees = Vector3(-44.0, -52.0, 0.0)
-		_cam_offset = Vector3(0.0, 5.8, 8.6)
-		_cam_look_add = Vector3(0.0, 0.85, -0.5)
+		_cam_offset = Vector3(0.0, 6.0, 9.8)
+		_cam_look_add = Vector3(0.0, 1.5, -0.8)
 		_dof_mat.set_shader_parameter("warmth", 0.06)
 		_dof_mat.set_shader_parameter("bloom_strength", 0.16)
 		_dof_mat.set_shader_parameter("mote_intensity", 0.55)
@@ -843,13 +859,14 @@ func _start_chapter1_opening() -> void:
 	_tod_idx = 1
 	_minutes = 360.0
 	_snap_schedules()
-	_enter_zone("backroom", Vector3(-2.35, 0.05, -1.65), false)
+	_enter_zone("backroom", Vector3(0.9, 0.05, -1.05), false)
 	if _hud != null and _hud.has_method("set_vitals"):
 		_hud.call("set_vitals", false) # Hide HP/ST until Lyra gives herbal medicine (per 02.Chuong_1.md Cảnh 2!)
 	if _hud != null and _hud.has_method("show_rot"):
 		_hud.call("show_rot", false)
 	_fade_rect.color.a = 1.0
 	_cinematic_lock = true
+	_set_kael_in_bed(true)
 	var tw: Tween = create_tween()
 	tw.tween_property(_fade_rect, "color:a", 0.0, 1.1)
 	await tw.finished
@@ -858,8 +875,18 @@ func _start_chapter1_opening() -> void:
 	_toast("Cảnh 1 · Căn Phòng Mùi Thuốc Đắng (06:00) — Thử cử động (WASD) và kiểm tra ghế đẩu cạnh giường [F]")
 
 
+## Mở đầu Chương 1: Kael nằm trên giường cho tới lần cử động đầu tiên.
+func _set_kael_in_bed(on: bool) -> void:
+	var kb = _zone_refs.get("backroom", {}).get("kael_bed")
+	if kb != null:
+		(kb as Node3D).visible = on
+	if _player_spr != null:
+		_player_spr.visible = not on
+
+
 func _trigger_first_movement_pain() -> void:
 	_woke_moved = true
+	_set_kael_in_bed(false)
 	_play_sfx("glitch", -4.0, 0.85)
 	_shake(0.28, 0.35)
 	_flash(Color(0.32, 0.06, 0.45, 0.55), 0.45)
@@ -879,7 +906,7 @@ func _run_scene2_lyra_intro() -> void:
 	_cinematic_lock = true
 	_play_sfx("clang", -10.0, 0.65)
 	_lyra_backroom.visible = true
-	_lyra_backroom.position = Vector3(-3.6, 0.0, 1.85)
+	_lyra_backroom.position = Vector3(-2.8, 0.0, 1.85)
 	# Segment 1: Walk East from left wooden door across rug (dir 6 = East, WALK row 14!)
 	_set_npc_motion("lyra_backroom", 6, true)
 	var tw: Tween = create_tween()
@@ -891,7 +918,7 @@ func _run_scene2_lyra_intro() -> void:
 	var zoff_b: Vector3 = ZONE_OFFSETS["backroom"]
 	var k_local: Vector3 = _player.position - zoff_b
 	# Chỗ trống sát tường sau, giữa ghế đẩu và bàn thuốc: Kael luôn ở phía trước (gần camera) hơn cô ấy
-	var stand_p: Vector3 = Vector3(clampf(k_local.x + 1.0, -0.6, 0.6), 0.0, -2.75)
+	var stand_p: Vector3 = Vector3(clampf(k_local.x - 1.0, -0.9, -0.2), 0.0, -2.55)
 	var tw_n: Tween = create_tween()
 	tw_n.tween_property(_lyra_backroom, "position", stand_p, 0.75)
 	await tw_n.finished
@@ -940,7 +967,7 @@ func _run_scene2_lyra_intro() -> void:
 	# Segment 2 exit: Walk West back through left wooden door (dir 2 = West, WALK row 10!)
 	_set_npc_motion("lyra_backroom", 2, true)
 	var tw2b: Tween = create_tween()
-	tw2b.tween_property(_lyra_backroom, "position", Vector3(-3.7, 0.0, 1.85), 0.85)
+	tw2b.tween_property(_lyra_backroom, "position", Vector3(-2.9, 0.0, 1.85), 0.85)
 	await tw2b.finished
 	_set_npc_motion("lyra_backroom", 6, false)
 	_lyra_backroom.visible = false
@@ -1076,7 +1103,7 @@ func _interact_object(id: String) -> void:
 	elif id == "church_to_backroom":
 		# Exiting RIGHT wall of Church Main Hall -> emerge from LEFT wall of Backroom facing East!
 		_p_dir_idx = 6
-		_enter_zone("backroom", Vector3(-3.2, 0.05, 1.85), true)
+		_enter_zone("backroom", Vector3(-2.5, 0.05, 1.85), true)
 	elif id == "church_curtain":
 		if _main != null and await _main.curtain():
 			return
@@ -1829,6 +1856,44 @@ func _unhandled_input(event: InputEvent) -> void:
 			_player_attack()
 
 
+func _edge_exit_ok(oid: String) -> bool:
+	if _side != null and not _side.interactable_ok(oid):
+		return false
+	if _main != null and not _main.interactable_ok(oid):
+		return false
+	return true
+
+
+func _check_edge_exits(busy: bool) -> void:
+	if _edge_busy or _cinematic_lock or busy or get_tree().paused:
+		return
+	if _lyra_fight_on or (_side != null and _side.fight_on):
+		return
+	var local_p: Vector3 = _player.position - ZONE_OFFSETS[_cur_zone]
+	var hit: String = ""
+	var clear: bool = true
+	for obj in _interactables:
+		if obj["zone"] != _cur_zone or not (str(obj["id"]) in EDGE_EXITS):
+			continue
+		if not _edge_exit_ok(str(obj["id"])):
+			continue
+		var p: Vector3 = obj["pos"]
+		var d: float = Vector2(p.x - local_p.x, p.z - local_p.z).length()
+		var r: float = float(obj["radius"])
+		if d < r + 0.4:
+			clear = false
+		if d < r * 0.55:
+			hit = str(obj["id"])
+	if not _edge_armed:
+		_edge_armed = clear
+		return
+	if hit != "":
+		_edge_armed = false
+		_edge_busy = true
+		await _interact_object(hit)
+		_edge_busy = false
+
+
 func _find_nearest_interaction() -> Dictionary:
 	if _lyra_fight_on or (_side != null and _side.fight_on):
 		return {}
@@ -1852,6 +1917,8 @@ func _find_nearest_interaction() -> Dictionary:
 		if obj["zone"] != _cur_zone:
 			continue
 		var oid: String = obj["id"]
+		if oid in EDGE_EXITS:
+			continue  # lối ra mép bản đồ: đi bộ qua là sang khu, không hiện [F]
 		if _side != null and not _side.interactable_ok(oid):
 			continue
 		if _main != null and not _main.interactable_ok(oid):
@@ -1897,8 +1964,30 @@ func _physics_process(delta: float) -> void:
 		_update_player_anim(delta)
 
 	_update_npcs_and_prompt(delta, busy)
+	_check_edge_exits(busy)
 	_update_camera(delta)
+	if _bokeh != null:
+		_bokeh.tick(delta)
 	_sync_hud_vitals_only()
+
+
+## Màu đốm bokeh theo khu và ngày/đêm: nắng vàng ấm ngoài trời, đom đóm xanh lạnh ban đêm,
+## ánh nến ấm trong nhà, tím mờ trong hầm mộ.
+func _apply_bokeh_mood() -> void:
+	if _bokeh == null:
+		return
+	var col: Color = Color(1.0, 0.84, 0.50)
+	var st: float = 1.0
+	if _cur_zone.begins_with("crypt"):
+		col = Color(0.74, 0.52, 1.0)
+		st = 0.55
+	elif _cur_zone in ["backroom", "church", "garan_house"]:
+		col = Color(1.0, 0.74, 0.42)
+		st = 0.6
+	elif _is_night:
+		col = Color(0.55, 0.74, 1.0)
+		st = 0.7
+	_bokeh.set_mood(col, st, true)
 
 
 ## v0.93: nhà to hơn nên dễ che nhân vật — nhà nằm giữa camera và Kael sẽ mờ dần (kiểu HD-2D cắt lớp).
@@ -2306,11 +2395,13 @@ func _update_npcs_and_prompt(delta: float, busy: bool) -> void:
 			var row_i: int = (int(n["dir"]) + 8) if is_mv else int(n["dir"])
 			var fps: float = 11.5 if is_mv else 5.8
 			spr.frame_coords = Vector2i(int(floor((_time_acc + ph) * fps)) % 12, row_i)
-		var has_q: bool = _npc_has_quest(str(n["id"])) or (_main != null and _main.npc_marker(str(n["id"])))
+		var main_q: bool = _npc_has_quest(str(n["id"])) or (_main != null and _main.npc_marker(str(n["id"])))
+		var side_q: bool = not main_q and _side != null and _side.npc_marker(str(n["id"]))
+		var has_q: bool = main_q or side_q
 		var is_near: bool = (node == near_node)
 		bub.position.y = float(n["bub_y"]) + sin(_time_acc * (5.0 if has_q else 3.0) + ph) * (0.08 if has_q else 0.04)
 		if has_q:
-			bub.texture = _quest_excl_tex
+			bub.texture = _quest_excl_tex if main_q else _side_excl_tex
 			bub.pixel_size = 0.024
 		else:
 			bub.texture = _bubble_hi_tex if is_near else _bubble_tex
@@ -2754,10 +2845,21 @@ func _update_schedules(delta: float) -> void:
 				n["bark_t"] = float(n["bark_t"]) - delta
 				if float(n["bark_t"]) <= 0.0:
 					n["bark_t"] = randf_range(14.0, 24.0)
-					if node.position.distance_to(lp) < 9.0:
-						lb.text = str(n["bark_text"])
+					if node.position.distance_to(lp) < 9.0 and float(n.get("rumor_cd", 0.0)) <= 0.0:
+						var rl0: String = _side.rumor_line(_minutes) if (_side != null and str(n["zone"]) == "village") else ""
+						lb.text = rl0 if rl0 != "" else str(n["bark_text"])
 						n["bark_show"] = 3.4
 		var bl: Label3D = n["bark"]
+		# Dân làng bàn tán lời đồn khi Kael đi ngang qua
+		if _cur_zone == "village" and str(n["zone"]) == "village" and node.visible \
+				and node.position.distance_to(lp) < 4.5 and float(n.get("rumor_cd", 0.0)) <= 0.0:
+			var rl: String = _side.rumor_line(_minutes) if _side != null else ""
+			if rl != "":
+				bl.text = rl
+				n["bark_show"] = 4.5
+				n["rumor_cd"] = 25.0
+		if float(n.get("rumor_cd", 0.0)) > 0.0:
+			n["rumor_cd"] = float(n["rumor_cd"]) - delta
 		if float(n["bark_show"]) > 0.0:
 			n["bark_show"] = float(n["bark_show"]) - delta
 			bl.visible = node.visible and float(n["bark_show"]) > 0.0 and str(n["zone"]) == _cur_zone

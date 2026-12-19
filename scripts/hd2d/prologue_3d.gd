@@ -160,7 +160,7 @@ func _load_textures() -> void:
 	_guard_walk_tex = load("res://assets/anim8/iron_guard.png")
 	_guard_combat_tex = load("res://assets/hd2d/guard_combat.png")
 	_arrow_tex = load("res://assets/hd2d/arrow_light.png")
-	_torch_flame_tex = load("res://assets/hd2d/torch_flame.png")
+	_torch_flame_tex = load("res://assets/hd2d/fx/torch_flame_px.png")  # tools/gen_flame_sheet.py
 	_fire_halo_tex = load("res://assets/hd2d/fire_halo.png")
 	_slash_hero_tex = load("res://assets/hd2d/slash_hero.png")
 	_slash_crimson_tex = load("res://assets/hd2d/slash_crimson.png")
@@ -432,13 +432,14 @@ func _build_tall_torch_column(parent: Node3D, pos: Vector3, torch_off: Vector3, 
 	fl.hframes = 8
 	fl.vframes = 1
 	fl.frame = randi() % 8
-	fl.pixel_size = 0.0085
-	fl.offset = Vector2(0.0, 108.0)
+	fl.pixel_size = 0.024
+	fl.offset = Vector2(0.0, 26.0)
 	fl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	fl.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	fl.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	fl.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	fl.shaded = false
 	fl.render_priority = 3
-	fl.modulate = Color(1.25, 1.15, 1.0, 0.98)
+	fl.modulate = Color(1.2, 1.12, 1.0, 1.0)
 	fl.position = flame_pos
 	col_root.add_child(fl)
 	_torch_flames.append(fl)
@@ -1435,10 +1436,10 @@ func _physics_process(delta: float) -> void:
 	for i in range(_torch_flames.size()):
 		var fl: Sprite3D = _torch_flames[i]
 		var ph: float = float(i) * 1.37
-		fl.frame = int(floor(_time_acc * 13.0 + float(i) * 2.3)) % 8
+		fl.frame = int(floor(_time_acc * 10.0 + float(i) * 2.3)) % 8
 		var flick_y: float = 1.0 + sin(_time_acc * 15.0 + ph) * 0.12 + cos(_time_acc * 27.0 + ph * 1.9) * 0.08
 		var flick_x: float = 1.0 + cos(_time_acc * 12.5 + ph * 0.8) * 0.07
-		fl.scale = Vector3(flick_x, flick_y, 1.0)
+		# lửa pixel art: không co giãn sprite (giữ điểm ảnh sắc nét), chỉ quầng sáng và ánh đèn nhấp nháy
 		if i < _torch_halos.size():
 			var hl: Sprite3D = _torch_halos[i]
 			var h_sc: float = 0.92 + (flick_y - 0.85) * 0.48

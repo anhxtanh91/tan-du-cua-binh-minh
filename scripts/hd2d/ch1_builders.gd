@@ -115,161 +115,225 @@ static func _tag_tree(sp: Sprite3D) -> void:
 # 1. MAP_CHURCH_BACKROOM (1:1 human-scaled Church Backroom diorama!)
 # ==============================================================================
 static func build_church_backroom(parent: Node3D) -> Dictionary:
-	var refs: Dictionary = {"lights": [], "sword_node": null, "sunbeam": null}
-	var floor_mat: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(3.4, 2.6, 1.0), 0.88, Color(0.92, 0.88, 0.82))
-	var wall_plaster: StandardMaterial3D = make_mat("res://assets/hd2d/gable_timber.png", Vector3(2.8, 1.3, 1.0), 0.92, Color(0.84, 0.78, 0.68))
-	var wood_dk: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(1.5, 1.0, 1.0), 0.86, Color(0.56, 0.44, 0.34))
-	var wood_mid: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(1.2, 1.0, 1.0), 0.85, Color(0.76, 0.62, 0.46))
+	## Phòng ngủ sau nhà thờ, dựng theo đúng ảnh mẫu của người dùng (assets/source/bedroom_ref/ref_room.png):
+	## phòng hẹp và cao, tường sau bằng đá có cặp cửa sổ vòm nhọn sáng trắng ở giữa, cờ tím treo hai bên,
+	## kệ sách ở góc trái phía sau, giường ở bên phải có hốc gỗ sáng ấm phía sau, thảm đỏ cạnh giường
+	## và thảm đỏ lớn ở tiền cảnh, hai bên là vách gỗ sẫm chìm trong bóng tối.
+	var refs: Dictionary = {"lights": [], "sword_node": null, "sunbeam": null, "kael_bed": null}
+	var HW: float = 3.4      # nửa bề ngang phòng
+	var WH: float = 4.6      # chiều cao tường
+	var floor_mat: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(2.6, 2.6, 1.0), 0.88, Color(0.78, 0.66, 0.54))
+	var stone: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.4, 1.8, 1.0), 0.94, Color(0.74, 0.68, 0.64))
+	var stone_dk: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(0.6, 1.8, 1.0), 0.94, Color(0.42, 0.38, 0.38))
+	var wood_dk: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(0.6, 2.0, 1.0), 0.86, Color(0.36, 0.26, 0.20))
+	var wood_mid: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(1.2, 1.0, 1.0), 0.85, Color(0.66, 0.50, 0.36))
+	var wood_carved: StandardMaterial3D = make_mat("res://assets/hd2d/wood_carved.png", Vector3(1.0, 1.0, 1.0), 0.80, Color(0.86, 0.74, 0.60))
+	var quilt_tex: StandardMaterial3D = make_mat("res://assets/hd2d/quilt_patchwork.png", Vector3(1.4, 1.0, 1.0), 0.92, Color(0.92, 0.86, 0.80))
+	var pillow_mat: StandardMaterial3D = StandardMaterial3D.new()
+	pillow_mat.albedo_color = Color(0.72, 0.70, 0.66)
+	pillow_mat.roughness = 0.92
 	var iron_mat: StandardMaterial3D = StandardMaterial3D.new()
 	iron_mat.albedo_color = Color(0.22, 0.21, 0.24)
 	iron_mat.metallic = 0.65
 	iron_mat.roughness = 0.48
-	var quilt_mat: StandardMaterial3D = make_mat("res://assets/hd2d/vintage_rug.png", Vector3(1.2, 1.2, 1.0), 0.94, Color(0.96, 0.92, 0.82))
-	var pillow_mat: StandardMaterial3D = StandardMaterial3D.new()
-	pillow_mat.albedo_color = Color(0.90, 0.87, 0.80)
-	pillow_mat.roughness = 0.92
-	var ceramic_mat: StandardMaterial3D = StandardMaterial3D.new()
-	ceramic_mat.albedo_color = Color(0.88, 0.86, 0.82)
-	ceramic_mat.roughness = 0.35
-
-	# Cozy room scaled 1:1 to 1.55m-tall Kael & Lyra (8.6m wide x 6.8m deep, walls 3.0m tall!)
-	add_box(parent, Vector3(0.0, -0.20, 0.0), Vector3(8.8, 0.40, 7.0), floor_mat, true, true)
-
-	# Vintage woven rug in center
-	var rug_mi: MeshInstance3D = MeshInstance3D.new()
-	var rq: QuadMesh = QuadMesh.new()
-	rq.size = Vector2(3.4, 2.3)
-	rug_mi.mesh = rq
-	var rug_mat: StandardMaterial3D = make_mat("res://assets/hd2d/vintage_rug.png", Vector3(1, 1, 1), 0.94, Color.WHITE)
-	rug_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rug_mi.material_override = rug_mat
-	rug_mi.position = Vector3(0.0, 0.015, 0.45)
-	rug_mi.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	rug_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(rug_mi)
-
-	# Walls (3.0m high so 1.55m humans feel natural inside!)
-	add_box(parent, Vector3(0.0, 1.50, -3.52), Vector3(9.0, 3.0, 0.28), wall_plaster, true, true)
-	add_box(parent, Vector3(-4.42, 1.50, 0.0), Vector3(0.28, 3.0, 7.2), wall_plaster, true, true)
-	add_box(parent, Vector3(4.42, 1.50, 0.0), Vector3(0.28, 3.0, 7.2), wall_plaster, true, true)
-	add_box(parent, Vector3(0.0, 0.16, 3.48), Vector3(8.8, 0.32, 0.26), wood_dk, true, false)
-
-	# Heavy dark oak corner posts & overhead ceiling rafters
-	for px in [-4.22, 0.0, 4.22]:
-		add_box(parent, Vector3(px, 1.50, -3.34), Vector3(0.26, 3.0, 0.26), wood_dk, false, true)
-	add_box(parent, Vector3(-4.22, 1.50, 3.34), Vector3(0.26, 3.0, 0.26), wood_dk, false, false)
-	add_box(parent, Vector3(4.22, 1.50, 3.34), Vector3(0.26, 3.0, 0.26), wood_dk, false, false)
-	add_box(parent, Vector3(0.0, 2.92, -3.32), Vector3(8.7, 0.22, 0.22), wood_dk, false, true)
-	add_box(parent, Vector3(0.0, 2.86, -1.65), Vector3(8.6, 0.20, 0.20), wood_dk, false, true)
-	add_box(parent, Vector3(-1.3, 2.86, -2.50), Vector3(0.18, 0.18, 1.8), wood_dk, false, true)
-	add_box(parent, Vector3(1.6, 2.86, -2.50), Vector3(0.18, 0.18, 1.8), wood_dk, false, true)
-
-	# Hanging dried herbs & garlic suspended from rafters
-	for hx in [-1.95, 1.45]:
-		var hs: Sprite3D = Sprite3D.new()
-		hs.texture = load("res://assets/hd2d/hanging_herbs.png")
-		hs.pixel_size = 0.0072
-		hs.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		hs.shaded = true
-		hs.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		hs.position = Vector3(hx, 2.38, -1.65)
-		parent.add_child(hs)
-
-	# LEFT WALL: Shuttered window + SOFT FEATHERED morning sunbeam (zero hard box borders!)
-	add_box(parent, Vector3(-4.24, 1.62, -0.75), Vector3(0.12, 1.05, 0.90), wood_dk, false, false)
-	var crack_mat: StandardMaterial3D = StandardMaterial3D.new()
-	crack_mat.albedo_color = Color(1.0, 0.96, 0.78)
-	crack_mat.emission_enabled = true
-	crack_mat.emission = Color(1.0, 0.90, 0.56)
-	crack_mat.emission_energy_multiplier = 2.6
-	add_box(parent, Vector3(-4.17, 1.62, -0.75), Vector3(0.05, 0.90, 0.10), crack_mat, false, false)
-
-	var beam: MeshInstance3D = MeshInstance3D.new()
-	var bq: QuadMesh = QuadMesh.new()
-	bq.size = Vector2(3.4, 1.75)
-	beam.mesh = bq
-	var bmat: StandardMaterial3D = StandardMaterial3D.new()
-	bmat.albedo_texture = load("res://assets/hd2d/sunbeam_soft.png")
-	bmat.albedo_color = Color(1.0, 0.92, 0.65, 0.52)
-	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	beam.material_override = bmat
-	beam.position = Vector3(-2.75, 0.95, -0.45)
-	beam.rotation_degrees = Vector3(12.0, 14.0, -32.0)
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(beam)
-	refs["sunbeam"] = beam
-
-	var sun_ol: OmniLight3D = OmniLight3D.new()
-	sun_ol.light_color = Color(1.0, 0.88, 0.60)
-	sun_ol.light_energy = 1.45
-	sun_ol.omni_range = 6.0
-	sun_ol.position = Vector3(-3.3, 1.55, -0.65)
-	parent.add_child(sun_ol)
-	refs["lights"].append(sun_ol)
-
-	# Extra richly crafted HD-2D furniture materials
-	var wood_carved: StandardMaterial3D = make_mat("res://assets/hd2d/wood_carved.png", Vector3(1.0, 1.0, 1.0), 0.80, Color(0.95, 0.86, 0.74))
-	var quilt_tex: StandardMaterial3D = make_mat("res://assets/hd2d/quilt_patchwork.png", Vector3(1.4, 1.0, 1.0), 0.92, Color.WHITE)
-	var barrel_mat: StandardMaterial3D = make_mat("res://assets/hd2d/barrel_wood.png", Vector3(2.0, 1.0, 1.0), 0.86, Color.WHITE)
-	var crate_mat: StandardMaterial3D = make_mat("res://assets/hd2d/crate_wood.png", Vector3(1.0, 1.0, 1.0), 0.88, Color.WHITE)
-	var door_tex: StandardMaterial3D = make_mat("res://assets/hd2d/door_arch_wood.png", Vector3(1.0, 1.0, 1.0), 0.82, Color.WHITE)
 	var brass_mat: StandardMaterial3D = StandardMaterial3D.new()
 	brass_mat.albedo_color = Color(0.88, 0.70, 0.30)
 	brass_mat.metallic = 0.78
 	brass_mat.roughness = 0.28
-	var flame_mat: StandardMaterial3D = StandardMaterial3D.new()
-	flame_mat.albedo_color = Color(1.0, 0.92, 0.56)
-	flame_mat.emission_enabled = true
-	flame_mat.emission = Color(1.0, 0.76, 0.24)
-	flame_mat.emission_energy_multiplier = 3.0
+	var warm_glow: StandardMaterial3D = StandardMaterial3D.new()
+	warm_glow.albedo_color = Color(0.86, 0.56, 0.30)
+	warm_glow.emission_enabled = true
+	warm_glow.emission = Color(0.95, 0.58, 0.26)
+	warm_glow.emission_energy_multiplier = 0.5
 
-	# LEFT FRONT: Detailed Arched Gothic Oak Door to Church Main Hall (East wall of Main Hall!)
-	add_box(parent, Vector3(-4.24, 1.04, 1.85), Vector3(0.18, 2.12, 1.28), wood_dk, false, true)
-	var bdoor_q: MeshInstance3D = MeshInstance3D.new()
-	var bdq: QuadMesh = QuadMesh.new()
-	bdq.size = Vector2(1.10, 1.98)
-	bdoor_q.mesh = bdq
-	bdoor_q.material_override = door_tex
-	bdoor_q.position = Vector3(-4.14, 1.02, 1.85)
-	bdoor_q.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-	parent.add_child(bdoor_q)
-	add_box(parent, Vector3(-4.08, 0.03, 1.85), Vector3(0.24, 0.05, 1.24), wood_mid, false, false)
+	# --- sàn + tường
+	add_box(parent, Vector3(0.0, -0.20, 0.0), Vector3(HW * 2.0 + 0.4, 0.40, 7.4), floor_mat, true, true)
+	add_box(parent, Vector3(0.0, WH * 0.5, -3.52), Vector3(HW * 2.0 + 0.6, WH, 0.28), stone, true, true)
+	add_box(parent, Vector3(-HW - 0.14, WH * 0.5, 0.0), Vector3(0.28, WH, 7.4), wood_dk, true, true)
+	add_box(parent, Vector3(HW + 0.14, WH * 0.5, 0.0), Vector3(0.28, WH, 7.4), wood_dk, true, true)
+	add_box(parent, Vector3(0.0, 0.16, 3.6), Vector3(HW * 2.0, 0.32, 0.26), wood_dk, true, false)
+	# vách gỗ sẫm hai bên: cột gỗ dày + gờ ngang, như hai dãy cột chìm trong bóng tối của ảnh mẫu
+	for sx in [-1.0, 1.0]:
+		for pz in [-3.2, -1.2, 0.9, 2.9]:
+			add_box(parent, Vector3(sx * (HW - 0.12), WH * 0.5, pz), Vector3(0.30, WH, 0.34), wood_dk, false, true)
+		add_box(parent, Vector3(sx * (HW - 0.08), 0.9, 0.0), Vector3(0.16, 0.10, 7.2), wood_mid, false, false)
+		add_box(parent, Vector3(sx * (HW - 0.08), 2.6, 0.0), Vector3(0.16, 0.12, 7.2), wood_mid, false, false)
+	# cột đá hai bên cửa sổ + gờ đá hoa văn chạy dưới bậu cửa
+	for px in [-HW + 0.35, -1.25, 1.25, HW - 0.35]:
+		add_box(parent, Vector3(px, WH * 0.5, -3.30), Vector3(0.36, WH, 0.24), stone_dk, false, true)
+	add_box(parent, Vector3(0.0, 1.00, -3.32), Vector3(HW * 2.0, 0.22, 0.16), stone_dk, false, false)
+	add_box(parent, Vector3(0.0, 0.12, -3.33), Vector3(HW * 2.0, 0.24, 0.14), stone_dk, false, false)
 
-	# LEFT WALL: Detailed Iron-Bound Domed Storage Chest
-	_build_detailed_chest(parent, Vector3(-3.76, 0.0, -0.10), wood_carved, wood_dk, iron_mat, brass_mat)
+	# --- cặp cửa sổ vòm nhọn sáng trắng ở giữa tường sau
+	var win: Sprite3D = add_prop_spr(parent, "res://assets/hd2d/church_window_pair.png", Vector3(0.0, 1.08, -3.36), 0.027, false)
+	if win != null:
+		win.offset.y = float(win.texture.get_height()) * 0.5
+		win.shaded = false
+		win.modulate = Color(1.08, 1.06, 1.04)
+	# cờ tím: trái cửa sổ, phải cửa sổ, và trên kệ sách
+	for bp in [Vector3(-1.85, 2.3, -3.35), Vector3(1.85, 2.3, -3.35), Vector3(-2.85, 2.6, -3.35)]:
+		var ban: Sprite3D = add_prop_spr(parent, "res://assets/hd2d/church_banner.png", bp, 0.024, false)
+		if ban != null:
+			ban.offset.y = float(ban.texture.get_height()) * 0.5
+	# vệt sáng trắng từ cửa sổ đổ xuống sàn
+	var beam: MeshInstance3D = MeshInstance3D.new()
+	var bq: QuadMesh = QuadMesh.new()
+	bq.size = Vector2(1.9, 4.2)
+	beam.mesh = bq
+	var bmat: StandardMaterial3D = StandardMaterial3D.new()
+	bmat.albedo_texture = load("res://assets/hd2d/sunbeam_soft.png")
+	bmat.albedo_color = Color(0.92, 0.95, 1.0, 0.55)
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam.material_override = bmat
+	beam.position = Vector3(0.0, 1.5, -1.9)
+	beam.rotation_degrees = Vector3(-55.0, 0.0, 0.0)
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(beam)
+	refs["sunbeam"] = beam
+	var sun_ol: OmniLight3D = OmniLight3D.new()
+	sun_ol.light_color = Color(0.90, 0.93, 1.0)
+	sun_ol.light_energy = 1.7
+	sun_ol.omni_range = 6.0
+	sun_ol.position = Vector3(0.0, 2.4, -2.3)
+	parent.add_child(sun_ol)
+	refs["lights"].append(sun_ol)
 
-	# BACK-LEFT CORNER: Handcrafted 1:1 Patchwork Wooden Bed with turned posts, quilt & pillow
-	var bed_x: float = -3.05
-	var bed_z: float = -2.48
-	# Frame rails + legs
-	add_box(parent, Vector3(bed_x, 0.22, bed_z), Vector3(1.86, 0.22, 1.02), wood_carved, true, true)
-	for bpx in [bed_x - 0.88, bed_x + 0.88]:
-		for bpz in [bed_z - 0.48, bed_z + 0.48]:
-			var post_h: float = 0.88 if bpx < bed_x else 0.64
-			add_box(parent, Vector3(bpx, post_h * 0.5, bpz), Vector3(0.10, post_h, 0.10), wood_dk, false, true)
-			add_cyl(parent, Vector3(bpx, post_h + 0.05, bpz), 0.02, 0.055, 0.10, brass_mat, 8, false, false)
-	# Slatted headboard & footboard
-	add_box(parent, Vector3(bed_x - 0.88, 0.54, bed_z), Vector3(0.07, 0.56, 0.92), wood_carved, false, true)
-	add_box(parent, Vector3(bed_x - 0.88, 0.84, bed_z), Vector3(0.10, 0.08, 0.98), wood_dk, false, true)
-	add_box(parent, Vector3(bed_x + 0.88, 0.42, bed_z), Vector3(0.07, 0.34, 0.92), wood_carved, false, true)
-	# Mattress + folded cream linen sheet + stitched patchwork quilt + plump pillow
-	add_box(parent, Vector3(bed_x, 0.35, bed_z), Vector3(1.68, 0.14, 0.92), pillow_mat, false, true)
-	add_box(parent, Vector3(bed_x + 0.20, 0.43, bed_z), Vector3(1.30, 0.12, 0.96), quilt_tex, false, true)
-	add_box(parent, Vector3(bed_x - 0.44, 0.44, bed_z), Vector3(0.14, 0.10, 0.95), pillow_mat, false, false)
-	add_box(parent, Vector3(bed_x - 0.62, 0.47, bed_z), Vector3(0.36, 0.14, 0.66), pillow_mat, false, true)
+	# --- kệ sách góc trái phía sau (quay ra phòng)
+	add_box(parent, Vector3(-2.45, 1.0, -3.08), Vector3(1.40, 2.0, 0.44), wood_carved, true, true)
+	add_box(parent, Vector3(-2.45, 2.04, -3.05), Vector3(1.52, 0.10, 0.52), wood_dk, false, true)
+	var bs_quad: MeshInstance3D = MeshInstance3D.new()
+	var bsq: QuadMesh = QuadMesh.new()
+	bsq.size = Vector2(1.30, 1.90)
+	bs_quad.mesh = bsq
+	bs_quad.material_override = make_mat("res://assets/hd2d/bookshelf_front.png", Vector3(1, 1, 1), 0.85)
+	bs_quad.position = Vector3(-2.45, 1.0, -2.85)
+	parent.add_child(bs_quad)
+	# ghế gỗ và bàn nhỏ bên trái, giữa phòng
+	add_box(parent, Vector3(-2.55, 0.62, 0.4), Vector3(0.90, 0.06, 0.62), wood_carved, true, true)
+	for lx in [-2.9, -2.2]:
+		for lz in [0.18, 0.62]:
+			add_box(parent, Vector3(lx, 0.30, lz), Vector3(0.07, 0.60, 0.07), wood_dk, false, true)
+	add_cyl(parent, Vector3(-2.75, 0.74, 0.38), 0.05, 0.06, 0.18, pillow_mat, 8, false, false)
+	add_box(parent, Vector3(-2.45, 0.40, 1.25), Vector3(0.50, 0.06, 0.46), wood_mid, true, true)
+	add_box(parent, Vector3(-2.45, 0.72, 1.46), Vector3(0.50, 0.62, 0.06), wood_mid, false, true)
+	for lx in [-2.66, -2.24]:
+		for lz in [1.06, 1.44]:
+			add_box(parent, Vector3(lx, 0.20, lz), Vector3(0.06, 0.40, 0.06), wood_dk, false, true)
 
-	# BEDSIDE 4-LEGGED STOOL holding detailed weapon_chipped_greatsword + metallic KAEL tag!
-	var stool_pos: Vector3 = Vector3(-1.45, 0.0, -2.55)
+	# --- thảm đỏ: thảm nhỏ cạnh giường, thảm lớn ở tiền cảnh
+	var rug_mat: StandardMaterial3D = make_mat("res://assets/hd2d/rug_red_diamond.png", Vector3(1, 1, 1), 0.94, Color.WHITE)
+	rug_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	for rg in [[Vector3(0.15, 0.015, -1.35), Vector2(2.1, 1.35)], [Vector3(0.0, 0.015, 2.05), Vector2(3.6, 2.3)]]:
+		var rug_mi: MeshInstance3D = MeshInstance3D.new()
+		var rq: QuadMesh = QuadMesh.new()
+		rq.size = rg[1]
+		rug_mi.mesh = rq
+		rug_mi.material_override = rug_mat
+		rug_mi.position = rg[0]
+		rug_mi.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+		rug_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(rug_mi)
+
+	# --- kệ lọ thuốc gỗ sáng ấm phía sau giường (như ảnh mẫu)
+	add_box(parent, Vector3(2.05, 0.95, -3.26), Vector3(2.30, 1.70, 0.16), wood_dk, false, true)
+	add_box(parent, Vector3(2.05, 0.98, -3.17), Vector3(2.0, 1.30, 0.03), warm_glow, false, false)
+	var jar_cols: Array = [Color(0.30, 0.18, 0.12), Color(0.40, 0.26, 0.16), Color(0.24, 0.14, 0.10), Color(0.46, 0.32, 0.20), Color(0.34, 0.22, 0.14)]
+	var ji: int = 0
+	for sy in [0.86, 1.36]:
+		add_box(parent, Vector3(2.05, sy, -3.05), Vector3(2.10, 0.06, 0.30), wood_carved, false, true)
+		for jx in range(7):
+			var jm: StandardMaterial3D = StandardMaterial3D.new()
+			jm.albedo_color = jar_cols[ji % jar_cols.size()]
+			jm.roughness = 0.5
+			var jh: float = 0.16 + 0.06 * float((ji * 7) % 3)
+			add_cyl(parent, Vector3(1.20 + float(jx) * 0.28, sy + 0.03 + jh * 0.5, -3.05), 0.075, 0.085, jh, jm, 8, false, false)
+			ji += 1
+	add_box(parent, Vector3(2.05, 1.84, -3.10), Vector3(2.40, 0.12, 0.34), wood_carved, false, true)
+	var bed_ol: OmniLight3D = OmniLight3D.new()
+	bed_ol.light_color = Color(1.0, 0.74, 0.40)
+	bed_ol.light_energy = 0.85
+	bed_ol.omni_range = 4.6
+	bed_ol.position = Vector3(2.0, 1.3, -2.7)
+	parent.add_child(bed_ol)
+	refs["lights"].append(bed_ol)
+	var lamp_ol: OmniLight3D = OmniLight3D.new()
+	lamp_ol.light_color = Color(1.0, 0.78, 0.42)
+	lamp_ol.light_energy = 0.55
+	lamp_ol.omni_range = 5.0
+	lamp_ol.position = Vector3(1.0, 1.1, -1.0)
+	parent.add_child(lamp_ol)
+	refs["lights"].append(lamp_ol)
+
+	# --- giường bốn cột ga trắng ngà kê trên bục gỗ; đầu giường + gối ở bên PHẢI (như ảnh mẫu)
+	var bed_x: float = 1.95
+	var bed_z: float = -1.75
+	# khối 3D phủ texture pixel art (tools/gen_church_bed.py) để đúng phối cảnh của phòng
+	var BW: float = 2.0
+	var BD: float = 1.36
+	var frame_m: StandardMaterial3D = StandardMaterial3D.new()
+	frame_m.albedo_color = Color(0.30, 0.17, 0.11)
+	frame_m.roughness = 0.8
+	add_box(parent, Vector3(bed_x, 0.16, bed_z), Vector3(BW, 0.30, BD), frame_m, true, true)        # khung
+	var front_m: StandardMaterial3D = make_mat("res://assets/hd2d/bed_front.png", Vector3(1, 1, 1), 0.8)
+	front_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_bed_quad(parent, Vector3(bed_x, 0.16, bed_z + BD * 0.5 + 0.004), Vector2(BW, 0.30), Vector3.ZERO, front_m)
+	var side_m: StandardMaterial3D = StandardMaterial3D.new()
+	side_m.albedo_color = Color(0.46, 0.34, 0.22)
+	side_m.roughness = 0.95
+	add_box(parent, Vector3(bed_x, 0.36, bed_z), Vector3(BW - 0.08, 0.10, BD - 0.06), side_m, false, true)  # nệm
+	var sheet_m: StandardMaterial3D = make_mat("res://assets/hd2d/bed_sheet.png", Vector3(1, 1, 1), 0.95, Color(0.72, 0.64, 0.56))
+	sheet_m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_bed_quad(parent, Vector3(bed_x, 0.412, bed_z), Vector2(BW - 0.08, BD - 0.06), Vector3(-90, 0, 0), sheet_m)
+	add_box(parent, Vector3(bed_x + 0.72, 0.45, bed_z - 0.10), Vector3(0.36, 0.09, 0.80), pillow_mat, false, true)  # gối (phải)
+	# 4 cột tròn gỗ đỏ sẫm có đốt tiện + núm
+	var post_m: StandardMaterial3D = StandardMaterial3D.new()
+	post_m.albedo_color = Color(0.22, 0.09, 0.07)
+	post_m.roughness = 0.7
+	var ring_m: StandardMaterial3D = StandardMaterial3D.new()
+	ring_m.albedo_color = Color(0.20, 0.08, 0.06)
+	for bpx in [bed_x - BW * 0.5, bed_x + BW * 0.5]:
+		for bpz in [bed_z - BD * 0.5, bed_z + BD * 0.5]:
+			add_cyl(parent, Vector3(bpx, 0.36, bpz), 0.075, 0.08, 0.72, post_m, 10, false, true)
+			for ry in [0.22, 0.50]:
+				add_cyl(parent, Vector3(bpx, ry, bpz), 0.088, 0.088, 0.035, ring_m, 10, false, false)
+			add_cyl(parent, Vector3(bpx, 0.76, bpz), 0.035, 0.09, 0.09, post_m, 10, false, false)
+	# chăn gấp ở chân giường (khi giường trống)
+	var fold: MeshInstance3D = add_box(parent, Vector3(bed_x - 0.68, 0.44, bed_z), Vector3(0.40, 0.06, 0.90), pillow_mat, false, true)
+	# Kael nằm (mở đầu Chương 1): chăn khối 3D phủ thân + sprite đầu quay thẳng về camera (không bị dẹt)
+	var kb: Node3D = Node3D.new()
+	kb.visible = false
+	parent.add_child(kb)
+	var blanket_m: StandardMaterial3D = StandardMaterial3D.new()
+	blanket_m.albedo_color = Color(0.50, 0.48, 0.47)
+	blanket_m.roughness = 0.95
+	add_box(kb, Vector3(bed_x - 0.22, 0.47, bed_z + 0.02), Vector3(1.20, 0.12, 0.96), blanket_m, false, true)
+	add_box(kb, Vector3(bed_x - 0.22, 0.54, bed_z + 0.02), Vector3(1.10, 0.04, 0.62), blanket_m, false, false)  # phồng theo thân
+	var fold_m: StandardMaterial3D = StandardMaterial3D.new()
+	fold_m.albedo_color = Color(0.72, 0.70, 0.67)
+	add_box(kb, Vector3(bed_x + 0.40, 0.49, bed_z + 0.02), Vector3(0.10, 0.15, 0.98), fold_m, false, true)   # mép chăn gập ở ngực
+	var kh: Sprite3D = Sprite3D.new()
+	kh.texture = load("res://assets/hd2d/kael_lying_head.png")
+	kh.pixel_size = 0.034
+	kh.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	kh.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	kh.shaded = false
+	kh.modulate = Color(1.0, 0.92, 0.82)
+	kh.offset = Vector2(0, 7)
+	kh.position = Vector3(bed_x + 0.68, 0.47, bed_z + 0.30)
+	kh.rotation_degrees = Vector3(-23.0, 0.0, 0.0)   # đối diện camera phòng (cam nghiêng ~23 độ)
+	kb.add_child(kh)
+	kb.visibility_changed.connect(func() -> void: fold.visible = not kb.visible)
+	refs["kael_bed"] = kb
+
+	# --- ghế đẩu cạnh đầu giường: kiếm mẻ + thẻ tên KAEL
+	var stool_pos: Vector3 = Vector3(0.55, 0.0, -2.35)
 	add_box(parent, stool_pos + Vector3(0.0, 0.36, 0.0), Vector3(0.58, 0.06, 0.48), wood_carved, true, true)
 	for slx in [-0.21, 0.21]:
 		for slz in [-0.17, 0.17]:
 			add_box(parent, stool_pos + Vector3(slx, 0.17, slz), Vector3(0.06, 0.34, 0.06), wood_dk, false, true)
-	add_box(parent, stool_pos + Vector3(0.0, 0.13, -0.17), Vector3(0.42, 0.04, 0.04), wood_dk, false, false)
-	add_box(parent, stool_pos + Vector3(0.0, 0.13, 0.17), Vector3(0.42, 0.04, 0.04), wood_dk, false, false)
 	var sw_root: Node3D = Node3D.new()
 	sw_root.position = stool_pos + Vector3(0.0, 0.40, 0.0)
 	parent.add_child(sw_root)
@@ -280,7 +344,6 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	blade_mat.emission_enabled = true
 	blade_mat.emission = Color(0.95, 0.86, 0.58)
 	blade_mat.emission_energy_multiplier = 0.45
-	# Greatsword blade + fuller ridge + crossguard + leather grip + brass pommel
 	add_box(sw_root, Vector3(0.08, 0.025, 0.0), Vector3(0.86, 0.025, 0.11), blade_mat, false, false)
 	add_box(sw_root, Vector3(-0.34, 0.03, 0.0), Vector3(0.06, 0.05, 0.32), iron_mat, false, false)
 	add_box(sw_root, Vector3(-0.46, 0.028, 0.0), Vector3(0.18, 0.04, 0.05), wood_dk, false, false)
@@ -293,103 +356,17 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	add_box(sw_root, Vector3(0.16, 0.04, 0.16), Vector3(0.20, 0.025, 0.12), tag_mat, false, false)
 	refs["sword_node"] = sw_root
 
-	# BACK WALL: Multi-Shelf Apothecary Cabinet + Wall Shelf + Ceramic Jars + Dripping Candle
-	add_box(parent, Vector3(-0.35, 0.48, -3.10), Vector3(0.84, 0.96, 0.44), wood_carved, true, true)
-	add_box(parent, Vector3(-0.35, 0.97, -3.08), Vector3(0.92, 0.06, 0.50), wood_dk, false, true)
-	# Ceramic ointment jar + rolled bandages on cabinet top
-	add_cyl(parent, Vector3(-0.52, 1.08, -3.06), 0.07, 0.08, 0.16, ceramic_mat, 8, false, false)
-	add_cyl(parent, Vector3(-0.22, 1.06, -3.04), 0.06, 0.06, 0.12, pillow_mat, 8, false, false)
-	# Wall shelf with brackets + glowing candle in brass saucer
-	add_box(parent, Vector3(-0.35, 1.64, -3.26), Vector3(1.02, 0.06, 0.28), wood_dk, false, false)
-	add_box(parent, Vector3(-0.74, 1.54, -3.28), Vector3(0.06, 0.18, 0.20), wood_dk, false, false)
-	add_box(parent, Vector3(0.04, 1.54, -3.28), Vector3(0.06, 0.18, 0.20), wood_dk, false, false)
-	add_cyl(parent, Vector3(-0.62, 1.68, -3.22), 0.09, 0.09, 0.025, brass_mat, 8, false, false)
-	add_cyl(parent, Vector3(-0.62, 1.79, -3.22), 0.036, 0.04, 0.20, pillow_mat, 8, false, false)
-	add_cyl(parent, Vector3(-0.62, 1.92, -3.22), 0.008, 0.024, 0.07, flame_mat, 6, false, false)
-	add_cyl(parent, Vector3(-0.18, 1.75, -3.22), 0.055, 0.065, 0.16, ceramic_mat, 8, false, false)
-	var candle_ol: OmniLight3D = OmniLight3D.new()
-	candle_ol.light_color = Color(1.0, 0.74, 0.34)
-	candle_ol.light_energy = 1.35
-	candle_ol.omni_range = 5.4
-	candle_ol.position = Vector3(-0.62, 1.98, -2.95)
-	parent.add_child(candle_ol)
-	refs["lights"].append(candle_ol)
-
-	# BACK WALL RIGHT: Detailed Apothecary Desk with drawers, open book, herbs, vials & brass oil lantern
-	add_box(parent, Vector3(1.28, 0.68, -2.85), Vector3(1.90, 0.08, 0.86), wood_carved, true, true)
-	add_box(parent, Vector3(1.28, 0.56, -2.85), Vector3(1.74, 0.16, 0.74), wood_dk, false, true)
-	# Twin drawer fronts with brass handles
-	for drx in [0.84, 1.72]:
-		add_box(parent, Vector3(drx, 0.56, -2.47), Vector3(0.68, 0.12, 0.03), wood_mid, false, false)
-		add_box(parent, Vector3(drx, 0.56, -2.44), Vector3(0.14, 0.03, 0.03), brass_mat, false, false)
-	for lx in [0.44, 2.12]:
-		for lz in [-2.50, -3.20]:
-			add_box(parent, Vector3(lx, 0.33, lz), Vector3(0.09, 0.66, 0.09), wood_dk, false, true)
-	# Open herbal journal + mortar & pestle + apothecary potion vials
-	add_box(parent, Vector3(0.76, 0.735, -2.82), Vector3(0.42, 0.03, 0.30), wood_dk, false, false)
-	add_box(parent, Vector3(0.66, 0.755, -2.82), Vector3(0.18, 0.025, 0.26), pillow_mat, false, false)
-	add_box(parent, Vector3(0.86, 0.755, -2.82), Vector3(0.18, 0.025, 0.26), pillow_mat, false, false)
-	add_cyl(parent, Vector3(1.14, 0.77, -2.72), 0.09, 0.06, 0.10, ceramic_mat, 8, false, false)
-	var pot_g: StandardMaterial3D = StandardMaterial3D.new()
-	pot_g.albedo_color = Color(0.36, 0.90, 0.62)
-	pot_g.emission_enabled = true
-	pot_g.emission = Color(0.28, 0.82, 0.50)
-	pot_g.emission_energy_multiplier = 0.85
-	var pot_r: StandardMaterial3D = StandardMaterial3D.new()
-	pot_r.albedo_color = Color(0.92, 0.34, 0.36)
-	pot_r.emission_enabled = true
-	pot_r.emission = Color(0.86, 0.24, 0.28)
-	pot_r.emission_energy_multiplier = 0.75
-	add_cyl(parent, Vector3(1.38, 0.81, -2.96), 0.04, 0.075, 0.18, pot_g, 8, false, false)
-	add_cyl(parent, Vector3(1.54, 0.79, -2.88), 0.035, 0.06, 0.14, pot_r, 8, false, false)
-	# Detailed Brass Oil Lantern (base + glowing glass globe + brass cap)
-	var lan_mat: StandardMaterial3D = StandardMaterial3D.new()
-	lan_mat.albedo_color = Color(1.0, 0.90, 0.52)
-	lan_mat.emission_enabled = true
-	lan_mat.emission = Color(1.0, 0.74, 0.28)
-	lan_mat.emission_energy_multiplier = 2.4
-	add_cyl(parent, Vector3(1.90, 0.75, -2.74), 0.11, 0.12, 0.06, brass_mat, 8, false, false)
-	add_cyl(parent, Vector3(1.90, 0.88, -2.74), 0.085, 0.09, 0.20, lan_mat, 8, false, false)
-	add_cyl(parent, Vector3(1.90, 1.01, -2.74), 0.04, 0.11, 0.07, brass_mat, 8, false, false)
-	var desk_ol: OmniLight3D = OmniLight3D.new()
-	desk_ol.light_color = Color(1.0, 0.78, 0.42)
-	desk_ol.light_energy = 2.05
-	desk_ol.omni_range = 7.4
-	desk_ol.position = Vector3(1.65, 1.35, -1.85)
-	parent.add_child(desk_ol)
-	refs["lights"].append(desk_ol)
-
-	# RIGHT WALL: Framed Crown-Cornice Bookshelf + Detailed Washstand + Hooped Barrels + Braced Crate
-	add_box(parent, Vector3(3.65, 1.02, -2.35), Vector3(0.56, 2.04, 1.52), wood_carved, true, true)
-	add_box(parent, Vector3(3.62, 2.08, -2.35), Vector3(0.66, 0.10, 1.64), wood_dk, false, true)
-	var bs_quad: MeshInstance3D = MeshInstance3D.new()
-	var bsq: QuadMesh = QuadMesh.new()
-	bsq.size = Vector2(1.40, 1.92)
-	bs_quad.mesh = bsq
-	bs_quad.material_override = make_mat("res://assets/hd2d/bookshelf_front.png", Vector3(1, 1, 1), 0.85)
-	bs_quad.position = Vector3(3.35, 1.02, -2.35)
-	bs_quad.rotation_degrees = Vector3(0.0, -90.0, 0.0)
-	parent.add_child(bs_quad)
-
-	# Washstand with turned legs, lower shelf, towel rail, porcelain basin + water + pitcher
-	add_box(parent, Vector3(3.45, 0.64, 1.05), Vector3(0.84, 0.07, 0.70), wood_carved, true, true)
-	add_box(parent, Vector3(3.45, 0.22, 1.05), Vector3(0.74, 0.05, 0.60), wood_mid, false, true)
-	for wlx in [3.08, 3.82]:
-		for wlz in [0.75, 1.35]:
-			add_box(parent, Vector3(wlx, 0.32, wlz), Vector3(0.07, 0.64, 0.07), wood_dk, false, true)
-	add_box(parent, Vector3(3.01, 0.48, 1.05), Vector3(0.04, 0.26, 0.34), pillow_mat, false, false)
-	add_cyl(parent, Vector3(3.36, 0.74, 1.04), 0.23, 0.14, 0.14, ceramic_mat, 10, false, false)
-	var water_disc: StandardMaterial3D = StandardMaterial3D.new()
-	water_disc.albedo_color = Color(0.28, 0.62, 0.78)
-	water_disc.roughness = 0.14
-	add_cyl(parent, Vector3(3.36, 0.78, 1.04), 0.18, 0.18, 0.02, water_disc, 10, false, false)
-	add_cyl(parent, Vector3(3.68, 0.80, 0.90), 0.055, 0.095, 0.26, ceramic_mat, 8, false, false)
-	# Iron-Hooped Wooden Barrels (with recessed top rims) & Cross-Braced Supply Crate
-	for bpos in [Vector3(1.30, 0.0, 2.65), Vector3(1.96, 0.0, 2.65)]:
-		add_cyl(parent, bpos + Vector3(0.0, 0.32, 0.0), 0.25, 0.27, 0.64, barrel_mat, 12, true, true)
-		add_cyl(parent, bpos + Vector3(0.0, 0.65, 0.0), 0.23, 0.23, 0.03, wood_dk, 10, false, false)
-	add_box(parent, Vector3(2.96, 0.32, 2.62), Vector3(0.86, 0.64, 0.72), crate_mat, true, true)
-
+	# --- cửa gỗ vòm ở vách trái phía trước (ra gian chính nhà thờ)
+	var door_tex: StandardMaterial3D = make_mat("res://assets/hd2d/door_arch_wood.png", Vector3(1.0, 1.0, 1.0), 0.82, Color.WHITE)
+	add_box(parent, Vector3(-HW - 0.02, 1.04, 1.85), Vector3(0.18, 2.12, 1.28), wood_dk, false, true)
+	var bdoor_q: MeshInstance3D = MeshInstance3D.new()
+	var bdq: QuadMesh = QuadMesh.new()
+	bdq.size = Vector2(1.10, 1.98)
+	bdoor_q.mesh = bdq
+	bdoor_q.material_override = door_tex
+	bdoor_q.position = Vector3(-HW + 0.10, 1.02, 1.85)
+	bdoor_q.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	parent.add_child(bdoor_q)
 	return refs
 
 
@@ -988,6 +965,17 @@ static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material
 	add_box(h, Vector3(mw * 0.34, 0.32 + mh + 1.32, -0.55), Vector3(0.40, 1.05, 0.40), stone_mat, false, true)
 
 
+static func _bed_quad(parent: Node3D, pos: Vector3, size: Vector2, rot: Vector3, mat: Material) -> void:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var q: QuadMesh = QuadMesh.new()
+	q.size = size
+	mi.mesh = q
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot
+	parent.add_child(mi)
+
+
 static func _add_window(parent: Node3D, pos: Vector3, size: Vector2, win_mats: Array) -> void:
 	var wm: StandardMaterial3D = make_mat("res://assets/hd2d/window_shutter.png", Vector3(1, 1, 1), 0.75)
 	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -1298,8 +1286,8 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 
 	# 6. Cây thu lá cam quanh nhà thờ + lá rụng
 	var autumn: Color = Color(1.35, 0.74, 0.46)
-	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(-wing_out - 1.6, 0.0, -1.4), 0.048, true, autumn))
-	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(wing_out + 0.6, 0.0, -5.2), 0.044, true, autumn))
+	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(-wing_out - 2.8, 0.0, -1.4), 0.048, true, autumn))  # tán không chạm tường
+	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(wing_out + 2.6, 0.0, -5.2), 0.044, true, autumn))
 	var leaf_m: StandardMaterial3D = StandardMaterial3D.new()
 	leaf_m.albedo_color = Color(0.62, 0.26, 0.12)
 	leaf_m.roughness = 1.0
@@ -1801,16 +1789,40 @@ static func _build_crypt_candles(parent: Node3D, refs: Dictionary) -> void:
 
 
 ## Quầng lửa nến: tấm billboard cộng sáng, gradient tròn cam ấm.
+## Ngọn lửa pixel art có chuyển động (tools/gen_flame_sheet.py) + quầng sáng mờ phía sau.
+## pos là chỗ chân ngọn lửa (đầu bấc / miệng đuốc) hơi nhô lên; size_m là chiều cao lửa.
 static func _add_flame_glow(parent: Node3D, pos: Vector3, size_m: float) -> MeshInstance3D:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	var qm: QuadMesh = QuadMesh.new()
-	qm.size = Vector2(size_m * 0.7, size_m)
+	qm.size = Vector2(size_m * 0.62, size_m)
 	mi.mesh = qm
-	mi.material_override = _flame_glow_mat()
+	mi.material_override = _flame_sprite_mat()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.position = pos
+	mi.position = pos + Vector3(0.0, size_m * 0.22, 0.0)
 	parent.add_child(mi)
+	var glow: MeshInstance3D = MeshInstance3D.new()
+	var gq: QuadMesh = QuadMesh.new()
+	gq.size = Vector2(size_m * 1.5, size_m * 1.5)
+	glow.mesh = gq
+	glow.material_override = _flame_glow_mat()
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glow.position = Vector3(0.0, -size_m * 0.12, -0.02)
+	mi.add_child(glow)
 	return mi
+
+
+static var _flame_sprite_cache: ShaderMaterial = null
+
+
+static func _flame_sprite_mat() -> ShaderMaterial:
+	if _flame_sprite_cache != null:
+		return _flame_sprite_cache
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = load("res://shaders/flame_sprite.gdshader")
+	m.set_shader_parameter("sheet", load("res://assets/hd2d/fx/flame_sheet.png"))
+	m.render_priority = 3
+	_flame_sprite_cache = m
+	return m
 
 
 static var _glow_mat_cache: StandardMaterial3D = null
@@ -1832,7 +1844,7 @@ static func _flame_glow_mat() -> StandardMaterial3D:
 	gt.height = 32
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	m.albedo_texture = gt
-	m.albedo_color = Color(1.3, 1.1, 0.9, 1.0)
+	m.albedo_color = Color(0.75, 0.50, 0.30, 0.55)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1871,22 +1883,27 @@ static func build_dawnlight_woods(parent: Node3D) -> Dictionary:
 	add_box(parent, Vector3(0.0, 1.5, -10.6), Vector3(28.0, 4.0, 0.6), mat_stone, true, false).visible = false
 	add_box(parent, Vector3(0.0, 1.5, 10.6), Vector3(28.0, 4.0, 0.6), mat_stone, true, false).visible = false
 
-	add_box(parent, Vector3(-8.4, 1.4, -6.2), Vector3(1.4, 2.8, 1.4), mat_stone, true, true)
-	add_box(parent, Vector3(-6.2, 0.75, -6.6), Vector3(1.1, 1.5, 1.1), mat_stone, true, true)
-	add_box(parent, Vector3(-7.4, 0.35, -4.6), Vector3(2.4, 0.7, 0.9), mat_stone, true, true)
+	# Chân tháp canh đổ nát: vẽ pixel art (tools/gen_patrol_corpse.py), va chạm vẫn là các hộp ẩn như cũ
+	add_box(parent, Vector3(-8.4, 1.4, -6.2), Vector3(1.4, 2.8, 1.4), mat_stone, true, false).visible = false
+	add_box(parent, Vector3(-6.2, 0.75, -6.6), Vector3(1.1, 1.5, 1.1), mat_stone, true, false).visible = false
+	add_box(parent, Vector3(-7.4, 0.35, -4.6), Vector3(2.4, 0.7, 0.9), mat_stone, true, false).visible = false
+	var ruin: Sprite3D = add_prop_spr(parent, "res://assets/hd2d/octo/tower_ruin.png", Vector3(-7.5, 0.0, -6.3), 0.019, true)
+	if ruin != null:
+		ruin.offset.y = float(ruin.texture.get_height()) * 0.5 - 4.0
 
 	var rel_root: Node3D = Node3D.new()
 	rel_root.position = Vector3(-7.0, 0.0, -3.2)
 	parent.add_child(rel_root)
-	var body_m: StandardMaterial3D = StandardMaterial3D.new()
-	body_m.albedo_color = Color(0.32, 0.36, 0.44)
-	add_box(rel_root, Vector3(0.0, 0.16, 0.0), Vector3(1.15, 0.28, 0.55), body_m, false, true)
-	var note_m: StandardMaterial3D = StandardMaterial3D.new()
-	note_m.albedo_color = Color(1.0, 0.94, 0.72)
-	note_m.emission_enabled = true
-	note_m.emission = Color(1.0, 0.85, 0.45)
-	note_m.emission_energy_multiplier = 1.4
-	add_box(rel_root, Vector3(0.35, 0.28, 0.12), Vector3(0.28, 0.04, 0.22), note_m, false, false)
+	# Xác lính tuần tra biên giới nằm úp, giáo gãy, mũ rơi, mảnh giấy nhàu trong tay (pixel art chi tiết)
+	var corpse: Sprite3D = add_prop_spr(rel_root, "res://assets/hd2d/octo/patrol_corpse.png", Vector3(0.0, 0.0, 0.0), 0.017, true)
+	if corpse != null:
+		corpse.offset.y = float(corpse.texture.get_height()) * 0.5 - 6.0
+	var nl: OmniLight3D = OmniLight3D.new()
+	nl.light_color = Color(1.0, 0.86, 0.5)
+	nl.light_energy = 0.25
+	nl.omni_range = 1.0
+	nl.position = Vector3(0.9, 0.25, 0.25)
+	rel_root.add_child(nl)
 	refs["relic_node"] = rel_root
 
 	# v1.00: chỉ còn bông nở giữa trưa trong rừng; 2 bông kia ở Vách Đá & Hang Sói (ch1_main_quest.gd)
