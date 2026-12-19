@@ -41,6 +41,17 @@ const ITEM_NAMES := {
 	"item_fisher_charm": "Bùa Bình An Của Ngư Dân (+10% hồi thể lực gần bờ biển)",
 	"item_plague_treatise": "Hồ Sơ Y Thuật Cổ",
 	"weapon_bone_steel": "Thép Xương Đêm (+8 sát thương lên quái đêm)",
+	# Nhiệm vụ phụ Chương 1 (02b.Nhiem_vu_phu_chuong_1.md)
+	"item_sunheart_stone": "Đá Tâm Dương",
+	"charm_living_root": "Bùa Rễ Sống (tự hồi máu chậm khi đứng trong vùng rừng cây)",
+	"weapon_sunheart_blade": "Kiếm Lõi Tâm Dương",
+	"item_bloodstained_ribbon": "Dải Ruy Băng Dính Bùn",
+	"item_secret_love_letter": "Bức Thư Hẹn Ước",
+	"item_clara_silver_ring": "Chiếc Nhẫn Bạc Của Clara",
+	"item_wraith_tear": "Lệ Oán Linh",
+	"item_vance_grain_sacks": "3 bao hạt giống lúa mì (gia huy Gia Tộc Vance)",
+	"charm_dry_straw": "Bùa Hộ Mệnh Rơm Khô (giảm 15% sát thương từ quái vật rừng)",
+	"item_corpse_moss_salve": "Thuốc Mỡ Tử Thi",
 }
 
 var data := {}
@@ -82,7 +93,22 @@ func reset() -> void:
 			"sq02_03_outcome": "NONE",
 			"sq02_04_outcome": "NONE",
 			"global_price_multiplier": 1.0,
+			"garan_shop_open": true,
+			"dawn_woods_state": "THRIVING",
+			"bandit_camp_cleared": false,
+			"julian_status": "ALIVE",
+			"julian_scheduled_suicide": false,
+			"apothecary_shop_open": true,
 		},
+		"ch01_side_quests": {
+			"sq01_heart_of_woods": "NOT_STARTED",
+			"sq02_well_broken_vows": "NOT_STARTED",
+			"sq03_winter_granary": "NOT_STARTED",
+			"sq04_night_gravekeeper": "NOT_STARTED",
+		},
+		# Tiến độ từng bước của nhiệm vụ phụ Chương 1 (stage, manh mối, ngày rừng mục rữa...)
+		"ch01_side": {"sq01": 0, "sq02": 0, "sq03": 0, "sq04": 0, "clues": [], "rot_day": -1,
+			"salve": 0, "forge_lvl": 0, "bram_trade": true},
 		"peacehaven_state": {
 			"barrier_integrity": 1.0,
 			"toma_survived": false,

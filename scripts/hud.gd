@@ -741,8 +741,17 @@ func show_dialog(lines: Array, on_done := Callable()) -> void:
 		help_panel.visible = false
 	if minimap != null:
 		minimap.visible = false
-	_dialog_lines = lines
+	# Chữ trong ( ) là ghi chú kịch bản cho người làm game, không hiển thị cho người chơi
+	_dialog_lines = []
+	for ln in lines:
+		var t := strip_notes(str(ln[1]))
+		if t != "":
+			_dialog_lines.append([ln[0], t])
 	_dialog_idx = 0
+	if _dialog_lines.is_empty():
+		if on_done.is_valid():
+			on_done.call()
+		return
 	_dialog_done = on_done
 	dialog_panel.visible = true
 	_show_line()
@@ -751,7 +760,7 @@ func show_dialog(lines: Array, on_done := Callable()) -> void:
 
 func _show_line() -> void:
 	var ln: Array = _dialog_lines[_dialog_idx]
-	dialog_name.text = ln[0]
+	dialog_name.text = strip_notes(str(ln[0]))
 	dialog_text.text = ln[1]
 	_set_portrait(str(ln[0]))
 
@@ -759,9 +768,11 @@ func _show_line() -> void:
 ## Người nói -> [id chân dung, màu nhuộm]. Thứ tự quan trọng (tên dài trước).
 const PORTRAITS := [
 	["Kael", "kael", Color.WHITE], ["???", "kael", Color.WHITE],
+	["Vệ Thần", "guardian", Color.WHITE], ["Clara", "clara", Color.WHITE], ["Julian", "noble", Color.WHITE],
+	["Soren", "mage", Color.WHITE], ["Mort", "elder", Color(0.82, 0.80, 0.76)], ["Người Đàn Ông Tị Nạn", "porter", Color(0.80, 0.78, 0.74)],
 	["Cung thủ Tiên Tộc", "aelion", Color.WHITE], ["Aelion", "aelion", Color.WHITE],
 	["Chiến binh Người Lùn", "thrain", Color.WHITE], ["Thrain", "thrain", Color.WHITE],
-	["Nữ tu Lyra", "lyra", Color.WHITE], ["Lyra", "lyra_dark", Color.WHITE],
+	["Lyra (Biến dị)", "lyra_dark", Color.WHITE], ["Nữ tu Lyra", "lyra", Color.WHITE], ["Lyra", "lyra_dark", Color.WHITE],
 	["Maren", "elder", Color.WHITE], ["Orin", "elder", Color(0.85, 0.82, 0.9)],
 	["Ông lão", "elder", Color.WHITE], ["Ông cụ", "elder", Color.WHITE], ["Cụ già", "elder", Color.WHITE],
 	["Bà cụ", "elder_f", Color.WHITE], ["Garan", "garan", Color.WHITE], ["Lính gác", "guard", Color.WHITE],
@@ -827,6 +838,22 @@ func _advance_dialog() -> void:
 
 
 var _menu_bottom := false
+var _menu_sel := 0
+var _menu_items: Array[PanelContainer] = []
+var _menu_regex := RegEx.create_from_string("\\[[^\\]]*\\]\\s*")
+static var _paren_regex := RegEx.create_from_string("\\([^()]*\\)")
+static var _space_regex := RegEx.create_from_string("[ \\t]{2,}")
+
+
+## Bỏ mọi đoạn trong ( ) (ghi chú/diễn xuất trong kịch bản) và dọn khoảng trắng thừa.
+static func strip_notes(t: String) -> String:
+	var prev := ""
+	while prev != t:  # xử lý cả ngoặc lồng nhau
+		prev = t
+		t = _paren_regex.sub(t, "", true)
+	t = _space_regex.sub(t, " ", true)
+	t = t.replace(" .", ".").replace(" ,", ",").replace(" !", "!").replace(" ?", "?").replace(" …", "…")
+	return t.strip_edges()
 
 
 ## options: Array của {text, enabled, cb}
@@ -845,30 +872,43 @@ func show_menu(title: String, desc: String, options: Array, cancelable := true, 
 			has_npc_portrait = true
 			break
 	_menu_bottom = bottom_dialog or has_npc_portrait
-	menu_title.text = title
-	menu_desc.text = desc
+	menu_title.text = strip_notes(title)
+	menu_desc.text = strip_notes(desc)
 	menu_desc.visible = desc != ""
 	_menu_opts = options
 	for c in menu_list.get_children():
 		c.queue_free()
 	var w_item := 384.0 if _menu_bottom else 340.0
+	_menu_items.clear()
+	_menu_sel = -1
 	for i in range(options.size()):
 		var o: Dictionary = options[i]
-		var col := Color("#ffe8b0") if (_menu_bottom and o["enabled"]) else (Color.WHITE if o["enabled"] else Color(0.5, 0.5, 0.55))
-		var ol := _label("[%d] %s" % [i + 1, o["text"]], FONT_S, col)
+		# Không đánh số, bỏ các nhãn trong ngoặc vuông: lựa chọn đang trỏ tới sẽ sáng lên
+		var txt := strip_notes(_menu_regex.sub(str(o["text"]), "", true))
+		var item := PanelContainer.new()
+		item.custom_minimum_size = Vector2(w_item, 0)
+		var ol := _label(txt, FONT_S, Color.WHITE)
+		ol.name = "Text"
 		ol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ol.custom_minimum_size = Vector2(w_item, 0)
+		ol.custom_minimum_size = Vector2(w_item - 8, 0)
+		ol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		item.add_child(ol)
 		if o["enabled"]:
-			ol.mouse_filter = Control.MOUSE_FILTER_STOP
-			ol.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			item.mouse_filter = Control.MOUSE_FILTER_STOP
+			item.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			var idx := i
-			ol.gui_input.connect(func(ev: InputEvent):
+			item.gui_input.connect(func(ev: InputEvent):
 				if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 					_choose(idx))
-		menu_list.add_child(ol)
+			item.mouse_entered.connect(func(): _menu_select(idx))
+			if _menu_sel < 0:
+				_menu_sel = i
+		menu_list.add_child(item)
+		_menu_items.append(item)
+	_menu_select(maxi(_menu_sel, 0))
 	var hint_l := menu_panel.find_child("Hint", true, false) as Label
 	if hint_l:
-		hint_l.text = "[1-%d / Click] chọn" % options.size() + ("  ·  [Esc / F] đóng" if cancelable else "")
+		hint_l.text = "W/S ↑↓ chọn  ·  F / Enter xác nhận" + ("  ·  Esc đóng" if cancelable else "")
 	menu_panel.custom_minimum_size = Vector2(400 if _menu_bottom else 352, 56)
 	menu_panel.size = Vector2(400 if _menu_bottom else 352, 56)
 	menu_panel.visible = true
@@ -876,6 +916,47 @@ func show_menu(title: String, desc: String, options: Array, cancelable := true, 
 		_set_portrait(title)
 	_center_menu.call_deferred()
 	get_tree().paused = true
+
+
+func _menu_select(i: int) -> void:
+	if _menu_items.is_empty():
+		return
+	_menu_sel = clampi(i, 0, _menu_items.size() - 1)
+	for k in range(_menu_items.size()):
+		var item: PanelContainer = _menu_items[k]
+		var on := k == _menu_sel
+		var enabled: bool = _menu_opts[k]["enabled"]
+		var sb := StyleBoxFlat.new()
+		sb.content_margin_left = 4
+		sb.content_margin_right = 4
+		sb.content_margin_top = 1
+		sb.content_margin_bottom = 1
+		if on and enabled:
+			sb.bg_color = Color(0.95, 0.78, 0.36, 0.22)
+			sb.border_color = Color("#e8c46a")
+			sb.border_width_left = 2
+		else:
+			sb.bg_color = Color(0, 0, 0, 0)
+		item.add_theme_stylebox_override("panel", sb)
+		var lbl := item.get_node("Text") as Label
+		if not enabled:
+			lbl.add_theme_color_override("font_color", Color(0.45, 0.45, 0.5))
+		elif on:
+			lbl.add_theme_color_override("font_color", Color("#fff4c8"))
+		else:
+			lbl.add_theme_color_override("font_color", Color(0.62, 0.58, 0.52))
+
+
+func _menu_move(step: int) -> void:
+	if _menu_items.is_empty():
+		return
+	var n := _menu_items.size()
+	var i := _menu_sel
+	for _k in range(n):
+		i = posmod(i + step, n)
+		if _menu_opts[i]["enabled"]:
+			break
+	_menu_select(i)
 
 
 func _center_menu() -> void:
@@ -949,7 +1030,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			_choose(3)
 		elif event.is_action_pressed("menu_5"):
 			_choose(4)
-		elif (event.is_action_pressed("ui_close") or event.is_action_pressed("interact")) and _menu_cancelable:
+		elif event is InputEventKey and event.pressed and (event.physical_keycode in [KEY_W, KEY_UP]):
+			_menu_move(-1)
+		elif event is InputEventKey and event.pressed and (event.physical_keycode in [KEY_S, KEY_DOWN]):
+			_menu_move(1)
+		elif event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]):
+			_choose(_menu_sel)
+		elif event.is_action_pressed("interact"):
+			_choose(_menu_sel)
+		elif event.is_action_pressed("ui_close") and _menu_cancelable:
 			menu_panel.visible = false
 			_close_ui()
 		get_viewport().set_input_as_handled()

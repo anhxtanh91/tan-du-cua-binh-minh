@@ -1,0 +1,408 @@
+extends RefCounted
+## Khu vực cho 4 nhiệm vụ phụ Chương 1 (02b.Nhiem_vu_phu_chuong_1.md):
+##  - garan_house : nhà Garan (lò rèn tắt lửa, Toby nằm trên giường)            — SQ_01
+##  - grove       : Khu Rừng Thiêng phía Tây Rừng Dawnlight, Đá Tâm Dương       — SQ_01
+##  - well        : Giếng cổ bìa Nam Rừng Dawnlight + 3 manh mối               — SQ_02
+##  - camp        : Trại cướp rừng Đông Nam                                    — SQ_02
+##  - wagon       : Đoạn đường mòn phía Đông, xe hàng bị lật                     — SQ_03
+## Cùng các đạo cụ thêm vào làng (mộ mới, quầy thuốc của Soren) và lối đi trong Rừng Dawnlight.
+
+const B := preload("res://scripts/hd2d/ch1_builders.gd")
+
+
+static func _mat(c: Color, rough: float = 0.9) -> StandardMaterial3D:
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	return m
+
+
+static func _glow(c: Color, e: float) -> StandardMaterial3D:
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_color = c
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = e
+	return m
+
+
+## Vòng cây + tường vô hình quanh một khu rừng nhỏ (rx, rz: bán kính elip; gap_angles: chừa lối ra)
+static func _forest_ring(parent: Node3D, rx: float, rz: float, gaps: Array, dead: bool = false) -> void:
+	var n: int = 30
+	for i in range(n):
+		var a: float = (float(i) / float(n)) * TAU
+		var skip: bool = false
+		for g in gaps:
+			if absf(wrapf(a - float(g), -PI, PI)) < 0.22:
+				skip = true
+		if skip:
+			continue
+		var p: Vector3 = Vector3(cos(a) * rx, 0.0, sin(a) * rz)
+		if sin(a) > 0.35:
+			# nửa phía trước (gần camera): chỉ bụi thấp để không che khu vực
+			B.add_prop_spr(parent, "res://assets/env/bush.png" if i % 2 == 0 else "res://assets/env/fern.png", p, 0.04, true)
+			continue
+		var tp: String = "res://assets/env/tree_pine.png" if i % 2 == 0 else "res://assets/env/tree_oak.png"
+		if dead:
+			tp = "res://assets/env/tree_dead.png"
+		B._tag_tree(B.add_prop_spr(parent, tp, p, 0.056, true))
+	var stone: StandardMaterial3D = _mat(Color(0.4, 0.4, 0.4))
+	B.add_box(parent, Vector3(-rx + 1.2, 1.5, 0.0), Vector3(0.6, 4.0, rz * 2.0), stone, true, false).visible = false
+	B.add_box(parent, Vector3(rx - 1.2, 1.5, 0.0), Vector3(0.6, 4.0, rz * 2.0), stone, true, false).visible = false
+	B.add_box(parent, Vector3(0.0, 1.5, -rz + 1.0), Vector3(rx * 2.0, 4.0, 0.6), stone, true, false).visible = false
+	B.add_box(parent, Vector3(0.0, 1.5, rz - 1.0), Vector3(rx * 2.0, 4.0, 0.6), stone, true, false).visible = false
+
+
+static func _ground(parent: Node3D, w: float, d: float, tint: Color) -> StandardMaterial3D:
+	var m: StandardMaterial3D = B.make_mat("res://assets/hd2d/ground_moss.png", Vector3(w * 0.5, d * 0.5, 1.0), 0.96, tint)
+	B.add_box(parent, Vector3(0.0, -0.25, 0.0), Vector3(w, 0.5, d), m, true, false)
+	return m
+
+
+# ==============================================================================
+# NHÀ GARAN (nội thất nhỏ, ngoài phòng là màu đen)
+# ==============================================================================
+static func build_garan_house(parent: Node3D) -> Dictionary:
+	var refs: Dictionary = {"lights": [], "toby": null, "toby_cover": null, "hearth_light": null}
+	var floor_m: StandardMaterial3D = B.make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(2.6, 2.2, 1.0), 0.9, Color(0.78, 0.70, 0.62))
+	var wall_m: StandardMaterial3D = B.make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.4, 1.2, 1.0), 0.94, Color(0.62, 0.58, 0.56))
+	var wood_dk: StandardMaterial3D = B.make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(1.2, 1.0, 1.0), 0.86, Color(0.50, 0.40, 0.32))
+	var quilt: StandardMaterial3D = B.make_mat("res://assets/hd2d/quilt_patchwork.png", Vector3(1.0, 1.0, 1.0), 0.94, Color(0.92, 0.88, 0.80))
+	var iron: StandardMaterial3D = _mat(Color(0.22, 0.21, 0.24), 0.5)
+	iron.metallic = 0.6
+
+	B.add_box(parent, Vector3(0.0, -0.2, 0.0), Vector3(7.4, 0.4, 6.0), floor_m, true, true)
+	B.add_box(parent, Vector3(0.0, 1.5, -3.0), Vector3(7.6, 3.0, 0.28), wall_m, true, true)
+	B.add_box(parent, Vector3(-3.7, 1.5, 0.0), Vector3(0.28, 3.0, 6.2), wall_m, true, true)
+	B.add_box(parent, Vector3(3.7, 1.5, 0.0), Vector3(0.28, 3.0, 6.2), wall_m, true, true)
+	B.add_box(parent, Vector3(0.0, 0.16, 2.98), Vector3(7.4, 0.32, 0.26), wood_dk, true, false)
+
+	# Giường gỗ của Toby (góc trái trong) + chăn vá
+	B.add_box(parent, Vector3(-2.3, 0.28, -1.6), Vector3(1.3, 0.56, 2.3), wood_dk, true, true)
+	B.add_box(parent, Vector3(-2.3, 0.62, -1.5), Vector3(1.15, 0.14, 2.0), quilt, false, true)
+	B.add_box(parent, Vector3(-2.3, 0.66, -2.45), Vector3(0.9, 0.18, 0.4), _mat(Color(0.9, 0.88, 0.82)), false, true)
+	B.add_box(parent, Vector3(-2.3, 0.75, -2.78), Vector3(1.3, 0.9, 0.1), wood_dk, false, true)
+	# Toby nằm trên giường (sprite cậu bé nằm ngửa, đầu trên gối)
+	var toby: Sprite3D = Sprite3D.new()
+	toby.texture = load("res://assets/anim8/kid.png")
+	toby.hframes = 12
+	toby.vframes = 16
+	toby.frame_coords = Vector2i(0, 0)
+	toby.pixel_size = 0.03
+	toby.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	toby.shaded = true
+	toby.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	toby.modulate = Color(0.78, 0.82, 0.80) # da tái xám
+	toby.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	toby.position = Vector3(-2.3, 0.72, -1.55)
+	parent.add_child(toby)
+	refs["toby"] = toby
+	# Tấm vải trắng phủ (khi Toby đã mất)
+	var cover: MeshInstance3D = B.add_box(parent, Vector3(-2.3, 0.78, -1.55), Vector3(1.05, 0.12, 1.9), _mat(Color(0.92, 0.92, 0.90)), false, true)
+	cover.visible = false
+	refs["toby_cover"] = cover
+
+	# Ghế đẩu cạnh giường, chậu nước + khăn
+	B.add_cyl(parent, Vector3(-1.2, 0.24, -0.9), 0.22, 0.22, 0.06, wood_dk, 10, false, true)
+	for lx in [-0.12, 0.12]:
+		B.add_box(parent, Vector3(-1.2 + lx, 0.11, -0.9), Vector3(0.05, 0.22, 0.05), wood_dk, false, false)
+	B.add_cyl(parent, Vector3(-1.4, 0.07, -2.3), 0.24, 0.20, 0.14, _mat(Color(0.55, 0.48, 0.40)), 12, false, true)
+
+	# Lò rèn nhỏ tắt lửa ở góc phải + đe sắt
+	B.add_box(parent, Vector3(2.5, 0.6, -2.3), Vector3(1.6, 1.2, 1.0), wall_m, true, true)
+	B.add_box(parent, Vector3(2.5, 1.9, -2.55), Vector3(0.7, 1.6, 0.5), wall_m, false, true)
+	var ash: MeshInstance3D = B.add_box(parent, Vector3(2.5, 1.22, -2.2), Vector3(1.0, 0.06, 0.6), _mat(Color(0.20, 0.18, 0.18)), false, false)
+	ash.name = "ash"
+	B.add_prop_spr(parent, "res://assets/env/anvil.png", Vector3(1.6, 0.0, -0.8), 0.03, true)
+	B.add_prop_spr(parent, "res://assets/env/weapon_rack.png", Vector3(3.1, 0.0, 0.4), 0.032, true)
+	var hl: OmniLight3D = OmniLight3D.new()
+	hl.light_color = Color(1.0, 0.55, 0.25)
+	hl.light_energy = 0.0
+	hl.omni_range = 5.0
+	hl.position = Vector3(2.5, 1.5, -1.6)
+	parent.add_child(hl)
+	refs["hearth_light"] = hl
+
+	# Một ngọn nến trên bàn cạnh giường = nguồn sáng chính (phòng tối, lò tắt)
+	B.add_box(parent, Vector3(-0.6, 0.4, -2.4), Vector3(0.7, 0.8, 0.5), wood_dk, true, true)
+	B.add_cyl(parent, Vector3(-0.6, 0.9, -2.4), 0.04, 0.045, 0.18, _mat(Color(0.85, 0.80, 0.68)), 8, false, false)
+	var fl: OmniLight3D = OmniLight3D.new()
+	fl.light_color = Color(1.0, 0.72, 0.40)
+	fl.light_energy = 1.6
+	fl.omni_range = 6.0
+	fl.position = Vector3(-0.6, 1.2, -2.0)
+	parent.add_child(fl)
+	refs["lights"].append(fl)
+	var fill: OmniLight3D = OmniLight3D.new()
+	fill.light_color = Color(0.85, 0.78, 0.70)
+	fill.light_energy = 0.9
+	fill.omni_range = 8.0
+	fill.position = Vector3(0.0, 2.4, 2.6)
+	parent.add_child(fill)
+	refs["lights"].append(fill)
+	return refs
+
+
+# ==============================================================================
+# KHU RỪNG THIÊNG (Map_Dawnlight_Woods_Grove)
+# ==============================================================================
+static func build_grove(parent: Node3D) -> Dictionary:
+	var refs: Dictionary = {"stone": null, "stone_light": null, "fireflies": [], "ground_mat": null, "big_tree": null, "warm_light": null}
+	refs["ground_mat"] = _ground(parent, 30.0, 26.0, Color(0.46, 0.56, 0.36))
+	_forest_ring(parent, 12.5, 10.5, [0.0])
+	B.add_road(parent, Vector3(7.0, 0.02, 0.0), 9.0, 2.4, 0.0, Color(0.80, 0.74, 0.64))
+
+	# Cổ thụ khổng lồ ở trung tâm
+	var big: Sprite3D = B.add_prop_spr(parent, "res://assets/env/tree_oak.png", Vector3(-1.5, 0.0, -4.2), 0.11, true)
+	refs["big_tree"] = big
+	# Rễ cây nổi trên mặt đất quanh gốc
+	var root_m: StandardMaterial3D = _mat(Color(0.36, 0.26, 0.18))
+	for i in range(7):
+		var a: float = PI + float(i) / 6.0 * PI
+		var rr: MeshInstance3D = B.add_cyl(parent, Vector3(-1.5 + cos(a) * 1.4, 0.12, -4.0 - sin(a) * 0.9), 0.08, 0.16, 2.0, root_m, 6, false, true)
+		rr.rotation = Vector3(0.0, -a, PI * 0.5 - 0.15)
+	# Hốc đá phát sáng + Đá Tâm Dương nhịp đập
+	var rock_m: StandardMaterial3D = _mat(Color(0.42, 0.40, 0.36))
+	B.add_box(parent, Vector3(-1.5, 0.25, -2.8), Vector3(1.4, 0.5, 0.9), rock_m, true, true)
+	var stone: MeshInstance3D = MeshInstance3D.new()
+	stone.mesh = B.make_crystal_mesh(0.16, 0.30, 0.20, 0.12, 6, 21)
+	var sm: StandardMaterial3D = _glow(Color(1.0, 0.72, 0.28), 3.0)
+	sm.albedo_color = Color(1.0, 0.85, 0.5)
+	stone.material_override = sm
+	stone.position = Vector3(-1.5, 0.78, -2.8)
+	parent.add_child(stone)
+	refs["stone"] = stone
+	var sl: OmniLight3D = OmniLight3D.new()
+	sl.light_color = Color(1.0, 0.76, 0.36)
+	sl.light_energy = 2.0
+	sl.omni_range = 7.0
+	sl.position = Vector3(-1.5, 1.2, -2.2)
+	parent.add_child(sl)
+	refs["stone_light"] = sl
+	# Ánh vàng ấm rợp khoảng trống
+	var warm: OmniLight3D = OmniLight3D.new()
+	warm.light_color = Color(1.0, 0.86, 0.55)
+	warm.light_energy = 1.4
+	warm.omni_range = 14.0
+	warm.position = Vector3(0.0, 4.5, 1.0)
+	parent.add_child(warm)
+	refs["warm_light"] = warm
+	# Đom đóm
+	var ff_m: StandardMaterial3D = _glow(Color(1.0, 0.95, 0.5), 4.0)
+	ff_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i in range(26):
+		var f: MeshInstance3D = MeshInstance3D.new()
+		var sp: SphereMesh = SphereMesh.new()
+		sp.radius = 0.035
+		sp.height = 0.07
+		sp.radial_segments = 6
+		sp.rings = 3
+		f.mesh = sp
+		f.material_override = ff_m
+		var base: Vector3 = Vector3(randf_range(-7.0, 6.0), randf_range(0.5, 2.6), randf_range(-7.0, 5.0))
+		f.position = base
+		parent.add_child(f)
+		refs["fireflies"].append({"node": f, "base": base, "ph": randf() * TAU})
+	# Bụi cây, nấm, hoa
+	for i in range(14):
+		var p: Vector3 = Vector3(randf_range(-9.0, 8.0), 0.0, randf_range(-8.0, 7.0))
+		if p.distance_to(Vector3(-1.5, 0.0, -3.0)) < 3.0 or absf(p.z) < 1.6 and p.x > 2.0:
+			continue
+		var tp: String = ["res://assets/env/bush.png", "res://assets/env/fern.png", "res://assets/env/flower.png", "res://assets/env/mushroom.png"][i % 4]
+		B.add_prop_spr(parent, tp, p, 0.03, true)
+	return refs
+
+
+# ==============================================================================
+# GIẾNG CỔ BÌA NAM (Map_Dawnlight_Woods_EdgeWell)
+# ==============================================================================
+static func build_well(parent: Node3D) -> Dictionary:
+	var refs: Dictionary = {"clues": {}, "ripple": null, "ground_mat": null}
+	refs["ground_mat"] = _ground(parent, 30.0, 26.0, Color(0.34, 0.40, 0.32))
+	_forest_ring(parent, 12.5, 10.5, [-PI * 0.5, 0.0])
+	B.add_road(parent, Vector3(0.0, 0.02, -6.5), 8.0, 2.2, 90.0, Color(0.70, 0.64, 0.56))
+	B.add_road(parent, Vector3(7.5, 0.02, 0.5), 8.0, 1.8, 0.0, Color(0.62, 0.56, 0.48))
+	var stone: StandardMaterial3D = B.make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.0, 0.6, 1.0), 0.95, Color(0.62, 0.66, 0.58))
+	var moss: StandardMaterial3D = _mat(Color(0.12, 0.16, 0.12))
+	# Giếng đá phủ rêu đen
+	var w: Vector3 = Vector3(-1.0, 0.0, -0.5)
+	B.add_cyl(parent, w + Vector3(0.0, 0.42, 0.0), 0.95, 1.0, 0.84, stone, 16, true, true)
+	B.add_cyl(parent, w + Vector3(0.0, 0.86, 0.0), 0.98, 0.98, 0.06, moss, 16, false, false)
+	var water: MeshInstance3D = B.add_cyl(parent, w + Vector3(0.0, 0.62, 0.0), 0.78, 0.78, 0.02, _glow(Color(0.10, 0.16, 0.20), 0.4), 16, false, false)
+	refs["ripple"] = water
+	var wood: StandardMaterial3D = _mat(Color(0.34, 0.26, 0.20))
+	for sx in [-0.9, 0.9]:
+		B.add_box(parent, w + Vector3(sx, 1.3, 0.0), Vector3(0.12, 1.8, 0.12), wood, false, true)
+	B.add_box(parent, w + Vector3(0.0, 2.15, 0.0), Vector3(2.0, 0.12, 0.12), wood, false, true)
+	# Bãi cỏ bị giẫm nát + dấu giày đinh (manh mối 1)
+	var mud: StandardMaterial3D = _mat(Color(0.22, 0.18, 0.14))
+	for i in range(9):
+		var p: Vector3 = Vector3(1.2 + randf_range(-0.8, 1.6), 0.01, 1.4 + randf_range(-0.9, 1.2))
+		var fp: MeshInstance3D = B.add_box(parent, p, Vector3(0.14, 0.02, 0.3), mud, false, false)
+		fp.rotation.y = randf_range(-0.8, 0.8)
+	B.add_box(parent, Vector3(1.6, 0.03, 1.9), Vector3(0.2, 0.06, 0.12), _mat(Color(0.62, 0.55, 0.46)), false, false) # giày vải nhỏ
+	B.add_box(parent, Vector3(2.2, 0.03, 1.3), Vector3(0.35, 0.02, 0.22), _mat(Color(0.55, 0.38, 0.42)), false, false) # mảnh áo rách
+	refs["clues"]["footprints"] = Vector3(1.8, 0.0, 1.6)
+	# Vết cào bên thành giếng + dải ruy băng (manh mối 2)
+	var rib: MeshInstance3D = B.add_box(parent, w + Vector3(0.95, 0.75, 0.25), Vector3(0.04, 0.35, 0.08), _glow(Color(0.75, 0.18, 0.22), 0.5), false, false)
+	rib.rotation.z = 0.3
+	refs["clues"]["well_edge"] = w + Vector3(1.3, 0.0, 0.4)
+	# Bức thư kẹt dưới hòn đá cạnh gốc cây (manh mối 3)
+	B.add_prop_spr(parent, "res://assets/env/rock.png", Vector3(-4.6, 0.0, 2.4), 0.03, true)
+	B.add_box(parent, Vector3(-4.2, 0.04, 2.7), Vector3(0.26, 0.02, 0.2), _glow(Color(0.95, 0.90, 0.72), 0.6), false, false)
+	refs["clues"]["letter"] = Vector3(-4.2, 0.0, 2.7)
+	# Cỏ dại, đá
+	for i in range(10):
+		var p2: Vector3 = Vector3(randf_range(-9.0, 9.0), 0.0, randf_range(-7.0, 7.0))
+		if p2.distance_to(w) < 2.6:
+			continue
+		B.add_prop_spr(parent, ["res://assets/env/fern.png", "res://assets/env/rock2.png", "res://assets/env/thorns.png"][i % 3], p2, 0.03, true)
+	return refs
+
+
+# ==============================================================================
+# TRẠI CƯỚP RỪNG ĐÔNG NAM (Map_Dawnlight_Woods_BanditCamp)
+# ==============================================================================
+static func build_camp(parent: Node3D) -> Dictionary:
+	var refs: Dictionary = {"fire_light": null, "chest": null}
+	_ground(parent, 30.0, 26.0, Color(0.40, 0.40, 0.30))
+	_forest_ring(parent, 12.5, 10.5, [PI])
+	B.add_road(parent, Vector3(-7.5, 0.02, 0.5), 8.0, 1.8, 0.0, Color(0.62, 0.56, 0.48))
+	var canvas: StandardMaterial3D = _mat(Color(0.52, 0.42, 0.30))
+	var canvas2: StandardMaterial3D = _mat(Color(0.40, 0.30, 0.24))
+	for t in [[Vector3(-2.5, 0.0, -4.5), canvas], [Vector3(3.0, 0.0, -4.0), canvas2], [Vector3(5.2, 0.0, 1.5), canvas]]:
+		var tent: MeshInstance3D = MeshInstance3D.new()
+		var pm: PrismMesh = PrismMesh.new()
+		pm.size = Vector3(2.6, 1.8, 2.4)
+		tent.mesh = pm
+		tent.material_override = t[1]
+		tent.position = (t[0] as Vector3) + Vector3(0.0, 0.9, 0.0)
+		parent.add_child(tent)
+		B.add_box(parent, (t[0] as Vector3) + Vector3(0.0, 0.9, 0.0), Vector3(2.2, 1.6, 2.0), canvas, true, false).visible = false
+	# Lửa trại
+	var fire: Vector3 = Vector3(0.5, 0.0, 0.0)
+	B.add_prop_spr(parent, "res://assets/env/campfire.png", fire, 0.03, false)
+	var fl: OmniLight3D = OmniLight3D.new()
+	fl.light_color = Color(1.0, 0.6, 0.28)
+	fl.light_energy = 2.2
+	fl.omni_range = 9.0
+	fl.position = fire + Vector3(0.0, 1.0, 0.0)
+	parent.add_child(fl)
+	refs["fire_light"] = fl
+	for i in range(3):
+		var a: float = float(i) / 3.0 * TAU + 0.4
+		B.add_prop_spr(parent, "res://assets/env/log.png", fire + Vector3(cos(a) * 1.6, 0.0, sin(a) * 1.3), 0.03, true)
+	B.add_prop_spr(parent, "res://assets/env/crates.png", Vector3(-5.0, 0.0, -1.5), 0.032, true)
+	B.add_prop_spr(parent, "res://assets/env/hay.png", Vector3(-4.0, 0.0, 3.4), 0.03, true)
+	B.add_prop_spr(parent, "res://assets/env/weapon_rack.png", Vector3(0.6, 0.0, -5.2), 0.032, true)
+	# Rương chiến lợi phẩm của Vane
+	var chest_m: StandardMaterial3D = B.make_mat("res://assets/hd2d/wood_carved.png", Vector3(1, 1, 1), 0.85, Color(0.62, 0.46, 0.30))
+	var chest: MeshInstance3D = B.add_box(parent, Vector3(3.0, 0.3, -2.2), Vector3(0.9, 0.6, 0.6), chest_m, true, true)
+	refs["chest"] = chest
+	return refs
+
+
+# ==============================================================================
+# ĐƯỜNG MÒN PHÍA ĐÔNG — XE HÀNG BỊ LẬT (Map_Dawnlight_Woods_OverturnedWagon)
+# ==============================================================================
+static func build_wagon(parent: Node3D) -> Dictionary:
+	var refs: Dictionary = {"sacks": []}
+	_ground(parent, 30.0, 26.0, Color(0.42, 0.48, 0.34))
+	_forest_ring(parent, 12.5, 10.5, [PI * 0.5])
+	B.add_road(parent, Vector3(0.0, 0.02, 0.0), 22.0, 2.8, 0.0, Color(0.78, 0.70, 0.58))
+	B.add_road(parent, Vector3(0.0, 0.02, 6.0), 8.0, 2.0, 90.0, Color(0.70, 0.64, 0.56))
+	# Xe gỗ gãy trục, lật nghiêng bên vệ đường
+	var wagon: Sprite3D = B.add_prop_spr(parent, "res://assets/env/wagon.png", Vector3(1.6, 0.0, -1.9), 0.036, true)
+	if wagon != null:
+		wagon.rotation_degrees = Vector3(0.0, 0.0, -18.0)
+	var wood: StandardMaterial3D = _mat(Color(0.40, 0.30, 0.22))
+	var wheel: MeshInstance3D = B.add_cyl(parent, Vector3(3.6, 0.07, -0.6), 0.5, 0.5, 0.08, wood, 14, false, true)
+	wheel.rotation_degrees = Vector3(0.0, 0.0, 0.0)
+	B.add_box(parent, Vector3(-0.3, 0.06, -1.0), Vector3(1.6, 0.1, 0.12), wood, false, true).rotation.y = 0.5
+	# 3 bao hạt giống mang gia huy nhà Vance (một bao rách)
+	var sack_m: StandardMaterial3D = _mat(Color(0.50, 0.42, 0.30))
+	var crest_m: StandardMaterial3D = _mat(Color(0.48, 0.12, 0.16))
+	var sack_pos: Array[Vector3] = [Vector3(-0.6, 0.0, 0.9), Vector3(0.2, 0.0, 1.4), Vector3(-1.4, 0.0, 1.6)]
+	for i in range(3):
+		var sp: Vector3 = sack_pos[i]
+		var sk: Node3D = Node3D.new()
+		sk.position = sp
+		parent.add_child(sk)
+		B.add_cyl(sk, Vector3(0.0, 0.3, 0.0), 0.24 if i != 2 else 0.30, 0.32, 0.6 if i != 2 else 0.34, sack_m, 10, false, true)
+		B.add_box(sk, Vector3(0.0, 0.32, 0.31), Vector3(0.18, 0.18, 0.02), crest_m, false, false)
+		refs["sacks"].append(sk)
+	# hạt lúa vương vãi quanh bao rách
+	var grain: StandardMaterial3D = _mat(Color(0.86, 0.76, 0.48))
+	for i in range(16):
+		B.add_box(parent, Vector3(-1.4 + randf_range(-0.6, 0.6), 0.01, 1.6 + randf_range(-0.5, 0.5)), Vector3(0.04, 0.02, 0.03), grain, false, false)
+	for i in range(8):
+		var p: Vector3 = Vector3(randf_range(-9.0, 9.0), 0.0, randf_range(-7.0, 7.0))
+		if absf(p.z) < 2.4:
+			continue
+		B.add_prop_spr(parent, ["res://assets/env/bush.png", "res://assets/env/rock.png", "res://assets/env/stump.png"][i % 3], p, 0.03, true)
+	return refs
+
+
+# ==============================================================================
+# THÊM VÀO LÀNG: mộ mới đắp, quầy thuốc của Soren, chòi gác lão Mort dùng nhà mồ có sẵn
+# ==============================================================================
+static func add_village_props(village: Node3D) -> Dictionary:
+	var refs: Dictionary = {"fresh_grave": null, "soren_stall": null, "lantern_light": null}
+	var dirt: StandardMaterial3D = B.make_mat("res://assets/hd2d/soil_garden.png", Vector3(1, 1, 1), 0.96, Color(0.55, 0.45, 0.36))
+	# Mộ mới đắp đất trong nghĩa trang (phía trước dãy bia)
+	var g: Node3D = Node3D.new()
+	g.position = Vector3(12.4, 0.0, -18.0)
+	village.add_child(g)
+	var mound: MeshInstance3D = B.add_box(g, Vector3(0.0, 0.12, 0.0), Vector3(0.9, 0.24, 1.7), dirt, false, true)
+	mound.scale = Vector3(1.0, 1.0, 1.0)
+	B.add_box(g, Vector3(0.0, 0.32, -0.95), Vector3(0.08, 0.64, 0.08), _mat(Color(0.42, 0.32, 0.24)), false, true)
+	B.add_box(g, Vector3(0.0, 0.5, -0.95), Vector3(0.4, 0.08, 0.08), _mat(Color(0.42, 0.32, 0.24)), false, true)
+	refs["fresh_grave"] = g
+	# Quầy thuốc nhỏ của dược sĩ Soren (bàn gỗ, lọ thuốc, bó thảo mộc treo)
+	var s: Node3D = Node3D.new()
+	s.position = Vector3(-6.6, 0.0, 3.6)
+	village.add_child(s)
+	var wood: StandardMaterial3D = B.make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(1, 1, 1), 0.88, Color(0.62, 0.48, 0.34))
+	B.add_box(s, Vector3(0.0, 0.45, 0.0), Vector3(1.8, 0.9, 0.7), wood, true, true)
+	for i in range(5):
+		var c: Color = [Color(0.45, 0.75, 0.45), Color(0.80, 0.30, 0.30), Color(0.40, 0.55, 0.85), Color(0.85, 0.75, 0.35), Color(0.55, 0.40, 0.70)][i]
+		var jar: MeshInstance3D = B.add_cyl(s, Vector3(-0.7 + i * 0.35, 1.02, randf_range(-0.12, 0.12)), 0.07, 0.08, 0.2, _glow(c, 0.35), 8, false, true)
+		jar.name = "jar%d" % i
+	for sx in [-0.85, 0.85]:
+		B.add_box(s, Vector3(sx, 1.2, -0.3), Vector3(0.08, 1.5, 0.08), wood, false, true)
+	B.add_box(s, Vector3(0.0, 1.95, -0.3), Vector3(1.9, 0.1, 0.5), _mat(Color(0.30, 0.42, 0.30)), false, true)
+	var hs: Sprite3D = Sprite3D.new()
+	hs.texture = load("res://assets/hd2d/hanging_herbs.png")
+	hs.pixel_size = 0.006
+	hs.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	hs.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	hs.position = Vector3(0.0, 1.62, -0.3)
+	s.add_child(hs)
+	refs["soren_stall"] = s
+	return refs
+
+
+## Lối đi trong Rừng Dawnlight dẫn tới các khu nhiệm vụ phụ (Tây: Rừng Thiêng, Nam: Giếng cổ, Bắc: đường mòn Đông)
+static func add_woods_paths(woods: Node3D) -> Dictionary:
+	var refs: Dictionary = {"rot_nodes": [], "heal_herbs": []}
+	B.add_road(woods, Vector3(-9.0, 0.02, 0.0), 6.5, 1.8, 0.0, Color(0.70, 0.64, 0.54))
+	B.add_road(woods, Vector3(0.0, 0.02, 7.6), 5.0, 1.8, 90.0, Color(0.70, 0.64, 0.54))
+	B.add_road(woods, Vector3(7.5, 0.02, -7.4), 5.0, 1.8, 90.0, Color(0.70, 0.64, 0.54))
+	# Biển chỉ đường
+	B.add_prop_spr(woods, "res://assets/env/sign.png", Vector3(-10.4, 0.0, 1.6), 0.03, true)
+	B.add_prop_spr(woods, "res://assets/env/sign.png", Vector3(1.4, 0.0, 8.6), 0.03, true)
+	B.add_prop_spr(woods, "res://assets/env/sign.png", Vector3(9.0, 0.0, -8.4), 0.03, true)
+	# Cỏ hồi máu (mọc lại mỗi ngày khi rừng còn xanh)
+	for p in [Vector3(-4.6, 0.0, -2.0), Vector3(5.2, 0.0, 4.4), Vector3(-1.0, 0.0, -7.2)]:
+		var hn: Node3D = Node3D.new()
+		hn.position = p
+		woods.add_child(hn)
+		var spr: Sprite3D = B.add_prop_spr(hn, "res://assets/env/fern.png", Vector3.ZERO, 0.024, false, Color(0.7, 1.3, 0.7))
+		var hl: OmniLight3D = OmniLight3D.new()
+		hl.light_color = Color(0.5, 1.0, 0.5)
+		hl.light_energy = 0.8
+		hl.omni_range = 2.6
+		hl.position = Vector3(0.0, 0.5, 0.0)
+		hn.add_child(hl)
+		refs["heal_herbs"].append(hn)
+	return refs

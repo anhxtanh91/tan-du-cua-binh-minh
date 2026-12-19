@@ -11,6 +11,8 @@ extends Node3D
 const HUD_SCRIPT: GDScript = preload("res://scripts/hud.gd")
 const BUILDERS := preload("res://scripts/hd2d/ch1_builders.gd")
 const SCHED := preload("res://scripts/hd2d/npc_schedule.gd")
+const LYRA_BOSS := preload("res://scripts/hd2d/lyra_boss.gd")
+const SIDE_QUESTS := preload("res://scripts/hd2d/ch1_side_quests.gd")
 ## v0.94: đồng hồ chạy liên tục — 1 giây thực = 2 phút trong game (24h = 12 phút), giống GDD.
 const CLOCK_SPEED: float = 2.0
 const TOD_ANCHORS: Array[float] = [360.0, 720.0, 930.0, 1095.0, 1320.0]
@@ -21,6 +23,12 @@ const ZONE_OFFSETS: Dictionary = {
 	"church": Vector3(240.0, 0.0, 0.0),
 	"crypt": Vector3(360.0, 0.0, 0.0),
 	"woods": Vector3(480.0, 0.0, 0.0),
+	# Nhiệm vụ phụ Chương 1 (ch1_side_quests.gd)
+	"garan_house": Vector3(600.0, 0.0, 0.0),
+	"grove": Vector3(720.0, 0.0, 0.0),
+	"well": Vector3(840.0, 0.0, 0.0),
+	"camp": Vector3(960.0, 0.0, 0.0),
+	"wagon": Vector3(1080.0, 0.0, 0.0),
 }
 
 # Core 3D nodes & UI
@@ -106,6 +114,9 @@ var _lyra_backroom_spr: Sprite3D
 var _lyra_church: Node3D
 var _lyra_crypt: Node3D
 var _toma_crypt: Node3D
+var _lyra_boss = null # Boss "Lyra Hóa Quỷ" (nhánh phá huỷ Pha Lê)
+var _lyra_fight_on: bool = false
+var _side = null # 4 nhiệm vụ phụ Chương 1
 var _maren_village: Node3D
 var _garan_village: Node3D
 var _child_village: Node3D
@@ -456,6 +467,8 @@ func _build_all_npcs_and_interactables() -> void:
 		_add_interactable("woods", "sun_herb_%d" % i, "Hái Thảo Mộc Ánh Sáng", hp, 2.3)
 
 	_spawn_woods_enemies()
+	_side = SIDE_QUESTS.new()
+	_side.build(self)
 	_setup_schedules()
 
 
@@ -577,7 +590,7 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 		"woods": "Bìa Rừng Dawnlight",
 	}
 	if _hud != null and _hud.has_method("show_region"):
-		_hud.call("show_region", reg_names.get(zid, zid))
+		_hud.call("show_region", reg_names.get(zid, _side.region_name(zid) if _side != null else zid))
 
 	# Snap camera right away so there is zero slide-in across 120m offsets
 	_cam_target = _compute_cam_desired()
@@ -594,6 +607,9 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 func _apply_zone_atmosphere() -> void:
 	var env: Environment = _world_env.environment
 	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
+	if _side != null and _cur_zone in SIDE_QUESTS.ZONES:
+		_side.apply_atmosphere(env, sky_mat, _sun)
+		return
 
 	if _cur_zone == "backroom":
 		env.background_mode = Environment.BG_COLOR
@@ -666,6 +682,8 @@ func _apply_zone_atmosphere() -> void:
 		_sun.light_energy = 0.65
 		_cam_offset = Vector3(0.0, 7.2, 13.8)
 		_cam_look_add = Vector3(0.0, 1.1, -1.5)
+		if _side != null:
+			_side.apply_atmosphere(env, sky_mat, _sun) # Rừng mục rữa (SQ_01 nhánh B)
 	else: # Map_Village_Peacehaven
 		env.background_mode = Environment.BG_SKY
 		env.fog_enabled = true
@@ -873,9 +891,9 @@ func _run_scene2_lyra_intro() -> void:
 	])
 
 	var chosen: Dictionary = {"idx": -1}
-	_hud.call("show_menu", "Kael", "Phản ứng của ngươi trước lời Nữ Tu Sĩ:", [
-		{"text": "[Hỏi về bản thân] Ta là ai? Chuyện gì đã xảy ra với cánh tay này?", "enabled": true, "cb": func(): chosen["idx"] = 0},
-		{"text": "[Cảnh giác - Sờ chuôi kiếm] Ngươi đã lục lọi đồ của ta? Sao lại cứu kẻ lạ mặt?", "enabled": true, "cb": func(): chosen["idx"] = 1},
+	_hud.call("show_menu", "Kael", "", [
+		{"text": "Ta là ai? Chuyện gì đã xảy ra với cánh tay này?", "enabled": true, "cb": func(): chosen["idx"] = 0},
+		{"text": "Ngươi đã lục lọi đồ của ta? Tại sao lại cứu một kẻ lạ mặt?", "enabled": true, "cb": func(): chosen["idx"] = 1},
 	], false, true)
 	while chosen["idx"] < 0:
 		await get_tree().process_frame
@@ -952,7 +970,7 @@ func _refresh_story_entities() -> void:
 		btrail.visible = _is_night and (q_stage >= 1) and (mq_outcome == "NONE")
 
 	# Crypt entities
-	_lyra_crypt.visible = _is_night and lyra_alive and (mq_outcome == "NONE")
+	_lyra_crypt.visible = _is_night and lyra_alive and (mq_outcome == "NONE") and not _lyra_fight_on
 	_toma_crypt.visible = _is_night and (mq_outcome == "NONE" or mq_outcome == "SACRIFICED_SELF")
 	var crys: Node3D = _zone_refs["crypt"]["crystal"]
 	var beam: Node3D = _zone_refs["crypt"]["beam"]
@@ -960,6 +978,8 @@ func _refresh_story_entities() -> void:
 		crys.visible = (mq_outcome != "DESTROYED_CRYSTAL")
 	if beam != null:
 		beam.visible = (mq_outcome == "NONE")
+	if _side != null:
+		_side.refresh()
 
 
 # ==============================================================================
@@ -977,6 +997,9 @@ func _interact_object(id: String) -> void:
 	var q_stage: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
 	var mq_out: String = str(SaveManager.flag("mq01_outcome"))
 
+	if _side != null and _side.handles(id):
+		await _side.interact(id)
+		return
 	if id == "stool_gear":
 		if _sword_picked:
 			_toast("Chiếc ghế đẩu gỗ đã trống.")
@@ -1151,6 +1174,10 @@ func _interact_npc(id: String) -> void:
 
 func _interact_npc_talk(id: String) -> void:
 	id = id.split("@")[0]
+	if _side != null:
+		var handled: bool = await _side.talk(id)
+		if handled:
+			return
 	var q_state: String = SaveManager.quest("MQ_01_ROTTING_PRAYER")
 	var q_stage: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
 	var mq_out: String = str(SaveManager.flag("mq01_outcome"))
@@ -1249,19 +1276,19 @@ func _run_crypt_discovery_cutscene() -> void:
 
 
 func _open_stage3_fate_choice() -> void:
-	_hud.call("show_menu", "Lyra", "Chọn định mệnh của Làng Peacehaven & Nữ Tu Lyra:", [
+	_hud.call("show_menu", "Kael", "", [
 		{
-			"text": "[Nhánh A] Đập vỡ Pha Lê Kết Giới & kết liễu Lyra (Kết giới sụp đổ)",
+			"text": "Thứ pha lê này sống bằng máu người vô tội. Ta sẽ đập vỡ nó!",
 			"enabled": true,
 			"cb": func(): _resolve_stage3("DESTROYED_CRYSTAL"),
 		},
 		{
-			"text": "[Nhánh B] Tha cho Lyra & chấp nhận tiếp tục hiến tế (Toma chết, giảm 5% mục rữa/ngày)",
+			"text": "Ta sẽ quay đi... coi như chưa từng thấy gì dưới hầm này.",
 			"enabled": true,
 			"cb": func(): _resolve_stage3("SPARED_LYRA_SECRET"),
 		},
 		{
-			"text": "[Nhánh C] Dùng mảnh vỡ Hư Không tay trái truyền lực thay thế (Cứu Toma, +15 Mục rữa)",
+			"text": "Dùng thứ trong tay ta thay cho mạng người vô tội!",
 			"enabled": true,
 			"cb": func(): _resolve_stage3("SACRIFICED_SELF"),
 		},
@@ -1274,6 +1301,9 @@ func _resolve_stage3(outcome: String) -> void:
 	var crys_pos: Vector3 = zoff + Vector3(0.0, 2.85, -3.4)
 
 	if outcome == "DESTROYED_CRYSTAL":
+		# Lyra hoá quái vật chặn Kael — phải thắng boss mới đập được Pha Lê
+		await _run_lyra_boss_fight()
+		_cinematic_lock = true
 		SaveManager.add_axis("light_zeal", 3)
 		SaveManager.add_axis("chaos_index", 2)
 		SaveManager.add_rot(5)
@@ -1283,18 +1313,13 @@ func _resolve_stage3(outcome: String) -> void:
 		SaveManager.s("peacehaven_state/lyra_alive", false)
 		SaveManager.s("peacehaven_state/villager_casualty_rate", 0.6)
 
-		_play_sfx("clang", 1.0, 0.55)
-		_play_sfx("hiss", 1.0, 0.72)
-		_flash(Color(1.0, 0.92, 1.0, 0.92), 0.70)
-		_shake(0.65, 0.85)
-		_spawn_hit_burst_3d(crys_pos, Color(1.6, 1.1, 1.8, 1.0), 5.2, Color(0.90, 0.45, 1.0), 22)
-		_spawn_crystal_shards(crys_pos)
-		_refresh_story_entities()
-		await get_tree().create_timer(0.85).timeout
+		# Pha Lê nứt dần rồi vỡ tung; Lyra (đã trở lại hình người) còn thốt lời cuối rồi mới biến mất
+		await _shatter_barrier_crystal()
 		await _say([
 			["Lyra (Biến dị)", "Không...!! Ngươi đã phá vỡ kết giới rồi... lũ quỷ ngoài rừng sẽ nuốt chửng tất cả...!!"],
 			["Kael", "Pha Lê Kết Giới vỡ tan. Tiếng gào thét từ phía bìa Rừng Dawnlight vọng vào khắp ngôi làng... 60% dân làng sẽ không qua nổi đêm nay."],
 		])
+		_refresh_story_entities()
 	elif outcome == "SPARED_LYRA_SECRET":
 		SaveManager.add_axis("human_sacrifice", 3)
 		SaveManager.add_axis("void_corruption", 1)
@@ -1309,6 +1334,7 @@ func _resolve_stage3(outcome: String) -> void:
 		_flash(Color(0.25, 0.08, 0.36, 0.70), 0.65)
 		_refresh_story_entities()
 		await _say([
+			["Kael", "Ta sẽ quay đi... coi như chưa từng thấy gì dưới hầm này."],
 			["Lyra (Biến dị)", "...Ngươi chọn quay đi sao? Vậy hãy giữ kín bí mật này. Ngôi làng sẽ tiếp tục bình yên... và phép chữa lành của ta sẽ giúp ngươi giảm 5% tốc độ mục rữa mỗi ngày."],
 			["Kael", "Vòm kết giới vàng phía trên lại tỏa sáng rực rỡ... đánh đổi bằng hơi thở cuối cùng của Toma."],
 		])
@@ -1343,6 +1369,93 @@ func _resolve_stage3(outcome: String) -> void:
 	_toast("Hoàn thành Chương 1! Rời khỏi Hầm Mộ [F] để kích hoạt cầu nối sang Chương 2!")
 
 
+## Nhánh A: Lyra hoá thành quái vật để bảo vệ Pha Lê. Trả về khi boss bị hạ.
+func _run_lyra_boss_fight() -> void:
+	_lyra_fight_on = true
+	_cinematic_lock = true
+	var zoff: Vector3 = ZONE_OFFSETS["crypt"]
+	_cam_target = zoff + Vector3(0.0, 1.0, -0.6)
+	await _say([
+		["Kael", "Thứ pha lê này sống bằng máu người vô tội. Ta sẽ đập vỡ nó!"],
+		["Lyra (Biến dị)", "Không... ta không cho phép! Nếu kết giới vỡ, ta cũng chẳng còn gì để níu giữ nhân tính nữa...!"],
+	])
+	# Biến hình: chớp tím, rung hầm, thân Lyra phình ra thành khối xúc tu
+	_play_sfx("hiss", 0.0, 0.6)
+	_play_sfx("glitch", -2.0, 0.7)
+	_shake(0.6, 1.4)
+	_flash(Color(0.45, 0.12, 0.70, 0.85), 1.0)
+	_spawn_hit_burst_3d(zoff + _lyra_crypt.position + Vector3(0.0, 1.0, 0.0), Color(1.4, 0.8, 1.8, 1.0), 3.4, Color(0.8, 0.35, 1.0), 20)
+	_lyra_crypt.visible = false
+	_lyra_boss = LYRA_BOSS.new()
+	_zone_roots["crypt"].add_child(_lyra_boss)
+	_lyra_boss.setup(self)
+	_lyra_boss.position = Vector3(-0.4, 0.0, 0.6)
+	_lyra_boss.scale = Vector3(0.25, 0.25, 0.25)
+	_lyra_boss.player_down.connect(_on_lyra_boss_player_down)
+	var tw: Tween = create_tween()
+	tw.tween_property(_lyra_boss, "scale", Vector3.ONE, 1.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await tw.finished
+	# Đẩy Kael ra khỏi thân boss nếu đang đứng quá gần
+	var lp: Vector3 = _player.position - zoff
+	if lp.z < 3.8:
+		_player.position = zoff + Vector3(clampf(lp.x, -3.0, 3.0), 0.05, 4.4)
+	_p_dir_idx = 4
+	_p_facing_vec = Vector2(0.0, -1.0)
+	await _say([
+		["Lyra (Biến dị)", "HÃY Ở LẠI ĐÂY... LÀM VẬT TẾ CUỐI CÙNG CHO PEACEHAVEN!!"],
+	])
+	_toast("Đánh bại Lyra Hóa Quỷ!")
+	_lyra_boss.start()
+	_cinematic_lock = false
+	await _lyra_boss.defeated
+
+	_cinematic_lock = true
+	await _lyra_boss.play_death()
+	# Lớp vỏ quái vật tan đi, Lyra trở lại hình người gục ngay chỗ đó
+	_lyra_crypt.position = Vector3(clampf(_lyra_boss.position.x, -3.0, 3.0), 0.0, clampf(_lyra_boss.position.z, 0.4, 3.2))
+	_lyra_boss.queue_free()
+	_lyra_boss = null
+	_lyra_fight_on = false
+	_lyra_crypt.visible = true
+	# Kael đứng trước mặt Lyra, không chồng lên cô
+	var lyr: Vector3 = _lyra_crypt.position
+	_player.position = zoff + Vector3(lyr.x + (1.5 if lyr.x < 1.5 else -1.5), 0.05, lyr.z + 1.3)
+	_player.velocity = Vector3.ZERO
+	_p_facing_vec = Vector2(lyr.x - (_player.position.x - zoff.x), -1.3).normalized()
+	_p_dir_idx = _vec_to_dir8(_p_facing_vec)
+	# Ánh tím le lói còn sót lại trên người Lyra để thấy rõ cô trong hầm tối
+	var ll: OmniLight3D = OmniLight3D.new()
+	ll.light_color = Color(0.95, 0.80, 1.0)
+	ll.light_energy = 1.3
+	ll.omni_range = 3.5
+	ll.position = Vector3(0.0, 1.2, 1.1)
+	_lyra_crypt.add_child(ll)
+	_cam_target = zoff + Vector3(_lyra_crypt.position.x, 0.85, _lyra_crypt.position.z + 1.2)
+	_p_hp = maxf(_p_hp, 30.0)
+	await _say([
+		["Lyra (Biến dị)", "(Lớp vỏ quái vật rã thành tro tím, chỉ còn lại cô gái run rẩy giữa nền đá) Kael... ta... ta xin lỗi... Cảm ơn ngươi... vì đã không để ta mãi mãi là thứ đó..."],
+		["Kael", "(Quay về phía Pha Lê Kết Giới đang chập chờn trên bệ đá) Giờ thì đến lượt ngươi."],
+	])
+
+
+func _on_lyra_boss_player_down() -> void:
+	_cinematic_lock = true
+	_play_sfx("hiss", -2.0, 0.5)
+	_flash(Color(0.25, 0.0, 0.08, 0.92), 1.2)
+	_shake(0.4, 0.6)
+	await get_tree().create_timer(0.8).timeout
+	await _say([
+		["Kael", "(Gục xuống nền đá lạnh... mảnh vỡ Hư Không trong tay trái giật mạnh, kéo ngươi đứng dậy thêm một lần nữa)"],
+	])
+	_p_hp = _p_max_hp
+	_p_st = _p_max_st
+	_player.position = ZONE_OFFSETS["crypt"] + Vector3(0.0, 0.05, 4.8)
+	_player.velocity = Vector3.ZERO
+	if _lyra_boss != null:
+		_lyra_boss.reset_fight()
+	_cinematic_lock = false
+
+
 func _run_chapter2_bridge() -> void:
 	_ch2_bridge_seen = true
 	_cinematic_lock = true
@@ -1362,30 +1475,115 @@ func _run_chapter2_bridge() -> void:
 	_sync_hud()
 
 
+## Nhánh A sau khi hạ Lyra: Kael chém vào Pha Lê -> vết nứt sáng lan dần, Pha Lê rung lắc, lõi loé sáng
+## -> vỡ tung thành mảnh tinh thể văng khắp hầm, sóng xung kích tím quét qua.
+func _shatter_barrier_crystal() -> void:
+	var refs: Dictionary = _zone_refs["crypt"]
+	var root: Node3D = refs["crystal"]
+	var light: OmniLight3D = refs["crystal_light"]
+	var core: Node3D = refs["crystal_core"]
+	var shell: StandardMaterial3D = refs["crystal_mat"]
+	var cracks: Array = refs["crystal_cracks"]
+	var zoff: Vector3 = ZONE_OFFSETS["crypt"]
+	_cam_target = zoff + Vector3(0.0, 1.6, -2.0)
+	var center: Vector3 = zoff + root.position
+	_play_sfx("clang", 0.0, 0.62)
+	_spawn_hit_burst_3d(center, Color(1.6, 1.4, 1.8, 1.0), 2.6, Color(1.0, 0.8, 1.0), 10)
+	_shake(0.22, 0.3)
+	var base_x: float = root.position.x
+	for i in range(cracks.size()):
+		(cracks[i] as Node3D).visible = true
+		if i % 3 == 0:
+			_play_sfx("clang", -9.0, 1.5 + float(i) * 0.06)
+		light.light_energy = 3.0 + float(i) * 0.4 + randf() * 0.8
+		shell.emission_energy_multiplier = 0.7 + float(i) * 0.15
+		root.position.x = base_x + randf_range(-0.05, 0.05) * (1.0 + float(i) * 0.1)
+		await get_tree().create_timer(0.08).timeout
+	core.scale = Vector3(1.5, 1.5, 1.5)
+	_play_sfx("hiss", 0.0, 1.3)
+	_shake(0.3, 0.5)
+	await get_tree().create_timer(0.35).timeout
+	root.position.x = base_x
+
+	# Vỡ tung
+	center = zoff + root.position
+	root.visible = false
+	(refs["beam"] as Node3D).visible = false
+	_play_sfx("clang", 1.0, 0.45)
+	_play_sfx("hiss", 1.0, 0.72)
+	_play_sfx("glitch", -2.0, 0.6)
+	_flash(Color(1.0, 0.92, 1.0, 0.95), 0.9)
+	_shake(0.7, 0.95)
+	_spawn_hit_burst_3d(center, Color(1.6, 1.1, 1.8, 1.0), 5.6, Color(0.90, 0.45, 1.0), 26)
+	_spawn_crystal_shards(center)
+	_spawn_shockwave(zoff + Vector3(0.0, 0.08, root.position.z), Color(0.85, 0.5, 1.0, 0.85))
+	_spawn_shockwave(center, Color(1.0, 0.85, 1.0, 0.9))
+	await get_tree().create_timer(1.2).timeout
+
+
+func _spawn_shockwave(pos: Vector3, col: Color) -> void:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var tm: TorusMesh = TorusMesh.new()
+	tm.inner_radius = 0.82
+	tm.outer_radius = 1.0
+	tm.rings = 40
+	tm.ring_segments = 4
+	mi.mesh = tm
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = Color(col.r, col.g, col.b)
+	m.emission_energy_multiplier = 2.5
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = m
+	mi.position = pos
+	mi.scale = Vector3(0.3, 0.3, 0.3)
+	add_child(mi)
+	var tw: Tween = create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3(7.0, 1.0, 7.0), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.7)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+var _shard_meshes: Array[ArrayMesh] = []
+
+
 func _spawn_crystal_shards(origin: Vector3) -> void:
-	for i in range(24):
+	if _shard_meshes.is_empty():
+		for k in range(8):
+			var r: float = randf_range(0.04, 0.10)
+			var h: float = randf_range(0.08, 0.26)
+			_shard_meshes.append(BUILDERS.make_crystal_mesh(r, h, h * randf_range(0.4, 0.9), h * randf_range(0.2, 0.6), 4 + k % 3, 100 + k))
+	for i in range(40):
 		var sh: MeshInstance3D = MeshInstance3D.new()
-		var bm: BoxMesh = BoxMesh.new()
-		bm.size = Vector3(randf_range(0.10, 0.28), randf_range(0.14, 0.36), randf_range(0.08, 0.22))
-		sh.mesh = bm
+		sh.mesh = _shard_meshes[i % _shard_meshes.size()]
+		var sc: float = randf_range(0.7, 1.6)
+		sh.scale = Vector3(sc, sc, sc)
 		var mat: StandardMaterial3D = StandardMaterial3D.new()
-		mat.albedo_color = Color(0.95, 0.80, 1.0, 1.0)
+		var bright: bool = i % 3 == 0
+		mat.albedo_color = Color(0.95, 0.82, 1.0, 0.9) if bright else Color(0.62, 0.40, 0.95, 0.85)
 		mat.emission_enabled = true
-		mat.emission = Color(0.82, 0.42, 1.0)
-		mat.emission_energy_multiplier = 3.2
+		mat.emission = Color(0.85, 0.50, 1.0) if bright else Color(0.48, 0.20, 0.85)
+		mat.emission_energy_multiplier = 3.0 if bright else 1.4
+		mat.roughness = 0.1
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		sh.material_override = mat
-		sh.position = origin
+		sh.position = origin + Vector3(randf_range(-0.25, 0.25), randf_range(-0.4, 0.5), randf_range(-0.25, 0.25))
+		sh.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
 		add_child(sh)
 		var ang: float = randf() * TAU
-		var spd: float = randf_range(3.5, 9.5)
+		var spd: float = randf_range(2.5, 8.5)
 		_shards.append({
 			"mesh": sh,
 			"mat": mat,
-			"vel": Vector3(cos(ang) * spd, randf_range(2.2, 7.5), sin(ang) * spd),
-			"spin": Vector3(randf_range(-8.0, 8.0), randf_range(-8.0, 8.0), randf_range(-8.0, 8.0)),
+			"vel": Vector3(cos(ang) * spd, randf_range(1.5, 7.0), sin(ang) * spd),
+			"spin": Vector3(randf_range(-9.0, 9.0), randf_range(-9.0, 9.0), randf_range(-9.0, 9.0)),
 			"t": 0.0,
-			"dur": randf_range(1.1, 1.8),
+			"dur": randf_range(2.4, 3.4),
+			"floor": ZONE_OFFSETS[_cur_zone].y + 0.03,
 		})
 
 
@@ -1495,10 +1693,15 @@ func _player_attack() -> void:
 	else:
 		_spawn_slash_fx_3d(_player.position, atk_dir, _slash_hero_tex, Color(1.55, 1.35, 0.82, 1.0), 3.85, -14.0, 74.0, Color(1.0, 0.82, 0.36))
 
+	var dmg: float = (24.0 if _p_combo == 3 else 16.0) + (_side.dmg_bonus() if _side != null else 0.0)
+	if _cur_zone == "crypt" and _lyra_boss != null and _lyra_boss.active:
+		_lyra_boss.take_hit(dmg)
+		return
+	if _side != null and _side.player_attack(dmg) and _cur_zone != "woods":
+		return
 	if _cur_zone != "woods":
 		return
 	var zoff: Vector3 = ZONE_OFFSETS["woods"]
-	var dmg: float = 24.0 if _p_combo == 3 else 16.0
 	for e in _woods_enemies:
 		if e["dead"] or e["dying"]:
 			continue
@@ -1514,6 +1717,11 @@ func _player_attack() -> void:
 				SaveManager.add_gold(8)
 
 
+## Bùa Hộ Mệnh Rơm Khô (SQ_03 nhánh B) — lyra_boss.gd / side_enemy.gd cũng gọi hàm này.
+func _side_damage_mult() -> float:
+	return _side.damage_mult() if _side != null else 1.0
+
+
 func _open_codex_journal() -> void:
 	var entries: Array = SaveManager.g("codex_entries", [])
 	var opts: Array = [{"text": "Đóng Nhật ký", "enabled": true, "cb": func(): pass}]
@@ -1527,6 +1735,8 @@ func _open_codex_journal() -> void:
 	var summary: String = "Mục tiêu: %s | Mục rữa: %d%% | Thảo mộc: %d/3 | Kết quả Chương 1: %s" % [
 		_objective_text(), int(SaveManager.g("kael_status/rot_corruption", 10)), _herbs_collected, str(SaveManager.flag("mq01_outcome"))
 	]
+	if _side != null:
+		summary += "\n" + _side.journal_text()
 	_hud.call("show_menu", "NHẬT KÝ CHƯƠNG 1 & CODEX", summary, opts, true, false)
 
 
@@ -1556,6 +1766,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not near.is_empty():
 				_interact_with(near)
 				get_viewport().set_input_as_handled()
+		elif (k == KEY_1 or k == KEY_KP_1) and _side != null:
+			_side.use_item(1)
+			get_viewport().set_input_as_handled()
+		elif (k == KEY_2 or k == KEY_KP_2) and _side != null:
+			_side.use_item(2)
+			get_viewport().set_input_as_handled()
 		elif k == KEY_J:
 			_player_attack()
 			get_viewport().set_input_as_handled()
@@ -1571,11 +1787,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			_p_guarding = true
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if _cur_zone == "woods":
+		if _cur_zone == "woods" or (_lyra_boss != null and _lyra_boss.active) or (_side != null and _side.has_enemies_here()):
 			_player_attack()
 
 
 func _find_nearest_interaction() -> Dictionary:
+	if _lyra_fight_on or (_side != null and _side.fight_on):
+		return {}
 	var zoff: Vector3 = ZONE_OFFSETS[_cur_zone]
 	var local_p: Vector3 = _player.position - zoff
 	var best: Dictionary = {}
@@ -1596,6 +1814,8 @@ func _find_nearest_interaction() -> Dictionary:
 		if obj["zone"] != _cur_zone:
 			continue
 		var oid: String = obj["id"]
+		if _side != null and not _side.interactable_ok(oid):
+			continue
 		if oid == "stool_gear" and _sword_picked:
 			continue
 		if oid == "backroom_bed" and (SaveManager.stage("MQ_01_ROTTING_PRAYER") < 1 or _is_night):
@@ -1626,6 +1846,10 @@ func _physics_process(delta: float) -> void:
 		_update_player(delta)
 		if _cur_zone == "woods":
 			_update_woods_enemies(delta)
+		elif _lyra_boss != null and _lyra_boss.active:
+			_lyra_boss.tick(delta)
+		if _side != null:
+			_side.tick(delta)
 	else:
 		_p_moving = false
 		_update_player_anim(delta)
@@ -1720,7 +1944,25 @@ func _update_zone_animations(delta: float) -> void:
 		if fl != null:
 			fl.light_energy = 1.8 + sin(_time_acc * 12.0) * 0.30
 	elif _cur_zone == "crypt":
+		var ci: int = 0
+		for cl in _zone_refs["crypt"]["candle_lights"]:
+			var l: OmniLight3D = cl
+			var be: float = float(l.get_meta("base_energy", 1.0))
+			l.light_energy = be * (0.86 + 0.10 * sin(_time_acc * 9.0 + ci * 1.9) + 0.06 * sin(_time_acc * 23.0 + ci * 4.1))
+			ci += 1
+		var fi: int = 0
+		for fm in _zone_refs["crypt"]["candle_flames"]:
+			(fm as Node3D).scale.y = 0.85 + 0.25 * absf(sin(_time_acc * 7.0 + fi * 2.3))
+			fi += 1
 		var cr: Node3D = _zone_refs["crypt"]["crystal"]
+		var ri: int = 0
+		for rg in _zone_refs["crypt"]["crystal_rings"]:
+			(rg as Node3D).rotate_object_local(Vector3.UP, delta * (0.9 if ri == 0 else -1.3))
+			ri += 1
+		var core: Node3D = _zone_refs["crypt"]["crystal_core"]
+		if core != null:
+			var pulse: float = 1.0 + 0.08 * sin(_time_acc * 4.0)
+			core.scale = Vector3(pulse, pulse, pulse)
 		if cr != null and cr.visible:
 			cr.rotation.y += delta * 1.15
 			cr.position.y = 2.85 + sin(_time_acc * 2.6) * 0.16
@@ -1886,7 +2128,7 @@ func _update_woods_enemies(delta: float) -> void:
 						_spawn_hit_burst_3d(_player.position + Vector3(0.0, 1.0, 0.0), Color(1.6, 1.48, 0.92, 1.0), 3.0, Color(1.0, 0.92, 0.52), 14)
 						_toast("PARRY HOÀN HẢO!")
 					else:
-						_p_hp = maxf(10.0, _p_hp - 10.0)
+						_p_hp = maxf(10.0, _p_hp - 10.0 * _side_damage_mult())
 						_p_hurt_t = 0.22
 						_shake(0.20, 0.18)
 						_spawn_hit_burst_3d(_player.position + Vector3(0.0, 0.95, 0.0), Color(1.4, 0.45, 0.45, 0.95), 1.8, Color(1.0, 0.30, 0.28), 8)
@@ -1976,6 +2218,12 @@ func _update_vfx(delta: float) -> void:
 		vel.y -= 11.5 * delta
 		sh["vel"] = vel
 		mi.position += vel * delta
+		if sh.has("floor") and mi.position.y < float(sh["floor"]) and vel.y < 0.0:
+			# mảnh pha lê nảy trên nền đá rồi nằm lại, mờ dần
+			mi.position.y = float(sh["floor"])
+			vel = Vector3(vel.x * 0.45, -vel.y * 0.32, vel.z * 0.45)
+			sh["vel"] = vel
+			sh["spin"] = (sh["spin"] as Vector3) * 0.4
 		mi.rotation += (sh["spin"] as Vector3) * delta
 		mat.albedo_color.a = clampf(1.0 - maxf(0.0, (f - 0.55) / 0.45), 0.0, 1.0)
 		if f >= 1.0:
