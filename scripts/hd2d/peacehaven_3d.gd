@@ -418,7 +418,7 @@ func _build_all_npcs_and_interactables() -> void:
 	_add_interactable("village", "west_gate", "Ra Rừng Dawnlight", Vector3(-24.2, 0.0, 0.0), 3.2)
 
 	# --- CHURCH INTERIOR (Map_Church_Interior — Gian chính Nhà Thờ, East door connects to Backroom!) ---
-	_lyra_church = _spawn_npc_in("church", "lyra_church", "Nữ tu Lyra", "lyra", Vector3(0.0, 0.28, -3.3), 0, 0.035)
+	_lyra_church = _spawn_npc_in("church", "lyra_church", "Nữ tu Lyra", "lyra", Vector3(0.0, 0.14, -3.3), 0, 0.035)
 	_add_interactable("church", "church_exit", "Ra Đồi Nhà Thờ Peacehaven", Vector3(0.0, 0.0, 6.2), 2.8)
 	_add_interactable("church", "church_to_backroom", "Vào Buồng Trong Nhà Thờ", Vector3(5.6, 0.0, -4.8), 2.4)
 	_add_interactable("church", "church_curtain", "Vén tấm rèm sau bệ thờ", Vector3(0.0, 0.28, -5.8), 2.4)

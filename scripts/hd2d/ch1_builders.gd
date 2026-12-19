@@ -415,22 +415,25 @@ static func build_church_interior(parent: Node3D) -> Dictionary:
 	rug_q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(rug_q)
 
-	# Ornate Gothic Sanctuary Choir Screen Railing separating pews from raised altar dais!
+	# Ornate Gothic Sanctuary Choir Screen Railing separating pews from raised altar dais
+	# (Leaves wide 1.75m open side walkways at x = +/-4.55..6.25 so Kael walks freely from East door!)
 	for side_s in [-1.0, 1.0]:
 		var rx0: float = side_s * 1.75
-		var rx1: float = side_s * 6.0
+		var rx1: float = side_s * 4.55
 		var rmid: float = (rx0 + rx1) * 0.5
 		var rw: float = absf(rx1 - rx0)
 		add_box(parent, Vector3(rmid, 0.20, -2.75), Vector3(rw, 0.40, 0.22), wood_carved, true, true)
 		add_box(parent, Vector3(rmid, 1.18, -2.75), Vector3(rw, 0.12, 0.22), wood_dk, false, true)
 		add_box(parent, Vector3(rmid, 1.25, -2.75), Vector3(rw, 0.04, 0.10), gold_m, false, false)
 		# Vertical iron balusters along the choir screen
-		for bi in range(8):
-			var bx: float = lerpf(rx0 + side_s * 0.28, rx1 - side_s * 0.20, float(bi) / 7.0)
+		for bi in range(6):
+			var bx: float = lerpf(rx0 + side_s * 0.28, rx1 - side_s * 0.18, float(bi) / 5.0)
 			add_box(parent, Vector3(bx, 0.78, -2.75), Vector3(0.05, 0.76, 0.05), iron_rail, false, false)
 		# Tall Gothic Gate Finial Pillar framing central aisle entrance
 		add_box(parent, Vector3(rx0, 0.92, -2.75), Vector3(0.28, 1.84, 0.28), wood_dk, true, true)
 		add_cyl(parent, Vector3(rx0, 1.98, -2.75), 0.02, 0.14, 0.30, iron_rail, 6, false, false)
+		# Outer end post cleanly framing the open side aisle
+		add_box(parent, Vector3(rx1, 0.68, -2.75), Vector3(0.20, 1.36, 0.20), wood_dk, true, true)
 
 	# Stone sanctuary walls + carved stone colonnade pilasters
 	add_box(parent, Vector3(0.0, 2.3, -7.2), Vector3(13.2, 4.6, 0.35), wall_m, true, true)
@@ -445,12 +448,9 @@ static func build_church_interior(parent: Node3D) -> Dictionary:
 			add_box(parent, Vector3(px, 0.16, pz), Vector3(0.68, 0.32, 0.68), wall_m, false, true)
 			add_box(parent, Vector3(px, 4.25, pz), Vector3(0.68, 0.24, 0.68), wall_m, false, false)
 
-	# Radiant Cathedral Stained-Glass Windows on BOTH side walls + soft daytime sunbeams
-	var glass_m: StandardMaterial3D = make_mat("res://assets/hd2d/stained_glass_dawn.png", Vector3(1, 1, 1), 0.45)
-	glass_m.emission_enabled = true
-	glass_m.emission_texture = glass_m.albedo_texture
-	glass_m.emission = Color(1.0, 0.86, 0.54)
-	glass_m.emission_energy_multiplier = 0.90
+	# Radiant Jewel-Toned Cathedral Stained-Glass Windows (unshaded so colors stay rich under ACES!)
+	var glass_m: StandardMaterial3D = make_mat("res://assets/hd2d/stained_glass_dawn.png", Vector3(1, 1, 1), 0.45, Color(1.0, 0.96, 0.88))
+	glass_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for wz in [-1.4, 2.4]:
 		# West wall stained-glass + stone frame
 		var wg_l: MeshInstance3D = MeshInstance3D.new()
@@ -493,15 +493,15 @@ static func build_church_interior(parent: Node3D) -> Dictionary:
 		_build_church_pew(parent, Vector3(-3.85, 0.0, pz), wood_carved, wood_dk, cushion_m, gold_m, paper_m, row_i == 0)
 		_build_church_pew(parent, Vector3(3.85, 0.0, pz), wood_carved, wood_dk, cushion_m, gold_m, paper_m, row_i == 1)
 
-	# Raised Sanctuary Altar Dais with stone steps + carpet strip
-	add_box(parent, Vector3(0.0, 0.14, -4.8), Vector3(7.6, 0.28, 3.8), wall_m, true, true)
-	add_box(parent, Vector3(0.0, 0.07, -2.75), Vector3(3.2, 0.14, 0.44), wall_m, false, true)
+	# Raised Sanctuary Altar Dais (with_collider=false so Kael walks seamlessly from East door to center aisle!)
+	add_box(parent, Vector3(0.0, 0.07, -4.8), Vector3(7.4, 0.14, 3.8), wall_m, false, true)
+	add_box(parent, Vector3(0.0, 0.04, -2.75), Vector3(3.2, 0.08, 0.44), wall_m, false, true)
 	var step_rug: MeshInstance3D = MeshInstance3D.new()
 	var srq: QuadMesh = QuadMesh.new()
 	srq.size = Vector2(2.45, 1.55)
 	step_rug.mesh = srq
 	step_rug.material_override = make_mat("res://assets/hd2d/carpet_ornate.png", Vector3(1.0, 0.6, 1.0), 0.92, Color.WHITE)
-	step_rug.position = Vector3(0.0, 0.292, -3.72)
+	step_rug.position = Vector3(0.0, 0.152, -3.72)
 	step_rug.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	parent.add_child(step_rug)
 
@@ -572,7 +572,7 @@ static func build_church_interior(parent: Node3D) -> Dictionary:
 
 	# Flanking Tall 3-Branch Brass Sanctuary Candelabras with warm glowing flames & OmniLights
 	for cx in [-2.65, 2.65]:
-		_build_candelabra(parent, Vector3(cx, 0.28, -3.85), gold_m, paper_m, flame_m)
+		_build_candelabra(parent, Vector3(cx, 0.14, -3.85), gold_m, paper_m, flame_m)
 		var ol: OmniLight3D = OmniLight3D.new()
 		ol.light_color = Color(1.0, 0.82, 0.46)
 		ol.light_energy = 1.95

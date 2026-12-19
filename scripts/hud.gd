@@ -620,14 +620,15 @@ func set_head_prompt_3d(ui_pt: Vector2, label_text: String) -> void:
 	if head_prompt == null:
 		return
 	head_prompt.visible = true
-	head_text.text = label_text
-	var tw: float = maxf(28.0, float(label_text.length()) * 4.2 + 8.0)
-	var total_w: float = 18.0 + tw
+	head_key.visible = false
+	var full_txt: String = "[F] " + label_text
+	head_text.text = full_txt
+	var tw: float = maxf(36.0, float(full_txt.length()) * 4.3 + 10.0)
+	var total_w: float = tw + 6.0
 	var total_h: float = 14.0
 	head_bg.position = Vector2(-total_w * 0.5, -total_h)
 	head_bg.size = Vector2(total_w, total_h)
-	head_key.position = Vector2(-total_w * 0.5 + 3.0, -total_h + 2.0)
-	head_text.position = Vector2(-total_w * 0.5 + 16.0, -total_h + 0.5)
+	head_text.position = Vector2(-total_w * 0.5 + 4.0, -total_h + 0.5)
 	head_text.size = Vector2(tw, 13.0)
 	head_prompt.position = Vector2(clampf(ui_pt.x, total_w * 0.5 + 4.0, 476.0 - total_w * 0.5), clampf(ui_pt.y, 18.0, 260.0)).round()
 
