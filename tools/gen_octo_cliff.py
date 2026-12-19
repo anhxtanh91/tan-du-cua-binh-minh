@@ -77,26 +77,24 @@ img[m] = img[m] * 0.5 + np.array([74, 96, 44], np.float32) * 0.5
 save2x(img, "cliff_roots.png")
 
 # ---------------------------------------------------------------- dải cỏ chân vách (ngọn hướng lên)
+# v1.02: cùng một kiểu với bụi cỏ sọc (grass_clump) theo yêu cầu "cỏ dùng 1 loại": lá ô liu xen nét tối, viền tối
 W, H = 128, 32
 fr = np.zeros((H, W, 4), np.float32)
-G = [(84, 108, 42), (100, 126, 46), (120, 146, 52), (146, 168, 62), (182, 196, 88)]
-hgt = 10 + (smooth_noise(W, 0.12, 14)[0] * 14).astype(int)
-for xx in range(W):
-    L = int(np.clip(hgt[xx] + rng.integers(-5, 6), 4, H - 1))
-    if rng.random() < 0.3:
-        continue  # khoảng hở giữa các lá cho nhẹ
-    lean = rng.choice([-1, 0, 0, 1])
+GRASS = [(56, 74, 36), (70, 90, 40), (86, 106, 46), (102, 122, 52), (122, 138, 60), (146, 156, 76)]
+for b in range(150):
+    x = int(rng.integers(0, W))
+    L = int(rng.integers(8, H - 2))
+    lean = rng.uniform(-0.3, 0.3)
     for k in range(L):
         y = H - 1 - k
-        px = (xx + (lean if k > L * 0.6 else 0)) % W
-        t = k / max(1, L - 1)
-        c = G[min(4, int(t * 4.6))]
-        if k == L - 1 and rng.random() < 0.5:
-            c = G[4]
-        fr[y, px, :3] = c
-        fr[y, px, 3] = 255
-# gốc dày, tối
-fr[H - 2:, :, :3] = G[0]
-fr[H - 2:, :, 3] = 255
+        xx = int(round(x + lean * k)) % W
+        fr[y, xx, :3] = GRASS[min(5, 1 + k * 5 // L)]
+        fr[y, xx, 3] = 255
+a_ = fr[:, :, 3] > 0
+edge = np.zeros_like(a_)
+edge[:, 1:] |= a_[:, :-1] & ~a_[:, 1:]
+edge[:, :-1] |= a_[:, 1:] & ~a_[:, :-1]
+edge[:-1, :] |= a_[1:, :] & ~a_[:-1, :]
+fr[edge] = (24, 40, 22, 255)
 save2x(fr, "grass_fringe.png")
 print("ok")

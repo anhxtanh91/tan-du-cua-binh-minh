@@ -204,9 +204,6 @@ func _build_cliff(p: Node3D) -> Dictionary:
 	# Gờ đá = một bậc thềm cỏ cao 2.4m (mặt trên phẳng để đứng hái hoa)
 	O.block(p, Vector3(5.5, 0.0, -4.75), 7.4, 3.5, 2.4)
 	O.block(p, Vector3(8.6, 0.0, -5.2), 1.6, 2.4, 2.48)
-	# mô đất thấp chồng lấn phía trước cho gờ đá bớt giống bồn tròn
-	O.blob(p, Vector3(8.4, 0.0, -3.3), 1.3, 0.8, 1.2, 77, 0.12)
-	O.blob(p, Vector3(3.0, 0.0, -3.15), 1.0, 0.6, 0.8, 78, 0.12)
 	for bp in [Vector3(9.0, 2.4, -5.6), Vector3(3.0, 2.4, -6.0), Vector3(7.6, 2.4, -3.4)]:
 		O.clump(p, bp, 0.03)
 	O.pine(p, Vector3(8.8, 2.48, -5.8), 1, 0.024)
@@ -652,6 +649,9 @@ func handles(id: String) -> bool:
 
 
 func interactable_ok(id: String) -> bool:
+	# Bông giữa trưa trong rừng: ngoài 11:00–13:00 không mọc ra (ẩn hẳn, không hiện nút hái)
+	if id.begins_with("sun_herb_"):
+		return is_noon()
 	if not id.begins_with("mq_"):
 		return true
 	match id:
@@ -1232,6 +1232,7 @@ func tick(delta: float) -> void:
 		if herbs.size() > 0 and not bool(herbs[0]["collected"]):
 			var hn: Node3D = herbs[0]["node"]
 			var open: bool = is_noon()
+			hn.visible = open  # ngoài giờ trưa ẩn hẳn (người dùng không muốn thấy nụ xanh phát sáng)
 			var s: float = 1.0 if open else 0.55
 			hn.scale = hn.scale.lerp(Vector3(s, s, s), clampf(delta * 3.0, 0.0, 1.0))
 			for c in hn.get_children():

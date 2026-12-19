@@ -393,7 +393,8 @@ static func add_woods_paths(woods: Node3D) -> Dictionary:
 	B.add_prop_spr(woods, "res://assets/env/sign.png", Vector3(1.4, 0.0, 8.6), 0.03, true)
 	B.add_prop_spr(woods, "res://assets/env/sign.png", Vector3(9.0, 0.0, -8.4), 0.03, true)
 	# Cỏ hồi máu (mọc lại mỗi ngày khi rừng còn xanh)
-	for p in [Vector3(-4.6, 0.0, -2.0), Vector3(5.2, 0.0, 4.4), Vector3(-1.0, 0.0, -7.2)]:
+	# v1.02: người dùng bảo bỏ các cây cỏ xanh phát sáng này khỏi rừng -> không đặt cây nào nữa
+	for p in []:
 		var hn: Node3D = Node3D.new()
 		hn.position = p
 		woods.add_child(hn)
