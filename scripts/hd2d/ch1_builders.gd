@@ -8,6 +8,8 @@ extends RefCounted
 ## - Map_Dawnlight_Woods: Misty forest west of Peacehaven with 3 Sun Herbs & fallen watchtower patrol soldier
 
 
+const HOUSE_SCALE: float = 1.4
+
 static func make_mat(tex_path: String, uv_scale: Vector3 = Vector3(1, 1, 1), roughness: float = 0.88, tint: Color = Color.WHITE) -> StandardMaterial3D:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	if tex_path != "" and ResourceLoader.exists(tex_path):
@@ -36,6 +38,26 @@ static func add_box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, 
 		cs.shape = bs
 		sb.add_child(cs)
 		mi.add_child(sb)
+	return mi
+
+
+static func add_road(parent: Node3D, center: Vector3, length: float, width: float, yaw_deg: float, tint: Color = Color(1.0, 1.0, 1.0)) -> MeshInstance3D:
+	## Đường đất pixel-art (shaders/road_path.gdshader): texture chạy dọc đường, mép lởm chởm, đầu bo tròn.
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var pm: PlaneMesh = PlaneMesh.new()
+	pm.size = Vector2(length, width)
+	mi.mesh = pm
+	var sm: ShaderMaterial = ShaderMaterial.new()
+	sm.shader = load("res://shaders/road_path.gdshader")
+	sm.set_shader_parameter("road_tex", load("res://assets/hd2d/road_dirt.png"))
+	sm.set_shader_parameter("road_len", length)
+	sm.set_shader_parameter("road_w", width)
+	sm.set_shader_parameter("tint", tint)
+	mi.material_override = sm
+	mi.position = Vector3(center.x, maxf(center.y, 0.02), center.z)
+	mi.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
 	return mi
 
 
@@ -662,7 +684,9 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 
 	var mat_grass: StandardMaterial3D = make_mat("res://assets/hd2d/ground_moss.png", Vector3(34.0, 34.0, 1.0), 0.96, Color(0.68, 0.78, 0.54))
 	var mat_cobble: StandardMaterial3D = make_mat("res://assets/hd2d/cobble.png", Vector3(7.0, 7.0, 1.0), 0.90, Color(0.84, 0.82, 0.76))
-	var mat_dirt: StandardMaterial3D = make_mat("res://assets/hd2d/dirt_path.png", Vector3(4.0, 2.0, 1.0), 0.94, Color(0.95, 0.90, 0.80))
+	var mat_dirt: StandardMaterial3D = make_mat("res://assets/hd2d/road_dirt.png", Vector3(0.36, 0.36, 0.36), 0.94, Color(0.86, 0.80, 0.74))
+	mat_dirt.uv1_triplanar = true
+	mat_dirt.uv1_world_triplanar = true
 	var mat_stone: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(3.0, 1.0, 1.0), 0.92, Color(0.86, 0.84, 0.80))
 	var mat_wood: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(2.0, 1.0, 1.0), 0.90, Color(0.76, 0.62, 0.46))
 	var mat_soil: StandardMaterial3D = make_mat("res://assets/hd2d/soil_garden.png", Vector3(1.0, 1.0, 1.0), 0.96, Color.WHITE)
@@ -702,15 +726,17 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 		[Vector3(0.0, 0.012, 12.8), Vector3(3.4, 0.03, 17.5), 0.0],     # To South Gate
 		[Vector3(5.8, 0.012, 6.8), Vector3(9.0, 0.03, 2.4), 40.0],      # To Nhà Julian (SE)
 	]
+	var r_i: int = 0
 	for rd in roads:
-		var rmi: MeshInstance3D = add_box(parent, rd[0], rd[1], mat_dirt, false, false)
-		rmi.rotation_degrees = Vector3(0.0, float(rd[2]), 0.0)
+		var sz: Vector3 = rd[1]
+		add_road(parent, rd[0] + Vector3(0.0, 0.004 * float(r_i), 0.0), sz.x, sz.z, float(rd[2]), Color(0.86, 0.82, 0.78))
+		r_i += 1
 
 	# 1. WEST-NORTHWEST: HILLTOP GOTHIC STONE CHURCH (+1.45m Hill + Stone Stairs + Braziers + Rose Window!)
 	_build_cruciform_church(parent, Vector3(-14.6, 0.0, -10.0), mat_stone, mat_roof_slate, mat_cobble)
 
 	# 2. NORTH-NORTHWEST: Compact Octopath Garden Cottage + LUSH MULTI-CROP OCTOPATH VEGETABLE GARDEN!
-	_build_octo_cottage(parent, Vector3(-6.0, 0.0, -9.8), mat_roof_gold, true, false, false, refs["window_mats"])
+	_build_octo_cottage(parent, Vector3(-6.0, 0.0, -10.6), mat_roof_gold, true, false, false, refs["window_mats"])
 	# Warm garden dirt patch beneath 6 neat raised crop beds (onions, sprouts, cabbages!)
 	add_box(parent, Vector3(-5.8, 0.012, -5.8), Vector3(7.6, 0.024, 3.8), mat_dirt, false, false)
 	_build_garden_plot(parent, Vector3(-8.0, 0.0, -6.6), mat_soil, "crop_onion")
@@ -857,7 +883,10 @@ static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material
 	## Sized realistically relative to 1.55m-tall Kael & NPCs (no giant oversized walls!).
 	var h: Node3D = Node3D.new()
 	h.position = pos
+	# v0.93: nhà phóng to 1.4x để cửa & tường cao hơn hẳn nhân vật (tường tầng trệt ~3.5m so với người ~1.6m)
+	h.scale = Vector3.ONE * HOUSE_SCALE
 	parent.add_child(h)
+	h.add_to_group("occluder_house")
 
 	var timber_mat: StandardMaterial3D = make_mat("res://assets/hd2d/gable_timber.png", Vector3(2.0, 1.2, 1.0), 0.88, Color(0.95, 0.92, 0.86))
 	var door_mat: StandardMaterial3D = make_mat("res://assets/hd2d/wall_octo_front.png", Vector3(1.0, 1.0, 1.0), 0.86, Color(0.95, 0.92, 0.86))
@@ -1261,7 +1290,9 @@ static func _build_garan_forge(parent: Node3D, pos: Vector3, mat_stone: Material
 	## 100% STRAIGHT compact stone & timber blacksmith forge!
 	var f: Node3D = Node3D.new()
 	f.position = pos
+	f.scale = Vector3.ONE * 1.3
 	parent.add_child(f)
+	f.add_to_group("occluder_house")
 	var timber: StandardMaterial3D = make_mat("res://assets/hd2d/gable_timber.png", Vector3(1.8, 1.2, 1.0), 0.88, Color(0.90, 0.86, 0.80))
 	add_box(f, Vector3(0.0, 1.15, 0.0), Vector3(3.6, 2.3, 2.9), timber, true, true)
 	var rm: MeshInstance3D = MeshInstance3D.new()
@@ -1458,7 +1489,7 @@ static func build_dawnlight_woods(parent: Node3D) -> Dictionary:
 	var mat_stone: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.2, 1.2, 1.0), 0.94, Color(0.48, 0.46, 0.50))
 
 	add_box(parent, Vector3(0.0, -0.25, 0.0), Vector3(36.0, 0.50, 30.0), mat_forest, true, false)
-	add_box(parent, Vector3(3.0, 0.015, 0.0), Vector3(18.0, 0.03, 3.2), mat_dirt, false, false)
+	add_road(parent, Vector3(3.0, 0.02, 0.0), 18.0, 3.2, 0.0, Color(0.80, 0.74, 0.64))
 
 	add_box(parent, Vector3(-13.2, 1.5, 0.0), Vector3(0.6, 4.0, 24.0), mat_stone, true, false).visible = false
 	add_box(parent, Vector3(13.2, 1.5, 0.0), Vector3(0.6, 4.0, 24.0), mat_stone, true, false).visible = false

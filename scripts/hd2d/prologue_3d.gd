@@ -103,7 +103,7 @@ var _thrain_node: Node3D
 var _thrain_spr: Sprite3D
 var _thrain_idle: Array[Texture2D] = []
 var _thrain_slam: Array[Texture2D] = []
-var _thrain_home: Vector3 = Vector3(5.6, 0.0, 0.6)
+var _thrain_home: Vector3 = Vector3(1.0, 0.0, -0.9) # đứng sát lũ Quỷ Tro ngay từ đầu (người dùng yêu cầu v0.93)
 var _thrain_busy: bool = false
 var _thrain_cd: float = 1.6
 
@@ -947,6 +947,10 @@ func _start_boss_malakor() -> void:
 	_shake(0.35, 0.55)
 	_sync_hud_vitals()
 	_toast("QUỶ VƯƠNG MALAKOR xuất trận! Đỡ (L) nhát chém, lướt (Space) xuyên vòng xung kích!")
+	# Thrain áp sát ngay bên cạnh Quỷ Vương khi trận boss mở màn
+	if not _thrain_busy:
+		var tw_t: Tween = create_tween()
+		tw_t.tween_property(_thrain_node, "position", _malakor_node.position + Vector3(1.7, 0.0, 0.5), 0.5)
 
 
 func _alive_enemies() -> int:
@@ -1402,6 +1406,9 @@ func _kill_enemy(e: Dictionary) -> void:
 		return
 	e["dying"] = true
 	e["death_t"] = 0.45
+	var hb: Dictionary = e["hpbar"]
+	if not hb.is_empty():
+		(hb["root"] as Node3D).visible = false
 	var en: Node3D = e["node"]
 	_spawn_ring_3d(en.position, 1.5, Color(0.82, 0.44, 1.0, 0.9), 0.34)
 	_spawn_hit_burst_3d(en.position + Vector3(0.0, 0.85, 0.0), Color(1.35, 0.75, 1.45, 1.0), 2.4, Color(0.85, 0.42, 1.0), 12)
@@ -1743,8 +1750,11 @@ func _thrain_attack_step() -> void:
 		tgt_e["hurt"] = 0.2
 		if float(tgt_e["hp"]) <= 0.0:
 			_kill_enemy(tgt_e)
+	var rest_p: Vector3 = _thrain_home
+	if _stage == 3:
+		rest_p = _malakor_node.position + Vector3(1.7, 0.0, 0.5)
 	var tw2: Tween = create_tween()
-	tw2.tween_property(_thrain_node, "position", _thrain_home, 0.55)
+	tw2.tween_property(_thrain_node, "position", rest_p, 0.55)
 	await tw2.finished
 	_thrain_busy = false
 
@@ -2004,6 +2014,7 @@ func _update_fx_arrays(delta: float) -> void:
 			mi.queue_free()
 			_embers.remove_at(i)
 
+	_update_frags(delta)
 	# Exploding 3D Crystal Shards (Boss Malakor Shatter Finale)
 	for i in range(_shards.size() - 1, -1, -1):
 		var sh: Dictionary = _shards[i]
@@ -2101,12 +2112,19 @@ func _run_boss_explosion_finale() -> void:
 	for e in _enemies:
 		if not e["dead"] and not e["dying"]:
 			_kill_enemy(e)
+		# Lũ quái còn sót tan biến luôn (vòng cập nhật quái bị khóa trong cảnh cắt)
+		var en_n: Node3D = e["node"]
+		if is_instance_valid(en_n) and en_n.visible:
+			var tw_e: Tween = create_tween()
+			tw_e.tween_property(en_n, "scale", Vector3(1.3, 0.05, 1.0), 0.35)
+			tw_e.tween_callback(func() -> void: en_n.visible = false)
 	_sync_hud_vitals()
 	await _cinema_bars(true, 0.28)
 
 	# 1. Boss Malakor collapses and BLAZES BLINDINGLY BRIGHT ("sáng rực lên")
-	_cam_offset = Vector3(0.0, 4.8, 10.6)
-	_cam_target = _malakor_node.position + Vector3(0.0, 1.0, 0.0)
+	# Khung hình cận cảnh: Quỷ Vương nằm giữa màn hình (look_at = target + (0, 1.75, -2.4))
+	_cam_offset = Vector3(2.4, 3.6, 6.6)
+	_cam_target = _malakor_node.position + Vector3(0.0, -0.95, 2.3)
 	_play_sfx("clang", 0.0, 0.60)
 	_shake(0.35, 1.5)
 	_heart.pitch_scale = 1.38
@@ -2117,14 +2135,17 @@ func _run_boss_explosion_finale() -> void:
 		if fi < _malakor_tex.size():
 			_malakor_spr.texture = _malakor_tex[fi]
 		var pct: float = float(step + 1) / 9.0
-		var glow_m: float = lerpf(1.4, 7.8, pct * pct)
-		_malakor_spr.modulate = Color(glow_m, glow_m * 0.96, glow_m * 1.06, 1.0)
+		var glow_m: float = lerpf(1.1, 1.75, pct * pct)
+		_malakor_spr.modulate = Color(glow_m, glow_m * 0.92, glow_m * 1.10, 1.0)
+		# Vết nứt sáng rỉ ra từ thân: tia lửa trắng-tím bắn ra từ các điểm ngẫu nhiên trên cơ thể
+		for _c in range(3 + step):
+			_spawn_ember_3d(_malakor_node.position + Vector3(randf_range(-0.7, 0.7), randf_range(0.4, 2.0), 0.15), Color(0.86, 0.6, 1.0) if randf() < 0.5 else Color(1.0, 0.92, 0.7))
 		_chest_light.light_color = Color(1.0, 0.96, 0.85)
 		_chest_light.light_energy = lerpf(2.8, 16.0, pct)
 		_chest_light.omni_range = lerpf(12.0, 28.0, pct)
 		if step % 2 == 0:
-			_spawn_ring_3d(_malakor_node.position, lerpf(2.8, 6.2, pct), Color(1.0, 0.96, 0.82, 0.92), 0.45)
-			_spawn_hit_burst_3d(_malakor_node.position + Vector3(0.0, 1.35, 0.2), Color(1.5, 1.4, 1.1, 1.0), lerpf(2.2, 4.6, pct), Color(1.0, 0.94, 0.72), 8)
+			_spawn_ring_3d(_malakor_node.position, lerpf(2.0, 3.6, pct), Color(0.92, 0.80, 1.0, 0.70), 0.45)
+			_spawn_hit_burst_3d(_malakor_node.position + Vector3(0.0, 0.9, 0.2), Color(1.15, 0.95, 1.3, 1.0), lerpf(0.9, 1.5, pct), Color(0.9, 0.7, 1.0), 6)
 		_shake(lerpf(0.20, 0.58, pct), 0.22)
 		await get_tree().create_timer(0.16).timeout
 
@@ -2132,41 +2153,14 @@ func _run_boss_explosion_finale() -> void:
 	var blast_pos: Vector3 = _malakor_node.position + Vector3(0.0, 1.35, 0.0)
 	_play_sfx("hiss", 1.5, 0.68)
 	_play_sfx("clang", 1.5, 0.52)
-	_flash(Color(1.0, 1.0, 1.0, 0.96), 0.78)
-	_shake(0.75, 1.05)
+	_flash(Color(0.95, 0.88, 1.0, 0.42), 0.5)
+	_shake(0.45, 0.9)
+	_spawn_malakor_shatter()
 	_malakor_node.visible = false
-	_spawn_ring_3d(_malakor_node.position, 12.5, Color(1.0, 0.97, 0.85, 0.96), 0.85)
-	_spawn_ring_3d(_malakor_node.position, 17.0, Color(0.92, 0.80, 1.0, 0.90), 1.05)
-	_spawn_hit_burst_3d(blast_pos, Color(1.8, 1.72, 1.45, 1.0), 6.8, Color(1.0, 0.96, 0.82), 26)
+	_spawn_ring_3d(_malakor_node.position, 7.5, Color(0.95, 0.85, 1.0, 0.85), 0.75)
+	_spawn_hit_burst_3d(blast_pos, Color(1.3, 1.1, 1.45, 1.0), 2.2, Color(0.9, 0.75, 1.0), 18)
 
-	for s_i in range(32):
-		var sh: MeshInstance3D = MeshInstance3D.new()
-		var sbm: BoxMesh = BoxMesh.new()
-		sbm.size = Vector3(randf_range(0.12, 0.34), randf_range(0.16, 0.46), randf_range(0.10, 0.28))
-		sh.mesh = sbm
-		var sh_mat: StandardMaterial3D = StandardMaterial3D.new()
-		var bright_gold: bool = (s_i % 3 != 0)
-		sh_mat.albedo_color = Color(1.0, 0.98, 0.90, 1.0) if bright_gold else Color(0.92, 0.72, 1.0, 1.0)
-		sh_mat.emission_enabled = true
-		sh_mat.emission = Color(1.0, 0.92, 0.62) if bright_gold else Color(0.84, 0.46, 1.0)
-		sh_mat.emission_energy_multiplier = 3.8
-		sh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		sh.material_override = sh_mat
-		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		sh.position = blast_pos + Vector3(randf_range(-0.6, 0.6), randf_range(-0.4, 0.8), randf_range(-0.5, 0.5))
-		add_child(sh)
-		var ang: float = randf() * TAU
-		var spd: float = randf_range(4.8, 13.5)
-		_shards.append({
-			"mesh": sh,
-			"mat": sh_mat,
-			"vel": Vector3(cos(ang) * spd, randf_range(3.2, 10.2), sin(ang) * spd),
-			"spin": Vector3(randf_range(-9.0, 9.0), randf_range(-9.0, 9.0), randf_range(-9.0, 9.0)),
-			"t": 0.0,
-			"dur": randf_range(1.4, 2.2),
-		})
-
-	await get_tree().create_timer(0.85).timeout
+	await get_tree().create_timer(1.6).timeout
 
 	# 3. Elf (Tiên) & Dwarf (Người Lùn) cry out ("sau đó tiên và người lùn hét lên")
 	_cam_offset = Vector3(0.0, 4.6, 10.8)
@@ -2223,3 +2217,123 @@ func _update_camera(delta: float) -> void:
 
 	_cam.position = _cam.position.lerp(_cam_target + _cam_offset, clampf(delta * 5.5, 0.0, 1.0)) + shake_v
 	_cam.look_at(_cam_target + _cam_look_add, Vector3.UP)
+
+
+# ------------------------------------------------------------ Malakor shatter (v0.93)
+## Cắt chính khung hình hiện tại của Malakor thành các mảnh pixel 3x3, mỗi mảnh là một Sprite3D
+## lấy đúng vùng ảnh đó, nằm đúng chỗ trên thân. Vết nứt lan từ ngực ra ngoài: mảnh gần ngực vỡ trước,
+## nóng trắng tím rồi nguội dần thành tro tím, phần lớn bay lên như tro, một số rơi nặng xuống đất.
+var _frags: Array[Dictionary] = []
+
+func _spawn_malakor_shatter() -> void:
+	var tex: Texture2D = _malakor_spr.texture
+	if tex == null:
+		return
+	var img: Image = tex.get_image()
+	if img == null:
+		return
+	if img.is_compressed():
+		img.decompress()
+	var W: int = img.get_width()
+	var H: int = img.get_height()
+	var ps: float = _malakor_spr.pixel_size
+	var off: Vector2 = _malakor_spr.offset
+	var flip: bool = _malakor_spr.flip_h
+	var base: Vector3 = _malakor_node.position
+	var chest: Vector2 = Vector2(W * 0.5, H * 0.42)
+	var cs: int = 3
+	var max_d: float = Vector2(W, H).length() * 0.6
+	for py in range(0, H, cs):
+		for px in range(0, W, cs):
+			var opaque: int = 0
+			for yy in range(py, mini(py + cs, H)):
+				for xx in range(px, mini(px + cs, W)):
+					if img.get_pixel(xx, yy).a > 0.5:
+						opaque += 1
+			if opaque < 3:
+				continue
+			var sp: Sprite3D = Sprite3D.new()
+			sp.texture = tex
+			sp.region_enabled = true
+			sp.region_rect = Rect2(px, py, mini(cs, W - px), mini(cs, H - py))
+			sp.pixel_size = ps
+			sp.flip_h = flip
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			sp.shaded = false
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var cx: float = float(px) + cs * 0.5
+			var cy: float = float(py) + cs * 0.5
+			var lx: float = (cx - W * 0.5 + off.x) * ps
+			if flip:
+				lx = (W * 0.5 - cx + off.x) * ps
+			var ly: float = (H * 0.5 - cy + off.y) * ps
+			sp.position = base + Vector3(lx, ly, 0.02)
+			add_child(sp)
+			var from_chest: Vector2 = Vector2(cx, cy) - chest
+			var d: float = from_chest.length() / max_d
+			var dir3: Vector3 = Vector3(from_chest.x * (-1.0 if flip else 1.0), -from_chest.y, randf_range(-6.0, 6.0)).normalized()
+			var heavy: bool = randf() < 0.35
+			var spd: float = randf_range(1.2, 3.4) if heavy else randf_range(0.5, 1.6)
+			_frags.append({
+				"spr": sp,
+				"t": 0.0,
+				"delay": d * 0.55 + randf_range(0.0, 0.10),
+				"vel": dir3 * spd + Vector3(0.0, randf_range(0.6, 2.2) if heavy else randf_range(0.2, 0.7), 0.0),
+				"heavy": heavy,
+				"spin": randf_range(-7.0, 7.0),
+				"dur": randf_range(1.1, 1.7) if heavy else randf_range(1.6, 2.6),
+				"home": sp.position,
+				"phase": randf() * TAU,
+			})
+
+
+func _update_frags(delta: float) -> void:
+	for i in range(_frags.size() - 1, -1, -1):
+		var f: Dictionary = _frags[i]
+		f["t"] = float(f["t"]) + delta
+		var sp: Sprite3D = f["spr"]
+		var t: float = float(f["t"])
+		var dl: float = float(f["delay"])
+		if t < dl:
+			# Rung bần bật & nóng dần trước khi vết nứt chạm tới mảnh này
+			var k: float = t / maxf(dl, 0.01)
+			sp.position = (f["home"] as Vector3) + Vector3(randf_range(-0.012, 0.012), randf_range(-0.012, 0.012), 0.0) * (1.0 + k * 2.0)
+			var g: float = lerpf(1.15, 1.9, k)
+			sp.modulate = Color(g, g * 0.92, g * 1.12, 1.0)
+			continue
+		var lt: float = t - dl
+		var frac: float = clampf(lt / float(f["dur"]), 0.0, 1.0)
+		var vel: Vector3 = f["vel"]
+		if f["heavy"]:
+			vel.y -= 9.0 * delta
+			vel *= 1.0 - 0.6 * delta
+		else:
+			# Tro nhẹ: lơ lửng bay lên, uốn lượn theo gió nóng
+			vel.y += 0.9 * delta
+			vel.x += sin(lt * 3.0 + float(f["phase"])) * 0.8 * delta
+			vel *= 1.0 - 1.1 * delta
+		f["vel"] = vel
+		sp.position += vel * delta
+		if sp.position.y < 0.03:
+			sp.position.y = 0.03
+			vel.y = absf(vel.y) * 0.25
+			vel.x *= 0.5
+			vel.z *= 0.5
+			f["vel"] = vel
+		sp.rotation.z += float(f["spin"]) * delta
+		# Màu: trắng nóng -> màu gốc -> tro tím xám, rồi tan biến
+		var c: Color
+		if frac < 0.12:
+			c = Color(2.1, 1.8, 2.4).lerp(Color(1.1, 0.95, 1.2), frac / 0.12)
+		else:
+			c = Color(1.1, 0.95, 1.2).lerp(Color(0.40, 0.26, 0.55), (frac - 0.12) / 0.88)
+		c.a = clampf(1.0 - maxf(0.0, (frac - 0.6) / 0.4), 0.0, 1.0)
+		sp.modulate = c
+		var sc: float = lerpf(1.0, 0.45, frac)
+		sp.scale = Vector3(sc, sc, sc)
+		if randf() < 0.004:
+			_spawn_ember_3d(sp.position, Color(0.86, 0.6, 1.0))
+		if frac >= 1.0:
+			sp.queue_free()
+			_frags.remove_at(i)

@@ -2,6 +2,17 @@
 
 Action-RPG 2D top-down, pixel art, có chu kỳ ngày/đêm thời gian thực, thế giới mở **Lục Địa Aethelgard**.
 
+## v0.93 — Theo góp ý sau khi chơi thử v0.92
+- Bỏ hẳn bảng hướng dẫn điều khiển (phím H và mục trong menu ESC cũng bỏ).
+- Thông báo không còn đè lên tên + thanh máu boss (tự dời xuống dưới thanh boss). Đồng hồ HUD khớp đúng mốc giờ của cảnh 3D (06:00, 15:30, 18:15, 22:00).
+- Prologue: Chiến binh Người Lùn (Thrain) đứng sát lũ Quỷ Tro ngay từ cảnh mở màn, và áp sát bên cạnh Malakor khi trận boss bắt đầu.
+- Malakor vỡ vụn kiểu mới: chính khung hình của boss bị cắt thành mảnh pixel 3x3, vết nứt lan từ ngực ra, mảnh nóng sáng rồi nguội thành tro tím bay lên; khung hình cận cảnh từ chéo để Kael không che boss.
+- Làng Peacehaven: nhà to 1.4x (lò rèn 1.3x) cho đúng tỉ lệ với nhân vật; nhà nằm giữa camera và Kael tự mờ đi.
+- Đường đất mới (`assets/hd2d/road_dirt.png` từ `tools/gen_road_dirt.py` + `shaders/road_path.gdshader`): vệt bánh xe chạy dọc đường, mép lởm chởm kiểu pixel, viền đất sẫm và cỏ lấn mép, hai đầu bo tròn.
+- Khi nói chuyện, NPC và Kael quay mặt vào nhau (NPC trở lại hướng cũ khi xong thoại).
+- Lyra: sheet 8 hướng mới khớp chân dung (mũ trùm kem, áo choàng xanh rêu, đèn lồng) — `tools/gen_lyra_anim8.py`. Ở cảnh tỉnh dậy cô đứng phía sau Kael và quay mặt về phía camera.
+- Kael: 8 hàng đi bộ dựng lại từ chính sprite đứng yên cùng hướng (`tools/gen_kael_walk_v2.py`), hết chân/ủng to và mảng áo choàng lạ.
+
 ## v0.49 — Animation 8 hướng x 12 frame cho mọi nhân vật
 Mỗi nhân vật có sheet `assets/anim8/<id>.png` (đứng yên + di chuyển, 8 hướng, 12 frame), dựng bằng code từ sprite có sẵn: `python3 tools/build_anim8.py`. Hướng chọn theo vận tốc nên không đi lùi. Hướng lưng/mặt thiếu trong ảnh gốc được suy ra (tô vùng mặt bằng màu tóc, vẽ mặt đơn giản cho ảnh chụp lưng). Thay sheet vẽ tay vào cùng tên là game dùng ngay (định dạng: `assets/anim8/README.md`). Kiểm tra: `-- --anim8test`.
 

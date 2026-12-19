@@ -419,7 +419,8 @@ void fragment(){
 		"F5: +1 giờ  ·  T: tua x20", 7, Color(0.85, 0.9, 1))
 	help_panel.add_child(hl)
 	root.add_child(help_panel)
-	get_tree().create_timer(40.0).timeout.connect(func(): help_panel.visible = false)
+	# Người chơi yêu cầu bỏ bảng hướng dẫn điều khiển (v0.93): luôn ẩn.
+	help_panel.visible = false
 	# tên vùng khi đi vào
 	region_label = _label("", FONT_M + 3, Color("#ffe8a8"))
 	region_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -591,6 +592,8 @@ func _process(delta: float) -> void:
 				head_text.size = Vector2(tw + 4.0, 17)
 	(vignette.material as ShaderMaterial).set_shader_parameter("strength", GS.darkness() * 0.85)
 	_update_boss()
+	# Thông báo không được đè lên tên & thanh máu boss: đẩy xuống dưới thanh boss khi nó hiện.
+	toast_box.position.y = 44.0 if (boss_root != null and boss_root.visible) else 22.0
 	for t in toast_box.get_children():
 		var life: float = t.get_meta("life") - delta
 		t.set_meta("life", life)
@@ -920,7 +923,7 @@ func _close_ui() -> void:
 		dialog_bust.visible = false
 		get_tree().paused = false
 		if minimap != null:
-			minimap.visible = not _in_flashback
+			minimap.visible = not _in_flashback and not get_meta("no_minimap", false)
 
 
 func recently_closed() -> bool:
@@ -933,9 +936,6 @@ func is_busy() -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
 	_cheat_input(event)
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_H:
-		help_panel.visible = not help_panel.visible
-		return
 	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_M or (world_map.visible and event.physical_keycode == KEY_ESCAPE)):
 		if not dialog_panel.visible and not menu_panel.visible and not victory_panel.visible:
 			world_map.visible = not world_map.visible
@@ -1015,8 +1015,6 @@ func _open_pause_menu() -> void:
 		{"text": "Bản đồ Thế giới  [M]", "enabled": not _in_flashback, "cb": func():
 			world_map.visible = true
 			get_tree().paused = true},
-		{"text": ("Ẩn" if help_panel.visible else "Hiện") + " hướng dẫn điều khiển  [H]", "enabled": true, "cb": func():
-			help_panel.visible = not help_panel.visible},
 		{"text": "Lưu tiến trình", "enabled": GS.story != null and SaveManager.quest("MQ_00_PROLOGUE_WAR") != "ACTIVE" and not GS.story.cutscene, "cb": func():
 			if GS.story != null:
 				GS.story.checkpoint()},
