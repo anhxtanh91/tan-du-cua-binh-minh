@@ -38,6 +38,19 @@ func _run() -> void:
 	sc._sword_picked = true
 	sc._set_clock(600.0)
 	var args: Array = OS.get_cmdline_user_args()
+	if "--world" in args:
+		# rương, sói rừng và trùm tự do (không cần nhận nhiệm vụ)
+		var W = sc._side.world
+		for id in W.LOOT.keys():
+			var d: Array = W.LOOT[id]
+			await at(str(d[0]), (d[1] as Vector3) + Vector3(0.0, 0.1, 2.0), "world_" + id)
+		var g0: int = int(SaveManager.gold()) if SaveManager.has_method("gold") else -1
+		await sc._side.interact("sq_wl_loot_woods_stump")
+		print("world loot ok=", sc._side.interactable_ok("sq_wl_loot_woods_stump"), " potion=", GS.items["potion"], " gold0=", g0)
+		await at("wagon", Vector3(5.0, 0.1, -1.5), "world_alpha")
+		await at("well", Vector3(3.0, 0.1, 3.0), "world_wolves")
+		get_tree().quit()
+		return
 	if "--rumor" in args:
 		# kết cục Julian: sáng hôm sau dân làng bàn tán khi Kael đi ngang
 		await at("grove", Vector3(0.0, 0.1, 3.0), "6_rung_thieng")

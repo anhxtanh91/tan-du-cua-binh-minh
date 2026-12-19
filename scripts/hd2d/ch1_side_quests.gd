@@ -28,6 +28,7 @@ var _regen_acc: float = 0.0
 var _rot_applied: bool = false
 var _soren_grave: Node3D
 var _clara_spirit: Sprite3D
+var world = null  # ch1_world.gd: rương, sói rừng, trùm tự do (không cần nhận nhiệm vụ)
 
 
 # ------------------------------------------------------------------------------ dữ liệu
@@ -323,6 +324,12 @@ func _apply_woods_rot() -> void:
 
 
 # ------------------------------------------------------------------------------ tương tác
+## Gọi sau khi mọi khu (kể cả vách đá / hang sói của nhiệm vụ chính) đã dựng xong.
+func build_world() -> void:
+	world = load("res://scripts/hd2d/ch1_world.gd").new()
+	world.build(h, self)
+
+
 func handles(id: String) -> bool:
 	return id.begins_with("sq_")
 
@@ -330,6 +337,8 @@ func handles(id: String) -> bool:
 func interactable_ok(id: String) -> bool:
 	if not id.begins_with("sq_"):
 		return true
+	if world != null and world.handles(id):
+		return world.interactable_ok(id)
 	if id.begins_with("sq_heal_herb_"):
 		var i: int = int(id.replace("sq_heal_herb_", ""))
 		return (not woods_rotting()) and int(_herb_taken.get(i, -1)) != _day()
@@ -356,6 +365,9 @@ func interactable_ok(id: String) -> bool:
 
 
 func interact(id: String) -> void:
+	if world != null and world.handles(id):
+		world.interact(id)
+		return
 	if id.begins_with("sq_heal_herb_"):
 		var i: int = int(id.replace("sq_heal_herb_", ""))
 		_herb_taken[i] = _day()
@@ -1036,6 +1048,8 @@ func tick(delta: float) -> void:
 		if n.dead or not n.visible:
 			continue
 		n.tick(delta)
+	if world != null:
+		world.tick(delta)
 	# Bùa Rễ Sống: tự hồi máu chậm khi đứng trong vùng rừng cây
 	if SaveManager.has_item("charm_living_root") and h._cur_zone in FOREST_ZONES and h._p_hp < h._p_max_hp:
 		h._p_hp = minf(h._p_max_hp, h._p_hp + 1.2 * delta)

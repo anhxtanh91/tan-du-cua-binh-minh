@@ -485,6 +485,7 @@ func _build_all_npcs_and_interactables() -> void:
 	_side.build(self)
 	_main = MAIN_QUEST.new()
 	_main.build(self)
+	_side.build_world()
 	_setup_schedules()
 
 
