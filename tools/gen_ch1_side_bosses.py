@@ -180,7 +180,7 @@ def clara() -> None:
         frame(0, [4, 6, 1, 2][i], [0.0, 0.4, 1.0, 0.5][i], 6 + i * 0.6, 0.8).save(os.path.join(out, "slam_%d.png" % i))
 
 
-if __name__ == "__main__" and "--busts" not in sys.argv:
+if __name__ == "__main__" and len(sys.argv) == 1:
     guardian()
     clara()
     print("ok")
@@ -203,3 +203,127 @@ def make_busts():
 
 if __name__ == "__main__" and "--busts" in sys.argv:
     make_busts()
+
+
+# ----------------------------------------------------------------------------- v1.00: Vệ Thần theo ảnh mẫu của người dùng
+REF_GUARDIAN = "assets/source/guardian_ref.png"
+
+
+def _crystal_mask(im: Image.Image) -> Image.Image:
+    """Vùng xanh lục sáng (pha lê trên gậy, mắt, rune trên gạc)."""
+    m = Image.new("L", im.size, 0)
+    src = im.load()
+    dst = m.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = src[x, y]
+            if a > 40 and g > 150 and g > r + 40 and g > b - 10:
+                dst[x, y] = 255
+    return m
+
+
+def _drop_specks(im: Image.Image, min_px: int) -> Image.Image:
+    """Bỏ các đốm rời (cỏ lẻ, bụi) nhỏ hơn min_px điểm ảnh."""
+    a = im.getchannel("A").load()
+    W, H = im.size
+    seen = set()
+    out = im.copy()
+    op = out.load()
+    for y in range(H):
+        for x in range(W):
+            if a[x, y] < 20 or (x, y) in seen:
+                continue
+            comp, stack = [], [(x, y)]
+            seen.add((x, y))
+            while stack:
+                cx, cy = stack.pop()
+                comp.append((cx, cy))
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if 0 <= nx < W and 0 <= ny < H and (nx, ny) not in seen and a[nx, ny] >= 20:
+                        seen.add((nx, ny))
+                        stack.append((nx, ny))
+            if len(comp) < min_px:
+                for cx, cy in comp:
+                    op[cx, cy] = (0, 0, 0, 0)
+    return out
+
+
+def _pixelize(hi: Image.Image, W: int, H: int, body_h: int) -> Image.Image:
+    hi = _drop_specks(hi, 400)
+    bb = hi.getbbox()
+    hi = hi.crop(bb)
+    w = round(hi.width * body_h / hi.height)
+    small = hi.resize((w, body_h), Image.LANCZOS)
+    a = small.getchannel("A").point(lambda v: 255 if v > 110 else 0)
+    rgb = small.convert("RGB").point(lambda v: min(255, int(v * 1.22 + 6)))
+    rgb = rgb.quantize(colors=40, method=Image.MEDIANCUT, dither=Image.NONE).convert("RGB")
+    small = rgb.convert("RGBA")
+    small.putalpha(a)
+    frame = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    frame.alpha_composite(small, ((W - w) // 2, H - body_h - 1))
+    return outline(frame)
+
+
+def guardian_ref() -> None:
+    out = os.path.join(ROOT, "assets/boss_guardian")
+    os.makedirs(out, exist_ok=True)
+    src = Image.open(os.path.join(ROOT, REF_GUARDIAN)).convert("RGBA")
+    base = src.resize((src.width // 4, src.height // 4), Image.LANCZOS)   # 432x576 để biến hình nhanh
+    glow = _crystal_mask(base)
+    W, H, BODY = 72, 80, 74
+
+    def brighten(im: Image.Image, k: float) -> Image.Image:
+        lit = im.point(lambda v: min(255, int(v * k)))
+        lit.putalpha(im.getchannel("A"))
+        res = im.copy()
+        res.paste(lit, (0, 0), glow)
+        return res
+
+    def halo(im: Image.Image, cx: int, cy: int, r: int, alpha: int) -> Image.Image:
+        lay = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(lay)
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(120, 255, 150, alpha))
+        lay = lay.filter(ImageFilter.GaussianBlur(r * 0.45))
+        res = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        res.alpha_composite(lay)
+        res.alpha_composite(im)
+        return res
+
+    def squash(im: Image.Image, sy: float) -> Image.Image:
+        h2 = round(im.height * sy)
+        res = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        res.alpha_composite(im.resize((im.width, h2), Image.LANCZOS), (0, im.height - h2))
+        return res
+
+    def lean(im: Image.Image, deg: float) -> Image.Image:
+        # nghiêng quanh chân (đáy ảnh)
+        pad = Image.new("RGBA", (im.width + 200, im.height + 100), (0, 0, 0, 0))
+        pad.alpha_composite(im, (100, 100))
+        return pad.rotate(deg, resample=Image.BICUBIC, center=(pad.width // 2, pad.height - 10))
+
+    crys = (60, 110)  # tâm pha lê trên gậy (toạ độ ảnh 1/4)
+    for i in range(6):
+        t = i / 6 * math.tau
+        im = brighten(base, 1.0 + 0.25 * (0.5 + 0.5 * math.sin(t)))
+        im = squash(im, 1.0 - 0.012 * (0.5 + 0.5 * math.sin(t)))
+        _pixelize(im, W, H, BODY).save(os.path.join(out, "idle_%d.png" % i))
+    for i in range(4):
+        k = [0.4, 0.8, 1.0, 0.7][i]
+        im = brighten(base, 1.15 + 0.3 * k)
+        im = halo(im, crys[0], crys[1], int(26 + 16 * k), int(70 + 70 * k))
+        _pixelize(im, W, H, BODY).save(os.path.join(out, "cast_%d.png" % i))
+    for i in range(4):
+        deg = [4.0, 7.0, -6.0, -3.0][i]
+        sy = [1.0, 0.98, 0.94, 0.97][i]
+        im = lean(squash(base, sy), deg)
+        _pixelize(im, W + 6, H, BODY - (2 if i == 2 else 0)).crop((3, 0, W + 3, H)).save(os.path.join(out, "slam_%d.png" % i))
+    # ảnh bán thân cho khung thoại: phần trên của ảnh gốc (đầu, gạc, vai)
+    bb = src.getbbox()
+    bust = src.crop((bb[0], bb[1], bb[2], bb[1] + int((bb[3] - bb[1]) * 0.56)))
+    bust = bust.resize((round(bust.width * 456 / bust.height), 456), Image.LANCZOS)
+    bust.save(os.path.join(ROOT, "assets/portraits/guardian.png"))
+    print("guardian_ref ok", bust.size)
+
+
+if __name__ == "__main__" and "--guardian-ref" in sys.argv:
+    guardian_ref()

@@ -29,6 +29,21 @@ func _run() -> void:
 		await shot("menu_1")
 		get_tree().quit()
 		return
+	if "--guardian" in OS.get_cmdline_user_args():
+		await sc._enter_zone("grove", Vector3(0.5, 0.05, 3.2), false)
+		sc._fade_rect.color.a = 0.0
+		sc._cinematic_lock = false
+		var b = sc._side._make_guardian()
+		b.position = Vector3(-1.4, 0.0, 0.2)
+		sc._side.boss = b
+		await get_tree().create_timer(1.0).timeout
+		await shot("guardian_0")
+		b.start()
+		for i in range(5):
+			await get_tree().create_timer(0.7).timeout
+			await shot("guardian_%d" % (i + 1))
+		get_tree().quit()
+		return
 	if "--grave" in OS.get_cmdline_user_args():
 		sc._set_clock(30.0)
 		sc._side.set_st("sq04", 2)
