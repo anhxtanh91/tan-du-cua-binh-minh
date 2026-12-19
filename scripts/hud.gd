@@ -908,7 +908,7 @@ func show_menu(title: String, desc: String, options: Array, cancelable := true, 
 	_menu_select(maxi(_menu_sel, 0))
 	var hint_l := menu_panel.find_child("Hint", true, false) as Label
 	if hint_l:
-		hint_l.text = "W/S ↑↓ chọn  ·  F / Enter xác nhận" + ("  ·  Esc đóng" if cancelable else "")
+		hint_l.text = "W/S chọn  ·  F / Enter xác nhận" + ("  ·  Esc đóng" if cancelable else "")
 	menu_panel.custom_minimum_size = Vector2(400 if _menu_bottom else 352, 56)
 	menu_panel.size = Vector2(400 if _menu_bottom else 352, 56)
 	menu_panel.visible = true

@@ -970,7 +970,7 @@ func _forge_shop() -> void:
 		h._toast("Garan: thanh kiếm đã được rèn tới giới hạn.")
 		return
 	var price: int = int(round(float(80 + lv * 40) * 0.6))
-	_shop("Lò rèn của Garan", [["Nâng cấp kiếm (cấp %d → %d, +3 sát thương)" % [lv, lv + 1], price,
+	_shop("Lò rèn của Garan", [["Nâng cấp kiếm (cấp %d lên %d, +3 sát thương)" % [lv, lv + 1], price,
 		func(): _forge_up(lv + 1)]])
 
 
