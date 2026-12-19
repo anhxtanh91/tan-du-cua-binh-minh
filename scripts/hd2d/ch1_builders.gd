@@ -1404,20 +1404,87 @@ static func _build_graveyard(parent: Node3D, pos: Vector3, mat_stone: Material, 
 
 
 static func _build_lantern(parent: Node3D, pos: Vector3, list: Array) -> void:
+	## v0.96: đèn đường sắt rèn chi tiết (người dùng yêu cầu): bệ đá 2 tầng, cột loe chân có đai,
+	## tay đỡ uốn, lồng đèn lục giác 6 khung + kính sáng, mái chóp, núm và móc treo trên đỉnh.
+	var lamp: Node3D = Node3D.new()
+	lamp.position = pos
+	parent.add_child(lamp)
 	var iron: StandardMaterial3D = StandardMaterial3D.new()
-	iron.albedo_color = Color(0.18, 0.19, 0.22)
+	iron.albedo_color = Color(0.13, 0.14, 0.16)
+	iron.metallic = 0.6
+	iron.roughness = 0.45
+	var brass: StandardMaterial3D = StandardMaterial3D.new()
+	brass.albedo_color = Color(0.62, 0.48, 0.24)
+	brass.metallic = 0.7
+	brass.roughness = 0.35
+	var stone: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(0.5, 0.4, 1.0), 0.92, Color(0.70, 0.67, 0.60))
 	var glow: StandardMaterial3D = StandardMaterial3D.new()
-	glow.albedo_color = Color(1.0, 0.88, 0.52)
+	glow.albedo_color = Color(1.0, 0.70, 0.34)
 	glow.emission_enabled = true
-	glow.emission = Color(1.0, 0.76, 0.30)
-	glow.emission_energy_multiplier = 2.0
-	add_box(parent, pos + Vector3(0.0, 0.95, 0.0), Vector3(0.12, 1.9, 0.12), iron, false, false)
-	add_box(parent, pos + Vector3(0.0, 1.98, 0.0), Vector3(0.26, 0.32, 0.26), glow, false, false)
+	glow.emission = Color(1.0, 0.58, 0.18)
+	glow.emission_energy_multiplier = 1.3
+	var flame: StandardMaterial3D = StandardMaterial3D.new()
+	flame.albedo_color = Color(1.0, 0.95, 0.7)
+	flame.emission_enabled = true
+	flame.emission = Color(1.0, 0.85, 0.45)
+	flame.emission_energy_multiplier = 4.0
+
+	# bệ đá hai tầng
+	add_box(lamp, Vector3(0.0, 0.09, 0.0), Vector3(0.46, 0.18, 0.46), stone, true, true)
+	add_box(lamp, Vector3(0.0, 0.23, 0.0), Vector3(0.34, 0.10, 0.34), stone, false, true)
+	# chân cột loe + các đai
+	add_cyl(lamp, Vector3(0.0, 0.42, 0.0), 0.06, 0.12, 0.28, iron, 8, false, true)
+	add_cyl(lamp, Vector3(0.0, 0.58, 0.0), 0.085, 0.085, 0.05, brass, 8, false, false)
+	add_cyl(lamp, Vector3(0.0, 1.22, 0.0), 0.045, 0.055, 1.25, iron, 8, false, true)
+	add_cyl(lamp, Vector3(0.0, 1.10, 0.0), 0.07, 0.07, 0.04, iron, 8, false, false)
+	add_cyl(lamp, Vector3(0.0, 1.86, 0.0), 0.075, 0.05, 0.06, brass, 8, false, false)
+	# tay đỡ uốn (bốn nhánh xiên từ cột lên đáy lồng đèn) + đĩa đỡ
+	for k in range(4):
+		var arm: MeshInstance3D = add_box(lamp, Vector3(0.0, 1.88, 0.0), Vector3(0.022, 0.24, 0.022), iron, false, false)
+		var ang: float = float(k) * PI * 0.5 + PI * 0.25
+		arm.rotation = Vector3(0.0, ang, 0.55)
+		arm.position = Vector3(cos(ang) * 0.07, 1.94, -sin(ang) * 0.07)
+		add_cyl(lamp, Vector3(cos(ang) * 0.13, 1.84, -sin(ang) * 0.13), 0.022, 0.022, 0.022, iron, 6, false, false)
+	add_cyl(lamp, Vector3(0.0, 2.02, 0.0), 0.20, 0.13, 0.06, iron, 6, false, true)
+	add_cyl(lamp, Vector3(0.0, 1.96, 0.0), 0.0, 0.05, 0.08, iron, 6, false, false)
+	# lồng đèn lục giác: kính sáng + ngọn lửa + 6 khung đứng + đai trên dưới
+	add_cyl(lamp, Vector3(0.0, 2.24, 0.0), 0.17, 0.14, 0.38, glow, 6, false, false)
+	add_cyl(lamp, Vector3(0.0, 2.20, 0.0), 0.0, 0.035, 0.12, flame, 6, false, false)
+	for k in range(6):
+		var a: float = float(k) * TAU / 6.0
+		add_box(lamp, Vector3(cos(a) * 0.165, 2.24, sin(a) * 0.165), Vector3(0.026, 0.42, 0.026), iron, false, false)
+	add_cyl(lamp, Vector3(0.0, 2.06, 0.0), 0.16, 0.16, 0.03, iron, 6, false, false)
+	add_cyl(lamp, Vector3(0.0, 2.43, 0.0), 0.20, 0.20, 0.035, iron, 6, false, false)
+	# mái chóp + vành mái + núm đồng + móc
+	add_cyl(lamp, Vector3(0.0, 2.55, 0.0), 0.05, 0.25, 0.20, iron, 6, false, true)
+	add_cyl(lamp, Vector3(0.0, 2.68, 0.0), 0.03, 0.05, 0.08, iron, 6, false, false)
+	var knob: MeshInstance3D = MeshInstance3D.new()
+	var sm: SphereMesh = SphereMesh.new()
+	sm.radius = 0.045
+	sm.height = 0.09
+	sm.radial_segments = 8
+	sm.rings = 4
+	knob.mesh = sm
+	knob.material_override = brass
+	knob.position = Vector3(0.0, 2.76, 0.0)
+	lamp.add_child(knob)
+	var ring: MeshInstance3D = MeshInstance3D.new()
+	var tm: TorusMesh = TorusMesh.new()
+	tm.inner_radius = 0.03
+	tm.outer_radius = 0.05
+	tm.rings = 8
+	tm.ring_segments = 4
+	ring.mesh = tm
+	ring.material_override = iron
+	ring.rotation.x = PI * 0.5
+	ring.position = Vector3(0.0, 2.84, 0.0)
+	lamp.add_child(ring)
+
 	var ol: OmniLight3D = OmniLight3D.new()
 	ol.light_color = Color(1.0, 0.78, 0.38)
 	ol.light_energy = 0.45
 	ol.omni_range = 7.8
-	ol.position = pos + Vector3(0.0, 2.0, 0.0)
+	ol.position = pos + Vector3(0.0, 2.25, 0.0)
 	parent.add_child(ol)
 	list.append(ol)
 
