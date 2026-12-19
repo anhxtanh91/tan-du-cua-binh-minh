@@ -237,51 +237,62 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 		rug_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(rug_mi)
 
-	# --- hốc gỗ sáng ấm phía sau giường (bên phải)
-	add_box(parent, Vector3(2.05, 1.35, -3.24), Vector3(2.10, 2.30, 0.20), wood_dk, false, true)
-	add_box(parent, Vector3(2.05, 1.30, -3.13), Vector3(1.70, 1.70, 0.04), warm_glow, false, false)
-	for lx in [1.35, 1.80, 2.30, 2.75]:
-		add_box(parent, Vector3(lx, 1.30, -3.08), Vector3(0.07, 1.74, 0.06), wood_dk, false, false)
-	for ly in [0.75, 1.30, 1.85]:
-		add_box(parent, Vector3(2.05, ly, -3.08), Vector3(1.74, 0.06, 0.06), wood_dk, false, false)
-	add_box(parent, Vector3(2.05, 2.55, -3.12), Vector3(2.20, 0.16, 0.30), wood_carved, false, true)
+	# --- kệ lọ thuốc gỗ sáng ấm phía sau giường (như ảnh mẫu)
+	add_box(parent, Vector3(2.05, 0.95, -3.26), Vector3(2.30, 1.70, 0.16), wood_dk, false, true)
+	add_box(parent, Vector3(2.05, 0.98, -3.17), Vector3(2.0, 1.30, 0.03), warm_glow, false, false)
+	var jar_cols: Array = [Color(0.86, 0.80, 0.66), Color(0.56, 0.38, 0.26), Color(0.72, 0.62, 0.44), Color(0.92, 0.88, 0.80), Color(0.48, 0.30, 0.22)]
+	var ji: int = 0
+	for sy in [0.86, 1.36]:
+		add_box(parent, Vector3(2.05, sy, -3.05), Vector3(2.10, 0.06, 0.30), wood_carved, false, true)
+		for jx in range(7):
+			var jm: StandardMaterial3D = StandardMaterial3D.new()
+			jm.albedo_color = jar_cols[ji % jar_cols.size()]
+			jm.roughness = 0.5
+			var jh: float = 0.16 + 0.06 * float((ji * 7) % 3)
+			add_cyl(parent, Vector3(1.20 + float(jx) * 0.28, sy + 0.03 + jh * 0.5, -3.05), 0.075, 0.085, jh, jm, 8, false, false)
+			ji += 1
+	add_box(parent, Vector3(2.05, 1.84, -3.10), Vector3(2.40, 0.12, 0.34), wood_carved, false, true)
 	var bed_ol: OmniLight3D = OmniLight3D.new()
 	bed_ol.light_color = Color(1.0, 0.74, 0.40)
-	bed_ol.light_energy = 1.5
+	bed_ol.light_energy = 0.85
 	bed_ol.omni_range = 4.6
-	bed_ol.position = Vector3(2.0, 1.4, -2.4)
+	bed_ol.position = Vector3(2.0, 1.3, -2.7)
 	parent.add_child(bed_ol)
 	refs["lights"].append(bed_ol)
 	var lamp_ol: OmniLight3D = OmniLight3D.new()
 	lamp_ol.light_color = Color(1.0, 0.78, 0.42)
-	lamp_ol.light_energy = 1.1
+	lamp_ol.light_energy = 0.55
 	lamp_ol.omni_range = 5.0
 	lamp_ol.position = Vector3(1.0, 1.1, -1.0)
 	parent.add_child(lamp_ol)
 	refs["lights"].append(lamp_ol)
 
-	# --- giường bên phải, đầu giường quay sang trái (như ảnh mẫu)
+	# --- giường bốn cột ga trắng ngà kê trên bục gỗ; đầu giường + gối ở bên PHẢI (như ảnh mẫu)
 	var bed_x: float = 1.95
 	var bed_z: float = -1.75
-	add_box(parent, Vector3(bed_x, 0.22, bed_z), Vector3(1.86, 0.22, 1.02), wood_carved, true, true)
-	for bpx in [bed_x - 0.88, bed_x + 0.88]:
-		for bpz in [bed_z - 0.48, bed_z + 0.48]:
-			var post_h: float = 0.92 if bpx < bed_x else 0.66
-			add_box(parent, Vector3(bpx, post_h * 0.5, bpz), Vector3(0.10, post_h, 0.10), wood_dk, false, true)
-			add_cyl(parent, Vector3(bpx, post_h + 0.05, bpz), 0.02, 0.055, 0.10, brass_mat, 8, false, false)
-	add_box(parent, Vector3(bed_x - 0.88, 0.56, bed_z), Vector3(0.07, 0.60, 0.92), wood_carved, false, true)
-	add_box(parent, Vector3(bed_x + 0.88, 0.42, bed_z), Vector3(0.07, 0.34, 0.92), wood_carved, false, true)
-	add_box(parent, Vector3(bed_x, 0.35, bed_z), Vector3(1.68, 0.14, 0.92), pillow_mat, false, true)
-	add_box(parent, Vector3(bed_x + 0.20, 0.43, bed_z), Vector3(1.30, 0.12, 0.96), quilt_tex, false, true)
-	add_box(parent, Vector3(bed_x - 0.62, 0.47, bed_z), Vector3(0.36, 0.14, 0.66), pillow_mat, false, true)
+	var sheet_m: StandardMaterial3D = StandardMaterial3D.new()
+	sheet_m.albedo_color = Color(0.88, 0.82, 0.72)
+	sheet_m.roughness = 0.95
+	add_box(parent, Vector3(bed_x, 0.06, bed_z), Vector3(2.40, 0.12, 1.50), wood_mid, true, true)   # bục gỗ
+	add_box(parent, Vector3(bed_x, 0.30, bed_z), Vector3(1.96, 0.20, 1.10), wood_dk, true, true)    # khung
+	for bpx in [bed_x - 0.94, bed_x + 0.94]:
+		for bpz in [bed_z - 0.52, bed_z + 0.52]:
+			add_cyl(parent, Vector3(bpx, 0.46, bpz), 0.06, 0.07, 0.80, wood_dk, 8, false, true)
+			add_cyl(parent, Vector3(bpx, 0.90, bpz), 0.03, 0.075, 0.10, wood_carved, 8, false, false)
+	add_box(parent, Vector3(bed_x + 0.94, 0.70, bed_z), Vector3(0.08, 0.66, 1.00), wood_carved, false, true)  # đầu giường (phải)
+	add_box(parent, Vector3(bed_x - 0.94, 0.52, bed_z), Vector3(0.08, 0.30, 1.00), wood_carved, false, true)  # chân giường (trái)
+	add_box(parent, Vector3(bed_x, 0.45, bed_z), Vector3(1.80, 0.12, 1.00), pillow_mat, false, true)   # nệm
+	add_box(parent, Vector3(bed_x - 0.20, 0.53, bed_z), Vector3(1.40, 0.08, 1.04), sheet_m, false, true) # chăn ga
+	add_box(parent, Vector3(bed_x + 0.64, 0.56, bed_z), Vector3(0.34, 0.14, 0.70), pillow_mat, false, true) # gối
 	# Kael nằm trên giường lúc mở đầu Chương 1 (tools/gen_kael_in_bed.py); ẩn khi Kael ngồi dậy
 	var kb: Sprite3D = Sprite3D.new()
 	kb.texture = load("res://assets/hd2d/kael_in_bed.png")
 	kb.pixel_size = 0.033
 	kb.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	kb.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	kb.shaded = true
-	kb.position = Vector3(bed_x + 0.02, 0.62, bed_z + 0.12)
+	kb.shaded = false
+	kb.modulate = Color(0.92, 0.84, 0.74)
+	kb.position = Vector3(bed_x - 0.02, 0.72, bed_z + 0.12)
 	kb.rotation_degrees = Vector3(-45.0, 0.0, 0.0)
 	kb.visible = false
 	parent.add_child(kb)

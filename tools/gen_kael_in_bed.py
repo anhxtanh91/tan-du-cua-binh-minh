@@ -20,10 +20,10 @@ for y in range(4, 18):
 img = Image.fromarray(pa)
 img.paste(head, (1, 2), head)
 a = np.array(img)
-# chăn: phủ từ cổ (cách đỉnh đầu ~11px) tới hết chân, phồng nhẹ theo thân
+# chăn (theo ga trắng ngà của ảnh mẫu): phủ từ cổ (cách đỉnh đầu ~11px) tới hết chân, phồng nhẹ theo thân
 x0 = 15
-OUT = (46, 28, 30, 255)
-PATCH = [(150, 62, 54), (196, 150, 86), (92, 110, 74), (176, 96, 60), (120, 74, 92)]
+OUT = (92, 74, 60, 255)
+PATCH = [(226, 214, 190), (214, 200, 174), (232, 222, 200), (206, 190, 164), (220, 206, 182)]
 for x in range(x0, W - 1):
     t = (x - x0) / (W - 1 - x0)
     bulge = 1.5 * np.sin(t * np.pi) + (1 if t < 0.15 else 0)
@@ -50,6 +50,8 @@ for y in range(1, H - 2):
     if a[y, x0, 3] > 0:
         a[y, x0 + 1] = (226, 214, 188, 255)
         a[y, x0 + 2] = (198, 184, 158, 255)
+# đầu nằm bên phải (gối kê ở đầu giường bên phải, như ảnh mẫu)
+a = a[:, ::-1].copy()
 Image.fromarray(a).save("assets/hd2d/kael_in_bed.png")
 Image.fromarray(a).resize((W * 8, H * 8), Image.NEAREST).save("/tmp/kbed.png")
 print(W, H)

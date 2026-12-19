@@ -1,138 +1,153 @@
-"""Cửa sổ nhà dân chi tiết (128x128) -> assets/hd2d/window_shutter.png (ghi đè; mọi nhà trong làng dùng chung).
-Khung gỗ có lanh tô và bậu cửa, kính chia ô chì có rèm ren bên trong và ánh phản chiếu,
-cánh chớp xanh có nan chớp đổ bóng, bản lề sắt, hộp hoa gỗ vân với hoa nhiều màu và dây thường xuân rủ xuống."""
-import math
+"""Cửa sổ nhà dân (128x128) -> assets/hd2d/window_shutter.png (mọi nhà trong làng dùng chung).
+Vẽ cùng style với tường nhà khung gỗ (wall_octo_front.png): gỗ nâu sẫm có viền sáng 1px, viền đen,
+mảng màu phẳng, ít chi tiết vụn. Giữ bố cục cửa sổ cũ: cánh chớp ván xanh có thanh giằng chéo
+(giống dầm chéo của tường), kính 3x3 màu hổ phách ấm, hộp hoa gỗ cùng màu dầm với hoa hồng/tím."""
 import numpy as np
 from PIL import Image
 
 W = H = 128
 a = np.zeros((H, W, 4), np.uint8)
-rng = np.random.default_rng(11)
-OUT = (34, 22, 20, 255)
-
-
-def px(x, y, c):
-    if 0 <= x < W and 0 <= y < H:
-        a[y, x] = (*c[:3], 255)
+rng = np.random.default_rng(7)
+# bảng màu lấy từ tường nhà
+OUT = (28, 18, 12)
+WD = (58, 40, 28)      # gỗ dầm
+WL = (88, 64, 44)      # viền sáng gỗ
+WS = (40, 28, 20)      # bóng gỗ
+G0, G1, G2, G3 = (26, 48, 26), (38, 76, 38), (56, 104, 52), (84, 140, 78)  # xanh cánh chớp (dịu)
+P0, P1, P2 = (110, 76, 40), (150, 108, 56), (196, 150, 80)  # kính hổ phách
 
 
 def rect(x0, y0, x1, y1, c):
     a[y0:y1, x0:x1] = (*c, 255)
 
 
-def outline_rect(x0, y0, x1, y1):
-    a[y0, x0:x1] = OUT; a[y1 - 1, x0:x1] = OUT; a[y0:y1, x0] = OUT; a[y0:y1, x1 - 1] = OUT
-
-
-# ---- cánh chớp (trái, phải)
-G = [(34, 74, 44), (48, 98, 58), (66, 124, 74), (96, 156, 96), (24, 52, 32)]
-for sx0 in (8, 98):
-    sx1 = sx0 + 23
-    rect(sx0, 14, sx1, 96, G[1])
-    # khung cánh
-    rect(sx0, 14, sx1, 17, G[2]); rect(sx0, 93, sx1, 96, G[0])
-    rect(sx0, 14, sx0 + 3, 96, G[2]); rect(sx1 - 3, 14, sx1, 96, G[0])
-    rect(sx0, 53, sx1, 56, G[1]); a[53, sx0:sx1] = (*G[2], 255)
-    # nan chớp: mỗi nan sáng ở trên, tối ở dưới
-    for y in list(range(19, 52, 4)) + list(range(58, 92, 4)):
-        a[y, sx0 + 3:sx1 - 3] = (*G[3], 255)
-        a[y + 1, sx0 + 3:sx1 - 3] = (*G[2], 255)
-        a[y + 2, sx0 + 3:sx1 - 3] = (*G[1], 255)
-        a[y + 3, sx0 + 3:sx1 - 3] = (*G[4], 255)
-    outline_rect(sx0, 14, sx1, 96)
-    # bản lề sắt
-    hx = sx1 if sx0 < 64 else sx0 - 4
-    for hy in (22, 84):
-        rect(hx - 2 if sx0 < 64 else hx, hy, (hx + 4) if sx0 < 64 else hx + 6, hy + 3, (58, 56, 62))
-        a[hy, (hx - 2 if sx0 < 64 else hx):((hx + 4) if sx0 < 64 else hx + 6)] = (110, 108, 116, 255)
-
-# ---- khung cửa sổ gỗ + lanh tô + bậu
-WD = [(52, 32, 22), (82, 54, 34), (112, 76, 46), (142, 100, 62)]
-rect(32, 8, 96, 100, WD[1])
-rect(28, 6, 100, 13, WD[2]); a[6, 28:100] = (*WD[3], 255); a[12, 28:100] = (*WD[0], 255)  # lanh tô
-for x in range(28, 100, 9):
-    a[7:12, x] = (*WD[1], 255)
-outline_rect(28, 6, 100, 13)
-# kính
-GL = [(86, 58, 36), (150, 104, 54), (214, 156, 78), (246, 206, 120)]
-gx0, gy0, gx1, gy1 = 37, 16, 91, 94
-for y in range(gy0, gy1):
-    for x in range(gx0, gx1):
-        t = (y - gy0) / (gy1 - gy0)
-        c = GL[2] if t < 0.45 else GL[1]
+def px(x, y, c):
+    if 0 <= x < W and 0 <= y < H:
         a[y, x] = (*c, 255)
-# rèm ren hai bên trong kính (kem, nếp gấp)
-for y in range(gy0, gy1):
-    sway = int(2 * math.sin(y * 0.18))
-    for x in range(gx0, gx0 + 11 + sway - (y - gy0) // 9):
-        a[y, x] = (232, 220, 196, 255) if (x + y // 3) % 4 else (196, 182, 158, 255)
-    for x in range(gx1 - 11 - sway + (y - gy0) // 9, gx1):
-        a[y, x] = (232, 220, 196, 255) if (x + y // 3) % 4 else (196, 182, 158, 255)
-# dây buộc rèm
-for x in range(gx0, gx0 + 8):
-    a[60, x] = (170, 60, 60, 255)
-for x in range(gx1 - 8, gx1):
-    a[60, x] = (170, 60, 60, 255)
-# ánh phản chiếu chéo
-for k in range(0, 30):
-    for w in range(3):
-        x = gx0 + 14 + k + w; y = gy0 + 2 + k
-        if gx0 <= x < gx1 and y < gy1:
-            c = a[y, x, :3].astype(int)
-            a[y, x, :3] = np.clip(c + 40, 0, 255)
-# song chì / đố cửa
-for x in (gx0 + 17, gx0 + 36):
-    rect(x, gy0, x + 2, gy1, WD[0]); a[gy0:gy1, x] = (*WD[2], 255)
-for y in (gy0 + 25, gy0 + 51):
-    rect(gx0, y, gx1, y + 2, WD[0]); a[y, gx0:gx1] = (*WD[2], 255)
-rect(gx0 - 2, gy0 - 2, gx1 + 2, gy0, WD[0]); rect(gx0 - 2, gy1, gx1 + 2, gy1 + 2, WD[0])
-rect(gx0 - 2, gy0, gx0, gy1, WD[0]); rect(gx1, gy0, gx1 + 2, gy1, WD[0])
-outline_rect(32, 13, 96, 100)
-# bậu đá
-rect(26, 96, 102, 102, (150, 140, 128)); a[96, 26:102] = (196, 186, 170, 255); a[101, 26:102] = (96, 88, 82, 255)
-outline_rect(26, 96, 102, 102)
 
-# ---- hộp hoa gỗ
-BX = [(70, 42, 26), (102, 64, 38), (132, 86, 50), (160, 110, 66)]
-rect(30, 102, 98, 122, BX[1])
-for y in range(102, 122):
-    for x in range(30, 98):
-        n = math.sin(y * 0.9 + math.sin(x * 0.12) * 1.6)
-        a[y, x] = (*(BX[2] if n > 0.55 else (BX[0] if n < -0.7 else BX[1])), 255)
-a[103, 30:98] = (*BX[3], 255)
-for x in (44, 64, 84):
-    a[103:121, x] = (*BX[0], 255)
-for x in (34, 94):
-    for y in (106, 117):
-        a[y, x] = (180, 170, 150, 255)  # đinh
-outline_rect(30, 102, 98, 122)
-# lá + hoa trên hộp
-LEAF = [(30, 70, 34), (50, 104, 46), (84, 140, 64)]
-FL = [[(214, 80, 96), (244, 140, 150)], [(150, 96, 196), (196, 150, 232)], [(236, 200, 80), (252, 236, 150)], [(240, 236, 226), (255, 255, 255)]]
-for i in range(260):
-    x = int(rng.integers(30, 97)); y = int(rng.integers(86, 105))
+
+def box(x0, y0, x1, y1, fill, hi, sh):
+    rect(x0, y0, x1, y1, OUT)
+    rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, fill)
+    a[y0 + 1, x0 + 1:x1 - 1, :3] = hi
+    a[y0 + 1:y1 - 1, x0 + 1, :3] = hi
+    a[y1 - 2, x0 + 2:x1 - 1, :3] = sh
+    a[y0 + 2:y1 - 1, x1 - 2, :3] = sh
+
+
+def line(x0, y0, x1, y1, c, w=1):
+    n = max(abs(x1 - x0), abs(y1 - y0)) + 1
+    for t in np.linspace(0, 1, n):
+        x = int(round(x0 + (x1 - x0) * t)); y = int(round(y0 + (y1 - y0) * t))
+        for k in range(w):
+            px(x, y + k, c)
+
+
+# ---- kính (sau khung)
+GX0, GX1, GY0, GY1 = 34, 94, 16, 96
+rect(GX0, GY0, GX1, GY1, P1)
+# ánh sáng ấm trong phòng: dưới sáng hơn, trên tối hơn
+for y in range(GY0, GY1):
+    t = (y - GY0) / (GY1 - GY0)
+    if t < 0.3:
+        a[y, GX0:GX1, :3] = P0
+# vệt phản chiếu chéo trên từng ô
+cw, ch = (GX1 - GX0) // 3, (GY1 - GY0) // 3
+for i in range(3):
+    for j in range(3):
+        x0, y0 = GX0 + i * cw, GY0 + j * ch
+        for k in range(5):
+            px(x0 + 4 + k, y0 + 10 - k, P2)
+            px(x0 + 5 + k, y0 + 10 - k, P2)
+        px(x0 + 3, y0 + 3, P2)
+# ô giữa ấm nhất (ánh nến)
+rect(GX0 + cw + 3, GY0 + ch + 3, GX0 + 2 * cw - 3, GY0 + 2 * ch - 3, P2)
+
+# ---- song cửa (gỗ dầm)
+for i in (1, 2):
+    x = GX0 + i * cw
+    rect(x - 2, GY0, x + 2, GY1, OUT); rect(x - 1, GY0, x + 1, GY1, WD); a[GY0:GY1, x - 1, :3] = WL
+    y = GY0 + i * ch
+    rect(GX0, y - 2, GX1, y + 2, OUT); rect(GX0, y - 1, GX1, y + 1, WD); a[y - 1, GX0:GX1, :3] = WL
+
+# ---- khung cửa
+for (x0, y0, x1, y1) in ((28, 10, 100, 17), (28, 95, 100, 102), (28, 10, 35, 102), (93, 10, 100, 102)):
+    box(x0, y0, x1, y1, WD, WL, WS)
+# lanh tô nhô ra
+box(24, 6, 104, 13, WD, WL, WS)
+for x in range(30, 100, 9):
+    px(x, 9, WS); px(x + 1, 9, WS)  # vân gỗ
+
+# ---- cánh chớp ván + giằng chữ Z
+def shutter(x0, x1, flip):
+    y0, y1 = 14, 100
+    rect(x0, y0, x1, y1, OUT)
+    rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, G2)
+    # ván dọc
+    for x in range(x0 + 1, x1 - 1):
+        k = (x - x0 - 1) % 6
+        if k == 0:
+            a[y0 + 1:y1 - 1, x, :3] = G0
+        elif k == 1:
+            a[y0 + 1:y1 - 1, x, :3] = G3
+        elif k == 5:
+            a[y0 + 1:y1 - 1, x, :3] = G1
+    # vân ván ngẫu nhiên
+    for _ in range(30):
+        x = int(rng.integers(x0 + 2, x1 - 2)); y = int(rng.integers(y0 + 2, y1 - 6))
+        for k in range(int(rng.integers(2, 5))):
+            if tuple(a[y + k, x, :3]) == G2:
+                a[y + k, x, :3] = G1
+    # thanh ngang trên/dưới + chéo
+    for yb in (y0 + 8, y1 - 14):
+        rect(x0 + 1, yb - 1, x1 - 1, yb + 6, OUT)
+        rect(x0 + 1, yb, x1 - 1, yb + 5, G2)
+        a[yb, x0 + 1:x1 - 1, :3] = G3
+        a[yb + 4, x0 + 1:x1 - 1, :3] = G1
+    ya, yb = y0 + 13, y1 - 15
+    xa, xb = (x0 + 2, x1 - 4) if not flip else (x1 - 4, x0 + 2)
+    line(xa, yb - 3, xb, ya, OUT, 6)
+    line(xa, yb - 2, xb, ya + 1, G2, 4)
+    line(xa, yb - 2, xb, ya + 1, G3, 1)
+    # bản lề sắt phía trong
+    hx = x1 - 3 if not flip else x0 + 1
+    for yy in (y0 + 9, y1 - 13):
+        rect(hx, yy, hx + 3, yy + 3, (40, 36, 34))
+        px(hx + 1, yy + 1, (96, 90, 84))
+
+
+shutter(6, 30, False)
+shutter(98, 122, True)
+
+# ---- hộp hoa (gỗ dầm)
+BX0, BX1, BY0, BY1 = 22, 106, 98, 116
+box(BX0, BY0, BX1, BY1, WD, WL, WS)
+for x in range(BX0 + 14, BX1 - 4, 14):
+    a[BY0 + 2:BY1 - 2, x, :3] = WS
+    a[BY0 + 2:BY1 - 2, x + 1, :3] = WL
+# đất
+rect(BX0 + 2, BY0 - 1, BX1 - 2, BY0 + 1, (46, 32, 24))
+# lá + hoa
+LEAF = [(30, 62, 32), (48, 94, 44), (72, 126, 60)]
+PET = [((150, 72, 110), (206, 120, 160), (236, 176, 200)),
+       ((104, 74, 150), (150, 118, 206), (200, 170, 236)),
+       ((170, 70, 76), (220, 116, 120), (244, 176, 170))]
+for _ in range(70):
+    x = int(rng.integers(BX0 + 2, BX1 - 2)); y = int(rng.integers(BY0 - 9, BY0 + 2))
     c = LEAF[int(rng.integers(0, 3))]
-    for dx, dy in ((0, 0), (1, 0), (0, 1), (-1, 0)):
-        px(x + dx, y + dy, c)
-    px(x, y - 1, LEAF[2])
-for i in range(34):
-    x = int(rng.integers(32, 96)); y = int(rng.integers(86, 100))
-    f = FL[i % 4]
-    for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1), (-1, -1), (1, 1), (1, -1), (-1, 1)):
-        px(x + dx, y + dy, f[0])
-    for dx, dy in ((0, -2), (-2, 0), (2, 0), (0, 2)):
-        px(x + dx, y + dy, f[0])
-    px(x, y, (250, 220, 120))
-    px(x - 1, y - 1, f[1])
-# dây thường xuân rủ xuống trước hộp
-for vx in (36, 52, 77, 92):
-    y = 104
-    x = vx
-    for k in range(int(rng.integers(10, 20))):
-        px(x, y, LEAF[1]); px(x + 1, y, LEAF[0])
-        if k % 3 == 0:
-            px(x - 1, y, LEAF[2])
-        y += 1
-        x += int(rng.integers(-1, 2))
+    px(x, y, LEAF[0]); px(x + 1, y, c); px(x, y - 1, c)
+for i in range(14):
+    x = BX0 + 5 + i * 6 + int(rng.integers(-1, 2)); y = BY0 - 6 + int(rng.integers(-3, 3))
+    d, m, l = PET[i % 3]
+    for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
+        px(x + dx, y + dy, m)
+    px(x - 1, y - 1, d); px(x + 1, y + 1, d); px(x + 1, y - 1, l)
+    px(x, y, (240, 214, 120))
+# dầm đỡ hộp hoa
+for bx in (30, 94):
+    rect(bx, BY1, bx + 5, BY1 + 6, OUT)
+    rect(bx + 1, BY1, bx + 4, BY1 + 5, WD)
+    a[BY1:BY1 + 5, bx + 1, :3] = WL
+
 Image.fromarray(a).save("assets/hd2d/window_shutter.png")
-Image.fromarray(a).resize((W * 4, H * 4), Image.NEAREST).save("/tmp/ws_new.png")
+print("ok")
