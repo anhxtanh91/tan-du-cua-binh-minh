@@ -14,7 +14,7 @@ signal defeated
 signal player_down
 
 const MAX_HP: float = 520.0
-const PX: float = 0.030
+const PX: float = 0.035 # cùng tỉ lệ với Kael và NPC (boss cỡ người thường)
 const BOSS_NAME: String = "LYRA HÓA QUỶ"
 # Biên di chuyển (toạ độ cục bộ trong Hầm Mộ; phía trước bệ hiến tế)
 const MIN_X: float = -5.6
@@ -64,7 +64,7 @@ func setup(h) -> void:
 	if (_tex["idle"] as Array).size() > 0:
 		_spr.texture = _tex["idle"][0]
 	_spr.pixel_size = PX
-	_spr.offset = Vector2(0.0, 70.0)
+	_spr.offset = Vector2(0.0, 32.0)
 	_spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	# Không đổ bóng sáng tím lên thân để giữ màu nguyên bản của sprite
 	_spr.shaded = false
@@ -76,15 +76,15 @@ func setup(h) -> void:
 	_aura = OmniLight3D.new()
 	_aura.light_color = Color(0.72, 0.38, 1.0)
 	_aura.light_energy = 1.4
-	_aura.omni_range = 6.5
-	_aura.position = Vector3(0.0, 2.2, 0.9)
+	_aura.omni_range = 4.5
+	_aura.position = Vector3(0.0, 1.2, 0.8)
 	add_child(_aura)
 
 	# Vòng cảnh báo cho đòn Quật Xúc Tu
 	_ring = MeshInstance3D.new()
 	var cm: CylinderMesh = CylinderMesh.new()
-	cm.top_radius = 3.4
-	cm.bottom_radius = 3.4
+	cm.top_radius = 2.4
+	cm.bottom_radius = 2.4
 	cm.height = 0.02
 	cm.radial_segments = 40
 	_ring.mesh = cm
@@ -127,11 +127,11 @@ func take_hit(dmg: float) -> bool:
 	var pp: Vector3 = host._player.position
 	var me: Vector3 = global_position
 	var d: float = Vector2(pp.x - me.x, pp.z - me.z).length()
-	if d > 3.3:
+	if d > 2.3:
 		return false
 	hp = maxf(0.0, hp - dmg)
 	_hurt_t = 0.16
-	host._spawn_hit_burst_3d(me + Vector3(clampf(pp.x - me.x, -0.8, 0.8), 1.7, 0.5), Color(1.5, 1.1, 1.6, 1.0), 2.6, Color(0.85, 0.45, 1.0), 12)
+	host._spawn_hit_burst_3d(me + Vector3(clampf(pp.x - me.x, -0.4, 0.4), 1.0, 0.3), Color(1.5, 1.1, 1.6, 1.0), 2.6, Color(0.85, 0.45, 1.0), 12)
 	_update_bar()
 	if hp <= 0.0:
 		active = false
@@ -168,7 +168,7 @@ func tick(delta: float) -> void:
 		"idle":
 			_set_frame("idle", int(_anim_t * 7.0))
 			# Trôi chậm về phía Kael
-			if dist > 3.0:
+			if dist > 1.8:
 				var spd: float = 1.8 if phase == 2 else 1.25
 				var mv: Vector2 = to_p.normalized() * spd * delta
 				position.x = clampf(position.x + mv.x, MIN_X, MAX_X)
@@ -226,7 +226,7 @@ func play_death() -> void:
 	host._play_sfx("hiss", 0.0, 0.6)
 	host._shake(0.5, 1.2)
 	for i in range(5):
-		host._spawn_hit_burst_3d(me + Vector3(randf_range(-1.2, 1.2), randf_range(0.6, 3.6), 0.5), Color(1.4, 0.9, 1.7, 1.0), randf_range(2.4, 3.8), Color(0.8, 0.4, 1.0), 10)
+		host._spawn_hit_burst_3d(me + Vector3(randf_range(-0.6, 0.6), randf_range(0.3, 1.6), 0.3), Color(1.4, 0.9, 1.7, 1.0), randf_range(1.6, 2.6), Color(0.8, 0.4, 1.0), 10)
 		host._play_sfx("clang", -6.0, 0.6 + 0.1 * float(i))
 		_spr.modulate = Color(2.2, 1.6, 2.4)
 		await get_tree().create_timer(0.16).timeout
@@ -253,7 +253,7 @@ func _end_attack() -> void:
 
 
 func _choose_attack(dist: float) -> void:
-	if dist < 3.6 and _last_attack != "sweep" and randf() < 0.75:
+	if dist < 2.6 and _last_attack != "sweep" and randf() < 0.75:
 		_last_attack = "sweep"
 		host._play_sfx("hiss", -4.0, 0.7)
 		_go("sweep_wind")
@@ -280,7 +280,7 @@ func _enter_phase2() -> void:
 	host._play_sfx("hiss", 0.0, 0.55)
 	host._flash(Color(0.55, 0.18, 0.80, 0.75), 0.8)
 	host._shake(0.55, 1.1)
-	host._spawn_hit_burst_3d(global_position + Vector3(0.0, 2.2, 0.4), Color(1.5, 0.9, 1.8, 1.0), 5.0, Color(0.8, 0.35, 1.0), 20)
+	host._spawn_hit_burst_3d(global_position + Vector3(0.0, 1.1, 0.3), Color(1.5, 0.9, 1.8, 1.0), 3.6, Color(0.8, 0.35, 1.0), 20)
 	host._toast("Lyra gào thét — Pha Lê Kết Giới đổ sức mạnh vào cô ta!")
 
 
@@ -290,8 +290,8 @@ func _do_sweep(dist: float, to_p: Vector2) -> void:
 	host._shake(0.32, 0.3)
 	for i in range(8):
 		var a: float = TAU * float(i) / 8.0
-		host._spawn_hit_burst_3d(me + Vector3(cos(a) * 2.6, 0.4, sin(a) * 2.6), Color(1.2, 0.6, 1.5, 1.0), 1.6, Color(0.75, 0.3, 1.0), 2)
-	if dist < 3.4:
+		host._spawn_hit_burst_3d(me + Vector3(cos(a) * 1.9, 0.3, sin(a) * 1.9), Color(1.2, 0.6, 1.5, 1.0), 1.6, Color(0.75, 0.3, 1.0), 2)
+	if dist < 2.4:
 		if _hurt_player(16.0):
 			var kb: Vector2 = to_p.normalized() if dist > 0.05 else Vector2(0.0, 1.0)
 			host._player.move_and_collide(Vector3(kb.x, 0.0, kb.y) * 1.6)
@@ -379,15 +379,15 @@ func _fire_orbs(to_p: Vector2) -> void:
 	var spread: float = deg_to_rad(16.0)
 	var base_a: float = atan2(to_p.y, to_p.x)
 	var me: Vector3 = global_position
-	var hand: Vector3 = me + Vector3(0.9 if not _spr.flip_h else -0.9, 2.9, 0.4)
+	var hand: Vector3 = me + Vector3(0.45 if not _spr.flip_h else -0.45, 1.25, 0.3)
 	host._play_sfx("glitch", -7.0, 1.4)
 	var zone: Node3D = get_parent()
 	for i in range(n):
 		var a: float = base_a + (float(i) - float(n - 1) * 0.5) * spread
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		var sm: SphereMesh = SphereMesh.new()
-		sm.radius = 0.22
-		sm.height = 0.44
+		sm.radius = 0.16
+		sm.height = 0.32
 		sm.radial_segments = 10
 		sm.rings = 6
 		mi.mesh = sm
@@ -408,7 +408,7 @@ func _update_orbs(delta: float) -> void:
 		o["t"] = float(o["t"]) + delta
 		var mi: MeshInstance3D = o["node"]
 		var wp: Vector3 = mi.global_position + (o["vel"] as Vector3) * delta
-		wp.y = move_toward(wp.y, 0.95, delta * 4.0)
+		wp.y = move_toward(wp.y, 0.8, delta * 2.0)
 		mi.global_position = wp
 		mi.scale = Vector3.ONE * (1.0 + 0.15 * sin(float(o["t"]) * 20.0))
 		var lp: Vector3 = wp - zone.global_position

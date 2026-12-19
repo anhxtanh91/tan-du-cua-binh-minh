@@ -1357,7 +1357,7 @@ func _run_lyra_boss_fight() -> void:
 	_lyra_fight_on = true
 	_cinematic_lock = true
 	var zoff: Vector3 = ZONE_OFFSETS["crypt"]
-	_cam_target = zoff + Vector3(0.0, 1.4, -1.8)
+	_cam_target = zoff + Vector3(0.0, 1.0, -0.6)
 	await _say([
 		["Kael", "Thứ pha lê này sống bằng máu người vô tội. Ta sẽ đập vỡ nó!"],
 		["Lyra (Biến dị)", "Không... ta không cho phép! Nếu kết giới vỡ, ta cũng chẳng còn gì để níu giữ nhân tính nữa...!"],
@@ -1367,7 +1367,7 @@ func _run_lyra_boss_fight() -> void:
 	_play_sfx("glitch", -2.0, 0.7)
 	_shake(0.6, 1.4)
 	_flash(Color(0.45, 0.12, 0.70, 0.85), 1.0)
-	_spawn_hit_burst_3d(zoff + _lyra_crypt.position + Vector3(0.0, 1.0, 0.0), Color(1.4, 0.8, 1.8, 1.0), 4.6, Color(0.8, 0.35, 1.0), 20)
+	_spawn_hit_burst_3d(zoff + _lyra_crypt.position + Vector3(0.0, 1.0, 0.0), Color(1.4, 0.8, 1.8, 1.0), 3.4, Color(0.8, 0.35, 1.0), 20)
 	_lyra_crypt.visible = false
 	_lyra_boss = LYRA_BOSS.new()
 	_zone_roots["crypt"].add_child(_lyra_boss)
