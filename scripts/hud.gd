@@ -768,6 +768,8 @@ func _show_line() -> void:
 ## Người nói -> [id chân dung, màu nhuộm]. Thứ tự quan trọng (tên dài trước).
 const PORTRAITS := [
 	["Kael", "kael", Color.WHITE], ["???", "kael", Color.WHITE],
+	["Vệ Thần", "guardian", Color.WHITE], ["Clara", "clara", Color.WHITE], ["Julian", "noble", Color.WHITE],
+	["Soren", "mage", Color.WHITE], ["Mort", "elder", Color(0.82, 0.80, 0.76)], ["Người Đàn Ông Tị Nạn", "porter", Color(0.80, 0.78, 0.74)],
 	["Cung thủ Tiên Tộc", "aelion", Color.WHITE], ["Aelion", "aelion", Color.WHITE],
 	["Chiến binh Người Lùn", "thrain", Color.WHITE], ["Thrain", "thrain", Color.WHITE],
 	["Lyra (Biến dị)", "lyra_dark", Color.WHITE], ["Nữ tu Lyra", "lyra", Color.WHITE], ["Lyra", "lyra_dark", Color.WHITE],

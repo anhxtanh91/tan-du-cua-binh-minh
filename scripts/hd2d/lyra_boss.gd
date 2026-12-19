@@ -35,6 +35,7 @@ var min_z: float = -0.2
 var max_z: float = 5.8
 var hazard_clamp: Rect2 = Rect2(-6.6, -0.3, 13.2, 6.9)
 var orb_bounds: float = 6.9
+var home_pos: Vector3 = Vector3(0.0, 0.0, 0.6) # chỗ boss đứng lại khi Kael gục và trận đấu bắt đầu lại
 
 
 var host
@@ -126,7 +127,7 @@ func reset_fight() -> void:
 	_ring.visible = false
 	_spr.modulate = Color.WHITE
 	_aura.light_energy = 1.4
-	position = Vector3(0.0, 0.0, 0.6)
+	position = home_pos
 	_clear_attacks()
 	_update_bar()
 	active = true
@@ -242,7 +243,7 @@ func play_death() -> void:
 	host._play_sfx("hiss", 0.0, 0.6)
 	host._shake(0.5, 1.2)
 	for i in range(5):
-		host._spawn_hit_burst_3d(me + Vector3(randf_range(-0.6, 0.6), randf_range(0.3, 1.6), 0.3), Color(1.4, 0.9, 1.7, 1.0), randf_range(1.6, 2.6), Color(0.8, 0.4, 1.0), 10)
+		host._spawn_hit_burst_3d(me + Vector3(randf_range(-0.6, 0.6), randf_range(0.3, 1.6), 0.3), Color(1.4, 0.9, 1.7, 1.0), randf_range(1.6, 2.6), burst_color, 10)
 		host._play_sfx("clang", -6.0, 0.6 + 0.1 * float(i))
 		_spr.modulate = Color(2.2, 1.6, 2.4)
 		await get_tree().create_timer(0.16).timeout

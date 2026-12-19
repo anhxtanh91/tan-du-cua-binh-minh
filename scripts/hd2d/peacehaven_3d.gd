@@ -12,6 +12,7 @@ const HUD_SCRIPT: GDScript = preload("res://scripts/hud.gd")
 const BUILDERS := preload("res://scripts/hd2d/ch1_builders.gd")
 const SCHED := preload("res://scripts/hd2d/npc_schedule.gd")
 const LYRA_BOSS := preload("res://scripts/hd2d/lyra_boss.gd")
+const SIDE_QUESTS := preload("res://scripts/hd2d/ch1_side_quests.gd")
 ## v0.94: đồng hồ chạy liên tục — 1 giây thực = 2 phút trong game (24h = 12 phút), giống GDD.
 const CLOCK_SPEED: float = 2.0
 const TOD_ANCHORS: Array[float] = [360.0, 720.0, 930.0, 1095.0, 1320.0]
@@ -22,6 +23,12 @@ const ZONE_OFFSETS: Dictionary = {
 	"church": Vector3(240.0, 0.0, 0.0),
 	"crypt": Vector3(360.0, 0.0, 0.0),
 	"woods": Vector3(480.0, 0.0, 0.0),
+	# Nhiệm vụ phụ Chương 1 (ch1_side_quests.gd)
+	"garan_house": Vector3(600.0, 0.0, 0.0),
+	"grove": Vector3(720.0, 0.0, 0.0),
+	"well": Vector3(840.0, 0.0, 0.0),
+	"camp": Vector3(960.0, 0.0, 0.0),
+	"wagon": Vector3(1080.0, 0.0, 0.0),
 }
 
 # Core 3D nodes & UI
@@ -109,6 +116,7 @@ var _lyra_crypt: Node3D
 var _toma_crypt: Node3D
 var _lyra_boss = null # Boss "Lyra Hóa Quỷ" (nhánh phá huỷ Pha Lê)
 var _lyra_fight_on: bool = false
+var _side = null # 4 nhiệm vụ phụ Chương 1
 var _maren_village: Node3D
 var _garan_village: Node3D
 var _child_village: Node3D
@@ -459,6 +467,8 @@ func _build_all_npcs_and_interactables() -> void:
 		_add_interactable("woods", "sun_herb_%d" % i, "Hái Thảo Mộc Ánh Sáng", hp, 2.3)
 
 	_spawn_woods_enemies()
+	_side = SIDE_QUESTS.new()
+	_side.build(self)
 	_setup_schedules()
 
 
@@ -580,7 +590,7 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 		"woods": "Bìa Rừng Dawnlight",
 	}
 	if _hud != null and _hud.has_method("show_region"):
-		_hud.call("show_region", reg_names.get(zid, zid))
+		_hud.call("show_region", reg_names.get(zid, _side.region_name(zid) if _side != null else zid))
 
 	# Snap camera right away so there is zero slide-in across 120m offsets
 	_cam_target = _compute_cam_desired()
@@ -597,6 +607,9 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 func _apply_zone_atmosphere() -> void:
 	var env: Environment = _world_env.environment
 	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
+	if _side != null and _cur_zone in SIDE_QUESTS.ZONES:
+		_side.apply_atmosphere(env, sky_mat, _sun)
+		return
 
 	if _cur_zone == "backroom":
 		env.background_mode = Environment.BG_COLOR
@@ -669,6 +682,8 @@ func _apply_zone_atmosphere() -> void:
 		_sun.light_energy = 0.65
 		_cam_offset = Vector3(0.0, 7.2, 13.8)
 		_cam_look_add = Vector3(0.0, 1.1, -1.5)
+		if _side != null:
+			_side.apply_atmosphere(env, sky_mat, _sun) # Rừng mục rữa (SQ_01 nhánh B)
 	else: # Map_Village_Peacehaven
 		env.background_mode = Environment.BG_SKY
 		env.fog_enabled = true
@@ -963,6 +978,8 @@ func _refresh_story_entities() -> void:
 		crys.visible = (mq_outcome != "DESTROYED_CRYSTAL")
 	if beam != null:
 		beam.visible = (mq_outcome == "NONE")
+	if _side != null:
+		_side.refresh()
 
 
 # ==============================================================================
@@ -980,6 +997,9 @@ func _interact_object(id: String) -> void:
 	var q_stage: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
 	var mq_out: String = str(SaveManager.flag("mq01_outcome"))
 
+	if _side != null and _side.handles(id):
+		await _side.interact(id)
+		return
 	if id == "stool_gear":
 		if _sword_picked:
 			_toast("Chiếc ghế đẩu gỗ đã trống.")
@@ -1154,6 +1174,10 @@ func _interact_npc(id: String) -> void:
 
 func _interact_npc_talk(id: String) -> void:
 	id = id.split("@")[0]
+	if _side != null:
+		var handled: bool = await _side.talk(id)
+		if handled:
+			return
 	var q_state: String = SaveManager.quest("MQ_01_ROTTING_PRAYER")
 	var q_stage: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
 	var mq_out: String = str(SaveManager.flag("mq01_outcome"))
@@ -1669,13 +1693,15 @@ func _player_attack() -> void:
 	else:
 		_spawn_slash_fx_3d(_player.position, atk_dir, _slash_hero_tex, Color(1.55, 1.35, 0.82, 1.0), 3.85, -14.0, 74.0, Color(1.0, 0.82, 0.36))
 
+	var dmg: float = (24.0 if _p_combo == 3 else 16.0) + (_side.dmg_bonus() if _side != null else 0.0)
 	if _cur_zone == "crypt" and _lyra_boss != null and _lyra_boss.active:
-		_lyra_boss.take_hit(24.0 if _p_combo == 3 else 16.0)
+		_lyra_boss.take_hit(dmg)
+		return
+	if _side != null and _side.player_attack(dmg) and _cur_zone != "woods":
 		return
 	if _cur_zone != "woods":
 		return
 	var zoff: Vector3 = ZONE_OFFSETS["woods"]
-	var dmg: float = 24.0 if _p_combo == 3 else 16.0
 	for e in _woods_enemies:
 		if e["dead"] or e["dying"]:
 			continue
@@ -1691,6 +1717,11 @@ func _player_attack() -> void:
 				SaveManager.add_gold(8)
 
 
+## Bùa Hộ Mệnh Rơm Khô (SQ_03 nhánh B) — lyra_boss.gd / side_enemy.gd cũng gọi hàm này.
+func _side_damage_mult() -> float:
+	return _side.damage_mult() if _side != null else 1.0
+
+
 func _open_codex_journal() -> void:
 	var entries: Array = SaveManager.g("codex_entries", [])
 	var opts: Array = [{"text": "Đóng Nhật ký", "enabled": true, "cb": func(): pass}]
@@ -1704,6 +1735,8 @@ func _open_codex_journal() -> void:
 	var summary: String = "Mục tiêu: %s | Mục rữa: %d%% | Thảo mộc: %d/3 | Kết quả Chương 1: %s" % [
 		_objective_text(), int(SaveManager.g("kael_status/rot_corruption", 10)), _herbs_collected, str(SaveManager.flag("mq01_outcome"))
 	]
+	if _side != null:
+		summary += "\n" + _side.journal_text()
 	_hud.call("show_menu", "NHẬT KÝ CHƯƠNG 1 & CODEX", summary, opts, true, false)
 
 
@@ -1733,6 +1766,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not near.is_empty():
 				_interact_with(near)
 				get_viewport().set_input_as_handled()
+		elif (k == KEY_1 or k == KEY_KP_1) and _side != null:
+			_side.use_item(1)
+			get_viewport().set_input_as_handled()
+		elif (k == KEY_2 or k == KEY_KP_2) and _side != null:
+			_side.use_item(2)
+			get_viewport().set_input_as_handled()
 		elif k == KEY_J:
 			_player_attack()
 			get_viewport().set_input_as_handled()
@@ -1748,12 +1787,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_p_guarding = true
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if _cur_zone == "woods" or (_lyra_boss != null and _lyra_boss.active):
+		if _cur_zone == "woods" or (_lyra_boss != null and _lyra_boss.active) or (_side != null and _side.has_enemies_here()):
 			_player_attack()
 
 
 func _find_nearest_interaction() -> Dictionary:
-	if _lyra_fight_on:
+	if _lyra_fight_on or (_side != null and _side.fight_on):
 		return {}
 	var zoff: Vector3 = ZONE_OFFSETS[_cur_zone]
 	var local_p: Vector3 = _player.position - zoff
@@ -1775,6 +1814,8 @@ func _find_nearest_interaction() -> Dictionary:
 		if obj["zone"] != _cur_zone:
 			continue
 		var oid: String = obj["id"]
+		if _side != null and not _side.interactable_ok(oid):
+			continue
 		if oid == "stool_gear" and _sword_picked:
 			continue
 		if oid == "backroom_bed" and (SaveManager.stage("MQ_01_ROTTING_PRAYER") < 1 or _is_night):
@@ -1807,6 +1848,8 @@ func _physics_process(delta: float) -> void:
 			_update_woods_enemies(delta)
 		elif _lyra_boss != null and _lyra_boss.active:
 			_lyra_boss.tick(delta)
+		if _side != null:
+			_side.tick(delta)
 	else:
 		_p_moving = false
 		_update_player_anim(delta)
@@ -2085,7 +2128,7 @@ func _update_woods_enemies(delta: float) -> void:
 						_spawn_hit_burst_3d(_player.position + Vector3(0.0, 1.0, 0.0), Color(1.6, 1.48, 0.92, 1.0), 3.0, Color(1.0, 0.92, 0.52), 14)
 						_toast("PARRY HOÀN HẢO!")
 					else:
-						_p_hp = maxf(10.0, _p_hp - 10.0)
+						_p_hp = maxf(10.0, _p_hp - 10.0 * _side_damage_mult())
 						_p_hurt_t = 0.22
 						_shake(0.20, 0.18)
 						_spawn_hit_burst_3d(_player.position + Vector3(0.0, 0.95, 0.0), Color(1.4, 0.45, 0.45, 0.95), 1.8, Color(1.0, 0.30, 0.28), 8)
