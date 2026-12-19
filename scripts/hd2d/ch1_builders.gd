@@ -183,27 +183,65 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	parent.add_child(sun_ol)
 	refs["lights"].append(sun_ol)
 
-	# LEFT FRONT: Wooden Door into Church Main Hall (2.05m tall, natural 1:1 human scale!) + Chest
-	add_box(parent, Vector3(-4.22, 1.02, 1.85), Vector3(0.16, 2.04, 1.12), wood_dk, false, true)
-	add_box(parent, Vector3(-4.13, 1.48, 1.85), Vector3(0.04, 0.08, 1.02), iron_mat, false, false)
-	add_box(parent, Vector3(-4.13, 0.58, 1.85), Vector3(0.04, 0.08, 1.02), iron_mat, false, false)
-	add_box(parent, Vector3(-3.78, 0.25, -0.10), Vector3(0.60, 0.48, 0.92), wood_mid, true, true)
-	add_box(parent, Vector3(-3.78, 0.28, 0.16), Vector3(0.62, 0.50, 0.06), iron_mat, false, false)
-	add_box(parent, Vector3(-3.78, 0.28, -0.36), Vector3(0.62, 0.50, 0.06), iron_mat, false, false)
+	# Extra richly crafted HD-2D furniture materials
+	var wood_carved: StandardMaterial3D = make_mat("res://assets/hd2d/wood_carved.png", Vector3(1.0, 1.0, 1.0), 0.80, Color(0.95, 0.86, 0.74))
+	var quilt_tex: StandardMaterial3D = make_mat("res://assets/hd2d/quilt_patchwork.png", Vector3(1.4, 1.0, 1.0), 0.92, Color.WHITE)
+	var barrel_mat: StandardMaterial3D = make_mat("res://assets/hd2d/barrel_wood.png", Vector3(2.0, 1.0, 1.0), 0.86, Color.WHITE)
+	var crate_mat: StandardMaterial3D = make_mat("res://assets/hd2d/crate_wood.png", Vector3(1.0, 1.0, 1.0), 0.88, Color.WHITE)
+	var door_tex: StandardMaterial3D = make_mat("res://assets/hd2d/door_arch_wood.png", Vector3(1.0, 1.0, 1.0), 0.82, Color.WHITE)
+	var brass_mat: StandardMaterial3D = StandardMaterial3D.new()
+	brass_mat.albedo_color = Color(0.88, 0.70, 0.30)
+	brass_mat.metallic = 0.78
+	brass_mat.roughness = 0.28
+	var flame_mat: StandardMaterial3D = StandardMaterial3D.new()
+	flame_mat.albedo_color = Color(1.0, 0.92, 0.56)
+	flame_mat.emission_enabled = true
+	flame_mat.emission = Color(1.0, 0.76, 0.24)
+	flame_mat.emission_energy_multiplier = 3.0
 
-	# BACK-LEFT CORNER: 1:1 Human-Proportioned Patchwork Bed (0.42m mattress height = knee height!)
+	# LEFT FRONT: Detailed Arched Gothic Oak Door to Church Main Hall (East wall of Main Hall!)
+	add_box(parent, Vector3(-4.24, 1.04, 1.85), Vector3(0.18, 2.12, 1.28), wood_dk, false, true)
+	var bdoor_q: MeshInstance3D = MeshInstance3D.new()
+	var bdq: QuadMesh = QuadMesh.new()
+	bdq.size = Vector2(1.10, 1.98)
+	bdoor_q.mesh = bdq
+	bdoor_q.material_override = door_tex
+	bdoor_q.position = Vector3(-4.14, 1.02, 1.85)
+	bdoor_q.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	parent.add_child(bdoor_q)
+	add_box(parent, Vector3(-4.08, 0.03, 1.85), Vector3(0.24, 0.05, 1.24), wood_mid, false, false)
+
+	# LEFT WALL: Detailed Iron-Bound Domed Storage Chest
+	_build_detailed_chest(parent, Vector3(-3.76, 0.0, -0.10), wood_carved, wood_dk, iron_mat, brass_mat)
+
+	# BACK-LEFT CORNER: Handcrafted 1:1 Patchwork Wooden Bed with turned posts, quilt & pillow
 	var bed_x: float = -3.05
 	var bed_z: float = -2.48
-	add_box(parent, Vector3(bed_x, 0.20, bed_z), Vector3(1.85, 0.34, 1.02), wood_dk, true, true)
-	add_box(parent, Vector3(bed_x - 0.88, 0.46, bed_z), Vector3(0.12, 0.82, 1.05), wood_dk, false, true)
-	add_box(parent, Vector3(bed_x + 0.88, 0.36, bed_z), Vector3(0.12, 0.62, 1.05), wood_dk, false, true)
-	add_box(parent, Vector3(bed_x + 0.10, 0.40, bed_z), Vector3(1.42, 0.16, 0.94), quilt_mat, false, true)
-	add_box(parent, Vector3(bed_x - 0.56, 0.46, bed_z), Vector3(0.36, 0.14, 0.68), pillow_mat, false, true)
+	# Frame rails + legs
+	add_box(parent, Vector3(bed_x, 0.22, bed_z), Vector3(1.86, 0.22, 1.02), wood_carved, true, true)
+	for bpx in [bed_x - 0.88, bed_x + 0.88]:
+		for bpz in [bed_z - 0.48, bed_z + 0.48]:
+			var post_h: float = 0.88 if bpx < bed_x else 0.64
+			add_box(parent, Vector3(bpx, post_h * 0.5, bpz), Vector3(0.10, post_h, 0.10), wood_dk, false, true)
+			add_cyl(parent, Vector3(bpx, post_h + 0.05, bpz), 0.02, 0.055, 0.10, brass_mat, 8, false, false)
+	# Slatted headboard & footboard
+	add_box(parent, Vector3(bed_x - 0.88, 0.54, bed_z), Vector3(0.07, 0.56, 0.92), wood_carved, false, true)
+	add_box(parent, Vector3(bed_x - 0.88, 0.84, bed_z), Vector3(0.10, 0.08, 0.98), wood_dk, false, true)
+	add_box(parent, Vector3(bed_x + 0.88, 0.42, bed_z), Vector3(0.07, 0.34, 0.92), wood_carved, false, true)
+	# Mattress + folded cream linen sheet + stitched patchwork quilt + plump pillow
+	add_box(parent, Vector3(bed_x, 0.35, bed_z), Vector3(1.68, 0.14, 0.92), pillow_mat, false, true)
+	add_box(parent, Vector3(bed_x + 0.20, 0.43, bed_z), Vector3(1.30, 0.12, 0.96), quilt_tex, false, true)
+	add_box(parent, Vector3(bed_x - 0.44, 0.44, bed_z), Vector3(0.14, 0.10, 0.95), pillow_mat, false, false)
+	add_box(parent, Vector3(bed_x - 0.62, 0.47, bed_z), Vector3(0.36, 0.14, 0.66), pillow_mat, false, true)
 
-	# BEDSIDE STOOL (0.38m high) holding weapon_chipped_greatsword + metallic KAEL tag!
+	# BEDSIDE 4-LEGGED STOOL holding detailed weapon_chipped_greatsword + metallic KAEL tag!
 	var stool_pos: Vector3 = Vector3(-1.45, 0.0, -2.55)
-	add_box(parent, stool_pos + Vector3(0.0, 0.34, 0.0), Vector3(0.56, 0.08, 0.48), wood_mid, true, true)
-	add_box(parent, stool_pos + Vector3(0.0, 0.16, 0.0), Vector3(0.46, 0.32, 0.38), wood_dk, false, true)
+	add_box(parent, stool_pos + Vector3(0.0, 0.36, 0.0), Vector3(0.58, 0.06, 0.48), wood_carved, true, true)
+	for slx in [-0.21, 0.21]:
+		for slz in [-0.17, 0.17]:
+			add_box(parent, stool_pos + Vector3(slx, 0.17, slz), Vector3(0.06, 0.34, 0.06), wood_dk, false, true)
+	add_box(parent, stool_pos + Vector3(0.0, 0.13, -0.17), Vector3(0.42, 0.04, 0.04), wood_dk, false, false)
+	add_box(parent, stool_pos + Vector3(0.0, 0.13, 0.17), Vector3(0.42, 0.04, 0.04), wood_dk, false, false)
 	var sw_root: Node3D = Node3D.new()
 	sw_root.position = stool_pos + Vector3(0.0, 0.40, 0.0)
 	parent.add_child(sw_root)
@@ -214,20 +252,33 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	blade_mat.emission_enabled = true
 	blade_mat.emission = Color(0.95, 0.86, 0.58)
 	blade_mat.emission_energy_multiplier = 0.45
-	add_box(sw_root, Vector3(0.0, 0.03, 0.0), Vector3(1.00, 0.04, 0.10), blade_mat, false, false)
-	add_box(sw_root, Vector3(-0.34, 0.03, 0.0), Vector3(0.07, 0.05, 0.30), iron_mat, false, false)
+	# Greatsword blade + fuller ridge + crossguard + leather grip + brass pommel
+	add_box(sw_root, Vector3(0.08, 0.025, 0.0), Vector3(0.86, 0.025, 0.11), blade_mat, false, false)
+	add_box(sw_root, Vector3(-0.34, 0.03, 0.0), Vector3(0.06, 0.05, 0.32), iron_mat, false, false)
+	add_box(sw_root, Vector3(-0.46, 0.028, 0.0), Vector3(0.18, 0.04, 0.05), wood_dk, false, false)
+	add_cyl(sw_root, Vector3(-0.56, 0.03, 0.0), 0.04, 0.04, 0.04, brass_mat, 8, false, false)
 	var tag_mat: StandardMaterial3D = StandardMaterial3D.new()
 	tag_mat.albedo_color = Color(1.0, 0.90, 0.48)
 	tag_mat.emission_enabled = true
 	tag_mat.emission = Color(1.0, 0.82, 0.32)
 	tag_mat.emission_energy_multiplier = 1.6
-	add_box(sw_root, Vector3(0.16, 0.05, 0.15), Vector3(0.20, 0.03, 0.12), tag_mat, false, false)
+	add_box(sw_root, Vector3(0.16, 0.04, 0.16), Vector3(0.20, 0.025, 0.12), tag_mat, false, false)
 	refs["sword_node"] = sw_root
 
-	# BACK WALL: Herb Shelf (0.95m) + Candle + Apothecary Desk (0.68m = waist height!) + Lantern
-	add_box(parent, Vector3(-0.35, 0.48, -3.08), Vector3(0.82, 0.95, 0.46), wood_dk, true, true)
-	add_box(parent, Vector3(-0.35, 1.65, -3.28), Vector3(0.96, 0.08, 0.26), wood_mid, false, false)
-	add_cyl(parent, Vector3(-0.62, 1.78, -3.24), 0.04, 0.04, 0.20, pillow_mat, 6, false, false)
+	# BACK WALL: Multi-Shelf Apothecary Cabinet + Wall Shelf + Ceramic Jars + Dripping Candle
+	add_box(parent, Vector3(-0.35, 0.48, -3.10), Vector3(0.84, 0.96, 0.44), wood_carved, true, true)
+	add_box(parent, Vector3(-0.35, 0.97, -3.08), Vector3(0.92, 0.06, 0.50), wood_dk, false, true)
+	# Ceramic ointment jar + rolled bandages on cabinet top
+	add_cyl(parent, Vector3(-0.52, 1.08, -3.06), 0.07, 0.08, 0.16, ceramic_mat, 8, false, false)
+	add_cyl(parent, Vector3(-0.22, 1.06, -3.04), 0.06, 0.06, 0.12, pillow_mat, 8, false, false)
+	# Wall shelf with brackets + glowing candle in brass saucer
+	add_box(parent, Vector3(-0.35, 1.64, -3.26), Vector3(1.02, 0.06, 0.28), wood_dk, false, false)
+	add_box(parent, Vector3(-0.74, 1.54, -3.28), Vector3(0.06, 0.18, 0.20), wood_dk, false, false)
+	add_box(parent, Vector3(0.04, 1.54, -3.28), Vector3(0.06, 0.18, 0.20), wood_dk, false, false)
+	add_cyl(parent, Vector3(-0.62, 1.68, -3.22), 0.09, 0.09, 0.025, brass_mat, 8, false, false)
+	add_cyl(parent, Vector3(-0.62, 1.79, -3.22), 0.036, 0.04, 0.20, pillow_mat, 8, false, false)
+	add_cyl(parent, Vector3(-0.62, 1.92, -3.22), 0.008, 0.024, 0.07, flame_mat, 6, false, false)
+	add_cyl(parent, Vector3(-0.18, 1.75, -3.22), 0.055, 0.065, 0.16, ceramic_mat, 8, false, false)
 	var candle_ol: OmniLight3D = OmniLight3D.new()
 	candle_ol.light_color = Color(1.0, 0.74, 0.34)
 	candle_ol.light_energy = 1.35
@@ -236,22 +287,42 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	parent.add_child(candle_ol)
 	refs["lights"].append(candle_ol)
 
-	add_box(parent, Vector3(1.28, 0.66, -2.85), Vector3(1.85, 0.10, 0.82), wood_mid, true, true)
-	for lx in [0.46, 2.10]:
-		for lz in [-2.52, -3.18]:
-			add_box(parent, Vector3(lx, 0.32, lz), Vector3(0.10, 0.64, 0.10), wood_dk, false, true)
+	# BACK WALL RIGHT: Detailed Apothecary Desk with drawers, open book, herbs, vials & brass oil lantern
+	add_box(parent, Vector3(1.28, 0.68, -2.85), Vector3(1.90, 0.08, 0.86), wood_carved, true, true)
+	add_box(parent, Vector3(1.28, 0.56, -2.85), Vector3(1.74, 0.16, 0.74), wood_dk, false, true)
+	# Twin drawer fronts with brass handles
+	for drx in [0.84, 1.72]:
+		add_box(parent, Vector3(drx, 0.56, -2.47), Vector3(0.68, 0.12, 0.03), wood_mid, false, false)
+		add_box(parent, Vector3(drx, 0.56, -2.44), Vector3(0.14, 0.03, 0.03), brass_mat, false, false)
+	for lx in [0.44, 2.12]:
+		for lz in [-2.50, -3.20]:
+			add_box(parent, Vector3(lx, 0.33, lz), Vector3(0.09, 0.66, 0.09), wood_dk, false, true)
+	# Open herbal journal + mortar & pestle + apothecary potion vials
+	add_box(parent, Vector3(0.76, 0.735, -2.82), Vector3(0.42, 0.03, 0.30), wood_dk, false, false)
+	add_box(parent, Vector3(0.66, 0.755, -2.82), Vector3(0.18, 0.025, 0.26), pillow_mat, false, false)
+	add_box(parent, Vector3(0.86, 0.755, -2.82), Vector3(0.18, 0.025, 0.26), pillow_mat, false, false)
+	add_cyl(parent, Vector3(1.14, 0.77, -2.72), 0.09, 0.06, 0.10, ceramic_mat, 8, false, false)
 	var pot_g: StandardMaterial3D = StandardMaterial3D.new()
-	pot_g.albedo_color = Color(0.42, 0.92, 0.66)
+	pot_g.albedo_color = Color(0.36, 0.90, 0.62)
 	pot_g.emission_enabled = true
-	pot_g.emission = Color(0.32, 0.84, 0.54)
+	pot_g.emission = Color(0.28, 0.82, 0.50)
 	pot_g.emission_energy_multiplier = 0.85
-	add_cyl(parent, Vector3(1.36, 0.80, -2.92), 0.06, 0.09, 0.18, pot_g, 8, false, false)
+	var pot_r: StandardMaterial3D = StandardMaterial3D.new()
+	pot_r.albedo_color = Color(0.92, 0.34, 0.36)
+	pot_r.emission_enabled = true
+	pot_r.emission = Color(0.86, 0.24, 0.28)
+	pot_r.emission_energy_multiplier = 0.75
+	add_cyl(parent, Vector3(1.38, 0.81, -2.96), 0.04, 0.075, 0.18, pot_g, 8, false, false)
+	add_cyl(parent, Vector3(1.54, 0.79, -2.88), 0.035, 0.06, 0.14, pot_r, 8, false, false)
+	# Detailed Brass Oil Lantern (base + glowing glass globe + brass cap)
 	var lan_mat: StandardMaterial3D = StandardMaterial3D.new()
-	lan_mat.albedo_color = Color(1.0, 0.88, 0.48)
+	lan_mat.albedo_color = Color(1.0, 0.90, 0.52)
 	lan_mat.emission_enabled = true
-	lan_mat.emission = Color(1.0, 0.72, 0.26)
+	lan_mat.emission = Color(1.0, 0.74, 0.28)
 	lan_mat.emission_energy_multiplier = 2.4
-	add_cyl(parent, Vector3(1.90, 0.85, -2.75), 0.09, 0.10, 0.24, lan_mat, 8, false, false)
+	add_cyl(parent, Vector3(1.90, 0.75, -2.74), 0.11, 0.12, 0.06, brass_mat, 8, false, false)
+	add_cyl(parent, Vector3(1.90, 0.88, -2.74), 0.085, 0.09, 0.20, lan_mat, 8, false, false)
+	add_cyl(parent, Vector3(1.90, 1.01, -2.74), 0.04, 0.11, 0.07, brass_mat, 8, false, false)
 	var desk_ol: OmniLight3D = OmniLight3D.new()
 	desk_ol.light_color = Color(1.0, 0.78, 0.42)
 	desk_ol.light_energy = 2.05
@@ -260,24 +331,36 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	parent.add_child(desk_ol)
 	refs["lights"].append(desk_ol)
 
-	# RIGHT WALL: Human-scaled Bookshelf (2.05m high) + Washstand (0.62m) + Barrels (0.62m) + Crate
-	add_box(parent, Vector3(3.65, 1.02, -2.35), Vector3(0.56, 2.05, 1.50), wood_dk, true, true)
+	# RIGHT WALL: Framed Crown-Cornice Bookshelf + Detailed Washstand + Hooped Barrels + Braced Crate
+	add_box(parent, Vector3(3.65, 1.02, -2.35), Vector3(0.56, 2.04, 1.52), wood_carved, true, true)
+	add_box(parent, Vector3(3.62, 2.08, -2.35), Vector3(0.66, 0.10, 1.64), wood_dk, false, true)
 	var bs_quad: MeshInstance3D = MeshInstance3D.new()
 	var bsq: QuadMesh = QuadMesh.new()
-	bsq.size = Vector2(1.42, 1.95)
+	bsq.size = Vector2(1.40, 1.92)
 	bs_quad.mesh = bsq
 	bs_quad.material_override = make_mat("res://assets/hd2d/bookshelf_front.png", Vector3(1, 1, 1), 0.85)
 	bs_quad.position = Vector3(3.35, 1.02, -2.35)
 	bs_quad.rotation_degrees = Vector3(0.0, -90.0, 0.0)
 	parent.add_child(bs_quad)
 
-	add_box(parent, Vector3(3.45, 0.62, 1.05), Vector3(0.82, 0.08, 0.68), wood_mid, true, true)
-	add_box(parent, Vector3(3.45, 0.30, 1.05), Vector3(0.72, 0.56, 0.58), wood_dk, false, true)
-	add_cyl(parent, Vector3(3.36, 0.74, 1.02), 0.22, 0.14, 0.14, ceramic_mat, 10, false, false)
-	add_cyl(parent, Vector3(3.68, 0.80, 0.92), 0.06, 0.09, 0.24, ceramic_mat, 8, false, false)
-	add_cyl(parent, Vector3(1.30, 0.31, 2.65), 0.26, 0.26, 0.62, wood_mid, 10, true, true)
-	add_cyl(parent, Vector3(1.94, 0.31, 2.65), 0.26, 0.26, 0.62, wood_mid, 10, true, true)
-	add_box(parent, Vector3(2.95, 0.31, 2.62), Vector3(0.92, 0.62, 0.72), wood_dk, true, true)
+	# Washstand with turned legs, lower shelf, towel rail, porcelain basin + water + pitcher
+	add_box(parent, Vector3(3.45, 0.64, 1.05), Vector3(0.84, 0.07, 0.70), wood_carved, true, true)
+	add_box(parent, Vector3(3.45, 0.22, 1.05), Vector3(0.74, 0.05, 0.60), wood_mid, false, true)
+	for wlx in [3.08, 3.82]:
+		for wlz in [0.75, 1.35]:
+			add_box(parent, Vector3(wlx, 0.32, wlz), Vector3(0.07, 0.64, 0.07), wood_dk, false, true)
+	add_box(parent, Vector3(3.01, 0.48, 1.05), Vector3(0.04, 0.26, 0.34), pillow_mat, false, false)
+	add_cyl(parent, Vector3(3.36, 0.74, 1.04), 0.23, 0.14, 0.14, ceramic_mat, 10, false, false)
+	var water_disc: StandardMaterial3D = StandardMaterial3D.new()
+	water_disc.albedo_color = Color(0.28, 0.62, 0.78)
+	water_disc.roughness = 0.14
+	add_cyl(parent, Vector3(3.36, 0.78, 1.04), 0.18, 0.18, 0.02, water_disc, 10, false, false)
+	add_cyl(parent, Vector3(3.68, 0.80, 0.90), 0.055, 0.095, 0.26, ceramic_mat, 8, false, false)
+	# Iron-Hooped Wooden Barrels (with recessed top rims) & Cross-Braced Supply Crate
+	for bpos in [Vector3(1.30, 0.0, 2.65), Vector3(1.96, 0.0, 2.65)]:
+		add_cyl(parent, bpos + Vector3(0.0, 0.32, 0.0), 0.25, 0.27, 0.64, barrel_mat, 12, true, true)
+		add_cyl(parent, bpos + Vector3(0.0, 0.65, 0.0), 0.23, 0.23, 0.03, wood_dk, 10, false, false)
+	add_box(parent, Vector3(2.96, 0.32, 2.62), Vector3(0.86, 0.64, 0.72), crate_mat, true, true)
 
 	return refs
 
@@ -287,51 +370,104 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 # ==============================================================================
 static func build_church_interior(parent: Node3D) -> Dictionary:
 	var refs: Dictionary = {"blood_trail": null, "curtain": null, "lights": [], "sunbeams": []}
-	var floor_m: StandardMaterial3D = make_mat("res://assets/hd2d/cobble.png", Vector3(6.5, 7.5, 1.0), 0.88, Color(0.74, 0.72, 0.68))
+	var floor_m: StandardMaterial3D = make_mat("res://assets/hd2d/marble_checker.png", Vector3(6.5, 7.5, 1.0), 0.48, Color(0.95, 0.93, 0.88))
 	var wall_m: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(4.5, 2.0, 1.0), 0.92, Color(0.78, 0.76, 0.72))
-	var wood_m: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(1.6, 1.0, 1.0), 0.86, Color(0.62, 0.46, 0.34))
-	var rug_m: StandardMaterial3D = StandardMaterial3D.new()
-	rug_m.albedo_color = Color(0.58, 0.14, 0.18)
-	rug_m.roughness = 0.94
+	var wood_carved: StandardMaterial3D = make_mat("res://assets/hd2d/wood_carved.png", Vector3(1.6, 1.0, 1.0), 0.82, Color(0.92, 0.82, 0.70))
+	var wood_dk: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(1.2, 1.0, 1.0), 0.86, Color(0.42, 0.28, 0.18))
+	var iron_rail: StandardMaterial3D = StandardMaterial3D.new()
+	iron_rail.albedo_color = Color(0.16, 0.17, 0.21)
+	iron_rail.metallic = 0.65
+	iron_rail.roughness = 0.45
+	var carpet_m: StandardMaterial3D = make_mat("res://assets/hd2d/carpet_ornate.png", Vector3(1.0, 4.0, 1.0), 0.92, Color.WHITE)
+	var cushion_m: StandardMaterial3D = StandardMaterial3D.new()
+	cushion_m.albedo_color = Color(0.62, 0.14, 0.18)
+	cushion_m.roughness = 0.90
+	var cloth_m: StandardMaterial3D = make_mat("res://assets/hd2d/altar_cloth.png", Vector3(1.0, 1.0, 1.0), 0.88, Color.WHITE)
+	var curt_m: StandardMaterial3D = make_mat("res://assets/hd2d/curtain_velvet.png", Vector3(1.0, 1.0, 1.0), 0.88, Color.WHITE)
+	var door_m: StandardMaterial3D = make_mat("res://assets/hd2d/door_arch_wood.png", Vector3(1.0, 1.0, 1.0), 0.82, Color.WHITE)
+	var paper_m: StandardMaterial3D = StandardMaterial3D.new()
+	paper_m.albedo_color = Color(0.95, 0.91, 0.80)
+	paper_m.roughness = 0.90
 	var gold_m: StandardMaterial3D = StandardMaterial3D.new()
-	gold_m.albedo_color = Color(0.96, 0.80, 0.36)
-	gold_m.metallic = 0.65
-	gold_m.roughness = 0.30
+	gold_m.albedo_color = Color(0.94, 0.78, 0.34)
+	gold_m.metallic = 0.72
+	gold_m.roughness = 0.28
 	gold_m.emission_enabled = true
 	gold_m.emission = Color(0.95, 0.76, 0.30)
-	gold_m.emission_energy_multiplier = 0.35
+	gold_m.emission_energy_multiplier = 0.25
+	var flame_m: StandardMaterial3D = StandardMaterial3D.new()
+	flame_m.albedo_color = Color(1.0, 0.94, 0.60)
+	flame_m.emission_enabled = true
+	flame_m.emission = Color(1.0, 0.78, 0.26)
+	flame_m.emission_energy_multiplier = 3.2
 
-	# Main sanctuary nave floor (12.8m wide x 14.4m deep)
+	# Main sanctuary nave floor (12.8m wide x 14.4m deep — Octopath diagonal checkerboard marble!)
 	add_box(parent, Vector3(0.0, -0.20, 0.0), Vector3(13.0, 0.40, 14.6), floor_m, true, true)
-	# Ceremonial crimson & gold-trimmed center aisle runner
-	add_box(parent, Vector3(0.0, 0.02, 0.8), Vector3(2.4, 0.03, 11.2), rug_m, false, false)
-	add_box(parent, Vector3(-1.12, 0.025, 0.8), Vector3(0.10, 0.03, 11.2), gold_m, false, false)
-	add_box(parent, Vector3(1.12, 0.025, 0.8), Vector3(0.10, 0.03, 11.2), gold_m, false, false)
 
-	# Stone sanctuary walls + colonnade pilasters
+	# Ornate Woven Crimson & Gold Center Aisle Carpet Runner (carpet_ornate.png!)
+	var rug_q: MeshInstance3D = MeshInstance3D.new()
+	var rqm: QuadMesh = QuadMesh.new()
+	rqm.size = Vector2(2.45, 10.8)
+	rug_q.mesh = rqm
+	rug_q.material_override = carpet_m
+	rug_q.position = Vector3(0.0, 0.018, 1.15)
+	rug_q.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	rug_q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(rug_q)
+
+	# Ornate Gothic Sanctuary Choir Screen Railing separating pews from raised altar dais!
+	for side_s in [-1.0, 1.0]:
+		var rx0: float = side_s * 1.75
+		var rx1: float = side_s * 6.0
+		var rmid: float = (rx0 + rx1) * 0.5
+		var rw: float = absf(rx1 - rx0)
+		add_box(parent, Vector3(rmid, 0.20, -2.75), Vector3(rw, 0.40, 0.22), wood_carved, true, true)
+		add_box(parent, Vector3(rmid, 1.18, -2.75), Vector3(rw, 0.12, 0.22), wood_dk, false, true)
+		add_box(parent, Vector3(rmid, 1.25, -2.75), Vector3(rw, 0.04, 0.10), gold_m, false, false)
+		# Vertical iron balusters along the choir screen
+		for bi in range(8):
+			var bx: float = lerpf(rx0 + side_s * 0.28, rx1 - side_s * 0.20, float(bi) / 7.0)
+			add_box(parent, Vector3(bx, 0.78, -2.75), Vector3(0.05, 0.76, 0.05), iron_rail, false, false)
+		# Tall Gothic Gate Finial Pillar framing central aisle entrance
+		add_box(parent, Vector3(rx0, 0.92, -2.75), Vector3(0.28, 1.84, 0.28), wood_dk, true, true)
+		add_cyl(parent, Vector3(rx0, 1.98, -2.75), 0.02, 0.14, 0.30, iron_rail, 6, false, false)
+
+	# Stone sanctuary walls + carved stone colonnade pilasters
 	add_box(parent, Vector3(0.0, 2.3, -7.2), Vector3(13.2, 4.6, 0.35), wall_m, true, true)
 	add_box(parent, Vector3(-6.5, 2.3, 0.0), Vector3(0.35, 4.6, 14.6), wall_m, true, true)
 	add_box(parent, Vector3(6.5, 2.3, 0.0), Vector3(0.35, 4.6, 14.6), wall_m, true, true)
 	add_box(parent, Vector3(0.0, 0.22, 7.2), Vector3(13.2, 0.44, 0.35), wall_m, true, false)
 
-	# Interior stone pillars & stained glass windows on side walls
-	var glass_m: StandardMaterial3D = make_mat("res://assets/hd2d/wall_church.png", Vector3(1, 1, 1), 0.50)
+	# Interior stone pilasters + plinth bases & capitals
+	for pz in [-3.4, 0.6, 4.2]:
+		for px in [-6.15, 6.15]:
+			add_box(parent, Vector3(px, 2.2, pz), Vector3(0.54, 4.4, 0.54), wall_m, false, true)
+			add_box(parent, Vector3(px, 0.16, pz), Vector3(0.68, 0.32, 0.68), wall_m, false, true)
+			add_box(parent, Vector3(px, 4.25, pz), Vector3(0.68, 0.24, 0.68), wall_m, false, false)
+
+	# Radiant Cathedral Stained-Glass Windows on BOTH side walls + soft daytime sunbeams
+	var glass_m: StandardMaterial3D = make_mat("res://assets/hd2d/stained_glass_dawn.png", Vector3(1, 1, 1), 0.45)
 	glass_m.emission_enabled = true
 	glass_m.emission_texture = glass_m.albedo_texture
-	glass_m.emission = Color(1.0, 0.84, 0.46)
-	glass_m.emission_energy_multiplier = 0.75
-	for pz in [-3.4, 0.6, 4.2]:
-		add_box(parent, Vector3(-6.15, 2.2, pz), Vector3(0.55, 4.4, 0.55), wall_m, false, true)
-		add_box(parent, Vector3(6.15, 2.2, pz), Vector3(0.55, 4.4, 0.55), wall_m, false, true)
+	glass_m.emission = Color(1.0, 0.86, 0.54)
+	glass_m.emission_energy_multiplier = 0.90
 	for wz in [-1.4, 2.4]:
+		# West wall stained-glass + stone frame
 		var wg_l: MeshInstance3D = MeshInstance3D.new()
 		var q: QuadMesh = QuadMesh.new()
-		q.size = Vector2(1.45, 2.2)
+		q.size = Vector2(1.42, 2.25)
 		wg_l.mesh = q
 		wg_l.material_override = glass_m
 		wg_l.position = Vector3(-6.28, 2.35, wz)
 		wg_l.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 		parent.add_child(wg_l)
+		# East wall stained-glass (mirrors cathedral symmetry cleanly south of Backroom door!)
+		var wg_r: MeshInstance3D = MeshInstance3D.new()
+		wg_r.mesh = q
+		wg_r.material_override = glass_m
+		wg_r.position = Vector3(6.28, 2.35, wz)
+		wg_r.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		parent.add_child(wg_r)
 		# Soft daytime sunbeam shafts streaming across the chapel pews
 		var sb: MeshInstance3D = MeshInstance3D.new()
 		var sq: QuadMesh = QuadMesh.new()
@@ -339,7 +475,7 @@ static func build_church_interior(parent: Node3D) -> Dictionary:
 		sb.mesh = sq
 		var sm: StandardMaterial3D = StandardMaterial3D.new()
 		sm.albedo_texture = load("res://assets/hd2d/sunbeam_soft.png")
-		sm.albedo_color = Color(1.0, 0.90, 0.58, 0.32)
+		sm.albedo_color = Color(1.0, 0.90, 0.58, 0.30)
 		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		sm.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -351,30 +487,75 @@ static func build_church_interior(parent: Node3D) -> Dictionary:
 		parent.add_child(sb)
 		refs["sunbeams"].append(sb)
 
-	# 3 tidy rows of human-scaled wooden church pews (wide 3.4m center aisle!)
-	for pz in [-0.6, 1.5, 3.6]:
-		add_box(parent, Vector3(-3.75, 0.34, pz), Vector3(2.9, 0.62, 0.58), wood_m, true, true)
-		add_box(parent, Vector3(3.75, 0.34, pz), Vector3(2.9, 0.62, 0.58), wood_m, true, true)
+	# 6 HANDCRAFTED CARVED OAK CHURCH PEWS (armrests, velvet seat cushion, backrest, kneeler, hymnals!)
+	for row_i in range(3):
+		var pz: float = [-0.6, 1.5, 3.6][row_i]
+		_build_church_pew(parent, Vector3(-3.85, 0.0, pz), wood_carved, wood_dk, cushion_m, gold_m, paper_m, row_i == 0)
+		_build_church_pew(parent, Vector3(3.85, 0.0, pz), wood_carved, wood_dk, cushion_m, gold_m, paper_m, row_i == 1)
 
-	# Raised Sanctuary Altar Dais + Carved Stone Altar + Golden Cross Emblem
-	add_box(parent, Vector3(0.0, 0.14, -4.7), Vector3(7.6, 0.28, 3.6), wall_m, true, true)
-	add_box(parent, Vector3(0.0, 0.70, -4.3), Vector3(2.2, 0.84, 0.92), wall_m, true, true)
-	add_box(parent, Vector3(0.0, 1.15, -4.3), Vector3(2.35, 0.08, 1.02), rug_m, false, false)
-	# Sacred Golden Dawn Emblem on back wall above the curtain
-	add_box(parent, Vector3(0.0, 3.65, -6.92), Vector3(0.18, 1.10, 0.10), gold_m, false, false)
-	add_box(parent, Vector3(0.0, 3.82, -6.92), Vector3(0.74, 0.18, 0.10), gold_m, false, false)
+	# Raised Sanctuary Altar Dais with stone steps + carpet strip
+	add_box(parent, Vector3(0.0, 0.14, -4.8), Vector3(7.6, 0.28, 3.8), wall_m, true, true)
+	add_box(parent, Vector3(0.0, 0.07, -2.75), Vector3(3.2, 0.14, 0.44), wall_m, false, true)
+	var step_rug: MeshInstance3D = MeshInstance3D.new()
+	var srq: QuadMesh = QuadMesh.new()
+	srq.size = Vector2(2.45, 1.55)
+	step_rug.mesh = srq
+	step_rug.material_override = make_mat("res://assets/hd2d/carpet_ornate.png", Vector3(1.0, 0.6, 1.0), 0.92, Color.WHITE)
+	step_rug.position = Vector3(0.0, 0.292, -3.72)
+	step_rug.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	parent.add_child(step_rug)
 
-	# Heavy Crimson Velvet Altar Curtain behind altar (leads down to Crypt at night!)
-	var curt_m: StandardMaterial3D = StandardMaterial3D.new()
-	curt_m.albedo_color = Color(0.50, 0.08, 0.14)
-	curt_m.roughness = 0.88
-	var curt: MeshInstance3D = add_box(parent, Vector3(0.0, 1.65, -6.82), Vector3(2.6, 3.0, 0.18), curt_m, false, true)
+	# GRAND CARVED SANCTUARY ALTAR (embroidered cloth, wooden lectern, open Gospel, golden chalice, altar candles!)
+	add_box(parent, Vector3(0.0, 0.72, -4.45), Vector3(2.35, 0.88, 0.96), wall_m, true, true)
+	add_box(parent, Vector3(0.0, 1.18, -4.45), Vector3(2.50, 0.08, 1.08), wood_carved, false, true)
+	# Embroidered white & gold antependium altar cloth draped across front of altar
+	var cloth_q: MeshInstance3D = MeshInstance3D.new()
+	var cqm: QuadMesh = QuadMesh.new()
+	cqm.size = Vector2(2.18, 0.84)
+	cloth_q.mesh = cqm
+	cloth_q.material_override = cloth_m
+	cloth_q.position = Vector3(0.0, 0.76, -3.95)
+	parent.add_child(cloth_q)
+	# Top altar linen runner + wooden lectern + open illuminated Holy Book + Golden Chalice
+	add_box(parent, Vector3(0.0, 1.23, -4.45), Vector3(2.38, 0.025, 0.96), paper_m, false, false)
+	add_box(parent, Vector3(-0.34, 1.32, -4.40), Vector3(0.46, 0.14, 0.34), wood_dk, false, true)
+	add_box(parent, Vector3(-0.44, 1.40, -4.40), Vector3(0.18, 0.03, 0.28), paper_m, false, false)
+	add_box(parent, Vector3(-0.24, 1.40, -4.40), Vector3(0.18, 0.03, 0.28), paper_m, false, false)
+	add_cyl(parent, Vector3(0.42, 1.27, -4.38), 0.07, 0.09, 0.05, gold_m, 8, false, false)
+	add_cyl(parent, Vector3(0.42, 1.36, -4.38), 0.025, 0.025, 0.14, gold_m, 8, false, false)
+	add_cyl(parent, Vector3(0.42, 1.47, -4.38), 0.09, 0.05, 0.11, gold_m, 8, false, false)
+	# Twin Altar Brass Candlesticks with flickering flames
+	for acx in [-0.95, 0.95]:
+		add_cyl(parent, Vector3(acx, 1.34, -4.52), 0.03, 0.07, 0.22, gold_m, 8, false, false)
+		add_cyl(parent, Vector3(acx, 1.54, -4.52), 0.028, 0.032, 0.18, paper_m, 8, false, false)
+		add_cyl(parent, Vector3(acx, 1.66, -4.52), 0.008, 0.022, 0.06, flame_m, 6, false, false)
+
+	# Sacred Golden Dawn Sun Cross Emblem on back wall above the curtain
+	add_box(parent, Vector3(0.0, 3.68, -6.92), Vector3(0.18, 1.16, 0.10), gold_m, false, false)
+	add_box(parent, Vector3(0.0, 3.86, -6.92), Vector3(0.78, 0.18, 0.10), gold_m, false, false)
+	add_cyl(parent, Vector3(0.0, 3.86, -6.90), 0.22, 0.22, 0.10, gold_m, 12, false, false)
+
+	# Pleated Heavy Crimson Velvet Sanctuary Curtain behind altar (leads to Crypt at night!)
+	add_cyl(parent, Vector3(0.0, 3.16, -6.78), 0.05, 0.05, 2.95, gold_m, 8, false, false).rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	var curt: MeshInstance3D = add_box(parent, Vector3(0.0, 1.64, -6.82), Vector3(2.65, 3.02, 0.14), curt_m, false, true)
 	refs["curtain"] = curt
 
-	# West Side Wooden Door connecting directly to Map_Church_Backroom!
-	add_box(parent, Vector3(-6.26, 1.05, -4.8), Vector3(0.16, 2.1, 1.15), wood_m, false, false)
-	# South Front Double Arched Exit Door leading out to Map_Village_Peacehaven!
-	add_box(parent, Vector3(0.0, 0.03, 6.6), Vector3(2.4, 0.04, 0.8), gold_m, false, false)
+	# RIGHT (EAST) SIDE GOTHIC OAK DOOR connecting logically to LEFT door of Map_Church_Backroom!
+	add_box(parent, Vector3(6.28, 1.08, -4.8), Vector3(0.18, 2.18, 1.34), wood_dk, false, true)
+	var edoor_q: MeshInstance3D = MeshInstance3D.new()
+	var edq: QuadMesh = QuadMesh.new()
+	edq.size = Vector2(1.16, 2.04)
+	edoor_q.mesh = edq
+	edoor_q.material_override = door_m
+	edoor_q.position = Vector3(6.18, 1.06, -4.8)
+	edoor_q.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+	parent.add_child(edoor_q)
+	add_box(parent, Vector3(6.05, 0.03, -4.8), Vector3(0.32, 0.05, 1.32), wall_m, false, false)
+
+	# South Front Double Oak Exit Threshold leading out to Map_Village_Peacehaven!
+	add_box(parent, Vector3(0.0, 0.03, 6.72), Vector3(2.70, 0.05, 0.65), wall_m, false, false)
+	add_box(parent, Vector3(-1.42, 0.45, 6.95), Vector3(0.28, 0.90, 0.34), wall_m, false, false)
+	add_box(parent, Vector3(1.42, 0.45, 6.95), Vector3(0.28, 0.90, 0.34), wall_m, false, false)
 
 	# Nighttime BLACK BLOOD TRAIL oozing from altar behind the crimson curtain!
 	var blood_root: Node3D = Node3D.new()
@@ -389,18 +570,82 @@ static func build_church_interior(parent: Node3D) -> Dictionary:
 	add_box(blood_root, Vector3(0.0, 0.04, -2.5), Vector3(0.36, 0.04, 2.0), b_mat, false, false)
 	refs["blood_trail"] = blood_root
 
-	# Flanking Brass Sanctuary Candelabras with warm lights (dimmed at night!)
-	for cx in [-2.6, 2.6]:
-		add_cyl(parent, Vector3(cx, 0.72, -3.9), 0.07, 0.16, 1.15, gold_m, 8, false, true)
+	# Flanking Tall 3-Branch Brass Sanctuary Candelabras with warm glowing flames & OmniLights
+	for cx in [-2.65, 2.65]:
+		_build_candelabra(parent, Vector3(cx, 0.28, -3.85), gold_m, paper_m, flame_m)
 		var ol: OmniLight3D = OmniLight3D.new()
 		ol.light_color = Color(1.0, 0.82, 0.46)
-		ol.light_energy = 1.85
-		ol.omni_range = 9.0
-		ol.position = Vector3(cx, 1.85, -3.8)
+		ol.light_energy = 1.95
+		ol.omni_range = 9.5
+		ol.position = Vector3(cx, 1.95, -3.75)
 		parent.add_child(ol)
 		refs["lights"].append(ol)
 
 	return refs
+
+
+static func _build_detailed_chest(parent: Node3D, pos: Vector3, wood_carved: Material, wood_dk: Material, iron_mat: Material, brass_mat: Material) -> void:
+	# Chest main body + domed wooden lid + 3 wrought-iron straps + brass keyhole escutcheon
+	add_box(parent, pos + Vector3(0.0, 0.22, 0.0), Vector3(0.58, 0.42, 0.94), wood_carved, true, true)
+	var lid: MeshInstance3D = add_cyl(parent, pos + Vector3(0.0, 0.43, 0.0), 0.28, 0.28, 0.94, wood_dk, 10, false, true)
+	lid.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	lid.scale = Vector3(1.0, 1.0, 0.52)
+	for sz in [-0.34, 0.0, 0.34]:
+		add_box(parent, pos + Vector3(0.0, 0.26, sz), Vector3(0.61, 0.44, 0.055), iron_mat, false, false)
+	add_box(parent, pos + Vector3(0.305, 0.36, 0.0), Vector3(0.03, 0.14, 0.14), brass_mat, false, false)
+	add_box(parent, pos + Vector3(0.32, 0.34, 0.0), Vector3(0.02, 0.05, 0.03), iron_mat, false, false)
+
+
+static func _build_church_pew(parent: Node3D, pos: Vector3, wood_carved: Material, wood_dk: Material, cushion_m: Material, gold_m: Material, paper_m: Material, with_hymnal: bool) -> void:
+	var pew: Node3D = Node3D.new()
+	pew.position = pos
+	parent.add_child(pew)
+	# Compact single solid collider covering seat footprint
+	var col_sb: StaticBody3D = StaticBody3D.new()
+	var col_cs: CollisionShape3D = CollisionShape3D.new()
+	var col_bs: BoxShape3D = BoxShape3D.new()
+	col_bs.size = Vector3(2.86, 0.85, 0.62)
+	col_cs.shape = col_bs
+	col_cs.position = Vector3(0.0, 0.425, 0.0)
+	col_sb.add_child(col_cs)
+	pew.add_child(col_sb)
+
+	# Carved gothic side end-panels + armrest caps (left & right ends!)
+	for ex in [-1.38, 1.38]:
+		add_box(pew, Vector3(ex, 0.46, 0.02), Vector3(0.11, 0.92, 0.62), wood_dk, false, true)
+		add_box(pew, Vector3(ex, 0.94, 0.06), Vector3(0.14, 0.07, 0.54), wood_carved, false, false)
+		add_box(pew, Vector3(ex, 0.05, 0.02), Vector3(0.15, 0.10, 0.68), wood_dk, false, false)
+	# Center leg support beneath bench
+	add_box(pew, Vector3(0.0, 0.21, 0.02), Vector3(0.10, 0.42, 0.46), wood_dk, false, true)
+	# Solid wooden bench seat + plush crimson velvet seat cushion!
+	add_box(pew, Vector3(0.0, 0.42, -0.02), Vector3(2.68, 0.07, 0.46), wood_carved, false, true)
+	add_box(pew, Vector3(0.0, 0.48, -0.02), Vector3(2.58, 0.06, 0.38), cushion_m, false, false)
+	# Carved wooden backrest with golden top rail trim!
+	var back_p: MeshInstance3D = add_box(pew, Vector3(0.0, 0.72, 0.23), Vector3(2.68, 0.46, 0.08), wood_carved, false, true)
+	back_p.rotation_degrees = Vector3(8.0, 0.0, 0.0)
+	add_box(pew, Vector3(0.0, 0.96, 0.26), Vector3(2.74, 0.055, 0.11), wood_dk, false, false)
+	add_box(pew, Vector3(0.0, 0.99, 0.26), Vector3(2.62, 0.022, 0.05), gold_m, false, false)
+	# Front low kneeling bar ("kneeler")
+	add_box(pew, Vector3(0.0, 0.14, -0.34), Vector3(2.56, 0.06, 0.14), wood_dk, false, false)
+	add_box(pew, Vector3(0.0, 0.18, -0.34), Vector3(2.48, 0.03, 0.10), cushion_m, false, false)
+	# Optional open ivory-page hymnal resting on seat!
+	if with_hymnal:
+		add_box(pew, Vector3(0.55, 0.525, -0.03), Vector3(0.28, 0.028, 0.20), wood_dk, false, false)
+		add_box(pew, Vector3(0.49, 0.542, -0.03), Vector3(0.11, 0.02, 0.17), paper_m, false, false)
+		add_box(pew, Vector3(0.61, 0.542, -0.03), Vector3(0.11, 0.02, 0.17), paper_m, false, false)
+
+
+static func _build_candelabra(parent: Node3D, pos: Vector3, gold_m: Material, wax_m: Material, flame_m: Material) -> void:
+	# Pedestal foot + fluted brass shaft + central cup + 2 curved side arms + 3 glowing wax candles
+	add_cyl(parent, pos + Vector3(0.0, 0.06, 0.0), 0.14, 0.22, 0.12, gold_m, 10, false, true)
+	add_cyl(parent, pos + Vector3(0.0, 0.62, 0.0), 0.04, 0.07, 1.05, gold_m, 8, false, true)
+	add_cyl(parent, pos + Vector3(0.0, 1.14, 0.0), 0.10, 0.05, 0.08, gold_m, 8, false, false)
+	add_box(parent, pos + Vector3(0.0, 1.12, 0.0), Vector3(0.52, 0.04, 0.04), gold_m, false, false)
+	for arm_x in [-0.24, 0.0, 0.24]:
+		var cy: float = 1.24 if arm_x == 0.0 else 1.18
+		add_cyl(parent, pos + Vector3(arm_x, cy - 0.03, 0.0), 0.065, 0.03, 0.05, gold_m, 8, false, false)
+		add_cyl(parent, pos + Vector3(arm_x, cy + 0.09, 0.0), 0.028, 0.032, 0.20, wax_m, 8, false, false)
+		add_cyl(parent, pos + Vector3(arm_x, cy + 0.22, 0.0), 0.008, 0.022, 0.07, flame_m, 6, false, false)
 
 
 # ==============================================================================
@@ -430,12 +675,8 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 
 	# CENTRAL CIRCULAR COBBLESTONE PLAZA ("Quảng Trường & Giếng") at (0, 0, 0) — wide & open!
 	add_cyl(parent, Vector3(0.0, 0.01, 0.0), 6.2, 6.4, 0.06, mat_cobble, 24, false, false)
-	# Central Stone Well (compact human scale!)
-	add_cyl(parent, Vector3(0.0, 0.40, 0.0), 0.96, 1.04, 0.80, mat_stone, 12, true, true)
-	var water_mat: StandardMaterial3D = StandardMaterial3D.new()
-	water_mat.albedo_color = Color(0.18, 0.48, 0.62)
-	water_mat.roughness = 0.16
-	add_cyl(parent, Vector3(0.0, 0.72, 0.0), 0.78, 0.78, 0.08, water_mat, 10, false, false)
+	# Detailed Medieval Stone Well with hollow water shaft, oak posts, gabled shingle roof, winch & bucket!
+	_build_village_well(parent, Vector3(0.0, 0.0, 0.0), mat_stone, mat_wood, mat_roof_terra)
 
 	# Wooden Notice Board (Missing-Persons Notices) placed cleanly NE of well
 	add_box(parent, Vector3(2.45, 0.78, -2.05), Vector3(0.12, 1.56, 0.12), mat_wood, true, true)
@@ -447,13 +688,12 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	for px in [2.66, 2.94, 3.22, 3.44]:
 		add_box(parent, Vector3(px, 1.12 + (0.06 if int(px * 10) % 2 == 0 else -0.05), -1.98), Vector3(0.20, 0.28, 0.02), paper_m, false, false)
 
-	# Wooden bench cleanly placed NW of plaza with wide walkable margin (NO NPC clipping!)
-	add_box(parent, Vector3(-3.4, 0.30, -2.1), Vector3(1.35, 0.12, 0.46), mat_wood, true, true)
-	add_box(parent, Vector3(-3.4, 0.15, -2.1), Vector3(1.15, 0.26, 0.36), mat_wood, false, true)
+	# Detailed Slatted Wooden Park Bench with iron legs & armrests (NW plaza, wide walkable margin!)
+	_build_park_bench(parent, Vector3(-3.4, 0.0, -2.1), mat_wood)
 
 	# Clean radial warm dirt paths linking every landmark smoothly!
 	var roads: Array[Array] = [
-		[Vector3(-8.5, 0.012, -4.4), Vector3(13.0, 0.03, 3.0), 26.0],   # To Nhà Thờ (WNW)
+		[Vector3(-8.5, 0.012, -3.2), Vector3(13.0, 0.03, 3.0), 18.0],   # To Nhà Thờ Hill Stairs (WNW)
 		[Vector3(-14.0, 0.012, 0.6), Vector3(19.5, 0.03, 3.2), -6.0],   # To West Gate -> Rừng Dawnlight
 		[Vector3(-6.2, 0.012, 4.6), Vector3(8.5, 0.03, 2.8), -34.0],    # To Lò Rèn Garan (SW)
 		[Vector3(3.2, 0.012, -6.2), Vector3(9.5, 0.03, 2.6), -68.0],    # To Nhà Trưởng Làng Maren (N)
@@ -466,28 +706,32 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 		var rmi: MeshInstance3D = add_box(parent, rd[0], rd[1], mat_dirt, false, false)
 		rmi.rotation_degrees = Vector3(0.0, float(rd[2]), 0.0)
 
-	# 1. WEST-NORTHWEST: STRAIGHT Stone Cruciform NHÀ THỜ (compact crisp scale, 0 deg rotation!)
-	_build_cruciform_church(parent, Vector3(-13.8, 0.0, -9.2), mat_stone, mat_roof_slate)
+	# 1. WEST-NORTHWEST: HILLTOP GOTHIC STONE CHURCH (+1.45m Hill + Stone Stairs + Braziers + Rose Window!)
+	_build_cruciform_church(parent, Vector3(-14.6, 0.0, -10.0), mat_stone, mat_roof_slate, mat_cobble)
 
-	# 2. NORTH-NORTHWEST: Compact Octopath Garden Cottage + WIDE SPACIOUS VEGETABLE GARDEN!
-	_build_octo_cottage(parent, Vector3(-6.4, 0.0, -9.6), mat_roof_gold, true, false, false, refs["window_mats"])
-	# 4 neat tilled garden beds in a spacious open front garden (matching Octopath II screenshots!)
-	for gx in [-7.6, -5.2]:
-		for gz in [-6.5, -5.1]:
-			add_box(parent, Vector3(gx, 0.04, gz), Vector3(2.0, 0.08, 1.05), mat_soil, false, false)
-	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(-8.8, 0.0, -5.8), 0.024, false)
-	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(-3.8, 0.0, -5.8), 0.024, false)
+	# 2. NORTH-NORTHWEST: Compact Octopath Garden Cottage + LUSH MULTI-CROP OCTOPATH VEGETABLE GARDEN!
+	_build_octo_cottage(parent, Vector3(-6.0, 0.0, -9.8), mat_roof_gold, true, false, false, refs["window_mats"])
+	# Warm garden dirt patch beneath 6 neat raised crop beds (onions, sprouts, cabbages!)
+	add_box(parent, Vector3(-5.8, 0.012, -5.8), Vector3(7.6, 0.024, 3.8), mat_dirt, false, false)
+	_build_garden_plot(parent, Vector3(-8.0, 0.0, -6.6), mat_soil, "crop_onion")
+	_build_garden_plot(parent, Vector3(-8.0, 0.0, -5.0), mat_soil, "crop_onion")
+	_build_garden_plot(parent, Vector3(-5.7, 0.0, -6.6), mat_soil, "crop_sprout")
+	_build_garden_plot(parent, Vector3(-5.7, 0.0, -5.0), mat_soil, "crop_sprout")
+	_build_garden_plot(parent, Vector3(-3.4, 0.0, -6.6), mat_soil, "crop_cabbage")
+	_build_garden_plot(parent, Vector3(-3.4, 0.0, -5.0), mat_soil, "crop_cabbage")
+	add_prop_spr(parent, "res://assets/env/crates.png", Vector3(-1.8, 0.0, -6.7), 0.020, true)
+	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(-9.5, 0.0, -5.8), 0.024, false)
 
-	# 3. NORTH-CENTER: NHÀ TRƯỞNG LÀNG MAREN (Straight Octopath stepped compound house + WIDE spacious fenced yard!)
+	# 3. NORTH-CENTER: NHÀ TRƯỞNG LÀNG MAREN (Straight Octopath compound house + LOW split-rail yard fence!)
 	_build_octo_cottage(parent, Vector3(5.0, 0.0, -9.8), mat_roof_slate, true, true, true, refs["window_mats"])
 	_build_wide_yard_fence(parent, Vector3(5.0, 0.0, -7.8), 9.6, 7.6, mat_wood)
-	# Garden flower beds inside Maren's wide yard
-	add_box(parent, Vector3(1.6, 0.04, -6.2), Vector3(1.9, 0.08, 1.0), mat_soil, false, false)
-	add_box(parent, Vector3(8.4, 0.04, -6.2), Vector3(1.9, 0.08, 1.0), mat_soil, false, false)
+	# Lush raised crop beds inside Maren's wide sunlit yard
+	_build_garden_plot(parent, Vector3(1.8, 0.0, -6.2), mat_soil, "crop_cabbage")
+	_build_garden_plot(parent, Vector3(8.2, 0.0, -6.2), mat_soil, "crop_onion")
 	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(2.4, 0.0, -4.8), 0.024, false)
 	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(7.6, 0.0, -4.8), 0.024, false)
 
-	# 4. NORTHEAST: STRAIGHT Fenced NGHĨA TRANG (Graveyard, 0 deg rotation, wide open gate!)
+	# 4. NORTHEAST: STRAIGHT Fenced NGHĨA TRANG (Graveyard, 0 deg rotation, low iron fence!)
 	_build_graveyard(parent, Vector3(14.5, 0.0, -12.0), mat_stone, mat_roof_slate)
 
 	# 5. SOUTHWEST: STRAIGHT LÒ RÈN GARAN (Compact stone & slate forge + outdoor yard!)
@@ -501,16 +745,16 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	add_prop_spr(parent, "res://assets/env/hay.png", Vector3(16.8, 0.0, 4.4), 0.026, true)
 	add_prop_spr(parent, "res://assets/env/cart.png", Vector3(12.2, 0.0, 5.0), 0.026, true)
 
-	# 7. SOUTHEAST & PERIMETER: STRAIGHT Compact Octopath Cottages with wide open yards!
+	# 7. SOUTHEAST & PERIMETER: STRAIGHT Compact Octopath Cottages with wide open yards & garden plots!
 	_build_octo_cottage(parent, Vector3(6.8, 0.0, 11.4), mat_roof_gold, true, true, false, refs["window_mats"])
-	add_box(parent, Vector3(6.8, 0.04, 14.8), Vector3(2.2, 0.08, 1.05), mat_soil, false, false)
+	_build_garden_plot(parent, Vector3(6.8, 0.0, 14.8), mat_soil, "crop_cabbage")
 	_build_octo_cottage(parent, Vector3(0.4, 0.0, -17.0), mat_roof_terra, false, false, false, refs["window_mats"])
 	_build_octo_cottage(parent, Vector3(14.2, 0.0, -5.2), mat_roof_gold, false, false, false, refs["window_mats"])
 	_build_octo_cottage(parent, Vector3(-16.6, 0.0, 7.6), mat_roof_slate, false, false, false, refs["window_mats"])
 	_build_octo_cottage(parent, Vector3(-4.2, 0.0, 14.6), mat_roof_gold, false, false, false, refs["window_mats"])
 	_build_octo_cottage(parent, Vector3(14.4, 0.0, 10.8), mat_roof_slate, false, false, false, refs["window_mats"])
 
-	# CIRCULAR WOODEN PALISADE WALL (r = 25.5m) + GLOWING GOLDEN RUNIC RING + BARRIER DOME!
+	# LOW RUSTIC SPLIT-RAIL PERIMETER FENCE (0.68m tall — open & airy, NEVER blocking view!) + GOLDEN BARRIER RING!
 	var palisade_r: float = 25.5
 	var n_seg: int = 40
 	for i in range(n_seg):
@@ -522,25 +766,35 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 			continue
 		var px: float = cos(a_mid) * palisade_r
 		var pz: float = sin(a_mid) * palisade_r
-		var seg: MeshInstance3D = add_box(parent, Vector3(px, 0.95, pz), Vector3(0.28, 1.9, 3.85), mat_wood, true, true)
-		seg.rotation.y = -a_mid
+		# Low wooden post at segment start
+		var post_x: float = cos(a0) * palisade_r
+		var post_z: float = sin(a0) * palisade_r
+		add_box(parent, Vector3(post_x, 0.36, post_z), Vector3(0.20, 0.72, 0.20), mat_wood, false, true)
+		# Two low horizontal timber rails with open air gap + thin invisible boundary collider
+		var r_top: MeshInstance3D = add_box(parent, Vector3(px, 0.54, pz), Vector3(0.11, 0.12, 3.95), mat_wood, false, true)
+		r_top.rotation.y = -a_mid
+		var r_bot: MeshInstance3D = add_box(parent, Vector3(px, 0.24, pz), Vector3(0.11, 0.12, 3.95), mat_wood, false, false)
+		r_bot.rotation.y = -a_mid
+		var col_s: MeshInstance3D = add_box(parent, Vector3(px, 0.45, pz), Vector3(0.24, 0.90, 3.95), mat_wood, true, false)
+		col_s.rotation.y = -a_mid
+		col_s.visible = false
 
 	var b_ring_mat: StandardMaterial3D = StandardMaterial3D.new()
-	b_ring_mat.albedo_color = Color(1.0, 0.90, 0.45, 0.82)
+	b_ring_mat.albedo_color = Color(1.0, 0.90, 0.45, 0.78)
 	b_ring_mat.emission_enabled = true
 	b_ring_mat.emission = Color(1.0, 0.84, 0.34)
-	b_ring_mat.emission_energy_multiplier = 2.4
+	b_ring_mat.emission_energy_multiplier = 2.0
 	b_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	b_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var ring_m: MeshInstance3D = MeshInstance3D.new()
 	var tor: TorusMesh = TorusMesh.new()
-	tor.inner_radius = palisade_r - 0.18
-	tor.outer_radius = palisade_r + 0.18
+	tor.inner_radius = palisade_r - 0.14
+	tor.outer_radius = palisade_r + 0.14
 	tor.rings = 48
 	tor.ring_segments = 10
 	ring_m.mesh = tor
 	ring_m.material_override = b_ring_mat
-	ring_m.position = Vector3(0.0, 2.1, 0.0)
+	ring_m.position = Vector3(0.0, 1.05, 0.0)
 	ring_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ring_m)
 	refs["barrier_nodes"].append(ring_m)
@@ -580,7 +834,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 		var r_tr: float = 29.0 + float(i % 3) * 2.6
 		var tp: String = "res://assets/env/tree_pine.png" if i % 2 == 0 else "res://assets/env/tree_oak.png"
 		add_prop_spr(parent, tp, Vector3(cos(a) * r_tr, 0.0, sin(a) * r_tr), 0.056, false)
-	for tp_in in [Vector3(-9.2, 0.0, -13.4), Vector3(10.6, 0.0, -7.8), Vector3(-13.8, 0.0, 3.6), Vector3(9.8, 0.0, 7.6)]:
+	for tp_in in [Vector3(-9.5, 0.0, -14.2), Vector3(10.6, 0.0, -7.8), Vector3(-13.8, 0.0, 3.6), Vector3(9.8, 0.0, 7.6)]:
 		add_prop_spr(parent, "res://assets/env/tree_oak.png", tp_in, 0.042, true)
 
 	# Warm Street Lanterns across central plaza & crossroads
@@ -589,7 +843,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 		Vector3(4.8, 0.0, -4.0),
 		Vector3(-4.8, 0.0, 4.2),
 		Vector3(4.8, 0.0, 4.2),
-		Vector3(-11.2, 0.0, -4.2),
+		Vector3(-11.0, 0.0, -1.8),
 		Vector3(-21.2, 0.0, -2.2),
 	]
 	for lp in lamps:
@@ -747,41 +1001,260 @@ static func _build_market_stall(parent: Node3D, pos: Vector3, mat_wood: Material
 	roof.rotation_degrees = Vector3(12.0, 0.0, 0.0)
 
 
-static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Material, mat_roof: Material) -> void:
-	## 100% STRAIGHT compact stone cruciform Church matching Peacehaven map & human scale!
+static func _build_village_well(parent: Node3D, pos: Vector3, mat_stone: Material, mat_wood: Material, mat_roof: Material) -> void:
+	## Classic Medieval Octopath Stone Well: hollow circular masonry shaft, deep water, oak posts, gabled roof, winch & bucket!
+	var w: Node3D = Node3D.new()
+	w.position = pos
+	parent.add_child(w)
+	var wood_dk: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(1, 1, 1), 0.86, Color(0.46, 0.32, 0.22))
+	var iron_m: StandardMaterial3D = StandardMaterial3D.new()
+	iron_m.albedo_color = Color(0.20, 0.21, 0.25)
+	iron_m.metallic = 0.68
+	iron_m.roughness = 0.44
+	var rope_m: StandardMaterial3D = StandardMaterial3D.new()
+	rope_m.albedo_color = Color(0.76, 0.64, 0.42)
+	rope_m.roughness = 0.96
+	var barrel_m: StandardMaterial3D = make_mat("res://assets/hd2d/barrel_wood.png", Vector3(1.5, 1, 1), 0.86, Color.WHITE)
+
+	# Single compact solid collider for circular well base
+	var sb: StaticBody3D = StaticBody3D.new()
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var cyl_s: CylinderShape3D = CylinderShape3D.new()
+	cyl_s.radius = 1.02
+	cyl_s.height = 1.1
+	cs.shape = cyl_s
+	cs.position = Vector3(0.0, 0.55, 0.0)
+	sb.add_child(cs)
+	w.add_child(sb)
+
+	# Hollow 12-segment stone ring wall + overhanging coping stone rim (so you see straight down to the water!)
+	var r_wall: float = 0.84
+	for i in range(12):
+		var a: float = (float(i) / 12.0) * TAU
+		var sx: float = cos(a) * r_wall
+		var sz: float = sin(a) * r_wall
+		var blk: MeshInstance3D = add_box(w, Vector3(sx, 0.38, sz), Vector3(0.22, 0.76, 0.48), mat_stone, false, true)
+		blk.rotation.y = -a
+		var cap: MeshInstance3D = add_box(w, Vector3(cos(a) * 0.86, 0.80, sin(a) * 0.86), Vector3(0.28, 0.09, 0.52), mat_stone, false, true)
+		cap.rotation.y = -a
+
+	# Deep recessed dark stone interior + shimmering deep-blue well water below the rim!
+	var dark_in: StandardMaterial3D = StandardMaterial3D.new()
+	dark_in.albedo_color = Color(0.07, 0.08, 0.12)
+	add_cyl(w, Vector3(0.0, 0.24, 0.0), 0.72, 0.72, 0.44, dark_in, 12, false, false)
+	var water_m: StandardMaterial3D = StandardMaterial3D.new()
+	water_m.albedo_color = Color(0.14, 0.46, 0.66)
+	water_m.roughness = 0.10
+	water_m.metallic = 0.25
+	add_cyl(w, Vector3(0.0, 0.52, 0.0), 0.73, 0.73, 0.06, water_m, 12, false, false)
+
+	# 2 sturdy oak upright posts + diagonal corner braces + gabled shingle well roof!
+	for px in [-0.90, 0.90]:
+		add_box(w, Vector3(px, 1.38, 0.0), Vector3(0.14, 1.65, 0.14), wood_dk, false, true)
+	add_box(w, Vector3(0.0, 2.18, 0.0), Vector3(2.05, 0.14, 0.18), wood_dk, false, true)
+	var r_m: MeshInstance3D = MeshInstance3D.new()
+	var pm: PrismMesh = PrismMesh.new()
+	pm.size = Vector3(2.05, 0.86, 2.38)
+	r_m.mesh = pm
+	r_m.material_override = mat_roof
+	r_m.position = Vector3(0.0, 2.62, 0.0)
+	r_m.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	r_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	w.add_child(r_m)
+	add_box(w, Vector3(0.0, 3.04, 0.0), Vector3(2.42, 0.10, 0.12), wood_dk, false, false)
+
+	# Wooden winch roller + coiled hemp rope + iron hand crank + wooden water bucket on stone rim!
+	var roller: MeshInstance3D = add_cyl(w, Vector3(0.0, 1.56, 0.0), 0.08, 0.08, 1.68, mat_wood, 8, false, true)
+	roller.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	var coil: MeshInstance3D = add_cyl(w, Vector3(0.0, 1.56, 0.0), 0.11, 0.11, 0.42, rope_m, 8, false, false)
+	coil.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	add_cyl(w, Vector3(0.0, 1.04, 0.0), 0.025, 0.025, 1.04, rope_m, 6, false, false)
+	# Iron crank handle on right post
+	add_box(w, Vector3(1.06, 1.56, 0.0), Vector3(0.24, 0.05, 0.05), iron_m, false, false)
+	add_box(w, Vector3(1.16, 1.44, 0.0), Vector3(0.05, 0.28, 0.05), iron_m, false, false)
+	add_box(w, Vector3(1.24, 1.32, 0.0), Vector3(0.18, 0.05, 0.05), mat_wood, false, false)
+	# Small wooden bucket sitting neatly on front-right rim
+	add_cyl(w, Vector3(0.58, 0.98, 0.64), 0.16, 0.12, 0.28, barrel_m, 10, false, true)
+
+
+static func _build_park_bench(parent: Node3D, pos: Vector3, mat_wood: Material) -> void:
+	## Detailed Slatted Wooden Park Bench with wrought-iron legs & backrest!
+	var b: Node3D = Node3D.new()
+	b.position = pos
+	parent.add_child(b)
+	var iron: StandardMaterial3D = StandardMaterial3D.new()
+	iron.albedo_color = Color(0.18, 0.20, 0.24)
+	iron.metallic = 0.65
+	iron.roughness = 0.45
+	# Compact collider
+	var sb: StaticBody3D = StaticBody3D.new()
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var bs: BoxShape3D = BoxShape3D.new()
+	bs.size = Vector3(1.42, 0.72, 0.56)
+	cs.shape = bs
+	cs.position = Vector3(0.0, 0.36, 0.0)
+	sb.add_child(cs)
+	b.add_child(sb)
+	# Wrought-iron side legs + armrests
+	for ex in [-0.62, 0.62]:
+		add_box(b, Vector3(ex, 0.20, -0.18), Vector3(0.06, 0.40, 0.06), iron, false, true)
+		add_box(b, Vector3(ex, 0.38, 0.18), Vector3(0.06, 0.76, 0.06), iron, false, true)
+		add_box(b, Vector3(ex, 0.52, 0.0), Vector3(0.07, 0.05, 0.44), iron, false, false)
+	# Slatted wooden seat (3 planks) + slatted backrest (2 planks)
+	for sz in [-0.14, 0.0, 0.14]:
+		add_box(b, Vector3(0.0, 0.38, sz), Vector3(1.40, 0.045, 0.11), mat_wood, false, true)
+	for by in [0.56, 0.70]:
+		var sl: MeshInstance3D = add_box(b, Vector3(0.0, by, 0.21), Vector3(1.40, 0.09, 0.045), mat_wood, false, true)
+		sl.rotation_degrees = Vector3(10.0, 0.0, 0.0)
+
+
+static func _build_garden_plot(parent: Node3D, pos: Vector3, mat_soil: Material, crop_name: String) -> void:
+	## Octopath Traveler Raised Furrowed Soil Bed with 2 rows of crisp upright pixel-art crops!
+	add_box(parent, pos + Vector3(0.0, 0.055, 0.0), Vector3(2.05, 0.11, 1.15), mat_soil, false, false)
+	var crop_path: String = "res://assets/hd2d/%s.png" % crop_name
+	if not ResourceLoader.exists(crop_path):
+		return
+	var tex: Texture2D = load(crop_path)
+	var px_sz: float = 0.0115 if crop_name == "crop_cabbage" else 0.0105
+	for rz in [-0.28, 0.26]:
+		for rx in [-0.64, 0.0, 0.64]:
+			var sp: Sprite3D = Sprite3D.new()
+			sp.texture = tex
+			sp.pixel_size = px_sz
+			sp.offset = Vector2(0.0, 28.0)
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			sp.shaded = true
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			sp.position = pos + Vector3(rx, 0.09, rz)
+			parent.add_child(sp)
+
+
+static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Material, mat_roof: Material, mat_cobble: Material) -> void:
+	## HILLTOP GOTHIC STONE CHAPEL (Octopath Traveler style: +1.45m Stone Hill Terrace + Wide Stone Steps +
+	## Twin Brazier Gate Pillars + Steep Sandstone Gable + Stepped Buttresses + Arched Oak Doors + Rose Window!)
 	var c: Node3D = Node3D.new()
 	c.position = pos
 	parent.add_child(c)
-	add_box(c, Vector3(0.0, 0.18, 0.0), Vector3(5.8, 0.36, 6.4), mat_stone, true, true)
-	add_box(c, Vector3(0.0, 1.65, 0.0), Vector3(3.4, 2.6, 5.6), mat_stone, true, true)
-	add_box(c, Vector3(0.0, 1.55, -0.3), Vector3(5.6, 2.4, 2.9), mat_stone, true, true)
+
+	var warm_stone: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.6, 2.0, 1.0), 0.90, Color(0.95, 0.88, 0.74))
+	var moss_wall: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(4.5, 1.1, 1.0), 0.94, Color(0.76, 0.78, 0.68))
+	var door_m: StandardMaterial3D = make_mat("res://assets/hd2d/door_arch_wood.png", Vector3(1.0, 1.0, 1.0), 0.84, Color.WHITE)
+	var iron_m: StandardMaterial3D = StandardMaterial3D.new()
+	iron_m.albedo_color = Color(0.20, 0.22, 0.26)
+	iron_m.metallic = 0.62
+	iron_m.roughness = 0.48
+	var gold_m: StandardMaterial3D = StandardMaterial3D.new()
+	gold_m.albedo_color = Color(0.95, 0.80, 0.34)
+	gold_m.metallic = 0.75
+	gold_m.roughness = 0.28
+	var fire_m: StandardMaterial3D = StandardMaterial3D.new()
+	fire_m.albedo_color = Color(1.0, 0.88, 0.44)
+	fire_m.emission_enabled = true
+	fire_m.emission = Color(1.0, 0.66, 0.20)
+	fire_m.emission_energy_multiplier = 2.6
+
+	var hill_h: float = 1.45
+
+	# 1. RAISED COBBLESTONE HILL TERRACE (+1.45m elevation, 8.6m x 9.6m!)
+	add_box(c, Vector3(0.0, hill_h * 0.5, 0.0), Vector3(8.6, hill_h, 9.6), moss_wall, true, true)
+	add_box(c, Vector3(0.0, hill_h + 0.02, 0.0), Vector3(8.4, 0.04, 9.4), mat_cobble, false, false)
+
+	# Low medieval stone parapet walls around the hilltop terrace (0.48m tall, leaving wide 3.6m stair gap!)
+	add_box(c, Vector3(-4.15, hill_h + 0.26, 0.0), Vector3(0.32, 0.52, 9.5), moss_wall, true, true)
+	add_box(c, Vector3(4.15, hill_h + 0.26, 0.0), Vector3(0.32, 0.52, 9.5), moss_wall, true, true)
+	add_box(c, Vector3(0.0, hill_h + 0.26, -4.65), Vector3(8.6, 0.52, 0.32), moss_wall, true, true)
+	add_box(c, Vector3(-3.05, hill_h + 0.26, 4.65), Vector3(2.4, 0.52, 0.32), moss_wall, true, true)
+	add_box(c, Vector3(3.05, hill_h + 0.26, 4.65), Vector3(2.4, 0.52, 0.32), moss_wall, true, true)
+
+	# 2. WIDE MOSSY STONE STAIRCASE (6 visual stone steps + smooth invisible walk-ramp collider!)
+	var stair_steps: int = 6
+	for si in range(stair_steps):
+		var frac: float = float(si + 1) / float(stair_steps)
+		var sh: float = hill_h * frac
+		var sz: float = 7.45 - float(si) * 0.46
+		add_box(c, Vector3(0.0, sh * 0.5, sz), Vector3(3.55, sh, 0.52), mat_stone, false, true)
+	# Smooth invisible walkable ramp collider so Kael walks effortlessly up/down the hill!
+	var ramp_sb: StaticBody3D = StaticBody3D.new()
+	var ramp_cs: CollisionShape3D = CollisionShape3D.new()
+	var ramp_bs: BoxShape3D = BoxShape3D.new()
+	ramp_bs.size = Vector3(3.55, 0.25, 3.25)
+	ramp_cs.shape = ramp_bs
+	ramp_sb.position = Vector3(0.0, hill_h * 0.5 - 0.10, 6.25)
+	ramp_sb.rotation_degrees = Vector3(26.5, 0.0, 0.0)
+	ramp_sb.add_child(ramp_cs)
+	c.add_child(ramp_sb)
+
+	# Twin Stone Gate Pillars + Iron Flame Braziers flanking the top of the stone steps!
+	for px in [-1.95, 1.95]:
+		add_box(c, Vector3(px, hill_h * 0.5 + 0.38, 4.78), Vector3(0.58, hill_h + 0.76, 0.58), moss_wall, true, true)
+		add_box(c, Vector3(px, hill_h + 0.80, 4.78), Vector3(0.68, 0.12, 0.68), mat_stone, false, false)
+		add_cyl(c, Vector3(px, hill_h + 1.00, 4.78), 0.28, 0.12, 0.32, iron_m, 8, false, true)
+		add_cyl(c, Vector3(px, hill_h + 1.18, 4.78), 0.12, 0.18, 0.14, fire_m, 6, false, false)
+
+	# 3. REDESIGNED OCTOPATH GOTHIC STONE CHAPEL atop the Hill (y = hill_h, z_center = -1.6)
+	var ch: Node3D = Node3D.new()
+	ch.position = Vector3(0.0, hill_h, -1.6)
+	c.add_child(ch)
+
+	# Main Stone Nave Body + Side Wings (compact crisp proportions!)
+	add_box(ch, Vector3(0.0, 1.45, 0.0), Vector3(4.5, 2.9, 5.4), warm_stone, true, true)
+	add_box(ch, Vector3(0.0, 1.18, -0.35), Vector3(6.4, 2.35, 2.6), warm_stone, true, true)
+	# Stepped Stone Corner Buttresses flanking front facade (iconic look from image_4.png!)
+	for bx in [-2.35, 2.35]:
+		add_box(ch, Vector3(bx, 0.65, 2.55), Vector3(0.62, 1.30, 0.62), warm_stone, false, true)
+		add_box(ch, Vector3(bx * 0.96, 1.65, 2.55), Vector3(0.46, 1.00, 0.48), warm_stone, false, true)
+		add_box(ch, Vector3(bx * 0.92, 2.45, 2.55), Vector3(0.32, 0.72, 0.36), warm_stone, false, true)
+	# Steep Pitched Dark-Slate Nave Roof + Transversal Wing Roof
 	var r1: MeshInstance3D = MeshInstance3D.new()
 	var pm1: PrismMesh = PrismMesh.new()
-	pm1.size = Vector3(3.9, 1.85, 6.1)
+	pm1.size = Vector3(5.2, 2.65, 5.95)
 	r1.mesh = pm1
 	r1.material_override = mat_roof
-	r1.position = Vector3(0.0, 3.85, 0.0)
-	c.add_child(r1)
+	r1.position = Vector3(0.0, 4.20, 0.0)
+	r1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	ch.add_child(r1)
 	var r2: MeshInstance3D = MeshInstance3D.new()
 	var pm2: PrismMesh = PrismMesh.new()
-	pm2.size = Vector3(3.4, 1.65, 6.1)
+	pm2.size = Vector3(3.1, 1.55, 6.85)
 	r2.mesh = pm2
 	r2.material_override = mat_roof
-	r2.position = Vector3(0.0, 3.65, -0.3)
+	r2.position = Vector3(0.0, 3.12, -0.35)
 	r2.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-	c.add_child(r2)
-	var glass: StandardMaterial3D = make_mat("res://assets/hd2d/wall_church.png", Vector3(1, 1, 1), 0.55)
-	glass.emission_enabled = true
-	glass.emission_texture = glass.albedo_texture
-	glass.emission = Color(0.95, 0.78, 0.42)
-	glass.emission_energy_multiplier = 0.28
-	var fq: MeshInstance3D = MeshInstance3D.new()
-	var qm: QuadMesh = QuadMesh.new()
-	qm.size = Vector2(2.0, 2.35)
-	fq.mesh = qm
-	fq.material_override = glass
-	fq.position = Vector3(0.0, 1.48, 2.84)
-	c.add_child(fq)
+	r2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	ch.add_child(r2)
+	# Tall Stone Front Gable Triangle beneath the steep roof peak!
+	var gtri: MeshInstance3D = MeshInstance3D.new()
+	var gpm: PrismMesh = PrismMesh.new()
+	gpm.size = Vector3(4.45, 2.38, 0.24)
+	gtri.mesh = gpm
+	gtri.material_override = warm_stone
+	gtri.position = Vector3(0.0, 4.08, 2.68)
+	ch.add_child(gtri)
+	# Golden Cross Spire atop front gable peak!
+	add_box(ch, Vector3(0.0, 5.88, 2.68), Vector3(0.14, 0.96, 0.14), gold_m, false, true)
+	add_box(ch, Vector3(0.0, 6.04, 2.68), Vector3(0.56, 0.14, 0.14), gold_m, false, false)
+	# Circular Glowing Stained-Glass ROSE WINDOW centered in upper stone gable!
+	if ResourceLoader.exists("res://assets/hd2d/rose_window.png"):
+		var rw: Sprite3D = Sprite3D.new()
+		rw.texture = load("res://assets/hd2d/rose_window.png")
+		rw.pixel_size = 0.0052
+		rw.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		rw.shaded = false
+		rw.modulate = Color(1.0, 0.94, 0.80)
+		rw.position = Vector3(0.0, 3.56, 2.84)
+		ch.add_child(rw)
+	# Recessed Arched Oak Entrance Portal + Twin Warm Wall Lantern Sconces!
+	add_box(ch, Vector3(0.0, 1.06, 2.74), Vector3(1.62, 2.12, 0.22), mat_stone, false, true)
+	var dq: MeshInstance3D = MeshInstance3D.new()
+	var dqm: QuadMesh = QuadMesh.new()
+	dqm.size = Vector2(1.36, 1.98)
+	dq.mesh = dqm
+	dq.material_override = door_m
+	dq.position = Vector3(0.0, 1.02, 2.86)
+	ch.add_child(dq)
+	for lx in [-1.18, 1.18]:
+		add_box(ch, Vector3(lx, 1.34, 2.82), Vector3(0.16, 0.24, 0.16), fire_m, false, false)
 
 
 static func _build_garan_forge(parent: Node3D, pos: Vector3, mat_stone: Material, mat_roof: Material) -> OmniLight3D:
@@ -816,17 +1289,37 @@ static func _build_garan_forge(parent: Node3D, pos: Vector3, mat_stone: Material
 	return fl
 
 
+static func _build_low_rail_segment(parent: Node3D, a: Vector3, b: Vector3, mat: Material) -> void:
+	## Low rustic 0.54m split-rail fence (posts + 2 slender horizontal rails + invisible collider)
+	var dir_v: Vector3 = b - a
+	var dist: float = dir_v.length()
+	if dist < 0.2:
+		return
+	var mid: Vector3 = (a + b) * 0.5
+	var yaw: float = atan2(dir_v.x, dir_v.z)
+	var n_posts: int = maxi(2, int(round(dist / 1.9)) + 1)
+	for i in range(n_posts):
+		var p: Vector3 = a.lerp(b, float(i) / float(n_posts - 1))
+		add_box(parent, p + Vector3(0.0, 0.28, 0.0), Vector3(0.11, 0.56, 0.11), mat, false, true)
+	var r1: MeshInstance3D = add_box(parent, mid + Vector3(0.0, 0.44, 0.0), Vector3(0.07, 0.08, dist), mat, false, true)
+	r1.rotation.y = yaw
+	var r2: MeshInstance3D = add_box(parent, mid + Vector3(0.0, 0.20, 0.0), Vector3(0.07, 0.08, dist), mat, false, false)
+	r2.rotation.y = yaw
+	var col: MeshInstance3D = add_box(parent, mid + Vector3(0.0, 0.30, 0.0), Vector3(0.16, 0.60, dist), mat, true, false)
+	col.rotation.y = yaw
+	col.visible = false
+
+
 static func _build_wide_yard_fence(parent: Node3D, center: Vector3, w: float, d: float, mat_wood: Material) -> void:
-	## Spacious open yard fence with a wide 4.2m front opening so player NEVER gets stuck!
+	## Low airy split-rail yard fence (0.54m tall!) with wide 4.2m front opening!
 	var hw: float = w * 0.5
 	var hd: float = d * 0.5
-	add_box(parent, center + Vector3(0.0, 0.38, -hd), Vector3(w, 0.72, 0.14), mat_wood, true, false)
-	add_box(parent, center + Vector3(-hw, 0.38, 0.0), Vector3(0.14, 0.72, d), mat_wood, true, false)
-	add_box(parent, center + Vector3(hw, 0.38, 0.0), Vector3(0.14, 0.72, d), mat_wood, true, false)
-	# Wide 4.2m front entrance gap
+	_build_low_rail_segment(parent, center + Vector3(-hw, 0.0, -hd), center + Vector3(hw, 0.0, -hd), mat_wood)
+	_build_low_rail_segment(parent, center + Vector3(-hw, 0.0, -hd), center + Vector3(-hw, 0.0, hd), mat_wood)
+	_build_low_rail_segment(parent, center + Vector3(hw, 0.0, -hd), center + Vector3(hw, 0.0, hd), mat_wood)
 	var side_w: float = maxf(1.2, (w - 4.2) * 0.5)
-	add_box(parent, center + Vector3(-hw + side_w * 0.5, 0.38, hd), Vector3(side_w, 0.72, 0.14), mat_wood, true, false)
-	add_box(parent, center + Vector3(hw - side_w * 0.5, 0.38, hd), Vector3(side_w, 0.72, 0.14), mat_wood, true, false)
+	_build_low_rail_segment(parent, center + Vector3(-hw, 0.0, hd), center + Vector3(-hw + side_w, 0.0, hd), mat_wood)
+	_build_low_rail_segment(parent, center + Vector3(hw - side_w, 0.0, hd), center + Vector3(hw, 0.0, hd), mat_wood)
 
 
 static func _build_graveyard(parent: Node3D, pos: Vector3, mat_stone: Material, mat_roof: Material) -> void:

@@ -294,6 +294,8 @@ func _build_player() -> void:
 	_player_spr.shaded = true
 	_player_spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	_player_spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_player.floor_max_angle = deg_to_rad(52.0)
+	_player.floor_snap_length = 0.35
 	_player.add_child(_player_spr)
 	add_child(_player)
 
@@ -337,6 +339,7 @@ func _spawn_npc_in(zone: String, id: String, display_name: String, sheet: String
 		"bub": bub,
 		"bub_y": bub.position.y,
 		"dir": dir_i,
+		"moving": false,
 		"phase": randf() * TAU,
 	})
 	return root
@@ -410,14 +413,14 @@ func _build_all_npcs_and_interactables() -> void:
 	_spawn_npc_in("village", "hanna", "Cô Hanna", "hanna", Vector3(4.2, 0.0, 5.4), 3)
 	_spawn_npc_in("village", "elder_f", "Bà cụ Elma", "elder_f", Vector3(-3.8, 0.0, 1.6), 6)
 	_add_interactable("village", "notice_board", "Đọc Bảng Thông Báo", Vector3(3.05, 0.0, -1.2), 2.5)
-	_add_interactable("village", "enter_church", "Vào Gian Chính Nhà Thờ", Vector3(-13.8, 0.0, -5.2), 2.8)
+	_add_interactable("village", "enter_church", "Vào Gian Chính Nhà Thờ", Vector3(-14.6, 1.45, -7.6), 2.8)
 	_add_interactable("village", "maren_door", "Gõ cửa nhà Maren", Vector3(5.0, 0.0, -6.8), 2.8)
 	_add_interactable("village", "west_gate", "Ra Rừng Dawnlight", Vector3(-24.2, 0.0, 0.0), 3.2)
 
-	# --- CHURCH INTERIOR (Map_Church_Interior — Gian chính Nhà Thờ!) ---
+	# --- CHURCH INTERIOR (Map_Church_Interior — Gian chính Nhà Thờ, East door connects to Backroom!) ---
 	_lyra_church = _spawn_npc_in("church", "lyra_church", "Nữ tu Lyra", "lyra", Vector3(0.0, 0.28, -3.3), 0, 0.035)
-	_add_interactable("church", "church_exit", "Ra Quảng Trường Peacehaven", Vector3(0.0, 0.0, 6.2), 2.8)
-	_add_interactable("church", "church_to_backroom", "Vào Buồng Trong Nhà Thờ", Vector3(-5.5, 0.0, -4.8), 2.4)
+	_add_interactable("church", "church_exit", "Ra Đồi Nhà Thờ Peacehaven", Vector3(0.0, 0.0, 6.2), 2.8)
+	_add_interactable("church", "church_to_backroom", "Vào Buồng Trong Nhà Thờ", Vector3(5.6, 0.0, -4.8), 2.4)
 	_add_interactable("church", "church_curtain", "Vén tấm rèm sau bệ thờ", Vector3(0.0, 0.28, -5.8), 2.4)
 
 	# --- CHURCH CRYPT (Map_Church_Crypt) ---
@@ -768,18 +771,34 @@ func _trigger_first_movement_pain() -> void:
 	_toast("Một luồng nhói buốt chạy dọc cánh tay trái quấn băng thấm dịch đen... (Mục rữa: 10%)")
 
 
+func _set_npc_motion(npc_id: String, dir_i: int, moving: bool) -> void:
+	for n in _npcs:
+		if str(n["id"]) == npc_id:
+			n["dir"] = dir_i
+			n["moving"] = moving
+
+
 func _run_scene2_lyra_intro() -> void:
 	_cinematic_lock = true
 	_play_sfx("clang", -10.0, 0.65)
 	_lyra_backroom.visible = true
 	_lyra_backroom.position = Vector3(-3.6, 0.0, 1.85)
-	# Walk Lyra cleanly into the well-lit center-right of the room so she is 100% visible & clear of dialog_bust!
+	# Segment 1: Walk East from left wooden door across rug (dir 6 = East, WALK row 14!)
+	_set_npc_motion("lyra_backroom", 6, true)
 	var tw: Tween = create_tween()
-	tw.tween_property(_lyra_backroom, "position", Vector3(0.55, 0.0, -0.35), 1.15)
+	tw.tween_property(_lyra_backroom, "position", Vector3(0.55, 0.0, 1.35), 0.90)
 	await tw.finished
-	for n in _npcs:
-		if n["id"] == "lyra_backroom":
-			n["dir"] = 2 # Face left toward Kael
+	# Segment 2: Walk North up beside apothecary desk (dir 4 = North, WALK row 12!)
+	_set_npc_motion("lyra_backroom", 4, true)
+	var tw_n: Tween = create_tween()
+	tw_n.tween_property(_lyra_backroom, "position", Vector3(0.55, 0.0, -0.35), 0.55)
+	await tw_n.finished
+	# Stop & turn directly toward Kael!
+	var zoff_b: Vector3 = ZONE_OFFSETS["backroom"]
+	var k_local: Vector3 = _player.position - zoff_b
+	var face_v: Vector2 = Vector2(k_local.x - _lyra_backroom.position.x, k_local.z - _lyra_backroom.position.z)
+	var face_dir: int = _vec_to_dir8(face_v) if face_v.length() > 0.05 else 2
+	_set_npc_motion("lyra_backroom", face_dir, false)
 
 	await _say([
 		["Nữ tu Lyra", "Đừng cử động mạnh, vết thương trên tay ngươi không phải vết chém thông thường..."],
@@ -815,9 +834,17 @@ func _run_scene2_lyra_intro() -> void:
 		_hud.call("set_vitals", true)
 	if _hud != null and _hud.has_method("show_rot"):
 		_hud.call("show_rot", true)
-	var tw2: Tween = create_tween()
-	tw2.tween_property(_lyra_backroom, "position", Vector3(-3.7, 0.0, 1.85), 1.0)
-	await tw2.finished
+	# Segment 1 exit: Walk South (dir 0 = South, WALK row 8!)
+	_set_npc_motion("lyra_backroom", 0, true)
+	var tw2a: Tween = create_tween()
+	tw2a.tween_property(_lyra_backroom, "position", Vector3(0.55, 0.0, 1.35), 0.50)
+	await tw2a.finished
+	# Segment 2 exit: Walk West back through left wooden door (dir 2 = West, WALK row 10!)
+	_set_npc_motion("lyra_backroom", 2, true)
+	var tw2b: Tween = create_tween()
+	tw2b.tween_property(_lyra_backroom, "position", Vector3(-3.7, 0.0, 1.85), 0.85)
+	await tw2b.finished
+	_set_npc_motion("lyra_backroom", 6, false)
 	_lyra_backroom.visible = false
 	_cinematic_lock = false
 	_refresh_story_entities()
@@ -913,18 +940,25 @@ func _interact_object(id: String) -> void:
 		if not _lyra_intro_done:
 			_toast("Hãy kiểm tra ghế đẩu cạnh giường và nói chuyện với Nữ Tu Sĩ Lyra trước!")
 			return
-		_enter_zone("church", Vector3(-4.6, 0.05, -4.5), true)
+		# Exiting LEFT wall of Backroom -> emerge from RIGHT (East) wall of Church Main Hall facing West!
+		_p_dir_idx = 2
+		_enter_zone("church", Vector3(4.8, 0.05, -4.8), true)
 	elif id == "notice_board":
 		await _say([
 			["Bảng Thông Báo Peacehaven", "Có tới 5 tờ giấy tìm người mất tích được đóng vội lên bảng gỗ..."],
 			["Bảng Thông Báo Peacehaven", "Tất cả đều là thương nhân hoặc kẻ lữ hành từng ghé qua Làng Peacehaven trong tháng trước, rồi bặt vô âm tín sau một đêm."],
 		])
 	elif id == "enter_church":
+		_p_dir_idx = 4
 		_enter_zone("church", Vector3(0.0, 0.05, 5.2), true)
 	elif id == "church_exit":
-		_enter_zone("village", Vector3(-13.8, 0.05, -4.5), true)
+		# Step out onto the raised cobblestone Hilltop Church courtyard above the grand stone steps!
+		_p_dir_idx = 0
+		_enter_zone("village", Vector3(-14.6, 1.52, -7.2), true)
 	elif id == "church_to_backroom":
-		_enter_zone("backroom", Vector3(-3.2, 0.05, 1.8), true)
+		# Exiting RIGHT wall of Church Main Hall -> emerge from LEFT wall of Backroom facing East!
+		_p_dir_idx = 6
+		_enter_zone("backroom", Vector3(-3.2, 0.05, 1.85), true)
 	elif id == "church_curtain":
 		if _is_night and q_stage >= 1 and mq_out == "NONE":
 			await _say([["Kael", "Vệt máu đen đặc dẫn thẳng xuống một cầu thang đá bí mật sau tấm rèm..."]])
@@ -1747,7 +1781,10 @@ func _update_npcs_and_prompt(delta: float, busy: bool) -> void:
 		var spr: Sprite3D = n["spr"]
 		var bub: Sprite3D = n["bub"]
 		var ph: float = float(n["phase"])
-		spr.frame_coords = Vector2i(int(floor((_time_acc + ph) * 6.5)) % 12, int(n["dir"]))
+		var is_mv: bool = bool(n.get("moving", false))
+		var row_i: int = (int(n["dir"]) + 8) if is_mv else int(n["dir"])
+		var fps: float = 11.5 if is_mv else 5.8
+		spr.frame_coords = Vector2i(int(floor((_time_acc + ph) * fps)) % 12, row_i)
 		var has_q: bool = _npc_has_quest(str(n["id"]))
 		var is_near: bool = (node == near_node)
 		bub.position.y = float(n["bub_y"]) + sin(_time_acc * (5.0 if has_q else 3.0) + ph) * (0.08 if has_q else 0.04)

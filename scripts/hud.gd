@@ -292,14 +292,14 @@ void fragment(){
 	ks.set_corner_radius_all(2)
 	ks.anti_aliasing = false
 	head_key.add_theme_stylebox_override("panel", ks)
-	head_key.size = Vector2(10, 10)
+	head_key.size = Vector2(11, 11)
 	var kl := _label("F", 7, Color("#ffe69a"))
 	kl.add_theme_font_override("font", bold)
 	kl.add_theme_constant_override("outline_size", 0)
 	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	kl.position = Vector2(0, -2)
-	kl.size = Vector2(10, 13)
+	kl.position = Vector2(0, -1)
+	kl.size = Vector2(11, 11)
 	head_key.add_child(kl)
 	head_prompt.add_child(head_key)
 	head_text = _label("", 7, Color("#f5f2ea"))

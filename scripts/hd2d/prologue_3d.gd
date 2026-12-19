@@ -483,49 +483,39 @@ func _build_eclipse_tower_backdrop(parent: Node3D, mat_obs: Material) -> void:
 			ms.position = Vector3(mx, 6.4, -25.0)
 			parent.add_child(ms)
 
-	# Central Towering 3D Black Tower + flanking dark spires (framed cleanly right above Malakor!)
-	_add_box(parent, Vector3(0.0, 4.2, -18.5), Vector3(2.8, 9.0, 2.8), mat_obs, false, false)
-	var spire: MeshInstance3D = MeshInstance3D.new()
-	var scyl: CylinderMesh = CylinderMesh.new()
-	scyl.top_radius = 0.12
-	scyl.bottom_radius = 1.9
-	scyl.height = 4.6
-	scyl.radial_segments = 6
-	spire.mesh = scyl
-	spire.material_override = mat_obs
-	spire.position = Vector3(0.0, 10.6, -18.5)
-	parent.add_child(spire)
+	# Central 3D Ruined Black Tower Bastion with twin gothic horns framing the Eclipse above
+	_add_box(parent, Vector3(0.0, 2.3, -18.5), Vector3(3.2, 5.2, 2.8), mat_obs, false, false)
+	_add_box(parent, Vector3(-1.35, 5.3, -18.5), Vector3(0.62, 1.35, 0.72), mat_obs, false, false)
+	_add_box(parent, Vector3(1.35, 5.3, -18.5), Vector3(0.62, 1.35, 0.72), mat_obs, false, false)
+	for hx in [-1.35, 1.35]:
+		var spire: MeshInstance3D = MeshInstance3D.new()
+		var scyl: CylinderMesh = CylinderMesh.new()
+		scyl.top_radius = 0.05
+		scyl.bottom_radius = 0.42
+		scyl.height = 1.6
+		scyl.radial_segments = 6
+		spire.mesh = scyl
+		spire.material_override = mat_obs
+		spire.position = Vector3(hx, 6.75, -18.5)
+		parent.add_child(spire)
 
 	# Flanking gothic spires
 	_add_prop_3d(parent, "res://assets/world/tower_dark.png", Vector3(-9.2, 0.0, -16.0), 0.082, false, Color(0.62, 0.38, 0.48))
 	_add_prop_3d(parent, "res://assets/world/dark_spire.png", Vector3(9.4, 0.0, -16.2), 0.090, false, Color(0.64, 0.40, 0.50))
 
-	# Glowing Lumina-Nox Eclipse Ring looming behind the Black Tower right inside the combat frame!
-	var ring_m: MeshInstance3D = MeshInstance3D.new()
-	var tor: TorusMesh = TorusMesh.new()
-	tor.inner_radius = 2.4
-	tor.outer_radius = 2.95
-	ring_m.mesh = tor
-	var rmat: StandardMaterial3D = StandardMaterial3D.new()
-	rmat.albedo_color = Color(1.0, 0.80, 0.58)
-	rmat.emission_enabled = true
-	rmat.emission = Color(1.0, 0.50, 0.28)
-	rmat.emission_energy_multiplier = 2.4
-	ring_m.material_override = rmat
-	ring_m.position = Vector3(0.0, 7.2, -20.8)
-	ring_m.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	parent.add_child(ring_m)
-
-	var core_m: MeshInstance3D = MeshInstance3D.new()
-	var sph: SphereMesh = SphereMesh.new()
-	sph.radius = 2.35
-	core_m.mesh = sph
-	var cmat: StandardMaterial3D = StandardMaterial3D.new()
-	cmat.albedo_color = Color(0.03, 0.01, 0.05)
-	cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	core_m.material_override = cmat
-	core_m.position = Vector3(0.0, 7.2, -20.6)
-	parent.add_child(core_m)
+	# Authentic Solar Eclipse (Nhật Thực Mặt Trời Đen) hovering unobstructed above the Black Tower
+	if ResourceLoader.exists("res://assets/hd2d/eclipse_corona.png"):
+		var ecl: Sprite3D = Sprite3D.new()
+		ecl.texture = load("res://assets/hd2d/eclipse_corona.png")
+		ecl.pixel_size = 0.0155
+		ecl.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		ecl.shaded = false
+		ecl.transparent = true
+		ecl.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		ecl.render_priority = -5
+		ecl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ecl.position = Vector3(0.0, 7.65, -21.5)
+		parent.add_child(ecl)
 
 
 func _build_player() -> void:
