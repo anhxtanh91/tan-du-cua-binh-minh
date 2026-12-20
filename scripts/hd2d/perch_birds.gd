@@ -6,6 +6,7 @@ const SHEET := preload("res://assets/hd2d/notice/sparrow.png")
 const SCARE_R := 2.6        # người tới gần hơn mức này thì chim bay
 const CALM_R := 6.0         # chỉ quay về khi Kael ở xa hơn mức này
 const NPC_SCARE_R := 1.6    # dân làng phải đi sát bảng mới làm chim bay (quảng trường lúc nào cũng có người)
+const FLAP := [3, 4, 5, 4]  # khung vỗ cánh: lên, giữa, xuống, giữa
 const RETURN_AFTER := 14.0  # giây chờ trước khi bay về
 
 var perches: Array = []     # vị trí đậu (toạ độ cục bộ)
@@ -22,23 +23,23 @@ func setup(perch_points: Array) -> void:
 		var s := Sprite3D.new()
 		var at := AtlasTexture.new()
 		at.atlas = SHEET
-		at.region = Rect2(0, 0, 16, 16)
+		at.region = Rect2(0, 0, 32, 32)
 		s.texture = at
-		s.pixel_size = 0.022
+		s.pixel_size = 0.011
 		s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		s.shaded = false
-		s.position = perches[i] + Vector3(0.0, 0.11, 0.0)
+		s.position = perches[i] + Vector3(0.0, 0.14, 0.0)
 		s.flip_h = _rng.randf() < 0.5
 		add_child(s)
 		_birds.append({"spr": s, "at": at, "state": "perch", "t": 0.0, "vel": Vector3.ZERO,
-			"perch": perches[i] + Vector3(0.0, 0.11, 0.0), "flap": 0.0,
-			"next_peck": _rng.randf_range(1.0, 4.0), "delay": 0.0})
+			"perch": perches[i] + Vector3(0.0, 0.14, 0.0), "flap": 0.0,
+			"next_peck": _rng.randf_range(1.0, 4.0), "delay": 0.0, "pose": 1})
 
 
 func _frame(b: Dictionary, f: int) -> void:
-	b["at"].region = Rect2(f * 16, 0, 16, 16)
+	b["at"].region = Rect2(f * 32, 0, 32, 32)
 
 
 func _people_near(r: float, npc_r: float) -> bool:
@@ -81,11 +82,14 @@ func _physics_process(delta: float) -> void:
 				if b["next_peck"] <= 0.0:
 					b["next_peck"] = _rng.randf_range(1.2, 4.5)
 					b["t"] = 0.35
+					b["pose"] = 1 if _rng.randf() < 0.6 else 2   # mổ hoặc ngoái nhìn ra sau
+					if b["pose"] == 2:
+						b["t"] = 0.8
 					if _rng.randf() < 0.3:
 						s.flip_h = not s.flip_h
 				if b["t"] > 0.0:
 					b["t"] -= delta
-					_frame(b, 1)
+					_frame(b, b["pose"])
 				else:
 					_frame(b, 0)
 			"startle":
@@ -100,8 +104,8 @@ func _physics_process(delta: float) -> void:
 				b["t"] += delta
 				b["vel"] *= 1.0 + 0.9 * delta
 				s.position += b["vel"] * delta
-				b["flap"] += delta * 18.0
-				_frame(b, 2 + (int(b["flap"]) % 2))
+				b["flap"] += delta * 22.0
+				_frame(b, FLAP[int(b["flap"]) % 4])
 				if b["t"] > 4.5:
 					b["state"] = "gone"
 					s.visible = false
@@ -116,7 +120,9 @@ func _physics_process(delta: float) -> void:
 				s.flip_h = to.x < 0.0
 				s.position += to.normalized() * minf(to.length(), 3.0 * delta)
 				b["flap"] += delta * 16.0
-				_frame(b, 2 + (int(b["flap"]) % 2))
+				# bay về: vỗ cánh xen lượn
+				var cyc := int(b["flap"]) % 8
+				_frame(b, 6 if cyc >= 5 else FLAP[cyc % 4])
 				if scared:
 					b["state"] = "startle"
 					b["delay"] = 0.0

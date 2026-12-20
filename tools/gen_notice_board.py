@@ -190,5 +190,5 @@ def sparrow():
 
 
 board_face()
-sparrow()
+# sparrow.png is now drawn by tools/gen_sparrow.py (32px frames); the old 16px sparrow() is kept for reference.
 print("ok")
