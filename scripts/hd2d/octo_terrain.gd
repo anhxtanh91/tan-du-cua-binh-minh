@@ -270,6 +270,11 @@ static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float
 	if trimesh:
 		wall.create_trimesh_collision()
 		cap.create_trimesh_collision()
+	# v1.04e (người dùng: "cả đất cũng mờ đi khi chắn người chơi"): peacehaven _update_terrain_occlusion
+	# làm mờ cả khối (vách, mặt cỏ, mép cỏ rủ, cỏ chân vách) khi nó che tầm nhìn từ camera tới Kael.
+	wall.add_to_group("occluder_terrain")
+	wall.set_meta("occ_parts", [wall, cap, lip, fringe])
+	wall.set_meta("occ_shape", Vector3(rx * 1.04, h + 0.14, rz * 1.04))
 	return wall
 
 
@@ -395,17 +400,22 @@ static func block(parent: Node3D, center: Vector3, w: float, d: float, h: float,
 
 
 ## Bậc thềm hữu cơ: khối mềm chính + vài khối nhỏ chồng lấn cho viền lượn, có thể chồng thêm tầng trên.
-static func terrace(parent: Node3D, center: Vector3, w: float, d: float, h: float, seed_v: int, tiers: int = 1, decorate: bool = true, collide: bool = true, max_tree_z: float = 99.0) -> void:
+static func terrace(parent: Node3D, center: Vector3, w: float, d: float, h: float, seed_v: int, tiers: int = 1, decorate: bool = true, collide: bool = true, max_tree_z: float = 99.0, occ_group: Array = []) -> void:
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = seed_v
-	blob(parent, center, w * 0.5, d * 0.5, h, seed_v, 0.08, collide)
+	var main_wall: MeshInstance3D = blob(parent, center, w * 0.5, d * 0.5, h, seed_v, 0.08, collide)
+	# mọi khối của một bậc thềm (khối chính, khối chồng phía sau, tầng trên) mờ cùng nhau
+	occ_group.append(main_wall)
+	main_wall.set_meta("occ_group", occ_group)
 	var nb: int = 1 + int(w * d / 30.0)
 	for i in range(mini(nb, 3)):
 		var off: Vector3 = Vector3(r.randf_range(-0.3, 0.3) * w, 0.0, r.randf_range(-0.32, -0.12) * d)  # chỉ chồng phía sau: mặt trước liền một khối, không lộ khe
-		blob(parent, center + off, w * r.randf_range(0.22, 0.32), d * r.randf_range(0.25, 0.4), h + r.randf_range(-0.25, 0.12), seed_v + 31 * (i + 1), 0.1, collide)
+		var bw: MeshInstance3D = blob(parent, center + off, w * r.randf_range(0.22, 0.32), d * r.randf_range(0.25, 0.4), h + r.randf_range(-0.25, 0.12), seed_v + 31 * (i + 1), 0.1, collide)
+		occ_group.append(bw)
+		bw.set_meta("occ_group", occ_group)
 	if tiers > 1:
 		var c2: Vector3 = center + Vector3(r.randf_range(-0.12, 0.12) * w, h, r.randf_range(-0.1, 0.0) * d)  # tầng trên nằm gọn trong tầng dưới
-		terrace(parent, c2, w * r.randf_range(0.5, 0.62), d * r.randf_range(0.45, 0.58), h * r.randf_range(0.7, 1.0), seed_v + 17, tiers - 1, decorate, collide, max_tree_z)
+		terrace(parent, c2, w * r.randf_range(0.5, 0.62), d * r.randf_range(0.45, 0.58), h * r.randf_range(0.7, 1.0), seed_v + 17, tiers - 1, decorate, collide, max_tree_z, occ_group)
 	if decorate:
 		var top_y: float = center.y + h
 		var n_trees: int = int(w * d / 9.0) + 1
@@ -420,7 +430,12 @@ static func terrace(parent: Node3D, center: Vector3, w: float, d: float, h: floa
 		for i in range(int(w * d / 4.0) + 2):
 			var p2: Vector3 = center + Vector3(r.randf_range(-0.45, 0.45) * w, 0.0, r.randf_range(-0.4, 0.45) * d)
 			p2.y = top_y
-			clump(parent, p2, r.randf_range(0.022, 0.03))
+			var cl: Sprite3D = clump(parent, p2, r.randf_range(0.022, 0.03))
+			if cl != null:
+				# cỏ trên mặt thềm mờ cùng khối đất khi khối che Kael
+				var lst: Array = main_wall.get_meta("occ_sprites", [])
+				lst.append(cl)
+				main_wall.set_meta("occ_sprites", lst)
 
 
 static func pine(parent: Node3D, pos: Vector3, variant: int, px: float) -> Sprite3D:

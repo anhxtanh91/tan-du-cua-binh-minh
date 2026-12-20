@@ -11,6 +11,7 @@ const WB := preload("res://scripts/hd2d/woods_big.gd")
 const SB := preload("res://scripts/hd2d/ch1_side_builders.gd")
 const BOSS := preload("res://scripts/hd2d/lyra_boss.gd")
 const ENEMY := preload("res://scripts/hd2d/side_enemy.gd")
+const OT := preload("res://scripts/hd2d/octo_terrain.gd")
 
 const ZONES: Array[String] = ["garan_house", "grove", "well", "camp", "wagon"]
 const FOREST_ZONES: Array[String] = ["woods", "grove", "well", "camp", "wagon"]
@@ -27,6 +28,8 @@ var _vane_group_alive: int = 0
 var _herb_taken: Dictionary = {}       # chỉ số cỏ hồi máu -> ngày đã hái
 var _regen_acc: float = 0.0
 var _rot_applied: bool = false
+var _wither_applied: float = 0.0
+var _wither_mats: Dictionary = {}   # vật liệu cỏ dùng chung -> bản riêng của rừng Dawnlight để nhuộm khô
 var _soren_grave: Node3D
 var _clara_spirit: Sprite3D
 var world = null  # ch1_world.gd: rương, sói rừng, trùm tự do (không cần nhận nhiệm vụ)
@@ -67,6 +70,84 @@ func _day() -> int:
 func woods_rotting() -> bool:
 	var rd: int = int(SaveManager.g("ch01_side/rot_day", -1))
 	return str(SaveManager.flag("dawn_woods_state")) == "DYING_ROT" and rd >= 0 and _day() >= rd
+
+
+## Người dùng: lấy Đá Tâm Dương xong thì từ hôm sau cây cỏ rừng Dawnlight khô héo dần qua từng ngày.
+## 0 = còn xanh; hôm sau 0.25, rồi 0.5, 0.75, ngày thứ tư héo hẳn (1.0).
+func wither_level() -> float:
+	if str(SaveManager.flag("dawn_woods_state")) != "DYING_ROT":
+		return 0.0
+	var rs: int = int(SaveManager.g("ch01_side/rot_start", -1))
+	if rs < 0:
+		var rd: int = int(SaveManager.g("ch01_side/rot_day", -1))
+		if rd < 0:
+			return 0.0
+		rs = rd - 1   # bản lưu cũ chưa có rot_start
+	return clampf(float(_day() - rs + 1) / 4.0, 0.0, 1.0)
+
+
+const WITHER_SKIP := ["chest", "corpse", "ruin", "sign", "sun_herb", "bridge", "rock", "stone", "relic"]
+
+
+func _apply_wither(level: float) -> void:
+	_wither_applied = level
+	var wroot: Node3D = h._zone_roots["woods"]
+	var pine_dry: Color = Color(0.70, 0.52, 0.34)
+	var grass_dry: Color = Color(0.82, 0.62, 0.34)
+	var stack: Array = [wroot]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			if c is ENEMY or c.has_method("tick"):
+				continue
+			stack.append(c)
+			if c is Sprite3D:
+				var sp: Sprite3D = c
+				if sp.texture == null or sp.hframes > 1 or sp.vframes > 1:
+					continue
+				var path: String = sp.texture.resource_path
+				var skip: bool = false
+				for k in WITHER_SKIP:
+					if path.contains(k):
+						skip = true
+				if skip:
+					continue
+				if not sp.has_meta("wither_base"):
+					sp.set_meta("wither_base", sp.modulate)
+				var base: Color = sp.get_meta("wither_base")
+				var dry: Color = pine_dry if path.contains("pine") or path.contains("tree") else grass_dry
+				var k2: Color = Color.WHITE.lerp(dry, level)
+				var a: float = sp.modulate.a
+				sp.modulate = Color(base.r * k2.r, base.g * k2.g, base.b * k2.b, a)
+				if path.contains("flower"):
+					sp.visible = level < 0.5
+			elif c is MeshInstance3D:
+				var mi: MeshInstance3D = c
+				var src: Material = mi.get_meta("opaque_mat") if mi.has_meta("opaque_mat") else mi.material_override
+				if mi.has_meta("wither_src"):
+					src = mi.get_meta("wither_src")
+				if not (src is StandardMaterial3D):
+					continue
+				var is_grass: bool = mi.name == "ground" or src in [OT.grass_mat(), OT._foot_mat(), OT._lip_strip_mat(), OT._fringe_mat()]
+				if not is_grass:
+					continue
+				mi.set_meta("wither_src", src)
+				var wm: StandardMaterial3D = _wither_mats.get(src)
+				if wm == null:
+					wm = (src as StandardMaterial3D).duplicate()
+					_wither_mats[src] = wm
+				var bc: Color = (src as StandardMaterial3D).albedo_color
+				var k3: Color = Color.WHITE.lerp(grass_dry, level)
+				wm.albedo_color = Color(bc.r * k3.r, bc.g * k3.g, bc.b * k3.b, bc.a)
+				# khối đất đang mờ (peacehaven _fade_terrain_wall) giữ bản mờ, chỉ đổi màu của nó
+				var faded: bool = mi.has_meta("fade_mat") and mi.material_override == mi.get_meta("fade_mat")
+				if mi.has_meta("opaque_mat"):
+					mi.set_meta("opaque_mat", wm)
+				if mi.has_meta("fade_mat"):
+					var fm: StandardMaterial3D = mi.get_meta("fade_mat")
+					fm.albedo_color = Color(wm.albedo_color.r, wm.albedo_color.g, wm.albedo_color.b, fm.albedo_color.a)
+				if not faded:
+					mi.material_override = wm
 
 
 func _mort_hours() -> bool:
@@ -315,12 +396,7 @@ func refresh() -> void:
 
 
 func _apply_woods_rot() -> void:
-	var wroot: Node3D = h._zone_roots["woods"]
-	for c in wroot.get_children():
-		if c is Sprite3D:
-			var sp: Sprite3D = c
-			if sp.is_in_group("occluder_tree") or (sp.texture != null and sp.texture.resource_path.contains("/env/")):
-				sp.modulate = Color(0.58, 0.54, 0.52)
+	# cây cỏ đã khô dần theo ngày (_apply_wither); tới đây chỉ thêm quái mục rữa
 	_spawn_rot_monsters()
 
 
@@ -606,6 +682,7 @@ func _sq01_grove() -> void:
 		SaveManager.set_flag("garan_shop_open", true)
 		SaveManager.set_flag("dawn_woods_state", "DYING_ROT")
 		SaveManager.s("ch01_side/rot_day", _day() + 2)
+		SaveManager.s("ch01_side/rot_start", _day() + 1)
 		SaveManager.add_axis("human_sacrifice", 2)
 		SaveManager.add_axis("void_corruption", 1)
 		SaveManager.give_item("item_sunheart_stone")
@@ -643,6 +720,7 @@ func _sq01_grove() -> void:
 		SaveManager.set_flag("garan_shop_open", true)
 		SaveManager.set_flag("dawn_woods_state", "DYING_ROT")
 		SaveManager.s("ch01_side/rot_day", _day() + 2)
+		SaveManager.s("ch01_side/rot_start", _day() + 1)
 		SaveManager.add_axis("human_sacrifice", 2)
 		SaveManager.add_axis("void_corruption", 1)
 		SaveManager.give_item("item_sunheart_stone")
@@ -1133,6 +1211,10 @@ func tick(delta: float) -> void:
 			var p: float = 1.0 + 0.12 * maxf(0.0, sin(t * 3.2))
 			stn.scale = Vector3(p, p, p)
 			(gv["stone_light"] as OmniLight3D).light_energy = 1.6 + 0.7 * maxf(0.0, sin(t * 3.2))
+	# Cây cỏ khô héo dần theo ngày sau khi lấy Đá Tâm Dương
+	var wl: float = wither_level()
+	if not is_equal_approx(wl, _wither_applied):
+		_apply_wither(wl)
 	# Rừng bắt đầu mục rữa khi đủ 2 ngày
 	if not _rot_applied and woods_rotting():
 		refresh()

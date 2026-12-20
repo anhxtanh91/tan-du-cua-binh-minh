@@ -36,11 +36,12 @@ const THRALL_POINTS: Array[Vector3] = [Vector3(30.0, 0.0, 1.0), Vector3(-2.0, 0.
 const PATHS := {
 	"main": [Vector2(58.0, 4.0), Vector2(48.0, 4.2), Vector2(40.0, 1.0), Vector2(32.0, -2.0), Vector2(24.0, -1.2),
 		Vector2(16.0, 1.2), Vector2(10.0, 2.6), Vector2(3.0, 4.2), Vector2(-4.0, 3.2), Vector2(-9.0, 2.0)],
-	"wagon": [Vector2(32.0, -2.0), Vector2(33.0, -10.0), Vector2(38.0, -18.0), Vector2(40.0, -27.0), Vector2(41.0, -38.0)],
-	"cliff": [Vector2(-9.0, 2.0), Vector2(-11.0, -7.0), Vector2(-6.0, -15.0), Vector2(-8.0, -24.0), Vector2(-9.0, -38.0)],
+	"wagon": [Vector2(32.0, -2.0), Vector2(33.0, -10.0), Vector2(38.0, -18.0), Vector2(40.0, -27.0), Vector2(41.0, -38.0), Vector2(41.5, -48.0), Vector2(41.0, -58.0)],
+	"cliff": [Vector2(-9.0, 2.0), Vector2(-11.0, -7.0), Vector2(-6.0, -15.0), Vector2(-8.0, -24.0), Vector2(-9.0, -38.0), Vector2(-9.5, -48.0), Vector2(-9.0, -58.0)],
 	"grove": [Vector2(-9.0, 2.0), Vector2(-18.0, 0.0), Vector2(-27.0, -5.0), Vector2(-37.0, -3.0), Vector2(-46.0, -8.0), Vector2(-59.0, -8.0)],
 	"south": [Vector2(-9.0, 2.0), Vector2(-7.0, 9.0), Vector2(-3.0, 15.0), Vector2(-1.5, 19.0), Vector2(-3.0, 26.0), Vector2(-3.0, 38.0)],
-	"den": [Vector2(-7.0, 9.0), Vector2(-12.0, 14.0), Vector2(-15.0, 20.0), Vector2(-15.0, 27.0), Vector2(-14.0, 38.0)],
+	# v1.04e (người dùng: "2 cầu gần nhau quá"): đường hang sói rẽ ra từ đường Nam SAU cầu, dùng chung một cây cầu
+	"den": [Vector2(-3.0, 25.0), Vector2(-7.5, 27.5), Vector2(-12.5, 30.0), Vector2(-14.0, 34.0), Vector2(-14.0, 38.0)],
 }
 const PATH_W := {"main": 2.8, "wagon": 2.2, "cliff": 2.2, "grove": 2.3, "south": 2.2, "den": 2.0}
 
@@ -260,7 +261,8 @@ static func build(parent: Node3D) -> Dictionary:
 		for br in bridges:
 			if q2.distance_to(br["pos"]) < 7.5:
 				near_bridge = true
-		if not near_bridge and RECT.has_point(q2):
+		# chỗ suối uốn cong, điểm lệch theo pháp tuyến có thể rơi vào khúc khác của khe: kiểm lại khoảng cách thật
+		if not near_bridge and RECT.has_point(q2) and dist_to_line(q2, stream) > RAVINE_R + 0.2:
 			var tex: String = ["res://assets/env/rock.png", "res://assets/env/rock2.png", "res://assets/env/fern.png", "res://assets/env/stone.png"][rng.randi_range(0, 3)]
 			B.add_prop_spr(parent, tex, Vector3(q2.x, 0.0, q2.y), rng.randf_range(0.03, 0.045), true)
 		# đá nhô lên giữa dòng nước
@@ -274,7 +276,7 @@ static func build(parent: Node3D) -> Dictionary:
 			O.clump(parent, Vector3(p3.x, 0.0, p3.y), rng.randf_range(0.022, 0.03))
 
 	# Biển chỉ đường ở các ngã rẽ
-	for sp in [Vector2(33.6, 1.6), Vector2(-5.6, -1.6), Vector2(-4.2, 8.4), Vector2(-12.4, 12.0)]:
+	for sp in [Vector2(33.6, 1.6), Vector2(-5.6, -1.6), Vector2(-5.4, 23.6)]:
 		B.add_prop_spr(parent, "res://assets/env/sign.png", Vector3(sp.x, 0.0, sp.y), 0.03, true)
 
 	# Tia nắng xiên qua tán rừng
@@ -715,8 +717,11 @@ static func _build_ravine(parent: Node3D, stream: PackedVector2Array) -> void:
 		if i > 0:
 			acc += stream[i].distance_to(stream[i - 1])
 		arc[i] = acc
-		var a: Vector2 = stream[maxi(i - 1, 0)]
-		var b: Vector2 = stream[mini(i + 1, n - 1)]
+		# pháp tuyến lấy trung bình trên ~7 m dọc suối: ở khúc cua gắt, pháp tuyến tức thời làm các vòng vách
+		# (bán kính tới 6.5 m) gập ngược lên nhau và mép cỏ lòi ra ngoài đất (người dùng: "rễ cỏ mọc ra ngoài
+		# đất bay trên trời"). Cửa sổ ±9 điểm (0.8 m/điểm) làm hết chỗ gập.
+		var a: Vector2 = stream[maxi(i - 9, 0)]
+		var b: Vector2 = stream[mini(i + 9, n - 1)]
 		var d: Vector2 = (b - a).normalized()
 		nrms[i] = Vector2(-d.y, d.x)
 	var walls: SurfaceTool = SurfaceTool.new()
@@ -945,11 +950,16 @@ static func _mountains(parent: Node3D, rng: RandomNumberGenerator) -> void:
 			O.terrace(parent, Vector3(ex, 0.0, zz), 9.0, 12.0, rng.randf_range(5.0, 7.0), rng.randi(), 3, true, true, -40.0)
 		zz += 11.0
 	# phía sau hai lối ra phía Bắc: dãy núi xa có rừng thông trên đỉnh để không lộ khoảng trống
+	# v1.04e (người dùng: "đường cắm vào núi"): núi sau lối ra tách làm hai, chừa thung lũng cho đường mòn
+	# chạy tiếp ra xa; khối núi xa hơn nữa đóng tầm nhìn ở cuối thung lũng.
 	for gx in [-9.0, 41.0]:
 		var fh: float = 7.0
-		O.terrace(parent, Vector3(gx, 0.0, RECT.position.y - 17.0), 18.0, 8.0, fh, rng.randi(), 3, true, true, -40.0)
-		for k in range(5):
-			O.pine(parent, Vector3(gx - 7.0 + float(k) * 3.5 + rng.randf_range(-0.6, 0.6), fh, RECT.position.y - 17.5 + rng.randf_range(-1.5, 1.5)), rng.randi_range(0, 3), rng.randf_range(0.024, 0.03))
+		for sd in [-1.0, 1.0]:
+			var cx2: float = gx + sd * 7.5
+			O.terrace(parent, Vector3(cx2, 0.0, RECT.position.y - 15.0), 10.0, 10.0, fh, rng.randi(), 3, true, true, -40.0)
+			for k in range(3):
+				O.pine(parent, Vector3(cx2 - 3.5 + float(k) * 3.5 + rng.randf_range(-0.6, 0.6), fh, RECT.position.y - 15.5 + rng.randf_range(-1.5, 1.5)), rng.randi_range(0, 3), rng.randf_range(0.024, 0.03))
+		O.terrace(parent, Vector3(gx, 0.0, RECT.position.y - 30.0), 22.0, 8.0, 9.0, rng.randi(), 3, true, true, -40.0)
 	# vách thung lũng hai bên đường lên Vách Đá và đường xe hàng
 	for vx in [-15.5, -2.5, 35.0, 47.0]:
 		O.terrace(parent, Vector3(vx, 0.0, RECT.position.y - 3.0), 5.5, 7.0, rng.randf_range(2.6, 3.4), rng.randi(), 2, true, true, -40.0)

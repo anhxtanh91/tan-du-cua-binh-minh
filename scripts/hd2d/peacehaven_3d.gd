@@ -1245,7 +1245,7 @@ func _interact_object(id: String) -> void:
 			_play_sfx("horn", -8.0, 1.45)
 			_spawn_hit_burst_3d(ZONE_OFFSETS["woods"] + (herbs[idx]["pos"] as Vector3) + Vector3(0.0, 0.6, 0.0), Color(1.4, 1.25, 0.65, 1.0), 1.8, Color(1.0, 0.90, 0.42), 8)
 			_sync_hud()
-			_toast("Đã hái Thảo Mộc Ánh Sáng (%d/3)" % _herbs_collected + (" — Quay về Nhà Thờ giao cho Lyra!" if _herbs_collected >= 3 else ""))
+			_toast(_herb_toast())
 
 
 ## v0.93: khi nói chuyện, NPC và Kael quay mặt vào nhau; xong thoại NPC trở lại hướng cũ.
@@ -2014,6 +2014,7 @@ func _physics_process(delta: float) -> void:
 	_update_zone_animations(delta)
 	_update_house_occlusion(delta)
 	_update_tree_occlusion(delta)
+	_update_terrain_occlusion(delta)
 	_update_vfx(delta)
 
 	var busy: bool = _hud != null and _hud.has_method("is_busy") and _hud.call("is_busy")
@@ -2140,6 +2141,79 @@ func _update_tree_occlusion(delta: float) -> void:
 		# alpha_cut DISCARD cắt mất pixel khi alpha < 0.5 -> tắt lúc đang mờ, bật lại khi rõ hẳn.
 		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD if cur <= 0.0 else SpriteBase3D.ALPHA_CUT_DISABLED
 		sp.modulate.a = 1.0 - cur
+
+
+## Bậc thềm / đồi đất che Kael thì mờ đi (giống cây). Xét tia nhìn từ Kael (ngang ngực) tới camera:
+## nếu tia đi qua bên trong khối (elip trên mặt bằng, thấp hơn mặt trên) thì khối đó che.
+func _update_terrain_occlusion(delta: float) -> void:
+	if _cam == null:
+		return
+	var pp: Vector3 = _player.global_position + Vector3(0.0, 0.9, 0.0)
+	var cp: Vector3 = _cam.global_position
+	var walls: Array = []
+	var group_occ: Dictionary = {}
+	for w in get_tree().get_nodes_in_group("occluder_terrain"):
+		var wall: MeshInstance3D = w as MeshInstance3D
+		if wall == null or not wall.is_visible_in_tree():
+			continue
+		walls.append(wall)
+		var gk: int = wall.get_instance_id()
+		if wall.has_meta("occ_group"):
+			gk = (wall.get_meta("occ_group")[0] as Object).get_instance_id()
+		if group_occ.get(gk, false):
+			continue
+		var c: Vector3 = wall.global_position
+		var sh: Vector3 = wall.get_meta("occ_shape")
+		var occl: bool = false
+		if c.z + sh.z > pp.z and absf(c.x - pp.x) < sh.x + 2.0 and c.z - sh.z < cp.z:
+			for i in range(1, 15):
+				var q: Vector3 = pp.lerp(cp, float(i) / 15.0)
+				if q.y > c.y + sh.y:
+					break
+				var ex: float = (q.x - c.x) / sh.x
+				var ez: float = (q.z - c.z) / sh.z
+				if ex * ex + ez * ez < 1.0:
+					occl = true
+					break
+		group_occ[gk] = occl
+	for wall in walls:
+		var gk2: int = wall.get_instance_id()
+		if wall.has_meta("occ_group"):
+			gk2 = (wall.get_meta("occ_group")[0] as Object).get_instance_id()
+		_fade_terrain_wall(wall, 0.65 if group_occ.get(gk2, false) else 0.0, delta)
+
+
+func _fade_terrain_wall(wall: MeshInstance3D, tgt: float, delta: float) -> void:
+	var cur: float = float(wall.get_meta("fade", 0.0))
+	if is_equal_approx(cur, tgt):
+		return
+	cur = move_toward(cur, tgt, delta * 3.0)
+	wall.set_meta("fade", cur)
+	if wall.has_meta("occ_sprites"):
+		for spv in wall.get_meta("occ_sprites"):
+			var sp: Sprite3D = spv as Sprite3D
+			if sp != null:
+				sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD if cur <= 0.0 else SpriteBase3D.ALPHA_CUT_DISABLED
+				sp.modulate.a = 1.0 - cur
+	for part in wall.get_meta("occ_parts"):
+		var mi: MeshInstance3D = part as MeshInstance3D
+		if mi == null:
+			continue
+		if not mi.has_meta("opaque_mat"):
+			mi.set_meta("opaque_mat", mi.material_override)
+		var base: Material = mi.get_meta("opaque_mat")
+		if cur <= 0.0:
+			mi.material_override = base
+			continue
+		var fm: StandardMaterial3D = mi.get_meta("fade_mat") if mi.has_meta("fade_mat") else null
+		if fm == null and base is StandardMaterial3D:
+			fm = (base as StandardMaterial3D).duplicate()
+			fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mi.set_meta("fade_mat", fm)
+		if fm == null:
+			continue
+		fm.albedo_color.a = (base as StandardMaterial3D).albedo_color.a * (1.0 - cur)
+		mi.material_override = fm
 
 
 func _update_zone_animations(delta: float) -> void:
@@ -2550,6 +2624,14 @@ func _update_camera(delta: float) -> void:
 	_cam.look_at(_cam_target + _cam_look_add, Vector3.UP)
 
 
+## Người dùng: chưa nhận nhiệm vụ (Lyra chưa nhờ hái) thì không hiện đếm "x/3".
+func _herb_toast() -> String:
+	var asked: bool = _main != null and bool(_main.g("lyra_asked", false))
+	if not asked:
+		return "Đã hái Thảo Mộc Ánh Sáng."
+	return "Đã hái Thảo Mộc Ánh Sáng (%d/3)" % _herbs_collected + (" — Quay về Nhà Thờ giao cho Lyra!" if _herbs_collected >= 3 else "")
+
+
 func _objective_text() -> String:
 	var q: String = SaveManager.quest("MQ_01_ROTTING_PRAYER")
 	var st: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
@@ -2565,7 +2647,9 @@ func _objective_text() -> String:
 			return mo
 	if q == "ACTIVE" and st == 0:
 		if _herbs_collected < 3:
-			return "Vào Nhà Thờ gặp Lyra -> Ra Rừng Dawnlight (Cổng Tây) hái Thảo Mộc (%d/3)" % _herbs_collected
+			if _main == null or not bool(_main.g("lyra_asked", false)):
+				return "Vào Nhà Thờ gặp Nữ tu Lyra"
+			return "Ra Rừng Dawnlight (Cổng Tây) hái Thảo Mộc (%d/3)" % _herbs_collected
 		return "Mang 3 Thảo Mộc Ánh Sáng về Nhà Thờ giao cho Lyra"
 	if q == "ACTIVE" and st == 1:
 		if not _is_night:
