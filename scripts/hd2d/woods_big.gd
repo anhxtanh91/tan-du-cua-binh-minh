@@ -405,10 +405,25 @@ static func _find_bridges(lines: Dictionary, stream: PackedVector2Array) -> Arra
 							dup = true
 					if not dup:
 						var pd: Vector2 = (ln[i + 1] - ln[i]).normalized()
-						var sd: Vector2 = (stream[j + 1] - stream[j]).normalized()
-						var sin_a: float = maxf(0.35, absf(pd.cross(sd)))
-						out.append({"pos": hit, "dir": pd, "path": k, "width": float(PATH_W[k]),
-							"len": minf(15.0, 2.0 * (RAVINE_R + 0.5) / sin_a)})
+						# v1.03k: đo thật mỗi phía tới chỗ ra khỏi khe (suối uốn khúc làm một đầu cầu cũ
+						# còn nằm trong khe, Kael bị chặn ở đầu cầu). Dời tâm cầu cho hai đầu đều chạm bờ.
+						var ext: Array = [0.0, 0.0]
+						for e in 2:
+							var sg: float = 1.0 if e == 0 else -1.0
+							var t: float = 0.0
+							var outside: float = 0.0
+							while t < 12.0:
+								t += 0.1
+								if dist_to_line(hit + pd * sg * t, stream) > RAVINE_R + 0.15:
+									outside += 0.1
+									if outside >= 0.6:
+										break
+								else:
+									outside = 0.0
+							ext[e] = t - outside + 0.7
+						var center: Vector2 = hit + pd * (ext[0] - ext[1]) * 0.5
+						out.append({"pos": center, "dir": pd, "path": k, "width": float(PATH_W[k]),
+							"len": ext[0] + ext[1]})
 	return out
 
 
@@ -539,25 +554,57 @@ static func _build_bridge(parent: Node3D, pos: Vector2, dir: Vector2, L: float =
 
 
 static func _stream_blockers(parent: Node3D, stream: PackedVector2Array, bridges: Array) -> void:
-	## Khe suối không xuống được: hộp va chạm ẩn rộng bằng cả khe dọc theo dòng, chỉ chừa đúng lối cầu.
+	## Khe suối không xuống được: hộp va chạm ẩn rộng bằng cả khe dọc theo dòng.
+	## v1.03k: gần cầu thì chia mặt cắt khe thành ô 0.5 m và chỉ bỏ những ô nằm trên mặt cầu, nên hai bên
+	## mép cầu kín (trước đây bỏ cả đoạn khe, Kael bước xuống được bậc đất) mà mặt cầu không bị chặn
+	## (trước đây hộp chéo theo khúc suối lấn lên mặt cầu làm kẹt).
+	var body := StaticBody3D.new()
+	body.name = "stream_blockers"
+	parent.add_child(body)
+	var deck_half := 1.3 - 0.05      # nửa bề rộng mặt cầu (W = 2.6 trong _build_bridge)
+	var cell := 0.5
 	var i: int = 0
 	while i < stream.size() - 1:
 		var a: Vector2 = stream[i]
-		var j: int = mini(i + 2, stream.size() - 1)
+		var j: int = mini(i + 1, stream.size() - 1)
 		var b: Vector2 = stream[j]
 		i = j
 		var c: Vector2 = (a + b) * 0.5
-		var skip: bool = false
+		var d: Vector2 = (b - a).normalized()
+		var n: Vector2 = Vector2(-d.y, d.x)
+		var seg_len: float = a.distance_to(b) + 0.35
+		var near: Array = []
 		for br in bridges:
-			var bp: Vector2 = br["pos"]
-			var bd: Vector2 = br["dir"]
-			if c.distance_to(bp) < 9.0 and absf((c - bp).cross(bd)) < float(br["width"]) * 0.5 + 0.9:
-				skip = true
-		if skip:
+			if c.distance_to(br["pos"]) < float(br["len"]) * 0.5 + 3.0:
+				near.append(br)
+		if near.is_empty():
+			_blocker_shape(body, c, Vector3(seg_len, 4.0, RAVINE_R * 2.0 - 0.1), atan2(-d.y, d.x))
 			continue
-		var bx: MeshInstance3D = B.add_box(parent, Vector3(c.x, 0.0, c.y), Vector3(a.distance_to(b) + 0.5, 4.0, RAVINE_R * 2.0 - 0.1), O.side_mat(), true, false)
-		bx.visible = false
-		bx.rotation.y = atan2(-(b - a).y, (b - a).x)
+		var k: float = -RAVINE_R + cell * 0.5
+		while k < RAVINE_R:
+			var p: Vector2 = c + n * k
+			var on_deck := false
+			for br in near:
+				var bd: Vector2 = br["dir"]
+				var rel: Vector2 = p - (br["pos"] as Vector2)
+				var along: float = rel.dot(bd)
+				var perp: float = absf(rel.cross(bd))
+				# ô (cạnh 0.5, xoay theo suối) chạm làn mặt cầu thì bỏ
+				if absf(along) < float(br["len"]) * 0.5 + 0.6 and perp < deck_half + cell * 0.5:
+					on_deck = true
+			if not on_deck:
+				_blocker_shape(body, p, Vector3(seg_len, 4.0, cell), atan2(-d.y, d.x))
+			k += cell
+
+
+static func _blocker_shape(body: StaticBody3D, p: Vector2, size: Vector3, yaw: float) -> void:
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	cs.position = Vector3(p.x, 0.0, p.y)
+	cs.rotation.y = yaw
+	body.add_child(cs)
 
 
 ## Đầu mút đoạn đường gần cầu được kéo thẳng tới đúng đầu cầu theo trục cầu, để mặt đường khớp mặt cầu.

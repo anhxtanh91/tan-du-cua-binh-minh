@@ -318,22 +318,12 @@ static func build_wagon(parent: Node3D) -> Dictionary:
 	var wheel: MeshInstance3D = B.add_cyl(parent, Vector3(3.6, 0.07, -0.6), 0.5, 0.5, 0.08, wood, 14, false, true)
 	wheel.rotation_degrees = Vector3(0.0, 0.0, 0.0)
 	B.add_box(parent, Vector3(-0.3, 0.06, -1.0), Vector3(1.6, 0.1, 0.12), wood, false, true).rotation.y = 0.5
-	# 3 bao hạt giống mang gia huy nhà Vance (một bao rách)
-	var sack_m: StandardMaterial3D = _mat(Color(0.50, 0.42, 0.30))
-	var crest_m: StandardMaterial3D = _mat(Color(0.48, 0.12, 0.16))
+	# 3 bao hạt giống bằng vải bố mang gia huy nhà Vance (bao thứ 3 bị rách, lúa đổ ra) — v1.03k vẽ chi tiết
 	var sack_pos: Array[Vector3] = [Vector3(-0.6, 0.0, 0.9), Vector3(0.2, 0.0, 1.4), Vector3(-1.4, 0.0, 1.6)]
+	var yaws: Array[float] = [0.25, -0.35, 0.1]
 	for i in range(3):
-		var sp: Vector3 = sack_pos[i]
-		var sk: Node3D = Node3D.new()
-		sk.position = sp
-		parent.add_child(sk)
-		B.add_cyl(sk, Vector3(0.0, 0.3, 0.0), 0.24 if i != 2 else 0.30, 0.32, 0.6 if i != 2 else 0.34, sack_m, 10, false, true)
-		B.add_box(sk, Vector3(0.0, 0.32, 0.31), Vector3(0.18, 0.18, 0.02), crest_m, false, false)
+		var sk: Node3D = _grain_sack(parent, sack_pos[i], yaws[i], i == 2)
 		refs["sacks"].append(sk)
-	# hạt lúa vương vãi quanh bao rách
-	var grain: StandardMaterial3D = _mat(Color(0.86, 0.76, 0.48))
-	for i in range(16):
-		B.add_box(parent, Vector3(-1.4 + randf_range(-0.6, 0.6), 0.01, 1.6 + randf_range(-0.5, 0.5)), Vector3(0.04, 0.02, 0.03), grain, false, false)
 	for i in range(8):
 		var p: Vector3 = Vector3(randf_range(-9.0, 9.0), 0.0, randf_range(-7.0, 7.0))
 		if absf(p.z) < 2.4:
@@ -406,3 +396,85 @@ static func add_woods_paths(woods: Node3D) -> Dictionary:
 		hn.add_child(hl)
 		refs["heal_herbs"].append(hn)
 	return refs
+
+
+## Bao vải bố đựng lúa: thân phình, đáy bẹt, cổ thắt dây thừng, túm vải trên miệng; gia huy Vance in mực đỏ.
+## Bao rách: xẹp xuống, miệng toác lởm chởm, lúa lộ ra và đổ thành đống trước bao.
+static func _grain_sack(parent: Node3D, pos: Vector3, yaw: float, torn: bool) -> Node3D:
+	var sk := Node3D.new()
+	sk.position = pos
+	sk.rotation.y = yaw
+	parent.add_child(sk)
+	var burlap := B.make_mat("res://assets/hd2d/sacks/burlap.png", Vector3(1.8, 1.6, 1), 0.97, Color(0.92, 0.90, 0.86))
+	burlap.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var grain_m := B.make_mat("res://assets/hd2d/sacks/grain.png", Vector3(2, 2, 1), 0.9, Color(0.78, 0.72, 0.62))
+	var rope_m := B.make_mat("res://assets/hd2d/well/rope.png", Vector3(1, 1, 1), 0.95, Color(0.62, 0.52, 0.40))
+	var h: float = 0.40 if torn else 0.66
+	var r: float = 0.34 if torn else 0.27
+	# hồ sơ (t, hệ số bán kính) từ đáy lên miệng
+	var prof: Array = [[0.0, 0.80], [0.04, 0.96], [0.25, 1.0], [0.5, 0.97], [0.7, 0.84], [0.82, 0.58], [0.87, 0.36], [0.91, 0.36], [0.96, 0.52], [1.0, 0.40]]
+	if torn:
+		prof = [[0.0, 0.86], [0.05, 1.0], [0.35, 1.04], [0.65, 0.96], [0.88, 0.80], [1.0, 0.78]]
+	var segs := 18
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array = []
+	for k in prof.size():
+		var t: float = prof[k][0]
+		var ring: Array = []
+		for j in segs + 1:
+			var a: float = TAU * float(j) / float(segs)
+			var lump: float = 1.0 + 0.06 * sin(a * 3.0 + t * 7.0) + 0.035 * sin(a * 5.0 + 1.3)
+			var rr: float = r * float(prof[k][1]) * lump
+			var y: float = t * h
+			if torn and k == prof.size() - 1:
+				y -= 0.07 * absf(sin(a * 4.0 + 0.6)) + 0.03 * absf(sin(a * 9.0))   # mép rách lởm chởm
+			ring.append([Vector3(cos(a) * rr, y, sin(a) * rr), Vector2(float(j) / float(segs) * 2.0, 1.0 - t)])
+		rings.append(ring)
+	for k in rings.size() - 1:
+		for j in segs:
+			var a0 = rings[k][j]
+			var a1 = rings[k][j + 1]
+			var b0 = rings[k + 1][j]
+			var b1 = rings[k + 1][j + 1]
+			for v in [a0, a1, b1, a0, b1, b0]:
+				st.set_uv(v[1])
+				st.add_vertex(v[0])
+	st.generate_normals()
+	var body := MeshInstance3D.new()
+	body.mesh = st.commit()
+	body.material_override = burlap
+	sk.add_child(body)
+	# đáy bẹt
+	var base := B.add_cyl(sk, Vector3(0.0, 0.01, 0.0), r * 0.82, r * 0.82, 0.02, burlap, segs, false, false)
+	base.name = "base"
+	if torn:
+		# lúa trong miệng bao + đống lúa đổ ra phía trước
+		B.add_cyl(sk, Vector3(0.0, h - 0.07, 0.0), r * 0.70, r * 0.74, 0.04, grain_m, 14, false, false)
+		for gp in [[Vector3(0.0, 0.07, r + 0.14), 0.24, 0.14], [Vector3(0.18, 0.04, r + 0.30), 0.14, 0.08], [Vector3(-0.16, 0.03, r + 0.26), 0.10, 0.06]]:
+			var pile := B.add_cyl(sk, gp[0], 0.015, gp[1], gp[2], grain_m, 12, false, false)
+			pile.scale = Vector3(1.0, 1.0, 0.75)
+		# vạt vải rách rủ xuống
+		var flap := B.add_box(sk, Vector3(0.05, h - 0.05, r * 0.78), Vector3(0.20, 0.14, 0.01), burlap, false, false)
+		flap.rotation.x = 0.7
+	else:
+		# dây thừng buộc cổ bao + 2 đầu dây thả
+		var neck_y: float = 0.89 * h
+		var tie := B.add_cyl(sk, Vector3(0.0, neck_y, 0.0), r * 0.44, r * 0.44, 0.05, rope_m, 12, false, false)
+		tie.name = "tie"
+		for e in [-1.0, 1.0]:
+			var end := B.add_cyl(sk, Vector3(r * 0.40 * e, neck_y - 0.07, r * 0.25), 0.012, 0.012, 0.14, rope_m, 5, false, false)
+			end.rotation.z = 0.35 * e
+	# gia huy Vance in trên mặt trước (ốp theo chỗ phình nhất)
+	var crest := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.24, 0.24) if not torn else Vector2(0.22, 0.22)
+	crest.mesh = qm
+	var cm := B.make_mat("res://assets/hd2d/sacks/crest.png", Vector3(1, 1, 1), 0.95, Color.WHITE)
+	cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	cm.alpha_scissor_threshold = 0.4
+	crest.material_override = cm
+	crest.position = Vector3(0.0, h * (0.38 if not torn else 0.42), r * 1.0 + 0.012)
+	crest.rotation.x = -0.05
+	sk.add_child(crest)
+	return sk
