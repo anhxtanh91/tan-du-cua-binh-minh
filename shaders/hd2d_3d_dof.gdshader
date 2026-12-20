@@ -3,7 +3,7 @@ shader_type canvas_item;
 // Octopath-style HD-2D Tilt-Shift Bokeh DOF + Subtle Warm Bloom + Sunbeam Motes + Vignette
 // Tuned for rich contrast & crisp mid-ground (never washes out the cobblestone plaza).
 
-uniform sampler2D SCREEN_TEXTURE : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D SCREEN_TEXTURE : hint_screen_texture, filter_linear;   // không mipmap: WebGL báo framebuffer incomplete và màn hình chỉ còn màu xanh
 uniform float focus_y : hint_range(0.15, 0.85) = 0.54;
 uniform float focus_band : hint_range(0.05, 0.40) = 0.16;
 uniform float dof_strength : hint_range(0.0, 2.0) = 0.92;
