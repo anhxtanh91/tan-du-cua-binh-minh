@@ -1060,6 +1060,13 @@ func _interact_object(id: String) -> void:
 	var q_stage: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
 	var mq_out: String = str(SaveManager.flag("mq01_outcome"))
 
+	# Mở đầu Ch1: bấm F khi Kael còn nằm -> ngồi dậy (cơn đau đầu tiên) rồi mới lục ghế đẩu / đi ra cửa
+	if _cur_zone == "backroom" and not _woke_moved:
+		_trigger_first_movement_pain()
+		_p_dir_idx = 4
+		_p_facing_vec = Vector2(0.0, -1.0)
+		await get_tree().create_timer(0.9).timeout
+
 	if _side != null and _side.handles(id):
 		await _side.interact(id)
 		return
