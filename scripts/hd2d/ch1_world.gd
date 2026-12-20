@@ -4,6 +4,7 @@ extends RefCounted
 ## và một con trùm tuỳ chọn: Sói Đầu Đàn Bờm Bạc ở Con Đường Mòn.
 ## v1.04 (người dùng): sói chỉ ra ban ngày, bóng ma chỉ ra ban đêm. Mỗi điểm quái có một con sói
 ## và một bóng ma; đổi ca khi trời chuyển ngày/đêm, lúc Kael không đứng gần chỗ đó.
+## Sói Đầu Đàn Bờm Bạc là trùm: có mặt cả ngày lẫn đêm (người dùng).
 ## Gắn vào ch1_side_quests (_side): id tương tác bắt đầu bằng "sq_wl_".
 
 const B := preload("res://scripts/hd2d/ch1_builders.gd")
@@ -108,7 +109,6 @@ func _spawn_alpha() -> void:
 		"bounds": Rect2(-10.5, -8.5, 21.0, 17.0)}
 	_alpha = side._spawn_enemy("wagon", "wl_alpha", cfg, Vector3(7.2, 0.0, -5.6))
 	_alpha.died.connect(_on_alpha_died)
-	_alpha.visible = not h._is_night
 
 
 func _on_alpha_died() -> void:
@@ -181,10 +181,6 @@ func tick(delta: float) -> void:
 				_revive(e)
 			else:
 				e.visible = false
-	if _alpha != null and not _alpha.dead and _alpha._dying <= 0.0 and _alpha.visible == night:
-		if not _near("wagon", _alpha.position):
-			_alpha.visible = not night
-			_alpha.position = _alpha.home
 
 
 func _near(zone: String, local_pos: Vector3) -> bool:
@@ -216,6 +212,3 @@ func sync_shift() -> void:
 			e.dead = false
 			e._dying = 0.0
 			rec["dead_t"] = -1.0
-	if _alpha != null and not _alpha.dead:
-		_alpha.visible = not night
-		_alpha.position = _alpha.home
