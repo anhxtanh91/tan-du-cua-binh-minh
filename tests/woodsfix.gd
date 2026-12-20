@@ -40,10 +40,10 @@ func _run() -> void:
 	SaveManager.s("ch01_side/rot_start", GS.day + 1)
 	SaveManager.s("ch01_side/rot_day", GS.day + 2)
 	sc._enter_zone("woods", Vector3(-20.0, 0.05, 1.0), false)
-	for d in range(5):
-		await wait(0.6)
-		print("DAY+", d, " wither=", sc._side.wither_level())
-		if d in [0, 2, 4]:
+	for d in range(7):
+		await wait(0.8)
+		print("DAY+", d, " wither_day=", sc._side.wither_day(), " level=", sc._side.wither_level())
+		if d in [0, 2, 4, 5, 6]:
 			await shot("wither_%d" % d)
 		GS.day += 1
 	get_tree().quit()
