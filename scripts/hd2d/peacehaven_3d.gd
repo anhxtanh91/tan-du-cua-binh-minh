@@ -2052,7 +2052,7 @@ func _update_tree_occlusion(delta: float) -> void:
 		# tia nhìn từ camera (cao 5.2, lùi 8.8) tới Kael đi qua cây nếu cây cao hơn dz * 0.6
 		var occl: bool = dz > 0.1 and dz * 0.6 < h * 0.9 and absf(tp.x - pp.x) < w * 0.5
 		# cây đứng sát ống kính (to và nhoè vì DoF) cũng mờ đi
-		if _cam != null and _cam.global_position.z - tp.z < 5.0 and absf(tp.x - _cam.global_position.x) < 6.5:
+		if _cam != null and _cam.global_position.z - tp.z < 6.6 and absf(tp.x - _cam.global_position.x) < 7.0:
 			occl = true
 		var cur: float = float(sp.get_meta("fade", 0.0))
 		var tgt: float = 0.7 if occl else 0.0

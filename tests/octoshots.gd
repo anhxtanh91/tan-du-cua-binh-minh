@@ -50,7 +50,20 @@ func _run() -> void:
 		return
 	if "--woodsexits" in args:
 		var WB = load("res://scripts/hd2d/woods_big.gd")
-		var tests: Array = [["grove", KEY_A], ["well", KEY_S], ["den", KEY_S]]
+		for mv in [[Vector3(15.5, 0.05, 1.3), KEY_A, "cau"], [Vector3(2.0, 0.05, 6.5), KEY_D, "khe"], [Vector3(-3.0, 0.05, 12.0), KEY_S, "khe_nam"]]:
+			await at("woods", mv[0], "mv_" + mv[2])
+			var e1: InputEventKey = InputEventKey.new()
+			e1.keycode = mv[1]
+			e1.physical_keycode = mv[1]
+			e1.pressed = true
+			Input.parse_input_event(e1)
+			await wait(3.0)
+			var e2: InputEventKey = e1.duplicate()
+			e2.pressed = false
+			Input.parse_input_event(e2)
+			print("MOVE ", mv[2], " -> ", sc._player.position - sc.ZONE_OFFSETS["woods"])
+			await shot("mv_" + mv[2] + "_end")
+		var tests: Array = [["village", KEY_D], ["wagon", KEY_W], ["cliff", KEY_W], ["grove", KEY_A], ["well", KEY_S], ["den", KEY_S]]
 		SaveManager.set_quest("MQ_01_ROTTING_PRAYER", "ACTIVE")
 		for t in tests:
 			await at("woods", WB.ANCHORS[t[0] + "_spawn"], "wx_" + t[0])
@@ -78,7 +91,7 @@ func _run() -> void:
 	if "--woodsbig" in args:
 		var WB = load("res://scripts/hd2d/woods_big.gd")
 		var names: Array = ["village_spawn", "deer", "hub", "relic", "chest", "grove_spawn", "cliff_spawn", "wagon_spawn", "well_spawn", "den_spawn"]
-		var extra: Dictionary = {"cau_chinh": Vector3(11.5, 0.05, 2.8), "cau_nam": Vector3(0.0, 0.05, 18.0), "cau_den": Vector3(-20.0, 0.05, 23.0), "thac": Vector3(15.0, 0.05, -30.0)}
+		var extra: Dictionary = {"cau_chinh": Vector3(9.8, 0.1, 2.6), "cau_nam": Vector3(-1.5, 0.1, 19.0), "cau_den": Vector3(-15.0, 0.1, 23.0), "thac": Vector3(21.0, 0.05, -30.0), "bo_suoi": Vector3(4.0, 0.05, 6.0)}
 		if "--dbg" in args:
 			names = ["grove_spawn", "village_spawn"]
 			extra = {}

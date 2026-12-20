@@ -21,7 +21,7 @@ const ANCHORS := {
 	"cliff_exit": Vector3(-9.0, 0.0, -34.4), "cliff_spawn": Vector3(-8.8, 0.05, -31.4),
 	"grove_exit": Vector3(-55.6, 0.0, -8.0), "grove_spawn": Vector3(-52.4, 0.05, -7.8),
 	"well_exit": Vector3(-3.0, 0.0, 34.4), "well_spawn": Vector3(-3.0, 0.05, 31.2),
-	"den_exit": Vector3(-26.0, 0.0, 34.4), "den_spawn": Vector3(-25.6, 0.05, 31.2),
+	"den_exit": Vector3(-14.0, 0.0, 34.4), "den_spawn": Vector3(-14.0, 0.05, 31.2),
 	"hub": Vector3(-9.0, 0.0, 2.0),
 	"relic": Vector3(-13.6, 0.0, -2.6), "ruin": Vector3(-14.4, 0.0, -6.0),
 	"deer": Vector3(24.0, 0.0, -5.6),
@@ -40,13 +40,19 @@ const PATHS := {
 	"cliff": [Vector2(-9.0, 2.0), Vector2(-11.0, -7.0), Vector2(-6.0, -15.0), Vector2(-8.0, -24.0), Vector2(-9.0, -38.0)],
 	"grove": [Vector2(-9.0, 2.0), Vector2(-18.0, 0.0), Vector2(-27.0, -5.0), Vector2(-37.0, -3.0), Vector2(-46.0, -8.0), Vector2(-59.0, -8.0)],
 	"south": [Vector2(-9.0, 2.0), Vector2(-7.0, 9.0), Vector2(-3.0, 15.0), Vector2(-1.5, 19.0), Vector2(-3.0, 26.0), Vector2(-3.0, 38.0)],
-	"den": [Vector2(-7.0, 9.0), Vector2(-14.0, 14.0), Vector2(-20.0, 19.0), Vector2(-23.0, 26.0), Vector2(-26.0, 38.0)],
+	"den": [Vector2(-7.0, 9.0), Vector2(-12.0, 14.0), Vector2(-15.0, 20.0), Vector2(-15.0, 27.0), Vector2(-14.0, 38.0)],
 }
 const PATH_W := {"main": 2.8, "wagon": 2.2, "cliff": 2.2, "grove": 2.3, "south": 2.2, "den": 2.0}
 
 const STREAM: Array[Vector2] = [Vector2(15.0, -40.0), Vector2(15.0, -36.0), Vector2(13.0, -26.0), Vector2(11.0, -14.0),
 	Vector2(10.0, -4.0), Vector2(9.5, 3.0), Vector2(7.0, 10.0), Vector2(1.0, 17.5), Vector2(-8.0, 21.0), Vector2(-18.0, 24.0),
 	Vector2(-28.0, 28.0), Vector2(-40.0, 30.0), Vector2(-52.0, 31.0), Vector2(-66.0, 32.0)]
+
+# Khe suối (v1.03b, theo 5 ảnh mẫu Octopath của người dùng): nước nằm sâu dưới hai vách đất nhiều tầng.
+# Mỗi tầng: [bán kính vách tính từ tim suối, cao độ mặt tầng]. Vách cuối cùng lên tới mặt đất y = 0.
+const WATER_Y := -3.1
+const RAVINE_TIERS := [[2.7, -2.05], [3.6, -1.02], [4.45, 0.0]]
+const RAVINE_R := 5.05   # trong bán kính này là khe: không đi được, không đặt cây cỏ
 
 # Đồi cỏ nhiều tầng giữa các nhánh đường: [tâm x, tâm z, rộng, sâu, cao, số tầng]
 const HILLS := [
@@ -147,11 +153,7 @@ static func build(parent: Node3D) -> Dictionary:
 	var stream: PackedVector2Array = smooth(STREAM, 0.8)
 
 	_build_ground(parent, stream)
-	var water_mat: ShaderMaterial = ShaderMaterial.new()
-	water_mat.shader = load("res://shaders/stream_water.gdshader")
-	var water: MeshInstance3D = ribbon(stream, 3.0, -0.42, water_mat)
-	water.name = "stream"
-	parent.add_child(water)
+	_build_ravine(parent, stream)
 
 	# Đường mòn sỏi (mỗi nhánh cao hơn một chút để chỗ giao nhau không nhấp nháy)
 	var bridges: Array = _find_bridges(lines, stream)
@@ -162,8 +164,9 @@ static func build(parent: Node3D) -> Dictionary:
 		sm.shader = load("res://shaders/trail_path.gdshader")
 		sm.set_shader_parameter("road_tex", gravel)
 		sm.set_shader_parameter("road_w", float(PATH_W[k]))
+		sm.set_shader_parameter("tint", Color(0.80, 0.84, 0.88))   # sỏi xám lạnh như ảnh mẫu
 		# bỏ đoạn đường nằm trên lòng suối (mặt cầu thay chỗ)
-		for piece in _split_at_bridges(lines[k], bridges, 3.4):
+		for piece in _split_at_ravine(lines[k], stream):
 			if piece.size() < 2:
 				continue
 			var rb: MeshInstance3D = ribbon(piece, float(PATH_W[k]), 0.018 + 0.003 * yi, sm)
@@ -171,7 +174,7 @@ static func build(parent: Node3D) -> Dictionary:
 			parent.add_child(rb)
 		yi += 1
 	for br in bridges:
-		_build_bridge(parent, br["pos"], br["dir"])
+		_build_bridge(parent, br["pos"], br["dir"], float(br["len"]))
 	refs["bridges"] = bridges
 	_stream_blockers(parent, stream, bridges)
 	_build_waterfall(parent)
@@ -181,14 +184,15 @@ static func build(parent: Node3D) -> Dictionary:
 	for hdef in HILLS:
 		var c2: Vector2 = Vector2(hdef[0], hdef[1])
 		var rad: float = maxf(hdef[2], hdef[3]) * 0.5 + 1.6
-		var ok: bool = dist_to_line(c2, stream) > rad + 1.4
+		var ok: bool = dist_to_line(c2, stream) > rad + RAVINE_R + 0.6
 		for k in lines.keys():
 			if dist_to_line(c2, lines[k]) < rad + 1.2:
 				ok = false
 		if not ok:
 			continue
 		hills.append(hdef)
-		O.terrace(parent, Vector3(c2.x, 0.0, c2.y), hdef[2], hdef[3], hdef[4], 900 + hills.size() * 17, int(hdef[5]), true, true, 22.0)
+		# nhiều tầng mỏng xếp chồng như ảnh mẫu
+		O.terrace(parent, Vector3(c2.x, 0.0, c2.y), hdef[2], hdef[3], float(hdef[4]) * 1.3, 900 + hills.size() * 17, int(hdef[5]) + 1, true, true, 22.0)
 
 	# Viền bản đồ: dãy bậc thềm quanh mép (chừa lối ra và chỗ suối chảy), núi cao phía Bắc
 	var gaps: Array = []
@@ -212,7 +216,7 @@ static func build(parent: Node3D) -> Dictionary:
 		while gz < RECT.end.y - 1.0:
 			var p: Vector2 = Vector2(gx + rng.randf_range(-1.3, 1.3), gz + rng.randf_range(-1.3, 1.3))
 			gz += 3.1
-			if not _free_spot(p, lines, stream, hills, keep_clear, 3.0, 3.6):
+			if not _free_spot(p, lines, stream, hills, keep_clear, 3.0, RAVINE_R + 1.6):
 				continue
 			if p.y > 21.0:
 				# dải phía Nam sát camera: chỉ bụi thấp, không cây cao che màn hình
@@ -235,7 +239,7 @@ static func build(parent: Node3D) -> Dictionary:
 			var nrm: Vector2 = Vector2(-(b - a).normalized().y, (b - a).normalized().x)
 			var side: float = 1.0 if rng.randf() < 0.5 else -1.0
 			var q: Vector2 = a + nrm * side * (float(PATH_W[k]) * 0.5 + rng.randf_range(0.5, 1.6))
-			if dist_to_line(q, stream) > 2.6 and RECT.grow(-0.5).has_point(q):
+			if dist_to_line(q, stream) > RAVINE_R + 0.5 and RECT.grow(-0.5).has_point(q):
 				if rng.randf() < 0.75:
 					O.clump(parent, Vector3(q.x, 0.0, q.y), rng.randf_range(0.022, 0.03))
 				else:
@@ -247,18 +251,22 @@ static func build(parent: Node3D) -> Dictionary:
 		var b2: Vector2 = stream[si + 1]
 		var n2: Vector2 = Vector2(-(b2 - a2).normalized().y, (b2 - a2).normalized().x)
 		var side2: float = 1.0 if rng.randf() < 0.5 else -1.0
-		var q2: Vector2 = a2 + n2 * side2 * rng.randf_range(2.1, 2.8)
+		var q2: Vector2 = a2 + n2 * side2 * rng.randf_range(RAVINE_R + 0.3, RAVINE_R + 1.2)
 		var near_bridge: bool = false
 		for br in bridges:
-			if q2.distance_to(br["pos"]) < 4.0:
+			if q2.distance_to(br["pos"]) < 7.5:
 				near_bridge = true
 		if not near_bridge and RECT.has_point(q2):
 			var tex: String = ["res://assets/env/rock.png", "res://assets/env/rock2.png", "res://assets/env/fern.png", "res://assets/env/stone.png"][rng.randi_range(0, 3)]
 			B.add_prop_spr(parent, tex, Vector3(q2.x, 0.0, q2.y), rng.randf_range(0.03, 0.045), true)
+		# đá nhô lên giữa dòng nước
+		if rng.randf() < 0.35 and not near_bridge:
+			var q3: Vector2 = a2 + n2 * rng.randf_range(-1.8, 1.8)
+			B.add_prop_spr(parent, "res://assets/env/rock2.png" if rng.randf() < 0.5 else "res://assets/env/stone.png", Vector3(q3.x, WATER_Y - 0.12, q3.y), rng.randf_range(0.03, 0.04), false)
 		si += rng.randi_range(3, 6)
 	for i in range(70):
 		var p3: Vector2 = Vector2(rng.randf_range(RECT.position.x + 2.0, RECT.end.x - 2.0), rng.randf_range(RECT.position.y + 2.0, RECT.end.y - 2.0))
-		if _free_spot(p3, lines, stream, hills, [], 1.8, 2.6):
+		if _free_spot(p3, lines, stream, hills, [], 1.8, RAVINE_R + 0.6):
 			O.clump(parent, Vector3(p3.x, 0.0, p3.y), rng.randf_range(0.022, 0.03))
 
 	# Biển chỉ đường ở các ngã rẽ
@@ -338,9 +346,10 @@ static func _build_ground(parent: Node3D, stream: PackedVector2Array) -> void:
 		for ix in range(nx + 1):
 			var p: Vector2 = Vector2(x0 + ix * cell, z0 + iz * cell)
 			var d: float = dist_to_line(p, stream)
-			var depth: float = 1.0 - smoothstep(0.9, 2.4, d)
-			hts[iz * (nx + 1) + ix] = -1.05 * depth
-			var mud: float = 1.0 - smoothstep(1.6, 3.0, d)
+			# đáy khe nằm khuất dưới các tầng vách (_build_ravine); từ RAVINE_R trở ra là mặt đất phẳng
+			var depth: float = 1.0 - smoothstep(4.0, RAVINE_R - 0.05, d)
+			hts[iz * (nx + 1) + ix] = -4.3 * depth
+			var mud: float = 0.0
 			cols[iz * (nx + 1) + ix] = Color(1.0, 1.0, 1.0).lerp(Color(0.58, 0.50, 0.40), mud)
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -365,7 +374,17 @@ static func _build_ground(parent: Node3D, stream: PackedVector2Array) -> void:
 	gm.vertex_color_use_as_albedo = true
 	mi.material_override = gm
 	parent.add_child(mi)
-	mi.create_trimesh_collision()
+	# Va chạm mặt đất là một mặt phẳng y = 0: lòng khe đã bị hộp chắn ẩn chặn hết, nên Kael không bao giờ
+	# lún vào chỗ lưới cao độ dốc xuống mép khe.
+	var body: StaticBody3D = StaticBody3D.new()
+	body.name = "ground_body"
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var bs: BoxShape3D = BoxShape3D.new()
+	bs.size = Vector3(x1 - x0, 1.0, z1 - z0)
+	cs.shape = bs
+	cs.position = Vector3((x0 + x1) * 0.5, -0.5, (z0 + z1) * 0.5)
+	body.add_child(cs)
+	parent.add_child(body)
 
 
 static func _find_bridges(lines: Dictionary, stream: PackedVector2Array) -> Array:
@@ -381,7 +400,11 @@ static func _find_bridges(lines: Dictionary, stream: PackedVector2Array) -> Arra
 						if (o["pos"] as Vector2).distance_to(hit) < 3.0:
 							dup = true
 					if not dup:
-						out.append({"pos": hit, "dir": (ln[i + 1] - ln[i]).normalized(), "path": k, "width": float(PATH_W[k])})
+						var pd: Vector2 = (ln[i + 1] - ln[i]).normalized()
+						var sd: Vector2 = (stream[j + 1] - stream[j]).normalized()
+						var sin_a: float = maxf(0.35, absf(pd.cross(sd)))
+						out.append({"pos": hit, "dir": pd, "path": k, "width": float(PATH_W[k]),
+							"len": minf(15.0, 2.0 * (RAVINE_R + 0.5) / sin_a)})
 	return out
 
 
@@ -405,13 +428,12 @@ static func _split_at_bridges(line: PackedVector2Array, bridges: Array, r: float
 
 
 ## Cầu gỗ: ván ngang, dầm hai bên, cột và tay vịn; va chạm phẳng cho mặt cầu và tay vịn chặn hai bên.
-static func _build_bridge(parent: Node3D, pos: Vector2, dir: Vector2) -> void:
+static func _build_bridge(parent: Node3D, pos: Vector2, dir: Vector2, L: float = 7.2) -> void:
 	var root: Node3D = Node3D.new()
 	root.name = "bridge"
 	root.position = Vector3(pos.x, 0.0, pos.y)
 	root.rotation.y = atan2(-dir.y, dir.x)   # trục x cục bộ = hướng đường
 	parent.add_child(root)
-	var L: float = 7.2
 	var W: float = 2.6
 	var plank: StandardMaterial3D = B.make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(0.5, 1.0, 1.0), 0.9, Color(0.78, 0.62, 0.46))
 	var beam: StandardMaterial3D = B.make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(2.0, 0.3, 1.0), 0.9, Color(0.50, 0.38, 0.28))
@@ -440,6 +462,27 @@ static func _build_bridge(parent: Node3D, pos: Vector2, dir: Vector2) -> void:
 			rail.rotation.z = atan2(yb - ya, xb - xa)
 		# va chạm tay vịn (ẩn)
 		B.add_box(root, Vector3(0.0, 0.6, sz), Vector3(L, 1.2, 0.2), beam, true, false).visible = false
+	# Giàn đỡ như ảnh mẫu: cột chống xuống tận mặt nước, giằng chéo chữ X giữa các cột
+	var post_m: StandardMaterial3D = B.make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(0.3, 2.0, 1.0), 0.9, Color(0.42, 0.32, 0.24))
+	var nb: int = maxi(3, int(round(L / 2.6)))
+	var xs: Array = []
+	for b in range(nb + 1):
+		xs.append(-L * 0.5 + 0.5 + (L - 1.0) * float(b) / float(nb))
+	for sz in [-W * 0.5 + 0.1, W * 0.5 - 0.1]:
+		for x in xs:
+			B.add_box(root, Vector3(x, (WATER_Y - 0.4) * 0.5 - 0.1, sz), Vector3(0.16, -(WATER_Y - 0.4) - 0.2, 0.16), post_m, false, true)
+		for b in range(nb):
+			var xa: float = xs[b]
+			var xb: float = xs[b + 1]
+			var ya: float = -0.25
+			var yb: float = WATER_Y + 0.25
+			var ln2: float = Vector2(xb - xa, ya - yb).length()
+			for sgn in [1.0, -1.0]:
+				var br2: MeshInstance3D = B.add_box(root, Vector3((xa + xb) * 0.5, (ya + yb) * 0.5, sz), Vector3(ln2, 0.08, 0.08), post_m, false, true)
+				br2.rotation.z = sgn * atan2(ya - yb, xb - xa)
+	# xà ngang dưới mặt cầu
+	for x in xs:
+		B.add_box(root, Vector3(x, -0.2, 0.0), Vector3(0.14, 0.14, W + 0.1), post_m, false, true)
 	# va chạm mặt cầu (phẳng, ngang mặt đất)
 	B.add_box(root, Vector3(0.0, -0.08, 0.0), Vector3(L + 0.6, 0.2, W), plank, true, false).visible = false
 	# đá kê hai đầu cầu
@@ -450,22 +493,195 @@ static func _build_bridge(parent: Node3D, pos: Vector2, dir: Vector2) -> void:
 
 ## Lòng suối không lội qua được: hộp va chạm ẩn dọc theo dòng, chừa khúc có cầu.
 static func _stream_blockers(parent: Node3D, stream: PackedVector2Array, bridges: Array) -> void:
+	## Khe suối không xuống được: hộp va chạm ẩn rộng bằng cả khe dọc theo dòng, chỉ chừa đúng lối cầu.
 	var i: int = 0
 	while i < stream.size() - 1:
 		var a: Vector2 = stream[i]
-		var j: int = mini(i + 3, stream.size() - 1)
+		var j: int = mini(i + 2, stream.size() - 1)
 		var b: Vector2 = stream[j]
 		i = j
 		var c: Vector2 = (a + b) * 0.5
 		var skip: bool = false
 		for br in bridges:
-			if c.distance_to(br["pos"]) < 4.2:
+			var bp: Vector2 = br["pos"]
+			var bd: Vector2 = br["dir"]
+			if c.distance_to(bp) < 9.0 and absf((c - bp).cross(bd)) < float(br["width"]) * 0.5 + 0.9:
 				skip = true
 		if skip:
 			continue
-		var bx: MeshInstance3D = B.add_box(parent, Vector3(c.x, 1.0, c.y), Vector3(a.distance_to(b) + 0.4, 3.0, 2.4), O.side_mat(), true, false)
+		var bx: MeshInstance3D = B.add_box(parent, Vector3(c.x, 0.0, c.y), Vector3(a.distance_to(b) + 0.5, 4.0, RAVINE_R * 2.0 - 0.1), O.side_mat(), true, false)
 		bx.visible = false
 		bx.rotation.y = atan2(-(b - a).y, (b - a).x)
+
+
+static func _split_at_ravine(line: PackedVector2Array, stream: PackedVector2Array) -> Array:
+	var pieces: Array = []
+	var cur: PackedVector2Array = PackedVector2Array()
+	for p in line:
+		if dist_to_line(p, stream) < RAVINE_R - 0.2:
+			if cur.size() > 1:
+				pieces.append(cur)
+			cur = PackedVector2Array()
+		else:
+			cur.append(p)
+	if cur.size() > 1:
+		pieces.append(cur)
+	return pieces
+
+
+## Gợn của mép vách: mỗi bờ, mỗi tầng một nhịp riêng để vách trông tự nhiên.
+static func _wob(s_m: float, side: float, tier: int) -> float:
+	var ph: float = float(tier) * 1.7 + (0.0 if side > 0.0 else 3.1)
+	return 0.22 * sin(s_m * 0.55 + ph) + 0.12 * sin(s_m * 1.37 + ph * 2.3) + 0.06 * sin(s_m * 3.1 + ph * 0.7)
+
+
+## Thêm tứ giác a-b-c-d (theo vòng), tự đảo thứ tự đỉnh để mặt trước quay về phía `face`.
+static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, face: Vector3, nrm: Vector3, uva: Vector2, uvb: Vector2, uvc: Vector2, uvd: Vector2) -> void:
+	var tris: Array = [[a, uva, b, uvb, c, uvc], [a, uva, c, uvc, d, uvd]]
+	for t in tris:
+		var p0: Vector3 = t[0]
+		var p1: Vector3 = t[2]
+		var p2: Vector3 = t[4]
+		var order: Array = [0, 2, 4]
+		# Godot: mặt trước là chiều kim đồng hồ -> (p1-p0)x(p2-p0) hướng ra xa người nhìn
+		if (p1 - p0).cross(p2 - p0).dot(face) > 0.0:
+			order = [0, 4, 2]
+		for o in order:
+			st.set_normal(nrm)
+			st.set_uv(t[o + 1])
+			st.add_vertex(t[o])
+
+
+## Khe suối kiểu Octopath: mặt nước sâu, hai bờ là các tầng vách đất rêu có mép cỏ rủ, sương mỏng phía trên.
+static func _build_ravine(parent: Node3D, stream: PackedVector2Array) -> void:
+	var n: int = stream.size()
+	var arc: PackedFloat32Array = PackedFloat32Array()
+	arc.resize(n)
+	var nrms: PackedVector2Array = PackedVector2Array()
+	nrms.resize(n)
+	var acc: float = 0.0
+	for i in range(n):
+		if i > 0:
+			acc += stream[i].distance_to(stream[i - 1])
+		arc[i] = acc
+		var a: Vector2 = stream[maxi(i - 1, 0)]
+		var b: Vector2 = stream[mini(i + 1, n - 1)]
+		var d: Vector2 = (b - a).normalized()
+		nrms[i] = Vector2(-d.y, d.x)
+	var walls: SurfaceTool = SurfaceTool.new()
+	walls.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tops: SurfaceTool = SurfaceTool.new()
+	tops.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lips: SurfaceTool = SurfaceTool.new()
+	lips.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nt: int = RAVINE_TIERS.size()
+	for side in [1.0, -1.0]:
+		for i in range(n - 1):
+			var pts: Array = []   # [i, i+1]
+			for k in [i, i + 1]:
+				var c: Vector2 = stream[k]
+				var nv: Vector2 = nrms[k] * side
+				var rs: Array = []
+				for t in range(nt):
+					rs.append(float(RAVINE_TIERS[t][0]) + _wob(arc[k], side, t))
+				pts.append([c, nv, rs])
+			for t in range(nt):
+				var y_lo: float = WATER_Y - 0.6 if t == 0 else float(RAVINE_TIERS[t - 1][1])
+				var y_hi: float = float(RAVINE_TIERS[t][1])
+				var c0: Vector2 = pts[0][0]
+				var c1: Vector2 = pts[1][0]
+				var n0: Vector2 = pts[0][1]
+				var n1: Vector2 = pts[1][1]
+				var r0: float = pts[0][2][t]
+				var r1: float = pts[1][2][t]
+				var w0: Vector2 = c0 + n0 * r0
+				var w1: Vector2 = c1 + n1 * r1
+				# vách: mặt quay vào lòng suối, pháp tuyến hơi ngửa lên và chếch về phía camera cho khỏi tối đen
+				var inward: Vector3 = Vector3(-n0.x, 0.0, -n0.y)
+				var wn: Vector3 = (inward * 0.62 + Vector3(0.0, 0.45, 0.0) + Vector3(0.0, 0.0, 0.35)).normalized()
+				var bulge: float = 0.18
+				var wm0: Vector2 = c0 + n0 * (r0 - bulge)
+				var wm1: Vector2 = c1 + n1 * (r1 - bulge)
+				var ym: float = (y_lo + y_hi) * 0.5
+				var u0: float = arc[i] / 2.6
+				var u1: float = arc[i + 1] / 2.6
+				_quad(walls, Vector3(w0.x, y_hi, w0.y), Vector3(w1.x, y_hi, w1.y), Vector3(wm1.x, ym, wm1.y), Vector3(wm0.x, ym, wm0.y), inward, wn,
+					Vector2(u0, 0.0), Vector2(u1, 0.0), Vector2(u1, 0.5), Vector2(u0, 0.5))
+				_quad(walls, Vector3(wm0.x, ym, wm0.y), Vector3(wm1.x, ym, wm1.y), Vector3(w1.x, y_lo, w1.y), Vector3(w0.x, y_lo, w0.y), inward, wn,
+					Vector2(u0, 0.5), Vector2(u1, 0.5), Vector2(u1, 1.0), Vector2(u0, 1.0))
+				# mặt tầng: từ mép vách này ra tới vách tầng kế (tầng trên cùng phủ thêm ra ngoài khe)
+				var ro0: float = (float(pts[0][2][t + 1]) if t + 1 < nt else RAVINE_R + 1.4)
+				var ro1: float = (float(pts[1][2][t + 1]) if t + 1 < nt else RAVINE_R + 1.4)
+				var o0: Vector2 = c0 + n0 * ro0
+				var o1: Vector2 = c1 + n1 * ro1
+				var ty: float = y_hi + (0.012 if t == nt - 1 else 0.0)
+				var ii0: Vector2 = c0 + n0 * (r0 - 0.06)
+				var ii1: Vector2 = c1 + n1 * (r1 - 0.06)
+				_quad(tops, Vector3(ii0.x, ty, ii0.y), Vector3(ii1.x, ty, ii1.y), Vector3(o1.x, ty, o1.y), Vector3(o0.x, ty, o0.y), Vector3.UP, Vector3.UP,
+					Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+				# mép cỏ rủ xuống vách
+				var l0: Vector2 = c0 + n0 * (r0 - 0.1)
+				var l1: Vector2 = c1 + n1 * (r1 - 0.1)
+				_quad(lips, Vector3(l0.x, y_hi - 0.02, l0.y), Vector3(l1.x, y_hi - 0.02, l1.y), Vector3(l1.x, y_hi - 0.42, l1.y), Vector3(l0.x, y_hi - 0.42, l0.y), inward, Vector3.UP,
+					Vector2(u0 * 0.9, 0.0), Vector2(u1 * 0.9, 0.0), Vector2(u1 * 0.9, 1.0), Vector2(u0 * 0.9, 1.0))
+	var wall_mi: MeshInstance3D = MeshInstance3D.new()
+	wall_mi.name = "ravine_walls"
+	wall_mi.mesh = walls.commit()
+	wall_mi.material_override = O._blob_wall_mat()
+	parent.add_child(wall_mi)
+	var top_mi: MeshInstance3D = MeshInstance3D.new()
+	top_mi.name = "ravine_ledges"
+	top_mi.mesh = tops.commit()
+	top_mi.material_override = O._foot_mat()
+	parent.add_child(top_mi)
+	var lip_mi: MeshInstance3D = MeshInstance3D.new()
+	lip_mi.name = "ravine_lips"
+	lip_mi.mesh = lips.commit()
+	lip_mi.material_override = O._lip_strip_mat()
+	lip_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(lip_mi)
+	# đáy tối dưới làn nước trong + mặt nước rộng
+	var bed_m: StandardMaterial3D = StandardMaterial3D.new()
+	bed_m.albedo_color = Color(0.10, 0.16, 0.16)
+	bed_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var bed: MeshInstance3D = ribbon(stream, 6.2, WATER_Y - 0.7, bed_m)
+	parent.add_child(bed)
+	var water_mat: ShaderMaterial = ShaderMaterial.new()
+	water_mat.shader = load("res://shaders/stream_water.gdshader")
+	water_mat.set_shader_parameter("deep", Color(0.10, 0.28, 0.30))
+	water_mat.set_shader_parameter("shallow", Color(0.34, 0.58, 0.56))
+	var water: MeshInstance3D = ribbon(stream, 5.7, WATER_Y, water_mat)
+	water.name = "stream"
+	parent.add_child(water)
+	# sương mỏng bay trên khe
+	var mist_tex: GradientTexture2D = GradientTexture2D.new()
+	var g: Gradient = Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	mist_tex.gradient = g
+	mist_tex.fill = GradientTexture2D.FILL_RADIAL
+	mist_tex.fill_from = Vector2(0.5, 0.5)
+	mist_tex.fill_to = Vector2(1.0, 0.5)
+	mist_tex.width = 64
+	mist_tex.height = 64
+	var mm: StandardMaterial3D = StandardMaterial3D.new()
+	mm.albedo_texture = mist_tex
+	mm.albedo_color = Color(0.92, 0.96, 1.0, 0.22)
+	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mm.no_depth_test = false
+	var k2: int = 3
+	while k2 < n - 1:
+		var q: MeshInstance3D = MeshInstance3D.new()
+		var qm: QuadMesh = QuadMesh.new()
+		qm.size = Vector2(7.0, 3.2)
+		q.mesh = qm
+		q.material_override = mm
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.position = Vector3(stream[k2].x, WATER_Y + 1.1, stream[k2].y)
+		parent.add_child(q)
+		k2 += 9
 
 
 ## Thác nước đổ từ dãy núi phía Bắc xuống đầu suối, bụi nước trắng ở chân thác.
@@ -486,8 +702,8 @@ static func _build_waterfall(parent: Node3D) -> void:
 	var w: float = 2.4
 	var segs: int = 8
 	for s in range(segs):
-		var ya: float = top - top * float(s) / segs
-		var yb: float = top - top * float(s + 1) / segs
+		var ya: float = top - (top - WATER_Y - 0.6) * float(s) / segs
+		var yb: float = top - (top - WATER_Y - 0.6) * float(s + 1) / segs
 		var za: float = lerpf(zt, zb, pow(float(s) / segs, 2.0))
 		var zb2: float = lerpf(zt, zb, pow(float(s + 1) / segs, 2.0))
 		var va: float = float(s) / segs * top
@@ -517,7 +733,7 @@ static func _build_waterfall(parent: Node3D) -> void:
 		sp.rings = 5
 		s2.mesh = sp
 		s2.material_override = mist_m
-		s2.position = Vector3(15.0 + (float(i) - 2.0) * 0.55, -0.25, -37.2 + 0.25 * float(i % 2))
+		s2.position = Vector3(15.0 + (float(i) - 2.0) * 0.55, WATER_Y + 0.15, -37.2 + 0.25 * float(i % 2))
 		s2.name = "mist_%d" % i
 		s2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(s2)
