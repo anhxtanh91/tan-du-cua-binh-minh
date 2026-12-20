@@ -686,15 +686,8 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	# Detailed Medieval Stone Well with hollow water shaft, oak posts, gabled shingle roof, winch & bucket!
 	_build_village_well(parent, Vector3(0.0, 0.0, 0.0), mat_stone, mat_wood, mat_roof_terra)
 
-	# Wooden Notice Board (Missing-Persons Notices) placed cleanly NE of well
-	add_box(parent, Vector3(2.45, 0.78, -2.05), Vector3(0.12, 1.56, 0.12), mat_wood, true, true)
-	add_box(parent, Vector3(3.65, 0.78, -2.05), Vector3(0.12, 1.56, 0.12), mat_wood, true, true)
-	add_box(parent, Vector3(3.05, 1.12, -2.05), Vector3(1.38, 0.82, 0.10), mat_wood, false, true)
-	add_box(parent, Vector3(3.05, 1.60, -2.05), Vector3(1.58, 0.12, 0.30), mat_roof_terra, false, true)
-	var paper_m: StandardMaterial3D = StandardMaterial3D.new()
-	paper_m.albedo_color = Color(0.95, 0.91, 0.78)
-	for px in [2.66, 2.94, 3.22, 3.44]:
-		add_box(parent, Vector3(px, 1.12 + (0.06 if int(px * 10) % 2 == 0 else -0.05), -1.98), Vector3(0.20, 0.28, 0.02), paper_m, false, false)
+	# v1.03i: bảng thông báo vẽ chi tiết + chim sẻ đậu trên mái (bay đi khi có người lại gần)
+	_build_notice_board(parent, Vector3(3.05, 0.0, -2.05))
 
 	# Detailed Slatted Wooden Park Bench with iron legs & armrests (NW plaza, wide walkable margin!)
 	_build_park_bench(parent, Vector3(-3.4, 0.0, -2.1), mat_wood)
@@ -1025,22 +1018,107 @@ static func _build_market_stall(parent: Node3D, pos: Vector3, mat_wood: Material
 	roof.rotation_degrees = Vector3(12.0, 0.0, 0.0)
 
 
+static func _well_tex(name: String, tint: Color = Color.WHITE, rough: float = 0.9) -> StandardMaterial3D:
+	return make_mat("res://assets/hd2d/well/%s.png" % name, Vector3(1, 1, 1), rough, tint)
+
+
+## Vòng tường tròn (mặt ngoài hoặc mặt trong) có UV quấn quanh, dùng cho thành giếng.
+static func _well_ring(parent: Node3D, r: float, y0: float, y1: float, segs: int, u_rep: float, mat: Material, inward: bool) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in segs:
+		var a0: float = TAU * float(i) / float(segs)
+		var a1: float = TAU * float(i + 1) / float(segs)
+		var p0 := Vector3(cos(a0) * r, y0, sin(a0) * r)
+		var p1 := Vector3(cos(a1) * r, y0, sin(a1) * r)
+		var q0 := Vector3(p0.x, y1, p0.z)
+		var q1 := Vector3(p1.x, y1, p1.z)
+		var u0: float = u_rep * float(i) / float(segs)
+		var u1: float = u_rep * float(i + 1) / float(segs)
+		var n0 := Vector3(cos(a0), 0.0, sin(a0)) * (-1.0 if inward else 1.0)
+		var n1 := Vector3(cos(a1), 0.0, sin(a1)) * (-1.0 if inward else 1.0)
+		var tri := [[p0, n0, Vector2(u0, 1.0)], [q0, n0, Vector2(u0, 0.0)], [q1, n1, Vector2(u1, 0.0)],
+			[p0, n0, Vector2(u0, 1.0)], [q1, n1, Vector2(u1, 0.0)], [p1, n1, Vector2(u1, 1.0)]]
+		if not inward:   # Godot: mặt trước theo chiều kim đồng hồ
+			tri = [tri[0], tri[2], tri[1], tri[3], tri[5], tri[4]]
+		for v in tri:
+			st.set_normal(v[1])
+			st.set_uv(v[2])
+			st.add_vertex(v[0])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi
+
+
+## Đĩa tròn phẳng (mặt nước, đáy giếng).
+static func _well_disc(parent: Node3D, r: float, y: float, segs: int, mat: Material) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in segs:
+		var a0: float = TAU * float(i) / float(segs)
+		var a1: float = TAU * float(i + 1) / float(segs)
+		for v in [Vector3.ZERO, Vector3(cos(a1), 0.0, sin(a1)), Vector3(cos(a0), 0.0, sin(a0))]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(0.5 + v.x * 0.5, 0.5 + v.z * 0.5))
+			st.add_vertex(Vector3(v.x * r, y, v.z * r))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+static func _well_bucket(parent: Node3D, pos: Vector3, scale: float, with_handle: bool) -> Node3D:
+	var b := Node3D.new()
+	b.position = pos
+	parent.add_child(b)
+	var stave := _well_tex("bucket", Color.WHITE, 0.85)
+	var inside := StandardMaterial3D.new()
+	inside.albedo_color = Color(0.30, 0.20, 0.13)
+	add_cyl(b, Vector3(0.0, 0.14 * scale, 0.0), 0.17 * scale, 0.13 * scale, 0.28 * scale, stave, 14, false, true)
+	add_cyl(b, Vector3(0.0, 0.265 * scale, 0.0), 0.155 * scale, 0.155 * scale, 0.02, inside, 14, false, false)
+	if with_handle:
+		var iron := StandardMaterial3D.new()
+		iron.albedo_color = Color(0.22, 0.22, 0.25)
+		iron.metallic = 0.6
+		iron.roughness = 0.5
+		for k in 7:
+			var t: float = PI * float(k) / 6.0
+			var seg := add_box(b, Vector3(cos(t) * 0.17 * scale, (0.30 + sin(t) * 0.14) * scale, 0.0), Vector3(0.05, 0.018, 0.018) * scale * 1.4, iron, false, false)
+			seg.rotation.z = t + PI * 0.5
+	return b
+
+
 static func _build_village_well(parent: Node3D, pos: Vector3, mat_stone: Material, mat_wood: Material, mat_roof: Material) -> void:
-	## Classic Medieval Octopath Stone Well: hollow circular masonry shaft, deep water, oak posts, gabled roof, winch & bucket!
+	## v1.03i: giếng đá vẽ lại chi tiết — thành tròn xếp đá cuội có rêu, bệ đá, nắp đá đẽo từng viên,
+	## khung gỗ sồi có chân đá và thanh chống chéo, mái ván gỗ lợp so le, trục quay quấn thừng, tay quay sắt,
+	## gầu treo trên miệng giếng, nước sâu tối, gầu và đá rơi quanh chân giếng.
 	var w: Node3D = Node3D.new()
+	w.name = "VillageWell"
 	w.position = pos
 	parent.add_child(w)
-	var wood_dk: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(1, 1, 1), 0.86, Color(0.46, 0.32, 0.22))
-	var iron_m: StandardMaterial3D = StandardMaterial3D.new()
-	iron_m.albedo_color = Color(0.20, 0.21, 0.25)
-	iron_m.metallic = 0.68
-	iron_m.roughness = 0.44
-	var rope_m: StandardMaterial3D = StandardMaterial3D.new()
-	rope_m.albedo_color = Color(0.76, 0.64, 0.42)
-	rope_m.roughness = 0.96
-	var barrel_m: StandardMaterial3D = make_mat("res://assets/hd2d/barrel_wood.png", Vector3(1.5, 1, 1), 0.86, Color.WHITE)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var shaft_m := _well_tex("shaft")
+	var plinth_m := _well_tex("plinth")
+	var inner_m := _well_tex("inner")
+	var cope_m := _well_tex("coping", Color(0.80, 0.78, 0.74))
+	var timber_m := _well_tex("timber", Color.WHITE, 0.92)
+	var shingle_m := _well_tex("shingles", Color.WHITE, 0.95)
+	shingle_m.uv1_scale = Vector3(2.6, 1.6, 1.0)
+	var rope_m := _well_tex("rope")
+	var water_m := _well_tex("water", Color.WHITE, 0.08)
+	water_m.metallic = 0.3
+	water_m.metallic_specular = 0.9
+	var iron_m := StandardMaterial3D.new()
+	iron_m.albedo_color = Color(0.20, 0.21, 0.24)
+	iron_m.metallic = 0.7
+	iron_m.roughness = 0.45
 
-	# Single compact solid collider for circular well base
+	# va chạm: một khối trụ gọn quanh thành giếng
 	var sb: StaticBody3D = StaticBody3D.new()
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var cyl_s: CylinderShape3D = CylinderShape3D.new()
@@ -1051,54 +1129,198 @@ static func _build_village_well(parent: Node3D, pos: Vector3, mat_stone: Materia
 	sb.add_child(cs)
 	w.add_child(sb)
 
-	# Hollow 12-segment stone ring wall + overhanging coping stone rim (so you see straight down to the water!)
-	var r_wall: float = 0.84
-	for i in range(12):
-		var a: float = (float(i) / 12.0) * TAU
-		var sx: float = cos(a) * r_wall
-		var sz: float = sin(a) * r_wall
-		var blk: MeshInstance3D = add_box(w, Vector3(sx, 0.38, sz), Vector3(0.22, 0.76, 0.48), mat_stone, false, true)
-		blk.rotation.y = -a
-		var cap: MeshInstance3D = add_box(w, Vector3(cos(a) * 0.86, 0.80, sin(a) * 0.86), Vector3(0.28, 0.09, 0.52), mat_stone, false, true)
-		cap.rotation.y = -a
+	# bệ đá thấp + thành giếng tròn (mặt ngoài, mặt trong), đáy tối và mặt nước
+	_well_ring(w, 1.06, 0.0, 0.14, 28, 7.0, plinth_m, false)
+	_well_disc(w, 1.06, 0.14, 28, plinth_m)
+	_well_ring(w, 0.90, 0.0, 0.74, 28, 4.0, shaft_m, false)
+	_well_ring(w, 0.66, -0.6, 0.74, 24, 3.0, inner_m, true)
+	var deep := StandardMaterial3D.new()
+	deep.albedo_color = Color(0.03, 0.04, 0.06)
+	_well_disc(w, 0.66, -0.6, 24, deep)
+	_well_disc(w, 0.66, 0.30, 24, water_m)
+	# mặt trên thành giếng (vành đá giữa trong và ngoài) dưới lớp nắp
+	var top_st := SurfaceTool.new()
+	top_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 28:
+		var a0: float = TAU * float(i) / 28.0
+		var a1: float = TAU * float(i + 1) / 28.0
+		var o0 := Vector3(cos(a0) * 0.90, 0.74, sin(a0) * 0.90)
+		var o1 := Vector3(cos(a1) * 0.90, 0.74, sin(a1) * 0.90)
+		var i0 := Vector3(cos(a0) * 0.66, 0.74, sin(a0) * 0.66)
+		var i1 := Vector3(cos(a1) * 0.66, 0.74, sin(a1) * 0.66)
+		for v in [i0, i1, o1, i0, o1, o0]:
+			top_st.set_normal(Vector3.UP)
+			top_st.set_uv(Vector2(v.x, v.z))
+			top_st.add_vertex(v)
+	var top_mi := MeshInstance3D.new()
+	top_mi.mesh = top_st.commit()
+	top_mi.material_override = mat_stone
+	w.add_child(top_mi)
 
-	# Deep recessed dark stone interior + shimmering deep-blue well water below the rim!
-	var dark_in: StandardMaterial3D = StandardMaterial3D.new()
-	dark_in.albedo_color = Color(0.07, 0.08, 0.12)
-	add_cyl(w, Vector3(0.0, 0.24, 0.0), 0.72, 0.72, 0.44, dark_in, 12, false, false)
-	var water_m: StandardMaterial3D = StandardMaterial3D.new()
-	water_m.albedo_color = Color(0.14, 0.46, 0.66)
-	water_m.roughness = 0.10
-	water_m.metallic = 0.25
-	add_cyl(w, Vector3(0.0, 0.52, 0.0), 0.73, 0.73, 0.06, water_m, 12, false, false)
+	# nắp đá đẽo: 14 viên, mỗi viên lệch nhẹ độ cao và góc
+	var n_cap := 14
+	for i in n_cap:
+		var a: float = TAU * (float(i) + 0.5) / float(n_cap)
+		var cap := add_box(w, Vector3(cos(a) * 0.79, 0.80 + rng.randf_range(-0.012, 0.012), sin(a) * 0.79),
+			Vector3(0.36, 0.09, 0.30), cope_m, false, true)
+		cap.rotation.y = -a + PI * 0.5 + rng.randf_range(-0.05, 0.05)
+		cap.rotation.z = rng.randf_range(-0.03, 0.03)
 
-	# 2 sturdy oak upright posts + diagonal corner braces + gabled shingle well roof!
-	for px in [-0.90, 0.90]:
-		add_box(w, Vector3(px, 1.38, 0.0), Vector3(0.14, 1.65, 0.14), wood_dk, false, true)
-	add_box(w, Vector3(0.0, 2.18, 0.0), Vector3(2.05, 0.14, 0.18), wood_dk, false, true)
-	var r_m: MeshInstance3D = MeshInstance3D.new()
-	var pm: PrismMesh = PrismMesh.new()
-	pm.size = Vector3(2.05, 0.86, 2.38)
-	r_m.mesh = pm
-	r_m.material_override = mat_roof
-	r_m.position = Vector3(0.0, 2.62, 0.0)
-	r_m.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-	r_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	w.add_child(r_m)
-	add_box(w, Vector3(0.0, 3.04, 0.0), Vector3(2.42, 0.10, 0.12), wood_dk, false, false)
+	# vài viên đá nhỏ, rêu và cỏ quanh chân giếng
+	var pebble_m := _well_tex("coping", Color(0.82, 0.80, 0.76))
+	for i in 9:
+		var a: float = rng.randf() * TAU
+		var r: float = rng.randf_range(1.10, 1.40)
+		var sz := rng.randf_range(0.07, 0.14)
+		var pb := add_box(w, Vector3(cos(a) * r, sz * 0.35, sin(a) * r), Vector3(sz * 1.3, sz * 0.7, sz), pebble_m, false, false)
+		pb.rotation.y = rng.randf() * TAU
+	var grass_tex: Texture2D = load("res://assets/hd2d/octo/grass_clump.png") if ResourceLoader.exists("res://assets/hd2d/octo/grass_clump.png") else null
+	if grass_tex:
+		for i in 6:
+			var a: float = TAU * float(i) / 6.0 + 0.4 + rng.randf_range(-0.2, 0.2)
+			var g := Sprite3D.new()
+			g.texture = grass_tex
+			g.pixel_size = 0.0075
+			g.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+			g.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			g.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			g.position = Vector3(cos(a) * 1.08, grass_tex.get_height() * g.pixel_size * 0.5 - 0.02, sin(a) * 1.08)
+			g.modulate = Color(0.85, 0.95, 0.80)
+			w.add_child(g)
 
-	# Wooden winch roller + coiled hemp rope + iron hand crank + wooden water bucket on stone rim!
-	var roller: MeshInstance3D = add_cyl(w, Vector3(0.0, 1.56, 0.0), 0.08, 0.08, 1.68, mat_wood, 8, false, true)
-	roller.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	var coil: MeshInstance3D = add_cyl(w, Vector3(0.0, 1.56, 0.0), 0.11, 0.11, 0.42, rope_m, 8, false, false)
-	coil.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	add_cyl(w, Vector3(0.0, 1.04, 0.0), 0.025, 0.025, 1.04, rope_m, 6, false, false)
-	# Iron crank handle on right post
-	add_box(w, Vector3(1.06, 1.56, 0.0), Vector3(0.24, 0.05, 0.05), iron_m, false, false)
-	add_box(w, Vector3(1.16, 1.44, 0.0), Vector3(0.05, 0.28, 0.05), iron_m, false, false)
-	add_box(w, Vector3(1.24, 1.32, 0.0), Vector3(0.18, 0.05, 0.05), mat_wood, false, false)
-	# Small wooden bucket sitting neatly on front-right rim
-	add_cyl(w, Vector3(0.58, 0.98, 0.64), 0.16, 0.12, 0.28, barrel_m, 10, false, true)
+	# khung gỗ: 2 cột đứng trên chân đá vuông, xà ngang, thanh chống chéo
+	for px in [-0.98, 0.98]:
+		add_box(w, Vector3(px, 0.43, 0.0), Vector3(0.30, 0.86, 0.30), shaft_m, false, true)
+		add_box(w, Vector3(px, 0.885, 0.0), Vector3(0.34, 0.05, 0.34), cope_m, false, true)
+		add_box(w, Vector3(px, 1.60, 0.0), Vector3(0.16, 1.44, 0.16), timber_m, false, true)
+		for sz in [-1.0, 1.0]:
+			var br := add_box(w, Vector3(px * 0.86, 2.08, 0.0), Vector3(0.07, 0.42, 0.07), timber_m, false, false)
+			br.rotation.z = -sz * 0.0 + (0.62 if px < 0 else -0.62)
+	add_box(w, Vector3(0.0, 2.36, 0.0), Vector3(2.36, 0.14, 0.16), timber_m, false, true)
+	# đinh sắt ở đầu cột
+	for px in [-0.98, 0.98]:
+		add_box(w, Vector3(px, 2.36, 0.085), Vector3(0.04, 0.04, 0.02), iron_m, false, false)
+
+	# mái: 2 mặt ván lợp so le, đòn nóc, đầu hồi ván dọc
+	var roof_w := 2.70
+	var half := 0.95
+	var pitch := deg_to_rad(36.0)
+	var slope_len: float = half / cos(pitch) + 0.12
+	for sgn in [-1.0, 1.0]:
+		var pl := MeshInstance3D.new()
+		var qm := PlaneMesh.new()
+		qm.size = Vector2(roof_w, slope_len)
+		pl.mesh = qm
+		pl.material_override = shingle_m
+		# mặt dưới mái (ván thô, tối)
+		var under := add_box(w, Vector3.ZERO, Vector3(roof_w - 0.04, 0.05, slope_len - 0.02), timber_m, false, true)
+		under.position = Vector3(0.0, 2.44 + tan(pitch) * half * 0.5 - 0.035, sgn * half * 0.5)
+		under.rotation.x = sgn * pitch
+		pl.position = Vector3(0.0, 2.44 + tan(pitch) * half * 0.5, sgn * half * 0.5)
+		pl.rotation.x = sgn * pitch
+		w.add_child(pl)
+		# mép ván diềm dưới mái
+		var fas := add_box(w, Vector3(0.0, 2.44 - 0.04, sgn * (half + 0.06)), Vector3(roof_w, 0.08, 0.04), timber_m, false, false)
+		fas.rotation.x = sgn * pitch * 0.2
+	add_box(w, Vector3(0.0, 2.44 + tan(pitch) * half + 0.03, 0.0), Vector3(roof_w + 0.08, 0.10, 0.12), timber_m, false, true)
+	for px in [-1.0, 1.0]:
+		var gab := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(half * 2.0 - 0.1, tan(pitch) * half - 0.02, 0.05)
+		gab.mesh = pm
+		gab.material_override = timber_m
+		gab.position = Vector3(px * 1.12, 2.44 + (tan(pitch) * half) * 0.5, 0.0)
+		gab.rotation.y = PI * 0.5
+		w.add_child(gab)
+
+	# trục quay quấn thừng + tay quay sắt + cán gỗ
+	var roller := add_cyl(w, Vector3(0.0, 1.92, 0.0), 0.075, 0.075, 1.84, timber_m, 10, false, true)
+	roller.rotation.z = PI * 0.5
+	var coil := add_cyl(w, Vector3(-0.05, 1.92, 0.0), 0.12, 0.12, 0.50, rope_m, 12, false, false)
+	coil.rotation.z = PI * 0.5
+	add_box(w, Vector3(1.12, 1.92, 0.0), Vector3(0.20, 0.035, 0.035), iron_m, false, false)
+	add_box(w, Vector3(1.21, 1.80, 0.0), Vector3(0.035, 0.26, 0.035), iron_m, false, false)
+	var crank := add_cyl(w, Vector3(1.29, 1.68, 0.0), 0.03, 0.03, 0.18, timber_m, 6, false, false)
+	crank.rotation.z = PI * 0.5
+	# thừng thả xuống, gầu treo trên miệng giếng
+	add_cyl(w, Vector3(0.10, 1.42, 0.0), 0.018, 0.018, 0.92, rope_m, 6, false, false)
+	_well_bucket(w, Vector3(0.10, 0.66, 0.0), 0.9, true)
+	# gầu thứ 2 trên bệ, cạnh giếng
+	var b2 := _well_bucket(w, Vector3(0.95, 0.14, 0.72), 1.0, true)
+	b2.rotation.y = 0.6
+
+
+static func _build_notice_board(parent: Node3D, pos: Vector3) -> void:
+	## Bảng gỗ ván dọc dán giấy (truy nã mất tích, bản đồ đánh dấu, lịch nhà thờ...), khung gỗ có chân đá,
+	## mái ván nhỏ, hộp đựng giấy và đàn chim sẻ trên đòn nóc.
+	var nb := Node3D.new()
+	nb.name = "NoticeBoard"
+	nb.position = pos
+	parent.add_child(nb)
+	var timber_m := _well_tex("timber", Color.WHITE, 0.92)
+	var shaft_m := _well_tex("shaft")
+	var cope_m := _well_tex("coping", Color(0.80, 0.78, 0.74))
+	var shingle_m := _well_tex("shingles", Color.WHITE, 0.95)
+	shingle_m.uv1_scale = Vector3(1.8, 0.9, 1.0)
+	var face_m := make_mat("res://assets/hd2d/notice/board_face.png", Vector3(1, 1, 1), 0.9, Color.WHITE)
+	var iron_m := StandardMaterial3D.new()
+	iron_m.albedo_color = Color(0.22, 0.22, 0.25)
+	iron_m.metallic = 0.6
+	iron_m.roughness = 0.5
+	var bw := 1.50
+	var bh := 0.90
+	var cy := 1.22
+	# chân đá + cột gỗ (có va chạm)
+	for px in [-0.82, 0.82]:
+		add_box(nb, Vector3(px, 0.14, 0.0), Vector3(0.26, 0.28, 0.26), shaft_m, false, true)
+		add_box(nb, Vector3(px, 0.29, 0.0), Vector3(0.28, 0.03, 0.28), cope_m, false, false)
+		add_box(nb, Vector3(px, 1.0, 0.0), Vector3(0.13, 1.46, 0.13), timber_m, true, true)
+	# tấm ván sau + mặt giấy dán
+	add_box(nb, Vector3(0.0, cy, -0.02), Vector3(bw, bh, 0.06), timber_m, false, true)
+	var face := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(bw - 0.04, bh - 0.04)
+	face.mesh = qm
+	face.material_override = face_m
+	face.position = Vector3(0.0, cy, 0.015)
+	nb.add_child(face)
+	# khung nẹp quanh mặt bảng
+	add_box(nb, Vector3(0.0, cy + bh * 0.5 + 0.03, 0.02), Vector3(bw + 0.10, 0.07, 0.09), timber_m, false, true)
+	add_box(nb, Vector3(0.0, cy - bh * 0.5 - 0.03, 0.02), Vector3(bw + 0.10, 0.07, 0.09), timber_m, false, true)
+	for px in [-1.0, 1.0]:
+		add_box(nb, Vector3(px * (bw * 0.5 + 0.02), cy, 0.02), Vector3(0.06, bh + 0.06, 0.09), timber_m, false, false)
+	# góc sắt
+	for px in [-1.0, 1.0]:
+		for py in [-1.0, 1.0]:
+			add_box(nb, Vector3(px * (bw * 0.5 + 0.01), cy + py * (bh * 0.5 + 0.02), 0.07), Vector3(0.09, 0.09, 0.01), iron_m, false, false)
+	# mái ván nhỏ hai mái + đòn nóc
+	var half := 0.30
+	var pitch := deg_to_rad(30.0)
+	var ry := cy + bh * 0.5 + 0.10
+	var slope_len: float = half / cos(pitch) + 0.06
+	for sgn in [-1.0, 1.0]:
+		var pl := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(bw + 0.34, slope_len)
+		pl.mesh = pm
+		pl.material_override = shingle_m
+		pl.position = Vector3(0.0, ry + tan(pitch) * half * 0.5, sgn * half * 0.5)
+		pl.rotation.x = sgn * pitch
+		nb.add_child(pl)
+		var under := add_box(nb, Vector3(0.0, ry + tan(pitch) * half * 0.5 - 0.03, sgn * half * 0.5), Vector3(bw + 0.30, 0.04, slope_len - 0.02), timber_m, false, true)
+		under.rotation.x = sgn * pitch
+	var ridge_y: float = ry + tan(pitch) * half + 0.03
+	add_box(nb, Vector3(0.0, ridge_y, 0.0), Vector3(bw + 0.40, 0.07, 0.08), timber_m, false, true)
+	# hộp gỗ nhỏ đựng giấy + cây bút lông dưới bảng
+	add_box(nb, Vector3(0.48, cy - bh * 0.5 - 0.14, 0.12), Vector3(0.30, 0.16, 0.16), timber_m, false, true)
+	var quill := add_box(nb, Vector3(0.40, cy - bh * 0.5 - 0.02, 0.12), Vector3(0.01, 0.16, 0.01), cope_m, false, false)
+	quill.rotation.z = 0.4
+	# chim sẻ đậu trên đòn nóc
+	var birds := Node3D.new()
+	birds.name = "PerchBirds"
+	birds.set_script(load("res://scripts/hd2d/perch_birds.gd"))
+	nb.add_child(birds)
+	birds.setup([Vector3(-0.52, ridge_y, 0.0), Vector3(-0.18, ridge_y, 0.0), Vector3(0.36, ridge_y, 0.0)])
 
 
 static func _build_park_bench(parent: Node3D, pos: Vector3, mat_wood: Material) -> void:
