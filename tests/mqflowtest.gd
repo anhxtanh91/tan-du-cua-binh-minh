@@ -111,7 +111,7 @@ func _run() -> void:
 	await npc("lyra_church")
 	print("obj: ", sc._objective_text())
 	# --- Chặng 1+2: rừng, xác hươu
-	await goto("woods", Vector3(4.6, 0.05, -2.4))
+	await goto("woods", load("res://scripts/hd2d/woods_big.gd").ANCHORS["deer"] + Vector3(-1.0, 0.05, 1.2))
 	await wait(0.8)
 	await shot("01_rung")
 	shoot_dialog = "02_xac_huou"
@@ -138,7 +138,7 @@ func _run() -> void:
 	print("herb_cliff ok=", M.interactable_ok("mq_herb_cliff"))
 	await obj("mq_herb_cliff")
 	# Hang sói
-	await goto("woods", Vector3(-9.4, 0.05, 5.6))
+	await goto("woods", load("res://scripts/hd2d/woods_big.gd").ANCHORS["den_spawn"])
 	await obj("mq_to_den")
 	await idle()
 	await wait(1.0)
@@ -148,7 +148,7 @@ func _run() -> void:
 	await obj("mq_herb_den")
 	# Hoa giữa trưa
 	sc._set_clock(700.0)
-	await goto("woods", Vector3(-2.4, 0.05, 7.0))
+	await goto("woods", load("res://scripts/hd2d/woods_big.gd").ANCHORS["herb"] + Vector3(1.2, 0.05, 1.2))
 	await wait(1.0)
 	await shot("07_hoa_no_trua")
 	await obj("sun_herb_0")

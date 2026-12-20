@@ -7,6 +7,7 @@ extends RefCounted
 ## Script chủ peacehaven_3d.gd gọi: build(), handles()/interact(), talk(), interactable_ok(), refresh(),
 ## tick(), player_attack(), apply_atmosphere(), damage_mult(), dmg_bonus(), use_item(), journal_text().
 
+const WB := preload("res://scripts/hd2d/woods_big.gd")
 const SB := preload("res://scripts/hd2d/ch1_side_builders.gd")
 const BOSS := preload("res://scripts/hd2d/lyra_boss.gd")
 const ENEMY := preload("res://scripts/hd2d/side_enemy.gd")
@@ -94,15 +95,15 @@ func build(host) -> void:
 	h._zone_refs["camp"] = SB.build_camp(h._zone_roots["camp"])
 	h._zone_refs["wagon"] = SB.build_wagon(h._zone_roots["wagon"])
 	h._zone_refs["village_side"] = SB.add_village_props(h._zone_roots["village"])
-	h._zone_refs["woods_side"] = SB.add_woods_paths(h._zone_roots["woods"])
+	h._zone_refs["woods_side"] = {"rot_nodes": [], "heal_herbs": []}  # v1.03: đường mòn & biển chỉ đường nằm trong woods_big.gd
 
 	# --- Làng ---
-	h._add_interactable("village", "sq_garan_door", "Đẩy cửa vào nhà Garan", Vector3(-17.1, 0.0, 10.5), 2.4)
+	h._add_interactable("village", "sq_garan_door", "Đẩy cửa vào nhà Garan", Vector3(-17.1, 0.9, 9.7), 2.4)
 	var jul: Node3D = h._spawn_npc_in("village", "julian", "Julian", "noble", Vector3(-1.6, 0.0, 7.8), 0)
 	jul.visible = false
 	var mort: Node3D = h._spawn_npc_in("village", "mort", "Lão Mort", "oldman", Vector3(19.7, 0.0, -11.0), 2)
 	mort.visible = false
-	var sor: Node3D = h._spawn_npc_in("village", "soren", "Dược Sĩ Soren", "mage", Vector3(-6.6, 0.0, 4.5), 0)
+	var sor: Node3D = h._spawn_npc_in("village", "soren", "Dược Sĩ Soren", "mage", Vector3(-9.2, 0.0, 3.75), 0)
 	sor.visible = false
 	_soren_grave = h._spawn_npc_in("village", "soren_grave", "Dược Sĩ Soren", "mage", Vector3(11.3, 0.0, -17.5), 6)
 	_soren_grave.visible = false
@@ -127,9 +128,9 @@ func build(host) -> void:
 	h._add_interactable("garan_house", "sq_garan_forge", "Lò rèn nguội lạnh", Vector3(2.5, 0.0, -1.4), 1.6)
 
 	# --- Rừng Dawnlight: lối tới các khu nhiệm vụ phụ ---
-	h._add_interactable("woods", "sq_to_grove", "Đi sâu vào phía Tây Rừng Dawnlight", Vector3(-12.0, 0.0, 0.0), 2.6)
-	h._add_interactable("woods", "sq_to_well", "Tới giếng cổ bìa Nam", Vector3(0.0, 0.0, 9.6), 2.6)
-	h._add_interactable("woods", "sq_to_wagon", "Theo đường mòn phía Đông", Vector3(7.5, 0.0, -9.6), 2.6)
+	h._add_interactable("woods", "sq_to_grove", "Đi sâu vào phía Tây Rừng Dawnlight", WB.ANCHORS["grove_exit"], 2.6)
+	h._add_interactable("woods", "sq_to_well", "Tới giếng cổ bìa Nam", WB.ANCHORS["well_exit"], 2.6)
+	h._add_interactable("woods", "sq_to_wagon", "Theo đường mòn phía Đông", WB.ANCHORS["wagon_exit"], 2.6)
 	var herbs: Array = h._zone_refs["woods_side"]["heal_herbs"]
 	for i in range(herbs.size()):
 		h._add_interactable("woods", "sq_heal_herb_%d" % i, "Hái thảo mộc hồi máu", (herbs[i] as Node3D).position, 1.8)
@@ -216,8 +217,8 @@ func _on_bandit_died() -> void:
 func _spawn_rot_monsters() -> void:
 	var cfg: Dictionary = {"display_name": "Quái Hư Không", "sheet_path": "res://assets/anim8/thrall.png", "tint": Color(0.72, 0.55, 0.95),
 		"max_hp": 110.0, "dmg": 15.0, "speed": 2.9, "aggro": 8.5, "gold_drop": 14, "bar_color": Color(0.72, 0.30, 1.0),
-		"bounds": Rect2(-12.2, -9.6, 23.4, 19.2)}
-	for p in [Vector3(7.6, 0.0, 3.4), Vector3(8.4, 0.0, -3.0), Vector3(4.0, 0.0, 6.0)]:
+		"bounds": WB.RECT.grow(-1.0)}
+	for p in [Vector3(46.0, 0.0, 6.4), Vector3(44.0, 0.0, -1.6), Vector3(38.0, 0.0, 7.0)]:
 		_spawn_enemy("woods", "rot", cfg, p)
 
 
@@ -389,7 +390,7 @@ func interact(id: String) -> void:
 				await _sq01_scene1()
 		"sq_garan_exit":
 			h._p_dir_idx = 0
-			h._enter_zone("village", Vector3(-17.1, 0.05, 11.6), true)
+			h._enter_zone("village", Vector3(-17.1, 0.95, 9.4), true)
 		"sq_garan_forge":
 			h._toast("Lò rèn nguội lạnh. Không có khói than hay tiếng búa đập quen thuộc.")
 		"sq_to_grove":
@@ -397,7 +398,7 @@ func interact(id: String) -> void:
 			h._enter_zone("grove", Vector3(9.4, 0.05, 0.0), true)
 		"sq_grove_exit":
 			h._p_dir_idx = 6
-			h._enter_zone("woods", Vector3(-10.8, 0.05, 0.0), true)
+			h._enter_zone("woods", WB.ANCHORS["grove_spawn"], true)
 		"sq_grove_stone":
 			await _sq01_grove()
 		"sq_to_well":
@@ -405,13 +406,13 @@ func interact(id: String) -> void:
 			h._enter_zone("well", Vector3(0.0, 0.05, -8.0), true)
 		"sq_well_exit":
 			h._p_dir_idx = 4
-			h._enter_zone("woods", Vector3(0.0, 0.05, 8.4), true)
+			h._enter_zone("woods", WB.ANCHORS["well_spawn"], true)
 		"sq_to_wagon":
 			h._p_dir_idx = 4
 			h._enter_zone("wagon", Vector3(0.0, 0.05, 7.6), true)
 		"sq_wagon_exit":
 			h._p_dir_idx = 0
-			h._enter_zone("woods", Vector3(7.5, 0.05, -8.4), true)
+			h._enter_zone("woods", WB.ANCHORS["wagon_spawn"], true)
 		"sq_to_camp":
 			h._p_dir_idx = 6
 			h._enter_zone("camp", Vector3(-10.0, 0.05, 0.5), true)
@@ -985,7 +986,7 @@ func _sq04_watch() -> void:
 		h._set_clock(30.0)
 	set_st("sq04", 2)
 	refresh()
-	h._player.position = h.ZONE_OFFSETS["village"] + Vector3(8.6, 0.05, -17.2)
+	h._player.position = h.ZONE_OFFSETS["village"] + Vector3(9.4, 0.05, -17.6)
 	h._p_dir_idx = 6
 	var tw2: Tween = h.create_tween()
 	tw2.tween_property(h._fade_rect, "color:a", 0.0, 0.8)

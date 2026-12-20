@@ -14,6 +14,7 @@ extends RefCounted
 const B := preload("res://scripts/hd2d/ch1_builders.gd")
 const SCHED := preload("res://scripts/hd2d/npc_schedule.gd")
 const O := preload("res://scripts/hd2d/octo_terrain.gd")
+const WB := preload("res://scripts/hd2d/woods_big.gd")
 
 const ZONES: Array[String] = ["cliff", "den", "crypt_f1", "crypt_f2"]
 const MQ := "MQ_01_ROTTING_PRAYER"
@@ -103,9 +104,9 @@ func build(host) -> void:
 	h._zone_refs["village_main"] = _build_village_extras(h._zone_roots["village"])
 
 	# --- Rừng Dawnlight ---
-	h._add_interactable("woods", "mq_to_cliff", "Tới Vách Đá phía Bắc", Vector3(-5.6, 0.0, -9.4), 2.6)
-	h._add_interactable("woods", "mq_to_den", "Lần theo dấu chân sói", Vector3(-10.6, 0.0, 6.6), 2.6)
-	h._add_interactable("woods", "mq_corpse", "Xem xác con hươu", Vector3(5.6, 0.0, -4.0), 2.0)
+	h._add_interactable("woods", "mq_to_cliff", "Tới Vách Đá phía Bắc", WB.ANCHORS["cliff_exit"], 2.6)
+	h._add_interactable("woods", "mq_to_den", "Lần theo dấu chân sói", WB.ANCHORS["den_exit"], 2.6)
+	h._add_interactable("woods", "mq_corpse", "Xem xác con hươu", WB.ANCHORS["deer"] + Vector3(0.0, 0.0, 0.4), 2.0)
 	# --- Vách Đá ---
 	h._add_interactable("cliff", "mq_cliff_exit", "Về Rừng Dawnlight", Vector3(0.0, 0.0, 8.4), 2.6)
 	h._add_interactable("cliff", "mq_vine", "Bám dây leo trèo lên", Vector3(5.0, 0.0, -2.2), 1.8)
@@ -315,15 +316,7 @@ func _build_den(p: Node3D) -> Dictionary:
 func _octo_restyle() -> void:
 	var w: Node3D = h._zone_roots["woods"]
 	O.restyle_ground(w)
-	O.restyle_trees(w, 5, 7.5)
-	O.frame_zone(w, Rect2(-13.2, -10.6, 26.4, 21.2), [
-		Vector3(11.8, 0, 0), Vector3(-12.0, 0, 0), Vector3(0.0, 0, 9.6), Vector3(7.5, 0, -9.6),
-		Vector3(-5.6, 0, -9.4), Vector3(-10.6, 0, 6.6)], 31)
-	for i in range(30):
-		O.clump(w, Vector3(-11.0 + float((i * 53) % 22), 0.0, -8.5 + float((i * 29) % 17)), 0.022)
-	O.sun_shaft(w, Vector3(-6.0, 4.0, -7.0), 3.0, 10.0, 0.18)
-	O.sun_shaft(w, Vector3(3.5, 4.4, -8.5), 2.4, 10.0, 0.15)
-	O.sun_shaft(w, Vector3(9.0, 3.6, -5.0), 2.0, 8.0, 0.12)
+	# v1.03: Rừng Dawnlight rộng tự dựng viền, núi, suối và rừng thông (woods_big.gd)
 	for z in ["cliff", "den"]:
 		O.restyle_ground(h._zone_roots[z])
 		O.restyle_trees(h._zone_roots[z], 6, 5.5)
@@ -384,12 +377,9 @@ func _octo_restyle() -> void:
 ## Thêm vào Rừng Dawnlight: lối đi tới Vách Đá & Hang Sói, xác hươu bị hút cạn + mảnh pha lê tím
 func _build_woods_extras(w: Node3D) -> Dictionary:
 	var refs: Dictionary = {}
-	B.add_road(w, Vector3(-5.6, 0.02, -7.6), 4.0, 1.6, 90.0, Color(0.70, 0.64, 0.54))
-	B.add_road(w, Vector3(-8.8, 0.02, 5.2), 4.4, 1.6, 45.0, Color(0.70, 0.64, 0.54))
-	B.add_prop_spr(w, "res://assets/env/sign.png", Vector3(-4.0, 0.0, -8.6), 0.03, true)
 	# Xác hươu: thân xám teo tóp, chân gập
 	var c: Node3D = Node3D.new()
-	c.position = Vector3(5.6, 0.0, -4.4)
+	c.position = WB.ANCHORS["deer"]
 	w.add_child(c)
 	# xác hươu vẽ pixel art chi tiết (tools/gen_deer_corpse.py): thân teo tóp lộ sườn, mạch tím ở cổ
 	var body: Sprite3D = B.add_prop_spr(c, "res://assets/hd2d/octo/deer_corpse.png", Vector3(0.0, -0.06, 0.0), 0.016, true)
@@ -739,7 +729,7 @@ func interact(id: String) -> void:
 				await h._say([["Kael", "Một bông Thảo Mộc Ánh Sáng mọc trên gờ đá cao kia... Phải tìm đường leo lên."]])
 		"mq_cliff_exit":
 			h._p_dir_idx = 0
-			h._enter_zone("woods", Vector3(-5.6, 0.05, -8.2), true)
+			h._enter_zone("woods", WB.ANCHORS["cliff_spawn"], true)
 		"mq_to_den":
 			h._p_dir_idx = 2
 			await h._enter_zone("den", Vector3(8.4, 0.05, 2.0), true)
@@ -751,7 +741,7 @@ func interact(id: String) -> void:
 				])
 		"mq_den_exit":
 			h._p_dir_idx = 6
-			h._enter_zone("woods", Vector3(-9.4, 0.05, 5.6), true)
+			h._enter_zone("woods", WB.ANCHORS["den_spawn"], true)
 		"mq_corpse":
 			await _examine_corpse()
 		"mq_vine":
@@ -1134,8 +1124,8 @@ func objective() -> String:
 
 # ------------------------------------------------------------------------------ Đêm đầu tiên: bám theo bóng người trùm áo
 const HOOD_PATH: Array = [
-	Vector3(-9.0, 0.0, 1.0), Vector3(-4.1, 0.0, 0.6), Vector3(-1.6, 0.0, -3.5), Vector3(1.6, 0.0, -3.5),
-	Vector3(4.4, 0.0, -3.6), Vector3(9.6, 0.0, -2.9), Vector3(13.7, 0.0, -2.75), Vector3(14.5, 0.0, -6.8),
+	Vector3(-9.0, 0.0, 1.0), Vector3(-4.1, 0.0, 0.6), Vector3(-2.5, 0.0, -2.9), Vector3(2.5, 0.0, -2.9),
+	Vector3(6.1, 0.0, -2.0), Vector3(9.6, 0.0, -2.9), Vector3(13.7, 0.0, -2.75), Vector3(14.5, 0.0, -6.8),
 	Vector3(14.3, 0.0, -9.6),
 ]
 const HOOD_PAUSES: Dictionary = {3: 2.2, 6: 2.6}

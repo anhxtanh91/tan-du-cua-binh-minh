@@ -12,6 +12,8 @@ const HUD_SCRIPT: GDScript = preload("res://scripts/hud.gd")
 const BUILDERS := preload("res://scripts/hd2d/ch1_builders.gd")
 const SCHED := preload("res://scripts/hd2d/npc_schedule.gd")
 const LYRA_BOSS := preload("res://scripts/hd2d/lyra_boss.gd")
+const WOODS := preload("res://scripts/hd2d/woods_big.gd")
+const VLEVELS := preload("res://scripts/hd2d/village_levels.gd")
 const SIDE_QUESTS := preload("res://scripts/hd2d/ch1_side_quests.gd")
 const MAIN_QUEST := preload("res://scripts/hd2d/ch1_main_quest.gd")
 const OCTO := preload("res://scripts/hd2d/octo_terrain.gd")
@@ -314,7 +316,7 @@ func _build_all_zones() -> void:
 	_zone_refs["village"] = BUILDERS.build_peacehaven_village(_zone_roots["village"])
 	_zone_refs["church"] = BUILDERS.build_church_interior(_zone_roots["church"])
 	_zone_refs["crypt"] = BUILDERS.build_church_crypt(_zone_roots["crypt"])
-	_zone_refs["woods"] = BUILDERS.build_dawnlight_woods(_zone_roots["woods"])
+	_zone_refs["woods"] = WOODS.build(_zone_roots["woods"])  # v1.03: rừng rộng, đường rẽ nhánh, suối, cầu gỗ
 
 
 func _build_player() -> void:
@@ -391,7 +393,28 @@ func _spawn_npc_in(zone: String, id: String, display_name: String, sheet: String
 	return root
 
 
+## v1.03e: làng có nhiều tầng đất — NPC đi theo mặt đất/bậc thang; Kael được dịch chuyển vào trong khối tầng thì đặt lên mặt tầng.
+func _snap_village_heights() -> void:
+	if _cur_zone != "village":
+		return
+	for n in _npcs:
+		if str(n["zone"]) != "village":
+			continue
+		var node: Node3D = n["node"]
+		if node == null or not is_instance_valid(node):
+			continue
+		node.position.y = VLEVELS.ground_y(node.position.x, node.position.z)
+	if _player != null:
+		var lp: Vector3 = _player.position - ZONE_OFFSETS["village"]
+		var gy: float = VLEVELS.ground_y(lp.x, lp.z)
+		if lp.y < gy - 0.3:
+			_player.position.y = ZONE_OFFSETS["village"].y + gy + 0.05
+			_player.velocity.y = 0.0
+
+
 func _add_interactable(zone: String, id: String, label: String, local_pos: Vector3, radius: float = 2.0) -> void:
+	if zone == "village":
+		local_pos.y = maxf(local_pos.y, VLEVELS.ground_y(local_pos.x, local_pos.z))
 	_interactables.append({
 		"zone": zone,
 		"id": id,
@@ -460,7 +483,7 @@ func _build_all_npcs_and_interactables() -> void:
 	_spawn_npc_in("village", "elder_f", "Bà cụ Elma", "elder_f", Vector3(-3.8, 0.0, 1.6), 6)
 	_add_interactable("village", "notice_board", "Đọc Bảng Thông Báo", Vector3(3.05, 0.0, -1.2), 2.5)
 	_add_interactable("village", "bench_sit", "Ngồi nghỉ (thời gian trôi nhanh)", Vector3(-3.4, 0.0, -1.5), 1.5)
-	_add_interactable("village", "enter_church", "Vào Gian Chính Nhà Thờ", Vector3(-14.6, 0.0, -5.6), 2.6)
+	_add_interactable("village", "enter_church", "Vào Gian Chính Nhà Thờ", Vector3(-14.6, 0.0, -7.0), 2.6)
 	_add_interactable("village", "maren_door", "Gõ cửa nhà Maren", Vector3(5.0, 0.0, -6.8), 2.8)
 	_add_interactable("village", "west_gate", "Ra Rừng Dawnlight", Vector3(-24.2, 0.0, 0.0), 3.2)
 
@@ -477,8 +500,8 @@ func _build_all_npcs_and_interactables() -> void:
 	_add_interactable("crypt", "crypt_exit", "Lên lại Nhà Thờ", Vector3(0.0, 0.0, 6.2), 2.8)
 
 	# --- DAWNLIGHT WOODS (Map_Dawnlight_Woods) ---
-	_add_interactable("woods", "woods_to_village", "Về Làng Peacehaven", Vector3(11.8, 0.0, 0.0), 3.0)
-	_add_interactable("woods", "watchtower_relic", "Kiểm tra xác lính tuần tra", Vector3(-7.0, 0.0, -3.2), 2.4)
+	_add_interactable("woods", "woods_to_village", "Về Làng Peacehaven", WOODS.ANCHORS["village_exit"], 3.0)
+	_add_interactable("woods", "watchtower_relic", "Kiểm tra xác lính tuần tra", WOODS.ANCHORS["relic"], 2.4)
 	var herbs: Array = _zone_refs["woods"]["herbs"]
 	for i in range(herbs.size()):
 		var hp: Vector3 = herbs[i]["pos"]
@@ -490,6 +513,8 @@ func _build_all_npcs_and_interactables() -> void:
 	_main = MAIN_QUEST.new()
 	_main.build(self)
 	_side.build_world()
+	# v1.03e: làng nằm trên các tầng đất rộng (sau khi mọi module đã đặt đồ vào làng)
+	VLEVELS.build(_zone_roots["village"])
 	# gió: cây, cỏ, bụi trong mọi khu đều đung đưa
 	for zr in _zone_roots.values():
 		OCTO.add_sway(zr)
@@ -497,11 +522,7 @@ func _build_all_npcs_and_interactables() -> void:
 
 
 func _spawn_woods_enemies() -> void:
-	var pts: Array[Vector3] = [
-		Vector3(0.5, 0.0, -3.2),
-		Vector3(-4.2, 0.0, 2.6),
-		Vector3(-7.8, 0.0, -0.5),
-	]
+	var pts: Array[Vector3] = WOODS.THRALL_POINTS
 	var parent: Node3D = _zone_roots["woods"]
 	for p in pts:
 		var root: Node3D = Node3D.new()
@@ -1099,7 +1120,7 @@ func _interact_object(id: String) -> void:
 	elif id == "church_exit":
 		# Step out onto the raised cobblestone Hilltop Church courtyard above the grand stone steps!
 		_p_dir_idx = 0
-		_enter_zone("village", Vector3(-14.6, 0.05, -4.2), true)
+		_enter_zone("village", Vector3(-14.6, 2.35, -6.6), true)
 	elif id == "church_to_backroom":
 		# Exiting RIGHT wall of Church Main Hall -> emerge from LEFT wall of Backroom facing East!
 		_p_dir_idx = 6
@@ -1150,7 +1171,7 @@ func _interact_object(id: String) -> void:
 		else:
 			_toast("Nhà Trưởng làng Maren. Ban ngày ông ấy thường đứng gần giếng nước quảng trường.")
 	elif id == "west_gate":
-		_enter_zone("woods", Vector3(10.6, 0.05, 0.0), true)
+		_enter_zone("woods", WOODS.ANCHORS["village_spawn"], true)
 	elif id == "woods_to_village":
 		_enter_zone("village", Vector3(-22.4, 0.05, 0.0), true)
 	elif id == "watchtower_relic":
@@ -1941,6 +1962,7 @@ func _find_nearest_interaction() -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	_time_acc += delta
+	_snap_village_heights()
 	_update_zone_animations(delta)
 	_update_house_occlusion(delta)
 	_update_tree_occlusion(delta)
@@ -1951,6 +1973,10 @@ func _physics_process(delta: float) -> void:
 		_update_clock(delta)
 		_update_schedules(delta)
 		_update_player(delta)
+		if _cur_zone != "woods":
+			for e in _woods_enemies:
+				if e["dead"]:
+					e["dead_t"] = float(e.get("dead_t", 0.0)) + delta
 		if _cur_zone == "woods":
 			_update_woods_enemies(delta)
 		elif _lyra_boss != null and _lyra_boss.active:
@@ -2052,7 +2078,11 @@ func _update_tree_occlusion(delta: float) -> void:
 		var w: float = float(sp.texture.get_width()) * sp.pixel_size
 		var h: float = float(sp.texture.get_height()) * sp.pixel_size
 		var dz: float = tp.z - pp.z
-		var occl: bool = dz > 0.1 and dz < h * 0.85 and absf(tp.x - pp.x) < w * 0.45
+		# tia nhìn từ camera (cao 5.2, lùi 8.8) tới Kael đi qua cây nếu cây cao hơn dz * 0.6
+		var occl: bool = dz > 0.1 and dz * 0.6 < h * 0.9 and absf(tp.x - pp.x) < w * 0.5
+		# cây đứng sát ống kính (to và nhoè vì DoF) cũng mờ đi
+		if _cam != null and _cam.global_position.z - tp.z < 6.6 and absf(tp.x - _cam.global_position.x) < 7.0:
+			occl = true
 		var cur: float = float(sp.get_meta("fade", 0.0))
 		var tgt: float = 0.7 if occl else 0.0
 		if is_equal_approx(cur, tgt):
@@ -2219,6 +2249,21 @@ func _update_woods_enemies(delta: float) -> void:
 	var local_p: Vector3 = _player.position - zoff
 	for e in _woods_enemies:
 		if e["dead"]:
+			# Quỷ Tro hồi sinh ở chỗ cũ sau một lúc, khi Kael đã đi xa
+			e["dead_t"] = float(e.get("dead_t", 0.0)) + delta
+			if float(e["dead_t"]) > 90.0 and local_p.distance_to(e["home"]) > 14.0:
+				var rn: Node3D = e["node"]
+				rn.position = e["home"]
+				rn.visible = true
+				(e["spr"] as Sprite3D).modulate.a = 1.0
+				(e["spr"] as Sprite3D).frame_coords = Vector2i(0, 0)
+				e["hp"] = e["max_hp"]
+				e["dead"] = false
+				e["dying"] = false
+				e["dead_t"] = 0.0
+				e["hurt"] = 0.0
+				e["stagger"] = 0.0
+				e["windup"] = 0.0
 			continue
 		var en: Node3D = e["node"]
 		var spr: Sprite3D = e["spr"]
@@ -2265,8 +2310,8 @@ func _update_woods_enemies(delta: float) -> void:
 						_spawn_hit_burst_3d(_player.position + Vector3(0.0, 0.95, 0.0), Color(1.4, 0.45, 0.45, 0.95), 1.8, Color(1.0, 0.30, 0.28), 8)
 				e["atk_cd"] = 1.25
 		elif dist < 7.8 and dist > 1.55:
-			en.position.x = clampf(en.position.x + v2.x * 2.4 * delta, -12.2, 11.2)
-			en.position.z = clampf(en.position.z + v2.y * 2.4 * delta, -9.6, 9.6)
+			en.position.x = clampf(en.position.x + v2.x * 2.4 * delta, WOODS.RECT.position.x + 1.0, WOODS.RECT.end.x - 1.0)
+			en.position.z = clampf(en.position.z + v2.y * 2.4 * delta, WOODS.RECT.position.y + 1.0, WOODS.RECT.end.y - 1.0)
 			e["anim_t"] = float(e["anim_t"]) + delta * 9.0
 			spr.frame_coords = Vector2i(int(floor(float(e["anim_t"]))) % 6, 0)
 		elif dist <= 1.55:
@@ -2282,8 +2327,8 @@ func _update_woods_enemies(delta: float) -> void:
 		var d_ep: float = dp.length()
 		if d_ep < 0.95:
 			var pd: Vector2 = dp.normalized() if d_ep > 0.01 else Vector2(1.0, 0.0)
-			en.position.x = clampf(en.position.x + pd.x * (0.95 - d_ep), -12.2, 11.2)
-			en.position.z = clampf(en.position.z + pd.y * (0.95 - d_ep), -9.6, 9.6)
+			en.position.x = clampf(en.position.x + pd.x * (0.95 - d_ep), WOODS.RECT.position.x + 1.0, WOODS.RECT.end.x - 1.0)
+			en.position.z = clampf(en.position.z + pd.y * (0.95 - d_ep), WOODS.RECT.position.y + 1.0, WOODS.RECT.end.y - 1.0)
 
 
 func _update_vfx(delta: float) -> void:
@@ -2436,9 +2481,9 @@ func _compute_cam_desired() -> Vector3:
 	if _cur_zone == "backroom":
 		return zoff + Vector3(clampf(lp.x * 0.25, -1.2, 1.2), 0.75, clampf(lp.z * 0.20, -0.8, 0.8))
 	elif _cur_zone == "village":
-		return zoff + Vector3(clampf(lp.x, -18.5, 18.5), 0.85, clampf(lp.z, -16.5, 16.5))
+		return zoff + Vector3(clampf(lp.x, -18.5, 18.5), 0.85 + maxf(0.0, lp.y) * 0.7, clampf(lp.z, -16.5, 16.5))
 	elif _cur_zone == "woods":
-		return zoff + Vector3(clampf(lp.x, -8.5, 8.5), 0.85, clampf(lp.z, -6.5, 6.5))
+		return zoff + Vector3(clampf(lp.x, WOODS.RECT.position.x + 5.5, WOODS.RECT.end.x - 5.5), 0.85, clampf(lp.z, WOODS.RECT.position.y + 7.0, WOODS.RECT.end.y - 6.0))
 	elif _main != null and _cur_zone in MAIN_QUEST.ZONES:
 		return _main.camera_bounds(_cur_zone, lp, zoff)
 	return zoff + Vector3(clampf(lp.x * 0.45, -3.5, 3.5), 0.85, clampf(lp.z * 0.45, -3.0, 3.0))
@@ -2828,7 +2873,8 @@ func _update_schedules(delta: float) -> void:
 					_sched_arrive(n)
 			else:
 				node.position += v / dist * step
-				node.position.y = move_toward(node.position.y, tgt.y, delta)
+				# độ cao đổi đều theo quãng đường (lên xuống bậc thang mượt)
+				node.position.y = move_toward(node.position.y, tgt.y, absf(tgt.y - node.position.y) * step / maxf(dist, 0.001))
 				n["dir"] = _vec_to_dir8(Vector2(v.x, v.z))
 				n["moving"] = true
 		elif st == "act":

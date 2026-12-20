@@ -1,6 +1,6 @@
 extends RefCounted
 ## Nội dung "thế giới sống" Chương 1, có sẵn từ đầu, không cần nhận nhiệm vụ:
-## rương đồ rải rác trong rừng, sói rừng lang thang (hồi sinh sang ngày mới)
+## rương đồ rải rác trong rừng, sói rừng lang thang (hồi sinh sau RESPAWN_S giây, khi Kael không đứng gần)
 ## và một con trùm tuỳ chọn: Sói Đầu Đàn Bờm Bạc ở Con Đường Mòn.
 ## Gắn vào ch1_side_quests (_side): id tương tác bắt đầu bằng "sq_wl_".
 
@@ -9,7 +9,7 @@ const CHEST_TEX := "res://assets/hd2d/octo/loot_chest.png"
 
 # id -> [zone, vị trí, nhãn, vàng, bình máu]
 const LOOT := {
-	"woods_stump": ["woods", Vector3(-11.0, 0.0, -7.5), "Mở chiếc rương bị bỏ quên", 25, 1],
+	"woods_stump": ["woods", Vector3(-30.0, 0.0, -10.6), "Mở chiếc rương bị bỏ quên", 25, 1],
 	"cliff_ledge": ["cliff", Vector3(8.0, 2.32, -5.0), "Mở rương trên mỏm đá", 40, 2],
 	"den_bones": ["den", Vector3(-6.0, 0.0, -1.5), "Lục túi đồ của kẻ xấu số", 30, 0],
 	"well_roots": ["well", Vector3(-7.5, 0.0, 4.5), "Mở rương dưới gốc cây", 0, 1],
@@ -26,6 +26,9 @@ const WOLVES := [
 	["grove", Vector3(7.0, 0.0, 5.2)],
 	["grove", Vector3(5.6, 0.0, 6.4)],
 ]
+
+const RESPAWN_S := 90.0   # người dùng: quái thường hồi sinh sau một khoảng thời gian
+const RESPAWN_FAR := 14.0  # chỉ hồi sinh khi Kael ở xa chỗ đó, để quái không hiện ra ngay trước mặt
 
 var h
 var side
@@ -71,9 +74,9 @@ func _spawn_wolves() -> void:
 		if not h._zone_roots.has(str(w[0])):
 			continue
 		var e: Node3D = side._spawn_enemy(str(w[0]), "wl_wolf", _wolf_cfg(), w[1])
-		var rec: Dictionary = {"node": e, "killed_day": -1}
+		var rec: Dictionary = {"node": e, "dead_t": -1.0}
 		_wolves.append(rec)
-		e.died.connect(func(): rec["killed_day"] = side._day())
+		e.died.connect(func(): rec["dead_t"] = 0.0)
 
 
 func _spawn_alpha() -> void:
@@ -134,18 +137,20 @@ func interact(id: String) -> void:
 
 
 ## Sói rừng sống lại vào ngày mới, khi Kael không đứng trong khu đó.
-func tick(_delta: float) -> void:
-	var today: int = side._day()
+func tick(delta: float) -> void:
 	for rec in _wolves:
 		var e: Node3D = rec["node"]
-		if not e.dead or int(rec["killed_day"]) < 0 or today <= int(rec["killed_day"]):
+		if not e.dead or float(rec["dead_t"]) < 0.0:
+			continue
+		rec["dead_t"] = float(rec["dead_t"]) + delta
+		if float(rec["dead_t"]) < RESPAWN_S:
 			continue
 		var zone: String = ""
 		for en in side._enemies:
 			if en["node"] == e:
 				zone = str(en["zone"])
 				break
-		if zone == h._cur_zone:
+		if zone == h._cur_zone and (h._player.position - h.ZONE_OFFSETS[zone]).distance_to(e.home) < RESPAWN_FAR:
 			continue
 		e.dead = false
 		e.hp = e.max_hp
@@ -155,4 +160,4 @@ func tick(_delta: float) -> void:
 		e._spr.modulate = e.tint
 		e._spr.position.y = 0.0
 		(e._bar["root"] as Node3D).visible = true
-		rec["killed_day"] = -1
+		rec["dead_t"] = -1.0

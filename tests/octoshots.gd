@@ -15,6 +15,18 @@ func _ready() -> void:
 	_run()
 
 
+func O_post_off() -> void:
+	var O = load("res://scripts/hd2d/octo_terrain.gd")
+	for m in O.get_script_method_list():
+		pass
+	var hud = sc.get("_hud")
+	if hud != null:
+		hud.visible = false
+	for c in sc.get_children():
+		if c is CanvasLayer:
+			c.visible = false
+
+
 func wait(t: float) -> void:
 	await get_tree().create_timer(t, true).timeout
 
@@ -46,6 +58,138 @@ func _run() -> void:
 		await shot("phong_ngu")
 		sc._set_kael_in_bed(false)
 		await at("backroom", Vector3(0.5, 0.05, 1.0), "phong_ngu_2")
+		get_tree().quit()
+		return
+	if "--villagelv" in args:
+		var spots: Dictionary = {"lv_quang_truong": Vector3(0.0, 0.05, 2.0), "lv_bac": Vector3(2.0, 0.05, 0.5), "lv_bac_tren": Vector3(0.4, 1.25, -9.0),
+			"lv_tay_nam": Vector3(-8.0, 0.05, 1.0), "lv_dong_nam": Vector3(6.0, 0.05, 3.0), "lv_nam": Vector3(0.4, 0.05, 16.0),
+			"lv_nha_tho": Vector3(-14.0, 0.05, 0.5), "lv_nghia_trang": Vector3(13.0, 0.05, -3.5)}
+		for n in spots:
+			await at("village", spots[n], n)
+		for t in [[Vector3(-0.8, 0.05, -1.2), "tang_bac", KEY_W], [Vector3(4.6, 1.25, -12.0), "bac", KEY_W], [Vector3(-14.6, 0.05, 1.2), "nha_tho", KEY_W],
+				[Vector3(-4.3, 0.05, 2.0), "lo_ren", KEY_S], [Vector3(-14.6, 1.25, -2.6), "nha_tho_2", KEY_W]]:
+			await at("village", t[0], "up_" + t[1] + "_0")
+			var e1: InputEventKey = InputEventKey.new()
+			e1.keycode = t[2]
+			e1.physical_keycode = t[2]
+			e1.pressed = true
+			Input.parse_input_event(e1)
+			await wait(3.0)
+			var e2: InputEventKey = e1.duplicate()
+			e2.pressed = false
+			Input.parse_input_event(e2)
+			await wait(0.6)
+			print("UP ", t[1], " -> ", sc._player.position - sc.ZONE_OFFSETS["village"])
+			await shot("up_" + t[1])
+		get_tree().quit()
+		return
+	if "--villagetop" in args:
+		await at("village", Vector3(0.0, 0.05, 2.0), "v_normal")
+		sc.set_process(false)
+		var cam: Camera3D = Camera3D.new()
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = 60.0
+		cam.far = 300.0
+		sc._zone_roots["village"].add_child(cam)
+		cam.position = Vector3(0.0, 80.0, 0.0)
+		cam.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+		cam.current = true
+		O_post_off()
+		for c in sc.get_children():
+			if c is WorldEnvironment:
+				(c as WorldEnvironment).environment.fog_enabled = false
+				(c as WorldEnvironment).environment.volumetric_fog_enabled = false
+		for t in get_tree().get_nodes_in_group("occluder_tree"):
+			(t as Node3D).visible = false
+		sc._set_clock(720.0)
+		await wait(1.0)
+		await shot("v_top")
+		get_tree().quit()
+		return
+	if "--villagedump" in args:
+		var root: Node3D = sc._zone_roots["village"]
+		var f: FileAccess = FileAccess.open("res://tests/shots/village_dump.txt", FileAccess.WRITE)
+		for c in root.get_children():
+			var n3: Node3D = c as Node3D
+			if n3 == null:
+				continue
+			var aabb: AABB = AABB()
+			var first: bool = true
+			var stack: Array = [n3]
+			while not stack.is_empty():
+				var q: Node = stack.pop_back()
+				for cc in q.get_children():
+					stack.append(cc)
+				var vi: VisualInstance3D = q as VisualInstance3D
+				if vi != null and vi.is_visible_in_tree():
+					var a2: AABB = root.global_transform.affine_inverse() * vi.global_transform * vi.get_aabb()
+					aabb = a2 if first else aabb.merge(a2)
+					first = false
+			f.store_line("%s|%s|%s|%s" % [c.name, c.get_class(), n3.position, aabb])
+		for o in sc._interactables:
+			if o["zone"] == "village":
+				f.store_line("INT|%s|%s|%s" % [o["id"], o["pos"], o["radius"]])
+		f.close()
+		get_tree().quit()
+		return
+	if "--woodsexits" in args:
+		var WB = load("res://scripts/hd2d/woods_big.gd")
+		for mv in [[Vector3(15.5, 0.05, 1.3), KEY_A, "cau"], [Vector3(2.0, 0.05, 6.5), KEY_D, "khe"], [Vector3(-3.0, 0.05, 12.0), KEY_S, "khe_nam"]]:
+			await at("woods", mv[0], "mv_" + mv[2])
+			var e1: InputEventKey = InputEventKey.new()
+			e1.keycode = mv[1]
+			e1.physical_keycode = mv[1]
+			e1.pressed = true
+			Input.parse_input_event(e1)
+			await wait(3.0)
+			var e2: InputEventKey = e1.duplicate()
+			e2.pressed = false
+			Input.parse_input_event(e2)
+			print("MOVE ", mv[2], " -> ", sc._player.position - sc.ZONE_OFFSETS["woods"])
+			await shot("mv_" + mv[2] + "_end")
+		var tests: Array = [["village", KEY_D], ["wagon", KEY_W], ["cliff", KEY_W], ["grove", KEY_A], ["well", KEY_S], ["den", KEY_S]]
+		SaveManager.set_quest("MQ_01_ROTTING_PRAYER", "ACTIVE")
+		for t in tests:
+			await at("woods", WB.ANCHORS[t[0] + "_spawn"], "wx_" + t[0])
+			await wait(1.0)
+			var ev: InputEventKey = InputEventKey.new()
+			ev.keycode = t[1]
+			ev.physical_keycode = t[1]
+			ev.pressed = true
+			Input.parse_input_event(ev)
+			var tt: float = 0.0
+			while sc._cur_zone == "woods" and tt < 6.0:
+				await wait(0.25)
+				tt += 0.25
+			var ev2: InputEventKey = ev.duplicate()
+			ev2.pressed = false
+			Input.parse_input_event(ev2)
+			print("EXIT ", t[0], " -> ", sc._cur_zone, " local=", sc._player.position - sc.ZONE_OFFSETS[sc._cur_zone])
+			var tb: float = 0.0
+			while (sc._cinematic_lock or sc._hud.is_busy()) and tb < 4.0:
+				await wait(0.3)
+				tb += 0.3
+			print("busy=", sc._cinematic_lock, sc._hud.is_busy())
+		get_tree().quit()
+		return
+	if "--woodsbig" in args:
+		var WB = load("res://scripts/hd2d/woods_big.gd")
+		var names: Array = ["village_spawn", "deer", "hub", "relic", "chest", "grove_spawn", "cliff_spawn", "wagon_spawn", "well_spawn", "den_spawn"]
+		var extra: Dictionary = {"cau_chinh": Vector3(9.5, 0.1, 2.7), "cau_nam": Vector3(-1.5, 0.1, 18.7), "cau_den": Vector3(-15.3, 0.1, 23.0), "thac": Vector3(25.0, 0.05, -31.0), "bo_suoi": Vector3(1.5, 0.05, 5.0), "khuc_bac": Vector3(4.0, 0.05, -12.0), "khuc_tay": Vector3(-36.0, 0.05, 20.5)}
+		if "--dbg" in args:
+			names = ["grove_spawn", "village_spawn"]
+			extra = {}
+		for n in names:
+			await at("woods", WB.ANCHORS[n] + Vector3(0, 0.05, 0), "wb_" + n)
+			if "--dbg" in args:
+				var pp: Vector3 = sc._player.global_position
+				print("player ", pp, " cam ", sc._cam.global_position)
+				for t in get_tree().get_nodes_in_group("occluder_tree"):
+					var g: Vector3 = (t as Node3D).global_position
+					if g.z > pp.z - 1.0 and g.z < pp.z + 12.0 and absf(g.x - pp.x) < 8.0:
+						print("tree ", g, " ", t.get_path(), " fade ", t.get_meta("fade", 0.0), " h ", t.texture.get_height() * t.pixel_size)
+		for n in extra:
+			await at("woods", extra[n], "wb_" + n)
 		get_tree().quit()
 		return
 	if "--bokeh" in args:

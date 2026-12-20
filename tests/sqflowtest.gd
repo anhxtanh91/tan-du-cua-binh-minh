@@ -191,7 +191,7 @@ func _run() -> void:
 	sc._set_clock(600.0)
 	sc._set_clock(590.0)
 	sc._set_clock(580.0)
-	await goto("woods", Vector3(4.0, 0.05, 0.0))
+	await goto("woods", load("res://scripts/hd2d/woods_big.gd").ANCHORS["village_spawn"] + Vector3(-6.0, 0.0, 0.0))
 	await wait(1.0)
 	await shot("15_rung_dawnlight")
 	print("gold=", SaveManager.gold(), " items=", SaveManager.data["inventory"], " axes=", SaveManager.data["moral_axes"], " day=", GS.day)

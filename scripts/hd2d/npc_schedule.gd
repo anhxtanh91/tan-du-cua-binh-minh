@@ -63,9 +63,9 @@ const SPOTS: Dictionary = {
 	"hanna_door": ["village", Vector3(-6.6, 0.0, -7.85), 0],
 	"hanna_yard": ["village", Vector3(-1.6, 0.0, -8.3), 0],
 	"hanna_yard2": ["village", Vector3(-2.9, 0.0, -8.3), 6],
-	"g_onion": ["village", Vector3(-8.0, 0.0, -3.7), 4],
-	"g_sprout": ["village", Vector3(-5.7, 0.0, -3.7), 4],
-	"g_cabbage": ["village", Vector3(-3.4, 0.0, -3.75), 4],
+	"g_onion": ["village", Vector3(-8.0, 0.0, -4.35), 4],
+	"g_sprout": ["village", Vector3(-5.7, 0.0, -4.35), 4],
+	"g_cabbage": ["village", Vector3(-3.4, 0.0, -4.35), 4],
 	# --- Nhà Trưởng làng Maren (Bắc) ---
 	"maren_door": ["village", Vector3(4.37, 0.0, -6.95), 0],
 	"maren_yard": ["village", Vector3(4.4, 0.0, -5.3), 0],
@@ -75,7 +75,7 @@ const SPOTS: Dictionary = {
 	"anvil": ["village", Vector3(-5.55, 0.0, 8.75), 2],
 	"forge_fire": ["village", Vector3(-12.5, 0.0, 10.0), 4],
 	"forge_wood": ["village", Vector3(-6.2, 0.0, 11.3), 2],
-	"garan_door": ["village", Vector3(-17.1, 0.0, 10.5), 0],
+	"garan_door": ["village", Vector3(-17.1, 0.9, 9.7), 0],
 	# --- Chợ & kho Bramwell (Đông) ---
 	"bram_stall": ["village", Vector3(10.25, 0.0, -1.6), 2],
 	"bram_stall2": ["village", Vector3(10.25, 0.0, 2.2), 2],
@@ -90,7 +90,7 @@ const SPOTS: Dictionary = {
 	"elma_plot": ["village", Vector3(6.8, 0.0, 16.05), 4],
 	"elma_sweep": ["village", Vector3(3.6, 0.0, 10.4), 0],
 	# --- Nhà Fenn (nông dân, Đông Nam xa) ---
-	"fenn_door": ["village", Vector3(13.9, 0.0, 13.9), 0],
+	"fenn_door": ["village", Vector3(13.9, 0.9, 12.75), 0],
 	"fenn_wood": ["village", Vector3(16.6, 0.0, 14.6), 6],
 	"farmer_hay": ["village", Vector3(16.0, 0.0, 5.3), 6],
 	"farmer_cart": ["village", Vector3(11.0, 0.0, 5.3), 6],
@@ -102,7 +102,7 @@ const SPOTS: Dictionary = {
 	"patrol_n": ["village", Vector3(0.6, 0.0, -12.0), 4],
 	"patrol_w": ["village", Vector3(-14.4, 0.0, 0.0), 2],
 	# --- Chân đồi nhà thờ (cửa sang khu nhà thờ) ---
-	"church_base": ["village", Vector3(-14.3, 0.0, -1.7), 4],
+	"church_base": ["village", Vector3(-14.6, 0.0, 0.3), 4],
 	# --- TRONG NHÀ THỜ ---
 	"church_entry": ["church", Vector3(0.0, 0.0, 5.6), 4],
 	"altar_pray": ["church", Vector3(0.0, 0.14, -3.35), 0],
@@ -133,34 +133,37 @@ const ROUTES: Dictionary = {
 ## Mạng đường đi bộ trong làng (nút: toạ độ). Cạnh nối 2 chiều.
 const WAYPOINTS: Dictionary = {
 	"ps": Vector3(0.0, 0.0, 3.8), "pse": Vector3(2.9, 0.0, 2.9), "pe": Vector3(4.0, 0.0, 0.2),
-	"pne": Vector3(1.6, 0.0, -3.5), "pnw": Vector3(-1.6, 0.0, -3.5), "pw": Vector3(-4.1, 0.0, 0.6),
+	"pne": Vector3(2.5, 0.0, -2.9), "pnw": Vector3(-2.5, 0.0, -2.9), "pw": Vector3(-4.1, 0.0, 0.6),
 	"psw": Vector3(-2.9, 0.0, 2.9),
 	"west1": Vector3(-9.0, 0.0, 1.0), "west2": Vector3(-14.4, 0.0, 0.0), "gate": Vector3(-21.6, 0.0, 0.0),
-	"chb": Vector3(-14.3, 0.0, -1.7),
-	"gs": Vector3(-6.0, 0.0, -3.1), "gw": Vector3(-9.9, 0.0, -3.2),
-	"gne": Vector3(-1.1, 0.0, -4.4), "gyard": Vector3(-1.2, 0.0, -8.2), "hdoor": Vector3(-6.6, 0.0, -8.2),
-	"mgate": Vector3(4.4, 0.0, -3.6), "myard": Vector3(4.4, 0.0, -5.3),
+	"chb": Vector3(-14.6, 0.0, 0.3),
+	"gs": Vector3(-6.0, 0.0, -3.1), "gw": Vector3(-9.6, 0.0, -3.0),
+	"gne": Vector3(-0.8, 0.0, -5.9), "gyard": Vector3(-1.2, 0.0, -8.2), "hdoor": Vector3(-6.6, 0.0, -8.2),
+	"mgate": Vector3(5.0, 0.0, -4.35), "mwalk": Vector3(0.2, 0.0, -4.3), "gnf": Vector3(-0.8, 0.0, -1.9),
+	"fen": Vector3(-4.3, 0.0, 2.6), "sef": Vector3(3.8, 0.0, 5.3), "set": Vector3(3.8, 0.0, 7.6),
+	"s7f": Vector3(10.4, 0.0, 5.2), "s7t": Vector3(10.4, 0.0, 7.6), "s9t": Vector3(2.6, 0.0, 11.0), "s9f": Vector3(0.4, 0.0, 11.0),
+	"nst": Vector3(4.6, 0.0, -12.4), "ntop": Vector3(4.6, 0.0, -16.0), "myard": Vector3(4.4, 0.0, -5.3),
 	"e1": Vector3(8.6, 0.0, 0.3), "e2": Vector3(13.1, 0.0, 0.2), "e3": Vector3(13.1, 0.0, 3.8),
 	"ne1": Vector3(9.6, 0.0, -2.9), "rdoor": Vector3(13.7, 0.0, -2.75),
 	"se1": Vector3(3.4, 0.0, 8.4), "se2": Vector3(3.4, 0.0, 15.9), "edoor": Vector3(5.0, 0.0, 15.9),
 	"se3": Vector3(9.0, 0.0, 4.6), "se4": Vector3(10.9, 0.0, 9.2), "se5": Vector3(10.9, 0.0, 14.2),
-	"fdoor": Vector3(13.9, 0.0, 14.2), "fhay": Vector3(16.0, 0.0, 5.6),
-	"fe": Vector3(-5.5, 0.0, 5.0), "fs": Vector3(-6.0, 0.0, 11.0), "fsw": Vector3(-12.5, 0.0, 11.0),
-	"gdoor": Vector3(-17.1, 0.0, 11.0),
+	"fdoor": Vector3(13.9, 0.9, 12.75), "fst": Vector3(13.9, 0.0, 14.7), "fhay": Vector3(16.0, 0.0, 5.6),
+	"fe": Vector3(-4.3, 0.0, 6.4), "fs": Vector3(-6.0, 0.0, 11.0), "fsw": Vector3(-12.5, 0.0, 11.0),
+	"gdoor": Vector3(-17.1, 0.9, 9.7), "gst": Vector3(-17.1, 0.0, 11.2),
 	"s1": Vector3(0.0, 0.0, 12.0), "n1": Vector3(0.6, 0.0, -12.0), "nw1": Vector3(-1.1, 0.0, -11.0),
 	"pe_far": Vector3(19.0, 0.0, 6.4),
 }
 
 const EDGES: Array = [
 	["ps", "pse"], ["pse", "pe"], ["pe", "pne"], ["pne", "pnw"], ["pnw", "pw"], ["pw", "psw"], ["psw", "ps"],
-	["pw", "west1"], ["west1", "west2"], ["west2", "gate"], ["west2", "chb"], ["west1", "gw"], ["gw", "chb"],
-	["pnw", "gne"], ["gne", "gyard"], ["gyard", "hdoor"], ["pnw", "gs"], ["gs", "gw"], ["pw", "gs"],
-	["pne", "mgate"], ["mgate", "myard"], ["gyard", "nw1"], ["nw1", "n1"],
-	["pe", "e1"], ["e1", "e2"], ["e2", "e3"], ["e1", "ne1"], ["ne1", "rdoor"], ["ne1", "mgate"],
-	["pse", "se1"], ["se1", "se2"], ["se2", "edoor"], ["pse", "se3"], ["e1", "se3"], ["se3", "se4"],
-	["se4", "se5"], ["se5", "fdoor"], ["e3", "fhay"], ["fhay", "pe_far"], ["se3", "e3"],
-	["psw", "fe"], ["fe", "fs"], ["fs", "fsw"], ["fsw", "gdoor"], ["west1", "fe"],
-	["ps", "s1"], ["se1", "s1"],
+	["pw", "west1"], ["west1", "west2"], ["west2", "gate"], ["west2", "chb"], ["west1", "gw"],
+	["pnw", "gnf"], ["gnf", "gne"], ["gne", "gyard"], ["gyard", "hdoor"], ["pnw", "gs"], ["gs", "gw"], ["pw", "gs"],
+	["pne", "gnf"], ["gne", "mwalk"], ["mwalk", "mgate"], ["mgate", "myard"], ["gyard", "nw1"], ["nw1", "n1"], ["n1", "nst"], ["nst", "ntop"],
+	["pe", "e1"], ["e1", "e2"], ["e2", "e3"], ["e1", "ne1"], ["ne1", "rdoor"],
+	["pse", "sef"], ["sef", "set"], ["set", "se1"], ["se1", "se2"], ["se2", "edoor"], ["pse", "se3"], ["e1", "se3"], ["se3", "s7f"], ["s7f", "s7t"], ["s7t", "se4"],
+	["se4", "se5"], ["se5", "fst"], ["fst", "fdoor"], ["e3", "fhay"], ["fhay", "pe_far"], ["se3", "e3"],
+	["psw", "fen"], ["fen", "fe"], ["fe", "fs"], ["fs", "fsw"], ["fsw", "gst"], ["gst", "gdoor"], ["west1", "fen"],
+	["ps", "s1"], ["se1", "s9t"], ["s9t", "s9f"], ["s9f", "s1"],
 ]
 
 ## Lịch trình. "home": cửa nhà để vào ngủ / ăn trong nhà.

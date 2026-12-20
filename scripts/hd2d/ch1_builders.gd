@@ -57,6 +57,7 @@ static func add_road(parent: Node3D, center: Vector3, length: float, width: floa
 	mi.position = Vector3(center.x, maxf(center.y, 0.02), center.z)
 	mi.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("vroad", true)   # village_levels không nâng đường đất
 	parent.add_child(mi)
 	return mi
 
@@ -716,12 +717,12 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 		r_i += 1
 
 	# 1. WEST-NORTHWEST: nhà thờ gothic đá vàng theo ảnh mẫu (v0.96)
-	_build_cruciform_church(parent, Vector3(-14.6, 0.0, -6.4), mat_stone, mat_roof_slate, mat_cobble)
+	_build_cruciform_church(parent, Vector3(-14.6, 0.0, -7.8), mat_stone, mat_roof_slate, mat_cobble)
 
 	# 2. NORTH-NORTHWEST: Compact Octopath Garden Cottage + LUSH MULTI-CROP OCTOPATH VEGETABLE GARDEN!
 	_build_octo_cottage(parent, Vector3(-6.0, 0.0, -10.6), mat_roof_gold, true, false, false, refs["window_mats"])
 	# Warm garden dirt patch beneath 6 neat raised crop beds (onions, sprouts, cabbages!)
-	add_box(parent, Vector3(-5.8, 0.012, -5.8), Vector3(7.6, 0.024, 3.8), mat_dirt, false, false)
+	add_box(parent, Vector3(-5.6, 0.012, -5.8), Vector3(7.0, 0.024, 3.8), mat_dirt, false, false)
 	_build_garden_plot(parent, Vector3(-8.0, 0.0, -6.6), mat_soil, "crop_onion")
 	_build_garden_plot(parent, Vector3(-8.0, 0.0, -5.0), mat_soil, "crop_onion")
 	_build_garden_plot(parent, Vector3(-5.7, 0.0, -6.6), mat_soil, "crop_sprout")
@@ -729,16 +730,16 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	_build_garden_plot(parent, Vector3(-3.4, 0.0, -6.6), mat_soil, "crop_cabbage")
 	_build_garden_plot(parent, Vector3(-3.4, 0.0, -5.0), mat_soil, "crop_cabbage")
 	add_prop_spr(parent, "res://assets/env/crates.png", Vector3(-1.8, 0.0, -6.7), 0.020, true)
-	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(-9.5, 0.0, -5.8), 0.024, false)
+	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(-8.7, 0.0, -4.4), 0.024, false)
 
 	# 3. NORTH-CENTER: NHÀ TRƯỞNG LÀNG MAREN (Straight Octopath compound house + LOW split-rail yard fence!)
 	_build_octo_cottage(parent, Vector3(5.0, 0.0, -9.8), mat_roof_slate, true, true, true, refs["window_mats"])
-	_build_wide_yard_fence(parent, Vector3(5.0, 0.0, -7.8), 9.6, 7.6, mat_wood)
+	_build_wide_yard_fence(parent, Vector3(5.0, 0.0, -8.2), 8.8, 6.8, mat_wood)  # chừa lối đi trên tầng Bắc trước cổng
 	# Lush raised crop beds inside Maren's wide sunlit yard
 	_build_garden_plot(parent, Vector3(1.8, 0.0, -6.2), mat_soil, "crop_cabbage")
 	_build_garden_plot(parent, Vector3(8.2, 0.0, -6.2), mat_soil, "crop_onion")
-	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(2.4, 0.0, -4.8), 0.024, false)
-	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(7.6, 0.0, -4.8), 0.024, false)
+	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(2.4, 0.0, -5.3), 0.024, false)
+	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(7.6, 0.0, -5.3), 0.024, false)
 
 	# 4. NORTHEAST: STRAIGHT Fenced NGHĨA TRANG (Graveyard, 0 deg rotation, low iron fence!)
 	_build_graveyard(parent, Vector3(14.5, 0.0, -12.0), mat_stone, mat_roof_slate)
@@ -1162,6 +1163,7 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 	const DEPTH: float = 7.6
 	var c: Node3D = Node3D.new()
 	c.position = pos
+	c.set_meta("vlift_children", true)   # village_levels: nền nhà thờ cao hơn sân trước
 	parent.add_child(c)
 
 	var warm_stone: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(3.0, 2.2, 1.0), 0.90, Color(0.93, 0.87, 0.70))
@@ -1238,7 +1240,7 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 		c.add_child(fq)
 
 	# 3. Sân lát đá + bậc bán nguyệt trước cửa
-	var yard: MeshInstance3D = add_box(c, Vector3(0.0, 0.012, 2.9), Vector3(fw + 1.6, 0.024, 5.8), mat_cobble, false, false)
+	var yard: MeshInstance3D = add_box(c, Vector3(0.0, 0.012, 1.6), Vector3(fw + 0.6, 0.024, 3.2), mat_cobble, false, false)
 	yard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var step_m: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(1.6, 0.4, 1.0), 0.92, Color(0.72, 0.68, 0.58))
 	var step_r: Array = [1.55, 1.25, 0.95]
@@ -1278,7 +1280,7 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 
 	# 5. Bồn đá xanh đồng trước sân (như ảnh mẫu)
 	var ux: float = 2.5
-	var uz: float = 2.9
+	var uz: float = 2.3
 	add_box(c, Vector3(ux, 0.2, uz), Vector3(0.75, 0.4, 0.75), mat_stone, true, true)
 	add_cyl(c, Vector3(ux, 0.75, uz), 0.13, 0.18, 0.75, bronze_m, 10, false, true)
 	add_cyl(c, Vector3(ux, 1.32, uz), 0.62, 0.16, 0.42, bronze_m, 14, false, true)
