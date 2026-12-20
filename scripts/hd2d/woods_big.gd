@@ -44,9 +44,12 @@ const PATHS := {
 }
 const PATH_W := {"main": 2.8, "wagon": 2.2, "cliff": 2.2, "grove": 2.3, "south": 2.2, "den": 2.0}
 
-const STREAM: Array[Vector2] = [Vector2(15.0, -50.0), Vector2(15.0, -44.0), Vector2(15.0, -36.0), Vector2(13.0, -26.0), Vector2(11.0, -14.0),
-	Vector2(10.0, -4.0), Vector2(9.5, 3.0), Vector2(7.0, 10.0), Vector2(1.0, 17.5), Vector2(-8.0, 21.0), Vector2(-18.0, 24.0),
-	Vector2(-28.0, 28.0), Vector2(-40.0, 30.0), Vector2(-52.0, 31.0), Vector2(-66.0, 32.0)]
+const STREAM: Array[Vector2] = [Vector2(15.0, -50.0), Vector2(15.0, -44.0), Vector2(15.0, -36.0),
+	# uốn lượn nhiều khúc (người dùng: "suối cho uốn lượn")
+	Vector2(18.5, -30.0), Vector2(13.0, -24.0), Vector2(9.0, -19.0), Vector2(13.5, -13.0), Vector2(12.0, -7.0),
+	Vector2(7.5, -3.5), Vector2(9.5, 3.0), Vector2(6.5, 8.0), Vector2(7.5, 12.0), Vector2(1.0, 17.5), Vector2(-8.0, 21.0),
+	Vector2(-18.0, 24.0), Vector2(-24.0, 29.0), Vector2(-32.0, 26.0), Vector2(-40.0, 30.5), Vector2(-48.0, 28.0),
+	Vector2(-57.0, 31.0), Vector2(-66.0, 32.0)]
 
 # Khe suối (v1.03b, theo 5 ảnh mẫu Octopath của người dùng): nước nằm sâu dưới hai vách đất nhiều tầng.
 # Mỗi tầng: [bán kính vách tính từ tim suối, cao độ mặt tầng]. Vách cuối cùng lên tới mặt đất y = 0.
@@ -503,19 +506,19 @@ static func _build_bridge(parent: Node3D, pos: Vector2, dir: Vector2, L: float =
 		for x in xs:
 			var yb: float = arch.call(x)
 			var end_post: bool = x == xs[0] or x == xs[xs.size() - 1]
-			var top_y: float = yb + (1.15 if end_post else 0.98)
+			var top_y: float = yb + (0.74 if end_post else 0.64)
 			_log(root, Vector3(x, WATER_Y - 0.3, sz), Vector3(x, top_y, sz), 0.1 if end_post else 0.08, bark)
 			# mũ cột
 			B.add_cyl(root, Vector3(x, top_y + 0.03, sz), 0.06, 0.11 if end_post else 0.09, 0.07, bark, 7, false, true)
 			# dây thừng quấn
-			B.add_cyl(root, Vector3(x, yb + 0.88, sz), 0.1, 0.1, 0.1, rope, 8, false, false)
-			B.add_cyl(root, Vector3(x, yb + 0.48, sz), 0.095, 0.095, 0.07, rope, 8, false, false)
-			tops.append(Vector3(x, yb + 0.88, sz))
+			B.add_cyl(root, Vector3(x, yb + 0.56, sz), 0.1, 0.1, 0.09, rope, 8, false, false)
+			B.add_cyl(root, Vector3(x, yb + 0.3, sz), 0.095, 0.095, 0.06, rope, 8, false, false)
+			tops.append(Vector3(x, yb + 0.56, sz))
 		for k in range(tops.size() - 1):
 			var a: Vector3 = tops[k]
 			var b2: Vector3 = tops[k + 1]
 			_log(root, a, b2, 0.05, bark)
-			_log(root, a - Vector3(0, 0.4, 0), b2 - Vector3(0, 0.4, 0), 0.035, bark)
+			_log(root, a - Vector3(0, 0.26, 0), b2 - Vector3(0, 0.26, 0), 0.035, bark)
 		# va chạm tay vịn (ẩn)
 		B.add_box(root, Vector3(0.0, 0.6, sz), Vector3(L, 1.2, 0.2), bark, true, false).visible = false
 	# giàn chống: chữ X giữa các cột dưới mặt cầu, xà ngang dưới ván

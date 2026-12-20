@@ -60,6 +60,27 @@ func _run() -> void:
 		await at("backroom", Vector3(0.5, 0.05, 1.0), "phong_ngu_2")
 		get_tree().quit()
 		return
+	if "--villagelv" in args:
+		var spots: Dictionary = {"lv_garan": Vector3(-17.1, 0.05, 12.6), "lv_fenn": Vector3(13.9, 0.05, 15.6), "lv_bac": Vector3(0.4, 0.05, -11.6),
+			"lv_nam": Vector3(-4.7, 0.05, 19.4), "lv_go": Vector3(-7.9, 0.05, -16.0), "lv_quang_truong": Vector3(0.0, 0.05, 6.0)}
+		for n in spots:
+			await at("village", spots[n], n)
+		for t in [[Vector3(-17.1, 0.05, 12.6), "garan"], [Vector3(0.4, 0.05, -11.8), "bac"], [Vector3(-7.9, 0.05, -16.0), "go"]]:
+			await at("village", t[0], "up_" + t[1] + "_0")
+			var e1: InputEventKey = InputEventKey.new()
+			e1.keycode = KEY_W
+			e1.physical_keycode = KEY_W
+			e1.pressed = true
+			Input.parse_input_event(e1)
+			await wait(2.2)
+			var e2: InputEventKey = e1.duplicate()
+			e2.pressed = false
+			Input.parse_input_event(e2)
+			await wait(0.6)
+			print("UP ", t[1], " -> ", sc._player.position - sc.ZONE_OFFSETS["village"])
+			await shot("up_" + t[1])
+		get_tree().quit()
+		return
 	if "--villagetop" in args:
 		await at("village", Vector3(0.0, 0.05, 2.0), "v_normal")
 		sc.set_process(false)
@@ -145,7 +166,7 @@ func _run() -> void:
 	if "--woodsbig" in args:
 		var WB = load("res://scripts/hd2d/woods_big.gd")
 		var names: Array = ["village_spawn", "deer", "hub", "relic", "chest", "grove_spawn", "cliff_spawn", "wagon_spawn", "well_spawn", "den_spawn"]
-		var extra: Dictionary = {"cau_chinh": Vector3(9.8, 0.1, 2.6), "cau_nam": Vector3(-1.5, 0.1, 19.0), "cau_den": Vector3(-15.0, 0.1, 23.0), "thac": Vector3(21.0, 0.05, -30.0), "bo_suoi": Vector3(4.0, 0.05, 6.0)}
+		var extra: Dictionary = {"cau_chinh": Vector3(9.5, 0.1, 2.7), "cau_nam": Vector3(-1.5, 0.1, 18.7), "cau_den": Vector3(-15.3, 0.1, 23.0), "thac": Vector3(25.0, 0.05, -31.0), "bo_suoi": Vector3(1.5, 0.05, 5.0), "khuc_bac": Vector3(4.0, 0.05, -12.0), "khuc_tay": Vector3(-36.0, 0.05, 20.5)}
 		if "--dbg" in args:
 			names = ["grove_spawn", "village_spawn"]
 			extra = {}

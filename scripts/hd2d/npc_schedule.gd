@@ -75,7 +75,7 @@ const SPOTS: Dictionary = {
 	"anvil": ["village", Vector3(-5.55, 0.0, 8.75), 2],
 	"forge_fire": ["village", Vector3(-12.5, 0.0, 10.0), 4],
 	"forge_wood": ["village", Vector3(-6.2, 0.0, 11.3), 2],
-	"garan_door": ["village", Vector3(-17.1, 0.0, 10.5), 0],
+	"garan_door": ["village", Vector3(-17.1, 0.9, 9.7), 0],
 	# --- Chợ & kho Bramwell (Đông) ---
 	"bram_stall": ["village", Vector3(10.25, 0.0, -1.6), 2],
 	"bram_stall2": ["village", Vector3(10.25, 0.0, 2.2), 2],
@@ -90,7 +90,7 @@ const SPOTS: Dictionary = {
 	"elma_plot": ["village", Vector3(6.8, 0.0, 16.05), 4],
 	"elma_sweep": ["village", Vector3(3.6, 0.0, 10.4), 0],
 	# --- Nhà Fenn (nông dân, Đông Nam xa) ---
-	"fenn_door": ["village", Vector3(13.9, 0.0, 13.9), 0],
+	"fenn_door": ["village", Vector3(13.9, 0.9, 12.75), 0],
 	"fenn_wood": ["village", Vector3(16.6, 0.0, 14.6), 6],
 	"farmer_hay": ["village", Vector3(16.0, 0.0, 5.3), 6],
 	"farmer_cart": ["village", Vector3(11.0, 0.0, 5.3), 6],
@@ -144,9 +144,9 @@ const WAYPOINTS: Dictionary = {
 	"ne1": Vector3(9.6, 0.0, -2.9), "rdoor": Vector3(13.7, 0.0, -2.75),
 	"se1": Vector3(3.4, 0.0, 8.4), "se2": Vector3(3.4, 0.0, 15.9), "edoor": Vector3(5.0, 0.0, 15.9),
 	"se3": Vector3(9.0, 0.0, 4.6), "se4": Vector3(10.9, 0.0, 9.2), "se5": Vector3(10.9, 0.0, 14.2),
-	"fdoor": Vector3(13.9, 0.0, 14.2), "fhay": Vector3(16.0, 0.0, 5.6),
+	"fdoor": Vector3(13.9, 0.9, 12.75), "fst": Vector3(13.9, 0.0, 14.7), "fhay": Vector3(16.0, 0.0, 5.6),
 	"fe": Vector3(-5.5, 0.0, 5.0), "fs": Vector3(-6.0, 0.0, 11.0), "fsw": Vector3(-12.5, 0.0, 11.0),
-	"gdoor": Vector3(-17.1, 0.0, 11.0),
+	"gdoor": Vector3(-17.1, 0.9, 9.7), "gst": Vector3(-17.1, 0.0, 11.7),
 	"s1": Vector3(0.0, 0.0, 12.0), "n1": Vector3(0.6, 0.0, -12.0), "nw1": Vector3(-1.1, 0.0, -11.0),
 	"pe_far": Vector3(19.0, 0.0, 6.4),
 }
@@ -158,8 +158,8 @@ const EDGES: Array = [
 	["pne", "mgate"], ["mgate", "myard"], ["gyard", "nw1"], ["nw1", "n1"],
 	["pe", "e1"], ["e1", "e2"], ["e2", "e3"], ["e1", "ne1"], ["ne1", "rdoor"], ["ne1", "mgate"],
 	["pse", "se1"], ["se1", "se2"], ["se2", "edoor"], ["pse", "se3"], ["e1", "se3"], ["se3", "se4"],
-	["se4", "se5"], ["se5", "fdoor"], ["e3", "fhay"], ["fhay", "pe_far"], ["se3", "e3"],
-	["psw", "fe"], ["fe", "fs"], ["fs", "fsw"], ["fsw", "gdoor"], ["west1", "fe"],
+	["se4", "se5"], ["se5", "fst"], ["fst", "fdoor"], ["e3", "fhay"], ["fhay", "pe_far"], ["se3", "e3"],
+	["psw", "fe"], ["fe", "fs"], ["fs", "fsw"], ["fsw", "gst"], ["gst", "gdoor"], ["west1", "fe"],
 	["ps", "s1"], ["se1", "s1"],
 ]
 

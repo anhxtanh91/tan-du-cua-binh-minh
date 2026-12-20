@@ -13,6 +13,7 @@ const BUILDERS := preload("res://scripts/hd2d/ch1_builders.gd")
 const SCHED := preload("res://scripts/hd2d/npc_schedule.gd")
 const LYRA_BOSS := preload("res://scripts/hd2d/lyra_boss.gd")
 const WOODS := preload("res://scripts/hd2d/woods_big.gd")
+const VLEVELS := preload("res://scripts/hd2d/village_levels.gd")
 const SIDE_QUESTS := preload("res://scripts/hd2d/ch1_side_quests.gd")
 const MAIN_QUEST := preload("res://scripts/hd2d/ch1_main_quest.gd")
 const OCTO := preload("res://scripts/hd2d/octo_terrain.gd")
@@ -313,6 +314,7 @@ func _build_all_zones() -> void:
 
 	_zone_refs["backroom"] = BUILDERS.build_church_backroom(_zone_roots["backroom"])
 	_zone_refs["village"] = BUILDERS.build_peacehaven_village(_zone_roots["village"])
+	VLEVELS.build(_zone_roots["village"])   # v1.03c: nền nhà cao, bậc thang gỗ, gò bậc thềm
 	_zone_refs["church"] = BUILDERS.build_church_interior(_zone_roots["church"])
 	_zone_refs["crypt"] = BUILDERS.build_church_crypt(_zone_roots["crypt"])
 	_zone_refs["woods"] = WOODS.build(_zone_roots["woods"])  # v1.03: rừng rộng, đường rẽ nhánh, suối, cầu gỗ
@@ -2456,7 +2458,7 @@ func _compute_cam_desired() -> Vector3:
 	if _cur_zone == "backroom":
 		return zoff + Vector3(clampf(lp.x * 0.25, -1.2, 1.2), 0.75, clampf(lp.z * 0.20, -0.8, 0.8))
 	elif _cur_zone == "village":
-		return zoff + Vector3(clampf(lp.x, -18.5, 18.5), 0.85, clampf(lp.z, -16.5, 16.5))
+		return zoff + Vector3(clampf(lp.x, -18.5, 18.5), 0.85 + maxf(0.0, lp.y) * 0.7, clampf(lp.z, -16.5, 16.5))
 	elif _cur_zone == "woods":
 		return zoff + Vector3(clampf(lp.x, WOODS.RECT.position.x + 5.5, WOODS.RECT.end.x - 5.5), 0.85, clampf(lp.z, WOODS.RECT.position.y + 7.0, WOODS.RECT.end.y - 6.0))
 	elif _main != null and _cur_zone in MAIN_QUEST.ZONES:
@@ -2848,7 +2850,8 @@ func _update_schedules(delta: float) -> void:
 					_sched_arrive(n)
 			else:
 				node.position += v / dist * step
-				node.position.y = move_toward(node.position.y, tgt.y, delta)
+				# độ cao đổi đều theo quãng đường (lên xuống bậc thang mượt)
+				node.position.y = move_toward(node.position.y, tgt.y, absf(tgt.y - node.position.y) * step / maxf(dist, 0.001))
 				n["dir"] = _vec_to_dir8(Vector2(v.x, v.z))
 				n["moving"] = true
 		elif st == "act":

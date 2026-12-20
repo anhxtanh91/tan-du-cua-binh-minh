@@ -98,7 +98,7 @@ func build(host) -> void:
 	h._zone_refs["woods_side"] = {"rot_nodes": [], "heal_herbs": []}  # v1.03: đường mòn & biển chỉ đường nằm trong woods_big.gd
 
 	# --- Làng ---
-	h._add_interactable("village", "sq_garan_door", "Đẩy cửa vào nhà Garan", Vector3(-17.1, 0.0, 10.5), 2.4)
+	h._add_interactable("village", "sq_garan_door", "Đẩy cửa vào nhà Garan", Vector3(-17.1, 0.9, 9.7), 2.4)
 	var jul: Node3D = h._spawn_npc_in("village", "julian", "Julian", "noble", Vector3(-1.6, 0.0, 7.8), 0)
 	jul.visible = false
 	var mort: Node3D = h._spawn_npc_in("village", "mort", "Lão Mort", "oldman", Vector3(19.7, 0.0, -11.0), 2)
@@ -390,7 +390,7 @@ func interact(id: String) -> void:
 				await _sq01_scene1()
 		"sq_garan_exit":
 			h._p_dir_idx = 0
-			h._enter_zone("village", Vector3(-17.1, 0.05, 11.6), true)
+			h._enter_zone("village", Vector3(-17.1, 0.95, 9.4), true)
 		"sq_garan_forge":
 			h._toast("Lò rèn nguội lạnh. Không có khói than hay tiếng búa đập quen thuộc.")
 		"sq_to_grove":
