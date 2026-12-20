@@ -78,6 +78,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# v1.04: tổng thời gian chơi (menu hiển thị, lưu cùng bản lưu)
+	SaveManager.data["play_time"] = float(SaveManager.data.get("play_time", 0.0)) + delta
 	var prev_hour := hour()
 	minutes += delta * GAME_MIN_PER_SEC * time_speed
 	if minutes >= 1440.0:

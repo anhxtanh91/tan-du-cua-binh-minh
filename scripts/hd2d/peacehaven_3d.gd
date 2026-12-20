@@ -175,7 +175,17 @@ func _ready() -> void:
 		_sword_picked = true
 		_lyra_intro_done = true
 		_woke_moved = true
-		_enter_zone("village", Vector3(0.0, 0.05, 4.2), false)
+		var rz: String = str(SaveManager.g("hd2d/zone", ""))
+		var rp = SaveManager.g("hd2d/pos", null)
+		if SaveManager.flag("hd2d_resume") and ZONE_OFFSETS.has(rz) and typeof(rp) == TYPE_ARRAY and rp.size() == 3:
+			# v1.04: tải bản lưu từ menu — về đúng vùng, chỗ đứng, giờ và máu lúc lưu
+			SaveManager.set_flag("hd2d_resume", false)
+			_set_clock(float(SaveManager.g("hd2d/minutes", _minutes)))
+			GS.day = int(SaveManager.g("hd2d/day", GS.day))
+			_p_hp = clampf(float(SaveManager.g("hd2d/hp", _p_max_hp)), 1.0, _p_max_hp)
+			_enter_zone(rz, Vector3(float(rp[0]), float(rp[1]), float(rp[2])), false)
+		else:
+			_enter_zone("village", Vector3(0.0, 0.05, 4.2), false)
 		_refresh_story_entities()
 		_sync_hud()
 		# v0.94: đường "tiếp tục" trước đây để màn hình đen (lớp mờ dần không được tắt)
@@ -756,6 +766,30 @@ func cycle_tod() -> void:
 			nxt = a
 			break
 	_set_clock(nxt)
+
+
+func menu_region() -> String:
+	## Tên vùng hiện tại cho menu (cùng tên với biển báo khi vào vùng).
+	var reg_names: Dictionary = {
+		"backroom": "Buồng Sau Nhà Thờ", "village": "Làng Peacehaven", "church": "Nhà Thờ Gỗ Peacehaven",
+		"crypt": "Hầm Mộ Nhà Thờ", "woods": "Rừng Dawnlight",
+	}
+	var reg: String = str(reg_names.get(_cur_zone, ""))
+	if reg == "" and _side != null:
+		reg = _side.region_name(_cur_zone)
+	if reg == "" and _main != null:
+		reg = _main.region_name(_cur_zone)
+	return reg if reg != "" else _cur_zone
+
+
+func menu_save_state() -> void:
+	## Ghi vùng, vị trí (toạ độ trong vùng), giờ, ngày, máu vào SaveManager trước khi lưu file.
+	var local: Vector3 = _player.position - ZONE_OFFSETS[_cur_zone]
+	SaveManager.s("hd2d/zone", _cur_zone)
+	SaveManager.s("hd2d/pos", [local.x, maxf(local.y, 0.05), local.z])
+	SaveManager.s("hd2d/minutes", _minutes)
+	SaveManager.s("hd2d/day", GS.day)
+	SaveManager.s("hd2d/hp", _p_hp)
 
 
 func _set_clock(m: float) -> void:
@@ -1849,7 +1883,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			cycle_tod()
 			get_viewport().set_input_as_handled()
 		elif k == KEY_C:
-			_open_codex_journal()
+			if _hud != null and _hud.has_method("open_game_menu"):
+				_hud.call("open_game_menu", "journal", self)
+			else:
+				_open_codex_journal()
 			get_viewport().set_input_as_handled()
 		elif k == KEY_N:
 			if SaveManager.quest("MQ_01_ROTTING_PRAYER") == "ACTIVE" and SaveManager.stage("MQ_01_ROTTING_PRAYER") >= 1 and not _is_night:
