@@ -15,6 +15,18 @@ func _ready() -> void:
 	_run()
 
 
+func O_post_off() -> void:
+	var O = load("res://scripts/hd2d/octo_terrain.gd")
+	for m in O.get_script_method_list():
+		pass
+	var hud = sc.get("_hud")
+	if hud != null:
+		hud.visible = false
+	for c in sc.get_children():
+		if c is CanvasLayer:
+			c.visible = false
+
+
 func wait(t: float) -> void:
 	await get_tree().create_timer(t, true).timeout
 
@@ -46,6 +58,48 @@ func _run() -> void:
 		await shot("phong_ngu")
 		sc._set_kael_in_bed(false)
 		await at("backroom", Vector3(0.5, 0.05, 1.0), "phong_ngu_2")
+		get_tree().quit()
+		return
+	if "--villagetop" in args:
+		await at("village", Vector3(0.0, 0.05, 2.0), "v_normal")
+		sc.set_process(false)
+		var cam: Camera3D = Camera3D.new()
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = 60.0
+		cam.far = 300.0
+		sc._zone_roots["village"].add_child(cam)
+		cam.position = Vector3(0.0, 80.0, 0.0)
+		cam.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+		cam.current = true
+		O_post_off()
+		await wait(1.0)
+		await shot("v_top")
+		get_tree().quit()
+		return
+	if "--villagedump" in args:
+		var root: Node3D = sc._zone_roots["village"]
+		var f: FileAccess = FileAccess.open("res://tests/shots/village_dump.txt", FileAccess.WRITE)
+		for c in root.get_children():
+			var n3: Node3D = c as Node3D
+			if n3 == null:
+				continue
+			var aabb: AABB = AABB()
+			var first: bool = true
+			var stack: Array = [n3]
+			while not stack.is_empty():
+				var q: Node = stack.pop_back()
+				for cc in q.get_children():
+					stack.append(cc)
+				var vi: VisualInstance3D = q as VisualInstance3D
+				if vi != null and vi.is_visible_in_tree():
+					var a2: AABB = root.global_transform.affine_inverse() * vi.global_transform * vi.get_aabb()
+					aabb = a2 if first else aabb.merge(a2)
+					first = false
+			f.store_line("%s|%s|%s|%s" % [c.name, c.get_class(), n3.position, aabb])
+		for o in sc._interactables:
+			if o["zone"] == "village":
+				f.store_line("INT|%s|%s|%s" % [o["id"], o["pos"], o["radius"]])
+		f.close()
 		get_tree().quit()
 		return
 	if "--woodsexits" in args:

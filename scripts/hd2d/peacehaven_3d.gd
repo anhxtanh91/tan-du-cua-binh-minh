@@ -1948,6 +1948,10 @@ func _physics_process(delta: float) -> void:
 		_update_clock(delta)
 		_update_schedules(delta)
 		_update_player(delta)
+		if _cur_zone != "woods":
+			for e in _woods_enemies:
+				if e["dead"]:
+					e["dead_t"] = float(e.get("dead_t", 0.0)) + delta
 		if _cur_zone == "woods":
 			_update_woods_enemies(delta)
 		elif _lyra_boss != null and _lyra_boss.active:
@@ -2220,6 +2224,21 @@ func _update_woods_enemies(delta: float) -> void:
 	var local_p: Vector3 = _player.position - zoff
 	for e in _woods_enemies:
 		if e["dead"]:
+			# Quỷ Tro hồi sinh ở chỗ cũ sau một lúc, khi Kael đã đi xa
+			e["dead_t"] = float(e.get("dead_t", 0.0)) + delta
+			if float(e["dead_t"]) > 90.0 and local_p.distance_to(e["home"]) > 14.0:
+				var rn: Node3D = e["node"]
+				rn.position = e["home"]
+				rn.visible = true
+				(e["spr"] as Sprite3D).modulate.a = 1.0
+				(e["spr"] as Sprite3D).frame_coords = Vector2i(0, 0)
+				e["hp"] = e["max_hp"]
+				e["dead"] = false
+				e["dying"] = false
+				e["dead_t"] = 0.0
+				e["hurt"] = 0.0
+				e["stagger"] = 0.0
+				e["windup"] = 0.0
 			continue
 		var en: Node3D = e["node"]
 		var spr: Sprite3D = e["spr"]
