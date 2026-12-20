@@ -5,9 +5,10 @@ extends RefCounted
 ##
 ##   Tầng Bắc (cao 1.2):      nhà Hanna + vườn, nhà Maren + sân rào, đất phía sau tới hàng rào làng.
 ##   Tầng Bắc trên (cao 2.3): căn nhà phía Bắc, lùi vào trong tầng Bắc một bậc.
-##   Tầng Tây Nam (cao 0.9):  lò rèn, nhà Garan, căn nhà phía Nam.
-##   Tầng Đông Nam (cao 1.1): nhà bà Elma, nhà Fenn.
-##   Mặt bằng thấp (0):       quảng trường giếng, chợ Bramwell, nhà thờ, nhà Rolf, nghĩa trang, đường cổng Tây/Nam.
+##   Tầng Tây Nam (cao 0.9):  lò rèn, nhà Garan.
+##   Nền nhà thờ (cao 2.3):   nhà thờ lùi vào trên nền cao hai cốt, sân trước rộng ở tầng Bắc (người dùng yêu cầu).
+##   Mặt bằng thấp (0):       quảng trường giếng, chợ Bramwell, nhà Rolf, nghĩa trang, đường cổng Tây/Nam,
+##                            cả dải nhà phía Nam (căn nhà phía Nam, nhà bà Elma, nhà Fenn — người dùng muốn hạ một cốt).
 ##
 ## Cách làm: làng vẫn dựng ở y = 0 (ch1_builders + các module nhiệm vụ), rồi build() nâng mọi nút con nằm trong
 ## một tầng lên đúng độ cao tầng đó (đường đất thì để nguyên, bị mặt tầng che). Nhân vật di chuyển được ghim
@@ -19,32 +20,33 @@ const O := preload("res://scripts/hd2d/octo_terrain.gd")
 ## Các tầng: điểm điều khiển đường viền (khép kín, nối bằng Catmull-Rom), độ cao mặt tầng, độ cao chân vách.
 const SHELVES := [
 	{"name": "north", "h": 1.2, "base": 0.0, "pts": [
-		Vector2(-9.3, -4.5), Vector2(-8.5, -3.75), Vector2(0.0, -3.8), Vector2(8.8, -3.75), Vector2(9.6, -4.5),
+		Vector2(-22.6, -2.4), Vector2(-21.8, -1.6), Vector2(-11.0, -1.6), Vector2(-10.2, -2.4), Vector2(-10.2, -3.0),
+		Vector2(-9.5, -3.75), Vector2(0.0, -3.8), Vector2(8.8, -3.75), Vector2(9.6, -4.5),
 		Vector2(9.6, -15.6), Vector2(8.6, -17.0), Vector2(7.4, -18.8), Vector2(6.6, -22.0), Vector2(0.0, -23.0),
-		Vector2(-8.0, -22.0), Vector2(-9.3, -20.6)]},
+		Vector2(-8.0, -22.0), Vector2(-12.0, -21.2), Vector2(-17.2, -17.6), Vector2(-20.0, -15.6), Vector2(-22.4, -11.0),
+		Vector2(-22.8, -8.0)]},
 	{"name": "north_hi", "h": 2.3, "base": 1.2, "pts": [
 		Vector2(-8.7, -14.6), Vector2(-7.9, -14.0), Vector2(0.0, -14.0), Vector2(8.2, -14.0), Vector2(9.0, -14.6),
 		Vector2(8.4, -16.2), Vector2(6.8, -18.4), Vector2(5.9, -21.4), Vector2(0.0, -22.4), Vector2(-7.4, -21.4),
 		Vector2(-8.7, -20.2)]},
+	# nền nhà thờ: cao hơn sân trước một cốt (nhà thờ lùi vào, sân rộng phía trước)
+	{"name": "church", "h": 2.3, "base": 1.2, "pts": [
+		Vector2(-20.3, -5.3), Vector2(-19.5, -4.5), Vector2(-9.9, -4.5), Vector2(-9.1, -5.3), Vector2(-9.1, -14.5),
+		Vector2(-10.6, -16.0), Vector2(-17.4, -16.6), Vector2(-19.4, -15.6), Vector2(-20.3, -14.6)]},
 	{"name": "southwest", "h": 0.9, "base": 0.0, "pts": [
-		Vector2(-20.3, 5.2), Vector2(-19.4, 4.4), Vector2(-6.0, 4.4), Vector2(-4.8, 5.3), Vector2(-4.8, 10.8),
-		Vector2(-4.0, 11.6), Vector2(-1.6, 11.6), Vector2(-0.9, 12.4), Vector2(-0.9, 18.8), Vector2(-1.8, 19.6),
-		Vector2(-12.0, 19.6), Vector2(-17.0, 16.2), Vector2(-20.3, 11.0)]},
-	{"name": "southeast", "h": 1.1, "base": 0.0, "pts": [
-		Vector2(2.0, 8.0), Vector2(2.6, 7.0), Vector2(18.6, 7.0), Vector2(19.6, 8.0), Vector2(19.6, 11.0),
-		Vector2(17.0, 16.5), Vector2(12.0, 19.8), Vector2(2.8, 19.8), Vector2(2.0, 19.0)]},
+		Vector2(-20.3, 5.2), Vector2(-19.4, 4.4), Vector2(-4.2, 4.4), Vector2(-3.2, 5.3), Vector2(-3.2, 11.1),
+		Vector2(-4.0, 11.85), Vector2(-12.0, 11.9), Vector2(-19.4, 11.85), Vector2(-20.3, 11.0)]},
 ]
 
-## Bậc thang: tầng, điểm giữa mép trên (x, z), hướng đi xuống (x, z), bề rộng.
+## Ít bậc thang thôi (người dùng: "đừng cho mỗi nhà 1 cái") — mỗi tầng một lối lên chung.
+## Bậc thang khoét lõm vào vách tầng như ảnh mẫu (hai bên là vách đất, không hở):
+## tầng, điểm trên mép tầng (x, z), hướng đi xuống (x, z), bề rộng.
 const STAIRS := [
-	["north", Vector2(-1.1, -3.8), Vector2(0.0, 1.0), 1.6],     # quảng trường -> vườn & nhà Hanna
-	["north", Vector2(6.1, -3.75), Vector2(0.0, 1.0), 1.5],     # quảng trường -> cổng sân nhà Maren
-	["north_hi", Vector2(0.4, -14.0), Vector2(0.0, 1.0), 1.5],  # tầng Bắc -> căn nhà phía Bắc
-	["southwest", Vector2(-5.6, 4.4), Vector2(0.0, -1.0), 1.6], # đường cổng Tây -> lò rèn
-	["southwest", Vector2(-0.9, 15.2), Vector2(1.0, 0.0), 1.5], # đường cổng Nam -> căn nhà phía Nam
-	["southeast", Vector2(3.8, 7.0), Vector2(0.0, -1.0), 1.6],  # quảng trường -> hiên nhà Elma
-	["southeast", Vector2(10.4, 7.0), Vector2(0.0, -1.0), 1.6], # chợ -> lối giữa nhà Elma và nhà Fenn
-	["southeast", Vector2(2.0, 11.0), Vector2(-1.0, 0.0), 1.5], # đường cổng Nam -> hông nhà Elma
+	["north", Vector2(-0.8, -3.8), Vector2(0.0, 1.0), 1.6],     # quảng trường -> tầng Bắc (nhà Hanna, nhà Maren, nhà phía Bắc)
+	["north", Vector2(-14.6, -1.6), Vector2(0.0, 1.0), 2.0],    # đường cổng Tây -> sân trước nhà thờ
+	["church", Vector2(-14.6, -4.5), Vector2(0.0, 1.0), 2.0],   # sân trước -> nền nhà thờ
+	["north_hi", Vector2(4.6, -14.0), Vector2(0.0, 1.0), 1.5],  # tầng Bắc -> căn nhà phía Bắc
+	["southwest", Vector2(-4.3, 4.4), Vector2(0.0, -1.0), 1.6], # đường cổng Tây -> lò rèn
 ]
 
 const RUN := 0.34        # chiều sâu mỗi bậc
@@ -107,20 +109,43 @@ static func _ensure() -> void:
 		si += 1
 	for st in STAIRS:
 		var sh: Dictionary = _shelf(str(st[0]))
-		# mép trên của bậc thang = đúng chỗ trục bậc cắt đường viền tầng (đường viền có gợn, không trùng điểm khai báo)
+		var shi: int = SHELVES.find(sh)
+		var base: float = float(sh["base"])
+		var hgt: float = float(sh["h"]) - base
+		var n: int = maxi(3, int(ceil(hgt / 0.2)))
+		var L: float = float(n - 1) * RUN
+		# chỗ trục bậc cắt đường viền tầng (đường viền có gợn, không trùng điểm khai báo)
 		var top: Vector2 = st[1]
 		var od: Vector2 = st[2]
-		var poly: PackedVector2Array = _outlines[SHELVES.find(sh)]
+		var poly: PackedVector2Array = _outlines[shi]
 		var best_d: float = 99.0
 		for i in range(poly.size()):
 			var hit: Variant = Geometry2D.segment_intersects_segment(top - od * 1.5, top + od * 1.5, poly[i], poly[(i + 1) % poly.size()])
 			if hit != null and (hit as Vector2).distance_to(top) < best_d:
 				best_d = (hit as Vector2).distance_to(top)
 				top = hit
-		var base: float = float(sh["base"])
-		var hgt: float = float(sh["h"]) - base
-		var n: int = maxi(3, int(ceil(hgt / 0.2)))
-		_stair_info.append([top, st[2], float(st[3]), base, hgt, float(n - 1) * RUN])
+		# khoét một rãnh vào tầng: bậc thang nằm lọt trong rãnh, mép trên ở cuối rãnh
+		var sd: Vector2 = Vector2(-od.y, od.x) * (float(st[3]) * 0.5 + 0.06)
+		var inner: Vector2 = top - od * L
+		var notch: PackedVector2Array = PackedVector2Array([inner + sd, inner - sd, top + od * 0.8 - sd, top + od * 0.8 + sd])
+		var parts: Array = Geometry2D.clip_polygons(poly, notch)
+		var best_a: float = -1.0
+		for pp in parts:
+			var pa: PackedVector2Array = pp
+			var ar: float = absf(_area(pa))
+			if ar > best_a:
+				best_a = ar
+				_outlines[shi] = pa
+		_stair_info.append([inner, od, float(st[3]), base, hgt, L])
+
+
+static func _area(poly: PackedVector2Array) -> float:
+	var a: float = 0.0
+	for i in range(poly.size()):
+		var p: Vector2 = poly[i]
+		var q: Vector2 = poly[(i + 1) % poly.size()]
+		a += p.x * q.y - q.x * p.y
+	return a * 0.5
 
 
 static func _shelf(name: String) -> Dictionary:
@@ -159,6 +184,14 @@ static func build(parent: Node3D) -> void:
 	for c in parent.get_children():
 		var n3: Node3D = c as Node3D
 		if n3 == null or n3.has_meta("vroad"):
+			continue
+		if n3.has_meta("vlift_children"):
+			# công trình lớn trải qua nhiều tầng (nhà thờ + sân): nâng từng phần theo chỗ nó đứng
+			for cc in n3.get_children():
+				var c3: Node3D = cc as Node3D
+				if c3 != null:
+					var gp: Vector3 = n3.position + c3.position
+					c3.position.y += ground_y(gp.x, gp.z, false)
 			continue
 		var hgt: float = ground_y(n3.position.x, n3.position.z, false)
 		if hgt > 0.0:
@@ -386,6 +419,7 @@ static func stairs(parent: Node3D, top: Vector3, out: Vector3, width: float, hgt
 	var n: int = maxi(3, int(ceil(hgt / 0.2)))
 	var rise: float = hgt / float(n)
 	var bark: StandardMaterial3D = O.tri_mat("log_bark", 1.2, Color(0.70, 0.62, 0.54))
+	# bậc nằm lọt trong rãnh khoét vào vách tầng (hai bên là vách đất), nên không cần dầm hai bên
 	for k in range(n - 1):
 		# bậc k: mặt trên ở độ cao hgt - (k+1)*rise, nằm từ -0.25 (chui vào vách) ra tới (k+1)*RUN
 		var y_top: float = hgt - float(k + 1) * rise
@@ -395,12 +429,7 @@ static func stairs(parent: Node3D, top: Vector3, out: Vector3, width: float, hgt
 		B.add_box(root, Vector3(0.0, (y_top - 0.08) * 0.5 + 0.04, (z0 + z1) * 0.5), size, _plank_mat(Vector3(width, 0.1, z1 - z0), (k * 3) % 4), false, true)
 	# thềm gỗ ngang mặt tầng để mép không lộ khe
 	B.add_box(root, Vector3(0.0, hgt - 0.03, -0.2), Vector3(width, 0.08, 0.5), _plank_mat(Vector3(width, 0.08, 0.5), 2), false, true)
-	# dầm gỗ hai bên chạy chéo theo bậc + cọc chân
 	var L: float = float(n - 1) * RUN
-	for sx in [-width * 0.5 - 0.06, width * 0.5 + 0.06]:
-		var beam: MeshInstance3D = B.add_box(root, Vector3(sx, hgt * 0.5, L * 0.5 - 0.1), Vector3(0.12, 0.16, sqrt(L * L + hgt * hgt) + 0.2), bark, false, true)
-		beam.rotation.x = atan2(hgt, L)
-		B.add_cyl(root, Vector3(sx, 0.3, L + 0.05), 0.06, 0.07, 0.6, bark, 6, false, true)
 	# dốc va chạm ẩn: mặt dốc chạm đúng cao độ mặt tầng ở mép (z = 0), thêm một chiếu nghỉ phẳng chui vào trong tầng
 	var run_len: float = L + 0.3
 	var th: float = atan2(hgt, run_len)

@@ -66,15 +66,15 @@ func _run() -> void:
 			"lv_nha_tho": Vector3(-14.0, 0.05, 0.5), "lv_nghia_trang": Vector3(13.0, 0.05, -3.5)}
 		for n in spots:
 			await at("village", spots[n], n)
-		for t in [[Vector3(-1.1, 0.05, -1.2), "hanna", KEY_W], [Vector3(6.1, 0.05, -1.2), "maren", KEY_W], [Vector3(0.4, 1.25, -12.0), "bac", KEY_W],
-				[Vector3(-5.6, 0.05, 2.0), "lo_ren", KEY_S], [Vector3(3.8, 0.05, 4.8), "elma", KEY_S], [Vector3(1.0, 0.05, 15.2), "nam", KEY_A]]:
+		for t in [[Vector3(-0.8, 0.05, -1.2), "tang_bac", KEY_W], [Vector3(4.6, 1.25, -12.0), "bac", KEY_W], [Vector3(-14.6, 0.05, 1.2), "nha_tho", KEY_W],
+				[Vector3(-4.3, 0.05, 2.0), "lo_ren", KEY_S], [Vector3(-14.6, 1.25, -2.6), "nha_tho_2", KEY_W]]:
 			await at("village", t[0], "up_" + t[1] + "_0")
 			var e1: InputEventKey = InputEventKey.new()
 			e1.keycode = t[2]
 			e1.physical_keycode = t[2]
 			e1.pressed = true
 			Input.parse_input_event(e1)
-			await wait(2.2)
+			await wait(3.0)
 			var e2: InputEventKey = e1.duplicate()
 			e2.pressed = false
 			Input.parse_input_event(e2)
