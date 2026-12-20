@@ -61,15 +61,17 @@ func _run() -> void:
 		get_tree().quit()
 		return
 	if "--villagelv" in args:
-		var spots: Dictionary = {"lv_garan": Vector3(-17.1, 0.05, 12.6), "lv_fenn": Vector3(13.9, 0.05, 15.6), "lv_bac": Vector3(0.4, 0.05, -11.6),
-			"lv_nam": Vector3(-4.7, 0.05, 19.4), "lv_go": Vector3(-7.9, 0.05, -16.0), "lv_quang_truong": Vector3(0.0, 0.05, 6.0)}
+		var spots: Dictionary = {"lv_quang_truong": Vector3(0.0, 0.05, 2.0), "lv_bac": Vector3(2.0, 0.05, 0.5), "lv_bac_tren": Vector3(0.4, 1.25, -9.0),
+			"lv_tay_nam": Vector3(-8.0, 0.05, 1.0), "lv_dong_nam": Vector3(6.0, 0.05, 3.0), "lv_nam": Vector3(0.4, 0.05, 16.0),
+			"lv_nha_tho": Vector3(-14.0, 0.05, 0.5), "lv_nghia_trang": Vector3(13.0, 0.05, -3.5)}
 		for n in spots:
 			await at("village", spots[n], n)
-		for t in [[Vector3(-17.1, 0.05, 12.6), "garan"], [Vector3(0.4, 0.05, -11.8), "bac"], [Vector3(-7.9, 0.05, -16.0), "go"]]:
+		for t in [[Vector3(-1.1, 0.05, -1.2), "hanna", KEY_W], [Vector3(6.1, 0.05, -1.2), "maren", KEY_W], [Vector3(0.4, 1.25, -12.0), "bac", KEY_W],
+				[Vector3(-5.6, 0.05, 2.0), "lo_ren", KEY_S], [Vector3(3.8, 0.05, 4.8), "elma", KEY_S], [Vector3(1.0, 0.05, 15.2), "nam", KEY_A]]:
 			await at("village", t[0], "up_" + t[1] + "_0")
 			var e1: InputEventKey = InputEventKey.new()
-			e1.keycode = KEY_W
-			e1.physical_keycode = KEY_W
+			e1.keycode = t[2]
+			e1.physical_keycode = t[2]
 			e1.pressed = true
 			Input.parse_input_event(e1)
 			await wait(2.2)
@@ -93,6 +95,13 @@ func _run() -> void:
 		cam.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 		cam.current = true
 		O_post_off()
+		for c in sc.get_children():
+			if c is WorldEnvironment:
+				(c as WorldEnvironment).environment.fog_enabled = false
+				(c as WorldEnvironment).environment.volumetric_fog_enabled = false
+		for t in get_tree().get_nodes_in_group("occluder_tree"):
+			(t as Node3D).visible = false
+		sc._set_clock(720.0)
 		await wait(1.0)
 		await shot("v_top")
 		get_tree().quit()

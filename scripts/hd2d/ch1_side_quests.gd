@@ -103,7 +103,7 @@ func build(host) -> void:
 	jul.visible = false
 	var mort: Node3D = h._spawn_npc_in("village", "mort", "Lão Mort", "oldman", Vector3(19.7, 0.0, -11.0), 2)
 	mort.visible = false
-	var sor: Node3D = h._spawn_npc_in("village", "soren", "Dược Sĩ Soren", "mage", Vector3(-6.6, 0.0, 4.5), 0)
+	var sor: Node3D = h._spawn_npc_in("village", "soren", "Dược Sĩ Soren", "mage", Vector3(-9.2, 0.0, 3.75), 0)
 	sor.visible = false
 	_soren_grave = h._spawn_npc_in("village", "soren_grave", "Dược Sĩ Soren", "mage", Vector3(11.3, 0.0, -17.5), 6)
 	_soren_grave.visible = false
@@ -986,7 +986,7 @@ func _sq04_watch() -> void:
 		h._set_clock(30.0)
 	set_st("sq04", 2)
 	refresh()
-	h._player.position = h.ZONE_OFFSETS["village"] + Vector3(8.6, 0.05, -17.2)
+	h._player.position = h.ZONE_OFFSETS["village"] + Vector3(9.4, 0.05, -17.6)
 	h._p_dir_idx = 6
 	var tw2: Tween = h.create_tween()
 	tw2.tween_property(h._fade_rect, "color:a", 0.0, 0.8)

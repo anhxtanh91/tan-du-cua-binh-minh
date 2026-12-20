@@ -1124,8 +1124,8 @@ func objective() -> String:
 
 # ------------------------------------------------------------------------------ Đêm đầu tiên: bám theo bóng người trùm áo
 const HOOD_PATH: Array = [
-	Vector3(-9.0, 0.0, 1.0), Vector3(-4.1, 0.0, 0.6), Vector3(-1.6, 0.0, -3.5), Vector3(1.6, 0.0, -3.5),
-	Vector3(4.4, 0.0, -3.6), Vector3(9.6, 0.0, -2.9), Vector3(13.7, 0.0, -2.75), Vector3(14.5, 0.0, -6.8),
+	Vector3(-9.0, 0.0, 1.0), Vector3(-4.1, 0.0, 0.6), Vector3(-2.5, 0.0, -2.9), Vector3(2.5, 0.0, -2.9),
+	Vector3(6.1, 0.0, -2.0), Vector3(9.6, 0.0, -2.9), Vector3(13.7, 0.0, -2.75), Vector3(14.5, 0.0, -6.8),
 	Vector3(14.3, 0.0, -9.6),
 ]
 const HOOD_PAUSES: Dictionary = {3: 2.2, 6: 2.6}

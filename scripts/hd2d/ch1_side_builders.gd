@@ -359,7 +359,7 @@ static func add_village_props(village: Node3D) -> Dictionary:
 	refs["fresh_grave"] = g
 	# Quầy thuốc nhỏ của dược sĩ Soren (bàn gỗ, lọ thuốc, bó thảo mộc treo)
 	var s: Node3D = Node3D.new()
-	s.position = Vector3(-6.6, 0.0, 3.6)
+	s.position = Vector3(-9.2, 0.0, 2.9)
 	village.add_child(s)
 	var wood: StandardMaterial3D = B.make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(1, 1, 1), 0.88, Color(0.62, 0.48, 0.34))
 	B.add_box(s, Vector3(0.0, 0.45, 0.0), Vector3(1.8, 0.9, 0.7), wood, true, true)

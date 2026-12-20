@@ -57,6 +57,7 @@ static func add_road(parent: Node3D, center: Vector3, length: float, width: floa
 	mi.position = Vector3(center.x, maxf(center.y, 0.02), center.z)
 	mi.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("vroad", true)   # village_levels không nâng đường đất
 	parent.add_child(mi)
 	return mi
 
@@ -721,7 +722,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	# 2. NORTH-NORTHWEST: Compact Octopath Garden Cottage + LUSH MULTI-CROP OCTOPATH VEGETABLE GARDEN!
 	_build_octo_cottage(parent, Vector3(-6.0, 0.0, -10.6), mat_roof_gold, true, false, false, refs["window_mats"])
 	# Warm garden dirt patch beneath 6 neat raised crop beds (onions, sprouts, cabbages!)
-	add_box(parent, Vector3(-5.8, 0.012, -5.8), Vector3(7.6, 0.024, 3.8), mat_dirt, false, false)
+	add_box(parent, Vector3(-5.6, 0.012, -5.8), Vector3(7.0, 0.024, 3.8), mat_dirt, false, false)
 	_build_garden_plot(parent, Vector3(-8.0, 0.0, -6.6), mat_soil, "crop_onion")
 	_build_garden_plot(parent, Vector3(-8.0, 0.0, -5.0), mat_soil, "crop_onion")
 	_build_garden_plot(parent, Vector3(-5.7, 0.0, -6.6), mat_soil, "crop_sprout")
@@ -729,11 +730,11 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	_build_garden_plot(parent, Vector3(-3.4, 0.0, -6.6), mat_soil, "crop_cabbage")
 	_build_garden_plot(parent, Vector3(-3.4, 0.0, -5.0), mat_soil, "crop_cabbage")
 	add_prop_spr(parent, "res://assets/env/crates.png", Vector3(-1.8, 0.0, -6.7), 0.020, true)
-	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(-9.5, 0.0, -5.8), 0.024, false)
+	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(-8.7, 0.0, -4.4), 0.024, false)
 
 	# 3. NORTH-CENTER: NHÀ TRƯỞNG LÀNG MAREN (Straight Octopath compound house + LOW split-rail yard fence!)
 	_build_octo_cottage(parent, Vector3(5.0, 0.0, -9.8), mat_roof_slate, true, true, true, refs["window_mats"])
-	_build_wide_yard_fence(parent, Vector3(5.0, 0.0, -7.8), 9.6, 7.6, mat_wood)
+	_build_wide_yard_fence(parent, Vector3(5.0, 0.0, -7.8), 8.8, 7.6, mat_wood)
 	# Lush raised crop beds inside Maren's wide sunlit yard
 	_build_garden_plot(parent, Vector3(1.8, 0.0, -6.2), mat_soil, "crop_cabbage")
 	_build_garden_plot(parent, Vector3(8.2, 0.0, -6.2), mat_soil, "crop_onion")

@@ -314,7 +314,6 @@ func _build_all_zones() -> void:
 
 	_zone_refs["backroom"] = BUILDERS.build_church_backroom(_zone_roots["backroom"])
 	_zone_refs["village"] = BUILDERS.build_peacehaven_village(_zone_roots["village"])
-	VLEVELS.build(_zone_roots["village"])   # v1.03c: nền nhà cao, bậc thang gỗ, gò bậc thềm
 	_zone_refs["church"] = BUILDERS.build_church_interior(_zone_roots["church"])
 	_zone_refs["crypt"] = BUILDERS.build_church_crypt(_zone_roots["crypt"])
 	_zone_refs["woods"] = WOODS.build(_zone_roots["woods"])  # v1.03: rừng rộng, đường rẽ nhánh, suối, cầu gỗ
@@ -394,7 +393,28 @@ func _spawn_npc_in(zone: String, id: String, display_name: String, sheet: String
 	return root
 
 
+## v1.03e: làng có nhiều tầng đất — NPC đi theo mặt đất/bậc thang; Kael được dịch chuyển vào trong khối tầng thì đặt lên mặt tầng.
+func _snap_village_heights() -> void:
+	if _cur_zone != "village":
+		return
+	for n in _npcs:
+		if str(n["zone"]) != "village":
+			continue
+		var node: Node3D = n["node"]
+		if node == null or not is_instance_valid(node):
+			continue
+		node.position.y = VLEVELS.ground_y(node.position.x, node.position.z)
+	if _player != null:
+		var lp: Vector3 = _player.position - ZONE_OFFSETS["village"]
+		var gy: float = VLEVELS.ground_y(lp.x, lp.z)
+		if lp.y < gy - 0.3:
+			_player.position.y = ZONE_OFFSETS["village"].y + gy + 0.05
+			_player.velocity.y = 0.0
+
+
 func _add_interactable(zone: String, id: String, label: String, local_pos: Vector3, radius: float = 2.0) -> void:
+	if zone == "village":
+		local_pos.y = maxf(local_pos.y, VLEVELS.ground_y(local_pos.x, local_pos.z))
 	_interactables.append({
 		"zone": zone,
 		"id": id,
@@ -493,6 +513,8 @@ func _build_all_npcs_and_interactables() -> void:
 	_main = MAIN_QUEST.new()
 	_main.build(self)
 	_side.build_world()
+	# v1.03e: làng nằm trên các tầng đất rộng (sau khi mọi module đã đặt đồ vào làng)
+	VLEVELS.build(_zone_roots["village"])
 	# gió: cây, cỏ, bụi trong mọi khu đều đung đưa
 	for zr in _zone_roots.values():
 		OCTO.add_sway(zr)
@@ -1940,6 +1962,7 @@ func _find_nearest_interaction() -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	_time_acc += delta
+	_snap_village_heights()
 	_update_zone_animations(delta)
 	_update_house_occlusion(delta)
 	_update_tree_occlusion(delta)
