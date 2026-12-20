@@ -827,7 +827,7 @@ func collect_herb(world_pos: Vector3) -> void:
 	h._spawn_hit_burst_3d(world_pos + Vector3(0.0, 0.6, 0.0), Color(1.4, 1.25, 0.65, 1.0), 1.8, Color(1.0, 0.90, 0.42), 8)
 	refresh()
 	h._sync_hud()
-	h._toast("Đã hái Thảo Mộc Ánh Sáng (%d/3)" % h._herbs_collected + (" — Quay về Nhà Thờ giao cho Lyra!" if h._herbs_collected >= 3 else ""))
+	h._toast(h._herb_toast())
 
 
 ## Bông hoa trong rừng chỉ nở lúc giữa trưa (11:00–13:00). Trả về true nếu hái được.

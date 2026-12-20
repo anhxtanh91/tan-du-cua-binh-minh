@@ -32,6 +32,12 @@ const WOLVES := [
 	["grove", Vector3(5.6, 0.0, 6.4)],
 ]
 
+# v1.04e (người dùng: "cho nhiều quái xuất hiện hơn, nhiều khu đất trống quá"): thêm điểm quái dọc các
+# nhánh đường rừng Dawnlight, tránh khe suối, đồi và chỗ vừa bước vào rừng.
+const EXTRA_WOODS := [Vector3(42.0, 0.0, 2.5), Vector3(24.0, 0.0, -1.5), Vector3(36.0, 0.0, -14.0), Vector3(40.0, 0.0, -24.0),
+	Vector3(-10.0, 0.0, -12.0), Vector3(-7.0, 0.0, -21.0), Vector3(-27.0, 0.0, -5.0), Vector3(-40.0, 0.0, -4.0),
+	Vector3(-44.0, 0.0, -6.0), Vector3(20.0, 0.0, 8.0), Vector3(-20.0, 0.0, 10.0)]
+
 const RESPAWN_S := 90.0   # người dùng: quái thường hồi sinh sau một khoảng thời gian
 const RESPAWN_FAR := 14.0  # chỉ hồi sinh khi Kael ở xa chỗ đó, để quái không hiện ra ngay trước mặt
 
@@ -83,6 +89,8 @@ func _ghost_cfg() -> Dictionary:
 func _spawn_wolves() -> void:
 	var pts: Array = WOLVES.duplicate()
 	for p in WB.THRALL_POINTS:
+		pts.append(["woods", p])
+	for p in EXTRA_WOODS:
 		pts.append(["woods", p])
 	for w in pts:
 		var zone: String = str(w[0])
