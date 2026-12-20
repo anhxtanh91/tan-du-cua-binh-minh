@@ -357,8 +357,10 @@ static func _build_shelf(parent: Node3D, idx: int) -> void:
 		# chỗ bậc thang: bỏ vách va chạm để Kael bước thẳng từ dốc lên mặt tầng
 		if _near_stair(name, (poly[i] + poly[j]) * 0.5):
 			continue
-		var a3: Vector3 = Vector3(poly[i].x, h, poly[i].y)
-		var b3: Vector3 = Vector3(poly[j].x, h, poly[j].y)
+		# v1.04j (người dùng: "đi trên chỗ cao không nhảy xuống chỗ thấp được"): vách va chạm dừng thấp hơn
+		# mặt tầng 0.3 m, nên đứng trên tầng đi ra mép là rơi xuống; từ dưới vẫn không trèo lên được
+		var a3: Vector3 = Vector3(poly[i].x, h - 0.3, poly[i].y)
+		var b3: Vector3 = Vector3(poly[j].x, h - 0.3, poly[j].y)
 		var c3: Vector3 = Vector3(poly[j].x, base - 0.6, poly[j].y)
 		var d3: Vector3 = Vector3(poly[i].x, base - 0.6, poly[i].y)
 		faces.append_array(PackedVector3Array([a3, b3, c3, a3, c3, d3]))
