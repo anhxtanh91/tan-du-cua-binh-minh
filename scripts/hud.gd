@@ -788,6 +788,7 @@ const PORTRAITS := [
 	["Lena", "noble", Color(0.35, 0.33, 0.4)], ["Aldous", "mage", Color(0.9, 0.8, 0.8)], ["Vex", "ranger", Color(0.6, 0.6, 0.7)],
 	["Fenn", "porter", Color.WHITE], ["Rolf", "guard", Color.WHITE], ["Lính canh", "guard", Color.WHITE],
 	["khuân vác", "porter", Color(0.85, 0.85, 0.8)], ["Dân chài", "porter", Color.WHITE],
+	["Người phụ nữ tị nạn", "", Color.WHITE], ["Đứa trẻ tị nạn", "", Color.WHITE],   # chưa có chân dung: không hiện bán thân người khác
 	["tị nạn", "ranger", Color(0.75, 0.72, 0.7)], ["Người bệnh", "ranger", Color(0.6, 0.68, 0.62)],
 ]
 var _portrait_cache := {}
