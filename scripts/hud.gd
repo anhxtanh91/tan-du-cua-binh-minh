@@ -1065,14 +1065,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _hd2d_host() -> Node:
-	## Cảnh 3D HD-2D đang chứa HUD (Peacehaven hoặc Mở đầu), null nếu là bản 2D.
+	## Cảnh Chương 1 3D (Peacehaven) đang chứa HUD. Màn Mở đầu là hồi ức nên KHÔNG có menu này
+	## (người dùng): ở đó Esc vẫn mở menu tạm dừng gọn như cũ.
 	var n: Node = get_parent()
 	while n != null:
-		if n.has_method("cycle_tod") or n.has_method("is_hd2d_prologue"):
+		if n.has_method("cycle_tod"):
 			return n
 		n = n.get_parent()
 	var cs: Node = get_tree().current_scene
-	if cs != null and (cs.has_method("cycle_tod") or cs.has_method("is_hd2d_prologue")):
+	if cs != null and cs.has_method("cycle_tod"):
 		return cs
 	return null
 
