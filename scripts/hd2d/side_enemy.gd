@@ -22,6 +22,7 @@ var leash: float = 12.0
 var bounds: Rect2 = Rect2(-12.0, -9.5, 24.0, 19.0)
 var gold_drop: int = 6
 var bar_color: Color = Color(0.95, 0.24, 0.28)
+var glow: bool = false   # bóng ma: tự phát sáng mờ, nhìn thấy được trong đêm
 
 var hp: float = 60.0
 var dead: bool = false
@@ -49,7 +50,7 @@ func setup(h) -> void:
 	_spr.pixel_size = px
 	_spr.offset = Vector2(0.0, 27.0)
 	_spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_spr.shaded = true
+	_spr.shaded = not glow
 	_spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	_spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_spr.modulate = tint

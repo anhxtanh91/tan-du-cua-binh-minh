@@ -2,6 +2,8 @@ extends RefCounted
 ## Nội dung "thế giới sống" Chương 1, có sẵn từ đầu, không cần nhận nhiệm vụ:
 ## rương đồ rải rác trong rừng, sói rừng lang thang (hồi sinh sau RESPAWN_S giây, khi Kael không đứng gần)
 ## và một con trùm tuỳ chọn: Sói Đầu Đàn Bờm Bạc ở Con Đường Mòn.
+## v1.04 (người dùng): sói chỉ ra ban ngày, bóng ma chỉ ra ban đêm. Mỗi điểm quái có một con sói
+## và một bóng ma; đổi ca khi trời chuyển ngày/đêm, lúc Kael không đứng gần chỗ đó.
 ## Gắn vào ch1_side_quests (_side): id tương tác bắt đầu bằng "sq_wl_".
 
 const B := preload("res://scripts/hd2d/ch1_builders.gd")
@@ -17,7 +19,9 @@ const LOOT := {
 	"grove_moss": ["grove", Vector3(-7.0, 0.0, -5.5), "Mở rương phủ rêu", 0, 2],
 }
 
-# Sói rừng lang thang: [zone, vị trí]
+const WB := preload("res://scripts/hd2d/woods_big.gd")
+
+# Điểm quái lang thang: [zone, vị trí] (ngày: sói, đêm: bóng ma). Rừng Dawnlight dùng WB.THRALL_POINTS.
 const WOLVES := [
 	["well", Vector3(6.0, 0.0, 5.0)],
 	["well", Vector3(7.5, 0.0, 3.6)],
@@ -33,7 +37,7 @@ const RESPAWN_FAR := 14.0  # chỉ hồi sinh khi Kael ở xa chỗ đó, để 
 var h
 var side
 var _chests: Dictionary = {}       # id -> Sprite3D
-var _wolves: Array[Dictionary] = []  # {node, killed_day}
+var _wolves: Array[Dictionary] = []  # {node, dead_t, night: bool}
 var _alpha: Node3D = null
 
 
@@ -69,14 +73,30 @@ func _wolf_cfg() -> Dictionary:
 		"leash": 9.0, "bounds": Rect2(-10.5, -8.5, 21.0, 17.0)}
 
 
+func _ghost_cfg() -> Dictionary:
+	return {"display_name": "Bóng Ma Không Mặt", "sheet_path": "res://assets/anim8/ghost.png", "tint": Color(0.62, 0.78, 1.0), "glow": true,
+		"max_hp": 50.0, "dmg": 9.0, "speed": 2.4, "aggro": 6.5, "windup_t": 0.50, "gold_drop": 6,
+		"leash": 9.0, "bar_color": Color(0.55, 0.80, 1.0), "bounds": Rect2(-10.5, -8.5, 21.0, 17.0)}
+
+
 func _spawn_wolves() -> void:
-	for w in WOLVES:
-		if not h._zone_roots.has(str(w[0])):
+	var pts: Array = WOLVES.duplicate()
+	for p in WB.THRALL_POINTS:
+		pts.append(["woods", p])
+	for w in pts:
+		var zone: String = str(w[0])
+		if not h._zone_roots.has(zone):
 			continue
-		var e: Node3D = side._spawn_enemy(str(w[0]), "wl_wolf", _wolf_cfg(), w[1])
-		var rec: Dictionary = {"node": e, "dead_t": -1.0}
-		_wolves.append(rec)
-		e.died.connect(func(): rec["dead_t"] = 0.0)
+		for night in [false, true]:
+			var cfg: Dictionary = _ghost_cfg() if night else _wolf_cfg()
+			if zone == "woods":
+				var r: Rect2 = WB.RECT.grow(-1.5)
+				cfg["bounds"] = r
+			var e: Node3D = side._spawn_enemy(zone, "wl_ghost" if night else "wl_wolf", cfg, w[1])
+			var rec: Dictionary = {"node": e, "dead_t": -1.0, "night": night, "zone": zone}
+			_wolves.append(rec)
+			e.died.connect(func(): rec["dead_t"] = 0.0)
+			e.visible = night == h._is_night
 
 
 func _spawn_alpha() -> void:
@@ -88,6 +108,7 @@ func _spawn_alpha() -> void:
 		"bounds": Rect2(-10.5, -8.5, 21.0, 17.0)}
 	_alpha = side._spawn_enemy("wagon", "wl_alpha", cfg, Vector3(7.2, 0.0, -5.6))
 	_alpha.died.connect(_on_alpha_died)
+	_alpha.visible = not h._is_night
 
 
 func _on_alpha_died() -> void:
@@ -136,28 +157,65 @@ func interact(id: String) -> void:
 	h._sync_hud()
 
 
-## Sói rừng sống lại vào ngày mới, khi Kael không đứng trong khu đó.
+## Sói chỉ ra ban ngày, bóng ma chỉ ra ban đêm; quái chết sống lại sau RESPAWN_S giây.
+## Mọi lần hiện ra / rút đi chỉ xảy ra khi Kael không đứng gần chỗ đó, để không biến mất ngay trước mặt.
 func tick(delta: float) -> void:
+	var night: bool = h._is_night
 	for rec in _wolves:
 		var e: Node3D = rec["node"]
-		if not e.dead or float(rec["dead_t"]) < 0.0:
+		if e._dying > 0.0:
 			continue
-		rec["dead_t"] = float(rec["dead_t"]) + delta
-		if float(rec["dead_t"]) < RESPAWN_S:
-			continue
-		var zone: String = ""
-		for en in side._enemies:
-			if en["node"] == e:
-				zone = str(en["zone"])
-				break
-		if zone == h._cur_zone and (h._player.position - h.ZONE_OFFSETS[zone]).distance_to(e.home) < RESPAWN_FAR:
-			continue
-		e.dead = false
-		e.hp = e.max_hp
-		e.position = e.home
-		e.visible = true
-		e._dying = 0.0
-		e._spr.modulate = e.tint
-		e._spr.position.y = 0.0
-		(e._bar["root"] as Node3D).visible = true
-		rec["dead_t"] = -1.0
+		var on_shift: bool = bool(rec["night"]) == night
+		if e.dead:
+			if not on_shift:
+				continue
+			rec["dead_t"] = float(rec["dead_t"]) + delta
+			if float(rec["dead_t"]) < RESPAWN_S or _near(str(rec["zone"]), e.home):
+				continue
+			_revive(e)
+			rec["dead_t"] = -1.0
+		elif e.visible != on_shift:
+			if _near(str(rec["zone"]), e.position) or _near(str(rec["zone"]), e.home):
+				continue
+			if on_shift:
+				_revive(e)
+			else:
+				e.visible = false
+	if _alpha != null and not _alpha.dead and _alpha._dying <= 0.0 and _alpha.visible == night:
+		if not _near("wagon", _alpha.position):
+			_alpha.visible = not night
+			_alpha.position = _alpha.home
+
+
+func _near(zone: String, local_pos: Vector3) -> bool:
+	return zone == h._cur_zone and (h._player.position - h.ZONE_OFFSETS[zone]).distance_to(local_pos) < RESPAWN_FAR
+
+
+func _revive(e: Node3D) -> void:
+	e.dead = false
+	e.hp = e.max_hp
+	e.position = e.home
+	e.visible = true
+	e._dying = 0.0
+	e._spr.modulate = e.tint
+	e._spr.position.y = 0.0
+	(e._bar["root"] as Node3D).visible = true
+
+
+## Đổi giờ tức thì (phím T, ngủ, tải bản lưu): đổi ca ngay, không chờ Kael đi xa.
+func sync_shift() -> void:
+	var night: bool = h._is_night
+	for rec in _wolves:
+		var e: Node3D = rec["node"]
+		var on_shift: bool = bool(rec["night"]) == night
+		if on_shift and not e.visible and (not e.dead or float(rec["dead_t"]) < 0.0):
+			_revive(e)
+			rec["dead_t"] = -1.0
+		elif not on_shift and e.visible:
+			e.visible = false
+			e.dead = false
+			e._dying = 0.0
+			rec["dead_t"] = -1.0
+	if _alpha != null and not _alpha.dead:
+		_alpha.visible = not night
+		_alpha.position = _alpha.home

@@ -519,7 +519,7 @@ func _build_all_npcs_and_interactables() -> void:
 		var hp: Vector3 = herbs[i]["pos"]
 		_add_interactable("woods", "sun_herb_%d" % i, "Hái Thảo Mộc Ánh Sáng", hp, 2.3)
 
-	_spawn_woods_enemies()
+	# v1.04: Rừng Dawnlight không còn Quỷ Tro; ch1_world đặt sói (ban ngày) / bóng ma (ban đêm) ở WOODS.THRALL_POINTS
 	_side = SIDE_QUESTS.new()
 	_side.build(self)
 	_main = MAIN_QUEST.new()
@@ -802,6 +802,8 @@ func _set_clock(m: float) -> void:
 	_snap_schedules()
 	_apply_zone_atmosphere()
 	_refresh_story_entities()
+	if _side != null and _side.world != null:
+		_side.world.sync_shift()
 	_sync_hud()
 
 
