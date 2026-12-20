@@ -686,15 +686,8 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	# Detailed Medieval Stone Well with hollow water shaft, oak posts, gabled shingle roof, winch & bucket!
 	_build_village_well(parent, Vector3(0.0, 0.0, 0.0), mat_stone, mat_wood, mat_roof_terra)
 
-	# Wooden Notice Board (Missing-Persons Notices) placed cleanly NE of well
-	add_box(parent, Vector3(2.45, 0.78, -2.05), Vector3(0.12, 1.56, 0.12), mat_wood, true, true)
-	add_box(parent, Vector3(3.65, 0.78, -2.05), Vector3(0.12, 1.56, 0.12), mat_wood, true, true)
-	add_box(parent, Vector3(3.05, 1.12, -2.05), Vector3(1.38, 0.82, 0.10), mat_wood, false, true)
-	add_box(parent, Vector3(3.05, 1.60, -2.05), Vector3(1.58, 0.12, 0.30), mat_roof_terra, false, true)
-	var paper_m: StandardMaterial3D = StandardMaterial3D.new()
-	paper_m.albedo_color = Color(0.95, 0.91, 0.78)
-	for px in [2.66, 2.94, 3.22, 3.44]:
-		add_box(parent, Vector3(px, 1.12 + (0.06 if int(px * 10) % 2 == 0 else -0.05), -1.98), Vector3(0.20, 0.28, 0.02), paper_m, false, false)
+	# v1.03i: bảng thông báo vẽ chi tiết + chim sẻ đậu trên mái (bay đi khi có người lại gần)
+	_build_notice_board(parent, Vector3(3.05, 0.0, -2.05))
 
 	# Detailed Slatted Wooden Park Bench with iron legs & armrests (NW plaza, wide walkable margin!)
 	_build_park_bench(parent, Vector3(-3.4, 0.0, -2.1), mat_wood)
@@ -1255,6 +1248,79 @@ static func _build_village_well(parent: Node3D, pos: Vector3, mat_stone: Materia
 	# gầu thứ 2 trên bệ, cạnh giếng
 	var b2 := _well_bucket(w, Vector3(0.95, 0.14, 0.72), 1.0, true)
 	b2.rotation.y = 0.6
+
+
+static func _build_notice_board(parent: Node3D, pos: Vector3) -> void:
+	## Bảng gỗ ván dọc dán giấy (truy nã mất tích, bản đồ đánh dấu, lịch nhà thờ...), khung gỗ có chân đá,
+	## mái ván nhỏ, hộp đựng giấy và đàn chim sẻ trên đòn nóc.
+	var nb := Node3D.new()
+	nb.name = "NoticeBoard"
+	nb.position = pos
+	parent.add_child(nb)
+	var timber_m := _well_tex("timber", Color.WHITE, 0.92)
+	var shaft_m := _well_tex("shaft")
+	var cope_m := _well_tex("coping", Color(0.80, 0.78, 0.74))
+	var shingle_m := _well_tex("shingles", Color.WHITE, 0.95)
+	shingle_m.uv1_scale = Vector3(1.8, 0.9, 1.0)
+	var face_m := make_mat("res://assets/hd2d/notice/board_face.png", Vector3(1, 1, 1), 0.9, Color.WHITE)
+	var iron_m := StandardMaterial3D.new()
+	iron_m.albedo_color = Color(0.22, 0.22, 0.25)
+	iron_m.metallic = 0.6
+	iron_m.roughness = 0.5
+	var bw := 1.50
+	var bh := 0.90
+	var cy := 1.22
+	# chân đá + cột gỗ (có va chạm)
+	for px in [-0.82, 0.82]:
+		add_box(nb, Vector3(px, 0.14, 0.0), Vector3(0.26, 0.28, 0.26), shaft_m, false, true)
+		add_box(nb, Vector3(px, 0.29, 0.0), Vector3(0.28, 0.03, 0.28), cope_m, false, false)
+		add_box(nb, Vector3(px, 1.0, 0.0), Vector3(0.13, 1.46, 0.13), timber_m, true, true)
+	# tấm ván sau + mặt giấy dán
+	add_box(nb, Vector3(0.0, cy, -0.02), Vector3(bw, bh, 0.06), timber_m, false, true)
+	var face := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(bw - 0.04, bh - 0.04)
+	face.mesh = qm
+	face.material_override = face_m
+	face.position = Vector3(0.0, cy, 0.015)
+	nb.add_child(face)
+	# khung nẹp quanh mặt bảng
+	add_box(nb, Vector3(0.0, cy + bh * 0.5 + 0.03, 0.02), Vector3(bw + 0.10, 0.07, 0.09), timber_m, false, true)
+	add_box(nb, Vector3(0.0, cy - bh * 0.5 - 0.03, 0.02), Vector3(bw + 0.10, 0.07, 0.09), timber_m, false, true)
+	for px in [-1.0, 1.0]:
+		add_box(nb, Vector3(px * (bw * 0.5 + 0.02), cy, 0.02), Vector3(0.06, bh + 0.06, 0.09), timber_m, false, false)
+	# góc sắt
+	for px in [-1.0, 1.0]:
+		for py in [-1.0, 1.0]:
+			add_box(nb, Vector3(px * (bw * 0.5 + 0.01), cy + py * (bh * 0.5 + 0.02), 0.07), Vector3(0.09, 0.09, 0.01), iron_m, false, false)
+	# mái ván nhỏ hai mái + đòn nóc
+	var half := 0.30
+	var pitch := deg_to_rad(30.0)
+	var ry := cy + bh * 0.5 + 0.10
+	var slope_len: float = half / cos(pitch) + 0.06
+	for sgn in [-1.0, 1.0]:
+		var pl := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(bw + 0.34, slope_len)
+		pl.mesh = pm
+		pl.material_override = shingle_m
+		pl.position = Vector3(0.0, ry + tan(pitch) * half * 0.5, sgn * half * 0.5)
+		pl.rotation.x = sgn * pitch
+		nb.add_child(pl)
+		var under := add_box(nb, Vector3(0.0, ry + tan(pitch) * half * 0.5 - 0.03, sgn * half * 0.5), Vector3(bw + 0.30, 0.04, slope_len - 0.02), timber_m, false, true)
+		under.rotation.x = sgn * pitch
+	var ridge_y: float = ry + tan(pitch) * half + 0.03
+	add_box(nb, Vector3(0.0, ridge_y, 0.0), Vector3(bw + 0.40, 0.07, 0.08), timber_m, false, true)
+	# hộp gỗ nhỏ đựng giấy + cây bút lông dưới bảng
+	add_box(nb, Vector3(0.48, cy - bh * 0.5 - 0.14, 0.12), Vector3(0.30, 0.16, 0.16), timber_m, false, true)
+	var quill := add_box(nb, Vector3(0.40, cy - bh * 0.5 - 0.02, 0.12), Vector3(0.01, 0.16, 0.01), cope_m, false, false)
+	quill.rotation.z = 0.4
+	# chim sẻ đậu trên đòn nóc
+	var birds := Node3D.new()
+	birds.name = "PerchBirds"
+	birds.set_script(load("res://scripts/hd2d/perch_birds.gd"))
+	nb.add_child(birds)
+	birds.setup([Vector3(-0.52, ridge_y, 0.0), Vector3(-0.18, ridge_y, 0.0), Vector3(0.36, ridge_y, 0.0)])
 
 
 static func _build_park_bench(parent: Node3D, pos: Vector3, mat_wood: Material) -> void:

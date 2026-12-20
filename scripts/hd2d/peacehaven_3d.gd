@@ -404,6 +404,8 @@ func _snap_village_heights() -> void:
 		if node == null or not is_instance_valid(node):
 			continue
 		node.position.y = VLEVELS.ground_y(node.position.x, node.position.z)
+		if not node.is_in_group("village_npc"):
+			node.add_to_group("village_npc")   # chim ở bảng thông báo bay khi dân làng đi ngang
 	if _player != null:
 		var lp: Vector3 = _player.position - ZONE_OFFSETS["village"]
 		var gy: float = VLEVELS.ground_y(lp.x, lp.z)
