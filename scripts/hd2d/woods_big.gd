@@ -504,6 +504,35 @@ static func _build_bridge(parent: Node3D, pos: Vector2, dir: Vector2, L: float =
 			Vector3(pw, pt, W - rng.randf_range(0.0, 0.18)), plank_mats[rng.randi_range(0, 3)], false, true)
 		pl.rotation.y = rng.randf_range(-0.03, 0.03)
 		pl.rotation.x = rng.randf_range(-0.015, 0.015)
+	# v1.03l: mặt đi được theo đúng mặt ván cong (trước đây Kael đi ở y = 0 nên ván che mất chân).
+	# Hai đầu có dốc ngắn từ mặt đất lên mặt ván để không vấp bậc.
+	var walk := StaticBody3D.new()
+	walk.name = "deck_walk"
+	root.add_child(walk)
+	var surf := func(x: float) -> float:
+		if absf(x) <= L * 0.5:
+			return 0.03 + pt * 0.5 + arch.call(x)
+		return (0.03 + pt * 0.5) * clampf(1.0 - (absf(x) - L * 0.5) / 0.6, 0.0, 1.0) - 0.01
+	var xs_w: Array = [-L * 0.5 - 0.6]
+	for k in range(13):
+		xs_w.append(-L * 0.5 + L * float(k) / 12.0)
+	xs_w.append(L * 0.5 + 0.6)
+	for k in range(xs_w.size() - 1):
+		var xa: float = xs_w[k]
+		var xb: float = xs_w[k + 1]
+		var ya: float = surf.call(xa)
+		var yb: float = surf.call(xb)
+		var seg_l: float = Vector2(xb - xa, yb - ya).length()
+		var ang: float = atan2(yb - ya, xb - xa)
+		var th: float = 0.3
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(seg_l + 0.04, th, W - 0.1)
+		cs.shape = bs
+		var mid := Vector3((xa + xb) * 0.5, (ya + yb) * 0.5, 0.0)
+		cs.position = mid - Vector3(-sin(ang), cos(ang), 0.0) * th * 0.5
+		cs.rotation.z = ang
+		walk.add_child(cs)
 	# hai dầm khúc gỗ dọc dưới mép ván + dầm ngang
 	for sz in [-W * 0.5 + 0.22, W * 0.5 - 0.22]:
 		var segs: int = 6

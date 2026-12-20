@@ -56,6 +56,7 @@ var _rot_blink := 0.0
 var _menu_cancelable := true
 var _cheat_buf := ""
 var world_map: Control
+var game_menu: Control
 var _region_tw: Tween
 var victory_panel: PanelContainer
 var vignette: ColorRect
@@ -417,6 +418,11 @@ void fragment(){
 	world_map = preload("res://scripts/world_map_ui.gd").new()
 	world_map.visible = false
 	root.add_child(world_map)
+	# v1.04: menu kiểu Octopath (bản đồ, nhật ký, vật phẩm, lưu, tuỳ chọn, thoát) cho các cảnh 3D
+	game_menu = preload("res://scripts/ui/game_menu.gd").new()
+	game_menu.visible = false
+	game_menu.set("hud", self)
+	root.add_child(game_menu)
 
 	# Chiến thắng
 	victory_panel = _panel(Color(0.08, 0.06, 0.02, 0.92), Color("#ffd27a"))
@@ -997,11 +1003,19 @@ func recently_closed() -> bool:
 
 
 func is_busy() -> bool:
-	return world_map.visible or dialog_panel.visible or menu_panel.visible or victory_panel.visible
+	return (game_menu != null and game_menu.visible) or world_map.visible or dialog_panel.visible or menu_panel.visible or victory_panel.visible
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	_cheat_input(event)
+	if game_menu != null and game_menu.visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_M, KEY_ESCAPE]:
+		var cs: Node = _hd2d_host()
+		if cs != null and not get_tree().paused and not is_busy():
+			open_game_menu("map" if event.physical_keycode == KEY_M else "", cs)
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_M or (world_map.visible and event.physical_keycode == KEY_ESCAPE)):
 		if not dialog_panel.visible and not menu_panel.visible and not victory_panel.visible:
 			world_map.visible = not world_map.visible
@@ -1048,6 +1062,27 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		_open_pause_menu()
 		get_viewport().set_input_as_handled()
+
+
+func _hd2d_host() -> Node:
+	## Cảnh 3D HD-2D đang chứa HUD (Peacehaven hoặc Mở đầu), null nếu là bản 2D.
+	var n: Node = get_parent()
+	while n != null:
+		if n.has_method("cycle_tod") or n.has_method("is_hd2d_prologue"):
+			return n
+		n = n.get_parent()
+	var cs: Node = get_tree().current_scene
+	if cs != null and (cs.has_method("cycle_tod") or cs.has_method("is_hd2d_prologue")):
+		return cs
+	return null
+
+
+func open_game_menu(tab: String = "", host: Node = null) -> void:
+	if game_menu == null:
+		return
+	if minimap != null:
+		minimap.visible = false
+	game_menu.call("open", tab, host if host != null else _hd2d_host())
 
 
 func _open_pause_menu() -> void:
