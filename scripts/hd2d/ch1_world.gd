@@ -9,7 +9,7 @@ const CHEST_TEX := "res://assets/hd2d/octo/loot_chest.png"
 
 # id -> [zone, vị trí, nhãn, vàng, bình máu]
 const LOOT := {
-	"woods_stump": ["woods", Vector3(-11.0, 0.0, -7.5), "Mở chiếc rương bị bỏ quên", 25, 1],
+	"woods_stump": ["woods", Vector3(-30.0, 0.0, -10.6), "Mở chiếc rương bị bỏ quên", 25, 1],
 	"cliff_ledge": ["cliff", Vector3(8.0, 2.32, -5.0), "Mở rương trên mỏm đá", 40, 2],
 	"den_bones": ["den", Vector3(-6.0, 0.0, -1.5), "Lục túi đồ của kẻ xấu số", 30, 0],
 	"well_roots": ["well", Vector3(-7.5, 0.0, 4.5), "Mở rương dưới gốc cây", 0, 1],

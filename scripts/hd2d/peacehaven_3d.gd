@@ -12,6 +12,7 @@ const HUD_SCRIPT: GDScript = preload("res://scripts/hud.gd")
 const BUILDERS := preload("res://scripts/hd2d/ch1_builders.gd")
 const SCHED := preload("res://scripts/hd2d/npc_schedule.gd")
 const LYRA_BOSS := preload("res://scripts/hd2d/lyra_boss.gd")
+const WOODS := preload("res://scripts/hd2d/woods_big.gd")
 const SIDE_QUESTS := preload("res://scripts/hd2d/ch1_side_quests.gd")
 const MAIN_QUEST := preload("res://scripts/hd2d/ch1_main_quest.gd")
 const OCTO := preload("res://scripts/hd2d/octo_terrain.gd")
@@ -314,7 +315,7 @@ func _build_all_zones() -> void:
 	_zone_refs["village"] = BUILDERS.build_peacehaven_village(_zone_roots["village"])
 	_zone_refs["church"] = BUILDERS.build_church_interior(_zone_roots["church"])
 	_zone_refs["crypt"] = BUILDERS.build_church_crypt(_zone_roots["crypt"])
-	_zone_refs["woods"] = BUILDERS.build_dawnlight_woods(_zone_roots["woods"])
+	_zone_refs["woods"] = WOODS.build(_zone_roots["woods"])  # v1.03: rừng rộng, đường rẽ nhánh, suối, cầu gỗ
 
 
 func _build_player() -> void:
@@ -477,8 +478,8 @@ func _build_all_npcs_and_interactables() -> void:
 	_add_interactable("crypt", "crypt_exit", "Lên lại Nhà Thờ", Vector3(0.0, 0.0, 6.2), 2.8)
 
 	# --- DAWNLIGHT WOODS (Map_Dawnlight_Woods) ---
-	_add_interactable("woods", "woods_to_village", "Về Làng Peacehaven", Vector3(11.8, 0.0, 0.0), 3.0)
-	_add_interactable("woods", "watchtower_relic", "Kiểm tra xác lính tuần tra", Vector3(-7.0, 0.0, -3.2), 2.4)
+	_add_interactable("woods", "woods_to_village", "Về Làng Peacehaven", WOODS.ANCHORS["village_exit"], 3.0)
+	_add_interactable("woods", "watchtower_relic", "Kiểm tra xác lính tuần tra", WOODS.ANCHORS["relic"], 2.4)
 	var herbs: Array = _zone_refs["woods"]["herbs"]
 	for i in range(herbs.size()):
 		var hp: Vector3 = herbs[i]["pos"]
@@ -497,11 +498,7 @@ func _build_all_npcs_and_interactables() -> void:
 
 
 func _spawn_woods_enemies() -> void:
-	var pts: Array[Vector3] = [
-		Vector3(0.5, 0.0, -3.2),
-		Vector3(-4.2, 0.0, 2.6),
-		Vector3(-7.8, 0.0, -0.5),
-	]
+	var pts: Array[Vector3] = WOODS.THRALL_POINTS
 	var parent: Node3D = _zone_roots["woods"]
 	for p in pts:
 		var root: Node3D = Node3D.new()
@@ -1150,7 +1147,7 @@ func _interact_object(id: String) -> void:
 		else:
 			_toast("Nhà Trưởng làng Maren. Ban ngày ông ấy thường đứng gần giếng nước quảng trường.")
 	elif id == "west_gate":
-		_enter_zone("woods", Vector3(10.6, 0.05, 0.0), true)
+		_enter_zone("woods", WOODS.ANCHORS["village_spawn"], true)
 	elif id == "woods_to_village":
 		_enter_zone("village", Vector3(-22.4, 0.05, 0.0), true)
 	elif id == "watchtower_relic":
@@ -2052,7 +2049,11 @@ func _update_tree_occlusion(delta: float) -> void:
 		var w: float = float(sp.texture.get_width()) * sp.pixel_size
 		var h: float = float(sp.texture.get_height()) * sp.pixel_size
 		var dz: float = tp.z - pp.z
-		var occl: bool = dz > 0.1 and dz < h * 0.85 and absf(tp.x - pp.x) < w * 0.45
+		# tia nhìn từ camera (cao 5.2, lùi 8.8) tới Kael đi qua cây nếu cây cao hơn dz * 0.6
+		var occl: bool = dz > 0.1 and dz * 0.6 < h * 0.9 and absf(tp.x - pp.x) < w * 0.5
+		# cây đứng sát ống kính (to và nhoè vì DoF) cũng mờ đi
+		if _cam != null and _cam.global_position.z - tp.z < 5.0 and absf(tp.x - _cam.global_position.x) < 6.5:
+			occl = true
 		var cur: float = float(sp.get_meta("fade", 0.0))
 		var tgt: float = 0.7 if occl else 0.0
 		if is_equal_approx(cur, tgt):
@@ -2265,8 +2266,8 @@ func _update_woods_enemies(delta: float) -> void:
 						_spawn_hit_burst_3d(_player.position + Vector3(0.0, 0.95, 0.0), Color(1.4, 0.45, 0.45, 0.95), 1.8, Color(1.0, 0.30, 0.28), 8)
 				e["atk_cd"] = 1.25
 		elif dist < 7.8 and dist > 1.55:
-			en.position.x = clampf(en.position.x + v2.x * 2.4 * delta, -12.2, 11.2)
-			en.position.z = clampf(en.position.z + v2.y * 2.4 * delta, -9.6, 9.6)
+			en.position.x = clampf(en.position.x + v2.x * 2.4 * delta, WOODS.RECT.position.x + 1.0, WOODS.RECT.end.x - 1.0)
+			en.position.z = clampf(en.position.z + v2.y * 2.4 * delta, WOODS.RECT.position.y + 1.0, WOODS.RECT.end.y - 1.0)
 			e["anim_t"] = float(e["anim_t"]) + delta * 9.0
 			spr.frame_coords = Vector2i(int(floor(float(e["anim_t"]))) % 6, 0)
 		elif dist <= 1.55:
@@ -2282,8 +2283,8 @@ func _update_woods_enemies(delta: float) -> void:
 		var d_ep: float = dp.length()
 		if d_ep < 0.95:
 			var pd: Vector2 = dp.normalized() if d_ep > 0.01 else Vector2(1.0, 0.0)
-			en.position.x = clampf(en.position.x + pd.x * (0.95 - d_ep), -12.2, 11.2)
-			en.position.z = clampf(en.position.z + pd.y * (0.95 - d_ep), -9.6, 9.6)
+			en.position.x = clampf(en.position.x + pd.x * (0.95 - d_ep), WOODS.RECT.position.x + 1.0, WOODS.RECT.end.x - 1.0)
+			en.position.z = clampf(en.position.z + pd.y * (0.95 - d_ep), WOODS.RECT.position.y + 1.0, WOODS.RECT.end.y - 1.0)
 
 
 func _update_vfx(delta: float) -> void:
@@ -2438,7 +2439,7 @@ func _compute_cam_desired() -> Vector3:
 	elif _cur_zone == "village":
 		return zoff + Vector3(clampf(lp.x, -18.5, 18.5), 0.85, clampf(lp.z, -16.5, 16.5))
 	elif _cur_zone == "woods":
-		return zoff + Vector3(clampf(lp.x, -8.5, 8.5), 0.85, clampf(lp.z, -6.5, 6.5))
+		return zoff + Vector3(clampf(lp.x, WOODS.RECT.position.x + 5.5, WOODS.RECT.end.x - 5.5), 0.85, clampf(lp.z, WOODS.RECT.position.y + 7.0, WOODS.RECT.end.y - 6.0))
 	elif _main != null and _cur_zone in MAIN_QUEST.ZONES:
 		return _main.camera_bounds(_cur_zone, lp, zoff)
 	return zoff + Vector3(clampf(lp.x * 0.45, -3.5, 3.5), 0.85, clampf(lp.z * 0.45, -3.0, 3.0))

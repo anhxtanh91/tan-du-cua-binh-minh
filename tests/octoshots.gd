@@ -48,6 +48,53 @@ func _run() -> void:
 		await at("backroom", Vector3(0.5, 0.05, 1.0), "phong_ngu_2")
 		get_tree().quit()
 		return
+	if "--woodsexits" in args:
+		var WB = load("res://scripts/hd2d/woods_big.gd")
+		var tests: Array = [["grove", KEY_A], ["well", KEY_S], ["den", KEY_S]]
+		SaveManager.set_quest("MQ_01_ROTTING_PRAYER", "ACTIVE")
+		for t in tests:
+			await at("woods", WB.ANCHORS[t[0] + "_spawn"], "wx_" + t[0])
+			await wait(1.0)
+			var ev: InputEventKey = InputEventKey.new()
+			ev.keycode = t[1]
+			ev.physical_keycode = t[1]
+			ev.pressed = true
+			Input.parse_input_event(ev)
+			var tt: float = 0.0
+			while sc._cur_zone == "woods" and tt < 6.0:
+				await wait(0.25)
+				tt += 0.25
+			var ev2: InputEventKey = ev.duplicate()
+			ev2.pressed = false
+			Input.parse_input_event(ev2)
+			print("EXIT ", t[0], " -> ", sc._cur_zone, " local=", sc._player.position - sc.ZONE_OFFSETS[sc._cur_zone])
+			var tb: float = 0.0
+			while (sc._cinematic_lock or sc._hud.is_busy()) and tb < 4.0:
+				await wait(0.3)
+				tb += 0.3
+			print("busy=", sc._cinematic_lock, sc._hud.is_busy())
+		get_tree().quit()
+		return
+	if "--woodsbig" in args:
+		var WB = load("res://scripts/hd2d/woods_big.gd")
+		var names: Array = ["village_spawn", "deer", "hub", "relic", "chest", "grove_spawn", "cliff_spawn", "wagon_spawn", "well_spawn", "den_spawn"]
+		var extra: Dictionary = {"cau_chinh": Vector3(11.5, 0.05, 2.8), "cau_nam": Vector3(0.0, 0.05, 18.0), "cau_den": Vector3(-20.0, 0.05, 23.0), "thac": Vector3(15.0, 0.05, -30.0)}
+		if "--dbg" in args:
+			names = ["grove_spawn", "village_spawn"]
+			extra = {}
+		for n in names:
+			await at("woods", WB.ANCHORS[n] + Vector3(0, 0.05, 0), "wb_" + n)
+			if "--dbg" in args:
+				var pp: Vector3 = sc._player.global_position
+				print("player ", pp, " cam ", sc._cam.global_position)
+				for t in get_tree().get_nodes_in_group("occluder_tree"):
+					var g: Vector3 = (t as Node3D).global_position
+					if g.z > pp.z - 1.0 and g.z < pp.z + 12.0 and absf(g.x - pp.x) < 8.0:
+						print("tree ", g, " ", t.get_path(), " fade ", t.get_meta("fade", 0.0), " h ", t.texture.get_height() * t.pixel_size)
+		for n in extra:
+			await at("woods", extra[n], "wb_" + n)
+		get_tree().quit()
+		return
 	if "--bokeh" in args:
 		sc._set_clock(520.0)
 		await at("woods", Vector3(-4.0, 0.1, 2.0), "bokeh_rung")
