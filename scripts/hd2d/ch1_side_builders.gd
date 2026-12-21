@@ -331,12 +331,7 @@ static func build_well(parent: Node3D) -> Dictionary:
 	var line := _trail(parent,LAKE_TRAIL)
 	_lakeside(parent,line)
 	var w := Vector3(-1.0,0,-0.5)
-	var well := B.add_prop_spr(parent,"res://assets/hd2d/octo/vow_well.png",w,0.0175)
-	well.name = "ClaraWell"
-	well.offset.y = 76.0
-	var rim := B.add_cyl(parent,w+Vector3.UP*0.49,1.0,1.0,0.98,_mat(Color.BLACK),16,true,false)
-	rim.visible = false
-	B.add_cyl(parent,w+Vector3.UP*0.012,1.07,1.09,0.024,_mat(Color("413e2b")),24,false,false)
+	B.build_stone_well(parent,w,B._well_tex("coping",Color("abb19b")),true)
 	# Bãi cỏ bị giẫm nát + dấu giày đinh (manh mối 1)
 	var mud: StandardMaterial3D = _mat(Color(0.22, 0.18, 0.14))
 	for i in range(9):

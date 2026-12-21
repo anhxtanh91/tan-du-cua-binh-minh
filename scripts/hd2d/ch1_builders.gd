@@ -761,7 +761,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	# CENTRAL CIRCULAR COBBLESTONE PLAZA ("Quảng Trường & Giếng") at (0, 0, 0) — wide & open!
 	add_cyl(parent, Vector3(0.0, 0.01, 0.0), 6.2, 6.4, 0.06, mat_cobble, 24, false, false)
 	# Detailed Medieval Stone Well with hollow water shaft, oak posts, gabled shingle roof, winch & bucket!
-	_build_village_well(parent, Vector3(0.0, 0.0, 0.0), mat_stone, mat_wood, mat_roof_terra)
+	build_stone_well(parent, Vector3.ZERO, mat_stone)
 
 	# v1.03i: bảng thông báo vẽ chi tiết + chim sẻ đậu trên mái (bay đi khi có người lại gần)
 	_build_notice_board(parent, Vector3(3.05, 0.0, -2.05))
@@ -1181,12 +1181,14 @@ static func _well_bucket(parent: Node3D, pos: Vector3, scale: float, with_handle
 	return b
 
 
-static func _build_village_well(parent: Node3D, pos: Vector3, mat_stone: Material, mat_wood: Material, mat_roof: Material) -> void:
+static func build_stone_well(parent: Node3D, pos: Vector3, mat_stone: Material, forest: bool = false) -> void:
 	## v1.03i: giếng đá vẽ lại chi tiết — thành tròn xếp đá cuội có rêu, bệ đá, nắp đá đẽo từng viên,
 	## khung gỗ sồi có chân đá và thanh chống chéo, mái ván gỗ lợp so le, trục quay quấn thừng, tay quay sắt,
 	## gầu treo trên miệng giếng, nước sâu tối, gầu và đá rơi quanh chân giếng.
 	var w: Node3D = Node3D.new()
-	w.name = "VillageWell"
+	w.name = "ClaraWell" if forest else "VillageWell"
+	if forest:
+		w.scale = Vector3.ONE * 0.82
 	w.position = pos
 	parent.add_child(w)
 	var rng := RandomNumberGenerator.new()
@@ -1290,6 +1292,41 @@ static func _build_village_well(parent: Node3D, pos: Vector3, mat_stone: Materia
 	for px in [-0.98, 0.98]:
 		add_box(w, Vector3(px, 2.36, 0.085), Vector3(0.04, 0.04, 0.02), iron_m, false, false)
 
+	if forest:
+		# Open top keeps Clara and the water visible. Tie her ribbon to the right post.
+		shaft_m.albedo_color = Color("b3bda4")
+		timber_m.albedo_color = Color("b2a695")
+		var cloth := StandardMaterial3D.new()
+		cloth.albedo_color = Color("ca3440")
+		add_box(w,Vector3(0.98,1.39,0),Vector3(0.19,0.11,0.19),cloth,false,false)
+		add_box(w,Vector3(1.02,1.38,0.12),Vector3(0.13,0.135,0.08),cloth,false,false)
+		var tail := add_box(w,Vector3(1.12,1.17,0.13),Vector3(0.105,0.49,0.036),cloth,false,false)
+		tail.rotation.z = 0.42
+		var fold := add_box(w,Vector3(0.98,1.22,0.14),Vector3(0.08,0.34,0.032),cloth,false,false)
+		fold.rotation.z = -0.23
+	else:
+		_well_roof(w,timber_m,shingle_m)
+
+	# trục quay quấn thừng + tay quay sắt + cán gỗ
+	var roller := add_cyl(w, Vector3(0.0, 1.92, 0.0), 0.075, 0.075, 1.84, timber_m, 10, false, true)
+	roller.rotation.z = PI * 0.5
+	var coil := add_cyl(w, Vector3(-0.05, 1.92, 0.0), 0.12, 0.12, 0.50, rope_m, 12, false, false)
+	coil.rotation.z = PI * 0.5
+	add_box(w, Vector3(1.12, 1.92, 0.0), Vector3(0.20, 0.035, 0.035), iron_m, false, false)
+	add_box(w, Vector3(1.21, 1.80, 0.0), Vector3(0.035, 0.26, 0.035), iron_m, false, false)
+	var crank := add_cyl(w, Vector3(1.29, 1.68, 0.0), 0.03, 0.03, 0.18, timber_m, 6, false, false)
+	crank.rotation.z = PI * 0.5
+	# thừng thả xuống, gầu treo trên miệng giếng
+	add_cyl(w, Vector3(0.10, 1.42, 0.0), 0.018, 0.018, 0.92, rope_m, 6, false, false)
+	_well_bucket(w, Vector3(0.10, 0.66, 0.0), 0.9, true)
+	if forest:
+		return
+	# gầu thứ 2 trên bệ, cạnh giếng
+	var b2 := _well_bucket(w, Vector3(0.95, 0.14, 0.72), 1.0, true)
+	b2.rotation.y = 0.6
+
+
+static func _well_roof(w: Node3D, timber_m: Material, shingle_m: Material) -> void:
 	# mái: 2 mặt ván lợp so le, đòn nóc, đầu hồi ván dọc
 	var roof_w := 2.70
 	var half := 0.95
@@ -1321,22 +1358,6 @@ static func _build_village_well(parent: Node3D, pos: Vector3, mat_stone: Materia
 		gab.position = Vector3(px * 1.12, 2.44 + (tan(pitch) * half) * 0.5, 0.0)
 		gab.rotation.y = PI * 0.5
 		w.add_child(gab)
-
-	# trục quay quấn thừng + tay quay sắt + cán gỗ
-	var roller := add_cyl(w, Vector3(0.0, 1.92, 0.0), 0.075, 0.075, 1.84, timber_m, 10, false, true)
-	roller.rotation.z = PI * 0.5
-	var coil := add_cyl(w, Vector3(-0.05, 1.92, 0.0), 0.12, 0.12, 0.50, rope_m, 12, false, false)
-	coil.rotation.z = PI * 0.5
-	add_box(w, Vector3(1.12, 1.92, 0.0), Vector3(0.20, 0.035, 0.035), iron_m, false, false)
-	add_box(w, Vector3(1.21, 1.80, 0.0), Vector3(0.035, 0.26, 0.035), iron_m, false, false)
-	var crank := add_cyl(w, Vector3(1.29, 1.68, 0.0), 0.03, 0.03, 0.18, timber_m, 6, false, false)
-	crank.rotation.z = PI * 0.5
-	# thừng thả xuống, gầu treo trên miệng giếng
-	add_cyl(w, Vector3(0.10, 1.42, 0.0), 0.018, 0.018, 0.92, rope_m, 6, false, false)
-	_well_bucket(w, Vector3(0.10, 0.66, 0.0), 0.9, true)
-	# gầu thứ 2 trên bệ, cạnh giếng
-	var b2 := _well_bucket(w, Vector3(0.95, 0.14, 0.72), 1.0, true)
-	b2.rotation.y = 0.6
 
 
 static func _build_notice_board(parent: Node3D, pos: Vector3) -> void:
