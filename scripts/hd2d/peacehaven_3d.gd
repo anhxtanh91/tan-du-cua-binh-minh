@@ -67,7 +67,18 @@ var _cinematic_lock: bool = false
 const EDGE_EXITS: Array[String] = ["west_gate", "woods_to_village", "sq_to_grove", "sq_to_well", "sq_to_wagon",
 	"sq_grove_exit", "sq_well_exit", "sq_to_camp", "sq_camp_exit", "sq_wagon_exit",
 	"mq_to_cliff", "mq_to_den", "mq_cliff_exit", "mq_den_exit"]
-var _edge_armed: bool = false  # chỉ kích hoạt sau khi Kael đã rời xa mọi lối ra (tránh vừa tới đã bị đẩy ngược)
+# Direction out of the current area. The opposite side uses the same plane.
+const CROSSINGS := {
+	"west_gate": Vector2.LEFT, "woods_to_village": Vector2.RIGHT,
+	"sq_to_grove": Vector2.LEFT, "sq_grove_exit": Vector2.RIGHT,
+	"sq_to_camp": Vector2.RIGHT, "sq_camp_exit": Vector2.LEFT,
+	"sq_to_wagon": Vector2.UP, "sq_wagon_exit": Vector2.DOWN,
+	"mq_to_cliff": Vector2.UP, "mq_cliff_exit": Vector2.DOWN,
+	"sq_to_well": Vector2.DOWN, "sq_well_exit": Vector2.UP,
+	"mq_to_den": Vector2.DOWN, "mq_den_exit": Vector2.UP,
+}
+var _safe_floor := Vector3.ZERO
+var _safe_zone := ""
 var _edge_busy: bool = false
 var _cam_target: Vector3 = Vector3.ZERO
 var _cam_offset: Vector3 = Vector3(0.0, 5.2, 8.8)
@@ -350,6 +361,8 @@ func _build_landscape() -> void:
 	add_child(_land)
 	var terrain: MeshInstance3D = _zone_roots["woods"].get_node("ground")
 	terrain.reparent(_land,true)
+	# This body must outlive zone activation changes, including a dash across a seam.
+	_zone_roots["woods"].get_node("ground_body").reparent(_land,true)
 	_grass = terrain.material_override
 	for key in OUTDOOR_ZONES:
 		var origin: Vector3 = ZONE_OFFSETS[key]
@@ -719,7 +732,6 @@ func _build_hud_and_overlays() -> void:
 # ZONE SWITCHING & ATMOSPHERE
 # ==============================================================================
 func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> void:
-	_edge_armed = false
 	# Outdoor-to-outdoor movement is a seamless anchor hand-off: both chunks
 	# already exist in the persistent world and remain visible. Only portals to
 	# indoor spaces use the short fade (no scene/map resource is loaded here).
@@ -739,9 +751,17 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 	_cur_zone = zid
 	var zoff: Vector3 = ZONE_OFFSETS[zid]
 	if not seamless_outdoor:
+		if zid in OUTDOOR_ZONES:
+			var half: Vector2 = EXTENTS[zid]
+			if absf(local_spawn.x) > half.x + 2.0 or absf(local_spawn.z) > half.y + 2.0:
+				local_spawn = Vector3(0,0.05,4.2)
+			local_spawn.y = maxf(local_spawn.y,0.05)
 		_player.position = zoff + local_spawn
 		_player.velocity = Vector3.ZERO
 
+	_safe_zone = zid
+	_safe_floor = _player.position
+	_safe_floor.y = maxf(zoff.y+0.05,_safe_floor.y)
 	_update_view(true)
 	_apply_zone_atmosphere()
 	_refresh_story_entities()
@@ -1032,16 +1052,6 @@ func _return_shot() -> void:
 	await _frame_shot(_compute_cam_desired() + _cam_look_add, 36.0, 0.68).finished
 
 
-func _drink_medicine() -> void:
-	var overlay := CanvasLayer.new()
-	overlay.layer = 112
-	add_child(overlay)
-	var scene := preload("res://scripts/hd2d/medicine_scene.gd").new()
-	overlay.add_child(scene)
-	await get_tree().create_timer(scene.DURATION,false).timeout
-	overlay.queue_free()
-
-
 func _start_chapter1_opening() -> void:
 	_is_night = false
 	_tod_idx = 1
@@ -1101,19 +1111,22 @@ func _run_scene2_lyra_intro() -> void:
 	_lyra_backroom.visible = true
 	_frame_shot(ZONE_OFFSETS["backroom"] + Vector3(-1.26,0.96,1.32), 26.0, 0.72)
 	_lyra_backroom.position = Vector3(-2.8, 0.0, 1.85)
+	var bubble: Sprite3D = _npc_dict("lyra_backroom")["bub"]
+	bubble.visible = false
+	var medicine := preload("res://scripts/hd2d/medicine_scene.gd").new()
+	_zone_roots["backroom"].add_child(medicine)
+	medicine.setup(_lyra_backroom,_player)
+	var k_local: Vector3 = _player.position - ZONE_OFFSETS["backroom"]
+	var side := 1.0 if k_local.x >= -0.7 else -1.0
+	var stand_p := Vector3(k_local.x-side*0.84,0.0,k_local.z)
+	var turn := Vector3(stand_p.x,0.0,1.35)
 	# Segment 1: Walk East from left wooden door across rug (dir 6 = East, WALK row 14!)
 	_set_npc_motion("lyra_backroom", 6, true)
 	var tw: Tween = create_tween()
-	tw.tween_property(_lyra_backroom, "position", Vector3(0.55, 0.0, 1.35), 0.90)
+	tw.tween_property(_lyra_backroom, "position", turn, 1.1)
 	await tw.finished
-	# Segment 2: Walk North-West up beside the bed so she ends up BEHIND Kael (further from camera)
-	# and talks to him facing the camera — the player sees Lyra's face, not her back (v0.93).
-	_set_npc_motion("lyra_backroom", 3, true)
-	var zoff_b: Vector3 = ZONE_OFFSETS["backroom"]
-	var k_local: Vector3 = _player.position - zoff_b
-	# Chỗ trống sát tường sau, giữa ghế đẩu và bàn thuốc: Kael luôn ở phía trước (gần camera) hơn cô ấy
-	var stand_p: Vector3 = Vector3(clampf(k_local.x - 1.0, -0.9, -0.2), 0.0, -2.55)
-	var pair := (_player.position + zoff_b + stand_p) * 0.5
+	_set_npc_motion("lyra_backroom", 4, true)
+	var pair := (_player.position + ZONE_OFFSETS["backroom"] + stand_p) * 0.5
 	_frame_shot(pair + Vector3.UP * 0.65, 20.0, 1.12)
 	var tw_n: Tween = create_tween()
 	tw_n.tween_property(_lyra_backroom, "position", stand_p, 1.16)
@@ -1150,7 +1163,10 @@ func _run_scene2_lyra_intro() -> void:
 		["Nữ tu Lyra", "Uống bát thảo dược này đi. Khi thấy đỡ hơn, hãy đi qua gian chính Nhà Thờ ra quảng trường Làng Peacehaven hít thở không khí trong lành nhé."],
 	])
 
-	await _drink_medicine()
+	await _frame_shot(pair + Vector3.UP*0.62, 10.0, 0.58).finished
+	await medicine.serve()
+	medicine.queue_free()
+	bubble.visible = true
 	await _return_shot()
 	_lyra_intro_done = true
 	if _hud != null and _hud.has_method("set_vitals"):
@@ -1160,7 +1176,7 @@ func _run_scene2_lyra_intro() -> void:
 	# Segment 1 exit: Walk South (dir 0 = South, WALK row 8!)
 	_set_npc_motion("lyra_backroom", 0, true)
 	var tw2a: Tween = create_tween()
-	tw2a.tween_property(_lyra_backroom, "position", Vector3(0.55, 0.0, 1.35), 0.50)
+	tw2a.tween_property(_lyra_backroom, "position", turn, 0.95)
 	await tw2a.finished
 	# Segment 2 exit: Walk West back through left wooden door (dir 2 = West, WALK row 10!)
 	_set_npc_motion("lyra_backroom", 2, true)
@@ -2108,28 +2124,22 @@ func _check_edge_exits(busy: bool) -> void:
 	if _lyra_fight_on or (_side != null and _side.fight_on):
 		return
 	var local_p: Vector3 = _player.position - ZONE_OFFSETS[_cur_zone]
-	var hit: String = ""
-	var clear: bool = true
 	for obj in _interactables:
-		if obj["zone"] != _cur_zone or not (str(obj["id"]) in EDGE_EXITS):
+		if obj.zone != _cur_zone or not CROSSINGS.has(obj.id):
 			continue
-		if not _edge_exit_ok(str(obj["id"])):
+		var normal: Vector2 = CROSSINGS[obj.id]
+		var diff := Vector2(local_p.x-obj.pos.x,local_p.z-obj.pos.z)
+		var depth := diff.dot(normal)
+		# Switch only AFTER crossing the shared plane. A small dead band
+		# lets the player reverse immediately without switching every frame.
+		if depth < 0.045 or depth > 3.2 or absf(diff.cross(normal)) > float(obj.radius):
 			continue
-		var p: Vector3 = obj["pos"]
-		var d: float = Vector2(p.x - local_p.x, p.z - local_p.z).length()
-		var r: float = float(obj["radius"])
-		if d < r + 0.4:
-			clear = false
-		if d < r * 0.55:
-			hit = str(obj["id"])
-	if not _edge_armed:
-		_edge_armed = clear
-		return
-	if hit != "":
-		_edge_armed = false
+		if not _edge_exit_ok(obj.id):
+			continue
 		_edge_busy = true
-		await _interact_object(hit)
+		await _interact_object(obj.id)
 		_edge_busy = false
+		return
 
 
 func _find_nearest_interaction() -> Dictionary:
@@ -2502,6 +2512,22 @@ func _update_player(delta: float) -> void:
 
 	_player.velocity.y = -0.1 if _player.is_on_floor() else (_player.velocity.y - 18.0 * delta)
 	_player.move_and_slide()
+	if _safe_zone == _cur_zone:
+		var origin: Vector3 = ZONE_OFFSETS[_cur_zone]
+		var local := _player.position-origin
+		var lost := local.y < -0.45
+		if _cur_zone in OUTDOOR_ZONES:
+			var half: Vector2 = EXTENTS[_cur_zone]
+			lost = lost or absf(local.x)>half.x+2.0 or absf(local.z)>half.y+2.0
+		if lost:
+			_player.position = _safe_floor + Vector3.UP*0.05
+			_player.velocity = Vector3.ZERO
+			_p_dash_t = 0.0
+		elif _cur_zone in OUTDOOR_ZONES and local.y < -0.005:
+			_player.position.y = origin.y + 0.015
+			_player.velocity.y = 0.0
+		elif _player.is_on_floor() and local.y >= -0.02:
+			_safe_floor = _player.position
 	_update_player_anim(delta)
 
 

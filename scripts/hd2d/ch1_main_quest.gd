@@ -192,8 +192,6 @@ func _invisible_walls(parent: Node3D, rx: float, rz: float) -> void:
 ## Vách Đá phía Bắc: gờ đá cao 2.4m, dây leo mục, khúc gỗ đổ có thể đẩy thành dốc
 func _build_cliff(p: Node3D) -> Dictionary:
 	var refs: Dictionary = {}
-	var ground: StandardMaterial3D = B.make_mat("res://assets/hd2d/ground_moss.png", Vector3(13.0, 10.0, 1.0), 0.96, Color(0.40, 0.46, 0.36))
-	B.add_box(p, Vector3(0.0, -0.25, 0.0), Vector3(26.0, 0.5, 20.0), ground, true, false).visible = false
 	B.add_road(p, Vector3(0.0, 0.02, 4.0), 9.0, 1.8, 90.0, Color(0.70, 0.64, 0.54))
 	# Vách đá dựng đứng phía Bắc (khối đá gồ ghề, cao thấp lệch nhau)
 	# Vách bậc thềm phía Bắc kiểu Octopath: nhiều tầng cỏ, thông trên đỉnh
@@ -243,7 +241,7 @@ func _build_cliff(p: Node3D) -> Dictionary:
 			B.add_prop_spr(p, "res://assets/env/bush.png" if i % 2 == 0 else "res://assets/env/fern.png", tp, 0.04, true)
 		else:
 			B._tag_tree(B.add_prop_spr(p, "res://assets/env/tree_pine.png" if i % 2 == 0 else "res://assets/env/tree_oak.png", tp, 0.056, true))
-	_invisible_walls(p, 11.6, 9.0)
+	_invisible_walls(p, 11.6, 10.8)
 	return refs
 
 
@@ -273,8 +271,6 @@ func _raise_ramp(instant: bool) -> void:
 ## Hang Sói Bờm Mặt Trời: khoảng đất đá, xương thú, miệng hang tối, bông hoa phía trong
 func _build_den(p: Node3D) -> Dictionary:
 	var refs: Dictionary = {}
-	var ground: StandardMaterial3D = B.make_mat("res://assets/hd2d/ground_moss.png", Vector3(12.0, 9.0, 1.0), 0.96, Color(0.52, 0.48, 0.38))
-	B.add_box(p, Vector3(0.0, -0.25, 0.0), Vector3(24.0, 0.5, 18.0), ground, true, false).visible = false
 	B.add_road(p, Vector3(9.0, 0.027, -2.4), 8.4, 1.8, 90.0, Color(0.62, 0.56, 0.46))
 	B.add_road(p, Vector3(4.6, 0.02, 1.6), 9.0, 1.8, 0.0, Color(0.62, 0.56, 0.46))
 	# vách đá sau hang, chừa miệng hang ở giữa
@@ -309,7 +305,7 @@ func _build_den(p: Node3D) -> Dictionary:
 			B.add_prop_spr(p, "res://assets/env/bush.png" if i % 2 == 0 else "res://assets/env/thorns.png", tp, 0.04, true)
 		else:
 			B._tag_tree(B.add_prop_spr(p, "res://assets/env/tree_oak.png" if i % 2 == 0 else "res://assets/env/tree_pine.png", tp, 0.056, true))
-	_invisible_walls(p, 11.0, 8.0)
+	_invisible_walls(p, 11.0, 9.9)
 	return refs
 
 

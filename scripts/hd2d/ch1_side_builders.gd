@@ -28,6 +28,9 @@ static func _glow(c: Color, e: float) -> StandardMaterial3D:
 
 # Quest movement limits only. The shared landscape owns the perimeter.
 static func _limits(parent: Node3D, rx: float, rz: float) -> void:
+	# Leave room beyond each approach for collision radius, dash and old saves.
+	rx += 2.25
+	rz += 2.0
 	var stone: StandardMaterial3D = _mat(Color(0.4, 0.4, 0.4))
 	B.add_box(parent, Vector3(-rx + 1.2, 1.5, 0.0), Vector3(0.6, 4.0, rz * 2.0), stone, true, false).visible = false
 	B.add_box(parent, Vector3(rx - 1.2, 1.5, 0.0), Vector3(0.6, 4.0, rz * 2.0), stone, true, false).visible = false
@@ -35,10 +38,8 @@ static func _limits(parent: Node3D, rx: float, rz: float) -> void:
 	B.add_box(parent, Vector3(0.0, 1.5, rz - 1.0), Vector3(rx * 2.0, 4.0, 0.6), stone, true, false).visible = false
 
 
-static func _ground(parent: Node3D, w: float, d: float, tint: Color) -> StandardMaterial3D:
+static func _ground(_parent: Node3D, w: float, d: float, tint: Color) -> StandardMaterial3D:
 	var m: StandardMaterial3D = B.make_mat("res://assets/hd2d/ground_moss.png", Vector3(w * 0.5, d * 0.5, 1.0), 0.96, tint)
-	var floor_mesh := B.add_box(parent, Vector3(0.0, -0.25, 0.0), Vector3(w, 0.5, d), m, true, false)
-	floor_mesh.visible = false
 	return m
 
 

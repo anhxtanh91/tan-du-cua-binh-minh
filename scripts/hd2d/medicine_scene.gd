@@ -1,94 +1,81 @@
-extends Node2D
-## Pixel-art insert. Both actors, sleeves, steam and the cup share one canvas.
-const LYRA := preload("res://assets/anim8/lyra.png")
-const KAEL := preload("res://assets/anim8/kael.png")
-const DURATION := 3.9
-const INK := Color("21161f")
-const SKIN := Color("efb788")
-var time := 0.0
-var frame := -1
+extends Sprite3D
+## A small animated prop in the room. All positions use the actual actors.
+var _giver: Node3D
+var _receiver: Node3D
+var _phase := 0.0
+var _clock := 0.0
+var _hands: Array[Sprite3D] = []
 
 
-func _ready() -> void:
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	scale = Vector2(4,4)
-	modulate.a = 0.0
+func setup(giver: Node3D, receiver: Node3D) -> void:
+	_giver = giver
+	_receiver = receiver
+	name = "HerbalMedicine"
+	pixel_size = 0.031
+	offset.y = 4
+	texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	var sheet := Image.create(64,16,false,Image.FORMAT_RGBA8)
+	for i in range(4):
+		var x := i*16
+		for j in range(5):
+			var w := 6 - int(j*0.8)
+			sheet.fill_rect(Rect2i(x+8-w,9+j,w*2,1),Color("342329"))
+			sheet.fill_rect(Rect2i(x+9-w,9+j,w*2-2,1),Color("a15739") if j<3 else Color("713834"))
+		sheet.fill_rect(Rect2i(x+3,9,10,1),Color("f7c57b"))
+		sheet.fill_rect(Rect2i(x+4,8,8,1),Color("98d27f") if i<3 else Color("532f27"))
+		sheet.fill_rect(Rect2i(x+5,10,2,1),Color("ffe4ac"))
+		if i < 3:
+			for j in range(6):
+				var dx := roundi(sin(float(i*2+j)))
+				sheet.set_pixel(x+6+dx,7-j,Color("9fceb3"))
+				sheet.set_pixel(x+10-dx,7-j,Color("c7ebc1"))
+	texture = ImageTexture.create_from_image(sheet)
+	hframes = 4
+	for i in range(2):
+		var hand := Sprite3D.new()
+		var art := Image.create(8,4,false,Image.FORMAT_RGBA8)
+		art.fill(Color("372731"))
+		art.fill_rect(Rect2i(0,1,5,2),Color("ddc79f") if i==0 else Color("8c5438"))
+		art.fill_rect(Rect2i(5,1,3,2),Color("f1b482"))
+		hand.texture = ImageTexture.create_from_image(art)
+		hand.texture_filter = texture_filter
+		hand.cast_shadow = cast_shadow
+		hand.alpha_cut = alpha_cut
+		add_child(hand)
+		_hands.append(hand)
+	_process(0.0)
 
 
 func _process(delta: float) -> void:
-	time = minf(DURATION,time+delta)
-	modulate.a = smoothstep(0.0,0.22,time) * (1.0-smoothstep(3.63,DURATION,time))
-	var next := floori(time*15.0)
-	if next != frame:
-		frame = next
-		queue_redraw()
+	_clock += delta
+	var a := _giver.global_position
+	var b := _receiver.global_position
+	var side := 1.0 if _phase <= 0.0 or b.x >= a.x else -1.0
+	var reach := smoothstep(0.0,0.85,_phase)
+	var drink := smoothstep(1.05,1.65,_phase)-smoothstep(2.05,2.58,_phase)
+	var back := smoothstep(2.65,3.5,_phase)
+	var give := a + Vector3(side*0.26,0.53+sin(_clock*7.0)*0.012,0.06)
+	var receive := b + Vector3(-side*0.25,0.51,0.065)
+	global_position = give.lerp(receive,reach-back) + Vector3(side*0.06,0.2,0.015)*drink
+	rotation.z = -side*drink*0.36
+	frame = 3 if _phase > 1.88 else int(_clock*6.0)%3
+	for i in range(2):
+		var hand := _hands[i]
+		var facing := side if i==0 else -side
+		var shoulder := (a if i==0 else b) + Vector3(facing*0.13,0.54,0.04)
+		var end := global_position + Vector3(-facing*0.088,-0.023,0.02)
+		var gap := end-shoulder
+		hand.visible = gap.length() < 0.43
+		if hand.visible:
+			hand.global_position = shoulder.lerp(end,0.5) + Vector3(0,0,0.045)
+			hand.global_rotation = Vector3(0,0,atan2(gap.y,gap.x))
+			hand.pixel_size = 0.033
+			hand.scale.x = maxf(0.3,gap.length()/0.264)
 
 
-func _arm(shoulder: Vector2, hand: Vector2, cloth: Color) -> void:
-	var elbow := shoulder.lerp(hand,0.48).round() + Vector2(0,3)
-	for width in [5,3]:
-		var color := INK if width == 5 else cloth
-		draw_line(shoulder,elbow,color,width)
-		draw_line(elbow,hand,color,width)
-	draw_rect(Rect2(hand-Vector2(2,2),Vector2(4,4)),INK)
-	draw_rect(Rect2(hand-Vector2(1,1),Vector2(2,2)),SKIN)
-
-
-func _actor(tex: Texture2D, row: int, x: float, lean: float) -> void:
-	var f := (frame/3)%12
-	draw_set_transform(Vector2(x,55),lean)
-	draw_texture_rect_region(tex,Rect2(-16,-38,32,40),Rect2(64*f+16,64*row+20,32,40))
-	draw_set_transform(Vector2.ZERO)
-
-
-func _draw() -> void:
-	# A tight two-shot over the darkened room, with a backlit chapel window.
-	draw_rect(Rect2(0,0,120,68),Color(0.04,0.025,0.06,0.91))
-	draw_rect(Rect2(0,11,120,46),Color("352633"))
-	for x in range(0,120,8):
-		draw_rect(Rect2(x,11,1,46),Color("251e2a"))
-	for i in range(10):
-		draw_rect(Rect2(10+i*4,11,100-i*8,46),Color(1,0.64,0.28,0.035))
-	for x in [24,96]:
-		draw_circle(Vector2(x,24),7,INK)
-		draw_rect(Rect2(x-7,24,14,16),INK)
-		draw_circle(Vector2(x,24),5,Color("d48d53"))
-		draw_rect(Rect2(x-5,24,10,14),Color("f1c482"))
-		draw_rect(Rect2(x-1,18,2,21),Color("593735"))
-		draw_rect(Rect2(x-6,26,12,2),Color("593735"))
-	draw_rect(Rect2(0,46,120,11),Color("38222a"))
-	for y in [10,57]:
-		draw_rect(Rect2(0,y,120,1),Color("ae7845"))
-	for i in range(14):
-		draw_rect(Rect2(17+(i*19)%87,14+fposmod(i*7-time*3,30),0.5,0.5),Color(1,0.86,0.56,0.48))
-	var offer := smoothstep(0.34,1.12,time)
-	var take := smoothstep(1.15,1.78,time)
-	var sip := smoothstep(1.85,2.43,time)-smoothstep(2.94,3.56,time)
-	var bowl := Vector2(52+8*offer+5*take+2*sip,39-2*offer+take-4*sip).round()
-	_actor(LYRA,6,44,0.045*(offer-take))
-	_actor(KAEL,2,76,-0.065*sip)
-	var left := bowl + Vector2(-3,2)
-	var right := bowl + Vector2(3,2)
-	var release := smoothstep(1.22,1.72,time)
-	var reach := smoothstep(0.62,1.12,time)
-	_arm(Vector2(47,36),left.lerp(Vector2(49,42),release).round(),Color("d6c5aa"))
-	_arm(Vector2(73,36),Vector2(72,42).lerp(right,reach).round(),Color("875039"))
-	# The rim tilts toward Kael. Steam stays behind the lip and fades as he drinks.
-	for i in range(3):
-		var age := fposmod(time*1.15+i*0.34,1.0)
-		var pt := bowl+Vector2(i*2-2+sin(6*age+i),-2-8*age)
-		draw_rect(Rect2(pt.round(),Vector2(1,2)),Color(0.68,1,0.82,(1-age)*(1-0.85*take)))
-	draw_set_transform(bowl,0.32*sip)
-	draw_rect(Rect2(-5,-2,10,4),INK)
-	draw_rect(Rect2(-4,2,8,1),INK)
-	draw_rect(Rect2(-3,3,6,1),INK)
-	draw_rect(Rect2(-4,0,8,2),Color("b95632"))
-	draw_rect(Rect2(-3,2,6,1),Color("71312b"))
-	draw_rect(Rect2(-5,-1,10,1),Color("f4bf77"))
-	draw_rect(Rect2(-4,-2,8,1),Color("91c878") if time < 2.7 else Color("653738"))
-	draw_rect(Rect2(-2,0,1,1),Color("ffe0ac"))
-	draw_set_transform(Vector2.ZERO)
-	if release < 0.3:
-		draw_rect(Rect2(left-Vector2(1,1),Vector2(2,1)),SKIN)
-	if reach > 0.9:
-		draw_rect(Rect2(right-Vector2(1,1),Vector2(2,1)),SKIN)
+func serve() -> void:
+	var tw := create_tween()
+	tw.tween_property(self,"_phase",3.55,3.55)
+	await tw.finished

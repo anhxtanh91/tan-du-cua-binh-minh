@@ -10,7 +10,6 @@ extends Node3D
 ##   -> tất cả trắng xoá -> cắt sang Quảng Trường Làng Peacehaven 3D!
 
 const HUD_SCRIPT: GDScript = preload("res://scripts/hud.gd")
-const CUTSCENE_GD: GDScript = preload("res://scripts/cutscene_prologue.gd")
 
 # Scene / stage state
 # 0=opening cutscene, 1=wave1 (thralls), 2=wave2 (iron guards), 3=boss Malakor, 5=boss explosion finale
@@ -153,7 +152,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.08"
+	tag.text = "OPEN WORLD  •  1.09"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)
@@ -844,18 +843,17 @@ func _run_opening_sequence() -> void:
 	_heart.play()
 	_play_sfx("horn", -3.0)
 
-	# 1. Play existing HD anime opening cutscene (cs01 Black Tower & Eclipse, cs02 4 Allies vs Malakor)
-	var cs: CanvasLayer = CUTSCENE_GD.new()
-	cs.start_scene = 0
-	cs.end_scene = 1
-	add_child(cs)
-	await cs.finished
-
-	# 2. In-Engine 3D Battlefield Cutscene (matching user's exact requested choreography!)
-	await _cinema_bars(true, 0.25)
+	# Establish the battlefield with live actors and the gameplay camera.
+	_hud.visible = false
 	_cam_offset = Vector3(0.0, 6.8, 15.8)
-	_cam_target = Vector3(0.0, 1.8, -2.5)
+	_cam_target = _malakor_node.position + Vector3.UP*1.6 - _cam_look_add
+	_cam.position = _cam_target + _cam_offset
+	_cam.fov = 23.0
+	await _cinema_bars(true, 0.25)
 	await _fade_to(0.0, 0.75)
+	await _battle_shot(Vector3(0.0,1.25,-0.4),39.0,1.8)
+	_hud.visible = true
+	_toast("500 năm trước  ·  Tháp Black Tower")
 
 	# Spawn 4 Ash-Thralls frozen along the glowing Rift
 	_spawn_wave1(true)

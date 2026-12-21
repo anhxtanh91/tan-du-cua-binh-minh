@@ -747,7 +747,6 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 		"forge_light": null,
 	}
 
-	var mat_grass: StandardMaterial3D = make_mat("res://assets/hd2d/ground_moss.png", Vector3(34.0, 34.0, 1.0), 0.96, Color(0.68, 0.78, 0.54))
 	var mat_cobble: StandardMaterial3D = make_mat("res://assets/hd2d/cobble.png", Vector3(7.0, 7.0, 1.0), 0.90, Color(0.84, 0.82, 0.76))
 	var mat_dirt: StandardMaterial3D = make_mat("res://assets/hd2d/road_dirt.png", Vector3(0.36, 0.36, 0.36), 0.94, Color(0.86, 0.80, 0.74))
 	mat_dirt.uv1_triplanar = true
@@ -758,10 +757,6 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	var mat_roof_slate: StandardMaterial3D = make_mat("res://assets/hd2d/roof_slate.png", Vector3(2.8, 2.0, 1.0), 0.78, Color(0.78, 0.88, 0.92))
 	var mat_roof_gold: StandardMaterial3D = make_mat("res://assets/hd2d/roof_wood.png", Vector3(2.6, 2.0, 1.0), 0.80, Color(1.0, 0.96, 0.88))
 	var mat_roof_terra: StandardMaterial3D = make_mat("res://assets/hd2d/roof_wood.png", Vector3(2.6, 2.0, 1.0), 0.82, Color(0.92, 0.64, 0.50))
-
-	# Lush village meadow floor
-	# Physics only. The shared outdoor heightfield supplies the grass.
-	add_box(parent, Vector3(10.5, -0.25, 0.0), Vector3(75,0.5,96), mat_grass, true, false).visible = false
 
 	# CENTRAL CIRCULAR COBBLESTONE PLAZA ("Quảng Trường & Giếng") at (0, 0, 0) — wide & open!
 	add_cyl(parent, Vector3(0.0, 0.01, 0.0), 6.2, 6.4, 0.06, mat_cobble, 24, false, false)

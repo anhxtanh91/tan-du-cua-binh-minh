@@ -267,8 +267,13 @@ static func build(parent: Node3D) -> Dictionary:
 			O.clump(parent, Vector3(p3.x, 0.0, p3.y), rng.randf_range(0.022, 0.03))
 
 	# Biển chỉ đường ở các ngã rẽ
-	for sp in [Vector2(33.6, 1.6), Vector2(-5.6, -1.6), Vector2(-5.4, 23.6)]:
-		B.add_prop_spr(parent, "res://assets/env/sign.png", Vector3(sp.x, 0.0, sp.y), 0.03, true)
+	for sp in [Vector2(33.6,1.6),Vector2(-5.6,-1.6),Vector2(-5.6,29.6)]:
+		if dist_to_line(sp,stream) < RAVINE_R+1.0:
+			continue
+		var signpost := B.add_prop_spr(parent,"res://assets/env/sign.png",Vector3(sp.x,0,sp.y),0.03,true)
+		if signpost != null:
+			signpost.offset.y = signpost.texture.get_height()*0.5-1.0
+			signpost.add_to_group("trail_sign")
 
 	# Tia nắng xiên qua tán rừng
 	for s in [Vector3(-12.0, 4.0, -4.0), Vector3(6.0, 4.4, -6.0), Vector3(28.0, 4.0, -6.0), Vector3(-30.0, 4.0, -9.0), Vector3(-4.0, 4.0, 14.0)]:
@@ -401,9 +406,9 @@ static func _build_ground(parent: Node3D, stream: PackedVector2Array) -> void:
 	body.name = "ground_body"
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var bs: BoxShape3D = BoxShape3D.new()
-	bs.size = Vector3(x1 - x0, 1.0, z1 - z0)
+	bs.size = Vector3(255.0, 2.0, 166.0)
 	cs.shape = bs
-	cs.position = Vector3((x0 + x1) * 0.5, -0.5, (z0 + z1) * 0.5)
+	cs.position = Vector3(17.5, -1.0, -1.0)
 	body.add_child(cs)
 	parent.add_child(body)
 
