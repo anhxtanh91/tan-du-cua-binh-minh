@@ -760,10 +760,8 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	var mat_roof_terra: StandardMaterial3D = make_mat("res://assets/hd2d/roof_wood.png", Vector3(2.6, 2.0, 1.0), 0.82, Color(0.92, 0.64, 0.50))
 
 	# Lush village meadow floor
-	# The western apron used to cover 24 m of Dawnlight and its ravine.
-	var meadow := add_box(parent, Vector3(10.5, -0.25, 0.0), Vector3(75.0, 0.50, 96.0), mat_grass, true, false)
-	# Separate the rendered top from the wagon floor without moving its collider.
-	(meadow.mesh as BoxMesh).size.y = 0.476
+	# Physics only. The shared outdoor heightfield supplies the grass.
+	add_box(parent, Vector3(10.5, -0.25, 0.0), Vector3(75,0.5,96), mat_grass, true, false).visible = false
 
 	# CENTRAL CIRCULAR COBBLESTONE PLAZA ("Quảng Trường & Giếng") at (0, 0, 0) — wide & open!
 	add_cyl(parent, Vector3(0.0, 0.01, 0.0), 6.2, 6.4, 0.06, mat_cobble, 24, false, false)
@@ -915,12 +913,6 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	add_box(parent, Vector3(-25.2, 2.65, 0.0), Vector3(0.42, 0.30, 6.0), mat_wood, false, true)
 	add_box(parent, Vector3(0.0, 1.4, 26.0), Vector3(7.0, 2.8, 0.5), mat_wood, true, false).visible = false
 
-	# Lush greenery trees framing the outer forest & cozy yard corners
-	for i in range(34):
-		var a: float = (float(i) / 34.0) * TAU + 0.06
-		var r_tr: float = 29.0 + float(i % 3) * 2.6
-		var tp: String = "res://assets/env/tree_pine.png" if i % 2 == 0 else "res://assets/env/tree_oak.png"
-		_tag_tree(add_prop_spr(parent, tp, Vector3(cos(a) * r_tr, 0.0, sin(a) * r_tr), 0.056, false))
 	for tp_in in [Vector3(-9.5, 0.0, -14.2), Vector3(10.6, 0.0, -7.8), Vector3(-19.4, 0.0, 3.4), Vector3(9.8, 0.0, 7.6)]:
 		_tag_tree(add_prop_spr(parent, "res://assets/env/tree_oak.png", tp_in, 0.042, true))
 

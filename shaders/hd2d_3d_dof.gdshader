@@ -32,38 +32,18 @@ void fragment() {
 	vec3 base_col = texture(SCREEN_TEXTURE, uv).rgb;
 	vec3 col = base_col;
 
-	if (coc > 0.015) {
-		float rad = coc * 4.4;
-		vec3 acc = base_col * 1.2;
-		float wsum = 1.2;
-		for (int i = 0; i < 12; i++) {
-			float fi = float(i);
-			float ang = fi * 2.39996323;
-			float r = sqrt((fi + 0.5) / 12.0) * rad;
-			vec2 off = vec2(cos(ang), sin(ang)) * r * px;
-			vec3 s = texture(SCREEN_TEXTURE, clamp(uv + off, vec2(0.002), vec2(0.998))).rgb;
-			float lum = dot(s, vec3(0.299, 0.587, 0.114));
-			float bw = 1.0 + smoothstep(0.76, 1.0, lum) * 1.15;
-			acc += s * bw;
-			wsum += bw;
-		}
-		col = acc / wsum;
-	}
-
-	// Controlled 8-tap soft bloom strictly on true highlights (lanterns, stained glass, hearth)
-	if (bloom_strength > 0.005) {
-		vec3 bloom = vec3(0.0);
-		float br = 6.5;
-		for (int j = 0; j < 8; j++) {
-			float a = float(j) * 0.78539816;
-			vec2 off = vec2(cos(a), sin(a)) * br * px;
-			vec3 s = texture(SCREEN_TEXTURE, clamp(uv + off, vec2(0.002), vec2(0.998))).rgb;
-			float l = max(max(s.r, s.g), s.b);
-			float m = smoothstep(bloom_threshold, bloom_threshold + 0.22, l);
-			bloom += s * m;
-		}
-		bloom *= 0.125;
-		col += bloom * bloom_strength * vec3(1.06, 0.94, 0.78);
+	// Share the four diagonal samples between soft focus and highlights.
+	if (coc > 0.015 || bloom_strength > 0.005) {
+		vec2 r = px * (1.6 + 1.8 * coc);
+		vec3 a = texture(SCREEN_TEXTURE, clamp(uv + r, vec2(0.002), vec2(0.998))).rgb;
+		vec3 b = texture(SCREEN_TEXTURE, clamp(uv - r, vec2(0.002), vec2(0.998))).rgb;
+		vec3 c = texture(SCREEN_TEXTURE, clamp(uv + vec2(r.x,-r.y), vec2(0.002), vec2(0.998))).rgb;
+		vec3 d = texture(SCREEN_TEXTURE, clamp(uv - vec2(r.x,-r.y), vec2(0.002), vec2(0.998))).rgb;
+		vec3 soft = (a+b+c+d)*0.25;
+		col = mix(base_col, soft, clamp(coc,0.0,0.82));
+		vec3 peak = max(max(a,b),max(c,d));
+		float lum = max(peak.r,max(peak.g,peak.b));
+		col += peak * smoothstep(bloom_threshold,1.08,lum) * bloom_strength * 0.48;
 	}
 
 	// Very subtle diagonal golden sunbeam wash from upper-left

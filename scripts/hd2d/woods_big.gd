@@ -36,8 +36,8 @@ const THRALL_POINTS: Array[Vector3] = [Vector3(30.0, 0.0, 1.0), Vector3(-2.0, 0.
 const PATHS := {
 	"main": [Vector2(58.0, 4.0), Vector2(48.0, 4.2), Vector2(40.0, 1.0), Vector2(32.0, -2.0), Vector2(24.0, -1.2),
 		Vector2(16.0, 1.2), Vector2(10.0, 2.6), Vector2(3.0, 4.2), Vector2(-4.0, 3.2), Vector2(-9.0, 2.0)],
-	"wagon": [Vector2(32.0, -2.0), Vector2(33.0, -10.0), Vector2(38.0, -18.0), Vector2(40.0, -27.0), Vector2(41.0, -38.0), Vector2(41.5, -48.0), Vector2(41.0, -58.0)],
-	"cliff": [Vector2(-9.0, 2.0), Vector2(-11.0, -7.0), Vector2(-6.0, -15.0), Vector2(-8.0, -24.0), Vector2(-9.0, -38.0), Vector2(-9.5, -48.0), Vector2(-9.0, -58.0)],
+	"wagon": [Vector2(32.0, -2.0), Vector2(33.0, -10.0), Vector2(38.0, -18.0), Vector2(40.0, -27.0), Vector2(41.0, -35.4)],
+	"cliff": [Vector2(-9.0, 2.0), Vector2(-11.0, -7.0), Vector2(-6.0, -15.0), Vector2(-8.0, -24.0), Vector2(-9.0, -35.4)],
 	"grove": [Vector2(-9.0, 2.0), Vector2(-18.0, 0.0), Vector2(-27.0, -5.0), Vector2(-37.0, -3.0), Vector2(-46.0, -8.0), Vector2(-59.0, -8.0)],
 	"south": [Vector2(-9.0, 2.0), Vector2(-7.0, 9.0), Vector2(-3.0, 15.0), Vector2(-1.5, 19.0), Vector2(-3.0, 26.0), Vector2(-3.0, 38.0)],
 	# v1.04e (người dùng: "2 cầu gần nhau quá"): đường hang sói rẽ ra từ đường Nam SAU cầu, dùng chung một cây cầu
@@ -49,7 +49,7 @@ const STREAM: Array[Vector2] = [Vector2(15.0, -50.0), Vector2(15.0, -44.0), Vect
 	# uốn lượn nhiều khúc (người dùng: "suối cho uốn lượn")
 	Vector2(18.5, -30.0), Vector2(13.0, -24.0), Vector2(9.0, -19.0), Vector2(13.5, -13.0), Vector2(12.0, -7.0),
 	Vector2(7.5, -3.5), Vector2(9.5, 3.0), Vector2(6.5, 8.0), Vector2(7.5, 12.0), Vector2(1.0, 17.5), Vector2(-8.0, 21.0),
-	Vector2(-18.0, 24.0), Vector2(-24.0, 29.0), Vector2(-32.0, 26.0), Vector2(-40.0, 30.5), Vector2(-48.0, 28.0),
+	Vector2(-18.0, 21.0), Vector2(-24.0, 22.5), Vector2(-32.0, 21.0), Vector2(-40.0, 23.0), Vector2(-48.0, 24.0),
 	Vector2(-57.0, 31.0), Vector2(-66.0, 32.0)]
 
 # Khe suối (v1.03b, theo 5 ảnh mẫu Octopath của người dùng): nước nằm sâu dưới hai vách đất nhiều tầng.
@@ -199,15 +199,6 @@ static func build(parent: Node3D) -> Dictionary:
 		# nhiều tầng mỏng xếp chồng như ảnh mẫu
 		O.terrace(parent, Vector3(c2.x, 0.0, c2.y), hdef[2], hdef[3], float(hdef[4]) * 1.3, 900 + hills.size() * 17, int(hdef[5]) + 1, true, true, 22.0)
 
-	# Viền bản đồ: dãy bậc thềm quanh mép (chừa lối ra và chỗ suối chảy), núi cao phía Bắc
-	var gaps: Array = []
-	for k in ["village_exit", "wagon_exit", "cliff_exit", "grove_exit", "well_exit", "den_exit"]:
-		gaps.append(ANCHORS[k])
-	gaps.append(Vector3(15.0, 0.0, -36.0))
-	gaps.append(Vector3(-57.0, 0.0, 31.5))
-	_frame(parent, gaps, rng)
-	_mountains(parent, rng)
-
 	# Rừng thông dày giữa các nhánh đường
 	var keep_clear: Array = [[ANCHORS["hub"], 7.0], [ANCHORS["deer"], 4.0], [ANCHORS["ruin"], 4.5], [ANCHORS["relic"], 3.0],
 		[ANCHORS["herb"], 3.4], [ANCHORS["chest"], 3.0]]
@@ -329,7 +320,7 @@ static func _clear_spawn_views(root: Node) -> void:
 
 
 static func _free_spot(p: Vector2, lines: Dictionary, stream: PackedVector2Array, hills: Array, clear: Array, path_d: float, stream_d: float) -> bool:
-	if not RECT.has_point(p):
+	if not RECT.grow(-2.5).has_point(p):
 		return false
 	for k in lines.keys():
 		if dist_to_line(p, lines[k]) < path_d + float(PATH_W[k]) * 0.5 - 1.0:
@@ -358,43 +349,51 @@ static func _build_ground(parent: Node3D, stream: PackedVector2Array) -> void:
 	var nx: int = int((x1 - x0) / cell)
 	var nz: int = int((z1 - z0) / cell)
 	var hts: PackedFloat32Array = PackedFloat32Array()
-	var cols: PackedColorArray = PackedColorArray()
 	hts.resize((nx + 1) * (nz + 1))
-	cols.resize((nx + 1) * (nz + 1))
-	for iz in range(nz + 1):
-		for ix in range(nx + 1):
-			var p: Vector2 = Vector2(x0 + ix * cell, z0 + iz * cell)
-			var d: float = dist_to_line(p, stream)
-			# đáy khe nằm khuất dưới các tầng vách (_build_ravine); từ RAVINE_R trở ra là mặt đất phẳng
-			var depth: float = 1.0 - smoothstep(4.0, RAVINE_R - 0.05, d)
-			# Recess only the render mesh beneath neighbouring floors at the perimeter.
-			var margin := minf(RECT.end.x - absf(p.x), RECT.end.y - absf(p.y))
-			var skirt := 0.03 * (1.0 - smoothstep(6.0, 9.0, margin))
-			hts[iz * (nx + 1) + ix] = -4.3 * depth - skirt
-			var mud: float = 0.0
-			cols[iz * (nx + 1) + ix] = Color(1.0, 1.0, 1.0).lerp(Color(0.58, 0.50, 0.40), mud)
-	var st: SurfaceTool = SurfaceTool.new()
+	# Rasterize only the strip within reach of each stream segment.
+	# Flat cells outside the ravine stay at their default elevation of zero.
+	for i in range(stream.size()-1):
+		var a := stream[i]
+		var b := stream[i+1]
+		var ab := b-a
+		var inv := 1.0/maxf(ab.length_squared(),0.000001)
+		var left := maxi(0,floori(minf(a.x,b.x)-RAVINE_R-x0))
+		var right := mini(nx,ceili(maxf(a.x,b.x)+RAVINE_R-x0))
+		var top := maxi(0,floori(minf(a.y,b.y)-RAVINE_R-z0))
+		var bottom := mini(nz,ceili(maxf(a.y,b.y)+RAVINE_R-z0))
+		for iz in range(top,bottom+1):
+			for ix in range(left,right+1):
+				var index := iz*(nx+1)+ix
+				var v := Vector2(x0+ix,z0+iz)-a
+				var d := (v-ab*clampf(v.dot(ab)*inv,0.0,1.0)).length()
+				hts[index] = minf(hts[index],-4.3*(1.0-smoothstep(4.0,RAVINE_R-0.05,d)))
+	# A single indexed heightfield with coarser outer cells. The outermost
+	# cells meet the detailed river mesh at exactly the same vertex indices.
+	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for iz in range(nz):
-		for ix in range(nx):
-			var i00: int = iz * (nx + 1) + ix
-			var i10: int = i00 + 1
-			var i01: int = i00 + nx + 1
-			var i11: int = i01 + 1
-			var v00: Vector3 = Vector3(x0 + ix * cell, hts[i00], z0 + iz * cell)
-			var v10: Vector3 = Vector3(x0 + (ix + 1) * cell, hts[i10], z0 + iz * cell)
-			var v01: Vector3 = Vector3(x0 + ix * cell, hts[i01], z0 + (iz + 1) * cell)
-			var v11: Vector3 = Vector3(x0 + (ix + 1) * cell, hts[i11], z0 + (iz + 1) * cell)
-			for v in [[v00, i00], [v10, i10], [v11, i11], [v00, i00], [v11, i11], [v01, i01]]:
-				st.set_color(cols[v[1]])
-				st.add_vertex(v[0])
+	for iz in range(-1,nz+2):
+		for ix in range(-1,nx+2):
+			var x := -110.0 if ix < 0 else (145.0 if ix > nx else x0 + ix)
+			var z := -84.0 if iz < 0 else (82.0 if iz > nz else z0 + iz)
+			var y := 0.0
+			if ix >= 0 and ix <= nx and iz >= 0 and iz <= nz:
+				y = hts[iz * (nx+1) + ix]
+			st.add_vertex(Vector3(x,y,z))
+	var stride := nx+3
+	for iz in range(nz+2):
+		for ix in range(nx+2):
+			var a := iz*stride+ix
+			for index in [a,a+1,a+stride+1,a,a+stride+1,a+stride]:
+				st.add_index(index)
 	st.generate_normals()
-	var mi: MeshInstance3D = MeshInstance3D.new()
+	var mi := MeshInstance3D.new()
 	mi.name = "ground"
 	mi.mesh = st.commit()
-	var gm: StandardMaterial3D = O.grass_mat().duplicate()
-	gm.vertex_color_use_as_albedo = true
-	mi.material_override = gm
+	var grass := ShaderMaterial.new()
+	grass.shader = preload("res://shaders/valley_floor.gdshader")
+	grass.set_shader_parameter("grass", O.grass_mat().albedo_texture)
+	mi.material_override = grass
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	# Va chạm mặt đất là một mặt phẳng y = 0: lòng khe đã bị hộp chắn ẩn chặn hết, nên Kael không bao giờ
 	# lún vào chỗ lưới cao độ dốc xuống mép khe.
@@ -932,53 +931,59 @@ static func _build_waterfall(parent: Node3D) -> void:
 		parent.add_child(s2)
 
 
-static func _frame(parent: Node3D, gaps: Array, rng: RandomNumberGenerator) -> void:
-	var x0: float = RECT.position.x
-	var x1: float = RECT.end.x
-	var z0: float = RECT.position.y
-	var z1: float = RECT.end.y
-	O._edge_row(parent, rng, Vector3(x0 - 3.0, 0, z0 - 2.2), Vector3(x1 + 3.0, 0, z0 - 2.2), 4.0, 1.4, 2.2, gaps, 2, true)
-	var tz: float = z0 + (z1 - z0) * 0.45
-	O._edge_row(parent, rng, Vector3(x0 - 2.4, 0, z0), Vector3(x0 - 2.4, 0, z1), 4.0, 1.2, 2.2, gaps, 2, false, tz)
-	O._edge_row(parent, rng, Vector3(x1 + 2.4, 0, z0), Vector3(x1 + 2.4, 0, z1), 4.0, 1.2, 2.2, gaps, 2, false, tz)
-	O._edge_row(parent, rng, Vector3(x0 - 2.0, 0, z1 + 2.0), Vector3(x1 + 2.0, 0, z1 + 2.0), 3.6, 0.5, 0.8, gaps, 1, false, -99.0)
-
-
-## Dãy núi nhiều tầng phía Bắc (sau viền rừng), chừa thung lũng cho đường lên Vách Đá và đường xe hàng.
-static func _mountains(parent: Node3D, rng: RandomNumberGenerator) -> void:
-	var x: float = RECT.position.x - 6.0
-	while x < RECT.end.x + 6.0:
-		var w: float = rng.randf_range(9.0, 14.0)
-		var cx: float = x + w * 0.5
-		x += w - 1.5
-		if absf(cx - (-9.0)) < 7.0 or absf(cx - 41.0) < 6.5 or absf(cx - 15.0) < 9.0:
-			continue
-		var hgt: float = rng.randf_range(3.6, 5.6)
-		O.terrace(parent, Vector3(cx, 0.0, RECT.position.y - 9.5 + rng.randf_range(-1.0, 1.0)), w, 8.0, hgt, rng.randi(), 3, true, true, -40.0)
-	# núi xa hai bên Đông/Tây để mép bản đồ không lộ khoảng trống tối
-	var zz: float = RECT.position.y - 8.0
-	while zz < RECT.end.y - 6.0:
-		for side in [-1.0, 1.0]:
-			var ex: float = (RECT.end.x + 10.0) if side > 0.0 else (RECT.position.x - 10.0)
-			var ez: float = 4.0 if side > 0.0 else -8.0
-			if absf(zz - ez) < 8.0 or (side < 0.0 and zz > 24.0):
+# Only the outer silhouette of the whole valley gets a mountain backdrop.
+# Coordinates are global. Keep the full footprint, including terrace lobes,
+# outside every quest clearing, road, and the river outlet.
+static func landscape(parent: Node3D, bounds: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8108
+	var protected: Array[Rect2] = []
+	for key in bounds:
+		var rect: Rect2 = bounds[key]
+		protected.append(rect.grow(2.0))
+	protected.append(Rect2(-156,17,24,22))
+	protected.append(Rect2(-75,-57,20,22))
+	var ridges: Array[Rect2] = []
+	for x in range(-170, 49, 10):
+		for z in range(-70, 51, 10):
+			var at := Vector2(x,z)
+			var footprint := Rect2(at - Vector2(7.5,6.5),Vector2(15,13))
+			var free := true
+			var close := false
+			for rect in protected:
+				if rect.intersects(footprint):
+					free = false
+					break
+				if rect.grow(14).has_point(at):
+					close = true
+			if not free or not close:
 				continue
-			O.terrace(parent, Vector3(ex, 0.0, zz), 9.0, 12.0, rng.randf_range(5.0, 7.0), rng.randi(), 3, true, true, -40.0)
-		zz += 11.0
-	# phía sau hai lối ra phía Bắc: dãy núi xa có rừng thông trên đỉnh để không lộ khoảng trống
-	# v1.04e (người dùng: "đường cắm vào núi"): núi sau lối ra tách làm hai, chừa thung lũng cho đường mòn
-	# chạy tiếp ra xa; khối núi xa hơn nữa đóng tầm nhìn ở cuối thung lũng.
-	for gx in [-9.0, 41.0]:
-		var fh: float = 7.0
-		for sd in [-1.0, 1.0]:
-			var cx2: float = gx + sd * 7.5
-			O.terrace(parent, Vector3(cx2, 0.0, RECT.position.y - 15.0), 10.0, 10.0, fh, rng.randi(), 3, true, true, -40.0)
-			for k in range(3):
-				O.pine(parent, Vector3(cx2 - 3.5 + float(k) * 3.5 + rng.randf_range(-0.6, 0.6), fh, RECT.position.y - 15.5 + rng.randf_range(-1.5, 1.5)), rng.randi_range(0, 3), rng.randf_range(0.024, 0.03))
-		O.terrace(parent, Vector3(gx, 0.0, RECT.position.y - 30.0), 22.0, 8.0, 9.0, rng.randi(), 3, true, true, -40.0)
-	# vách thung lũng hai bên đường lên Vách Đá và đường xe hàng
-	for vx in [-15.5, -2.5, 35.0, 47.0]:
-		O.terrace(parent, Vector3(vx, 0.0, RECT.position.y - 3.0), 5.5, 7.0, rng.randf_range(2.6, 3.4), rng.randi(), 2, true, true, -40.0)
+			var height := rng.randf_range(1.5,2.6) if z < -25 else 0.6
+			O.terrace(parent, Vector3(x,0,z), 9.5, 7.0, height, rng.randi(), 2 if z < -36 else 1, false, false)
+			ridges.append(footprint)
+	# Broken pine groves fill the gaps in the outer rim, never the shared seams.
+	for x in range(-164, 40, 3):
+		for z in range(-66, 58, 3):
+			var at := Vector2(x+rng.randf_range(-0.7,0.7),z+rng.randf_range(-0.7,0.7))
+			var edge := false
+			var free := true
+			for rect in protected:
+				if rect.has_point(at):
+					free = false
+					break
+				if rect.grow(5).has_point(at):
+					edge = true
+			if not free or not edge:
+				continue
+			for ridge in ridges:
+				if ridge.has_point(at):
+					free = false
+					break
+			if free:
+				if z < 26 and rng.randf() < 0.63:
+					O.pine(parent, Vector3(at.x,0,at.y), rng.randi_range(0,3), rng.randf_range(0.021,0.028))
+				else:
+					O.clump(parent, Vector3(at.x,0,at.y),0.027)
 
 
 static func _build_hub_props(parent: Node3D, refs: Dictionary) -> void:

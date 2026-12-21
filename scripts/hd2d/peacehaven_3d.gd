@@ -161,6 +161,7 @@ func _ready() -> void:
 	_build_all_zones()
 	_build_player()
 	_build_all_npcs_and_interactables()
+	_build_landscape()
 	_build_camera()
 	_bokeh = load("res://scripts/hd2d/bokeh_layer.gd").new()
 	add_child(_bokeh)
@@ -316,11 +317,97 @@ func _build_environment_and_lights() -> void:
 	_sun.shadow_enabled = true
 	_sun.shadow_blur = 1.5
 	_sun.shadow_bias = 0.04
-	_sun.directional_shadow_max_distance = 55.0
+	_sun.directional_shadow_max_distance = 30.0
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.light_color = Color(1.0, 0.94, 0.82)
 	_sun.light_energy = 1.02
 	_sun.rotation_degrees = Vector3(-40.0, -32.0, 0.0)
 	add_child(_sun)
+
+
+# Playable clearings, in metres around each quest origin. The same plan
+# controls both scenery placement and the visibility of neighbouring regions.
+const EXTENTS := {
+	"woods": Vector2(57,36), "village": Vector2(27,25),
+	"grove": Vector2(12,10), "well": Vector2(12,10), "camp": Vector2(12,10),
+	"den": Vector2(11,8), "cliff": Vector2(12,10), "wagon": Vector2(12,10)
+}
+var _land := Node3D.new()
+var _areas := {}
+var _last_view := Vector2.INF
+var _occlusion_clock := 0.0
+var _grass_state := Vector2(-1,-1)
+var _grass: ShaderMaterial
+var _local_trees: Array = []
+var _local_rocks: Array = []
+var _last_cell := Vector2i(9999,9999)
+var _tree_grid := {}
+var _rock_grid := {}
+
+
+func _build_landscape() -> void:
+	_land.name = "PeacehavenValley"
+	add_child(_land)
+	var terrain: MeshInstance3D = _zone_roots["woods"].get_node("ground")
+	terrain.reparent(_land,true)
+	_grass = terrain.material_override
+	for key in OUTDOOR_ZONES:
+		var origin: Vector3 = ZONE_OFFSETS[key]
+		var half: Vector2 = EXTENTS[key]
+		_areas[key] = Rect2(Vector2(origin.x,origin.z)-half,half*2)
+	WOODS.landscape(_land,_areas)
+	for group in ["occluder_tree","occluder_terrain"]:
+		var grid: Dictionary = _tree_grid if group == "occluder_tree" else _rock_grid
+		for obj in get_tree().get_nodes_in_group(group):
+			if obj.is_queued_for_deletion():
+				continue
+			var pos: Vector3 = obj.global_position
+			var cell := Vector2i(floori(pos.x/16),floori(pos.z/16))
+			if not grid.has(cell):
+				grid[cell] = []
+			grid[cell].append(obj)
+
+
+func _update_view(force: bool = false) -> void:
+	var pos := Vector2(_player.position.x,_player.position.z)
+	if not force and pos.distance_squared_to(_last_view) < 4.0:
+		return
+	_last_view = pos
+	var outdoors := _cur_zone in OUTDOOR_ZONES
+	_land.visible = outdoors
+	if outdoors:
+		var state := Vector2(_side.wither_level(),1.0 if _side.sq("sq01") == "TOOK_STONE" else 0.0)
+		if state != _grass_state:
+			_grass_state = state
+			_grass.set_shader_parameter("drought", state.x)
+			_grass.set_shader_parameter("grove_loss",state.y)
+	for key in OUTDOOR_ZONES:
+		var rect: Rect2 = _areas[key]
+		var root: Node3D = _zone_roots[key]
+		var margin := 23.0 if root.visible else 20.0
+		root.visible = outdoors and (key == _cur_zone or rect.grow(margin).has_point(pos))
+	var cell := Vector2i((pos/16.0).floor())
+	if not force and cell == _last_cell:
+		return
+	_last_cell = cell
+	var trees: Array = []
+	var rocks: Array = []
+	if outdoors:
+		for x in range(-1,2):
+			for z in range(-1,3):
+				var k := cell + Vector2i(x,z)
+				trees.append_array(_tree_grid.get(k,[]))
+				rocks.append_array(_rock_grid.get(k,[]))
+	for wall in _local_rocks:
+		if is_instance_valid(wall) and wall.get_meta("fade",0.0) > 0.0 and not wall in rocks:
+			_fade_terrain_wall(wall,0.0,1.0)
+	for tree in _local_trees:
+		if is_instance_valid(tree) and tree.get_meta("fade",0.0) > 0.0 and not tree in trees:
+			tree.set_meta("fade",0.0)
+			tree.modulate.a = 1.0
+			tree.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_local_trees = trees
+	_local_rocks = rocks
 
 
 func _build_all_zones() -> void:
@@ -586,7 +673,7 @@ func _build_camera() -> void:
 	_cam = Camera3D.new()
 	_cam.fov = 36.0
 	_cam.near = 0.2
-	_cam.far = 140.0
+	_cam.far = 62.0
 	add_child(_cam)
 
 
@@ -647,13 +734,15 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 	for k in _zone_roots.keys():
 		var root: Node3D = _zone_roots[k] as Node3D
 		root.process_mode = Node.PROCESS_MODE_INHERIT if str(k) == zid else Node.PROCESS_MODE_DISABLED
-		root.visible = (str(k) in OUTDOOR_ZONES) or (str(k) == zid)
+		if not str(k) in OUTDOOR_ZONES:
+			root.visible = str(k) == zid
 	_cur_zone = zid
 	var zoff: Vector3 = ZONE_OFFSETS[zid]
 	if not seamless_outdoor:
 		_player.position = zoff + local_spawn
 		_player.velocity = Vector3.ZERO
 
+	_update_view(true)
 	_apply_zone_atmosphere()
 	_refresh_story_entities()
 	_sync_hud()
@@ -943,39 +1032,14 @@ func _return_shot() -> void:
 	await _frame_shot(_compute_cam_desired() + _cam_look_add, 36.0, 0.68).finished
 
 
-func _medicine_bowl() -> Node3D:
-	var bowl := Node3D.new()
-	_lyra_backroom.add_child(bowl)
-	bowl.position = Vector3(0.26, 0.84, 0.24)
-	var clay := StandardMaterial3D.new()
-	clay.albedo_color = Color("a86641")
-	var brew := StandardMaterial3D.new()
-	brew.albedo_color = Color("93d5a0")
-	brew.emission_enabled = true
-	brew.emission = Color("346445")
-	BUILDERS.add_cyl(bowl, Vector3.ZERO, 0.19, 0.105, 0.15, clay, 16, false, false)
-	BUILDERS.add_cyl(bowl, Vector3.UP*0.077, 0.168, 0.168, 0.009, brew, 16, false, false)
-	var steam := CPUParticles3D.new()
-	steam.position.y = 0.1
-	steam.amount = 14
-	steam.lifetime = 1.25
-	steam.direction = Vector3.UP
-	steam.spread = 19.0
-	steam.gravity = Vector3(0.07,0.12,0)
-	steam.initial_velocity_min = 0.20
-	steam.initial_velocity_max = 0.34
-	var mist := QuadMesh.new()
-	mist.size = Vector2(0.09,0.12)
-	var haze := StandardMaterial3D.new()
-	haze.albedo_texture = load("res://assets/hd2d/sunbeam_soft.png")
-	haze.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	haze.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	haze.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	haze.albedo_color = Color(0.58,1.0,0.72,0.58)
-	mist.material = haze
-	steam.mesh = mist
-	bowl.add_child(steam)
-	return bowl
+func _drink_medicine() -> void:
+	var overlay := CanvasLayer.new()
+	overlay.layer = 112
+	add_child(overlay)
+	var scene := preload("res://scripts/hd2d/medicine_scene.gd").new()
+	overlay.add_child(scene)
+	await get_tree().create_timer(scene.DURATION,false).timeout
+	overlay.queue_free()
 
 
 func _start_chapter1_opening() -> void:
@@ -1035,7 +1099,6 @@ func _run_scene2_lyra_intro() -> void:
 	_cinematic_lock = true
 	_play_sfx("clang", -10.0, 0.65)
 	_lyra_backroom.visible = true
-	var bowl := _medicine_bowl()
 	_frame_shot(ZONE_OFFSETS["backroom"] + Vector3(-1.26,0.96,1.32), 26.0, 0.72)
 	_lyra_backroom.position = Vector3(-2.8, 0.0, 1.85)
 	# Segment 1: Walk East from left wooden door across rug (dir 6 = East, WALK row 14!)
@@ -1087,14 +1150,7 @@ func _run_scene2_lyra_intro() -> void:
 		["Nữ tu Lyra", "Uống bát thảo dược này đi. Khi thấy đỡ hơn, hãy đi qua gian chính Nhà Thờ ra quảng trường Làng Peacehaven hít thở không khí trong lành nhé."],
 	])
 
-	var hand := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	hand.tween_property(bowl, "global_position", _player.global_position + Vector3(-0.17, 1.15, 0.24), 0.76)
-	hand.tween_property(bowl, "rotation:x", -0.52, 0.42)
-	hand.tween_interval(0.3)
-	hand.tween_property(bowl, "global_position", _lyra_backroom.global_position + Vector3(0.26,0.84,0.24), 0.6)
-	hand.parallel().tween_property(bowl, "rotation:x", 0.0, 0.5)
-	await hand.finished
-	bowl.queue_free()
+	await _drink_medicine()
 	await _return_shot()
 	_lyra_intro_done = true
 	if _hud != null and _hud.has_method("set_vitals"):
@@ -2125,9 +2181,14 @@ func _physics_process(delta: float) -> void:
 	_time_acc += delta
 	_snap_village_heights()
 	_update_zone_animations(delta)
-	_update_house_occlusion(delta)
-	_update_tree_occlusion(delta)
-	_update_terrain_occlusion(delta)
+	if _cur_zone in OUTDOOR_ZONES:
+		_update_view()
+		_occlusion_clock += delta
+		if _occlusion_clock >= 0.05:
+			_update_house_occlusion(_occlusion_clock)
+			_update_tree_occlusion(_occlusion_clock)
+			_update_terrain_occlusion(_occlusion_clock)
+			_occlusion_clock = 0.0
 	_update_vfx(delta)
 
 	var busy: bool = _hud != null and _hud.has_method("is_busy") and _hud.call("is_busy")
@@ -2236,7 +2297,9 @@ func _update_house_occlusion(delta: float) -> void:
 ## Cây đứng giữa camera và Kael (phía trước, tán phủ lên người) mờ dần như nhà.
 func _update_tree_occlusion(delta: float) -> void:
 	var pp: Vector3 = _player.global_position
-	for t in get_tree().get_nodes_in_group("occluder_tree"):
+	for t in _local_trees:
+		if not is_instance_valid(t):
+			continue
 		var sp: Sprite3D = t as Sprite3D
 		if sp == null or sp.texture == null or not sp.is_visible_in_tree():
 			continue
@@ -2247,7 +2310,7 @@ func _update_tree_occlusion(delta: float) -> void:
 		# tia nhìn từ camera (cao 5.2, lùi 8.8) tới Kael đi qua cây nếu cây cao hơn dz * 0.6
 		var occl: bool = dz > 0.1 and dz * 0.6 < h * 0.9 and absf(tp.x - pp.x) < w * 0.5
 		# cây đứng sát ống kính (to và nhoè vì DoF) cũng mờ đi
-		if _cam != null and _cam.global_position.z - tp.z < 6.6 and absf(tp.x - _cam.global_position.x) < 7.0:
+		if _cam != null and tp.z < _cam.global_position.z and _cam.global_position.z - tp.z < 6.6 and absf(tp.x - _cam.global_position.x) < 7.0:
 			occl = true
 		var cur: float = float(sp.get_meta("fade", 0.0))
 		var tgt: float = 0.7 if occl else 0.0
@@ -2269,7 +2332,9 @@ func _update_terrain_occlusion(delta: float) -> void:
 	var cp: Vector3 = _cam.global_position
 	var walls: Array = []
 	var group_occ: Dictionary = {}
-	for w in get_tree().get_nodes_in_group("occluder_terrain"):
+	for w in _local_rocks:
+		if not is_instance_valid(w):
+			continue
 		var wall: MeshInstance3D = w as MeshInstance3D
 		if wall == null or not wall.is_visible_in_tree():
 			continue

@@ -26,26 +26,8 @@ static func _glow(c: Color, e: float) -> StandardMaterial3D:
 	return m
 
 
-## Vòng cây + tường vô hình quanh một khu rừng nhỏ (rx, rz: bán kính elip; gap_angles: chừa lối ra)
-static func _forest_ring(parent: Node3D, rx: float, rz: float, gaps: Array, dead: bool = false) -> void:
-	var n: int = 30
-	for i in range(n):
-		var a: float = (float(i) / float(n)) * TAU
-		var skip: bool = false
-		for g in gaps:
-			if absf(wrapf(a - float(g), -PI, PI)) < 0.22:
-				skip = true
-		if skip:
-			continue
-		var p: Vector3 = Vector3(cos(a) * rx, 0.0, sin(a) * rz)
-		if sin(a) > 0.35:
-			# nửa phía trước (gần camera): chỉ bụi thấp để không che khu vực
-			B.add_prop_spr(parent, "res://assets/env/bush.png" if i % 2 == 0 else "res://assets/env/fern.png", p, 0.04, true)
-			continue
-		var tp: String = "res://assets/env/tree_pine.png" if i % 2 == 0 else "res://assets/env/tree_oak.png"
-		if dead:
-			tp = "res://assets/env/tree_dead.png"
-		B._tag_tree(B.add_prop_spr(parent, tp, p, 0.056, true))
+# Quest movement limits only. The shared landscape owns the perimeter.
+static func _limits(parent: Node3D, rx: float, rz: float) -> void:
 	var stone: StandardMaterial3D = _mat(Color(0.4, 0.4, 0.4))
 	B.add_box(parent, Vector3(-rx + 1.2, 1.5, 0.0), Vector3(0.6, 4.0, rz * 2.0), stone, true, false).visible = false
 	B.add_box(parent, Vector3(rx - 1.2, 1.5, 0.0), Vector3(0.6, 4.0, rz * 2.0), stone, true, false).visible = false
@@ -53,10 +35,10 @@ static func _forest_ring(parent: Node3D, rx: float, rz: float, gaps: Array, dead
 	B.add_box(parent, Vector3(0.0, 1.5, rz - 1.0), Vector3(rx * 2.0, 4.0, 0.6), stone, true, false).visible = false
 
 
-static func _ground(parent: Node3D, w: float, d: float, tint: Color, inset: float = 0.0) -> StandardMaterial3D:
+static func _ground(parent: Node3D, w: float, d: float, tint: Color) -> StandardMaterial3D:
 	var m: StandardMaterial3D = B.make_mat("res://assets/hd2d/ground_moss.png", Vector3(w * 0.5, d * 0.5, 1.0), 0.96, tint)
 	var floor_mesh := B.add_box(parent, Vector3(0.0, -0.25, 0.0), Vector3(w, 0.5, d), m, true, false)
-	(floor_mesh.mesh as BoxMesh).size.y = 0.5 - 2.0 * inset
+	floor_mesh.visible = false
 	return m
 
 
@@ -150,7 +132,7 @@ static func build_garan_house(parent: Node3D) -> Dictionary:
 static func build_grove(parent: Node3D) -> Dictionary:
 	var refs: Dictionary = {"stone": null, "stone_light": null, "fireflies": [], "ground_mat": null, "big_tree": null, "warm_light": null}
 	refs["ground_mat"] = _ground(parent, 30.0, 26.0, Color(0.46, 0.56, 0.36))
-	_forest_ring(parent, 12.5, 10.5, [0.0])
+	_limits(parent, 12.5, 10.5)
 	B.add_road(parent, Vector3(7.0, 0.02, 0.0), 9.0, 2.4, 0.0, Color(0.80, 0.74, 0.64))
 
 	# Cổ thụ khổng lồ ở trung tâm
@@ -219,9 +201,9 @@ static func build_grove(parent: Node3D) -> Dictionary:
 # ==============================================================================
 static func build_well(parent: Node3D) -> Dictionary:
 	var refs: Dictionary = {"clues": {}, "ripple": null, "ground_mat": null}
-	refs["ground_mat"] = _ground(parent, 30.0, 26.0, Color(0.34, 0.40, 0.32), 0.012)
-	_forest_ring(parent, 12.5, 10.5, [-PI * 0.5, 0.0])
-	B.add_road(parent, Vector3(0.0, 0.02, -6.5), 8.0, 2.2, 90.0, Color(0.70, 0.64, 0.56))
+	refs["ground_mat"] = _ground(parent, 30.0, 26.0, Color(0.34, 0.40, 0.32))
+	_limits(parent, 12.5, 10.5)
+	B.add_road(parent, Vector3(0.0, 0.028, -6.5), 8.0, 2.2, 90.0, Color(0.70, 0.64, 0.56))
 	B.add_road(parent, Vector3(7.5, 0.02, 0.5), 8.0, 1.8, 0.0, Color(0.62, 0.56, 0.48))
 	var stone: StandardMaterial3D = B.make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.0, 0.6, 1.0), 0.95, Color(0.62, 0.66, 0.58))
 	var moss: StandardMaterial3D = _mat(Color(0.12, 0.16, 0.12))
@@ -267,8 +249,8 @@ static func build_well(parent: Node3D) -> Dictionary:
 static func build_camp(parent: Node3D) -> Dictionary:
 	var refs: Dictionary = {"fire_light": null, "chest": null}
 	_ground(parent, 30.0, 26.0, Color(0.40, 0.40, 0.30))
-	_forest_ring(parent, 12.5, 10.5, [PI])
-	B.add_road(parent, Vector3(-7.5, 0.02, 0.5), 8.0, 1.8, 0.0, Color(0.62, 0.56, 0.48))
+	_limits(parent, 12.5, 10.5)
+	B.add_road(parent, Vector3(-7.5, 0.028, 0.5), 8.0, 1.8, 0.0, Color(0.62, 0.56, 0.48))
 	# Lều vải bạt chắp vá vẽ pixel art (tools/gen_camp_props.py); va chạm hộp ẩn như cũ
 	var canvas: StandardMaterial3D = _mat(Color(0.52, 0.42, 0.30))
 	for t in [[Vector3(-2.5, 0.0, -4.5), "tent_a"], [Vector3(3.0, 0.0, -4.0), "tent_b"], [Vector3(5.2, 0.0, 1.5), "tent_a"]]:
@@ -308,9 +290,9 @@ static func build_camp(parent: Node3D) -> Dictionary:
 static func build_wagon(parent: Node3D) -> Dictionary:
 	var refs: Dictionary = {"sacks": []}
 	_ground(parent, 30.0, 26.0, Color(0.42, 0.48, 0.34))
-	_forest_ring(parent, 12.5, 10.5, [PI * 0.5])
+	_limits(parent, 12.5, 10.5)
 	B.add_road(parent, Vector3(0.0, 0.02, 0.0), 22.0, 2.8, 0.0, Color(0.78, 0.70, 0.58))
-	B.add_road(parent, Vector3(0.0, 0.02, 6.0), 8.0, 2.0, 90.0, Color(0.70, 0.64, 0.56))
+	B.add_road(parent, Vector3(0.0, 0.028, 4.7), 9.6, 2.0, 90.0, Color(0.70, 0.64, 0.56))
 	# Xe gỗ gãy trục, lật nghiêng bên vệ đường
 	var wagon: Sprite3D = B.add_prop_spr(parent, "res://assets/env/wagon.png", Vector3(1.6, 0.0, -1.9), 0.036, true)
 	if wagon != null:
@@ -325,11 +307,12 @@ static func build_wagon(parent: Node3D) -> Dictionary:
 	for i in range(3):
 		var sk: Node3D = _grain_sack(parent, sack_pos[i], yaws[i], i == 2)
 		refs["sacks"].append(sk)
-	for i in range(8):
-		var p: Vector3 = Vector3(randf_range(-9.0, 9.0), 0.0, randf_range(-7.0, 7.0))
-		if absf(p.z) < 2.4:
-			continue
-		B.add_prop_spr(parent, ["res://assets/env/bush.png", "res://assets/env/rock.png", "res://assets/env/stump.png"][i % 3], p, 0.03, true)
+	# Reserve the central crossing, both wolf spawns, the chest and refugees.
+	for at in [Vector3(-9,0,-7), Vector3(-4,0,-7.4), Vector3(3,0,-7.5), Vector3(9,0,5), Vector3(-8,0,6)]:
+		B.add_prop_spr(parent,"res://assets/env/fern.png",at,0.032,true)
+	# Parallel wheel ruts, with the broken axle and wheel on the shoulder.
+	for x in [-0.59,0.59]:
+		B.add_road(parent,Vector3(x,0.035,5.6),5.5,0.15,90.0,Color(0.46,0.38,0.28))
 	return refs
 
 

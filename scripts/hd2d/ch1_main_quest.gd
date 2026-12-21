@@ -193,7 +193,7 @@ func _invisible_walls(parent: Node3D, rx: float, rz: float) -> void:
 func _build_cliff(p: Node3D) -> Dictionary:
 	var refs: Dictionary = {}
 	var ground: StandardMaterial3D = B.make_mat("res://assets/hd2d/ground_moss.png", Vector3(13.0, 10.0, 1.0), 0.96, Color(0.40, 0.46, 0.36))
-	B.add_box(p, Vector3(0.0, -0.25, 0.0), Vector3(26.0, 0.5, 20.0), ground, true, false)
+	B.add_box(p, Vector3(0.0, -0.25, 0.0), Vector3(26.0, 0.5, 20.0), ground, true, false).visible = false
 	B.add_road(p, Vector3(0.0, 0.02, 4.0), 9.0, 1.8, 90.0, Color(0.70, 0.64, 0.54))
 	# Vách đá dựng đứng phía Bắc (khối đá gồ ghề, cao thấp lệch nhau)
 	# Vách bậc thềm phía Bắc kiểu Octopath: nhiều tầng cỏ, thông trên đỉnh
@@ -274,8 +274,8 @@ func _raise_ramp(instant: bool) -> void:
 func _build_den(p: Node3D) -> Dictionary:
 	var refs: Dictionary = {}
 	var ground: StandardMaterial3D = B.make_mat("res://assets/hd2d/ground_moss.png", Vector3(12.0, 9.0, 1.0), 0.96, Color(0.52, 0.48, 0.38))
-	B.add_box(p, Vector3(0.0, -0.25, 0.0), Vector3(24.0, 0.5, 18.0), ground, true, false)
-	B.add_road(p, Vector3(9.0, 0.02, -2.4), 1.8, 8.4, 0.0, Color(0.62, 0.56, 0.46))
+	B.add_box(p, Vector3(0.0, -0.25, 0.0), Vector3(24.0, 0.5, 18.0), ground, true, false).visible = false
+	B.add_road(p, Vector3(9.0, 0.027, -2.4), 8.4, 1.8, 90.0, Color(0.62, 0.56, 0.46))
 	B.add_road(p, Vector3(4.6, 0.02, 1.6), 9.0, 1.8, 0.0, Color(0.62, 0.56, 0.46))
 	# vách đá sau hang, chừa miệng hang ở giữa
 	O.terrace(p, Vector3(-6.8, 0.0, -7.6), 8.6, 3.2, 3.6, 21, 2)
@@ -321,31 +321,12 @@ func _octo_restyle() -> void:
 	for z in ["cliff", "den"]:
 		O.restyle_ground(h._zone_roots[z])
 		O.restyle_trees(h._zone_roots[z], 6, 5.5)
-	O.frame_zone(h._zone_roots["cliff"], Rect2(-11.6, -9.0, 23.2, 18.0), [Vector3(0.0, 0, 8.4)], 41)
-	O.frame_zone(h._zone_roots["den"], Rect2(-11.0, -8.0, 22.0, 16.0), [Vector3(9.4, 0, -6.4)], 42)
-	# cây mọc xuyên khối bậc thềm -> bỏ
-	for z in ["woods", "cliff", "den"]:
+	for z in ["grove","well","camp","wagon"]:
+		O.restyle_ground(h._zone_roots[z])
+		O.restyle_trees(h._zone_roots[z],7)
+	for z in ["woods","cliff","den","grove","well","camp","wagon"]:
 		O.drop_buried_trees(h._zone_roots[z])
-	# 4 khu rừng của nhiệm vụ phụ: mặt cỏ, lối sỏi và thông mới
-	# viền bậc thềm nhiều tầng làm phông nền (không còn trời trống phía sau), chừa lối ra của từng khu
-	var side_gaps: Dictionary = {
-		"grove": [Vector3(10.6, 0, 0)],
-		"well": [Vector3(0.0, 0, -9.2), Vector3(11.2, 0, 0.5)],
-		"camp": [Vector3(-11.2, 0, 0.5)],
-		"wagon": [Vector3(0.0, 0, 8.8)],
-	}
-	var sd: int = 51
-	for z in ["grove", "well", "camp", "wagon"]:
-		if h._zone_roots.has(z):
-			O.restyle_ground(h._zone_roots[z])
-			O.restyle_trees(h._zone_roots[z], 7)
-			O.frame_zone(h._zone_roots[z], Rect2(-11.3, -9.5, 22.6, 19.0), side_gaps[z], sd)
-			O.drop_buried_trees(h._zone_roots[z])
-			sd += 1
-	# Làng: phông nền phía sau không còn trống trải (người dùng yêu cầu) -> viền đồi bậc thềm phủ thông
-	# quanh làng, chừa Cổng Tây; thêm khóm cỏ ở rìa làng.
 	var v: Node3D = h._zone_roots["village"]
-	O.frame_zone(v, Rect2(-31.0, -28.0, 62.0, 52.0), [Vector3(-31.0, 0, 0.0)], 61)
 	var rr: RandomNumberGenerator = RandomNumberGenerator.new()
 	rr.seed = 62
 	for i in range(70):
@@ -355,23 +336,6 @@ func _octo_restyle() -> void:
 		if cp.x < -17.0 and absf(cp.z) < 4.0:
 			continue
 		O.clump(v, cp, 0.022)
-	# dải cây giữa nhà và đồi (phía Bắc, hai bên), tránh nghĩa trang và Cổng Tây
-	for i in range(46):
-		var tp: Vector3
-		if i < 26:
-			tp = Vector3(rr.randf_range(-29.0, 29.0), 0.0, rr.randf_range(-27.5, -21.5))
-		else:
-			var sx: float = -1.0 if i % 2 == 0 else 1.0
-			tp = Vector3(sx * rr.randf_range(24.0, 29.0), 0.0, rr.randf_range(-21.0, 6.0))
-		if tp.x > 6.0 and tp.x < 24.0 and tp.z > -22.5:
-			continue
-		if tp.x < -20.0 and absf(tp.z) < 5.0:
-			continue
-		if i % 3 == 0:
-			B._tag_tree(B.add_prop_spr(v, "res://assets/env/tree_oak.png", tp, rr.randf_range(0.040, 0.052), true))
-		else:
-			O.pine(v, tp, rr.randi() % 4, rr.randf_range(0.030, 0.040))
-		B.add_prop_spr(v, "res://assets/env/bush.png", tp + Vector3(rr.randf_range(-1.6, 1.6), 0.0, rr.randf_range(0.8, 1.8)), 0.03, true)
 	O.drop_buried_trees(v)
 
 

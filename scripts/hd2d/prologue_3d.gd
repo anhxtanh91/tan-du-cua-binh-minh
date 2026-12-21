@@ -153,7 +153,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.07"
+	tag.text = "OPEN WORLD  •  1.08"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)
@@ -273,7 +273,8 @@ func _build_environment_and_lights() -> void:
 	_sun.shadow_enabled = true
 	_sun.shadow_blur = 1.6
 	_sun.shadow_bias = 0.04
-	_sun.directional_shadow_max_distance = 45.0
+	_sun.directional_shadow_max_distance = 28.0
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.light_color = Color(1.0, 0.62, 0.46)
 	_sun.light_energy = 1.02
 	_sun.rotation_degrees = Vector3(-32.0, -28.0, 0.0)
