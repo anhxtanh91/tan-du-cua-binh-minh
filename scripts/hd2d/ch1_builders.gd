@@ -8,6 +8,7 @@ extends RefCounted
 ## - Map_Dawnlight_Woods: Misty forest west of Peacehaven with 3 Sun Herbs & fallen watchtower patrol soldier
 
 
+const GRAVEYARD := Vector3(15.0, 0.0, -25.7)
 const HOUSE_SCALE: float = 1.4
 
 # Reuse the original grain and mortar patterns across all instances of a material.
@@ -796,7 +797,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(7.6, 0.0, -5.3), 0.024, false)
 
 	# 4. NORTHEAST: STRAIGHT Fenced NGHĨA TRANG (Graveyard, 0 deg rotation, low iron fence!)
-	_build_graveyard(parent, Vector3(14.5, 0.0, -12.0), mat_stone, mat_roof_slate)
+	_build_graveyard(parent, GRAVEYARD, mat_stone, mat_roof_slate)
 
 	# 5. SOUTHWEST: STRAIGHT LÒ RÈN GARAN (Compact stone & slate forge + outdoor yard!)
 	refs["forge_light"] = _build_garan_forge(parent, Vector3(-9.8, 0.0, 7.2), mat_stone, mat_roof_slate)
@@ -892,13 +893,13 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	for x in [24,26,28]:
 		for z in [11,13]:
 			_build_garden_plot(parent,Vector3(x,0,z),mat_soil,"crop_cabbage" if x==24 else "crop_onion")
-	for p in [Vector2(22,2),Vector2(33,1),Vector2(12,25),Vector2(28,-7),Vector2(6,18),Vector2(38,12),Vector2(46,8),Vector2(32,23),Vector2(11,33),Vector2(45,-14)]:
+	for p in [Vector2(22.6,0.25),Vector2(33,1),Vector2(12,25),Vector2(28,-7),Vector2(6,18),Vector2(38,12),Vector2(46,8),Vector2(32,23),Vector2(11,33),Vector2(45,-14)]:
 		refs["lantern_lights"].append(build_lantern(parent,Vector3(p.x,0,p.y)))
 	for p in [Vector2(14,27),Vector2(39,3),Vector2(24,-9)]:
 		_build_park_bench(parent,Vector3(p.x,0,p.y),mat_wood)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77128
-	for p in [Vector2(22.7,-21),Vector2(25,-12),Vector2(45,-10),Vector2(31.8,5),Vector2(42,6),Vector2(31,13),Vector2(26,21),Vector2(13,24),Vector2(-2,22),Vector2(-10,17),Vector2(-3,27),Vector2(8,30),Vector2(20,28),Vector2(28,22),Vector2(40,-1),Vector2(7,-25),Vector2(14,-23),Vector2(-6,-25),Vector2(19,-27),
+	for p in [Vector2(22.7,-21),Vector2(25,-12),Vector2(45,-10),Vector2(31.8,5),Vector2(42,6),Vector2(31,13),Vector2(26,21),Vector2(13,24),Vector2(-2,22),Vector2(-10,17),Vector2(-3,27),Vector2(8,30),Vector2(20,28),Vector2(28,22),Vector2(40,-1),Vector2(7,-25),Vector2(9,-23),Vector2(-6,-25),Vector2(20.8,-27),
 		Vector2(50,6),Vector2(52,8),Vector2(54,4),Vector2(46,18),Vector2(44,20),
 		Vector2(39,28),Vector2(36,29),Vector2(22,37),Vector2(18,38),Vector2(12,37),
 		Vector2(5,34),Vector2(1,30),Vector2(52,-7),Vector2(55,-10),Vector2(49,-20),
@@ -1776,8 +1777,11 @@ static func _build_graveyard(parent: Node3D, pos: Vector3, mat_stone: Material, 
 	rm.material_override = mat_roof
 	rm.position = Vector3(2.4, 2.15, -1.8)
 	g.add_child(rm)
-	for gx in [-3.2, -1.8, -0.4, 1.0]:
+	for gx in [-3.4, -1.85, 1.5, 3.1]:
 		for gz in [-2.0, 0.0, 1.8]:
+			# Chừa chòi gác bên phải và mộ mới ở hàng trước bên trái.
+			if (gx > 0 and gz < 0) or (gx == -1.85 and gz > 0):
+				continue
 			add_box(g, Vector3(gx, 0.38, gz), Vector3(0.42, 0.76, 0.16), mat_stone, false, true)
 
 

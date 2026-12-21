@@ -3,7 +3,7 @@ extends RefCounted
 ## cả làng nằm trên vài TẦNG ĐẤT RỘNG chạy liền nhiều nhà (không phải mỗi nhà một mẩu đất riêng).
 ## Vách đất rêu bao quanh từng tầng, mép cỏ bo tròn rủ xuống, bậc thang gỗ ở chỗ đường đi cắt qua mép tầng.
 ##
-##   Tầng Bắc (cao 1.38):      quảng trường giếng, chợ Bramwell, nhà Rolf, nghĩa trang, nhà Hanna + vườn, nhà Maren + sân rào, đất phía sau tới hàng rào làng.
+##   Tầng Bắc (cao 1.38):      quảng trường giếng, chợ Bramwell, nhà Rolf, nhà Hanna + vườn, nhà Maren + sân rào, đất phía sau tới hàng rào làng.
 ##   Tầng Bắc trên (cao 2.36): căn nhà phía Bắc, lùi vào trong tầng Bắc một bậc.
 ##   Sân Tây liền quảng trường (cao 1.38):  lò rèn, nhà Garan.
 ##   Nền nhà thờ (cao 2.96):   nhà thờ lùi vào trên nền cao hai cốt, sân trước rộng ở tầng Bắc (người dùng yêu cầu).
@@ -48,6 +48,7 @@ const SHELVES := [
 ## Bậc thang khoét lõm vào vách tầng như ảnh mẫu (hai bên là vách đất, không hở):
 ## tầng, điểm trên mép tầng (x, z), hướng đi xuống (x, z), bề rộng.
 const STAIRS := [
+	["north", Vector2(15,-17.2), Vector2.UP, 2.7], # lối xuống nghĩa trang
 	["north", Vector2(0.0, 7.0), Vector2.DOWN, 4.8],
 	["north", Vector2(-22.8, 0.0), Vector2.LEFT, 3.3],
 	["north", Vector2(18.4, 7.0), Vector2.DOWN, 2.35],
@@ -180,7 +181,7 @@ static func ground_y(x: float, z: float, with_stairs: bool = true) -> float:
 			var rel: Vector2 = p - top
 			var along: float = rel.dot(out)
 			var side: float = absf(rel.dot(Vector2(-out.y, out.x)))
-			var L: float = float(si[5]) + 0.25
+			var L: float = float(si[5]) + 0.3
 			if side < float(si[2]) * 0.5 + 0.05 and along > -0.05 and along < L:
 				var y: float = float(si[3]) + float(si[4]) * (1.0 - clampf(along / L, 0.0, 1.0))
 				best = maxf(best, y)
@@ -405,16 +406,70 @@ static func _clear_of_stairs(p: Vector2) -> bool:
 	return true
 
 
-static func _plank_mat(size: Vector3, idx: int) -> StandardMaterial3D:
-	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.albedo_texture = load("res://assets/hd2d/bridge/plank_%d.png" % idx)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	m.uv1_triplanar = true
-	# ván nằm ngang theo trục x của bậc: texture 10x80 px xoay theo chiều dài bậc
-	m.uv1_scale = Vector3(1.0 / size.z, 1.0 / size.y, 1.0 / size.x)
-	m.uv1_offset = Vector3(0.5, 0.5, 0.5)
-	m.roughness = 0.92
-	return m
+# UV dọc tấm ván chạy theo trục ngang của bậc. Gộp toàn bộ chi tiết vào một lưới.
+static func _piece(st: SurfaceTool, center: Vector3, size: Vector3, color: Color, phase: float) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	var data := box.get_mesh_arrays()
+	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+	for i in data[Mesh.ARRAY_INDEX]:
+		var p := vertices[i]
+		var normal := normals[i]
+		var u := p.z / size.z if absf(normal.y)>0.5 else p.y / size.y
+		var v := p.z if absf(normal.x)>0.5 else p.x
+		st.set_uv(Vector2(0.5 + u * 0.86, v / 2.7 + phase))
+		st.set_normal(normal)
+		st.set_color(color)
+		st.add_vertex(center+p)
+
+
+static func _stair_finish(root: Node3D, width: float, height: float, n: int, run: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stone := SurfaceTool.new()
+	stone.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rise := height/n
+	var depth := run/n
+	var rng := RandomNumberGenerator.new()
+	rng.seed = roundi(1000.0*width)
+	for k in range(n):
+		var y := height-rise*k
+		var front := depth*(k+0.5)
+		var back := -0.32 if k==0 else front-depth
+		var mid := (front+back)*0.5
+		var tone := rng.randf_range(0.88,1.0)
+		var phase := rng.randf()
+		# Cổ bậc sẫm, tấm mặt nhô ra và gờ gỗ mòn bắt sáng.
+		_piece(st,Vector3(0,(y-0.08)*0.5,mid),Vector3(width+0.04,y+0.01,front-back),Color("805b42"),phase)
+		_piece(st,Vector3(0,y-0.025,mid+0.013),Vector3(width,0.074,front-back+0.026),Color("d8ae80")*Color(tone,tone,tone),phase)
+		_piece(st,Vector3(0,y-0.008,front+0.032),Vector3(width,0.036,0.026),Color("edc498"),phase)
+		for side in [-1.0,1.0]:
+			var x: float = side*(width*0.5-0.07)
+			_piece(stone,Vector3(x,(y+0.01)*0.5,mid),Vector3(0.23,y+0.15,front-back-0.008),Color("aaa18a")*Color(tone,tone,tone),phase)
+			_piece(st,Vector3(side*(width*0.5-0.28),y+0.016,front-0.075),Vector3(0.058,0.02,0.058),Color("403e38"),phase)
+		if width>3.0:
+			var joint := width*(0.105 if k%2==0 else -0.13)
+			_piece(st,Vector3(joint,y+0.013,mid),Vector3(0.022,0.005,front-back),Color("533623"),phase)
+	var mesh := ArrayMesh.new()
+	var oak := StandardMaterial3D.new()
+	oak.albedo_texture = preload("res://assets/hd2d/bridge/plank_1.png")
+	oak.vertex_color_use_as_albedo = true
+	oak.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	oak.roughness = 0.93
+	st.set_material(oak)
+	st.commit(mesh)
+	var rock := StandardMaterial3D.new()
+	rock.albedo_texture = preload("res://assets/hd2d/wall_stone.png")
+	rock.vertex_color_use_as_albedo = true
+	rock.uv1_triplanar = true
+	rock.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	rock.roughness = 1.0
+	stone.set_material(rock)
+	stone.commit(mesh)
+	var detail := MeshInstance3D.new()
+	detail.mesh = mesh
+	root.add_child(detail)
 
 
 ## Bậc thang gỗ từ mép tầng (top: điểm giữa mép trên, y bỏ qua) đi xuống theo hướng `out`, từ base lên base+hgt.
@@ -426,21 +481,11 @@ static func stairs(parent: Node3D, top: Vector3, out: Vector3, width: float, hgt
 	root.rotation.y = atan2(out.x, out.z)   # trục z cục bộ = hướng xuống bậc
 	parent.add_child(root)
 	var n: int = maxi(3, int(ceil(hgt / 0.2)))
-	var rise: float = hgt / float(n)
-	var bark: StandardMaterial3D = O.tri_mat("log_bark", 1.2, Color(0.70, 0.62, 0.54))
-	# bậc nằm lọt trong rãnh khoét vào vách tầng (hai bên là vách đất), nên không cần dầm hai bên
-	for k in range(n - 1):
-		# bậc k: mặt trên ở độ cao hgt - (k+1)*rise, nằm từ -0.25 (chui vào vách) ra tới (k+1)*RUN
-		var y_top: float = hgt - float(k + 1) * rise
-		var z0: float = -0.25 if k == 0 else float(k) * RUN
-		var z1: float = float(k + 1) * RUN
-		var size: Vector3 = Vector3(width, y_top + 0.08, z1 - z0)
-		B.add_box(root, Vector3(0.0, (y_top - 0.08) * 0.5 + 0.04, (z0 + z1) * 0.5), size, _plank_mat(Vector3(width, 0.1, z1 - z0), (k * 3) % 4), false, true)
-	# thềm gỗ ngang mặt tầng để mép không lộ khe
-	B.add_box(root, Vector3(0.0, hgt - 0.03, -0.2), Vector3(width, 0.08, 0.5), _plank_mat(Vector3(width, 0.08, 0.5), 2), false, true)
+	var bark := StandardMaterial3D.new()
 	var L: float = float(n - 1) * RUN
 	# dốc va chạm ẩn: mặt dốc chạm đúng cao độ mặt tầng ở mép (z = 0), thêm một chiếu nghỉ phẳng chui vào trong tầng
 	var run_len: float = L + 0.3
+	_stair_finish(root,width,hgt,n,run_len)
 	var th: float = atan2(hgt, run_len)
 	var slope_len: float = sqrt(run_len * run_len + hgt * hgt)
 	var ramp: MeshInstance3D = B.add_box(root, Vector3(0.0, hgt * 0.5 - 0.1 / cos(th) + 0.01, run_len * 0.5), Vector3(width, 0.2, slope_len), bark, true, false)

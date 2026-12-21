@@ -253,11 +253,11 @@ func build(host) -> void:
 	h._add_interactable("village", "sq_garan_door", "Đẩy cửa vào nhà Garan", Vector3(-17.1, 0.0, 9.7), 2.4)
 	var jul: Node3D = h._spawn_npc_in("village", "julian", "Julian", "noble", Vector3(-1.6, 0.0, 7.8), 0)
 	jul.visible = false
-	var mort: Node3D = h._spawn_npc_in("village", "mort", "Lão Mort", "oldman", Vector3(19.7, 0.0, -11.0), 2)
+	var mort: Node3D = h._spawn_npc_in("village", "mort", "Lão Mort", "oldman", SB.B.GRAVEYARD + Vector3(2.4, 0.0, -0.42), 2)
 	mort.visible = false
 	var sor: Node3D = h._spawn_npc_in("village", "soren", "Dược Sĩ Soren", "mage", Vector3(-9.2, 0.0, 3.75), 0)
 	sor.visible = false
-	_soren_grave = h._spawn_npc_in("village", "soren_grave", "Dược Sĩ Soren", "mage", Vector3(11.3, 0.0, -17.5), 6)
+	_soren_grave = h._spawn_npc_in("village", "soren_grave", "Dược Sĩ Soren", "mage", SB.B.GRAVEYARD + Vector3(-2.85, 0.0, 1.8), 6)
 	_soren_grave.visible = false
 	# Kael chiếu đèn vào bóng người bên ngôi mộ mới
 	var lan: OmniLight3D = OmniLight3D.new()
@@ -381,7 +381,7 @@ func _spawn_elite_ghost() -> void:
 	var cfg: Dictionary = {"display_name": "Bóng Ma Tinh Nhuệ", "sheet_path": "res://assets/anim8/ghost.png", "tint": Color(0.75, 0.88, 1.15),
 		"max_hp": 160.0, "dmg": 16.0, "speed": 2.2, "aggro": 7.0, "leash": 9.0, "gold_drop": 25, "bar_color": Color(0.55, 0.80, 1.0),
 		"bounds": Rect2(8.0, -21.0, 14.0, 14.0)}
-	_spawn_enemy("village", "ghost", cfg, Vector3(15.0, 0.0, -18.5))
+	_spawn_enemy("village", "ghost", cfg, SB.B.GRAVEYARD + Vector3(0.0, 0.0, -2.4))
 
 
 # ------------------------------------------------------------------------------ hiển thị theo tiến độ
@@ -1144,8 +1144,8 @@ func _sq04_watch() -> void:
 		h._set_clock(30.0)
 	set_st("sq04", 2)
 	refresh()
-	h._player.position = h.ZONE_OFFSETS["village"] + Vector3(9.4, 0.05, -17.6)
-	h._p_dir_idx = 6
+	h._player.position = h.ZONE_OFFSETS["village"] + SB.B.GRAVEYARD + Vector3(-0.95, 0.05, 2.9)
+	h._face_each_other("soren_grave")
 	var tw2: Tween = h.create_tween()
 	tw2.tween_property(h._fade_rect, "color:a", 0.0, 0.8)
 	await tw2.finished

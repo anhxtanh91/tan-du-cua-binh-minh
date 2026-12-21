@@ -500,7 +500,7 @@ static func add_village_props(village: Node3D) -> Dictionary:
 	var dirt: StandardMaterial3D = B.make_mat("res://assets/hd2d/soil_garden.png", Vector3(1, 1, 1), 0.96, Color(0.55, 0.45, 0.36))
 	# Mộ mới đắp đất trong nghĩa trang (phía trước dãy bia)
 	var g: Node3D = Node3D.new()
-	g.position = Vector3(12.4, 0.0, -18.0)
+	g.position = B.GRAVEYARD + Vector3(-1.85, 0.0, 1.8)
 	village.add_child(g)
 	var mound: MeshInstance3D = B.add_box(g, Vector3(0.0, 0.12, 0.0), Vector3(0.9, 0.24, 1.7), dirt, false, true)
 	mound.scale = Vector3(1.0, 1.0, 1.0)

@@ -559,7 +559,7 @@ func _spawn_npc_in(zone: String, id: String, display_name: String, sheet: String
 
 
 ## v1.03e: làng có nhiều tầng đất — NPC đi theo mặt đất/bậc thang; Kael được dịch chuyển vào trong khối tầng thì đặt lên mặt tầng.
-func _snap_village_heights() -> void:
+func _ground_village_npcs() -> void:
 	if _cur_zone != "village":
 		return
 	for n in _npcs:
@@ -571,7 +571,10 @@ func _snap_village_heights() -> void:
 		node.position.y = VLEVELS.ground_y(node.position.x, node.position.z)
 		if not node.is_in_group("village_npc"):
 			node.add_to_group("village_npc")   # chim ở bảng thông báo bay khi dân làng đi ngang
-	if _player != null:
+
+
+func _snap_village_heights() -> void:
+	if _cur_zone == "village" and _player != null:
 		var lp: Vector3 = _player.position - ZONE_OFFSETS["village"]
 		var gy: float = VLEVELS.ground_y(lp.x, lp.z)
 		if lp.y < gy - 0.3:
@@ -2345,6 +2348,9 @@ func _physics_process(delta: float) -> void:
 	if not _cinematic_lock and not busy and not get_tree().paused:
 		_update_clock(delta)
 		_update_schedules(delta)
+	# Lịch trình có thể đổi vị trí ngay trong khung hình này.
+	_ground_village_npcs()
+	if not _cinematic_lock and not busy and not get_tree().paused:
 		_update_player(delta)
 		if _cur_zone == "village" and not _maren_intro_done and _npc_has_quest("maren") and _maren_village.is_visible_in_tree():
 			var gap := _player.position.distance_to(_maren_village.global_position)
@@ -3382,8 +3388,8 @@ func _update_schedules(delta: float) -> void:
 					_sched_arrive(n)
 			else:
 				node.position += v / dist * step
-				# độ cao đổi đều theo quãng đường (lên xuống bậc thang mượt)
-				node.position.y = move_toward(node.position.y, tgt.y, absf(tgt.y - node.position.y) * step / maxf(dist, 0.001))
+				if str(n["zone"]) != "village":
+					node.position.y = move_toward(node.position.y, tgt.y, absf(tgt.y - node.position.y) * step / maxf(dist, 0.001))
 				n["dir"] = _vec_to_dir8(Vector2(v.x, v.z))
 				n["moving"] = true
 		elif st == "act":
@@ -3489,37 +3495,84 @@ func _village_paths(root: Node3D) -> void:
 		[1.38, 1.48, [Vector2(-14.6, -4.3), Vector2(-14.6, 0), Vector2(-13.85, 4), Vector2(-13.74, 7.4), Vector2(-13,10)]],
 		[1.38, 1.9, [Vector2(-7,0), Vector2(-6.4,2.2), Vector2(-6.1,4), Vector2(-6.15,5.8)]],
 		[0, 3.8, [Vector2(0, 7.0), Vector2(0, 10), Vector2(0.6, 15), Vector2(0, 19), Vector2(4, 20), Vector2(10, 18), Vector2(16, 17), Vector2(21, 16), Vector2(26, 17), Vector2(32, 16), Vector2(34, 11)]],
-		[0, 2.3, [Vector2(0, 11), Vector2(3, 9), Vector2(8, 8.45), Vector2(12, 8.3), Vector2(18.4, 8.1), Vector2(21.8, 6.2), Vector2(24, 1), Vector2(26, -2), Vector2(26, -5)]],
+		[0, 2.3, [Vector2(0, 11), Vector2(3, 9), Vector2(8, 8.45), Vector2(12, 8.3), Vector2(18.4, 8.1), Vector2(21.8, 6.2), Vector2(22.7, 4), Vector2(24, 1), Vector2(26, -2), Vector2(26, -5)]],
 		[1.38, 2.35, [Vector2(4.6, 0), Vector2(7,0.4), Vector2(9, 0), Vector2(10.35, -1), Vector2(10.55, -5.9)]],
 		[1.38, 1.8, [Vector2(9,0), Vector2(8.3,3), Vector2(9.6,5.6), Vector2(14,6), Vector2(17,5.9), Vector2(18.4,5.15)]],
 		[0, 2.15, [Vector2(11,8.3),Vector2(11,11),Vector2(10,18)]],
-		[0, 2.4, [Vector2(21, 4), Vector2(26, 2), Vector2(32, 3), Vector2(37, 0), Vector2(37, -5)]],
+		[0, 2.4, [Vector2(22.7, 4), Vector2(26, 2), Vector2(32, 3), Vector2(37, 0), Vector2(37, -5)]],
 		[0, 2.6, [Vector2(37, 0), Vector2(42, 4), Vector2(41, 9), Vector2(34, 11), Vector2(31, 10), Vector2(27, 9), Vector2(23, 9), Vector2(20, 11), Vector2(21, 16)]],
 		[0, 2.1, [Vector2(0, 19), Vector2(0, 25), Vector2(5, 26), Vector2(10, 28), Vector2(17, 26), Vector2(22, 25), Vector2(26, 17)]],
-		[0, 1.9, [Vector2(20, 5), Vector2(20.8, -3), Vector2(20.9, -12), Vector2(19, -19), Vector2(11, -21), Vector2(6, -25), Vector2(0, -26)]],
-		[0, 2.1, [Vector2(-2, 12), Vector2(-5, 12.8), Vector2(-9, 14), Vector2(-14, 14), Vector2(-15, 17), Vector2(-11, 20), Vector2(-5, 19), Vector2(0, 19)]],
+		[0, 1.9, [Vector2(22.7, 4), Vector2(21.45, 1.2), Vector2(21, -3), Vector2(20.9, -12), Vector2(19, -19), Vector2(15,-20), Vector2(11, -20.45), Vector2(6, -25), Vector2(0, -26)]],
+		[0, 2.1, [Vector2(0, 12), Vector2(-5, 13.3), Vector2(-9, 14), Vector2(-14, 14), Vector2(-15, 17), Vector2(-11, 20), Vector2(-5, 19), Vector2(0, 19)]],
 		[1.38, 2.1, [Vector2(-4.65, 0), Vector2(-2.8, 0.1), Vector2(-1.9, 2), Vector2(0, 2.6), Vector2(2, 2), Vector2(3, 0.1), Vector2(4.7, 0)]],
 		[1.38, 3.9, [Vector2(0, 2.5), Vector2(0, 4), Vector2(0, 5.05)]],
 		[1.38, 1.8, [Vector2(-0.7, -2.3), Vector2(-0.7, -5), Vector2(-0.5, -9), Vector2(-1, -12), Vector2(2, -13), Vector2(4.6, -12.7), Vector2(4.6, -14)]],
 		[1.38, 1.6, [Vector2(-1, -8), Vector2(-3, -8), Vector2(-6, -8.2)]],
-		[1.38, 1.65, [Vector2(10.55, -5.8), Vector2(11.5, -7.5), Vector2(14.5, -8.2)]],
+		[1.38, 1.65, [Vector2(10.55, -5.8), Vector2(11.5, -7.5), Vector2(14.5, -8.2), Vector2(15,-11), Vector2(15,-15.25)]],
+		[0, 2.3, [Vector2(15,-17.25), Vector2(15,-20), Vector2(15,-22), Vector2(15,-25)]],
 		[1.16, 2.2, [Vector2(26, -6.65), Vector2(26, -8), Vector2(29, -7), Vector2(34.5, -7.5), Vector2(37, -7), Vector2(37, -6.6)]],
 		[1.16, 1.65, [Vector2(34.5, -7.5), Vector2(34.5, -11), Vector2(33.9,-12.8), Vector2(32, -13.4), Vector2(31, -15)]],
 		[2.32, 1.65, [Vector2(26, -17), Vector2(29, -16.8), Vector2(31, -16.8), Vector2(33, -16.8)]],
 		[1.38, 1.75, [Vector2(-6.15, 5.8), Vector2(-6.1, 8), Vector2(-8, 10.4), Vector2(-13, 10), Vector2(-17, 10)]],
-		[0, 2.8, [Vector2(34,11),Vector2(40,10),Vector2(45,6),Vector2(48,1),Vector2(50,-8),Vector2(48,-17),Vector2(41,-24),Vector2(32,-30),Vector2(22,-32),Vector2(12,-29),Vector2(6,-25)]],
+		[0, 2.8, [Vector2(34,11),Vector2(40,10),Vector2(45,6),Vector2(48,1),Vector2(50,-8),Vector2(48,-17),Vector2(41,-24),Vector2(32,-30),Vector2(22,-32),Vector2(12,-32),Vector2(8,-29),Vector2(6,-25)]],
 		[0, 2.55, [Vector2(41,9),Vector2(43,14),Vector2(41,19),Vector2(34,22),Vector2(29,27),Vector2(18,32),Vector2(9,32),Vector2(5,26)]],
 		[0, 2.15, [Vector2(26,17),Vector2(31,19),Vector2(34,22)]],
 		[0, 2.0, [Vector2(17,26),Vector2(15,29),Vector2(14,32)]],
 		[1.16, 1.9, [Vector2(37,-7),Vector2(39,-8),Vector2(42,-8),Vector2(43,-12),Vector2(41,-16),Vector2(38,-19)]],
 
 	]
-	for i in range(paths.size()):
-		var path: Array = paths[i]
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://shaders/trail_path.gdshader")
-		mat.set_shader_parameter("road_tex",preload("res://assets/hd2d/octo/gravel_path.png"))
-		mat.set_shader_parameter("road_w",float(path[1]))
-		mat.set_shader_parameter("tint",Color(0.98,0.88,0.73))
-		var line := WOODS.smooth(path[2],0.35)
-		root.add_child(WOODS.ribbon(line,path[1],path[0]+0.016+i*0.002,mat))
+	# Một mặt nạ khoảng cách cho mỗi cốt. Các nhánh giao nhau dùng chung mép ngoài.
+	var layers := {}
+	for path in paths:
+		var level := float(path[0])
+		if not layers.has(level):
+			layers[level] = []
+		layers[level].append(path)
+	for level in layers:
+		_build_road_layer(root, level, layers[level])
+
+
+func _build_road_layer(root: Node3D, level: float, paths: Array) -> void:
+	const PPM := 6.0
+	var bounds := Rect2(paths[0][2][0],Vector2.ZERO)
+	for path in paths:
+		for p in path[2]:
+			bounds = bounds.expand(p)
+	bounds = bounds.grow(2.5)
+	var dims := Vector2i((bounds.size*PPM).ceil())
+	var pixels := PackedByteArray()
+	pixels.resize(dims.x*dims.y)
+	var batch := SurfaceTool.new()
+	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for path in paths:
+		var width := float(path[1])
+		var line := WOODS.smooth(path[2],0.24)
+		var radius := width*0.5*PPM
+		for p in line:
+			var c := (p-bounds.position)*PPM-Vector2(0.5,0.5)
+			for row in range(ceili(c.y-radius),floori(c.y+radius)+1):
+				var dy := row-c.y
+				for col in range(ceili(c.x-radius),floori(c.x+radius)+1):
+					var dx := col-c.x
+					var weight := 255-roundi(255.0*(dx*dx+dy*dy)/(radius*radius))
+					var idx := row*dims.x+col
+					if weight>pixels[idx]:
+						pixels[idx]=weight
+		# Đầu đường ở tầng thấp lượn tròn, thềm cao dừng ngay miệng thang.
+		if level == 0.0:
+			line.insert(0,line[0]+line[1].direction_to(line[0])*width*0.5)
+			line.append(line[-1]+line[-2].direction_to(line[-1])*width*0.5)
+		var strip := WOODS.ribbon(line,width,level+0.024,null)
+		batch.append_from(strip.mesh,0,Transform3D.IDENTITY)
+		strip.free()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/trail_path.gdshader")
+	mat.set_shader_parameter("road_tex",preload("res://assets/hd2d/octo/gravel_path.png"))
+	mat.set_shader_parameter("tint",Color(0.96,0.88,0.76))
+	mat.set_shader_parameter("junctions",ImageTexture.create_from_image(Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_R8,pixels)))
+	mat.set_shader_parameter("mask_rect",Vector4(bounds.position.x,bounds.position.y,dims.x/PPM,dims.y/PPM))
+	var roads := MeshInstance3D.new()
+	roads.mesh = batch.commit()
+	roads.material_override = mat
+	roads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(roads)

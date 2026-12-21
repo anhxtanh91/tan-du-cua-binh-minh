@@ -35,7 +35,7 @@ void fragment() {
 	float edge_n = vnoise(wq * 1.7) * 0.22 + vnoise(wq * 5.3) * 0.10;
 	float lim = 0.86 - edge_n;
 	if (d > lim) { discard; }
-	vec2 tuv = vec2(m.x / road_w, m.y / road_w);
+	vec2 tuv = wq / 2.6;
 	vec3 c = texture(road_tex, tuv).rgb * tint.rgb;
 	// viền đất sẫm ẩm và cỏ lấn ra sát mép
 	float rim = smoothstep(lim - 0.16, lim - 0.02, d);
