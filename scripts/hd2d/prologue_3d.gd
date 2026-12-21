@@ -152,7 +152,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.14"
+	tag.text = "OPEN WORLD  •  1.15"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)
@@ -853,66 +853,31 @@ var _reading := false
 var _next_line := false
 
 
-# Painting-space effects travel with the camera. Captions live on its parent.
+# Local sparks follow the painted updrafts. Never move the illustration itself.
 class OpeningMotion extends Node2D:
 	var shot := 0
 	var elapsed := 0.0
-	var glow := GradientTexture2D.new()
-
-	func _ready() -> void:
-		var blend := CanvasItemMaterial.new()
-		blend.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		material = blend
-		glow.gradient = Gradient.new()
-		glow.gradient.offsets = PackedFloat32Array([0.0,0.32,1.0])
-		glow.gradient.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0.32),Color.TRANSPARENT])
-		glow.fill = GradientTexture2D.FILL_RADIAL
-		glow.fill_from = Vector2(0.5,0.5)
-		glow.fill_to = Vector2(1.0,0.5)
-		glow.width = 128
-		glow.height = 128
 
 	func _process(delta: float) -> void:
 		elapsed += delta
 		queue_redraw()
 
-	func _light(at: Vector2, radius: Vector2, tint: Color) -> void:
-		draw_texture_rect(glow,Rect2(at-radius,radius*2.0),false,tint)
-
 	func _draw() -> void:
-		var t := elapsed
-		var pulse := 0.5 + 0.5*sin(t*2.3)
-		if shot == 0:
-			var sun := Vector2(238,36)
-			for i in range(12):
-				var angle := TAU*i/12.0 + t*0.12
-				var ray := Vector2.from_angle(angle)
-				var power := 0.5 + 0.5*sin(t*1.8+i*4.1)
-				_light(sun+ray*23.0,Vector2.ONE*(12.0+power*9.0),Color(1,0.63,0.44,0.14+0.22*power))
-			_light(Vector2(240,233),Vector2(91,34),Color(0.64,0.24,1,0.24+0.30*pulse))
-			for i in range(6):
-				var x := 28.0+i*81.0
-				_light(Vector2(x,155+14*sin(i*1.7)),Vector2(54,34),Color(1,0.26,0.04,0.15+0.08*sin(t*5+i)+0.05*sin(t*9+i*3)))
-		else:
-			var orb := Vector2(208,116)
-			_light(orb,Vector2.ONE*(42+18*pulse),Color(0.65,0.17,1,0.32+0.31*pulse))
-			for i in range(3):
-				var angle := TAU*i/3.0-t*1.4
-				draw_arc(orb,14.0+2.0*sin(t*3+i),angle,angle+1.18,14,Color(0.91,0.54,1,0.65),0.85,true)
-			_light(Vector2(90,119),Vector2(47,29),Color(1,0.57,0.12,0.23+0.23*pulse))
-		# Staggered lifetimes keep embers continuous even when captions advance.
-		for i in range(54):
-			var life := fposmod(t*(0.10+0.018*(i%7))+i*0.618,1.0)
-			var ash := shot == 0 or i%3 == 0
-			var origin := Vector2(12+(i*137)%456,187+(i*31)%74)
-			if not ash:
-				origin = Vector2(208,116)+Vector2.from_angle(i*2.4+t)*20.0
-			var point := origin+Vector2(19.0*sin(t*0.8+i)+life*21.0,-life*(175.0 if ash else 96.0))
-			var tint := Color(1,0.49,0.13) if ash else Color(0.78,0.48,1)
-			tint.a = sin(PI*life)*0.86
-			draw_line(point,point+Vector2(-0.5,1.0+i%3),tint,0.65+0.25*(i%3),true)
-			if i%4 == 0:
-				_light(point,Vector2.ONE*4.0,tint*Color(1,1,1,0.42))
+		for i in range(36):
+			var t := fposmod(elapsed*(0.12+0.011*(i%9))+i*0.618034,1.0)
+			var drift := sin(t*7.0+i)*t*9.0
+			var pt: Vector2
+			var color := Color("ffbd69")
+			if shot == 0:
+				var side := 1.0 if i%2 == 0 else -1.0
+				pt = Vector2(240+side*(139-48*t)+drift+(i*13)%17-8,229-t*(74+(i*29)%106))
+			elif i%2 == 0:
+				color = Color("d298ff")
+				pt = Vector2(190,115)+Vector2.from_angle(i*2.3+t*3.4)*(36-29*t)
+			else:
+				pt = Vector2((i*137)%470+drift+15*t,220-t*(65+(i*31)%118))
+			color.a = sin(PI*t)*(0.42+0.21*sin(i+elapsed*4.3))
+			draw_circle(pt,0.45+0.15*(i%3),color,true,-1.0,true)
 
 
 func _line_duration(line: String) -> float:
@@ -932,6 +897,9 @@ func _opening_paintings() -> void:
 	art.size = Vector2(480,270)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var light := ShaderMaterial.new()
+	light.shader = preload("res://shaders/opening_light.gdshader")
+	art.material = light
 	stage.add_child(art)
 	var fx := OpeningMotion.new()
 	art.add_child(fx)
@@ -965,14 +933,7 @@ func _opening_paintings() -> void:
 		art.texture = paintings[i]
 		fx.shot = i
 		fx.elapsed = 0.0
-		var duration := 1.15
-		for sentence: String in OPENING_TEXT[i]:
-			duration += _line_duration(sentence)+0.58
-		art.position = Vector2(-38,-2) if i == 0 else Vector2(-24,-29)
-		art.scale = Vector2.ONE*(1.15 if i == 0 else 1.12)
-		var camera_move := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		camera_move.tween_property(art,"position",Vector2(-23,-26) if i == 0 else Vector2(-47,-3),duration)
-		camera_move.tween_property(art,"scale",Vector2.ONE*(1.10 if i == 0 else 1.21),duration)
+		light.set_shader_parameter("duel",i == 1)
 		stage.modulate.a = 0.0
 		caption.modulate.a = 0.0
 		await create_tween().tween_property(stage,"modulate:a",1.0,0.6).finished
@@ -986,7 +947,6 @@ func _opening_paintings() -> void:
 				remaining -= get_process_delta_time()
 			await create_tween().tween_property(caption,"modulate:a",0.0,0.26).finished
 		await create_tween().tween_property(stage,"modulate:a",0.0,0.55).finished
-		camera_move.kill()
 	_reading = false
 	stage.queue_free()
 
