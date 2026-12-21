@@ -4,6 +4,8 @@ shader_type canvas_item;
 // Tuned for rich contrast & crisp mid-ground (never washes out the cobblestone plaza).
 
 uniform sampler2D SCREEN_TEXTURE : hint_screen_texture, filter_linear;   // không mipmap: WebGL báo framebuffer incomplete và màn hình chỉ còn màu xanh
+uniform float forest_depth = 0.0;
+uniform float daylight = 1.0;
 uniform float focus_y : hint_range(0.15, 0.85) = 0.54;
 uniform float focus_band : hint_range(0.05, 0.40) = 0.16;
 uniform float dof_strength : hint_range(0.0, 2.0) = 0.92;
@@ -47,7 +49,7 @@ void fragment() {
 	}
 
 	// Very subtle diagonal golden sunbeam wash from upper-left
-	float sun_diag = smoothstep(0.75, 0.05, uv.x * 0.75 + uv.y * 0.62);
+	float sun_diag = 1.0 - smoothstep(0.05, 0.75, uv.x * 0.75 + uv.y * 0.62);
 	col += vec3(1.0, 0.86, 0.62) * sun_diag * max(warmth, 0.0) * 0.10;
 
 	// Floating golden dust motes / fireflies
@@ -62,12 +64,20 @@ void fragment() {
 			vec2 drift = vec2(sin(TIME * 0.9 + rnd * 17.0), cos(TIME * 1.1 + rnd * 23.0)) * 0.20;
 			float d = length(f - drift);
 			float twinkle = 0.5 + 0.5 * sin(TIME * 2.4 + rnd * 31.0);
-			float mote = smoothstep(0.10, 0.01, d) * twinkle * mote_intensity;
+			float mote = (1.0-smoothstep(0.01,0.10,d)) * twinkle * mote_intensity;
 			col += vec3(1.0, 0.90, 0.64) * mote * 0.45;
 		}
 	}
 
 	// Rich contrast curve + warm Octopath vignette
+	if (forest_depth > 0.001) {
+		float luma = dot(col,vec3(0.2126,0.7152,0.0722));
+		float shadow = 1.0-smoothstep(0.12,0.58,luma);
+		vec3 cool = mix(vec3(0.84,0.97,1.12),vec3(0.83,0.89,1.01),daylight);
+		vec3 lit = mix(vec3(0.93,1.02,1.08),vec3(1.04,1.0,0.90),daylight);
+		vec3 toned = mix(col,vec3(luma),0.14)*mix(lit,cool,shadow);
+		col = mix(col,toned,forest_depth);
+	}
 	col *= grade_tint;
 	col = pow(clamp(col, 0.0, 1.0), vec3(1.04));
 	vec2 vc = uv - 0.5;

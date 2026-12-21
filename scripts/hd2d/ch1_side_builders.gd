@@ -246,6 +246,9 @@ static func _blossom(parent: Node3D, pos: Vector3, size: float) -> void:
 
 
 static func _lakeside(parent: Node3D, line: PackedVector2Array) -> void:
+	OT.valley_mist(parent,Vector3(18,0.52,-3.9),12.0)
+	OT.sun_shaft(parent,Vector3(15.7,3.5,-2.7),3.1,9.0,0.21)
+	OT.sun_shaft(parent,Vector3(-2.8,3.6,-1.4),2.2,9.0,0.17)
 	var pool := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(10,6)
@@ -372,6 +375,7 @@ static func _camp_edge(parent: Node3D) -> void:
 			["fence",-5.0,-6.7,0.046],["fence",-2.9,-6.8,0.046],["fence",-0.8,-6.7,0.046],
 			["fence",3.4,-6.4,0.043],["fence",5.3,-6.6,0.043],["fence",7.2,-6.5,0.043]]:
 		B.add_prop_spr(parent,"res://assets/env/%s.png"%prop[0],Vector3(prop[1],0,prop[2]),prop[3])
+	OT.valley_mist(parent,Vector3(1.6,0.84,-7.2),16.0)
 	OT.sun_shaft(parent,Vector3(-5.4,3.2,-5.3),1.7,8.0,0.10)
 	var batches := {}
 	for anchor in [Vector2(-10,-5),Vector2(-6,-7.8),Vector2(-2,-8),Vector2(3,-8),Vector2(8,-7.7),

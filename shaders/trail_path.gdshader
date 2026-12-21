@@ -22,6 +22,7 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+#include "res://shaders/forest_shadow.gdshaderinc"
 void fragment() {
 	vec2 wq = floor(wpos.xz * px_per_m) / px_per_m;
 	float across = abs(UV.x - 0.5) * 2.0;
@@ -39,7 +40,7 @@ void fragment() {
 	c = mix(c, c * 0.72, rim * 0.8);
 	float tuft = step(0.62, vnoise(wq * 9.0)) * step(lim - 0.10, across);
 	c = mix(c, grass_col.rgb, tuft);
-	ALBEDO = c;
+	ALBEDO = c*forest_shadow(wpos.xz);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
 }

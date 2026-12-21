@@ -281,6 +281,12 @@ static func build(parent: Node3D) -> Dictionary:
 	for s in [Vector3(-12.0, 4.0, -4.0), Vector3(6.0, 4.4, -6.0), Vector3(28.0, 4.0, -6.0), Vector3(-30.0, 4.0, -9.0), Vector3(-4.0, 4.0, 14.0)]:
 		O.sun_shaft(parent, s, 2.6, 10.0, 0.15)
 
+	for br in bridges:
+		var point: Vector2 = br["pos"]
+		O.valley_mist(parent,Vector3(point.x,0.62,point.y-2.1),10.5)
+		O.sun_shaft(parent,Vector3(point.x-1.4,3.9,point.y-1.0),3.5,10.0,0.23)
+		O.sun_shaft(parent,Vector3(point.x+0.9,3.8,point.y-1.2),1.05,9.0,0.12)
+	O.valley_mist(parent,Vector3(15,0.7,-31),15.0)
 	_build_hub_props(parent, refs)
 	_walls(parent)
 	var wood := O.tri_mat("log_bark", 1.2, Color(0.82, 0.74, 0.66))

@@ -160,6 +160,9 @@ var _village_graph: AStar3D
 var _sched_npcs: Array[Dictionary] = []
 var _zzz_marks: Dictionary = {}
 var _light_acc: float = 0.0
+var _target_light := {}
+var _shown_light := {}
+var _air_layers: Array[Node] = []
 var _kael_ext_tex: Texture2D
 var _p_sitting: bool = false
 
@@ -373,6 +376,7 @@ func _build_landscape() -> void:
 		var half: Vector2 = EXTENTS[key]
 		_areas[key] = Rect2(Vector2(origin.x,origin.z)+_area_center(key)-half,half*2)
 	WOODS.landscape(_land,_areas)
+	_air_layers = get_tree().get_nodes_in_group("octo_day_fx")
 	for group in ["occluder_tree","occluder_terrain"]:
 		var grid: Dictionary = _tree_grid if group == "occluder_tree" else _rock_grid
 		for obj in get_tree().get_nodes_in_group(group):
@@ -800,18 +804,24 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 
 
 func _apply_zone_atmosphere() -> void:
+	if _cur_zone in OUTDOOR_ZONES and not _shown_light.is_empty():
+		_apply_outdoor_light(_minutes)
+		return
+	_dof_mat.set_shader_parameter("forest_depth",0.0)
+	_shown_light.clear()
+	_target_light.clear()
 	_apply_bokeh_mood()
 	var env: Environment = _world_env.environment
 	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
 	OCTO.set_post(_dof_mat, false, _is_night)
 	_sun.shadow_opacity = 1.0
+	_sun.shadow_blur = 1.5
 	if _cur_zone in OUTDOOR_ZONES:
 		env.background_mode = Environment.BG_SKY
 		env.fog_enabled = true
 		_cam_offset = Vector3(0.0, 7.2, 13.8)
 		_cam_look_add = Vector3(0.0, 1.1, -1.5)
-		for n in get_tree().get_nodes_in_group("octo_day_fx"):
-			(n as Node3D).visible = not _is_night
+		_sun.shadow_blur = 1.15
 		_apply_outdoor_light(_minutes)
 		return
 	if _side != null and _cur_zone in SIDE_QUESTS.ZONES:
@@ -1008,12 +1018,50 @@ func _apply_outdoor_light(m: float) -> void:
 	var grove := 1.0 - smoothstep(3.0, 19.0, pos.distance_to(Vector2(center.x,center.z)))
 	var rot: float = _side.wither_level() if _side != null else 0.0
 	var gold := grove if _side != null and _side.sq("sq01") != "TOOK_STONE" else 0.0
-	d["sun_e"] *= 1.0 - forest * (0.10 + 0.18 * rot)
-	d["fog_d"] += forest * (0.002 + 0.004 * rot)
+	var daylight := smoothstep(0.31,1.02,float(d["sun_e"]))
+	d["sun_e"] *= 1.0 + forest * (0.045 - 0.18 * rot)
+	d["amb_e"] *= 1.0 - forest*daylight*0.19
+	d["amb_col"] = d["amb_col"].lerp(Color(0.29,0.39,0.54),forest*daylight*0.46)
+	d["fog_col"] = d["fog_col"].lerp(Color(0.12,0.22,0.36),forest*(1.0-daylight)*0.38)
+	d["fog_d"] += forest * (0.001 + 0.003 * rot)
 	d["grade"] += Vector3(0.05,0.02,-0.05)*gold + Vector3(-0.04,-0.08,0.04)*forest*rot
-	_dof_mat.set_shader_parameter("bloom_strength", 0.16 + gold * 0.04)
-	_dof_mat.set_shader_parameter("mote_intensity", 0.35 + forest * 0.20)
+	d["forest"] = forest
+	d["day"] = daylight
+	d["gold"] = gold
+	_target_light = d
+	if _shown_light.is_empty():
+		_shown_light = d.duplicate()
+		_blend_light(0.0)
+
+
+func _blend_light(delta: float) -> void:
+	if _target_light.is_empty():
+		return
+	# Smooth even a clock jump or a sudden turn back across a zone boundary.
+	var weight := 1.0-exp(-minf(delta,0.05)/1.65)
+	for key in _target_light:
+		_shown_light[key] = lerp(_shown_light[key],_target_light[key],weight)
+	var d := _shown_light
+	var f: float = d["forest"]
+	var daylight: float = d["day"]
+	_dof_mat.set_shader_parameter("forest_depth",f)
+	_dof_mat.set_shader_parameter("daylight",daylight)
+	_dof_mat.set_shader_parameter("dof_strength",0.92+0.28*f)
+	_dof_mat.set_shader_parameter("vignette_strength",0.28+0.12*f)
+	_dof_mat.set_shader_parameter("bloom_strength",0.16+float(d["gold"])*0.04)
+	_dof_mat.set_shader_parameter("mote_intensity",0.35+0.09*f)
 	_apply_light_dict(d)
+	if _bokeh != null:
+		_bokeh.set_mood(Color(0.54,0.76,1).lerp(Color(1,0.84,0.5),daylight),0.66+0.25*daylight,false)
+	var air := Color(0.33,0.58,0.94).lerp(Color(1.0,0.94,0.78),daylight)
+	for layer in _air_layers:
+		var mesh := layer as MeshInstance3D
+		if not mesh.is_visible_in_tree():
+			continue
+		var tint := air
+		var mist := mesh.has_meta("mist")
+		tint.a = float(mesh.get_meta("strength")) * (lerpf(0.72,0.49,daylight) if mist else lerpf(0.48,1.0,daylight))
+		(mesh.material_override as ShaderMaterial).set_shader_parameter("hue",tint)
 
 
 func _apply_light_dict(d: Dictionary) -> void:
@@ -1030,6 +1078,9 @@ func _apply_light_dict(d: Dictionary) -> void:
 	sky_mat.sky_horizon_color = d["sky_hor"]
 	_dof_mat.set_shader_parameter("warmth", d["warmth"])
 	_dof_mat.set_shader_parameter("grade_tint", d["grade"])
+	# The village props only need refreshing at the clock tick.
+	if _light_acc > 0.001:
+		return
 	var lamp_e: float = d["lamp"]
 	var win_e: float = d["win"]
 
@@ -2217,6 +2268,7 @@ func _physics_process(delta: float) -> void:
 	_update_zone_animations(delta)
 	if _cur_zone in OUTDOOR_ZONES:
 		_update_view()
+		_blend_light(delta)
 		_occlusion_clock += delta
 		if _occlusion_clock >= 0.05:
 			_update_house_occlusion(_occlusion_clock)

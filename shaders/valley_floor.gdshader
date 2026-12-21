@@ -13,9 +13,10 @@ void vertex() {
 	masks.y = 1.0 - smoothstep(5.0,13.0,length(world_xz - vec2(-146.0,-12.0)));
 }
 
+#include "res://shaders/forest_shadow.gdshaderinc"
 void fragment() {
 	vec3 tint = mix(vec3(1.0),vec3(0.82,0.62,0.34),masks.x*drought);
 	tint *= mix(vec3(1.0),vec3(0.69,0.56,0.58),masks.y*grove_loss);
-	ALBEDO = texture(grass,world_xz*0.25).rgb*tint;
+	ALBEDO = texture(grass,world_xz*0.25).rgb*tint*forest_shadow(world_xz);
 	ROUGHNESS = 0.95;
 }
