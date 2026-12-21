@@ -763,7 +763,8 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 	_safe_floor = _player.position
 	_safe_floor.y = maxf(zoff.y+0.05,_safe_floor.y)
 	_update_view(true)
-	_apply_zone_atmosphere()
+	if not seamless_outdoor:
+		_apply_zone_atmosphere()
 	_refresh_story_entities()
 	_sync_hud()
 
@@ -800,6 +801,15 @@ func _apply_zone_atmosphere() -> void:
 	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
 	OCTO.set_post(_dof_mat, false, _is_night)
 	_sun.shadow_opacity = 1.0
+	if _cur_zone in OUTDOOR_ZONES:
+		env.background_mode = Environment.BG_SKY
+		env.fog_enabled = true
+		_cam_offset = Vector3(0.0, 7.2, 13.8)
+		_cam_look_add = Vector3(0.0, 1.1, -1.5)
+		for n in get_tree().get_nodes_in_group("octo_day_fx"):
+			(n as Node3D).visible = not _is_night
+		_apply_outdoor_light(_minutes)
+		return
 	if _side != null and _cur_zone in SIDE_QUESTS.ZONES:
 		_side.apply_atmosphere(env, sky_mat, _sun)
 		return
@@ -866,20 +876,6 @@ func _apply_zone_atmosphere() -> void:
 		_dof_mat.set_shader_parameter("bloom_strength", 0.26)
 		_dof_mat.set_shader_parameter("mote_intensity", 0.60)
 		_dof_mat.set_shader_parameter("grade_tint", Vector3(0.95, 0.86, 1.12))
-	elif _cur_zone == "woods":
-		# v1.01: sương sáng, nắng ấm, nhoè hai đầu kiểu Octopath (theo ảnh mẫu của người dùng)
-		OCTO.set_atmosphere(env, sky_mat, _sun, _zone_roots["woods"], _is_night)
-		OCTO.set_post(_dof_mat, true, _is_night)
-		_cam_offset = Vector3(0.0, 7.2, 13.8)
-		_cam_look_add = Vector3(0.0, 1.1, -1.5)
-		if _side != null:
-			_side.apply_atmosphere(env, sky_mat, _sun) # Rừng mục rữa (SQ_01 nhánh B)
-	else: # Map_Village_Peacehaven
-		env.background_mode = Environment.BG_SKY
-		env.fog_enabled = true
-		_cam_offset = Vector3(0.0, 8.2, 15.6)
-		_cam_look_add = Vector3(0.0, 1.1, -1.6)
-		_apply_village_light(_minutes)
 
 
 func cycle_tod() -> void:
@@ -984,7 +980,7 @@ func _tod_preset(idx: int) -> Dictionary:
 
 
 ## Ánh sáng làng theo phút trong ngày: nội suy mượt giữa các mốc (đêm -> bình minh -> trưa -> chiều -> hoàng hôn -> đêm).
-func _apply_village_light(m: float) -> void:
+func _apply_outdoor_light(m: float) -> void:
 	var keys: Array = [[0.0, 3], [300.0, 3], [390.0, 1], [720.0, 4], [930.0, 0], [1095.0, 2], [1290.0, 3], [1440.0, 3]]
 	var a: Array = keys[0]
 	var b: Array = keys[1]
@@ -1001,6 +997,18 @@ func _apply_village_light(m: float) -> void:
 	var d: Dictionary = {}
 	for k in pa.keys():
 		d[k] = lerp(pa[k], pb[k], t)
+	# Continuous world coordinates keep the same light on both sides of every exit.
+	var pos := Vector2(_player.position.x, _player.position.z)
+	var forest := smoothstep(18.0, 48.0, pos.length())
+	var center: Vector3 = ZONE_OFFSETS["grove"]
+	var grove := 1.0 - smoothstep(3.0, 19.0, pos.distance_to(Vector2(center.x,center.z)))
+	var rot: float = _side.wither_level() if _side != null else 0.0
+	var gold := grove if _side != null and _side.sq("sq01") != "TOOK_STONE" else 0.0
+	d["sun_e"] *= 1.0 - forest * (0.10 + 0.18 * rot)
+	d["fog_d"] += forest * (0.002 + 0.004 * rot)
+	d["grade"] += Vector3(0.05,0.02,-0.05)*gold + Vector3(-0.04,-0.08,0.04)*forest*rot
+	_dof_mat.set_shader_parameter("bloom_strength", 0.16 + gold * 0.04)
+	_dof_mat.set_shader_parameter("mote_intensity", 0.35 + forest * 0.20)
 	_apply_light_dict(d)
 
 
@@ -1128,6 +1136,8 @@ func _run_scene2_lyra_intro() -> void:
 	_frame_shot(pair + Vector3.UP * 0.65, 1.12)
 	var tw_n: Tween = create_tween()
 	tw_n.tween_property(_lyra_backroom, "position", stand_p, 1.16)
+	tw_n.parallel().tween_property(medicine, "facing", 0.0, 0.18)
+	tw_n.parallel().tween_property(medicine, "facing", side, 0.18).set_delay(0.98)
 	await tw_n.finished
 	# Stop & both turn to face each other!
 	_face_each_other("lyra_backroom")
@@ -1161,7 +1171,18 @@ func _run_scene2_lyra_intro() -> void:
 		["Nữ tu Lyra", "Uống bát thảo dược này đi. Khi thấy đỡ hơn, hãy đi qua gian chính Nhà Thờ ra quảng trường Làng Peacehaven hít thở không khí trong lành nhé."],
 	])
 
+	# Close the gap with footsteps. Both actors retain their original sprite proportions.
+	_set_npc_motion("lyra_backroom", 6 if side > 0 else 2, true)
+	var approach := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	approach.tween_property(_lyra_backroom, "position", stand_p + Vector3.RIGHT * side * 0.27, 0.4)
+	await approach.finished
+	_face_each_other("lyra_backroom")
 	await medicine.serve()
+	_set_npc_motion("lyra_backroom", 6 if side > 0 else 2, true)
+	var retreat := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	retreat.tween_property(_lyra_backroom, "position", stand_p, 0.4)
+	await retreat.finished
+	_face_each_other("lyra_backroom")
 	medicine.queue_free()
 	bubble.visible = true
 	await _return_shot()
@@ -3173,8 +3194,8 @@ func _update_clock(delta: float) -> void:
 	if _light_acc >= 0.25:
 		_light_acc = 0.0
 		_tod_idx = _tod_from_minutes(_minutes)
-		if _cur_zone == "village":
-			_apply_village_light(_minutes)
+		if _cur_zone in OUTDOOR_ZONES:
+			_apply_outdoor_light(_minutes)
 		_sync_hud_clock(_hud.get("clock_label") if _hud != null else null, _hud.get("day_label") if _hud != null else null)
 
 
