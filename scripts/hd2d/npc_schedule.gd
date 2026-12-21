@@ -140,7 +140,7 @@ const WAYPOINTS: Dictionary = {
 	"gs": Vector3(-6.0, 0.0, -3.1), "gw": Vector3(-9.6, 0.0, -3.0),
 	"gne": Vector3(-0.8, 0.0, -5.9), "gyard": Vector3(-1.2, 0.0, -8.2), "hdoor": Vector3(-6.6, 0.0, -8.2),
 	"mgate": Vector3(5.0, 0.0, -4.35), "mwalk": Vector3(0.2, 0.0, -4.3), "gnf": Vector3(-0.8, 0.0, -1.9),
-	"fen": Vector3(-4.3, 0.0, 2.6), "sef": Vector3(3.8, 0.0, 5.3), "set": Vector3(3.8, 0.0, 7.6),
+	"fen": Vector3(-6.15, 0.0, 2.5), "sfoot": Vector3(0,0,7.7), "sef": Vector3(4.5, 0.0, 6.9), "set": Vector3(3.8, 0.0, 7.6),
 	"s7f": Vector3(10.4, 0.0, 5.2), "s7t": Vector3(10.4, 0.0, 7.6), "s9t": Vector3(2.6, 0.0, 11.0), "s9f": Vector3(0.4, 0.0, 11.0),
 	"nst": Vector3(4.6, 0.0, -12.4), "ntop": Vector3(4.6, 0.0, -16.0), "myard": Vector3(4.4, 0.0, -5.3),
 	"e1": Vector3(8.6, 0.0, 0.3), "e2": Vector3(13.1, 0.0, 0.2), "e3": Vector3(13.1, 0.0, 3.8),
@@ -148,7 +148,7 @@ const WAYPOINTS: Dictionary = {
 	"se1": Vector3(3.4, 0.0, 8.4), "se2": Vector3(3.4, 0.0, 15.9), "edoor": Vector3(5.0, 0.0, 15.9),
 	"se3": Vector3(9.0, 0.0, 4.6), "se4": Vector3(10.9, 0.0, 9.2), "se5": Vector3(10.9, 0.0, 14.2),
 	"fdoor": Vector3(13.9, 0.9, 12.75), "fst": Vector3(13.9, 0.0, 14.7), "fhay": Vector3(16.0, 0.0, 5.6),
-	"fe": Vector3(-4.3, 0.0, 6.4), "fs": Vector3(-6.0, 0.0, 11.0), "fsw": Vector3(-12.5, 0.0, 11.0),
+	"fe": Vector3(-6.15, 0.0, 6.4), "fs": Vector3(-6.0, 0.0, 11.0), "fsw": Vector3(-12.5, 0.0, 11.0),
 	"gdoor": Vector3(-17.1, 0.9, 9.7), "gst": Vector3(-17.1, 0.0, 11.2),
 	"s1": Vector3(0.0, 0.0, 12.0), "n1": Vector3(0.6, 0.0, -12.0), "nw1": Vector3(-1.1, 0.0, -11.0),
 	"pe_far": Vector3(19.0, 0.0, 6.4),
@@ -157,12 +157,12 @@ const WAYPOINTS: Dictionary = {
 const EDGES: Array = [
 	["ps", "pse"], ["pse", "pe"], ["pe", "pne"], ["pne", "pnw"], ["pnw", "pw"], ["pw", "psw"], ["psw", "ps"],
 	["pw", "west1"], ["west1", "west2"], ["west2", "gate"], ["west2", "chb"], ["west1", "gw"],
-	["pnw", "gnf"], ["gnf", "gne"], ["gne", "gyard"], ["gyard", "hdoor"], ["pnw", "gs"], ["gs", "gw"], ["pw", "gs"],
+	["pnw", "gnf"], ["gnf", "gne"], ["gne", "gyard"], ["gyard", "hdoor"], ["gs", "gw"],
 	["pne", "gnf"], ["gne", "mwalk"], ["mwalk", "mgate"], ["mgate", "myard"], ["gyard", "nw1"], ["nw1", "n1"], ["n1", "nst"], ["nst", "ntop"],
 	["pe", "e1"], ["e1", "e2"], ["e2", "e3"], ["e1", "ne1"], ["ne1", "ne_top"], ["ne_top", "ne_turn"], ["ne_turn", "ne_path"], ["ne_path", "rdoor"],
-	["pse", "sef"], ["sef", "set"], ["set", "se1"], ["se1", "se2"], ["se2", "edoor"], ["pse", "se3"], ["e1", "se3"], ["se3", "s7f"], ["s7f", "s7t"], ["s7t", "se4"],
+	["ps", "sfoot"], ["sfoot", "set"], ["sfoot", "sef"], ["sef", "set"], ["set", "se1"], ["se1", "se2"], ["se2", "edoor"],  ["e1", "se3"], ["se3", "s7f"], ["s7f", "s7t"], ["s7t", "se4"],
 	["se4", "se5"], ["se5", "fst"], ["fst", "fdoor"], ["e3", "fhay"], ["fhay", "pe_far"], ["se3", "e3"],
-	["psw", "fen"], ["fen", "fe"], ["fe", "fs"], ["fs", "fsw"], ["fsw", "gst"], ["gst", "gdoor"], ["west1", "fen"],
+	 ["fen", "fe"], ["fe", "fs"], ["fs", "fsw"], ["fsw", "gst"], ["gst", "gdoor"], ["west1", "fen"],
 	["ps", "s1"], ["se1", "s9t"], ["s9t", "s9f"], ["s9f", "s1"],
 ]
 

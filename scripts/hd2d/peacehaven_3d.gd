@@ -208,7 +208,7 @@ func _ready() -> void:
 			var restored := _restore_trail(rz,Vector3(float(rp[0]),float(rp[1]),float(rp[2])))
 			_enter_zone(rz,restored,false)
 		else:
-			_enter_zone("village", Vector3(0.0, 0.05, 4.2), false)
+			_enter_zone("village", Vector3(0.0, 0.05, 10.4), false)
 		_refresh_story_entities()
 		_sync_hud()
 		# v0.94: đường "tiếp tục" trước đây để màn hình đen (lớp mờ dần không được tắt)
@@ -373,7 +373,7 @@ func _build_environment_and_lights() -> void:
 # Playable clearings, in metres around each quest origin. The same plan
 # controls both scenery placement and the visibility of neighbouring regions.
 const EXTENTS := {
-	"woods": Vector2(57,36), "village": Vector2(27,25),
+	"woods": Vector2(57,36), "village": Vector2(37,37),
 	"grove": Vector2(12,10), "well": Vector2(22,10), "camp": Vector2(12,10),
 	"den": Vector2(13,9.9), "cliff": Vector2(12,10), "wagon": Vector2(12,10)
 }
@@ -391,6 +391,8 @@ var _rock_grid := {}
 
 
 func _area_center(zone: String) -> Vector2:
+	if zone == "village":
+		return Vector2(10.56,0)
 	if zone == "den":
 		return Vector2(2,0)
 	return Vector2(10,0) if zone == "well" else Vector2.ZERO
@@ -680,6 +682,7 @@ func _build_all_npcs_and_interactables() -> void:
 	_side.build_world()
 	# v1.03e: làng nằm trên các tầng đất rộng (sau khi mọi module đã đặt đồ vào làng)
 	VLEVELS.build(_zone_roots["village"])
+	_village_paths(_zone_roots["village"])
 	# gió: cây, cỏ, bụi trong mọi khu đều đung đưa
 	for zr in _zone_roots.values():
 		OCTO.add_sway(zr)
@@ -1404,7 +1407,7 @@ func _interact_object(id: String) -> void:
 			_cinematic_lock = false
 	elif id == "bench_sit":
 		_p_sitting = true
-		_player.position = ZONE_OFFSETS["village"] + Vector3(-3.4, 0.05, -1.75)
+		_player.position = ZONE_OFFSETS["village"] + Vector3(-3.4, VLEVELS.ground_y(-3.4,-1.75)+0.05, -1.75)
 		_player.velocity = Vector3.ZERO
 		_p_dir_idx = 0
 		_p_facing_vec = Vector2(0.0, 1.0)
@@ -3476,3 +3479,39 @@ func _animate_sched_npc(n: Dictionary) -> void:
 			else:
 				_spawn_hit_burst_3d(hit, Color(0.86, 0.72, 0.5), 0.26, Color(0.0, 0.0, 0.0), 4)
 	n["last_f"] = f
+
+
+func _village_paths(root: Node3D) -> void:
+	# Dải sỏi trên từng cốt, kết thúc ở chiếu nghỉ.
+	var paths := [
+		[0, 3.1, [Vector2(-25.6, 0), Vector2(-19, 0.3), Vector2(-14.6, 0), Vector2(-10, 0.7), Vector2(-6.6, 0)]],
+		[0, 2.4, [Vector2(-14.6, -1.5), Vector2(-14.6, 0), Vector2(-10, 2), Vector2(-6.6, 3), Vector2(-6.15, 4.4)]],
+		[0, 3.3, [Vector2(0, 6.9), Vector2(0, 10), Vector2(0.6, 15), Vector2(0, 19), Vector2(4, 20), Vector2(10, 18), Vector2(16, 17), Vector2(21, 16), Vector2(26, 17), Vector2(32, 16), Vector2(34, 11)]],
+		[0, 2.3, [Vector2(0, 11), Vector2(3, 9), Vector2(8, 7.6), Vector2(11, 6), Vector2(18, 6), Vector2(20, 3), Vector2(24, 1), Vector2(26, -2), Vector2(26, -5)]],
+		[0, 2.8, [Vector2(6.6, 0), Vector2(9, 0), Vector2(10.55, -1), Vector2(10.55, -3.8)]],
+		[0, 2.3, [Vector2(9, 0), Vector2(8.3, 3), Vector2(10, 6.5), Vector2(11, 11), Vector2(10, 18)]],
+		[0, 2.4, [Vector2(21, 4), Vector2(26, 2), Vector2(32, 3), Vector2(37, 0), Vector2(37, -5)]],
+		[0, 2.6, [Vector2(37, 0), Vector2(42, 4), Vector2(41, 9), Vector2(34, 11), Vector2(31, 10), Vector2(27, 9), Vector2(23, 9), Vector2(20, 11), Vector2(21, 16)]],
+		[0, 2.1, [Vector2(0, 19), Vector2(0, 25), Vector2(5, 26), Vector2(10, 28), Vector2(17, 26), Vector2(22, 25), Vector2(26, 17)]],
+		[0, 1.9, [Vector2(20, 5), Vector2(20.8, -3), Vector2(20.9, -12), Vector2(19, -19), Vector2(11, -21), Vector2(6, -25), Vector2(0, -26)]],
+		[0, 2.1, [Vector2(-2, 12), Vector2(-5, 12.8), Vector2(-9, 14), Vector2(-14, 14), Vector2(-15, 17), Vector2(-11, 20), Vector2(-5, 19), Vector2(0, 19)]],
+		[1.38, 2.1, [Vector2(-4.65, 0), Vector2(-2.8, 0.1), Vector2(-1.9, 2), Vector2(0, 2.6), Vector2(2, 2), Vector2(3, 0.1), Vector2(4.7, 0)]],
+		[1.38, 2.8, [Vector2(0, 2.5), Vector2(0, 4), Vector2(0, 5.05)]],
+		[1.38, 1.8, [Vector2(-0.7, -2.3), Vector2(-0.7, -5), Vector2(-0.5, -9), Vector2(-1, -12), Vector2(2, -13), Vector2(4.6, -12.7), Vector2(4.6, -14)]],
+		[1.38, 1.6, [Vector2(-1, -8), Vector2(-3, -8), Vector2(-6, -8.2)]],
+		[1.38, 1.65, [Vector2(10.55, -5.8), Vector2(11.5, -7.5), Vector2(14.5, -8.2)]],
+		[1.16, 2.2, [Vector2(26, -6.65), Vector2(26, -8), Vector2(29, -7), Vector2(33, -8), Vector2(37, -7), Vector2(37, -6.6)]],
+		[1.16, 2.1, [Vector2(33, -8), Vector2(33.2, -11), Vector2(32, -13), Vector2(31, -15)]],
+		[2.32, 1.65, [Vector2(26, -17), Vector2(29, -16.8), Vector2(31, -16.8), Vector2(33, -16.8)]],
+		[0.9, 1.75, [Vector2(-6.15, 5.8), Vector2(-6.1, 8), Vector2(-8, 10.4), Vector2(-13, 10), Vector2(-17, 10)]],
+
+	]
+	for i in range(paths.size()):
+		var path: Array = paths[i]
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://shaders/trail_path.gdshader")
+		mat.set_shader_parameter("road_tex",preload("res://assets/hd2d/octo/gravel_path.png"))
+		mat.set_shader_parameter("road_w",float(path[1]))
+		mat.set_shader_parameter("tint",Color(0.98,0.88,0.73))
+		var line := WOODS.smooth(path[2],0.35)
+		root.add_child(WOODS.ribbon(line,path[1],path[0]+0.016+i*0.002,mat))

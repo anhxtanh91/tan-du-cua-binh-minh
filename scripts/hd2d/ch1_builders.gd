@@ -759,7 +759,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	var mat_roof_terra: StandardMaterial3D = make_mat("res://assets/hd2d/roof_wood.png", Vector3(2.6, 2.0, 1.0), 0.82, Color(0.92, 0.64, 0.50))
 
 	# CENTRAL CIRCULAR COBBLESTONE PLAZA ("Quảng Trường & Giếng") at (0, 0, 0) — wide & open!
-	add_cyl(parent, Vector3(0.0, 0.01, 0.0), 6.2, 6.4, 0.06, mat_cobble, 24, false, false)
+	add_cyl(parent, Vector3(0.0, 0.01, 0.0), 2.68, 2.8, 0.06, mat_cobble, 24, false, false)
 	# Detailed Medieval Stone Well with hollow water shaft, oak posts, gabled shingle roof, winch & bucket!
 	build_stone_well(parent, Vector3.ZERO, mat_stone)
 
@@ -769,23 +769,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	# Detailed Slatted Wooden Park Bench with iron legs & armrests (NW plaza, wide walkable margin!)
 	_build_park_bench(parent, Vector3(-3.4, 0.0, -2.1), mat_wood)
 
-	# Clean radial warm dirt paths linking every landmark smoothly!
-	var roads: Array[Array] = [
-		[Vector3(-8.5, 0.012, -3.2), Vector3(13.0, 0.03, 3.0), 18.0],   # To Nhà Thờ Hill Stairs (WNW)
-		[Vector3(-14.0, 0.012, 0.6), Vector3(19.5, 0.03, 3.2), -6.0],   # To West Gate -> Rừng Dawnlight
-		[Vector3(-6.2, 0.012, 4.6), Vector3(8.5, 0.03, 2.8), -34.0],    # To Lò Rèn Garan (SW)
-		[Vector3(3.2, 0.012, -6.2), Vector3(9.5, 0.03, 2.6), -68.0],    # To Nhà Trưởng Làng Maren (N)
-		[Vector3(9.2, 0.012, -5.0), Vector3(12.5, 0.03, 2.6), 30.0],    # To Nghĩa Trang (NE)
-		[Vector3(9.6, 0.012, 1.6), Vector3(12.0, 0.03, 2.8), -12.0],    # To Kho Bramwell (E)
-		[Vector3(0.0, 0.012, 12.8), Vector3(3.4, 0.03, 17.5), 0.0],     # To South Gate
-		[Vector3(5.8, 0.012, 6.8), Vector3(9.0, 0.03, 2.4), 40.0],      # To Nhà Julian (SE)
-	]
-	var r_i: int = 0
-	for rd in roads:
-		var sz: Vector3 = rd[1]
-		add_road(parent, rd[0] + Vector3(0.0, 0.004 * float(r_i), 0.0), sz.x, sz.z, float(rd[2]), Color(0.86, 0.82, 0.78))
-		r_i += 1
-
+	# Các lối đi được trải sau khi dựng nền làng.
 	# 1. WEST-NORTHWEST: nhà thờ gothic đá vàng theo ảnh mẫu (v0.96)
 	_build_cruciform_church(parent, Vector3(-14.6, 0.0, -7.8), mat_stone, mat_roof_slate, mat_cobble)
 
@@ -835,29 +819,24 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	_build_octo_cottage(parent, Vector3(14.4, 0.0, 10.8), mat_roof_slate, false, false, false, refs["window_mats"])
 
 	# LOW RUSTIC SPLIT-RAIL PERIMETER FENCE (0.68m tall — open & airy, NEVER blocking view!) + GOLDEN BARRIER RING!
-	var palisade_r: float = 25.5
-	var n_seg: int = 40
-	for i in range(n_seg):
-		var a0: float = (float(i) / float(n_seg)) * TAU
-		var a_mid: float = a0 + (TAU / float(n_seg)) * 0.5
-		var d_west: float = absf(wrapf(a_mid - PI, -PI, PI))
-		var d_south: float = absf(wrapf(a_mid - PI * 0.5, -PI, PI))
-		if d_west < 0.16 or d_south < 0.14:
+	# Giữ nguyên tiếp điểm cổng rừng ở x = -25.5.
+	const R := 36.06
+	const CX := R - 25.5
+	const SEG := 56
+	for i in range(SEG):
+		var a0 := TAU * i / SEG
+		var mid := a0 + PI / SEG
+		if absf(mid - PI) < 0.09:
 			continue
-		var px: float = cos(a_mid) * palisade_r
-		var pz: float = sin(a_mid) * palisade_r
-		# Low wooden post at segment start
-		var post_x: float = cos(a0) * palisade_r
-		var post_z: float = sin(a0) * palisade_r
-		add_box(parent, Vector3(post_x, 0.36, post_z), Vector3(0.20, 0.72, 0.20), mat_wood, false, true)
-		# Two low horizontal timber rails with open air gap + thin invisible boundary collider
-		var r_top: MeshInstance3D = add_box(parent, Vector3(px, 0.54, pz), Vector3(0.11, 0.12, 3.95), mat_wood, false, true)
-		r_top.rotation.y = -a_mid
-		var r_bot: MeshInstance3D = add_box(parent, Vector3(px, 0.24, pz), Vector3(0.11, 0.12, 3.95), mat_wood, false, false)
-		r_bot.rotation.y = -a_mid
-		var col_s: MeshInstance3D = add_box(parent, Vector3(px, 0.45, pz), Vector3(0.24, 0.90, 3.95), mat_wood, true, false)
-		col_s.rotation.y = -a_mid
-		col_s.visible = false
+		var p := Vector3(CX + cos(a0)*R,0,sin(a0)*R)
+		var m := Vector3(CX,0,0) + Vector3(cos(mid),0,sin(mid)) * R * cos(PI/SEG)
+		add_box(parent,p+Vector3.UP*0.36,Vector3(0.2,0.72,0.2),mat_wood,false,true)
+		for y in [0.25,0.56]:
+			var rail := add_box(parent,m+Vector3.UP*float(y),Vector3(0.13,0.13,4.08),mat_wood,false,true)
+			rail.rotation.y = -mid
+		var wall := add_box(parent,m+Vector3.UP*0.7,Vector3(0.26,1.4,4.12),mat_wood,true,false)
+		wall.rotation.y = -mid
+		wall.visible = false
 
 	var b_ring_mat: StandardMaterial3D = StandardMaterial3D.new()
 	b_ring_mat.albedo_color = Color(1.0, 0.90, 0.45, 0.78)
@@ -868,13 +847,13 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	b_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var ring_m: MeshInstance3D = MeshInstance3D.new()
 	var tor: TorusMesh = TorusMesh.new()
-	tor.inner_radius = palisade_r - 0.14
-	tor.outer_radius = palisade_r + 0.14
+	tor.inner_radius = R - 0.14
+	tor.outer_radius = R + 0.14
 	tor.rings = 48
 	tor.ring_segments = 10
 	ring_m.mesh = tor
 	ring_m.material_override = b_ring_mat
-	ring_m.position = Vector3(0.0, 1.05, 0.0)
+	ring_m.position = Vector3(CX, 1.05, 0.0)
 	ring_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ring_m)
 	refs["barrier_nodes"].append(ring_m)
@@ -890,11 +869,12 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	dome_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var dome_m: MeshInstance3D = MeshInstance3D.new()
 	var sph: SphereMesh = SphereMesh.new()
-	sph.radius = palisade_r
-	sph.height = palisade_r * 1.05
+	sph.radius = R
+	sph.height = R * 1.05
 	sph.radial_segments = 24
 	sph.rings = 10
 	sph.is_hemisphere = true
+	dome_m.position.x = CX
 	dome_m.mesh = sph
 	dome_m.material_override = dome_mat
 	dome_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -906,7 +886,24 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	add_box(parent, Vector3(-25.2, 1.35, -2.8), Vector3(0.42, 2.7, 0.42), mat_wood, true, true)
 	add_box(parent, Vector3(-25.2, 1.35, 2.8), Vector3(0.42, 2.7, 0.42), mat_wood, true, true)
 	add_box(parent, Vector3(-25.2, 2.65, 0.0), Vector3(0.42, 0.30, 6.0), mat_wood, false, true)
-	add_box(parent, Vector3(0.0, 1.4, 26.0), Vector3(7.0, 2.8, 0.5), mat_wood, true, false).visible = false
+	# Xóm đồi và sân phơi ở phía đông.
+	for p in [Vector2(26,-20), Vector2(33,-19), Vector2(30,-10), Vector2(36,-11), Vector2(24,6), Vector2(34,8), Vector2(18,22), Vector2(5,23)]:
+		_build_octo_cottage(parent,Vector3(p.x,0,p.y),mat_roof_gold if p.x < 27 else mat_roof_terra,false,p.y < -15,false,refs["window_mats"])
+	for x in [24,26,28]:
+		for z in [11,13]:
+			_build_garden_plot(parent,Vector3(x,0,z),mat_soil,"crop_cabbage" if x==24 else "crop_onion")
+	for p in [Vector2(22,2),Vector2(33,1),Vector2(12,25),Vector2(28,-7),Vector2(6,18),Vector2(38,12)]:
+		refs["lantern_lights"].append(build_lantern(parent,Vector3(p.x,0,p.y)))
+	for p in [Vector2(14,27),Vector2(39,3),Vector2(24,-9)]:
+		_build_park_bench(parent,Vector3(p.x,0,p.y),mat_wood)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77128
+	for p in [Vector2(23,-21),Vector2(27,-12),Vector2(38,-9),Vector2(29,5),Vector2(40,6),Vector2(31,13),Vector2(24,21),Vector2(13,24),Vector2(1,22),Vector2(-10,17),Vector2(-3,27),Vector2(8,30),Vector2(20,28),Vector2(28,22),Vector2(40,-1),Vector2(7,-25),Vector2(14,-23),Vector2(-6,-25),Vector2(19,-27)]:
+		var tree_tex := "tree_fruit" if p.y>0 else "tree_birch"
+		_tag_tree(add_prop_spr(parent,"res://assets/env/"+tree_tex+".png",Vector3(p.x,0,p.y),rng.randf_range(0.032,0.044),true))
+		for j in range(5):
+			var d := Vector2.from_angle(rng.randf_range(0,TAU))*rng.randf_range(0.45,1.55)
+			add_prop_spr(parent,"res://assets/env/"+("bush" if j==0 else "flower")+".png",Vector3(p.x+d.x,0,p.y+d.y),0.018,false)
 
 	for tp_in in [Vector3(-9.5, 0.0, -14.2), Vector3(10.6, 0.0, -7.8), Vector3(-19.4, 0.0, 3.4), Vector3(9.8, 0.0, 7.6)]:
 		_tag_tree(add_prop_spr(parent, "res://assets/env/tree_oak.png", tp_in, 0.042, true))
