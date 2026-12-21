@@ -152,7 +152,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.13"
+	tag.text = "OPEN WORLD  •  1.14"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)
@@ -853,15 +853,88 @@ var _reading := false
 var _next_line := false
 
 
+# Painting-space effects travel with the camera. Captions live on its parent.
+class OpeningMotion extends Node2D:
+	var shot := 0
+	var elapsed := 0.0
+	var glow := GradientTexture2D.new()
+
+	func _ready() -> void:
+		var blend := CanvasItemMaterial.new()
+		blend.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = blend
+		glow.gradient = Gradient.new()
+		glow.gradient.offsets = PackedFloat32Array([0.0,0.32,1.0])
+		glow.gradient.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0.32),Color.TRANSPARENT])
+		glow.fill = GradientTexture2D.FILL_RADIAL
+		glow.fill_from = Vector2(0.5,0.5)
+		glow.fill_to = Vector2(1.0,0.5)
+		glow.width = 128
+		glow.height = 128
+
+	func _process(delta: float) -> void:
+		elapsed += delta
+		queue_redraw()
+
+	func _light(at: Vector2, radius: Vector2, tint: Color) -> void:
+		draw_texture_rect(glow,Rect2(at-radius,radius*2.0),false,tint)
+
+	func _draw() -> void:
+		var t := elapsed
+		var pulse := 0.5 + 0.5*sin(t*2.3)
+		if shot == 0:
+			var sun := Vector2(238,36)
+			for i in range(12):
+				var angle := TAU*i/12.0 + t*0.12
+				var ray := Vector2.from_angle(angle)
+				var power := 0.5 + 0.5*sin(t*1.8+i*4.1)
+				_light(sun+ray*23.0,Vector2.ONE*(12.0+power*9.0),Color(1,0.63,0.44,0.14+0.22*power))
+			_light(Vector2(240,233),Vector2(91,34),Color(0.64,0.24,1,0.24+0.30*pulse))
+			for i in range(6):
+				var x := 28.0+i*81.0
+				_light(Vector2(x,155+14*sin(i*1.7)),Vector2(54,34),Color(1,0.26,0.04,0.15+0.08*sin(t*5+i)+0.05*sin(t*9+i*3)))
+		else:
+			var orb := Vector2(208,116)
+			_light(orb,Vector2.ONE*(42+18*pulse),Color(0.65,0.17,1,0.32+0.31*pulse))
+			for i in range(3):
+				var angle := TAU*i/3.0-t*1.4
+				draw_arc(orb,14.0+2.0*sin(t*3+i),angle,angle+1.18,14,Color(0.91,0.54,1,0.65),0.85,true)
+			_light(Vector2(90,119),Vector2(47,29),Color(1,0.57,0.12,0.23+0.23*pulse))
+		# Staggered lifetimes keep embers continuous even when captions advance.
+		for i in range(54):
+			var life := fposmod(t*(0.10+0.018*(i%7))+i*0.618,1.0)
+			var ash := shot == 0 or i%3 == 0
+			var origin := Vector2(12+(i*137)%456,187+(i*31)%74)
+			if not ash:
+				origin = Vector2(208,116)+Vector2.from_angle(i*2.4+t)*20.0
+			var point := origin+Vector2(19.0*sin(t*0.8+i)+life*21.0,-life*(175.0 if ash else 96.0))
+			var tint := Color(1,0.49,0.13) if ash else Color(0.78,0.48,1)
+			tint.a = sin(PI*life)*0.86
+			draw_line(point,point+Vector2(-0.5,1.0+i%3),tint,0.65+0.25*(i%3),true)
+			if i%4 == 0:
+				_light(point,Vector2.ONE*4.0,tint*Color(1,1,1,0.42))
+
+
+func _line_duration(line: String) -> float:
+	return maxf(4.0, line.split(" ").size()*0.32)
+
+
 func _opening_paintings() -> void:
 	var paintings := [preload("res://assets/cutscene/cs01_eclipse_tower.jpg"), preload("res://assets/cutscene/cs02_four_allies.jpg")]
+	var stage := Control.new()
+	stage.size = Vector2(480,270)
+	stage.clip_contents = true
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fx_layer.add_child(stage)
 	var art := TextureRect.new()
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.size = Vector2(480,270)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_fx_layer.add_child(art)
+	stage.add_child(art)
+	var fx := OpeningMotion.new()
+	art.add_child(fx)
 	var shade := TextureRect.new()
 	var ramp := GradientTexture2D.new()
 	ramp.gradient = Gradient.new()
@@ -870,7 +943,7 @@ func _opening_paintings() -> void:
 	shade.texture = ramp
 	shade.position = Vector2(0,150)
 	shade.size = Vector2(480,120)
-	art.add_child(shade)
+	stage.add_child(shade)
 	var caption := Label.new()
 	caption.position = Vector2(30,183)
 	caption.size = Vector2(420,67)
@@ -880,31 +953,42 @@ func _opening_paintings() -> void:
 	caption.add_theme_font_size_override("font_size",11)
 	caption.add_theme_color_override("font_color",Color("fff1d4"))
 	caption.add_theme_constant_override("outline_size",3)
-	art.add_child(caption)
+	stage.add_child(caption)
 	var hint := Label.new()
 	hint.text = "Space  ·  Tiếp"
 	hint.position = Vector2(415,252)
 	hint.add_theme_font_size_override("font_size",7)
 	hint.modulate = Color("dec799")
-	art.add_child(hint)
+	stage.add_child(hint)
 	_reading = true
 	for i in range(paintings.size()):
 		art.texture = paintings[i]
-		art.modulate.a = 0.0
+		fx.shot = i
+		fx.elapsed = 0.0
+		var duration := 1.15
+		for sentence: String in OPENING_TEXT[i]:
+			duration += _line_duration(sentence)+0.58
+		art.position = Vector2(-38,-2) if i == 0 else Vector2(-24,-29)
+		art.scale = Vector2.ONE*(1.15 if i == 0 else 1.12)
+		var camera_move := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		camera_move.tween_property(art,"position",Vector2(-23,-26) if i == 0 else Vector2(-47,-3),duration)
+		camera_move.tween_property(art,"scale",Vector2.ONE*(1.10 if i == 0 else 1.21),duration)
+		stage.modulate.a = 0.0
 		caption.modulate.a = 0.0
-		await create_tween().tween_property(art,"modulate:a",1.0,0.6).finished
+		await create_tween().tween_property(stage,"modulate:a",1.0,0.6).finished
 		for line: String in OPENING_TEXT[i]:
 			caption.text = line
 			_next_line = false
 			await create_tween().tween_property(caption,"modulate:a",1.0,0.32).finished
-			var remaining := maxf(4.0, line.split(" ").size()*0.32)
+			var remaining := _line_duration(line)
 			while remaining > 0 and not _next_line:
 				await get_tree().process_frame
 				remaining -= get_process_delta_time()
 			await create_tween().tween_property(caption,"modulate:a",0.0,0.26).finished
-		await create_tween().tween_property(art,"modulate:a",0.0,0.55).finished
+		await create_tween().tween_property(stage,"modulate:a",0.0,0.55).finished
+		camera_move.kill()
 	_reading = false
-	art.queue_free()
+	stage.queue_free()
 
 
 func _run_opening_sequence() -> void:
