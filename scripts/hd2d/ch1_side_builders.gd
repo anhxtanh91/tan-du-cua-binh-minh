@@ -53,9 +53,10 @@ static func _forest_ring(parent: Node3D, rx: float, rz: float, gaps: Array, dead
 	B.add_box(parent, Vector3(0.0, 1.5, rz - 1.0), Vector3(rx * 2.0, 4.0, 0.6), stone, true, false).visible = false
 
 
-static func _ground(parent: Node3D, w: float, d: float, tint: Color) -> StandardMaterial3D:
+static func _ground(parent: Node3D, w: float, d: float, tint: Color, inset: float = 0.0) -> StandardMaterial3D:
 	var m: StandardMaterial3D = B.make_mat("res://assets/hd2d/ground_moss.png", Vector3(w * 0.5, d * 0.5, 1.0), 0.96, tint)
-	B.add_box(parent, Vector3(0.0, -0.25, 0.0), Vector3(w, 0.5, d), m, true, false)
+	var floor_mesh := B.add_box(parent, Vector3(0.0, -0.25, 0.0), Vector3(w, 0.5, d), m, true, false)
+	(floor_mesh.mesh as BoxMesh).size.y = 0.5 - 2.0 * inset
 	return m
 
 
@@ -218,7 +219,7 @@ static func build_grove(parent: Node3D) -> Dictionary:
 # ==============================================================================
 static func build_well(parent: Node3D) -> Dictionary:
 	var refs: Dictionary = {"clues": {}, "ripple": null, "ground_mat": null}
-	refs["ground_mat"] = _ground(parent, 30.0, 26.0, Color(0.34, 0.40, 0.32))
+	refs["ground_mat"] = _ground(parent, 30.0, 26.0, Color(0.34, 0.40, 0.32), 0.012)
 	_forest_ring(parent, 12.5, 10.5, [-PI * 0.5, 0.0])
 	B.add_road(parent, Vector3(0.0, 0.02, -6.5), 8.0, 2.2, 90.0, Color(0.70, 0.64, 0.56))
 	B.add_road(parent, Vector3(7.5, 0.02, 0.5), 8.0, 1.8, 0.0, Color(0.62, 0.56, 0.48))

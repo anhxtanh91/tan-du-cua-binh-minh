@@ -618,6 +618,15 @@ func rumor_line(minutes: float) -> String:
 	return str(RUMOR_JULIAN[randi() % RUMOR_JULIAN.size()])
 
 
+func ready_to_turn_in(nid: String) -> bool:
+	match nid:
+		"garan_home": return st("sq01") == 2
+		"julian": return st("sq02") == 3
+		"bram": return st("sq03") == 2
+		"soren_grave": return st("sq04") == 2
+	return false
+
+
 func npc_marker(id: String) -> bool:
 	var nid: String = id.split("@")[0]
 	match nid:

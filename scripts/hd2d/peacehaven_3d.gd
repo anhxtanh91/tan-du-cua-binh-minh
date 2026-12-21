@@ -186,6 +186,8 @@ func _ready() -> void:
 			SaveManager.set_flag("hd2d_resume", false)
 			_set_clock(float(SaveManager.g("hd2d/minutes", _minutes)))
 			GS.day = int(SaveManager.g("hd2d/day", GS.day))
+			_herbs_collected = clampi(int(SaveManager.g("herbs", 0)), 0, 3)
+			_diary_read = SaveManager.has_item("item_lyra_diary")
 			_p_hp = clampf(float(SaveManager.g("hd2d/hp", _p_max_hp)), 1.0, _p_max_hp)
 			_enter_zone(rz, Vector3(float(rp[0]), float(rp[1]), float(rp[2])), false)
 		else:
@@ -228,32 +230,36 @@ func _play_sfx(k: String, db: float = -5.0, pitch: float = 1.0) -> void:
 
 
 var _quest_excl_tex: ImageTexture
-var _side_excl_tex: ImageTexture  # dấu ! đỏ cho người giao nhiệm vụ phụ
+var _side_excl_tex: ImageTexture
+var _main_offer_tex: ImageTexture
+var _side_offer_tex: ImageTexture
 
 
 func _build_bubble_textures() -> void:
 	_bubble_tex = _make_speech_bubble(Color(0.96, 0.94, 0.88, 0.92), Color(0.22, 0.17, 0.14, 1.0))
 	_bubble_hi_tex = _make_speech_bubble(Color(1.0, 0.94, 0.72, 1.0), Color(0.75, 0.45, 0.10, 1.0))
-	_quest_excl_tex = _make_quest_exclamation()
-	_side_excl_tex = _make_quest_exclamation(Color(0.92, 0.16, 0.12), Color(1.0, 0.62, 0.52), Color(0.22, 0.03, 0.02))
+	_quest_excl_tex = _quest_icon(false, false)
+	_side_excl_tex = _quest_icon(false, true)
+	_main_offer_tex = _quest_icon(true, false)
+	_side_offer_tex = _quest_icon(true, true)
 
 
-func _make_quest_exclamation(gold_c: Color = Color(1.0, 0.84, 0.14, 1.0), hi_c: Color = Color(1.0, 0.98, 0.74, 1.0), out_c: Color = Color(0.20, 0.12, 0.02, 1.0)) -> ImageTexture:
-	## Crisp gleaming golden-yellow '!' marker above NPCs with an active quest!
-	var w: int = 18
-	var h: int = 24
-	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	# Upper bar of '!' (x: 6..11, y: 2..14)
-	for y in range(2, 15):
-		for x in range(6, 12):
-			var edge: bool = (y == 2 or y == 14 or x == 6 or x == 11)
-			img.set_pixel(x, y, out_c if edge else (hi_c if x == 7 and y < 12 else gold_c))
-	# Bottom dot of '!' (x: 6..11, y: 17..22)
-	for y in range(17, 23):
-		for x in range(6, 12):
-			var edge: bool = (y == 17 or y == 22 or x == 6 or x == 11)
-			img.set_pixel(x, y, out_c if edge else (hi_c if x == 7 and y == 18 else gold_c))
+func _quest_icon(offer: bool, side: bool) -> ImageTexture:
+	var fill := Color("ff4035") if side else Color("ffda22")
+	var shine := Color("ff9984") if side else Color("fff5ad")
+	var edge := Color("340d08") if side else Color("392400")
+	var img := Image.create(18, 24, false, Image.FORMAT_RGBA8)
+	var bars: Array[Rect2i] = [Rect2i(7, 18, 4, 4)]
+	if offer:
+		bars.append_array([Rect2i(5, 2, 8, 4), Rect2i(3, 4, 4, 4),
+			Rect2i(11, 4, 4, 7), Rect2i(8, 9, 5, 4), Rect2i(7, 11, 4, 4)])
+	else:
+		bars.append(Rect2i(7, 3, 4, 12))
+	for bar in bars:
+		img.fill_rect(bar.grow(1), edge)
+	for bar in bars:
+		img.fill_rect(bar, fill)
+		img.fill_rect(Rect2i(bar.position, Vector2i(1, bar.size.y)), shine)
 	return ImageTexture.create_from_image(img)
 
 
@@ -711,6 +717,7 @@ func _apply_zone_atmosphere() -> void:
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color(0.04, 0.04, 0.07)
 		env.fog_enabled = false
+		(_zone_refs["church"]["aisle_fire"] as Node3D).visible = _is_night
 		var clights: Array = _zone_refs["church"]["lights"]
 		var csuns: Array = _zone_refs["church"]["sunbeams"]
 		if _is_night:
@@ -718,7 +725,7 @@ func _apply_zone_atmosphere() -> void:
 			env.ambient_light_energy = 0.30
 			_sun.light_energy = 0.12
 			for l in clights:
-				(l as OmniLight3D).light_energy = 0.15
+				(l as OmniLight3D).light_energy = 1.05
 			for sb in csuns:
 				(sb as Node3D).visible = false
 		else:
@@ -2240,6 +2247,11 @@ func _update_zone_animations(delta: float) -> void:
 		var fl: OmniLight3D = _zone_refs["village"]["forge_light"]
 		if fl != null:
 			fl.light_energy = 1.8 + sin(_time_acc * 12.0) * 0.30
+	elif _cur_zone == "church" and _is_night:
+		for candle in _zone_refs["church"]["aisle_lights"]:
+			var lamp := candle as OmniLight3D
+			var t := _time_acc + lamp.position.x + lamp.position.z
+			lamp.light_energy = 1.45 + sin(t * 8.3) * 0.10 + sin(t * 13.7) * 0.05
 	elif _cur_zone == "crypt":
 		var ci: int = 0
 		for cl in _zone_refs["crypt"]["candle_lights"]:
@@ -2556,6 +2568,31 @@ func _npc_has_quest(npc_id: String) -> bool:
 	return false
 
 
+func _quest_texture(id: String) -> ImageTexture:
+	var nid: String = id.split("@")[0]
+	if _npc_has_quest(nid):
+		match nid:
+			"maren":
+				return _main_offer_tex
+			"lyra_church":
+				if _herbs_collected >= 3:
+					return _quest_excl_tex
+				if _main == null or not bool(_main.g("lyra_asked", false)):
+					return _main_offer_tex
+			"lyra_crypt":
+				if _diary_read:
+					return _quest_excl_tex
+	# Investigation dialogue takes precedence over side quests in _interact_npc_talk.
+	if _main != null and _main.npc_marker(nid):
+		return null
+	if _side != null:
+		if _side.ready_to_turn_in(nid):
+			return _side_excl_tex
+		if _side.npc_marker(nid):
+			return _side_offer_tex
+	return null
+
+
 func _update_npcs_and_prompt(delta: float, busy: bool) -> void:
 	var near: Dictionary = _find_nearest_interaction()
 	var near_node: Node3D = near["node"] if (not near.is_empty() and near.has("node")) else null
@@ -2576,13 +2613,12 @@ func _update_npcs_and_prompt(delta: float, busy: bool) -> void:
 			var row_i: int = (int(n["dir"]) + 8) if is_mv else int(n["dir"])
 			var fps: float = 11.5 if is_mv else 5.8
 			spr.frame_coords = Vector2i(int(floor((_time_acc + ph) * fps)) % 12, row_i)
-		var main_q: bool = _npc_has_quest(str(n["id"])) or (_main != null and _main.npc_marker(str(n["id"])))
-		var side_q: bool = not main_q and _side != null and _side.npc_marker(str(n["id"]))
-		var has_q: bool = main_q or side_q
+		var marker := _quest_texture(str(n["id"]))
+		var has_q: bool = marker != null
 		var is_near: bool = (node == near_node)
 		bub.position.y = float(n["bub_y"]) + sin(_time_acc * (5.0 if has_q else 3.0) + ph) * (0.08 if has_q else 0.04)
 		if has_q:
-			bub.texture = _quest_excl_tex if main_q else _side_excl_tex
+			bub.texture = marker
 			bub.pixel_size = 0.024
 		else:
 			bub.texture = _bubble_hi_tex if is_near else _bubble_tex

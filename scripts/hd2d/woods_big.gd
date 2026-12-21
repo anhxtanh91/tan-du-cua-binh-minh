@@ -367,7 +367,10 @@ static func _build_ground(parent: Node3D, stream: PackedVector2Array) -> void:
 			var d: float = dist_to_line(p, stream)
 			# đáy khe nằm khuất dưới các tầng vách (_build_ravine); từ RAVINE_R trở ra là mặt đất phẳng
 			var depth: float = 1.0 - smoothstep(4.0, RAVINE_R - 0.05, d)
-			hts[iz * (nx + 1) + ix] = -4.3 * depth
+			# Recess only the render mesh beneath neighbouring floors at the perimeter.
+			var margin := minf(RECT.end.x - absf(p.x), RECT.end.y - absf(p.y))
+			var skirt := 0.03 * (1.0 - smoothstep(6.0, 9.0, margin))
+			hts[iz * (nx + 1) + ix] = -4.3 * depth - skirt
 			var mud: float = 0.0
 			cols[iz * (nx + 1) + ix] = Color(1.0, 1.0, 1.0).lerp(Color(0.58, 0.50, 0.40), mud)
 	var st: SurfaceTool = SurfaceTool.new()

@@ -587,6 +587,22 @@ static func build_church_interior(parent: Node3D) -> Dictionary:
 		parent.add_child(ol)
 		refs["lights"].append(ol)
 
+	# Keep the brass stands in place during the day. Toggle only fire and light.
+	var fire := Node3D.new()
+	fire.name = "AisleFire"
+	parent.add_child(fire)
+	fire.visible = false
+	refs["aisle_fire"] = fire
+	refs["aisle_lights"] = []
+	for x in [-1.96, 1.96]:
+		for z in [-0.6, 1.5, 3.6]:
+			var base := Vector3(x, 0.0, z)
+			_build_candelabra(parent, base, gold_m, paper_m, flame_m, fire)
+			for dx in [-0.24, 0.0, 0.24]:
+				_add_flame_glow(fire, base + Vector3(dx, 1.43 if dx == 0.0 else 1.37, 0), 0.19)
+			if z != 1.5:
+				_add_candle_light(fire, base + Vector3.UP * 1.6, 1.45, 4.5, refs["aisle_lights"])
+
 	return refs
 
 
@@ -641,7 +657,7 @@ static func _build_church_pew(parent: Node3D, pos: Vector3, wood_carved: Materia
 		add_box(pew, Vector3(0.61, 0.542, -0.03), Vector3(0.11, 0.02, 0.17), paper_m, false, false)
 
 
-static func _build_candelabra(parent: Node3D, pos: Vector3, gold_m: Material, wax_m: Material, flame_m: Material) -> void:
+static func _build_candelabra(parent: Node3D, pos: Vector3, gold_m: Material, wax_m: Material, flame_m: Material, fire: Node3D = null) -> void:
 	# Pedestal foot + fluted brass shaft + central cup + 2 curved side arms + 3 glowing wax candles
 	add_cyl(parent, pos + Vector3(0.0, 0.06, 0.0), 0.14, 0.22, 0.12, gold_m, 10, false, true)
 	add_cyl(parent, pos + Vector3(0.0, 0.62, 0.0), 0.04, 0.07, 1.05, gold_m, 8, false, true)
@@ -651,7 +667,7 @@ static func _build_candelabra(parent: Node3D, pos: Vector3, gold_m: Material, wa
 		var cy: float = 1.24 if arm_x == 0.0 else 1.18
 		add_cyl(parent, pos + Vector3(arm_x, cy - 0.03, 0.0), 0.065, 0.03, 0.05, gold_m, 8, false, false)
 		add_cyl(parent, pos + Vector3(arm_x, cy + 0.09, 0.0), 0.028, 0.032, 0.20, wax_m, 8, false, false)
-		add_cyl(parent, pos + Vector3(arm_x, cy + 0.22, 0.0), 0.008, 0.022, 0.07, flame_m, 6, false, false)
+		add_cyl(fire if fire != null else parent, pos + Vector3(arm_x, cy + 0.22, 0.0), 0.008, 0.022, 0.07, flame_m, 6, false, false)
 
 
 # ==============================================================================
@@ -679,7 +695,10 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	var mat_roof_terra: StandardMaterial3D = make_mat("res://assets/hd2d/roof_wood.png", Vector3(2.6, 2.0, 1.0), 0.82, Color(0.92, 0.64, 0.50))
 
 	# Lush village meadow floor
-	add_box(parent, Vector3(0.0, -0.25, 0.0), Vector3(96.0, 0.50, 96.0), mat_grass, true, false)
+	# The western apron used to cover 24 m of Dawnlight and its ravine.
+	var meadow := add_box(parent, Vector3(10.5, -0.25, 0.0), Vector3(75.0, 0.50, 96.0), mat_grass, true, false)
+	# Separate the rendered top from the wagon floor without moving its collider.
+	(meadow.mesh as BoxMesh).size.y = 0.476
 
 	# CENTRAL CIRCULAR COBBLESTONE PLAZA ("Quảng Trường & Giếng") at (0, 0, 0) — wide & open!
 	add_cyl(parent, Vector3(0.0, 0.01, 0.0), 6.2, 6.4, 0.06, mat_cobble, 24, false, false)
