@@ -152,7 +152,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.09"
+	tag.text = "OPEN WORLD  •  1.10"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)
@@ -830,10 +830,9 @@ func _toast(msg: String) -> void:
 
 
 # ------------------------------------------------------------ Opening Anime + In-Engine 3D Cutscene
-func _battle_shot(focus: Vector3, lens: float, duration: float) -> void:
+func _battle_shot(focus: Vector3, duration: float) -> void:
 	var shot := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	shot.tween_property(self, "_cam_target", focus - _cam_look_add, duration)
-	shot.tween_property(_cam, "fov", lens, duration)
 	await shot.finished
 
 
@@ -845,13 +844,11 @@ func _run_opening_sequence() -> void:
 
 	# Establish the battlefield with live actors and the gameplay camera.
 	_hud.visible = false
-	_cam_offset = Vector3(0.0, 6.8, 15.8)
 	_cam_target = _malakor_node.position + Vector3.UP*1.6 - _cam_look_add
 	_cam.position = _cam_target + _cam_offset
-	_cam.fov = 23.0
 	await _cinema_bars(true, 0.25)
 	await _fade_to(0.0, 0.75)
-	await _battle_shot(Vector3(0.0,1.25,-0.4),39.0,1.8)
+	await _battle_shot(Vector3(0.0,1.25,-0.4), 1.8)
 	_hud.visible = true
 	_toast("500 năm trước  ·  Tháp Black Tower")
 
@@ -862,18 +859,17 @@ func _run_opening_sequence() -> void:
 	await get_tree().create_timer(0.50).timeout
 
 	# Pan to Aelion on his rock ledge -> fires 1 detailed radiant 3D arrow -> "Bọn chúng đông quá!"
-	_cam_offset = Vector3(0.0, 4.8, 11.4)
-	await _battle_shot(_aelion_node.position + Vector3(1.2, 1.0, -0.35), 27.0, 0.86)
+	await _battle_shot(_aelion_node.position + Vector3(1.2, 1.0, -0.35), 0.86)
 	await _aelion_fire_arrow(true)
 	await _say([["Cung thủ Tiên Tộc", "Bọn chúng đông quá!"]])
 
 	# Pan to Thrain at the right stone arch -> leaps & slams warhammer -> "Cố gắng trụ vững!"
-	await _battle_shot(_thrain_node.position + Vector3(-1.0, 1.0, -0.35), 29.0, 1.05)
+	await _battle_shot(_thrain_node.position + Vector3(-1.0, 1.0, -0.35), 1.05)
 	await _thrain_cine_slam()
 	await _say([["Chiến binh Người Lùn", "Cố gắng trụ vững!"]])
 
 	# Pan to Protagonist (???) -> gleaming sword slash arc -> "Xông lên nào!"
-	await _battle_shot(_player.position + Vector3(0.0, 1.0, -0.35), 24.0, 0.82)
+	await _battle_shot(_player.position + Vector3(0.0, 1.0, -0.35), 0.82)
 	_p_combo = 3
 	_trigger_slash_visual()
 	_spawn_slash_fx_3d(_player.position, Vector2(0.25, -1.0).normalized(), _slash_hero_tex, Color(1.45, 1.32, 0.95, 1.0), 3.4, -22.0, 26.0, Color(1.0, 0.88, 0.48))
@@ -883,8 +879,7 @@ func _run_opening_sequence() -> void:
 	await _say([["???", "Xông lên nào!"]])
 
 	# Open combat!
-	_cam_offset = Vector3(0.0, 5.2, 13.8)
-	_battle_shot(_player.position + Vector3(0, 1.45, -2.4), 35.0, 0.55)
+	_battle_shot(_player.position + Vector3(0, 1.45, -2.4), 0.55)
 	await _cinema_bars(false, 0.55)
 	_stage = 1
 	_p_combo = 0
@@ -2142,8 +2137,7 @@ func _run_boss_explosion_finale() -> void:
 	await _cinema_bars(true, 0.28)
 
 	# 1. Boss Malakor collapses and BLAZES BLINDINGLY BRIGHT ("sáng rực lên")
-	# Khung hình cận cảnh: Quỷ Vương nằm giữa màn hình (look_at = target + (0, 1.75, -2.4))
-	_cam_offset = Vector3(2.4, 3.6, 6.6)
+	# Giữ khoảng cách máy quay: Quỷ Vương nằm giữa màn hình (look_at = target + (0, 1.75, -2.4))
 	_cam_target = _malakor_node.position + Vector3(0.0, -0.95, 2.3)
 	_play_sfx("clang", 0.0, 0.60)
 	_shake(0.35, 1.5)
@@ -2183,7 +2177,6 @@ func _run_boss_explosion_finale() -> void:
 	await get_tree().create_timer(1.6).timeout
 
 	# 3. Elf (Tiên) & Dwarf (Người Lùn) cry out ("sau đó tiên và người lùn hét lên")
-	_cam_offset = Vector3(0.0, 4.6, 10.8)
 	_cam_target = _aelion_node.position + Vector3(0.8, 0.6, 0.0)
 	_shake(0.32, 0.45)
 	await get_tree().create_timer(0.28).timeout
@@ -2236,7 +2229,7 @@ func _update_camera(delta: float) -> void:
 			_shake_amp = 0.0
 
 	_cam.position = _cam.position.lerp(_cam_target + _cam_offset, clampf(delta * 5.5, 0.0, 1.0)) + shake_v
-	_cam.look_at(_cam_target + _cam_look_add, Vector3.UP)
+	_cam.look_at(_cam.position - _cam_offset + _cam_look_add - shake_v, Vector3.UP)
 
 
 # ------------------------------------------------------------ Malakor shatter (v0.93)

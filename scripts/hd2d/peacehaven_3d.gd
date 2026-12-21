@@ -1041,15 +1041,14 @@ func _apply_light_dict(d: Dictionary) -> void:
 # ==============================================================================
 # STORY OPENING (CẢNH 1 & CẢNH 2) & ENTITY STATE MACHINE
 # ==============================================================================
-func _frame_shot(subject: Vector3, lens: float, duration: float) -> Tween:
+func _frame_shot(subject: Vector3, duration: float) -> Tween:
 	var shot := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	shot.tween_property(self, "_cam_target", subject - _cam_look_add, duration)
-	shot.tween_property(_cam, "fov", lens, duration)
 	return shot
 
 
 func _return_shot() -> void:
-	await _frame_shot(_compute_cam_desired() + _cam_look_add, 36.0, 0.68).finished
+	await _frame_shot(_compute_cam_desired() + _cam_look_add, 0.68).finished
 
 
 func _start_chapter1_opening() -> void:
@@ -1067,8 +1066,7 @@ func _start_chapter1_opening() -> void:
 	_set_kael_in_bed(true)
 	_cam_target = ZONE_OFFSETS["backroom"] + Vector3(2.25, 0.65, -1.6) - _cam_look_add
 	_cam.position = _cam_target + _cam_offset
-	_cam.fov = 18.0
-	_frame_shot(ZONE_OFFSETS["backroom"] + Vector3(1.42,0.86,-1.72), 23.0, 1.6)
+	_frame_shot(ZONE_OFFSETS["backroom"] + Vector3(1.42,0.86,-1.72), 1.6)
 	var tw: Tween = create_tween()
 	tw.tween_property(_fade_rect, "color:a", 0.0, 1.65)
 	await tw.finished
@@ -1109,7 +1107,7 @@ func _run_scene2_lyra_intro() -> void:
 	_cinematic_lock = true
 	_play_sfx("clang", -10.0, 0.65)
 	_lyra_backroom.visible = true
-	_frame_shot(ZONE_OFFSETS["backroom"] + Vector3(-1.26,0.96,1.32), 26.0, 0.72)
+	_frame_shot(ZONE_OFFSETS["backroom"] + Vector3(-1.26,0.96,1.32), 0.72)
 	_lyra_backroom.position = Vector3(-2.8, 0.0, 1.85)
 	var bubble: Sprite3D = _npc_dict("lyra_backroom")["bub"]
 	bubble.visible = false
@@ -1127,7 +1125,7 @@ func _run_scene2_lyra_intro() -> void:
 	await tw.finished
 	_set_npc_motion("lyra_backroom", 4, true)
 	var pair := (_player.position + ZONE_OFFSETS["backroom"] + stand_p) * 0.5
-	_frame_shot(pair + Vector3.UP * 0.65, 20.0, 1.12)
+	_frame_shot(pair + Vector3.UP * 0.65, 1.12)
 	var tw_n: Tween = create_tween()
 	tw_n.tween_property(_lyra_backroom, "position", stand_p, 1.16)
 	await tw_n.finished
@@ -1163,7 +1161,6 @@ func _run_scene2_lyra_intro() -> void:
 		["Nữ tu Lyra", "Uống bát thảo dược này đi. Khi thấy đỡ hơn, hãy đi qua gian chính Nhà Thờ ra quảng trường Làng Peacehaven hít thở không khí trong lành nhé."],
 	])
 
-	await _frame_shot(pair + Vector3.UP*0.62, 10.0, 0.58).finished
 	await medicine.serve()
 	medicine.queue_free()
 	bubble.visible = true
@@ -1271,7 +1268,7 @@ func _interact_object(id: String) -> void:
 			_toast("Chiếc ghế đẩu gỗ đã trống.")
 			return
 		_cinematic_lock = true
-		await _frame_shot(ZONE_OFFSETS["backroom"] + Vector3(0.62,0.44,-2.24), 12.0, 0.72).finished
+		await _frame_shot(ZONE_OFFSETS["backroom"] + Vector3(0.62,0.44,-2.24), 0.72).finished
 		_sword_picked = true
 		SaveManager.give_item("weapon_chipped_greatsword", true)
 		SaveManager.give_item("key_item_kael_nametag", true)
@@ -1451,7 +1448,7 @@ func _meet_maren() -> void:
 	var toward := _player.position - start
 	toward.y = 0
 	var step := minf(0.85, maxf(0, toward.length() - 1.15))
-	_frame_shot((start + _player.position)*0.5 + Vector3.UP*0.65, 22.0, 0.72)
+	_frame_shot((start + _player.position)*0.5 + Vector3.UP*0.65, 0.72)
 	if step > 0.05 and start.lerp(_player.position, 0.5).length() > 2.0:
 		_set_npc_motion("maren", _vec_to_dir8(Vector2(toward.x,toward.z)), true)
 		var walk := create_tween()
@@ -1573,15 +1570,15 @@ func _run_crypt_discovery_cutscene() -> void:
 	_crypt_cutscene_seen = true
 	_cinematic_lock = true
 	var zoff: Vector3 = ZONE_OFFSETS["crypt"]
-	await _frame_shot(_toma_crypt.global_position + Vector3(-0.55,0.78,0), 21.0, 1.38).finished
+	await _frame_shot(_toma_crypt.global_position + Vector3(-0.55,0.78,0), 1.38).finished
 	_play_sfx("hiss", -3.0, 0.78)
 	_shake(0.24, 0.45)
-	await _frame_shot(zoff + Vector3(-0.35,2.15,-3.0), 23.0, 1.15).finished
+	await _frame_shot(zoff + Vector3(-0.35,2.15,-3.0), 1.15).finished
 	await _say([
 		["Kael", "Đó là... Nữ Tu Lyra?! Hình dạng cô ta đang biến dị bóng tối... và đang rút sinh lực từ người lữ hành bị trói trên bàn đá bơm thẳng vào Pha Lê Kết Giới!"],
 	])
 	var book: Node3D = _zone_refs["crypt"]["diary_node"]
-	await _frame_shot(book.global_position, 16.0, 1.18).finished
+	await _frame_shot(book.global_position, 1.18).finished
 	await _say([
 		["Kael", "Có một cuốn nhật ký đẫm máu trên bục đá bên trái lối vào. Phải đọc nó trước khi quyết định!"],
 	])
@@ -2858,7 +2855,7 @@ func _update_camera(delta: float) -> void:
 		if _shake_t <= 0.0:
 			_shake_amp = 0.0
 	_cam.position = _cam.position.lerp(_cam_target + _cam_offset, clampf(delta * 5.5, 0.0, 1.0)) + sv
-	_cam.look_at(_cam_target + _cam_look_add, Vector3.UP)
+	_cam.look_at(_cam.position - _cam_offset + _cam_look_add - sv, Vector3.UP)
 
 
 ## Người dùng: chưa nhận nhiệm vụ (Lyra chưa nhờ hái) thì không hiện đếm "x/3".
