@@ -1121,7 +1121,7 @@ func _run_scene2_lyra_intro() -> void:
 	bubble.visible = false
 	var medicine := preload("res://scripts/hd2d/medicine_scene.gd").new()
 	_zone_roots["backroom"].add_child(medicine)
-	medicine.setup(_lyra_backroom,_player)
+	medicine.setup(_lyra_backroom,_player,_player_spr)
 	var k_local: Vector3 = _player.position - ZONE_OFFSETS["backroom"]
 	var side := 1.0 if k_local.x >= -0.7 else -1.0
 	var stand_p := Vector3(k_local.x-side*0.84,0.0,k_local.z)
@@ -1183,7 +1183,6 @@ func _run_scene2_lyra_intro() -> void:
 	retreat.tween_property(_lyra_backroom, "position", stand_p, 0.4)
 	await retreat.finished
 	_face_each_other("lyra_backroom")
-	medicine.queue_free()
 	bubble.visible = true
 	await _return_shot()
 	_lyra_intro_done = true
@@ -1195,12 +1194,15 @@ func _run_scene2_lyra_intro() -> void:
 	_set_npc_motion("lyra_backroom", 0, true)
 	var tw2a: Tween = create_tween()
 	tw2a.tween_property(_lyra_backroom, "position", turn, 0.95)
+	tw2a.parallel().tween_property(medicine, "facing", 0.0, 0.18)
 	await tw2a.finished
 	# Segment 2 exit: Walk West back through left wooden door (dir 2 = West, WALK row 10!)
 	_set_npc_motion("lyra_backroom", 2, true)
 	var tw2b: Tween = create_tween()
 	tw2b.tween_property(_lyra_backroom, "position", Vector3(-2.9, 0.0, 1.85), 0.85)
+	tw2b.parallel().tween_property(medicine, "facing", -1.0, 0.18)
 	await tw2b.finished
+	medicine.queue_free()
 	_set_npc_motion("lyra_backroom", 6, false)
 	_lyra_backroom.visible = false
 	_cinematic_lock = false
