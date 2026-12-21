@@ -10,10 +10,42 @@ extends RefCounted
 
 const HOUSE_SCALE: float = 1.4
 
+# Reuse the original grain and mortar patterns across all instances of a material.
+static var _relief_maps: Dictionary = {}
+
+
+static func surface_detail(mat: StandardMaterial3D, strength: float) -> void:
+	var tex := mat.albedo_texture
+	if tex == null:
+		return
+	var key := tex.resource_path
+	if key.is_empty():
+		return
+	if not _relief_maps.has(key):
+		var img := tex.get_image()
+		if img == null or (img.is_compressed() and img.decompress() != OK):
+			return
+		img.clear_mipmaps()
+		if maxi(img.get_width(), img.get_height()) > 256:
+			var ratio := 256.0 / maxi(img.get_width(), img.get_height())
+			img.resize(maxi(1, roundi(img.get_width()*ratio)), maxi(1, roundi(img.get_height()*ratio)))
+		img.convert(Image.FORMAT_L8)
+		img.bump_map_to_normal_map(1.8)
+		img.generate_mipmaps()
+		_relief_maps[key] = ImageTexture.create_from_image(img)
+	mat.normal_enabled = true
+	mat.normal_texture = _relief_maps[key]
+	mat.normal_scale = strength
+
+
 static func make_mat(tex_path: String, uv_scale: Vector3 = Vector3(1, 1, 1), roughness: float = 0.88, tint: Color = Color.WHITE) -> StandardMaterial3D:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	if tex_path != "" and ResourceLoader.exists(tex_path):
 		mat.albedo_texture = load(tex_path)
+		for prefix in ["wall_", "roof_", "wood_", "door_", "gable_", "cobble", "ground_", "stone", "soil_", "carpet_"]:
+			if tex_path.get_file().begins_with(prefix):
+				surface_detail(mat, 0.42 if roughness > 0.8 else 0.25)
+				break
 	mat.albedo_color = tint
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	mat.uv1_scale = uv_scale
@@ -194,6 +226,26 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(beam)
 	refs["sunbeam"] = beam
+	var dust := CPUParticles3D.new()
+	dust.amount = 42
+	dust.lifetime = 6.0
+	dust.preprocess = 5.0
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(0.85, 1.12, 0.48)
+	dust.direction = Vector3(0.25, 0.4, 0.8)
+	dust.gravity = Vector3(0, -0.018, 0)
+	dust.initial_velocity_min = 0.04
+	dust.initial_velocity_max = 0.14
+	dust.scale_amount_min = 0.4
+	var speck := QuadMesh.new()
+	speck.size = Vector2(0.022, 0.022)
+	var mote := StandardMaterial3D.new()
+	mote.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mote.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mote.albedo_color = Color("ffe5ad")
+	speck.material = mote
+	dust.mesh = speck
+	beam.add_child(dust)
 	var sun_ol: OmniLight3D = OmniLight3D.new()
 	sun_ol.light_color = Color(0.90, 0.93, 1.0)
 	sun_ol.light_energy = 1.7
@@ -356,6 +408,19 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	tag_mat.emission_energy_multiplier = 1.6
 	add_box(sw_root, Vector3(0.16, 0.04, 0.16), Vector3(0.20, 0.025, 0.12), tag_mat, false, false)
 	refs["sword_node"] = sw_root
+	for i in range(4):
+		add_box(sw_root, Vector3(-0.52 + i * 0.04, 0.028, 0), Vector3(0.014, 0.047, 0.058), brass_mat, false, false)
+	var engraving := Label3D.new()
+	engraving.text = "KAEL"
+	engraving.font_size = 48
+	engraving.pixel_size = 0.00125
+	engraving.modulate = Color("482b16")
+	engraving.outline_size = 0
+	engraving.position = Vector3(0.16, 0.056, 0.16)
+	engraving.rotation.x = -PI/2
+	sw_root.add_child(engraving)
+	for stripe in range(5):
+		add_box(kb, Vector3(bed_x - 0.7 + 0.22 * stripe, 0.565, bed_z + 0.02), Vector3(0.018, 0.012, 0.62), fold_m, false, false)
 
 	# --- cửa gỗ vòm ở vách trái phía trước (ra gian chính nhà thờ)
 	var door_tex: StandardMaterial3D = make_mat("res://assets/hd2d/door_arch_wood.png", Vector3(1.0, 1.0, 1.0), 0.82, Color.WHITE)
@@ -1005,6 +1070,10 @@ static func _add_window(parent: Node3D, pos: Vector3, size: Vector2, win_mats: A
 	wq.material_override = wm
 	wq.position = pos
 	parent.add_child(wq)
+	var sill := make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3.ONE, 0.9, Color("855437"))
+	add_box(parent, pos + Vector3(0, -size.y*0.5, 0.055), Vector3(size.x + 0.16, 0.07, 0.16), sill, false, true)
+	for side in [-1.0,1.0]:
+		add_box(parent, pos + Vector3(side*size.x*0.35, -size.y*0.5-0.09, 0.045), Vector3(0.07, 0.16, 0.11), sill, false, true)
 
 
 static func _add_banner(parent: Node3D, pos: Vector3, size: Vector2) -> void:
@@ -1035,6 +1104,20 @@ static func _build_market_stall(parent: Node3D, pos: Vector3, mat_wood: Material
 			add_box(st, Vector3(px, 1.05, pz), Vector3(0.10, 2.1, 0.10), mat_wood, false, true)
 	var roof: MeshInstance3D = add_box(st, Vector3(0.0, 2.12, 0.0), Vector3(2.45, 0.14, 1.35), cloth_m, false, true)
 	roof.rotation_degrees = Vector3(12.0, 0.0, 0.0)
+	var trim := StandardMaterial3D.new()
+	trim.albedo_color = Color("f2ce89")
+	for i in range(11):
+		add_box(st, Vector3((i-5)*0.22, 1.90, 0.64), Vector3(0.218, 0.2, 0.045), trim if i%2 else cloth_m, false, false)
+	for row in range(3):
+		var x := (row-1)*0.62
+		var fruit := StandardMaterial3D.new()
+		fruit.albedo_color = [Color("ca4025"),Color("ecaf35"),Color("8eac4b")][row]
+		for z in [-0.28,0.28]:
+			add_box(st, Vector3(x,0.89,z),Vector3(0.59,0.12,0.035),mat_wood,false)
+			add_box(st, Vector3(x+z,0.89,0),Vector3(0.035,0.12,0.54),mat_wood,false)
+		for j in range(10):
+			var center := Vector3(x+0.16*(j%3-1),0.93,0.16*(floori(j/3.0)-1)) if j<9 else Vector3(x+0.06,1.05,0.05)
+			add_cyl(st,center,0.058,0.081,0.14,fruit,8,false,false)
 
 
 static func _well_tex(name: String, tint: Color = Color.WHITE, rough: float = 0.9) -> StandardMaterial3D:
@@ -1789,6 +1872,11 @@ static func build_church_crypt(parent: Node3D) -> Dictionary:
 	diary.position = Vector3(-2.8, 1.02, 2.8)
 	parent.add_child(diary)
 	refs["diary_node"] = diary
+	var parchment := StandardMaterial3D.new()
+	parchment.albedo_color = Color("d7b886")
+	add_box(diary, Vector3(0.012,0,0.01), Vector3(0.37,0.042,0.28), parchment,false,false)
+	add_box(diary, Vector3(-0.14,0.038,0), Vector3(0.018,0.008,0.26), parchment,false,false)
+	add_box(diary, Vector3(0.13,0.04,0),Vector3(0.12,0.012,0.045),parchment,false,false)
 
 	_build_crypt_candles(parent, refs)
 	return refs

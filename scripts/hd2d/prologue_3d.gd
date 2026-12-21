@@ -153,7 +153,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.06"
+	tag.text = "OPEN WORLD  •  1.07"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)
@@ -326,6 +326,8 @@ func _build_battlefield_3d() -> void:
 	var mat_floor: StandardMaterial3D = _make_mat("res://assets/hd2d/cobble.png", Vector3(11.0, 9.0, 1.0), 0.92, Color(0.42, 0.34, 0.36))
 	var mat_outer: StandardMaterial3D = _make_mat("res://assets/env/ground_void.png", Vector3(18.0, 14.0, 1.0), 0.96, Color(0.32, 0.22, 0.26))
 	var mat_basalt: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(3.0, 1.2, 1.0), 0.94, Color(0.34, 0.28, 0.32))
+	for rock in [mat_floor, mat_outer, mat_basalt]:
+		preload("res://scripts/hd2d/ch1_builders.gd").surface_detail(rock, 0.42)
 	var mat_obsidian: StandardMaterial3D = StandardMaterial3D.new()
 	mat_obsidian.albedo_color = Color(0.10, 0.07, 0.13)
 	mat_obsidian.roughness = 0.72
@@ -828,6 +830,13 @@ func _toast(msg: String) -> void:
 
 
 # ------------------------------------------------------------ Opening Anime + In-Engine 3D Cutscene
+func _battle_shot(focus: Vector3, lens: float, duration: float) -> void:
+	var shot := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	shot.tween_property(self, "_cam_target", focus - _cam_look_add, duration)
+	shot.tween_property(_cam, "fov", lens, duration)
+	await shot.finished
+
+
 func _run_opening_sequence() -> void:
 	_cinematic_lock = true
 	_drone.play()
@@ -855,20 +864,17 @@ func _run_opening_sequence() -> void:
 
 	# Pan to Aelion on his rock ledge -> fires 1 detailed radiant 3D arrow -> "Bọn chúng đông quá!"
 	_cam_offset = Vector3(0.0, 4.8, 11.4)
-	_cam_target = _aelion_node.position + Vector3(1.2, 0.6, 0.0)
-	await get_tree().create_timer(0.45).timeout
+	await _battle_shot(_aelion_node.position + Vector3(1.2, 1.0, -0.35), 27.0, 0.86)
 	await _aelion_fire_arrow(true)
 	await _say([["Cung thủ Tiên Tộc", "Bọn chúng đông quá!"]])
 
 	# Pan to Thrain at the right stone arch -> leaps & slams warhammer -> "Cố gắng trụ vững!"
-	_cam_target = _thrain_node.position + Vector3(-1.0, 0.6, 0.0)
-	await get_tree().create_timer(0.40).timeout
+	await _battle_shot(_thrain_node.position + Vector3(-1.0, 1.0, -0.35), 29.0, 1.05)
 	await _thrain_cine_slam()
 	await _say([["Chiến binh Người Lùn", "Cố gắng trụ vững!"]])
 
 	# Pan to Protagonist (???) -> gleaming sword slash arc -> "Xông lên nào!"
-	_cam_target = _player.position + Vector3(0.0, 0.6, -0.5)
-	await get_tree().create_timer(0.35).timeout
+	await _battle_shot(_player.position + Vector3(0.0, 1.0, -0.35), 24.0, 0.82)
 	_p_combo = 3
 	_trigger_slash_visual()
 	_spawn_slash_fx_3d(_player.position, Vector2(0.25, -1.0).normalized(), _slash_hero_tex, Color(1.45, 1.32, 0.95, 1.0), 3.4, -22.0, 26.0, Color(1.0, 0.88, 0.48))
@@ -879,7 +885,8 @@ func _run_opening_sequence() -> void:
 
 	# Open combat!
 	_cam_offset = Vector3(0.0, 5.2, 13.8)
-	await _cinema_bars(false, 0.30)
+	_battle_shot(_player.position + Vector3(0, 1.45, -2.4), 35.0, 0.55)
+	await _cinema_bars(false, 0.55)
 	_stage = 1
 	_p_combo = 0
 	_cinematic_lock = false

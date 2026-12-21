@@ -932,6 +932,52 @@ func _apply_light_dict(d: Dictionary) -> void:
 # ==============================================================================
 # STORY OPENING (CẢNH 1 & CẢNH 2) & ENTITY STATE MACHINE
 # ==============================================================================
+func _frame_shot(subject: Vector3, lens: float, duration: float) -> Tween:
+	var shot := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	shot.tween_property(self, "_cam_target", subject - _cam_look_add, duration)
+	shot.tween_property(_cam, "fov", lens, duration)
+	return shot
+
+
+func _return_shot() -> void:
+	await _frame_shot(_compute_cam_desired() + _cam_look_add, 36.0, 0.68).finished
+
+
+func _medicine_bowl() -> Node3D:
+	var bowl := Node3D.new()
+	_lyra_backroom.add_child(bowl)
+	bowl.position = Vector3(0.26, 0.84, 0.24)
+	var clay := StandardMaterial3D.new()
+	clay.albedo_color = Color("a86641")
+	var brew := StandardMaterial3D.new()
+	brew.albedo_color = Color("93d5a0")
+	brew.emission_enabled = true
+	brew.emission = Color("346445")
+	BUILDERS.add_cyl(bowl, Vector3.ZERO, 0.19, 0.105, 0.15, clay, 16, false, false)
+	BUILDERS.add_cyl(bowl, Vector3.UP*0.077, 0.168, 0.168, 0.009, brew, 16, false, false)
+	var steam := CPUParticles3D.new()
+	steam.position.y = 0.1
+	steam.amount = 14
+	steam.lifetime = 1.25
+	steam.direction = Vector3.UP
+	steam.spread = 19.0
+	steam.gravity = Vector3(0.07,0.12,0)
+	steam.initial_velocity_min = 0.20
+	steam.initial_velocity_max = 0.34
+	var mist := QuadMesh.new()
+	mist.size = Vector2(0.09,0.12)
+	var haze := StandardMaterial3D.new()
+	haze.albedo_texture = load("res://assets/hd2d/sunbeam_soft.png")
+	haze.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	haze.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	haze.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	haze.albedo_color = Color(0.58,1.0,0.72,0.58)
+	mist.material = haze
+	steam.mesh = mist
+	bowl.add_child(steam)
+	return bowl
+
+
 func _start_chapter1_opening() -> void:
 	_is_night = false
 	_tod_idx = 1
@@ -945,9 +991,14 @@ func _start_chapter1_opening() -> void:
 	_fade_rect.color.a = 1.0
 	_cinematic_lock = true
 	_set_kael_in_bed(true)
+	_cam_target = ZONE_OFFSETS["backroom"] + Vector3(2.25, 0.65, -1.6) - _cam_look_add
+	_cam.position = _cam_target + _cam_offset
+	_cam.fov = 18.0
+	_frame_shot(ZONE_OFFSETS["backroom"] + Vector3(1.42,0.86,-1.72), 23.0, 1.6)
 	var tw: Tween = create_tween()
-	tw.tween_property(_fade_rect, "color:a", 0.0, 1.1)
+	tw.tween_property(_fade_rect, "color:a", 0.0, 1.65)
 	await tw.finished
+	await _return_shot()
 	_cinematic_lock = false
 	_sync_hud()
 	_toast("Cảnh 1 · Căn Phòng Mùi Thuốc Đắng (06:00) — Thử cử động (WASD) và kiểm tra ghế đẩu cạnh giường [F]")
@@ -984,6 +1035,8 @@ func _run_scene2_lyra_intro() -> void:
 	_cinematic_lock = true
 	_play_sfx("clang", -10.0, 0.65)
 	_lyra_backroom.visible = true
+	var bowl := _medicine_bowl()
+	_frame_shot(ZONE_OFFSETS["backroom"] + Vector3(-1.26,0.96,1.32), 26.0, 0.72)
 	_lyra_backroom.position = Vector3(-2.8, 0.0, 1.85)
 	# Segment 1: Walk East from left wooden door across rug (dir 6 = East, WALK row 14!)
 	_set_npc_motion("lyra_backroom", 6, true)
@@ -997,8 +1050,10 @@ func _run_scene2_lyra_intro() -> void:
 	var k_local: Vector3 = _player.position - zoff_b
 	# Chỗ trống sát tường sau, giữa ghế đẩu và bàn thuốc: Kael luôn ở phía trước (gần camera) hơn cô ấy
 	var stand_p: Vector3 = Vector3(clampf(k_local.x - 1.0, -0.9, -0.2), 0.0, -2.55)
+	var pair := (_player.position + zoff_b + stand_p) * 0.5
+	_frame_shot(pair + Vector3.UP * 0.65, 20.0, 1.12)
 	var tw_n: Tween = create_tween()
-	tw_n.tween_property(_lyra_backroom, "position", stand_p, 0.75)
+	tw_n.tween_property(_lyra_backroom, "position", stand_p, 1.16)
 	await tw_n.finished
 	# Stop & both turn to face each other!
 	_face_each_other("lyra_backroom")
@@ -1032,6 +1087,15 @@ func _run_scene2_lyra_intro() -> void:
 		["Nữ tu Lyra", "Uống bát thảo dược này đi. Khi thấy đỡ hơn, hãy đi qua gian chính Nhà Thờ ra quảng trường Làng Peacehaven hít thở không khí trong lành nhé."],
 	])
 
+	var hand := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	hand.tween_property(bowl, "global_position", _player.global_position + Vector3(-0.17, 1.15, 0.24), 0.76)
+	hand.tween_property(bowl, "rotation:x", -0.52, 0.42)
+	hand.tween_interval(0.3)
+	hand.tween_property(bowl, "global_position", _lyra_backroom.global_position + Vector3(0.26,0.84,0.24), 0.6)
+	hand.parallel().tween_property(bowl, "rotation:x", 0.0, 0.5)
+	await hand.finished
+	bowl.queue_free()
+	await _return_shot()
 	_lyra_intro_done = true
 	if _hud != null and _hud.has_method("set_vitals"):
 		_hud.call("set_vitals", true)
@@ -1134,19 +1198,24 @@ func _interact_object(id: String) -> void:
 		if _sword_picked:
 			_toast("Chiếc ghế đẩu gỗ đã trống.")
 			return
+		_cinematic_lock = true
+		await _frame_shot(ZONE_OFFSETS["backroom"] + Vector3(0.62,0.44,-2.24), 12.0, 0.72).finished
 		_sword_picked = true
 		SaveManager.give_item("weapon_chipped_greatsword", true)
 		SaveManager.give_item("key_item_kael_nametag", true)
 		SaveManager.s("kael_status/assumed_name", "KAEL")
 		SaveManager.add_codex("RELIC_KAEL_NAMETAG")
-		_refresh_story_entities()
 		_sync_hud()
 		await _say([
 			["Kael", "Một thanh Trường Kiếm Sứt Mẻ... và tấm thẻ kim loại khắc đúng một chữ: KAEL."],
 			["Kael", "Ký ức trắng xóa... có lẽ 'Kael' chính là tên của mình."],
 		])
+		_refresh_story_entities()
 		if not _lyra_intro_done:
-			_run_scene2_lyra_intro()
+			await _run_scene2_lyra_intro()
+		else:
+			await _return_shot()
+			_cinematic_lock = false
 	elif id == "bench_sit":
 		_p_sitting = true
 		_player.position = ZONE_OFFSETS["village"] + Vector3(-3.4, 0.05, -1.75)
@@ -1304,6 +1373,24 @@ func _face_each_other(npc_id: String) -> int:
 	return prev
 
 
+func _meet_maren() -> void:
+	_cinematic_lock = true
+	var start := _maren_village.global_position
+	var toward := _player.position - start
+	toward.y = 0
+	var step := minf(0.85, maxf(0, toward.length() - 1.15))
+	_frame_shot((start + _player.position)*0.5 + Vector3.UP*0.65, 22.0, 0.72)
+	if step > 0.05 and start.lerp(_player.position, 0.5).length() > 2.0:
+		_set_npc_motion("maren", _vec_to_dir8(Vector2(toward.x,toward.z)), true)
+		var walk := create_tween()
+		walk.tween_property(_maren_village,"global_position",start + toward.normalized()*step,0.62)
+		await walk.finished
+	_face_each_other("maren")
+	await _interact_npc_talk("maren")
+	await _return_shot()
+	_cinematic_lock = false
+
+
 func _interact_npc(id: String) -> void:
 	var prev_dir: int = _face_each_other(id)
 	await _interact_npc_talk(id)
@@ -1414,14 +1501,19 @@ func _run_crypt_discovery_cutscene() -> void:
 	_crypt_cutscene_seen = true
 	_cinematic_lock = true
 	var zoff: Vector3 = ZONE_OFFSETS["crypt"]
-	_cam_target = zoff + Vector3(0.0, 1.4, -2.4)
+	await _frame_shot(_toma_crypt.global_position + Vector3(-0.55,0.78,0), 21.0, 1.38).finished
 	_play_sfx("hiss", -3.0, 0.78)
 	_shake(0.24, 0.45)
-	await get_tree().create_timer(1.1).timeout
+	await _frame_shot(zoff + Vector3(-0.35,2.15,-3.0), 23.0, 1.15).finished
 	await _say([
 		["Kael", "Đó là... Nữ Tu Lyra?! Hình dạng cô ta đang biến dị bóng tối... và đang rút sinh lực từ người lữ hành bị trói trên bàn đá bơm thẳng vào Pha Lê Kết Giới!"],
+	])
+	var book: Node3D = _zone_refs["crypt"]["diary_node"]
+	await _frame_shot(book.global_position, 16.0, 1.18).finished
+	await _say([
 		["Kael", "Có một cuốn nhật ký đẫm máu trên bục đá bên trái lối vào. Phải đọc nó trước khi quyết định!"],
 	])
+	await _return_shot()
 	_cinematic_lock = false
 
 
@@ -2043,6 +2135,10 @@ func _physics_process(delta: float) -> void:
 		_update_clock(delta)
 		_update_schedules(delta)
 		_update_player(delta)
+		if _cur_zone == "village" and not _maren_intro_done and _npc_has_quest("maren") and _maren_village.is_visible_in_tree():
+			var gap := _player.position.distance_to(_maren_village.global_position)
+			if gap < 2.65 and _player.position.length() < 5.0:
+				_meet_maren()
 		if _cur_zone != "woods":
 			for e in _woods_enemies:
 				if e["dead"]:
@@ -2240,6 +2336,8 @@ func _fade_terrain_wall(wall: MeshInstance3D, tgt: float, delta: float) -> void:
 func _update_zone_animations(delta: float) -> void:
 	if _cur_zone == "backroom":
 		var b_lights: Array = _zone_refs["backroom"]["lights"]
+		(_zone_refs["backroom"]["sunbeam"] as Node3D).visible = not _is_night
+		(b_lights[0] as OmniLight3D).visible = not _is_night
 		if b_lights.size() >= 3:
 			(b_lights[1] as OmniLight3D).light_energy = 1.30 + sin(_time_acc * 11.0) * 0.16
 			(b_lights[2] as OmniLight3D).light_energy = 1.80 + cos(_time_acc * 8.5) * 0.14

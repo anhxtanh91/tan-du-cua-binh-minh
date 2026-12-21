@@ -28,6 +28,7 @@ static func tri_mat(name: String, scale_m: float, tint: Color = Color.WHITE) -> 
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE / scale_m
 	m.roughness = 0.95
+	B.surface_detail(m, 0.16 if name == "grass_top" else 0.32)
 	_cache[key] = m
 	return m
 
