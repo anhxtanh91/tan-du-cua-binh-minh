@@ -20,8 +20,8 @@ const O := preload("res://scripts/hd2d/octo_terrain.gd")
 ## Các tầng: điểm điều khiển đường viền (khép kín, nối bằng Catmull-Rom), độ cao mặt tầng, độ cao chân vách.
 const SHELVES := [
 	{"name": "north", "h": 1.38, "base": 0.0, "pts": [
-		Vector2(-22.8, -2.4), Vector2(-22.8, 2.6), Vector2(-21, 6.5),
-		Vector2(-20.3, 10.6), Vector2(-19.4, 11.85), Vector2(-12, 11.9),
+		Vector2(-22.8, -2.4), Vector2(-22.8, 2.6), Vector2(-22.55, 6.5),
+		Vector2(-22.15, 10.6), Vector2(-21.2, 11.85), Vector2(-12, 11.9),
 		Vector2(-4.4, 11.85), Vector2(-3.75, 10.8), Vector2(-3.55, 7.75), Vector2(-2.95, 7.05),
 		Vector2(3.5, 7.0), Vector2(9, 6.75), Vector2(14, 7.1), Vector2(19, 7.0),
 		Vector2(21.9,6.9), Vector2(22.6,5.8), Vector2(22.8,0), Vector2(23.3,-4.2),
@@ -49,6 +49,7 @@ const SHELVES := [
 ## tầng, điểm trên mép tầng (x, z), hướng đi xuống (x, z), bề rộng.
 const STAIRS := [
 	["north", Vector2(15,-17.2), Vector2.UP, 2.7], # lối xuống nghĩa trang
+	["north", Vector2(-14.6,11.9), Vector2.DOWN, 3.2],
 	["north", Vector2(0.0, 7.0), Vector2.DOWN, 4.8],
 	["north", Vector2(-22.8, 0.0), Vector2.LEFT, 3.3],
 	["north", Vector2(20.2, 7.0), Vector2.DOWN, 3.4],

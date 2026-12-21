@@ -10,6 +10,11 @@ extends RefCounted
 
 const CHURCH_FRONT := Vector3(-14.6,0.0,-15.4)
 const GRAVEYARD := Vector3(15.0, 0.0, -25.7)
+const VILLAGE_BENCHES := [
+	Vector2(-3.4,-2.1),Vector2(14,27),Vector2(39,3),Vector2(24,-9),
+	Vector2(17.35,-8.05),Vector2(-20.3,9.96),Vector2(7.2,24.4),Vector2(31.7,8.0),
+	Vector2(-2.65,-16.45),Vector2(41.85,-9.15)
+]
 const HOUSE_SCALE: float = 1.4
 
 # Reuse the original grain and mortar patterns across all instances of a material.
@@ -756,9 +761,9 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	var mat_stone: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(3.0, 1.0, 1.0), 0.92, Color(0.86, 0.84, 0.80))
 	var mat_wood: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(2.0, 1.0, 1.0), 0.90, Color(0.76, 0.62, 0.46))
 	var mat_soil: StandardMaterial3D = make_mat("res://assets/hd2d/soil_garden.png", Vector3(1.0, 1.0, 1.0), 0.96, Color.WHITE)
-	var mat_roof_slate: StandardMaterial3D = make_mat("res://assets/hd2d/roof_slate.png", Vector3(2.8, 2.0, 1.0), 0.78, Color(0.78, 0.88, 0.92))
-	var mat_roof_gold: StandardMaterial3D = make_mat("res://assets/hd2d/roof_wood.png", Vector3(2.6, 2.0, 1.0), 0.80, Color(1.0, 0.96, 0.88))
-	var mat_roof_terra: StandardMaterial3D = make_mat("res://assets/hd2d/roof_wood.png", Vector3(2.6, 2.0, 1.0), 0.82, Color(0.92, 0.64, 0.50))
+	var mat_roof_slate: StandardMaterial3D = make_mat("res://assets/hd2d/roof_slate.png", Vector3(4.2, 3.3, 1.0), 0.86, Color(0.86, 0.82, 0.73))
+	var mat_roof_gold: StandardMaterial3D = make_mat("res://assets/hd2d/roof_wood.png", Vector3(4.2, 3.3, 1.0), 0.88, Color(0.77, 0.77, 0.75))
+	var mat_roof_terra: StandardMaterial3D = make_mat("res://assets/hd2d/roof_wood.png", Vector3(4.2, 3.3, 1.0), 0.88, Color(0.68, 0.63, 0.57))
 
 	# CENTRAL CIRCULAR COBBLESTONE PLAZA ("Quảng Trường & Giếng") at (0, 0, 0) — wide & open!
 	add_cyl(parent, Vector3(0.0, 0.01, 0.0), 2.68, 2.8, 0.06, mat_cobble, 24, false, false)
@@ -769,7 +774,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	_build_notice_board(parent, Vector3(3.05, 0.0, -2.05))
 
 	# Detailed Slatted Wooden Park Bench with iron legs & armrests (NW plaza, wide walkable margin!)
-	_build_park_bench(parent, Vector3(-3.4, 0.0, -2.1), mat_wood)
+
 
 	# Các lối đi được trải sau khi dựng nền làng.
 	# 1. WEST-NORTHWEST: nhà thờ gothic đá vàng theo ảnh mẫu (v0.96)
@@ -778,13 +783,13 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	# 2. NORTH-NORTHWEST: Compact Octopath Garden Cottage + LUSH MULTI-CROP OCTOPATH VEGETABLE GARDEN!
 	_build_octo_cottage(parent, Vector3(-6.0, 0.0, -10.6), mat_roof_gold, true, false, false, refs["window_mats"], 5.35)
 	# Warm garden dirt patch beneath 6 neat raised crop beds (onions, sprouts, cabbages!)
-	add_box(parent, Vector3(-5.6, 0.012, -5.8), Vector3(7.0, 0.024, 3.8), mat_dirt, false, false)
+	add_box(parent, Vector3(-8, 0.012, -5.8), Vector3(2.2, 0.024, 3.45), mat_dirt, false, false)
 	_build_garden_plot(parent, Vector3(-8.0, 0.0, -6.6), mat_soil, "crop_onion")
 	_build_garden_plot(parent, Vector3(-8.0, 0.0, -5.0), mat_soil, "crop_onion")
-	_build_garden_plot(parent, Vector3(-5.7, 0.0, -6.6), mat_soil, "crop_sprout")
-	_build_garden_plot(parent, Vector3(-5.7, 0.0, -5.0), mat_soil, "crop_sprout")
-	_build_garden_plot(parent, Vector3(-3.4, 0.0, -6.6), mat_soil, "crop_cabbage")
-	_build_garden_plot(parent, Vector3(-3.4, 0.0, -5.0), mat_soil, "crop_cabbage")
+	_build_garden_plot(parent, Vector3(-3.4, 0.0, -6.6), mat_soil, "crop_sprout")
+	_build_garden_plot(parent, Vector3(-3.4, 0.0, -5.0), mat_soil, "crop_sprout")
+	_build_garden_plot(parent, Vector3(-8, 0.0, -3.4), mat_soil, "crop_cabbage")
+	_build_garden_plot(parent, Vector3(-3.4, 0.0, -3.4), mat_soil, "crop_cabbage")
 	add_prop_spr(parent, "res://assets/env/crates.png", Vector3(-1.8, 0.0, -6.7), 0.020, true)
 	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(-8.7, 0.0, -4.4), 0.024, false)
 
@@ -801,7 +806,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	_build_graveyard(parent, GRAVEYARD, mat_stone, mat_roof_slate)
 
 	# 5. SOUTHWEST: STRAIGHT LÒ RÈN GARAN (Compact stone & slate forge + outdoor yard!)
-	refs["forge_light"] = _build_garan_forge(parent, Vector3(-9.8, 0.0, 7.2), mat_stone, mat_roof_slate)
+	refs["forge_light"] = _build_garan_forge(parent, Vector3(-8.75, 0.0, 7.35), mat_stone, mat_roof_slate)
 
 	# 6. EAST: STRAIGHT KHO BRAMWELL + Octopath II Red-Canopy Village Market Stalls!
 	_build_octo_cottage(parent, Vector3(16.2, 0.0, 0.5), mat_roof_terra, false, false, false, refs["window_mats"], 5.05)
@@ -813,11 +818,11 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 
 	# 7. SOUTHEAST & PERIMETER: STRAIGHT Compact Octopath Cottages with wide open yards & garden plots!
 	_build_octo_cottage(parent, Vector3(6.8, 0.0, 11.4), mat_roof_gold, true, true, false, refs["window_mats"], 5.85)
-	_build_garden_plot(parent, Vector3(6.8, 0.0, 14.8), mat_soil, "crop_cabbage")
+	_build_garden_plot(parent, Vector3(8.58, 0.0, 15.0), mat_soil, "crop_cabbage")
 	_build_octo_cottage(parent, Vector3(-0.8, 0.0, -18.9), mat_roof_terra, false, false, false, refs["window_mats"], 5.65)
-	_build_octo_cottage(parent, Vector3(14.2, 0.0, -5.2), mat_roof_gold, false, false, false, refs["window_mats"], 5.1)
-	_build_octo_cottage(parent, Vector3(-16.92, 0.0, 7.6), mat_roof_slate, false, false, false, refs["window_mats"], 5.2)
-	_build_octo_cottage(parent, Vector3(14.4, 0.0, 10.8), mat_roof_slate, false, false, false, refs["window_mats"], 5.45)
+	_build_octo_cottage(parent, Vector3(15.65, 0.0, -10.45), mat_roof_gold, false, false, false, refs["window_mats"], 5.1)
+	_build_octo_cottage(parent, Vector3(-18.95, 0.0, 7.35), mat_roof_slate, false, false, false, refs["window_mats"], 5.2)
+	_build_octo_cottage(parent, Vector3(16.45, 0.0, 11.45), mat_roof_slate, false, false, false, refs["window_mats"], 5.45)
 
 	# LOW RUSTIC SPLIT-RAIL PERIMETER FENCE (0.68m tall — open & airy, NEVER blocking view!) + GOLDEN BARRIER RING!
 	# Giữ nguyên tiếp điểm cổng rừng ở x = -25.5.
@@ -887,8 +892,13 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	add_box(parent, Vector3(-25.2, 1.35, -2.8), Vector3(0.42, 2.7, 0.42), mat_wood, true, true)
 	add_box(parent, Vector3(-25.2, 1.35, 2.8), Vector3(0.42, 2.7, 0.42), mat_wood, true, true)
 	add_box(parent, Vector3(-25.2, 2.65, 0.0), Vector3(0.42, 0.30, 6.0), mat_wood, false, true)
+	# Lối vào từng sân mở ra phố trước nhà.
+	_build_wide_yard_fence(parent,Vector3(15.65,0,-9.05),8.25,7.65,mat_wood)
+	_build_low_rail_segment(parent,Vector3(13.45,0,15.8),Vector3(15.05,0,15.8),mat_wood)
+	_build_low_rail_segment(parent,Vector3(17.75,0,15.8),Vector3(19.5,0,15.8),mat_wood)
+	_home_details(parent)
 	# Xóm đồi và sân phơi ở phía đông.
-	for p in [Vector2(27.8,-20.3), Vector2(40,-11.5), Vector2(27.2,5.7), Vector2(20.5,22), Vector2(4,23)]:
+	for p in [Vector2(27.8,-20.3), Vector2(40,-11.5), Vector2(29.2,5.7), Vector2(20.5,22), Vector2(4.8,22)]:
 		var lot_width := 5.2 if p.y < -15 else (6.6 if p.y < 0 else 7.7)
 		_build_octo_cottage(parent,Vector3(p.x,0,p.y),mat_roof_gold if p.x < 27 else mat_roof_terra,false,p.y < -15,false,refs["window_mats"], lot_width)
 	for x in [24,26,28]:
@@ -896,11 +906,11 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 			_build_garden_plot(parent,Vector3(x,0,z),mat_soil,"crop_cabbage" if x==24 else "crop_onion")
 	for p in [Vector2(22.15,0.25),Vector2(33,1),Vector2(12,25),Vector2(28,-7),Vector2(6,18),Vector2(38,12),Vector2(46,8),Vector2(32,23),Vector2(11,33),Vector2(45,-14)]:
 		refs["lantern_lights"].append(build_lantern(parent,Vector3(p.x,0,p.y)))
-	for p in [Vector2(14,27),Vector2(39,3),Vector2(24,-9)]:
+	for p in VILLAGE_BENCHES:
 		_build_park_bench(parent,Vector3(p.x,0,p.y),mat_wood)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77128
-	for p in [Vector2(22.7,-21),Vector2(25,-12),Vector2(45,-10),Vector2(31.8,5),Vector2(42,6),Vector2(31,13),Vector2(26,21),Vector2(13,24),Vector2(-2,22),Vector2(-10,17),Vector2(-3,27),Vector2(8,30),Vector2(20,28),Vector2(28,22),Vector2(40,-1),Vector2(7,-25),Vector2(9,-23),Vector2(-6,-25),Vector2(20.8,-27),
+	for p in [Vector2(22.7,-21),Vector2(25,-12),Vector2(45,-10),Vector2(34.25,5),Vector2(42,6),Vector2(31,13),Vector2(26,21),Vector2(13,24),Vector2(-2,22),Vector2(-10,17),Vector2(-3,27),Vector2(8,30),Vector2(20,28),Vector2(28,22),Vector2(40,-1),Vector2(7,-25),Vector2(9,-23),Vector2(-6,-25),Vector2(20.8,-27),
 		Vector2(50,6),Vector2(52,8),Vector2(54,4),Vector2(46,18),Vector2(44,20),
 		Vector2(39,28),Vector2(36,29),Vector2(22,37),Vector2(18,38),Vector2(12,37),
 		Vector2(5,34),Vector2(1,30),Vector2(52,-7),Vector2(55,-10),Vector2(49,-20),
@@ -912,16 +922,16 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 			var d := Vector2.from_angle(rng.randf_range(0,TAU))*rng.randf_range(0.45,1.55)
 			add_prop_spr(parent,"res://assets/env/"+("bush" if j==0 else "flower")+".png",Vector3(p.x+d.x,0,p.y+d.y),0.018,false)
 
-	for tp_in in [Vector3(-20.55, 0.0, -8.8), Vector3(10.6, 0.0, -7.8), Vector3(-19.4, 0.0, 3.4), Vector3(9.8, 0.0, 7.6)]:
+	for tp_in in [Vector3(-20.55, 0.0, -8.8), Vector3(11.9, 0.0, -10.4), Vector3(-21.1, 0.0, 3.15), Vector3(12.7, 0.0, 12.25)]:
 		_tag_tree(add_prop_spr(parent, "res://assets/env/tree_oak.png", tp_in, 0.042, true))
 
 	# Warm Street Lanterns across central plaza & crossroads
 	var lamps: Array[Vector3] = [
-		Vector3(-4.8, 0.0, -4.3),
-		Vector3(4.8, 0.0, -4.3),
+		Vector3(-4.72, 0.0, -3.9),
+		Vector3(6.75, 0.0, -4.3),
 		Vector3(-4.95, 0.0, 3.6),
 		Vector3(4.8, 0.0, 4.2),
-		Vector3(-11.0, 0.0, -2.0),
+		Vector3(-11.95, 0.0, -2.7), Vector3(-17.25,0,-2.7),
 		Vector3(-21.2, 0.0, -2.2),
 	]
 	for lp in lamps:
@@ -951,9 +961,9 @@ static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material
 	var mw := frontage / HOUSE_SCALE
 	h.set_meta("frontage", frontage)
 	h.set_meta("fade_width", frontage * 0.5 + 0.78)
-	timber_mat.uv1_scale.x *= mw / 3.4
+	timber_mat.uv1_scale = Vector3(2 if mw < 4.5 else 3,1,1)
 	var tiles := roof_mat.duplicate() as StandardMaterial3D
-	tiles.uv1_scale.x *= mw / 3.4
+	tiles.uv1_scale.x *= (mw+0.65)/4.05
 	var mh: float = 2.15
 	var md: float = 2.6
 	add_box(h, Vector3(0.0, 0.16, 0.0), Vector3(mw + 0.14, 0.32, md + 0.14), stone_mat, true, true)
@@ -1554,6 +1564,7 @@ static func _build_park_bench(parent: Node3D, pos: Vector3, mat_wood: Material) 
 	## Detailed Slatted Wooden Park Bench with wrought-iron legs & backrest!
 	var b: Node3D = Node3D.new()
 	b.position = pos
+	b.rotation.y = PI
 	parent.add_child(b)
 	var iron: StandardMaterial3D = StandardMaterial3D.new()
 	iron.albedo_color = Color(0.18, 0.20, 0.24)
@@ -2422,3 +2433,75 @@ static func build_dawnlight_woods(parent: Node3D) -> Dictionary:
 		_tag_tree(add_prop_spr(parent, tp, Vector3(tx, 0.0, tz), 0.056, true))
 
 	return refs
+
+
+# Cụm đạo cụ theo sân. Mỗi cụm là một lưới dùng chung vật liệu.
+static func _yard_mesh(parent: Node3D, pos: Vector3, st: SurfaceTool, name: String) -> void:
+	var prop := MeshInstance3D.new()
+	prop.name = name
+	prop.position = pos
+	prop.mesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.92
+	prop.material_override = mat
+	parent.add_child(prop,true)
+
+
+static func _clothesline(parent: Node3D, p: Vector2, variant: int) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var oak := Color("64442e")
+	for x in [-1.48,1.48]:
+		_window_part(st,Vector3(x,0.91,0),Vector3(0.095,1.82,0.095),oak)
+		_window_part(st,Vector3(x,0.12,0),Vector3(0.21,0.24,0.21),Color("756858"))
+		_window_part(st,Vector3(x,1.67,0),Vector3(0.128,0.1,0.128),Color("c29560"))
+	var previous := Vector3(-1.48,1.67,0)
+	for j in range(1,13):
+		var t := j/12.0
+		var next := Vector3(2.96*t-1.48,1.67-0.64*t*(1-t),0)
+		var diff := next-previous
+		for k in range(4):
+			_window_part(st,previous+diff*((k+0.5)/4.0),Vector3(0.064,0.029,0.028),Color("99744a"))
+		previous=next
+	var palette := [Color("ede0bc"),Color("648694"),Color("bf7962"),Color("e1c58e"),Color("87936b")]
+	for j in range(5):
+		var x := (j-2)*0.55
+		var top := 1.51+0.16*x*x/(1.48*1.48)
+		var c: Color = palette[(j+variant)%5]
+		var length_m := [0.54,0.68,0.45,0.6,0.72][j] as float
+		var w := 0.34 if j%2==0 else 0.415
+		for strip in range(6):
+			var fold := sin(strip*2.7+variant)
+			_window_part(st,Vector3(x+(strip-2.5)*w/6,top-length_m*0.5+fold*0.009,0.015+fold*0.015),Vector3(w/6+0.002,length_m,0.032),c.darkened(0.065*(1.0+fold)))
+		for side in [-1,1]:
+			_window_part(st,Vector3(x+side*0.115,top,0.037),Vector3(0.032,0.093,0.048),Color("c19363"))
+			if j%2==0:
+				_window_part(st,Vector3(x+side*0.205,top-0.105,0.016),Vector3(0.09,0.175,0.039),c)
+		_window_part(st,Vector3(x,top-length_m+0.045,0.043),Vector3(w,0.023,0.014),c.darkened(0.22))
+	_yard_mesh(parent,Vector3(p.x,0,p.y),st,"Laundry")
+
+
+static func _porch_chest(parent: Node3D, p: Vector2) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var iron := Color("3c3934")
+	for i in range(4):
+		_window_part(st,Vector3(0,0.08+i*0.119,0),Vector3(0.9,0.111,0.55),Color("855532").lightened(0.04*(i%2)))
+	_window_part(st,Vector3(0,0.54,0),Vector3(0.95,0.095,0.59),Color("a67445"))
+	for side in [-1,1]:
+		var x: float = side*0.315
+		_window_part(st,Vector3(x,0.305,0),Vector3(0.065,0.605,0.60),iron)
+		for y in [0.09,0.40,0.54]:
+			_window_part(st,Vector3(x,y,0.306),Vector3(0.035,0.035,0.017),Color("c4a36a"))
+	_window_part(st,Vector3(0,0.48,0.304),Vector3(0.135,0.19,0.034),Color("bd914a"))
+	_window_part(st,Vector3(0,0.46,0.33),Vector3(0.038,0.072,0.02),iron)
+	_yard_mesh(parent,Vector3(p.x,0,p.y),st,"OakChest")
+
+
+static func _home_details(parent: Node3D) -> void:
+	var lines := [Vector2(-1.9,-10.45),Vector2(16.65,14.85),Vector2(2.4,24.75),Vector2(22.9,24.7)]
+	for i in range(lines.size()):
+		_clothesline(parent,lines[i],i)
+	for p in [Vector2(-17.2,9.8),Vector2(-8.8,9.7),Vector2(18.1,3.05),Vector2(13.85,-8.05),Vector2(18.45,13.85),Vector2(9.05,13.75),Vector2(-7.98,-8.2),Vector2(7.8,-7.55),Vector2(1.25,-16.58),Vector2(29.75,-18.1),Vector2(37.45,-9.28),Vector2(25.15,8.03),Vector2(17.48,24.26)]:
+		_porch_chest(parent,p)

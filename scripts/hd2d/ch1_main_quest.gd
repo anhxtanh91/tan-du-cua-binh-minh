@@ -117,7 +117,7 @@ func build(host) -> void:
 	h._add_interactable("den", "mq_herb_den", "Hái Thảo Mộc Ánh Sáng", Vector3(-0.6, 0.0, -4.6), 1.8)
 	# --- Làng & nhà thờ ---
 	h._add_interactable("church", "mq_ledger", "Lén xem cuốn sổ trên bàn", Vector3(-4.7, 0.0, -2.2), 1.6)
-	h._add_interactable("village", "mq_crypt_key", "Nhặt vật lấp lánh dưới chân bia mộ", Vector3(14.1, 0.0, -10.6), 1.6)
+	h._add_interactable("village", "mq_crypt_key", "Nhặt vật lấp lánh dưới chân bia mộ", B.GRAVEYARD + Vector3(1.5,0,2.2), 1.6)
 	# --- Hầm mộ Tầng Một ---
 	h._add_interactable("crypt_f1", "mq_f1_up", "Lên lại Nhà Thờ", Vector3(0.0, 0.0, 5.6), 2.2)
 	h._add_interactable("crypt_f1", "mq_f1_plaque", "Đọc dòng chữ khắc trên bệ đá", Vector3(0.0, 0.0, 0.9), 1.6)
@@ -398,7 +398,7 @@ func _build_church_ledger(cp: Node3D) -> Dictionary:
 func _build_village_extras(v: Node3D) -> Dictionary:
 	var refs: Dictionary = {}
 	var k: Node3D = Node3D.new()
-	k.position = Vector3(14.1, 0.0, -10.6)
+	k.position = B.GRAVEYARD + Vector3(1.5,0,2.2)
 	v.add_child(k)
 	var iron: StandardMaterial3D = _glow(Color(0.75, 0.70, 0.60), 0.6)
 	iron.metallic = 0.7
@@ -1089,11 +1089,13 @@ func objective() -> String:
 
 # ------------------------------------------------------------------------------ Đêm đầu tiên: bám theo bóng người trùm áo
 const HOOD_PATH: Array = [
-	Vector3(-9.0, 0.0, 1.0), Vector3(-4.1, 0.0, 0.6), Vector3(-2.5, 0.0, -2.9), Vector3(2.5, 0.0, -2.9),
-	Vector3(6.1, 0.0, -2.0), Vector3(9.6, 0.0, -2.9), Vector3(13.7, 0.0, -2.75), Vector3(14.5, 0.0, -6.8),
-	Vector3(14.3, 0.0, -9.6),
+	Vector3(-14.6,2.96,-7.9),Vector3(-14.6,1.38,-3.4),Vector3(-14.6,1.38,0),
+	Vector3(-7,1.38,0),Vector3(-4.6,1.38,0),Vector3(-2.15,1.38,2.2),Vector3(0,1.38,2.6),
+	Vector3(2.1,1.38,2.0),Vector3(4.65,1.38,0),Vector3(9,1.38,0),Vector3(10.2,1.38,-1.2),
+	Vector3(10.5,1.38,-5.9),Vector3(10.5,1.38,-13.6),Vector3(15,1.38,-13.8),
+	Vector3(15,0,-20),Vector3(15,0,-22.6),B.GRAVEYARD+Vector3(1.5,0,2.5)
 ]
-const HOOD_PAUSES: Dictionary = {3: 2.2, 6: 2.6}
+const HOOD_PAUSES: Dictionary = {4:2.2,11:2.6,14:1.4}
 
 
 func _hood_can_start() -> bool:
@@ -1106,7 +1108,7 @@ func _hood_start() -> void:
 	_hooded.position = HOOD_PATH[0]
 	_hooded.visible = true
 	(_hooded.get_child(0) as Sprite3D).modulate = Color(0.46, 0.42, 0.54, 1.0)
-	_set_hood_dir(6, false)
+	_set_hood_dir(0, false)
 	h._toast("Một bóng người trùm áo vừa lẻn ra từ phía Nhà Thờ... Bám theo, nhưng đừng lại quá gần.")
 
 
@@ -1128,7 +1130,7 @@ func _hood_fail(msg: String) -> void:
 	tw.tween_property(h._fade_rect, "color:a", 1.0, 0.3)
 	await tw.finished
 	_hooded.visible = false
-	h._player.position = h.ZONE_OFFSETS["village"] + Vector3(-12.6, 0.05, 1.2)
+	h._player.position = h.ZONE_OFFSETS["village"] + Vector3(-14.6, 1.43, -1.3)
 	h._player.velocity = Vector3.ZERO
 	_hood = {}
 	var tw2: Tween = h.create_tween()

@@ -646,13 +646,15 @@ func _build_all_npcs_and_interactables() -> void:
 
 	# --- VILLAGE (Map_Village_Peacehaven — wide clearances, ZERO stuck NPCs/benches!) ---
 	_maren_village = _spawn_npc_in("village", "maren", "Trưởng làng Maren", "maren", Vector3(-1.8, 0.0, 2.5), 0)
-	_garan_village = _spawn_npc_in("village", "garan", "Thợ rèn Garan", "garan", Vector3(-8.0, 0.0, 10.2), 0)
+	_garan_village = _spawn_npc_in("village", "garan", "Thợ rèn Garan", "garan", Vector3(-7.0, 0.0, 10.2), 0)
 	_child_village = _spawn_npc_in("village", "child", "Đứa trẻ bên giếng", "boy1", Vector3(1.8, 0.0, 1.8), 2, 0.027)
 	_spawn_npc_in("village", "bram", "Thương nhân Bram", "bram", Vector3(10.6, 0.0, 2.2), 2)
 	_spawn_npc_in("village", "hanna", "Cô Hanna", "hanna", Vector3(4.2, 0.0, 5.4), 1)
 	_spawn_npc_in("village", "elder_f", "Bà cụ Elma", "elder_f", Vector3(-3.8, 0.0, 1.6), 6)
 	_add_interactable("village", "notice_board", "Đọc Bảng Thông Báo", Vector3(3.05, 0.0, -1.2), 2.5)
-	_add_interactable("village", "bench_sit", "Ngồi nghỉ (thời gian trôi nhanh)", Vector3(-3.4, 0.0, -1.5), 1.5)
+	for i in range(BUILDERS.VILLAGE_BENCHES.size()):
+		var seat: Vector2 = BUILDERS.VILLAGE_BENCHES[i]
+		_add_interactable("village","bench_sit_%d"%i,"Ngồi nghỉ (thời gian trôi nhanh)",Vector3(seat.x,0,seat.y+0.5),1.35)
 	_add_interactable("village", "enter_church", "Vào Gian Chính Nhà Thờ", BUILDERS.CHURCH_FRONT + Vector3(0,0,0.8), 2.6)
 	_add_interactable("village", "maren_door", "Gõ cửa nhà Maren", Vector3(5.0, 0.0, -6.8), 2.8)
 	_add_interactable("village", "west_gate", "Ra Rừng Dawnlight", Vector3(-24.2, 0.0, 0.0), 3.2)
@@ -1408,9 +1410,10 @@ func _interact_object(id: String) -> void:
 		else:
 			await _return_shot()
 			_cinematic_lock = false
-	elif id == "bench_sit":
+	elif id.begins_with("bench_sit_"):
+		var seat: Vector2 = BUILDERS.VILLAGE_BENCHES[id.get_slice("_",2).to_int()]
 		_p_sitting = true
-		_player.position = ZONE_OFFSETS["village"] + Vector3(-3.4, VLEVELS.ground_y(-3.4,-1.75)+0.05, -1.75)
+		_player.position = ZONE_OFFSETS["village"] + Vector3(seat.x,VLEVELS.ground_y(seat.x,seat.y+0.54)+0.02,seat.y+0.54)
 		_player.velocity = Vector3.ZERO
 		_p_dir_idx = 0
 		_p_facing_vec = Vector2(0.0, 1.0)
@@ -2348,9 +2351,6 @@ func _physics_process(delta: float) -> void:
 	if not _cinematic_lock and not busy and not get_tree().paused:
 		_update_clock(delta)
 		_update_schedules(delta)
-	# Lịch trình có thể đổi vị trí ngay trong khung hình này.
-	_ground_village_npcs()
-	if not _cinematic_lock and not busy and not get_tree().paused:
 		_update_player(delta)
 		if _cur_zone == "village" and not _maren_intro_done and _npc_has_quest("maren") and _maren_village.is_visible_in_tree():
 			var gap := _player.position.distance_to(_maren_village.global_position)
@@ -2372,6 +2372,8 @@ func _physics_process(delta: float) -> void:
 		_p_moving = false
 		_update_player_anim(delta)
 
+	# Cả lịch trình và nhiệm vụ có thể di chuyển NPC trong cùng một khung hình.
+	_ground_village_npcs()
 	_update_npcs_and_prompt(delta, busy)
 	_check_edge_exits(busy)
 	_update_camera(delta)
@@ -3493,35 +3495,43 @@ func _village_paths(root: Node3D) -> void:
 		[0, 3.1, [Vector2(-25.6, 0), Vector2(-22.8, 0)]],
 		[1.38, 2.8, [Vector2(-20.8, 0), Vector2(-18, 0.25), Vector2(-14.6, 0), Vector2(-10, 0.45), Vector2(-7, 0), Vector2(-4.6, 0)]],
 		[1.38, 3.9, [Vector2(-14.6,-4.3),Vector2(-14.6,0)]],
-		[1.38, 1.48, [Vector2(-14.6, 0), Vector2(-13.85, 4), Vector2(-13.74, 7.4), Vector2(-13,10)]],
-		[1.38, 1.9, [Vector2(-7,0), Vector2(-6.4,2.2), Vector2(-6.1,4), Vector2(-6.15,5.8)]],
+		[1.38, 3.35, [Vector2(-14.6, 0), Vector2(-14.6, 4), Vector2(-14.6, 7.4), Vector2(-14.6,10)]],
+		[1.38, 1.9, [Vector2(-7,0), Vector2(-6.4,2.2), Vector2(-5,4), Vector2(-4.6,6.5)]],
 		[0, 3.8, [Vector2(0, 7.0), Vector2(0, 10), Vector2(0.6, 15), Vector2(0, 19), Vector2(4, 20), Vector2(10, 18), Vector2(16, 17), Vector2(21, 16), Vector2(26, 17), Vector2(32, 16), Vector2(34, 11)]],
 		[0, 2.3, [Vector2(0, 11), Vector2(3, 9), Vector2(8, 8.45), Vector2(12, 8.3), Vector2(20.2, 8.1), Vector2(23.5, 7.8), Vector2(24.2, 3), Vector2(24.7, 0), Vector2(26, -2), Vector2(26, -5)]],
 		[1.38, 2.35, [Vector2(4.6, 0), Vector2(7,0.4), Vector2(9, 0), Vector2(10.35, -1), Vector2(10.55, -5.9)]],
 		[1.38, 1.8, [Vector2(9,0), Vector2(8.3,3), Vector2(9.6,5.6), Vector2(14,6), Vector2(17,5.65), Vector2(20.2,5.05)]],
-		[0, 2.15, [Vector2(11,8.3),Vector2(11,11),Vector2(10,18)]],
+		[0, 2.15, [Vector2(11,8.3),Vector2(11,11),Vector2(11,18)]],
 		[0, 2.4, [Vector2(24.2, 3), Vector2(26, 2), Vector2(32, 3), Vector2(37, 0), Vector2(37, -5)]],
 		[0, 2.6, [Vector2(37, 0), Vector2(42, 4), Vector2(41, 9), Vector2(34, 11), Vector2(31, 10), Vector2(27, 9), Vector2(23, 9), Vector2(20, 11), Vector2(21, 16)]],
 		[0, 2.1, [Vector2(0, 19), Vector2(0, 25), Vector2(5, 26), Vector2(10, 28), Vector2(17, 26), Vector2(22, 25), Vector2(26, 17)]],
-		[1.38, 2.5, [Vector2(20.2,5.05), Vector2(20.8,1.2), Vector2(21,-3), Vector2(21,-8), Vector2(20,-12), Vector2(15,-13)]],
+		[1.38, 2.5, [Vector2(20.2,5.05), Vector2(20.8,1.2), Vector2(21,-3), Vector2(21,-8), Vector2(20,-12), Vector2(19.8,-13.7),Vector2(15,-13.8)]],
 		[1.38, 2.0, [Vector2(21,-8), Vector2(23,-7.2),Vector2(26,-7.3)]],
 		[0, 1.9, [Vector2(15,-20), Vector2(11, -20.45), Vector2(6, -25), Vector2(0, -26)]],
-		[0, 2.1, [Vector2(0, 12), Vector2(-5, 13.3), Vector2(-9, 14), Vector2(-14, 14), Vector2(-15, 17), Vector2(-11, 20), Vector2(-5, 19), Vector2(0, 19)]],
+		[0, 2.1, [Vector2(0, 12), Vector2(-5, 13.3), Vector2(-9, 14), Vector2(-14.6, 14.5), Vector2(-14.6, 17), Vector2(-11, 20), Vector2(-5, 19), Vector2(0, 19)]],
 		[1.38, 2.1, [Vector2(-4.65, 0), Vector2(-2.8, 0.1), Vector2(-1.9, 2), Vector2(0, 2.6), Vector2(2, 2), Vector2(3, 0.1), Vector2(4.7, 0)]],
 		[1.38, 3.9, [Vector2(0, 2.5), Vector2(0, 4), Vector2(0, 5.05)]],
 		[1.38, 1.8, [Vector2(-0.7, -2.3), Vector2(-0.7, -5), Vector2(-0.5, -9), Vector2(-1, -12), Vector2(2, -13), Vector2(4.6, -12.7), Vector2(4.6, -14)]],
 		[1.38, 1.6, [Vector2(-1, -8), Vector2(-3, -8), Vector2(-6, -8.2)]],
-		[1.38, 1.65, [Vector2(10.55, -5.8), Vector2(11.5, -7.5), Vector2(14.5, -8.2), Vector2(15,-11), Vector2(15,-15.25)]],
+		[1.38, 1.65, [Vector2(10.55, -5.8), Vector2(11.5, -7.5), Vector2(10.5,-10), Vector2(10.65,-13.6), Vector2(15,-13.8), Vector2(15,-15.25)]],
 		[0, 2.3, [Vector2(15,-17.25), Vector2(15,-20), Vector2(15,-22), Vector2(15,-25)]],
 		[1.38, 2.2, [Vector2(26, -7.05), Vector2(26, -8), Vector2(29, -7), Vector2(34.5, -7.5), Vector2(37, -7), Vector2(37, -7.05)]],
 		[1.38, 1.65, [Vector2(34.5, -7.5), Vector2(34.5, -11), Vector2(33.9,-12.8), Vector2(32, -13.4), Vector2(31, -15)]],
 		[2.32, 1.65, [Vector2(26, -17), Vector2(29, -16.8), Vector2(31, -16.8), Vector2(33, -16.8)]],
-		[1.38, 1.75, [Vector2(-6.15, 5.8), Vector2(-6.1, 8), Vector2(-8, 10.4), Vector2(-13, 10), Vector2(-17, 10)]],
+		[1.38, 1.75, [Vector2(-4.6,6.5), Vector2(-4.4,9.4), Vector2(-8, 10.45), Vector2(-14.6,9.7), Vector2(-19.2,10)]],
 		[0, 2.8, [Vector2(34,11),Vector2(40,10),Vector2(45,6),Vector2(48,1),Vector2(50,-8),Vector2(48,-17),Vector2(41,-24),Vector2(32,-30),Vector2(22,-32),Vector2(12,-32),Vector2(8,-29),Vector2(6,-25)]],
 		[0, 2.55, [Vector2(41,9),Vector2(43,14),Vector2(41,19),Vector2(34,22),Vector2(29,27),Vector2(18,32),Vector2(9,32),Vector2(5,26)]],
 		[0, 2.15, [Vector2(26,17),Vector2(31,19),Vector2(34,22)]],
 		[0, 2.0, [Vector2(17,26),Vector2(15,29),Vector2(14,32)]],
 		[1.38, 1.9, [Vector2(37,-7),Vector2(39,-8),Vector2(42,-8),Vector2(43,-12),Vector2(41,-16),Vector2(38,-19)]],
+		[0,3.6,[Vector2(-14.6,11.9),Vector2(-14.6,14.5),Vector2(-14.6,18)]],
+		[1.38,2.35,[Vector2(-6.5,-7.9),Vector2(-6.1,-4.4),Vector2(-6.2,0)]],
+		[1.38,2.1,[Vector2(4.3,-7),Vector2(4.9,-4),Vector2(5.1,0)]],
+		[1.38,1.9,[Vector2(10.55,-4),Vector2(15.3,-4.2),Vector2(21,-4)]],
+		[1.38,1.8,[Vector2(15.3,-4.2),Vector2(15.3,-7.9)]],
+		[0,1.8,[Vector2(5.5,14.1),Vector2(5.6,16),Vector2(5.4,19.8)]],
+		[0,1.8,[Vector2(15.9,13.45),Vector2(16.35,15.5),Vector2(16,17)]],
+		[2.36,1.8,[Vector2(4.6,-15.55),Vector2(2.3,-16),Vector2(-1.3,-16.35)]],
 
 	]
 	# Một mặt nạ khoảng cách cho mỗi cốt. Các nhánh giao nhau dùng chung mép ngoài.
