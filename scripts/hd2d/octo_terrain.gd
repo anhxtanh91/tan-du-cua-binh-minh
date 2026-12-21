@@ -206,6 +206,7 @@ static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float
 	var r_rim: PackedVector3Array = _ring(pts, 1.02, h + 0.03, jit, 0.01)
 	var r_in: PackedVector3Array = _ring(pts, 0.93, h + 0.08, jit, 0.0)
 	var r_mid: PackedVector3Array = _ring(pts, 0.55, h + 0.12, jit, 0.0)
+	_band2(g, rings.back(), r_under)
 	_band2(g, r_under, r_out)
 	_band2(g, r_out, r_rim)
 	_band2(g, r_in, r_rim)
@@ -669,8 +670,8 @@ static func set_atmosphere(env: Environment, sky_mat: ProceduralSkyMaterial, sun
 
 ## Gió: mọi sprite cây / cỏ / bụi trong khu được thay material bằng shader đung đưa (shaders/sway_sprite.gdshader).
 # [nghiêng cả khóm (cỏ), độ lay tán theo điểm ảnh, UV.y nơi thân cây bắt đầu (đứng yên), gợn lá]
-const SWAY_KEYS := {"dawn_cherry": [0.0, 1.2, 0.48, 0.5], "pine_": [0.0, 1.2, 0.88, 0.5], "tree_": [0.0, 1.2, 0.68, 0.5], "ancient_tree": [0.0, 1.5, 0.48, 0.5],
-	"grass": [0.06, 0.0, 1.0, 0.0], "clump": [0.06, 0.0, 1.0, 0.0], "bush": [0.0, 0.8, 1.0, 0.4], "fern": [0.08, 0.0, 1.0, 0.0],
+const SWAY_KEYS := {"dawn_cherry": [0.0, 1.2, 0.48, 0.5], "pine_": [0.0, 1.2, 0.88, 0.5], "tree_": [0.0, 1.85, 0.68, 0.5], "ancient_tree": [0.0, 1.5, 0.48, 0.5],
+	"grass": [0.155, 0.0, 1.0, 0.0], "clump": [0.155, 0.0, 1.0, 0.0], "bush": [0.0, 0.8, 1.0, 0.4], "fern": [0.08, 0.0, 1.0, 0.0],
 	"flower": [0.08, 0.0, 1.0, 0.0], "thorns": [0.05, 0.0, 1.0, 0.0], "reed": [0.10, 0.0, 1.0, 0.0], "shrub": [0.0, 0.8, 1.0, 0.4]}
 static var _sway_cache: Dictionary = {}
 

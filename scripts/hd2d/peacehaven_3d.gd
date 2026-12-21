@@ -120,6 +120,8 @@ var _p_atk_cd: float = 0.0
 var _p_combo: int = 0
 var _p_combo_reset: float = 0.0
 var _slash_t: float = 0.0
+var _strike_dir := 0
+var _diagonal_tex: Texture2D
 var _slash_row: int = 1
 var _p_dash_t: float = 0.0
 var _p_dash_cd: float = 0.0
@@ -246,6 +248,7 @@ func _restore_trail(zone: String, local: Vector3) -> Vector3:
 
 func _load_assets() -> void:
 	_kael_walk_tex = load("res://assets/anim8/kael.png")
+	_diagonal_tex = preload("res://scripts/hd2d/kael_diagonal.gd").build(_kael_walk_tex)
 	_kael_ext_tex = load("res://assets/anim8/ext/kael.png")
 	_kael_act_tex = load("res://assets/hd2d/kael_actions.png")
 	_thrall_combat_tex = load("res://assets/hd2d/thrall_combat.png")
@@ -1143,9 +1146,8 @@ func _apply_light_dict(d: Dictionary) -> void:
 	var bmats: Array = vrefs["barrier_mats"]
 	for i in range(bnodes.size()):
 		(bnodes[i] as Node3D).visible = (integrity > 0.05)
-	if bmats.size() >= 2:
-		(bmats[0] as StandardMaterial3D).albedo_color.a = 0.82 * integrity
-		(bmats[1] as StandardMaterial3D).albedo_color.a = 0.085 * integrity
+	if not bmats.is_empty():
+		(bmats[0] as StandardMaterial3D).albedo_color.a = 0.085 * integrity
 
 
 # ==============================================================================
@@ -1225,20 +1227,18 @@ func _run_scene2_lyra_intro() -> void:
 	medicine.setup(_lyra_backroom,_player,_player_spr)
 	var k_local: Vector3 = _player.position - ZONE_OFFSETS["backroom"]
 	var side := 1.0 if k_local.x >= -0.7 else -1.0
-	var stand_p := Vector3(k_local.x-side*0.84,0.0,k_local.z)
+	var stand_p := Vector3(k_local.x-side*0.91,0.0,k_local.z)
 	var turn := Vector3(stand_p.x,0.0,1.35)
 	# Segment 1: Walk East from left wooden door across rug (dir 6 = East, WALK row 14!)
-	_set_npc_motion("lyra_backroom", 6, true)
+	_set_npc_motion("lyra_backroom", 6 if turn.x >= -2.8 else 2, true)
 	var tw: Tween = create_tween()
 	tw.tween_property(_lyra_backroom, "position", turn, 1.1)
 	await tw.finished
-	_set_npc_motion("lyra_backroom", 4, true)
+	_set_npc_motion("lyra_backroom", 4 if stand_p.z < turn.z else 0, true)
 	var pair := (_player.position + ZONE_OFFSETS["backroom"] + stand_p) * 0.5
 	_frame_shot(pair + Vector3.UP * 0.65, 1.12)
 	var tw_n: Tween = create_tween()
 	tw_n.tween_property(_lyra_backroom, "position", stand_p, 1.16)
-	tw_n.parallel().tween_property(medicine, "facing", 0.0, 0.18)
-	tw_n.parallel().tween_property(medicine, "facing", side, 0.18).set_delay(0.98)
 	await tw_n.finished
 	# Stop & both turn to face each other!
 	_face_each_other("lyra_backroom")
@@ -1275,7 +1275,7 @@ func _run_scene2_lyra_intro() -> void:
 	# Close the gap with footsteps. Both actors retain their original sprite proportions.
 	_set_npc_motion("lyra_backroom", 6 if side > 0 else 2, true)
 	var approach := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	approach.tween_property(_lyra_backroom, "position", stand_p + Vector3.RIGHT * side * 0.27, 0.4)
+	approach.tween_property(_lyra_backroom, "position", stand_p + Vector3.RIGHT * side * (0.91 - 20.0*_player_spr.pixel_size), 0.4)
 	await approach.finished
 	_face_each_other("lyra_backroom")
 	await medicine.serve()
@@ -1292,17 +1292,16 @@ func _run_scene2_lyra_intro() -> void:
 	if _hud != null and _hud.has_method("show_rot"):
 		_hud.call("show_rot", true)
 	# Segment 1 exit: Walk South (dir 0 = South, WALK row 8!)
-	_set_npc_motion("lyra_backroom", 0, true)
+	_set_npc_motion("lyra_backroom", 0 if stand_p.z < turn.z else 4, true)
 	var tw2a: Tween = create_tween()
 	tw2a.tween_property(_lyra_backroom, "position", turn, 0.95)
-	tw2a.parallel().tween_property(medicine, "facing", 0.0, 0.18)
 	await tw2a.finished
 	# Segment 2 exit: Walk West back through left wooden door (dir 2 = West, WALK row 10!)
 	_set_npc_motion("lyra_backroom", 2, true)
 	var tw2b: Tween = create_tween()
 	tw2b.tween_property(_lyra_backroom, "position", Vector3(-2.9, 0.0, 1.85), 0.85)
-	tw2b.parallel().tween_property(medicine, "facing", -1.0, 0.18)
 	await tw2b.finished
+	medicine.finish()
 	medicine.queue_free()
 	_set_npc_motion("lyra_backroom", 6, false)
 	_lyra_backroom.visible = false
@@ -2123,7 +2122,9 @@ func _player_attack() -> void:
 	_slash_row = clampi(_p_combo, 1, 3)
 	_play_sfx("clang", -6.0, 1.05 + float(_p_combo) * 0.09)
 
-	var atk_dir: Vector2 = _p_facing_vec.normalized()
+	var axis := preload("res://scripts/hd2d/kael_diagonal.gd").input_axis()
+	var atk_dir := (axis if axis != Vector2.ZERO else _p_facing_vec).normalized()
+	_strike_dir = _vec_to_dir8(atk_dir)
 	if _p_combo == 1:
 		_spawn_slash_fx_3d(_player.position, atk_dir, _slash_hero_tex, Color(1.45, 1.38, 1.10, 1.0), 3.0, -64.0, 12.0, Color(1.0, 0.90, 0.54))
 	elif _p_combo == 2:
@@ -2686,7 +2687,9 @@ func _vec_to_dir8(v: Vector2) -> int:
 
 
 func _update_player_anim(delta: float) -> void:
-	if _slash_t > 0.0:
+	if _slash_t > 0.0 and _strike_dir%2==1:
+		preload("res://scripts/hd2d/kael_diagonal.gd").play(_player_spr,_diagonal_tex,_strike_dir,_slash_row,_slash_t)
+	elif _slash_t > 0.0:
 		if _player_spr.texture != _kael_act_tex:
 			_player_spr.texture = _kael_act_tex
 			_player_spr.hframes = 6
@@ -3506,19 +3509,19 @@ func _village_paths(root: Node3D) -> void:
 		[0, 2.1, [Vector2(0, 19), Vector2(0, 25), Vector2(5, 26), Vector2(10, 28), Vector2(17, 26), Vector2(22, 25), Vector2(26, 17)]],
 		[1.38, 2.5, [Vector2(20.2,5.05), Vector2(20.8,1.2), Vector2(21,-3), Vector2(21,-8), Vector2(20,-12), Vector2(19.8,-13.7),Vector2(15,-13.8)]],
 		[1.38, 2.0, [Vector2(21,-8), Vector2(23,-7.2),Vector2(26,-7.3)]],
-		[0, 1.9, [Vector2(15,-20), Vector2(11, -20.45), Vector2(6, -25), Vector2(0, -26)]],
+		[0, 1.9, [Vector2(15,-20), Vector2(11, -19.9), Vector2(7.6,-21),Vector2(6, -25), Vector2(0, -26)]],
 		[0, 2.1, [Vector2(0, 12), Vector2(-5, 13.3), Vector2(-9, 14), Vector2(-14.6, 14.5), Vector2(-14.6, 17), Vector2(-11, 20), Vector2(-5, 19), Vector2(0, 19)]],
 		[1.38, 2.1, [Vector2(-4.65, 0), Vector2(-2.8, 0.1), Vector2(-1.9, 2), Vector2(0, 2.6), Vector2(2, 2), Vector2(3, 0.1), Vector2(4.7, 0)]],
 		[1.38, 3.9, [Vector2(0, 2.5), Vector2(0, 4), Vector2(0, 5.05)]],
 		[1.38, 1.8, [Vector2(-0.7, -2.3), Vector2(-0.7, -5), Vector2(-0.5, -9), Vector2(-1, -12), Vector2(2, -13), Vector2(4.6, -12.7), Vector2(4.6, -14)]],
 		[1.38, 1.6, [Vector2(-1, -8), Vector2(-3, -8), Vector2(-6, -8.2)]],
 		[1.38, 1.65, [Vector2(10.55, -5.8), Vector2(11.5, -7.5), Vector2(10.5,-10), Vector2(10.65,-13.6), Vector2(15,-13.8), Vector2(15,-15.25)]],
-		[0, 2.3, [Vector2(15,-17.25), Vector2(15,-20), Vector2(15,-22), Vector2(15,-25)]],
+		[0, 2.3, [Vector2(15,-17.25), Vector2(15,-20), Vector2(15,-22), Vector2(15,-26.65),Vector2(15,-30.8)]],
 		[1.38, 2.2, [Vector2(26, -7.05), Vector2(26, -8), Vector2(29, -7), Vector2(34.5, -7.5), Vector2(37, -7), Vector2(37, -7.05)]],
 		[1.38, 1.65, [Vector2(34.5, -7.5), Vector2(34.5, -11), Vector2(33.9,-12.8), Vector2(32, -13.4), Vector2(31, -15)]],
 		[2.32, 1.65, [Vector2(26, -17), Vector2(29, -16.8), Vector2(31, -16.8), Vector2(33, -16.8)]],
 		[1.38, 1.75, [Vector2(-4.6,6.5), Vector2(-4.4,9.4), Vector2(-8, 10.45), Vector2(-14.6,9.7), Vector2(-19.2,10)]],
-		[0, 2.8, [Vector2(34,11),Vector2(40,10),Vector2(45,6),Vector2(48,1),Vector2(50,-8),Vector2(48,-17),Vector2(41,-24),Vector2(32,-30),Vector2(22,-32),Vector2(12,-32),Vector2(8,-29),Vector2(6,-25)]],
+		[0, 2.8, [Vector2(34,11),Vector2(40,10),Vector2(45,6),Vector2(48,1),Vector2(50,-8),Vector2(48,-17),Vector2(41,-24),Vector2(32,-30),Vector2(23,-34.5),Vector2(12,-34.5),Vector2(7,-31),Vector2(6,-25)]],
 		[0, 2.55, [Vector2(41,9),Vector2(43,14),Vector2(41,19),Vector2(34,22),Vector2(29,27),Vector2(18,32),Vector2(9,32),Vector2(5,26)]],
 		[0, 2.15, [Vector2(26,17),Vector2(31,19),Vector2(34,22)]],
 		[0, 2.0, [Vector2(17,26),Vector2(15,29),Vector2(14,32)]],

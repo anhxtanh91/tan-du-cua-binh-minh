@@ -1,39 +1,107 @@
-extends Sprite3D
-## A small animated prop in the room. All positions use the actual actors.
+extends Node
+## During travel the dish, sleeve and fingers are pixels in the same frame.
 var _giver: Node3D
 var _receiver: Node3D
 var _actor: Sprite3D
-var _clock := 0.0
-var facing := 1.0
+var _lyra: Sprite3D
+var _original: Texture2D
+var _full: Texture2D
+var _empty: Texture2D
+var _open: Texture2D
+var _rest: Texture2D
 
 
 func setup(giver: Node3D, receiver: Node3D, actor: Sprite3D) -> void:
 	_actor = actor
 	_giver = giver
 	_receiver = receiver
-	name = "HerbalMedicine"
-	pixel_size = actor.pixel_size
-	shaded = actor.shaded
-	offset.y = 2
-	texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	var sheet := Image.create(64,16,false,Image.FORMAT_RGBA8)
-	for i in range(4):
-		_draw_bowl(sheet,[0,0,0,0,i*16+8,8,0,int(i==3)],i)
-	texture = ImageTexture.create_from_image(sheet)
-	hframes = 4
-	_process(0.0)
+	_lyra = giver.get_child(0) as Sprite3D
+	_original = _lyra.texture
+	var src := _original.get_image()
+	if src.is_compressed():
+		src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	_full = _carry_sheet(src,0)
+	_empty = _carry_sheet(src,1)
+	_open = _carry_sheet(src,2)
+	_rest = _carry_sheet(src,3)
+	_lyra.texture = _full
+	_lyra.frame_coords = Vector2i(0,14)
 
 
-func _process(delta: float) -> void:
-	_clock += delta
-	var a := _giver.global_position
-	global_position = a + Vector3(facing*0.185,0.48+sin(_clock*7.0)*0.009,0.06)
-	frame = 3 if empty else int(_clock*6.0)%3
+func finish() -> void:
+	_lyra.texture = _original
 
 
-var empty := false
+func _carry_sheet(src: Image, mode: int) -> Texture2D:
+	var sheet := Image.create(768,1024,false,Image.FORMAT_RGBA8)
+	for row in [0,2,4,6,8,10,12,14]:
+		if mode>=2 and row!=2 and row!=6:
+			continue
+		var dir: int = row%8
+		var source_dir := 2 if dir==6 else dir
+		var still := src.get_region(Rect2i(0,source_dir*64,64,64))
+		for col in range(12):
+			var frame_img := still.duplicate() as Image
+			# Keep the walking skirt and boots; the serving arm stays bent.
+			if row>=8:
+				frame_img.blit_rect(src,Rect2i(col*64+25,(source_dir+8)*64+52,14,12),Vector2i(25,52))
+			var bob := 1 if row>=8 and col%6 in [2,3] else 0
+			_carry_pose(frame_img,source_dir,mode,col,bob)
+			if dir==6:
+				frame_img.flip_x()
+			sheet.blit_rect(frame_img,Rect2i(0,0,64,64),Vector2i(col*64,row*64))
+	return ImageTexture.create_from_image(sheet)
+
+
+func _carry_pose(img: Image, dir: int, mode: int, col: int, bob: int) -> void:
+	var ink := Color("352620")
+	var cloth := Color("77704e")
+	var cuff := Color("ece0be")
+	var skin := Color("e7a274")
+	var y := 45+bob
+	if dir==4:
+		# Walking away: the torso occludes the bowl, only its right edge shows.
+		img.fill_rect(Rect2i(37,41,10,16),Color.TRANSPARENT)
+		_draw_bowl(img,[0,0,0,0,36,y,0,mode],col%3)
+		img.fill_rect(Rect2i(35,41,3,9),cloth)
+		img.fill_rect(Rect2i(37,y+1,3,3),ink)
+		img.fill_rect(Rect2i(37,y+1,2,2),cuff)
+		return
+	if dir==0:
+		img.fill_rect(Rect2i(16,41,11,16),Color.TRANSPARENT)
+		for side in [-1,1]:
+			var shoulder := Vector2i(32+side*6,41)
+			var hand := Vector2i(32+side*4,y+2)
+			_stroke(img,shoulder,hand,5,ink)
+			_stroke(img,shoulder,hand,3,cloth)
+			img.fill_rect(Rect2i(hand.x-1,y,3,3),cuff)
+		_draw_bowl(img,[0,0,0,0,32,y,0,mode],col%3)
+		for x in [28,35]:
+			img.fill_rect(Rect2i(x-1,y+2,3,2),skin)
+		return
+	if mode==3:
+		return
+	var elbow := Vector2i(30,46+bob)
+	var palm := Vector2i(24,y+3)
+	_stroke(img,Vector2i(32,41),elbow,5,ink)
+	_stroke(img,Vector2i(32,41),elbow,3,cloth)
+	_stroke(img,elbow,palm,4,ink)
+	_stroke(img,elbow,palm,2,cloth)
+	img.fill_rect(Rect2i(26,y+1,2,3),cuff)
+	img.fill_rect(Rect2i(21,y+3,6,2),ink)
+	if mode<2:
+		_draw_bowl(img,[0,0,0,0,23,y,0,mode],col%3)
+	img.fill_rect(Rect2i(22,y+3,4,1),skin)
+	img.fill_rect(Rect2i(25,y+2,2,2),skin)
+	img.set_pixel(25,y+2,Color("ffcc92"))
+
+
+func _transfer_frame(action: Sprite3D, i: int) -> void:
+	action.frame = i
+	_lyra.texture = _open if i<=4 or i>=19 else _rest
+
+
 # Coordinates in Kael's 64px west-facing frame. Elbow, palm, rim centre,
 # rim height, tilt, drained, duration. Duplicate contact poses lock the rim
 # while fingers close or open. The east-facing sheet is mirrored as a unit.
@@ -139,19 +207,17 @@ func serve() -> void:
 	action.cast_shadow = actor.cast_shadow
 	action.texture_filter = actor.texture_filter
 	action.alpha_cut = actor.alpha_cut
-	action.flip_h = facing < 0
+	action.flip_h = _giver.global_position.x > _receiver.global_position.x
 	_receiver.add_child(action)
 	action.position = actor.position + Vector3(0,0,0.025)
 	actor.hide()
-	hide()
+	_transfer_frame(action,0)
 	var tw := create_tween()
 	for i in range(POSES.size()):
-		tw.tween_callback(action.set_frame.bind(i))
+		tw.tween_callback(_transfer_frame.bind(action,i))
 		tw.tween_interval(POSES[i][8])
 	await tw.finished
-	empty = true
-	frame = 3
+	_lyra.texture = _empty
 	action.hide()
 	action.queue_free()
 	actor.show()
-	show()

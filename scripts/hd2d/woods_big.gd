@@ -326,9 +326,8 @@ static func _trail_gates(parent: Node3D, stream: PackedVector2Array) -> void:
 		var horizontal := absf(entry.x)>50.0
 		var inward := Vector3(-signf(entry.x),0,0) if horizontal else Vector3(0,0,-signf(entry.z))
 		var across := Vector3.BACK if horizontal else Vector3.RIGHT
-		var lamp := entry+inward*2.85+across*2.28
-		B.build_lantern(parent,lamp,true,true)
-		O.clump(parent,lamp+inward*0.35,0.019)
+		var verge := entry+inward*2.85+across*2.28
+		O.clump(parent,verge+inward*0.35,0.019)
 		for side in [-1.0,1.0]:
 			var a: Vector3 = entry+inward*2.65+across*side*2.62
 			var b: Vector3 = entry+inward*1.65+across*side*5.95
@@ -425,6 +424,7 @@ static func _build_ground(parent: Node3D, stream: PackedVector2Array) -> void:
 			var y := 0.0
 			if ix >= 0 and ix <= nx and iz >= 0 and iz <= nz:
 				y = hts[iz * (nx+1) + ix]
+			st.set_normal(Vector3.UP)
 			st.add_vertex(Vector3(x,y,z))
 	var stride := nx+3
 	for iz in range(nz+2):
@@ -432,7 +432,6 @@ static func _build_ground(parent: Node3D, stream: PackedVector2Array) -> void:
 			var a := iz*stride+ix
 			for index in [a,a+1,a+stride+1,a,a+stride+1,a+stride]:
 				st.add_index(index)
-	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.name = "ground"
 	mi.mesh = st.commit()
@@ -828,17 +827,18 @@ static func _build_ravine(parent: Node3D, stream: PackedVector2Array) -> void:
 				_quad(walls, Vector3(wm0.x, ym, wm0.y), Vector3(wm1.x, ym, wm1.y), Vector3(w1.x, y_lo, w1.y), Vector3(w0.x, y_lo, w0.y), inward, wn,
 					Vector2(u0, 0.5), Vector2(u1, 0.5), Vector2(u1, 1.0), Vector2(u0, 1.0))
 				# mặt tầng: từ mép vách này ra tới vách tầng kế (tầng trên cùng phủ thêm ra ngoài khe)
-				var ro0: float = (float(pts[0][2][t + 1]) if t + 1 < nt else RAVINE_R + 1.4)
-				var ro1: float = (float(pts[1][2][t + 1]) if t + 1 < nt else RAVINE_R + 1.4)
+				var ro0: float = (float(pts[0][2][t + 1]) if t + 1 < nt else RAVINE_R + 3.2)
+				var ro1: float = (float(pts[1][2][t + 1]) if t + 1 < nt else RAVINE_R + 3.2)
 				var o0: Vector2 = c0 + n0 * ro0
 				var o1: Vector2 = c1 + n1 * ro1
-				var ty: float = y_hi + (0.012 if t == nt - 1 else 0.0)
+				var ty: float = y_hi + (0.018 if t == nt - 1 else 0.0)
+				var outer_y := -0.005 if t == nt - 1 else ty
 				# mặt cỏ phủ chìa ra ngoài vách một chút rồi bo tròn cong xuống (như mép bậc thềm trong ảnh mẫu):
 				# không còn đường hở giữa mặt cỏ và vách
 				var ov: float = 0.26
 				var ii0: Vector2 = c0 + n0 * (r0 - ov + 0.08)
 				var ii1: Vector2 = c1 + n1 * (r1 - ov + 0.08)
-				_quad(tops, Vector3(ii0.x, ty, ii0.y), Vector3(ii1.x, ty, ii1.y), Vector3(o1.x, ty, o1.y), Vector3(o0.x, ty, o0.y), Vector3.UP, Vector3.UP,
+				_quad(tops, Vector3(ii0.x, ty, ii0.y), Vector3(ii1.x, ty, ii1.y), Vector3(o1.x, outer_y, o1.y), Vector3(o0.x, outer_y, o0.y), Vector3.UP, Vector3.UP,
 					Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
 				var e0: Vector2 = c0 + n0 * (r0 - ov)
 				var e1: Vector2 = c1 + n1 * (r1 - ov)
@@ -849,6 +849,7 @@ static func _build_ravine(parent: Node3D, stream: PackedVector2Array) -> void:
 				var f1: Vector2 = c1 + n1 * (r1 - ov + 0.04)
 				_quad(tops, Vector3(f0.x, ty - 0.24, f0.y), Vector3(f1.x, ty - 0.24, f1.y), Vector3(e1.x, ty - 0.1, e1.y), Vector3(e0.x, ty - 0.1, e0.y), inward, (inward * 0.8 + Vector3(0.0, 0.4, 0.3)).normalized(),
 					Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+				_quad(tops, Vector3(f0.x, ty-0.24, f0.y), Vector3(f1.x, ty-0.24, f1.y), Vector3(w1.x, y_hi-0.28, w1.y), Vector3(w0.x, y_hi-0.28, w0.y), inward, rn, Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO)
 				# mép cỏ rủ xuống vách, bắt đầu từ dưới mép bo
 				var l0: Vector2 = c0 + n0 * (r0 - ov + 0.06)
 				var l1: Vector2 = c1 + n1 * (r1 - ov + 0.06)
@@ -862,7 +863,8 @@ static func _build_ravine(parent: Node3D, stream: PackedVector2Array) -> void:
 	var top_mi: MeshInstance3D = MeshInstance3D.new()
 	top_mi.name = "ravine_ledges"
 	top_mi.mesh = tops.commit()
-	top_mi.material_override = O._foot_mat()
+	top_mi.material_override = parent.get_node("ground").material_override
+	top_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(top_mi)
 	var lip_mi: MeshInstance3D = MeshInstance3D.new()
 	lip_mi.name = "ravine_lips"

@@ -67,6 +67,8 @@ var _slash_crimson_tex: Texture2D
 var _slash_void_tex: Texture2D
 var _hit_starburst_tex: Texture2D
 var _slash_t: float = 0.0
+var _strike_dir := 0
+var _diagonal_tex: Texture2D
 var _slash_row: int = 1
 var _p_face_left: bool = false
 var _p_hp: float = 120.0
@@ -152,7 +154,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.37"
+	tag.text = "OPEN WORLD  •  1.38"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)
@@ -166,6 +168,7 @@ func _ready() -> void:
 
 func _load_textures() -> void:
 	_kael_walk_tex = load("res://assets/anim8/kael.png")
+	_diagonal_tex = preload("res://scripts/hd2d/kael_diagonal.gd").build(_kael_walk_tex)
 	_kael_act_tex = load("res://assets/hd2d/kael_actions.png")
 	_thrall_walk_tex = load("res://assets/anim8/thrall.png")
 	_thrall_combat_tex = load("res://assets/hd2d/thrall_combat.png")
@@ -1430,6 +1433,7 @@ func _thrain_cine_slam() -> void:
 
 
 func _trigger_slash_visual() -> void:
+	_strike_dir = _vec_to_dir8(_p_facing_vec)
 	_slash_t = 0.28
 	_slash_row = clampi(_p_combo, 1, 3)
 
@@ -1486,6 +1490,11 @@ func _player_attack() -> void:
 		if absf(diff_m.x) > 0.15:
 			_p_face_left = (diff_m.x < 0.0)
 
+	var axis := preload("res://scripts/hd2d/kael_diagonal.gd").input_axis()
+	if axis.x != 0 and axis.y != 0:
+		atk_dir = axis.normalized()
+		_p_face_left = axis.x < 0
+	_strike_dir = _vec_to_dir8(atk_dir)
 	# Spawn dazzling Star Ocean 2R sweeping light slash arc matching Combo 1 / 2 / 3!
 	if _p_combo == 1:
 		_spawn_slash_fx_3d(_player.position, atk_dir, _slash_hero_tex, Color(1.45, 1.38, 1.10, 1.0), 3.1, -64.0, 12.0, Color(1.0, 0.90, 0.54))
@@ -1724,7 +1733,9 @@ func _set_player_sheet(use_actions: bool) -> void:
 
 
 func _update_player_anim(delta: float) -> void:
-	if _slash_t > 0.0:
+	if _slash_t > 0.0 and _strike_dir%2==1:
+		preload("res://scripts/hd2d/kael_diagonal.gd").play(_player_spr,_diagonal_tex,_strike_dir,_slash_row,_slash_t)
+	elif _slash_t > 0.0:
 		# Dedicated 6-frame sword combo animation (Row 1=Horiz, Row 2=Upward, Row 3=Overhead Cleave)
 		_set_player_sheet(true)
 		_player_spr.flip_h = _p_face_left
