@@ -152,7 +152,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.12"
+	tag.text = "OPEN WORLD  •  1.13"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)
@@ -836,9 +836,82 @@ func _battle_shot(focus: Vector3, duration: float) -> void:
 	await shot.finished
 
 
+const OPENING_TEXT := [
+	[
+		"Năm trăm năm trước... Chúa quỷ Malakor trỗi dậy từ vực sâu, mang theo quyền năng hắc ám và tham vọng nuốt chửng cả lục địa Aethelgard.",
+		"Binh đoàn của hắn tràn qua như cơn bão lửa, nghiền nát từng pháo đài, thiêu rụi mọi thành trì.",
+		"Chỉ trong chớp mắt, bình yên sụp đổ thành tro bụi.",
+	],
+	[
+		"Khi thế giới tưởng chừng đã chìm sâu vào tuyệt vọng... một vị anh hùng đã đứng lên.",
+		"Anh hiệu triệu những linh hồn còn sót lại, lập nên Liên Minh Các Dân Tộc Tự Do Aethelgard.",
+		"Họ cùng nhau phản công, đẩy lùi binh đoàn bóng tối về tận sào huyệt của hắn.",
+		"Và tại mảnh đất này... một trận huyết chiến ác liệt nhất trong lịch sử đã nổ ra.",
+	],
+]
+var _reading := false
+var _next_line := false
+
+
+func _opening_paintings() -> void:
+	var paintings := [preload("res://assets/cutscene/cs01_eclipse_tower.jpg"), preload("res://assets/cutscene/cs02_four_allies.jpg")]
+	var art := TextureRect.new()
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.size = Vector2(480,270)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_fx_layer.add_child(art)
+	var shade := TextureRect.new()
+	var ramp := GradientTexture2D.new()
+	ramp.gradient = Gradient.new()
+	ramp.gradient.colors = PackedColorArray([Color("09061000"), Color("090610ec")])
+	ramp.fill_to = Vector2(0,0.78)
+	shade.texture = ramp
+	shade.position = Vector2(0,150)
+	shade.size = Vector2(480,120)
+	art.add_child(shade)
+	var caption := Label.new()
+	caption.position = Vector2(30,183)
+	caption.size = Vector2(420,67)
+	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.add_theme_font_size_override("font_size",11)
+	caption.add_theme_color_override("font_color",Color("fff1d4"))
+	caption.add_theme_constant_override("outline_size",3)
+	art.add_child(caption)
+	var hint := Label.new()
+	hint.text = "Space  ·  Tiếp"
+	hint.position = Vector2(415,252)
+	hint.add_theme_font_size_override("font_size",7)
+	hint.modulate = Color("dec799")
+	art.add_child(hint)
+	_reading = true
+	for i in range(paintings.size()):
+		art.texture = paintings[i]
+		art.modulate.a = 0.0
+		caption.modulate.a = 0.0
+		await create_tween().tween_property(art,"modulate:a",1.0,0.6).finished
+		for line: String in OPENING_TEXT[i]:
+			caption.text = line
+			_next_line = false
+			await create_tween().tween_property(caption,"modulate:a",1.0,0.32).finished
+			var remaining := maxf(4.0, line.split(" ").size()*0.32)
+			while remaining > 0 and not _next_line:
+				await get_tree().process_frame
+				remaining -= get_process_delta_time()
+			await create_tween().tween_property(caption,"modulate:a",0.0,0.26).finished
+		await create_tween().tween_property(art,"modulate:a",0.0,0.55).finished
+	_reading = false
+	art.queue_free()
+
+
 func _run_opening_sequence() -> void:
 	_cinematic_lock = true
 	_drone.play()
+	_hud.visible = false
+	await _opening_paintings()
 	_heart.play()
 	_play_sfx("horn", -3.0)
 
@@ -1285,6 +1358,10 @@ func _trigger_slash_visual() -> void:
 
 # ------------------------------------------------------------ Input & Combat Actions
 func _unhandled_input(event: InputEvent) -> void:
+	if _reading and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
+		_next_line = true
+		get_viewport().set_input_as_handled()
+		return
 	if _hud != null and _hud.has_method("is_busy") and _hud.call("is_busy"):
 		return
 	if _cinematic_lock or get_tree().paused:
