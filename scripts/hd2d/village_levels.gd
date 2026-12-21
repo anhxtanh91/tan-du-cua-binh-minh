@@ -38,7 +38,7 @@ const SHELVES := [
 		Vector2(-10.6, -16.0), Vector2(-17.4, -16.6), Vector2(-19.4, -15.6), Vector2(-20.3, -14.6)]},
 	{"name":"orchard", "h":1.16, "base":0.0, "pts":[
 		Vector2(22,-6),Vector2(24,-5),Vector2(29,-5),Vector2(33,-6.3),Vector2(36,-5),Vector2(39,-5),
-		Vector2(41,-8),Vector2(40,-14),Vector2(36,-22),Vector2(29,-26),Vector2(23,-27),Vector2(21.7,-21)]},
+		Vector2(45,-6),Vector2(46,-13),Vector2(44,-18),Vector2(38,-24),Vector2(29,-28),Vector2(23,-27),Vector2(21.7,-21)]},
 	{"name":"ridge", "h":2.32, "base":1.16, "pts":[
 		Vector2(23,-17),Vector2(25,-15),Vector2(34,-15),Vector2(37,-16),Vector2(35.65,-21.3),
 		Vector2(28,-24),Vector2(23.5,-24)]},

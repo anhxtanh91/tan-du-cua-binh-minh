@@ -820,9 +820,9 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 
 	# LOW RUSTIC SPLIT-RAIL PERIMETER FENCE (0.68m tall — open & airy, NEVER blocking view!) + GOLDEN BARRIER RING!
 	# Giữ nguyên tiếp điểm cổng rừng ở x = -25.5.
-	const R := 36.06
+	const R := 43.75
 	const CX := R - 25.5
-	const SEG := 56
+	const SEG := 68
 	for i in range(SEG):
 		var a0 := TAU * i / SEG
 		var mid := a0 + PI / SEG
@@ -887,21 +887,26 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	add_box(parent, Vector3(-25.2, 1.35, 2.8), Vector3(0.42, 2.7, 0.42), mat_wood, true, true)
 	add_box(parent, Vector3(-25.2, 2.65, 0.0), Vector3(0.42, 0.30, 6.0), mat_wood, false, true)
 	# Xóm đồi và sân phơi ở phía đông.
-	for p in [Vector2(26,-20), Vector2(33,-19), Vector2(30,-10), Vector2(36,-11), Vector2(24,6), Vector2(34,8), Vector2(18,22), Vector2(5,23)]:
+	for p in [Vector2(26,-20), Vector2(33,-19), Vector2(30,-10), Vector2(39,-11), Vector2(24,6), Vector2(36,7), Vector2(19,22), Vector2(5,23)]:
 		_build_octo_cottage(parent,Vector3(p.x,0,p.y),mat_roof_gold if p.x < 27 else mat_roof_terra,false,p.y < -15,false,refs["window_mats"])
 	for x in [24,26,28]:
 		for z in [11,13]:
 			_build_garden_plot(parent,Vector3(x,0,z),mat_soil,"crop_cabbage" if x==24 else "crop_onion")
-	for p in [Vector2(22,2),Vector2(33,1),Vector2(12,25),Vector2(28,-7),Vector2(6,18),Vector2(38,12)]:
+	for p in [Vector2(22,2),Vector2(33,1),Vector2(12,25),Vector2(28,-7),Vector2(6,18),Vector2(38,12),Vector2(46,8),Vector2(32,23),Vector2(11,33),Vector2(45,-14)]:
 		refs["lantern_lights"].append(build_lantern(parent,Vector3(p.x,0,p.y)))
 	for p in [Vector2(14,27),Vector2(39,3),Vector2(24,-9)]:
 		_build_park_bench(parent,Vector3(p.x,0,p.y),mat_wood)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77128
-	for p in [Vector2(23,-21),Vector2(27,-12),Vector2(38,-9),Vector2(29,5),Vector2(40,6),Vector2(31,13),Vector2(24,21),Vector2(13,24),Vector2(1,22),Vector2(-10,17),Vector2(-3,27),Vector2(8,30),Vector2(20,28),Vector2(28,22),Vector2(40,-1),Vector2(7,-25),Vector2(14,-23),Vector2(-6,-25),Vector2(19,-27)]:
+	for p in [Vector2(23,-21),Vector2(27,-12),Vector2(43,-9),Vector2(29,5),Vector2(40,6),Vector2(31,13),Vector2(24,21),Vector2(13,24),Vector2(1,22),Vector2(-10,17),Vector2(-3,27),Vector2(8,30),Vector2(20,28),Vector2(28,22),Vector2(40,-1),Vector2(7,-25),Vector2(14,-23),Vector2(-6,-25),Vector2(19,-27),
+		Vector2(50,6),Vector2(52,8),Vector2(54,4),Vector2(46,18),Vector2(44,20),
+		Vector2(39,28),Vector2(36,29),Vector2(22,37),Vector2(18,38),Vector2(12,37),
+		Vector2(5,34),Vector2(1,30),Vector2(52,-7),Vector2(55,-10),Vector2(49,-20),
+		Vector2(44,-26),Vector2(38,-31),Vector2(31,-35),Vector2(26,-37),Vector2(13,-36),
+		Vector2(9,-35),Vector2(-1,-32),Vector2(-11,-23),Vector2(47,-10),Vector2(38,-22)]:
 		var tree_tex := "tree_fruit" if p.y>0 else "tree_birch"
 		_tag_tree(add_prop_spr(parent,"res://assets/env/"+tree_tex+".png",Vector3(p.x,0,p.y),rng.randf_range(0.032,0.044),true))
-		for j in range(5):
+		for j in range(3 if p.length()>35 else 5):
 			var d := Vector2.from_angle(rng.randf_range(0,TAU))*rng.randf_range(0.45,1.55)
 			add_prop_spr(parent,"res://assets/env/"+("bush" if j==0 else "flower")+".png",Vector3(p.x+d.x,0,p.y+d.y),0.018,false)
 

@@ -373,7 +373,7 @@ func _build_environment_and_lights() -> void:
 # Playable clearings, in metres around each quest origin. The same plan
 # controls both scenery placement and the visibility of neighbouring regions.
 const EXTENTS := {
-	"woods": Vector2(57,36), "village": Vector2(37,37),
+	"woods": Vector2(57,36), "village": Vector2(44.5,44.5),
 	"grove": Vector2(12,10), "well": Vector2(22,10), "camp": Vector2(12,10),
 	"den": Vector2(13,9.9), "cliff": Vector2(12,10), "wagon": Vector2(12,10)
 }
@@ -392,7 +392,7 @@ var _rock_grid := {}
 
 func _area_center(zone: String) -> Vector2:
 	if zone == "village":
-		return Vector2(10.56,0)
+		return Vector2(18.25,0)
 	if zone == "den":
 		return Vector2(2,0)
 	return Vector2(10,0) if zone == "well" else Vector2.ZERO
@@ -3507,6 +3507,11 @@ func _village_paths(root: Node3D) -> void:
 		[1.16, 2.1, [Vector2(33, -8), Vector2(33.2, -11), Vector2(32, -13), Vector2(31, -15)]],
 		[2.32, 1.65, [Vector2(26, -17), Vector2(29, -16.8), Vector2(31, -16.8), Vector2(33, -16.8)]],
 		[1.38, 1.75, [Vector2(-6.15, 5.8), Vector2(-6.1, 8), Vector2(-8, 10.4), Vector2(-13, 10), Vector2(-17, 10)]],
+		[0, 2.8, [Vector2(34,11),Vector2(40,10),Vector2(45,6),Vector2(48,1),Vector2(50,-8),Vector2(48,-17),Vector2(41,-24),Vector2(32,-30),Vector2(22,-32),Vector2(12,-29),Vector2(6,-25)]],
+		[0, 2.55, [Vector2(41,9),Vector2(43,14),Vector2(41,19),Vector2(34,22),Vector2(29,27),Vector2(18,32),Vector2(9,32),Vector2(5,26)]],
+		[0, 2.15, [Vector2(26,17),Vector2(31,19),Vector2(34,22)]],
+		[0, 2.0, [Vector2(17,26),Vector2(15,29),Vector2(14,32)]],
+		[1.16, 1.9, [Vector2(37,-7),Vector2(39,-8),Vector2(42,-8),Vector2(43,-12),Vector2(41,-16),Vector2(38,-19)]],
 
 	]
 	for i in range(paths.size()):
