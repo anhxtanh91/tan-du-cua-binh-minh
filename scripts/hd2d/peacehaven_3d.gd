@@ -1183,7 +1183,6 @@ func _start_chapter1_opening() -> void:
 	await _return_shot()
 	_cinematic_lock = false
 	_sync_hud()
-	_toast("Cảnh 1 · Căn Phòng Mùi Thuốc Đắng (06:00) — Thử cử động (WASD) và kiểm tra ghế đẩu cạnh giường [F]")
 
 
 ## Mở đầu Chương 1: Kael nằm trên giường cho tới lần cử động đầu tiên.
