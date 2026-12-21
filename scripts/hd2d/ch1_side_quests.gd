@@ -299,7 +299,7 @@ func build(host) -> void:
 	h._add_interactable("well", "sq_clue_letter", "Nhặt mảnh giấy kẹt dưới hòn đá", wr["clues"]["letter"], 1.8)
 	h._add_interactable("well", "sq_well_night", "Nhìn xuống lòng giếng", Vector3(-1.0, 0.0, 0.9), 1.9)
 	h._add_interactable("well", "sq_well_ring", "Thả chiếc nhẫn bạc xuống giếng", Vector3(-1.0, 0.0, 0.9), 1.9)
-	h._add_interactable("well", "sq_to_camp", "Lần theo dấu giày đinh", Vector3(11.2, 0.0, 0.5), 2.6)
+	h._add_interactable("well", "sq_to_camp", "Lần theo dấu giày đinh", Vector3(31.2, 0.0, 0.5), 2.6)
 	_clara_spirit = Sprite3D.new()
 	_clara_spirit.texture = load("res://assets/boss_clara/idle_0.png") if ResourceLoader.exists("res://assets/boss_clara/idle_0.png") else null
 	_clara_spirit.pixel_size = 0.035
@@ -565,7 +565,7 @@ func interact(id: String) -> void:
 			h._enter_zone("camp", Vector3(-11.2, 0.05, 0.5), true)
 		"sq_camp_exit":
 			h._p_dir_idx = 2
-			h._enter_zone("well", Vector3(11.2, 0.05, 0.5), true)
+			h._enter_zone("well", Vector3(31.2, 0.05, 0.5), true)
 		"sq_clue_footprints":
 			_add_clue("footprints")
 			await h._say([["Kael", "Nhiều dấu giày đinh thô kệch giẫm nát một đôi giày vải nhỏ của phụ nữ và mảnh áo rách..."]])

@@ -30,6 +30,11 @@ void fragment() {
 	if (across > lim) { discard; }
 	vec2 tuv = vec2(UV.x * road_w, UV.y) / road_w;
 	vec3 c = texture(road_tex, tuv).rgb * tint.rgb;
+	// Soft wheel tracks and isolated flecks of pale stone.
+	float track = abs(across-0.38-0.042*sin(UV.y*1.4));
+	float worn = 1.0-smoothstep(0.02,0.15,track);
+	c *= 1.0-0.095*worn+0.055*sin(UV.y*0.87);
+	c = mix(c,vec3(0.62,0.54,0.39),0.35*step(0.972,hash(floor(wq*12.0))));
 	float rim = smoothstep(lim - 0.16, lim - 0.02, across);
 	c = mix(c, c * 0.72, rim * 0.8);
 	float tuft = step(0.62, vnoise(wq * 9.0)) * step(lim - 0.10, across);

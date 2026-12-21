@@ -29,7 +29,7 @@ const ZONE_OFFSETS: Dictionary = {
 	"woods": Vector3(-79.8, 0.0, -4.0),
 	"grove": Vector3(-146.0, 0.0, -12.0),
 	"well": Vector3(-82.8, 0.0, 39.6),
-	"camp": Vector3(-60.4, 0.0, 39.6),
+	"camp": Vector3(-40.4, 0.0, 39.6),
 	"wagon": Vector3(-38.8, 0.0, -47.2),
 	"cliff": Vector3(-88.8, 0.0, -46.8),
 	"den": Vector3(-109.2, 0.0, 36.8),
@@ -340,7 +340,7 @@ func _build_environment_and_lights() -> void:
 # controls both scenery placement and the visibility of neighbouring regions.
 const EXTENTS := {
 	"woods": Vector2(57,36), "village": Vector2(27,25),
-	"grove": Vector2(12,10), "well": Vector2(12,10), "camp": Vector2(12,10),
+	"grove": Vector2(12,10), "well": Vector2(22,10), "camp": Vector2(12,10),
 	"den": Vector2(11,8), "cliff": Vector2(12,10), "wagon": Vector2(12,10)
 }
 var _land := Node3D.new()
@@ -356,6 +356,10 @@ var _tree_grid := {}
 var _rock_grid := {}
 
 
+func _area_center(zone: String) -> Vector2:
+	return Vector2(10,0) if zone == "well" else Vector2.ZERO
+
+
 func _build_landscape() -> void:
 	_land.name = "PeacehavenValley"
 	add_child(_land)
@@ -367,7 +371,7 @@ func _build_landscape() -> void:
 	for key in OUTDOOR_ZONES:
 		var origin: Vector3 = ZONE_OFFSETS[key]
 		var half: Vector2 = EXTENTS[key]
-		_areas[key] = Rect2(Vector2(origin.x,origin.z)-half,half*2)
+		_areas[key] = Rect2(Vector2(origin.x,origin.z)+_area_center(key)-half,half*2)
 	WOODS.landscape(_land,_areas)
 	for group in ["occluder_tree","occluder_terrain"]:
 		var grid: Dictionary = _tree_grid if group == "occluder_tree" else _rock_grid
@@ -753,7 +757,7 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 	if not seamless_outdoor:
 		if zid in OUTDOOR_ZONES:
 			var half: Vector2 = EXTENTS[zid]
-			if absf(local_spawn.x) > half.x + 2.0 or absf(local_spawn.z) > half.y + 2.0:
+			if absf(local_spawn.x-_area_center(zid).x) > half.x + 2.0 or absf(local_spawn.z) > half.y + 2.0:
 				local_spawn = Vector3(0,0.05,4.2)
 			local_spawn.y = maxf(local_spawn.y,0.05)
 		_player.position = zoff + local_spawn
@@ -2538,7 +2542,7 @@ func _update_player(delta: float) -> void:
 		var lost := local.y < -0.45
 		if _cur_zone in OUTDOOR_ZONES:
 			var half: Vector2 = EXTENTS[_cur_zone]
-			lost = lost or absf(local.x)>half.x+2.0 or absf(local.z)>half.y+2.0
+			lost = lost or absf(local.x-_area_center(_cur_zone).x)>half.x+2.0 or absf(local.z)>half.y+2.0
 		if lost:
 			_player.position = _safe_floor + Vector3.UP*0.05
 			_player.velocity = Vector3.ZERO

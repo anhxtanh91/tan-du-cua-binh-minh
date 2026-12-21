@@ -34,11 +34,11 @@ const THRALL_POINTS: Array[Vector3] = [Vector3(30.0, 0.0, 1.0), Vector3(-2.0, 0.
 	Vector3(37.0, 0.0, -20.0), Vector3(-6.0, 0.0, 12.0)]
 
 const PATHS := {
-	"main": [Vector2(58.0, 4.0), Vector2(48.0, 4.2), Vector2(40.0, 1.0), Vector2(32.0, -2.0), Vector2(24.0, -1.2),
+	"main": [Vector2(58.0, 4.0), Vector2(51,4), Vector2(46,6.3), Vector2(41,4.8), Vector2(38,0.4), Vector2(32.0, -2.0), Vector2(24.0, -1.2),
 		Vector2(16.0, 1.2), Vector2(10.0, 2.6), Vector2(3.0, 4.2), Vector2(-4.0, 3.2), Vector2(-9.0, 2.0)],
-	"wagon": [Vector2(32.0, -2.0), Vector2(33.0, -10.0), Vector2(38.0, -18.0), Vector2(40.0, -27.0), Vector2(41.0, -35.4)],
+	"wagon": [Vector2(32.0, -2.0), Vector2(31,-7), Vector2(34,-11), Vector2(39,-14), Vector2(38,-19), Vector2(36,-23), Vector2(40,-28), Vector2(41.0, -35.4)],
 	"cliff": [Vector2(-9.0, 2.0), Vector2(-11.0, -7.0), Vector2(-6.0, -15.0), Vector2(-8.0, -24.0), Vector2(-9.0, -35.4)],
-	"grove": [Vector2(-9.0, 2.0), Vector2(-18.0, 0.0), Vector2(-27.0, -5.0), Vector2(-37.0, -3.0), Vector2(-46.0, -8.0), Vector2(-59.0, -8.0)],
+	"grove": [Vector2(-9.0, 2.0), Vector2(-18.0, 0.0), Vector2(-27.0, -5.0), Vector2(-33,-4), Vector2(-38,-1), Vector2(-43,-3), Vector2(-47,-8), Vector2(-51,-9), Vector2(-59.0, -8.0)],
 	"south": [Vector2(-9.0, 2.0), Vector2(-7.0, 9.0), Vector2(-3.0, 15.0), Vector2(-1.5, 19.0), Vector2(-3.0, 26.0), Vector2(-3.0, 38.0)],
 	# v1.04e (người dùng: "2 cầu gần nhau quá"): đường hang sói rẽ ra từ đường Nam SAU cầu, dùng chung một cây cầu
 	"den": [Vector2(-3.0, 25.0), Vector2(-7.5, 27.5), Vector2(-17.5, 30.0), Vector2(-20.0, 34.0), Vector2(-20.0, 38.0)],
@@ -153,7 +153,7 @@ static func build(parent: Node3D) -> Dictionary:
 
 	var lines: Dictionary = {}
 	for k in PATHS.keys():
-		lines[k] = smooth(PATHS[k], 1.0)
+		lines[k] = smooth(PATHS[k], 0.55)
 	var stream: PackedVector2Array = smooth(STREAM, 0.8)
 
 	_build_ground(parent, stream)
@@ -240,7 +240,7 @@ static func build(parent: Node3D) -> Dictionary:
 					O.clump(parent, Vector3(q.x, 0.0, q.y), rng.randf_range(0.022, 0.03))
 				else:
 					B.add_prop_spr(parent, "res://assets/env/flower.png", Vector3(q.x, 0.0, q.y), 0.03, false)
-			i += rng.randi_range(2, 4)
+			i += rng.randi_range(4, 7)
 	var si: int = 2
 	while si < stream.size() - 1:
 		var a2: Vector2 = stream[si]

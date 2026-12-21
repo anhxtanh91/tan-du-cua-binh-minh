@@ -200,24 +200,143 @@ static func build_grove(parent: Node3D) -> Dictionary:
 # ==============================================================================
 # GIẾNG CỔ BÌA NAM (Map_Dawnlight_Woods_EdgeWell)
 # ==============================================================================
+const WB := preload("res://scripts/hd2d/woods_big.gd")
+const OT := preload("res://scripts/hd2d/octo_terrain.gd")
+const LAKE_TRAIL := [Vector2(0,-9.2),Vector2(0,-7.4),Vector2(1.8,-4.6),
+	Vector2(1.9,-1.6),Vector2(3.6,0.9),Vector2(7,0.3),Vector2(10,-1.6),
+	Vector2(13,0.5),Vector2(16,2.2),Vector2(20,2.6),Vector2(23.5,1.2),
+	Vector2(26,-1.4),Vector2(29,0.4),Vector2(31.2,0.5)]
+
+
+static func _trail(parent: Node3D, points: Array) -> PackedVector2Array:
+	var line := WB.smooth(points,0.35)
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/trail_path.gdshader")
+	mat.set_shader_parameter("road_tex",preload("res://assets/hd2d/octo/gravel_path.png"))
+	mat.set_shader_parameter("road_w",2.45)
+	mat.set_shader_parameter("tint",Color(0.88,0.84,0.76))
+	parent.add_child(WB.ribbon(line,2.45,0.021,mat))
+	return line
+
+
+static func _blossom(parent: Node3D, pos: Vector3, size: float) -> void:
+	var tree := B.add_prop_spr(parent,"res://assets/hd2d/octo/dawn_cherry.png",pos,size)
+	tree.offset.y = tree.texture.get_height()*0.49
+	B._tag_tree(tree)
+	var petals := CPUParticles3D.new()
+	petals.amount = 34
+	petals.lifetime = 5.0
+	petals.preprocess = 3.0
+	petals.position = pos+Vector3(0,4.3,0.6)
+	petals.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	petals.emission_box_extents = Vector3(2.3,0.55,0.7)
+	petals.direction = Vector3(1,-0.3,0.2)
+	petals.gravity = Vector3(0,-0.34,0)
+	petals.initial_velocity_min = 0.22
+	petals.initial_velocity_max = 0.86
+	petals.angular_velocity_max = 155.0
+	var leaf := QuadMesh.new()
+	leaf.size = Vector2(0.093,0.052)
+	var pink := _glow(Color("ffb7ae"),0.16)
+	pink.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	leaf.material = pink
+	petals.mesh = leaf
+	petals.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(petals)
+
+
+static func _lakeside(parent: Node3D, line: PackedVector2Array) -> void:
+	var pool := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(10,6)
+	pool.mesh = plane
+	pool.position = Vector3(18,0.025,-3.1)
+	var lake := ShaderMaterial.new()
+	lake.shader = preload("res://shaders/dawn_pool.gdshader")
+	lake.set_shader_parameter("blossom",preload("res://assets/hd2d/octo/dawn_cherry.png"))
+	pool.material_override = lake
+	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(pool)
+	var bank := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var hull := ConvexPolygonShape3D.new()
+	var pts := PackedVector3Array()
+	for i in range(24):
+		var a := i*TAU/24.0
+		for y in [-0.1,1.0]:
+			pts.append(Vector3(4.88*cos(a),y,2.92*sin(a)))
+	hull.points = pts
+	shape.shape = hull
+	bank.position = pool.position
+	bank.add_child(shape)
+	parent.add_child(bank)
+	_blossom(parent,Vector3(18.6,0,-6.35),0.030)
+	_blossom(parent,Vector3(-4.7,0,-3.8),0.024)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 119
+	for i in range(31):
+		var a := i*TAU/31.0
+		var edge := Vector3(18+5.06*cos(a),0,-3.1+3.08*sin(a))
+		if i%4 == 0:
+			B.add_prop_spr(parent,"res://assets/env/rock2.png",edge,0.024,false)
+		elif i%3 != 0:
+			OT.clump(parent,edge,0.019)
+	for x in [-10,-7,4,7,10,12,24,26,29,31]:
+		OT.pine(parent,Vector3(x,0,rng.randf_range(-8.6,-6.8)),rng.randi_range(0,3),0.026)
+	for p in [Vector2(8,6),Vector2(11,7),Vector2(24,6),Vector2(27,5),Vector2(29,7)]:
+		OT.pine(parent,Vector3(p.x,0,p.y),rng.randi_range(0,3),0.023)
+	# Two banks of wildflowers with a clear walking strip and sightline across the pool.
+	for i in range(95):
+		var j := rng.randi_range(7,line.size()-4)
+		var dir := (line[j+1]-line[j-1]).normalized()
+		var pt := line[j]+Vector2(-dir.y,dir.x)*rng.randf_range(1.36,2.65)*(-1 if i%2 else 1)
+		if pt.x < 4 or ((pt-Vector2(18,-3.1))/Vector2(5.3,3.3)).length()<1.0 or WB.dist_to_line(pt,line)<1.25:
+			continue
+		var spot := Vector3(pt.x,0,pt.y)
+		if i%3 == 0:
+			OT.clump(parent,spot,0.019)
+		else:
+			B.add_prop_spr(parent,"res://assets/env/flower.png",spot,rng.randf_range(0.02,0.032),false)
+	# A broken line of heel marks points to the hidden camp after the bend.
+	var mud := _mat(Color("68503a"))
+	for i in range(10,line.size()-3,3):
+		if line[i].x < 23.0:
+			continue
+		var d := (line[i+1]-line[i-1]).normalized()
+		var mark := line[i]+Vector2(-d.y,d.x)*(0.14 if i%2 else -0.14)
+		var boot := B.add_box(parent,Vector3(mark.x,0.029,mark.y),Vector3(0.12,0.009,0.23),mud,false,false)
+		boot.rotation.y = atan2(d.x,d.y)
+	# A pair of weathered lantern posts at the water's edge.
+	for x in [14.8,21.8]:
+		var base := Vector3(x,0,0.26)
+		var oak := _mat(Color("57402e"))
+		B.add_box(parent,base+Vector3.UP*0.48,Vector3(0.13,0.96,0.13),oak,false)
+		B.add_box(parent,base+Vector3.UP*1.08,Vector3(0.23,0.3,0.23),_glow(Color("ffbc65"),1.25),false,false)
+		B.add_cyl(parent,base+Vector3.UP*1.30,0.055,0.27,0.16,oak,4)
+		var lamp := OmniLight3D.new()
+		lamp.position = base+Vector3.UP*1.1
+		lamp.omni_range = 3.6
+		lamp.light_color = Color("ffae63")
+		lamp.light_energy = 0.85
+		parent.add_child(lamp)
+
+
 static func build_well(parent: Node3D) -> Dictionary:
 	var refs: Dictionary = {"clues": {}, "ripple": null, "ground_mat": null}
 	refs["ground_mat"] = _ground(parent, 30.0, 26.0, Color(0.34, 0.40, 0.32))
-	_limits(parent, 12.5, 10.5)
-	B.add_road(parent, Vector3(0.0, 0.028, -6.5), 8.0, 2.2, 90.0, Color(0.70, 0.64, 0.56))
-	B.add_road(parent, Vector3(7.5, 0.02, 0.5), 8.0, 1.8, 0.0, Color(0.62, 0.56, 0.48))
-	var stone: StandardMaterial3D = B.make_mat("res://assets/hd2d/wall_stone.png", Vector3(2.0, 0.6, 1.0), 0.95, Color(0.62, 0.66, 0.58))
-	var moss: StandardMaterial3D = _mat(Color(0.12, 0.16, 0.12))
-	# Giếng đá phủ rêu đen
-	var w: Vector3 = Vector3(-1.0, 0.0, -0.5)
-	B.add_cyl(parent, w + Vector3(0.0, 0.42, 0.0), 0.95, 1.0, 0.84, stone, 16, true, true)
-	B.add_cyl(parent, w + Vector3(0.0, 0.86, 0.0), 0.98, 0.98, 0.06, moss, 16, false, false)
-	var water: MeshInstance3D = B.add_cyl(parent, w + Vector3(0.0, 0.62, 0.0), 0.78, 0.78, 0.02, _glow(Color(0.10, 0.16, 0.20), 0.4), 16, false, false)
-	refs["ripple"] = water
-	var wood: StandardMaterial3D = _mat(Color(0.34, 0.26, 0.20))
-	for sx in [-0.9, 0.9]:
-		B.add_box(parent, w + Vector3(sx, 1.3, 0.0), Vector3(0.12, 1.8, 0.12), wood, false, true)
-	B.add_box(parent, w + Vector3(0.0, 2.15, 0.0), Vector3(2.0, 0.12, 0.12), wood, false, true)
+	var fence := Node3D.new()
+	fence.position.x = 10.0
+	parent.add_child(fence)
+	_limits(fence,22.5,10.5)
+	var line := _trail(parent,LAKE_TRAIL)
+	_lakeside(parent,line)
+	var w := Vector3(-1.0,0,-0.5)
+	var well := B.add_prop_spr(parent,"res://assets/hd2d/octo/vow_well.png",w,0.0175)
+	well.name = "ClaraWell"
+	well.offset.y = 76.0
+	var rim := B.add_cyl(parent,w+Vector3.UP*0.49,1.0,1.0,0.98,_mat(Color.BLACK),16,true,false)
+	rim.visible = false
+	B.add_cyl(parent,w+Vector3.UP*0.012,1.07,1.09,0.024,_mat(Color("413e2b")),24,false,false)
 	# Bãi cỏ bị giẫm nát + dấu giày đinh (manh mối 1)
 	var mud: StandardMaterial3D = _mat(Color(0.22, 0.18, 0.14))
 	for i in range(9):
@@ -228,8 +347,6 @@ static func build_well(parent: Node3D) -> Dictionary:
 	B.add_box(parent, Vector3(2.2, 0.03, 1.3), Vector3(0.35, 0.02, 0.22), _mat(Color(0.55, 0.38, 0.42)), false, false) # mảnh áo rách
 	refs["clues"]["footprints"] = Vector3(1.8, 0.0, 1.6)
 	# Vết cào bên thành giếng + dải ruy băng (manh mối 2)
-	var rib: MeshInstance3D = B.add_box(parent, w + Vector3(0.95, 0.75, 0.25), Vector3(0.04, 0.35, 0.08), _glow(Color(0.75, 0.18, 0.22), 0.5), false, false)
-	rib.rotation.z = 0.3
 	refs["clues"]["well_edge"] = w + Vector3(1.3, 0.0, 0.4)
 	# Bức thư kẹt dưới hòn đá cạnh gốc cây (manh mối 3)
 	B.add_prop_spr(parent, "res://assets/env/rock.png", Vector3(-4.6, 0.0, 2.4), 0.03, true)
@@ -238,7 +355,7 @@ static func build_well(parent: Node3D) -> Dictionary:
 	# Cỏ dại, đá
 	for i in range(10):
 		var p2: Vector3 = Vector3(randf_range(-9.0, 9.0), 0.0, randf_range(-7.0, 7.0))
-		if p2.distance_to(w) < 2.6:
+		if p2.distance_to(w) < 2.6 or WB.dist_to_line(Vector2(p2.x,p2.z),line)<1.6 or p2.distance_to(Vector3(-4.2,0,2.7))<1.4 or p2.distance_to(Vector3(1.8,0,1.6))<1.6:
 			continue
 		B.add_prop_spr(parent, ["res://assets/env/fern.png", "res://assets/env/rock2.png", "res://assets/env/thorns.png"][i % 3], p2, 0.03, true)
 	return refs
@@ -251,7 +368,7 @@ static func build_camp(parent: Node3D) -> Dictionary:
 	var refs: Dictionary = {"fire_light": null, "chest": null}
 	_ground(parent, 30.0, 26.0, Color(0.40, 0.40, 0.30))
 	_limits(parent, 12.5, 10.5)
-	B.add_road(parent, Vector3(-7.5, 0.028, 0.5), 8.0, 1.8, 0.0, Color(0.62, 0.56, 0.48))
+	_trail(parent,[Vector2(-11.2,0.5),Vector2(-9.7,0.5),Vector2(-7.3,1.6),Vector2(-4.2,0.9),Vector2(-1.5,0.2)])
 	# Lều vải bạt chắp vá vẽ pixel art (tools/gen_camp_props.py); va chạm hộp ẩn như cũ
 	var canvas: StandardMaterial3D = _mat(Color(0.52, 0.42, 0.30))
 	for t in [[Vector3(-2.5, 0.0, -4.5), "tent_a"], [Vector3(3.0, 0.0, -4.0), "tent_b"], [Vector3(5.2, 0.0, 1.5), "tent_a"]]:
