@@ -774,7 +774,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	_build_cruciform_church(parent, Vector3(-14.6, 0.0, -7.8), mat_stone, mat_roof_slate, mat_cobble)
 
 	# 2. NORTH-NORTHWEST: Compact Octopath Garden Cottage + LUSH MULTI-CROP OCTOPATH VEGETABLE GARDEN!
-	_build_octo_cottage(parent, Vector3(-6.0, 0.0, -10.6), mat_roof_gold, true, false, false, refs["window_mats"])
+	_build_octo_cottage(parent, Vector3(-6.0, 0.0, -10.6), mat_roof_gold, true, false, false, refs["window_mats"], 5.35)
 	# Warm garden dirt patch beneath 6 neat raised crop beds (onions, sprouts, cabbages!)
 	add_box(parent, Vector3(-5.6, 0.012, -5.8), Vector3(7.0, 0.024, 3.8), mat_dirt, false, false)
 	_build_garden_plot(parent, Vector3(-8.0, 0.0, -6.6), mat_soil, "crop_onion")
@@ -787,7 +787,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(-8.7, 0.0, -4.4), 0.024, false)
 
 	# 3. NORTH-CENTER: NHÀ TRƯỞNG LÀNG MAREN (Straight Octopath compound house + LOW split-rail yard fence!)
-	_build_octo_cottage(parent, Vector3(5.0, 0.0, -9.8), mat_roof_slate, true, true, true, refs["window_mats"])
+	_build_octo_cottage(parent, Vector3(5.0, 0.0, -9.8), mat_roof_slate, true, true, true, refs["window_mats"], 6.65)
 	_build_wide_yard_fence(parent, Vector3(5.0, 0.0, -8.2), 8.8, 6.8, mat_wood)  # chừa lối đi trên tầng Bắc trước cổng
 	# Lush raised crop beds inside Maren's wide sunlit yard
 	_build_garden_plot(parent, Vector3(1.8, 0.0, -6.2), mat_soil, "crop_cabbage")
@@ -802,7 +802,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	refs["forge_light"] = _build_garan_forge(parent, Vector3(-9.8, 0.0, 7.2), mat_stone, mat_roof_slate)
 
 	# 6. EAST: STRAIGHT KHO BRAMWELL + Octopath II Red-Canopy Village Market Stalls!
-	_build_octo_cottage(parent, Vector3(16.2, 0.0, 0.5), mat_roof_terra, false, false, false, refs["window_mats"])
+	_build_octo_cottage(parent, Vector3(16.2, 0.0, 0.5), mat_roof_terra, false, false, false, refs["window_mats"], 5.05)
 	_build_market_stall(parent, Vector3(11.8, 0.0, -1.6), mat_wood)
 	_build_market_stall(parent, Vector3(11.8, 0.0, 2.2), mat_wood)
 	add_prop_spr(parent, "res://assets/env/crates.png", Vector3(14.0, 0.0, 3.6), 0.024, true)
@@ -810,13 +810,13 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	add_prop_spr(parent, "res://assets/env/cart.png", Vector3(12.2, 0.0, 5.0), 0.026, true)
 
 	# 7. SOUTHEAST & PERIMETER: STRAIGHT Compact Octopath Cottages with wide open yards & garden plots!
-	_build_octo_cottage(parent, Vector3(6.8, 0.0, 11.4), mat_roof_gold, true, true, false, refs["window_mats"])
+	_build_octo_cottage(parent, Vector3(6.8, 0.0, 11.4), mat_roof_gold, true, true, false, refs["window_mats"], 5.85)
 	_build_garden_plot(parent, Vector3(6.8, 0.0, 14.8), mat_soil, "crop_cabbage")
-	_build_octo_cottage(parent, Vector3(0.4, 0.0, -17.0), mat_roof_terra, false, false, false, refs["window_mats"])
-	_build_octo_cottage(parent, Vector3(14.2, 0.0, -5.2), mat_roof_gold, false, false, false, refs["window_mats"])
-	_build_octo_cottage(parent, Vector3(-16.6, 0.0, 7.6), mat_roof_slate, false, false, false, refs["window_mats"])
-	_build_octo_cottage(parent, Vector3(-4.2, 0.0, 14.6), mat_roof_gold, false, false, false, refs["window_mats"])
-	_build_octo_cottage(parent, Vector3(14.4, 0.0, 10.8), mat_roof_slate, false, false, false, refs["window_mats"])
+	_build_octo_cottage(parent, Vector3(0.4, 0.0, -17.0), mat_roof_terra, false, false, false, refs["window_mats"], 5.65)
+	_build_octo_cottage(parent, Vector3(14.2, 0.0, -5.2), mat_roof_gold, false, false, false, refs["window_mats"], 5.1)
+	_build_octo_cottage(parent, Vector3(-16.92, 0.0, 7.6), mat_roof_slate, false, false, false, refs["window_mats"], 5.2)
+	_build_octo_cottage(parent, Vector3(-4.2, 0.0, 14.6), mat_roof_gold, false, false, false, refs["window_mats"], 5.9)
+	_build_octo_cottage(parent, Vector3(14.4, 0.0, 10.8), mat_roof_slate, false, false, false, refs["window_mats"], 5.45)
 
 	# LOW RUSTIC SPLIT-RAIL PERIMETER FENCE (0.68m tall — open & airy, NEVER blocking view!) + GOLDEN BARRIER RING!
 	# Giữ nguyên tiếp điểm cổng rừng ở x = -25.5.
@@ -887,8 +887,9 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	add_box(parent, Vector3(-25.2, 1.35, 2.8), Vector3(0.42, 2.7, 0.42), mat_wood, true, true)
 	add_box(parent, Vector3(-25.2, 2.65, 0.0), Vector3(0.42, 0.30, 6.0), mat_wood, false, true)
 	# Xóm đồi và sân phơi ở phía đông.
-	for p in [Vector2(26,-20), Vector2(33,-19), Vector2(30,-10), Vector2(39,-11), Vector2(24,6), Vector2(36,7), Vector2(19,22), Vector2(5,23)]:
-		_build_octo_cottage(parent,Vector3(p.x,0,p.y),mat_roof_gold if p.x < 27 else mat_roof_terra,false,p.y < -15,false,refs["window_mats"])
+	for p in [Vector2(26,-20), Vector2(33,-19), Vector2(30,-10), Vector2(39,-11), Vector2(26.8,5.7), Vector2(36.8,7), Vector2(19,22), Vector2(5,23)]:
+		var lot_width := 5.2 if p.y < -15 else (6.6 if p.y < 0 else 7.7)
+		_build_octo_cottage(parent,Vector3(p.x,0,p.y),mat_roof_gold if p.x < 27 else mat_roof_terra,false,p.y < -15,false,refs["window_mats"], lot_width)
 	for x in [24,26,28]:
 		for z in [11,13]:
 			_build_garden_plot(parent,Vector3(x,0,z),mat_soil,"crop_cabbage" if x==24 else "crop_onion")
@@ -898,7 +899,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 		_build_park_bench(parent,Vector3(p.x,0,p.y),mat_wood)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77128
-	for p in [Vector2(23,-21),Vector2(27,-12),Vector2(43,-9),Vector2(29,5),Vector2(40,6),Vector2(31,13),Vector2(24,21),Vector2(13,24),Vector2(1,22),Vector2(-10,17),Vector2(-3,27),Vector2(8,30),Vector2(20,28),Vector2(28,22),Vector2(40,-1),Vector2(7,-25),Vector2(14,-23),Vector2(-6,-25),Vector2(19,-27),
+	for p in [Vector2(22.7,-21),Vector2(25,-12),Vector2(44,-10),Vector2(31.8,5),Vector2(42,6),Vector2(31,13),Vector2(24,21),Vector2(13,24),Vector2(-0.5,22),Vector2(-10,17),Vector2(-3,27),Vector2(8,30),Vector2(20,28),Vector2(28,22),Vector2(40,-1),Vector2(7,-25),Vector2(14,-23),Vector2(-6,-25),Vector2(19,-27),
 		Vector2(50,6),Vector2(52,8),Vector2(54,4),Vector2(46,18),Vector2(44,20),
 		Vector2(39,28),Vector2(36,29),Vector2(22,37),Vector2(18,38),Vector2(12,37),
 		Vector2(5,34),Vector2(1,30),Vector2(52,-7),Vector2(55,-10),Vector2(49,-20),
@@ -928,7 +929,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	return refs
 
 
-static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material, with_wing: bool, with_dormer: bool, with_banner: bool, win_mats: Array) -> void:
+static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material, with_wing: bool, with_dormer: bool, with_banner: bool, win_mats: Array, frontage: float) -> void:
 	## 100% STRAIGHT compact Octopath Traveler II half-timbered house matching user's 2 reference images!
 	## Sized realistically relative to 1.55m-tall Kael & NPCs (no giant oversized walls!).
 	var h: Node3D = Node3D.new()
@@ -946,7 +947,12 @@ static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material
 	trim_mat.roughness = 0.85
 
 	# Compact main body (3.4m wide x 2.15m wall x 2.6m deep)
-	var mw: float = 3.4
+	var mw := frontage / HOUSE_SCALE
+	h.set_meta("frontage", frontage)
+	h.set_meta("fade_width", frontage * 0.5 + 0.78)
+	timber_mat.uv1_scale.x *= mw / 3.4
+	var tiles := roof_mat.duplicate() as StandardMaterial3D
+	tiles.uv1_scale.x *= mw / 3.4
 	var mh: float = 2.15
 	var md: float = 2.6
 	add_box(h, Vector3(0.0, 0.16, 0.0), Vector3(mw + 0.14, 0.32, md + 0.14), stone_mat, true, true)
@@ -957,7 +963,7 @@ static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material
 	var pm: PrismMesh = PrismMesh.new()
 	pm.size = Vector3(md + 0.65, 1.65, mw + 0.65)
 	main_roof.mesh = pm
-	main_roof.material_override = roof_mat
+	main_roof.material_override = tiles
 	main_roof.position = Vector3(0.0, 0.32 + mh + 0.80, 0.0)
 	main_roof.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 	main_roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -1001,7 +1007,7 @@ static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material
 		h.add_child(gtri)
 
 		_add_window(h, Vector3(fx + 0.48, 1.15, fz + fd * 0.5 + 0.05), Vector2(0.78, 0.78), win_mats)
-		_add_window(h, Vector3(1.02, 1.25, md * 0.5 + 0.05), Vector2(0.84, 0.84), win_mats)
+		_add_window(h, Vector3(mw * 0.5 - 0.68, 1.25, md * 0.5 + 0.05), Vector2(0.84, 0.84), win_mats)
 		if with_banner:
 			_add_banner(h, Vector3(fx, 0.32 + fh + 0.40, fz + fd * 0.5 + 0.11), Vector2(0.42, 0.82))
 	else:
@@ -1011,14 +1017,16 @@ static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material
 		qm.size = Vector2(2.1, 1.95)
 		dq.mesh = qm
 		dq.material_override = door_mat
-		dq.position = Vector3(-0.35, 1.26, md * 0.5 + 0.025)
+		dq.position = Vector3(0.0 if mw >= 4.6 else -0.35, 1.26, md * 0.5 + 0.025)
 		h.add_child(dq)
-		_add_window(h, Vector3(1.02, 1.26, md * 0.5 + 0.05), Vector2(0.84, 0.84), win_mats)
+		_add_window(h, Vector3(mw * 0.5 - 0.68, 1.26, md * 0.5 + 0.05), Vector2(0.84, 0.84), win_mats)
 
+	if mw >= 4.6:
+		_add_window(h, Vector3(-mw * 0.5 + 0.64, 1.26, md * 0.5 + 0.05), Vector2(0.8, 0.84), win_mats)
 	if with_dormer:
-		var dx: float = 0.85
+		var dx: float = mw * 0.23
 		var dy: float = 0.32 + mh + 0.46
-		var dz: float = 0.50
+		var dz: float = 1.02
 		add_box(h, Vector3(dx, dy, dz), Vector3(0.95, 0.82, 0.88), timber_mat, false, false)
 		var dr: MeshInstance3D = MeshInstance3D.new()
 		var dpm: PrismMesh = PrismMesh.new()
@@ -1030,6 +1038,53 @@ static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material
 		_add_window(h, Vector3(dx, dy + 0.02, dz + 0.46), Vector2(0.78, 0.78), win_mats)
 
 	add_box(h, Vector3(mw * 0.34, 0.32 + mh + 1.32, -0.55), Vector3(0.40, 1.05, 0.40), stone_mat, false, true)
+	add_box(h,Vector3(mw*0.34,4.33,-0.55),Vector3(0.53,0.13,0.53),stone_mat,false,true)
+	_cottage_joinery(h,mw,md,with_wing,with_dormer)
+
+
+static func _cottage_joinery(h: Node3D, w: float, d: float, wing: bool, dormer: bool) -> void:
+	# Gộp khung, vì kèo và mái hiên thành một lưới cho mỗi nhà.
+	var oak := make_mat("res://assets/hd2d/wood_plank_floor.png",Vector3.ONE,0.94,Color("81563a"))
+	var parts := Node3D.new()
+	var z := d*0.5
+	var x := w*0.5
+	for side in [-1.0,1.0]:
+		var sx := x*float(side)
+		add_box(parts,Vector3(sx,1.39,z),Vector3(0.14,2.18,0.15),oak,false)
+		add_box(parts,Vector3(sx,1.39,-z),Vector3(0.14,2.18,0.15),oak,false)
+		add_box(parts,Vector3(sx,0.43,0),Vector3(0.13,0.14,d),oak,false)
+		add_box(parts,Vector3(0,2.45,(z+0.31)*side),Vector3(w+0.73,0.15,0.13),oak,false)
+		for end in [-1.0,1.0]:
+			var rake := add_box(parts,Vector3(sx+0.32*side,3.27,0.81*end),Vector3(0.11,0.12,2.39),oak,false)
+			rake.rotation.x = end*atan2(1.65,1.625)
+		var yy := 0.41 if side < 0 else 2.27
+		add_box(parts,Vector3(0,yy,z+0.012),Vector3(w,0.11,0.018),oak,false)
+		var brace := add_box(parts,Vector3(sx-0.25*side,2.03,z+0.055),Vector3(0.085,0.62,0.09),oak,false)
+		brace.rotation.z = side*0.78
+		if wing:
+			var verge := add_box(parts,Vector3(-0.45+side*0.645,2.84,2.215),Vector3(0.105,2.02,0.13),oak,false)
+			verge.rotation.z = side*atan2(1.285,1.48)
+			add_box(parts,Vector3(-0.45+side*1.0,1.23,1.975),Vector3(0.11,1.83,0.14),oak,false)
+		if dormer:
+			add_box(parts,Vector3(w*0.23+side*0.47,2.92,1.46),Vector3(0.08,0.85,0.1),oak,false)
+	if not wing:
+		var cx := 0.0 if w>=4.6 else -0.35
+		var awning := add_box(parts,Vector3(cx,2.31,z+0.29),Vector3(2.29,0.1,0.7),oak,false)
+		awning.rotation.x = 0.27
+		for off in [-1.04,1.04]:
+			add_box(parts,Vector3(cx+off,1.29,z+0.06),Vector3(0.1,1.98,0.13),oak,false)
+			var support := add_box(parts,Vector3(cx+off,2.03,z+0.25),Vector3(0.08,0.49,0.09),oak,false)
+			support.rotation.x = 0.82
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part in parts.get_children():
+		tool.append_from(part.mesh,0,part.transform)
+	parts.free()
+	var detail := MeshInstance3D.new()
+	detail.mesh = tool.commit()
+	detail.material_override = oak
+	h.add_child(detail)
+
 
 
 static func _bed_quad(parent: Node3D, pos: Vector3, size: Vector2, rot: Vector3, mat: Material) -> void:

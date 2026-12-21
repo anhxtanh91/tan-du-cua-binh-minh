@@ -2403,7 +2403,7 @@ func _update_house_occlusion(delta: float) -> void:
 		if hn == null or not hn.is_visible_in_tree():
 			continue
 		var hp: Vector3 = hn.global_position
-		var occl: bool = hp.z > pp.z + 0.6 and hp.z - pp.z < 9.5 and absf(hp.x - pp.x) < 4.2
+		var occl: bool = hp.z > pp.z + 0.6 and hp.z - pp.z < 9.5 and absf(hp.x - pp.x) < float(hn.get_meta("fade_width",4.2))
 		var cur: float = float(hn.get_meta("fade", 0.0))
 		var tgt: float = 0.88 if occl else 0.0
 		if is_equal_approx(cur, tgt):
@@ -3503,8 +3503,8 @@ func _village_paths(root: Node3D) -> void:
 		[1.38, 1.8, [Vector2(-0.7, -2.3), Vector2(-0.7, -5), Vector2(-0.5, -9), Vector2(-1, -12), Vector2(2, -13), Vector2(4.6, -12.7), Vector2(4.6, -14)]],
 		[1.38, 1.6, [Vector2(-1, -8), Vector2(-3, -8), Vector2(-6, -8.2)]],
 		[1.38, 1.65, [Vector2(10.55, -5.8), Vector2(11.5, -7.5), Vector2(14.5, -8.2)]],
-		[1.16, 2.2, [Vector2(26, -6.65), Vector2(26, -8), Vector2(29, -7), Vector2(33, -8), Vector2(37, -7), Vector2(37, -6.6)]],
-		[1.16, 2.1, [Vector2(33, -8), Vector2(33.2, -11), Vector2(32, -13), Vector2(31, -15)]],
+		[1.16, 2.2, [Vector2(26, -6.65), Vector2(26, -8), Vector2(29, -7), Vector2(34.5, -7.5), Vector2(37, -7), Vector2(37, -6.6)]],
+		[1.16, 1.65, [Vector2(34.5, -7.5), Vector2(34.5, -11), Vector2(33.9,-12.8), Vector2(32, -13.4), Vector2(31, -15)]],
 		[2.32, 1.65, [Vector2(26, -17), Vector2(29, -16.8), Vector2(31, -16.8), Vector2(33, -16.8)]],
 		[1.38, 1.75, [Vector2(-6.15, 5.8), Vector2(-6.1, 8), Vector2(-8, 10.4), Vector2(-13, 10), Vector2(-17, 10)]],
 		[0, 2.8, [Vector2(34,11),Vector2(40,10),Vector2(45,6),Vector2(48,1),Vector2(50,-8),Vector2(48,-17),Vector2(41,-24),Vector2(32,-30),Vector2(22,-32),Vector2(12,-29),Vector2(6,-25)]],

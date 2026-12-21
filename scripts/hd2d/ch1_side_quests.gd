@@ -537,7 +537,7 @@ func interact(id: String) -> void:
 				await _sq01_scene1()
 		"sq_garan_exit":
 			h._p_dir_idx = 0
-			h._enter_zone("village", Vector3(-17.1, h.VLEVELS.ground_y(-17.1,9.4) + 0.05, 9.4), true)
+			h._enter_zone("village", Vector3(-17.1, h.VLEVELS.ground_y(-17.1,10.1) + 0.05, 10.1), true)
 		"sq_garan_forge":
 			h._toast("Lò rèn nguội lạnh. Không có khói than hay tiếng búa đập quen thuộc.")
 		"sq_to_grove":
