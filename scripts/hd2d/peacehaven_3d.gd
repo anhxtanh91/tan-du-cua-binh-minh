@@ -205,13 +205,43 @@ func _ready() -> void:
 			_herbs_collected = clampi(int(SaveManager.g("herbs", 0)), 0, 3)
 			_diary_read = SaveManager.has_item("item_lyra_diary")
 			_p_hp = clampf(float(SaveManager.g("hd2d/hp", _p_max_hp)), 1.0, _p_max_hp)
-			_enter_zone(rz, Vector3(float(rp[0]), float(rp[1]), float(rp[2])), false)
+			var restored := _restore_trail(rz,Vector3(float(rp[0]),float(rp[1]),float(rp[2])))
+			_enter_zone(rz,restored,false)
 		else:
 			_enter_zone("village", Vector3(0.0, 0.05, 4.2), false)
 		_refresh_story_entities()
 		_sync_hud()
 		# v0.94: đường "tiếp tục" trước đây để màn hình đen (lớp mờ dần không được tắt)
 		create_tween().tween_property(_fade_rect, "color:a", 0.0, 0.6)
+
+
+# A pre-1.24 save can be inside a new bank or on the former southern bridge.
+func _restore_trail(zone: String, local: Vector3) -> Vector3:
+	if zone not in ["woods","camp","well"]:
+		return local
+	if zone=="woods" and local.z>13.0 and local.z<25.8 and local.x>-2.15 and local.x<0.5:
+		return Vector3(-3,0.42,local.z)
+	var world: Vector3 = ZONE_OFFSETS[zone]+local
+	for wall in get_tree().get_nodes_in_group("occluder_terrain"):
+		if not _zone_roots[zone].is_ancestor_of(wall):
+			continue
+		var size: Vector3 = wall.get_meta("occ_shape")
+		var delta: Vector3 = world-wall.global_position
+		if delta.y>=size.y or Vector2(delta.x/size.x,delta.z/size.z).length()>1.06:
+			continue
+		if zone=="camp":
+			return Vector3(-7,0.05,1.5)
+		var lines: Array = WOODS.PATHS.values() if zone=="woods" else [preload("res://scripts/hd2d/ch1_side_builders.gd").LAKE_TRAIL]
+		var closest := Vector2.ZERO
+		var distance := INF
+		for points in lines:
+			for point in WOODS.smooth(points,0.45):
+				var gap := Vector2(local.x,local.z).distance_squared_to(point)
+				if gap<distance and absf(point.x)<55.5 and absf(point.y)<34.4:
+					distance = gap
+					closest = point
+		return Vector3(closest.x,0.05,closest.y)
+	return local
 
 
 func _load_assets() -> void:

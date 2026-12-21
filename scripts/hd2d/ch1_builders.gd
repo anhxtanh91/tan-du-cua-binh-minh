@@ -1735,8 +1735,8 @@ static func _strut(root: Node3D, a: Vector3, b: Vector3, width: float, finish: M
 
 
 static func _lantern_frame(lake: bool, y: float) -> ArrayMesh:
-	if _lantern_models.has(lake):
-		return _lantern_models[lake]
+	if _lantern_models.has(y):
+		return _lantern_models[y]
 	var root := Node3D.new()
 	var iron := make_mat("",Vector3.ONE,0.49,Color("39383b"))
 	iron.metallic = 0.52
@@ -1797,16 +1797,16 @@ static func _lantern_frame(lake: bool, y: float) -> ArrayMesh:
 	for batch in batches.values():
 		batch.commit(merged)
 	root.free()
-	_lantern_models[lake] = merged
+	_lantern_models[y] = merged
 	return merged
 
 
-static func build_lantern(parent: Node3D, pos: Vector3, lake: bool = false) -> OmniLight3D:
+static func build_lantern(parent: Node3D, pos: Vector3, lake: bool = false, trail: bool = false) -> OmniLight3D:
 	var lamp := Node3D.new()
-	lamp.name = "LakesideLantern" if lake else "PeacehavenLantern"
+	lamp.name = "TrailLantern" if trail else ("LakesideLantern" if lake else "PeacehavenLantern")
 	lamp.position = pos
 	parent.add_child(lamp,true)
-	var y := 1.24 if lake else 2.14
+	var y := 1.76 if trail else (1.24 if lake else 2.14)
 	var frame := MeshInstance3D.new()
 	frame.mesh = _lantern_frame(lake,y)
 	lamp.add_child(frame)

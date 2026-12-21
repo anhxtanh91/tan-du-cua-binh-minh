@@ -249,6 +249,16 @@ static func _lakeside(parent: Node3D, line: PackedVector2Array) -> void:
 	OT.valley_mist(parent,Vector3(18,0.52,-3.9),12.0)
 	OT.sun_shaft(parent,Vector3(15.7,3.5,-2.7),3.1,9.0,0.21)
 	OT.sun_shaft(parent,Vector3(-2.8,3.6,-1.4),2.2,9.0,0.17)
+	# Frame the well, keep the north entry open and wrap the south bank.
+	WB.rock_spur(parent,Vector3(-8.4,0,-4.9),5.5,4.5,1.28,812)
+	WB.rock_spur(parent,Vector3(6.4,0,-4.9),5.1,3.4,1.04,835)
+	WB.rock_spur(parent,Vector3(13.1,0,6.9),6.3,3.4,0.62,862)
+	WB.rock_spur(parent,Vector3(20.1,0,7.5),7.8,4.0,0.72,895)
+	WB.rock_spur(parent,Vector3(27.5,0,-5.4),6.1,3.2,1.09,911)
+	var rail := OT.tri_mat("log_bark",1.2,Color("997558"))
+	B._build_low_rail_segment(parent,Vector3(22.8,0,6.5),Vector3(26.4,0,4.6),rail)
+	B._build_low_rail_segment(parent,Vector3(26.4,0,4.6),Vector3(30.8,0,3.3),rail)
+	B._build_low_rail_segment(parent,Vector3(28.9,0,-4.5),Vector3(31.1,0,-2.25),rail)
 	var pool := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(10,6)
@@ -286,7 +296,7 @@ static func _lakeside(parent: Node3D, line: PackedVector2Array) -> void:
 			OT.clump(parent,edge,0.019)
 	for x in [-10,-7,4,7,10,12,24,26,29,31]:
 		OT.pine(parent,Vector3(x,0,rng.randf_range(-8.6,-6.8)),rng.randi_range(0,3),0.026)
-	for p in [Vector2(8,6),Vector2(11,7),Vector2(24,6),Vector2(27,5),Vector2(29,7)]:
+	for p in [Vector2(8,6),Vector2(10,5.3),Vector2(24,6),Vector2(27,5),Vector2(29,7)]:
 		OT.pine(parent,Vector3(p.x,0,p.y),rng.randi_range(0,3),0.023)
 	# Two banks of wildflowers with a clear walking strip and sightline across the pool.
 	for i in range(95):
@@ -356,9 +366,9 @@ static func build_well(parent: Node3D) -> Dictionary:
 static func _camp_edge(parent: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 121
-	for pt in [Vector2(-11,-7),Vector2(-9,-9.6),Vector2(-6,-8.8),Vector2(-3.4,-10),
-			Vector2(1,-8.8),Vector2(3,-10.5),Vector2(6.8,-9),Vector2(10.2,-8),
-			Vector2(11.5,-5),Vector2(9.7,-2),Vector2(11.6,2.8),Vector2(-10.8,5.5)]:
+	for pt in [Vector2(-11,-9.4),Vector2(-9,-9.6),Vector2(-6,-8.8),Vector2(-3.4,-10),
+			Vector2(1,-8.8),Vector2(3,-10.5),Vector2(6.8,-9),Vector2(10.2,-9.8),
+			Vector2(11.5,-3.6),Vector2(9.7,-2),Vector2(11.6,2.8),Vector2(-10.8,5.5)]:
 		OT.pine(parent,Vector3(pt.x,0,pt.y),rng.randi_range(0,3),rng.randf_range(0.016,0.026))
 	for prop in [["cart",-7.1,-4.3,0.033],["crates",-8.6,-3.6,0.021],["hay",-6.2,-3.3,0.017],
 			["stump",7.3,-3.9,0.048],["log",8.3,-4.3,0.043],["log",8.1,-3.7,0.036],
@@ -407,6 +417,13 @@ static func build_camp(parent: Node3D) -> Dictionary:
 	_limits(parent, 12.5, 10.5)
 	_trail(parent,[Vector2(-11.2,0.5),Vector2(-9.7,0.5),Vector2(-7.3,1.6),Vector2(-4.2,0.9),Vector2(-1.5,0.2)])
 	_camp_edge(parent)
+	WB.rock_spur(parent,Vector3(-10.2,0,-6.9),3.8,3.3,1.04,945)
+	WB.rock_spur(parent,Vector3(10.8,0,-6.6),3.4,4.2,1.25,981)
+	WB.rock_spur(parent,Vector3(9.2,0,6.3),5.1,3.4,0.74,996)
+	var rails := OT.tri_mat("log_bark",1.2,Color("937b63"))
+	B._build_low_rail_segment(parent,Vector3(10.3,0,-4.9),Vector3(10.0,0,5.4),rails)
+	B._build_low_rail_segment(parent,Vector3(-11.5,0,4.1),Vector3(-7.0,0,7.2),rails)
+	B._build_low_rail_segment(parent,Vector3(-7.0,0,7.2),Vector3(-2.8,0,7.5),rails)
 	# Lều vải bạt chắp vá vẽ pixel art (tools/gen_camp_props.py); va chạm hộp ẩn như cũ
 	var canvas: StandardMaterial3D = _mat(Color(0.52, 0.42, 0.30))
 	for t in [[Vector3(-2.5, 0.0, -4.5), "tent_a"], [Vector3(3.0, 0.0, -4.0), "tent_b"], [Vector3(5.2, 0.0, 1.5), "tent_a"]]:

@@ -39,7 +39,7 @@ const PATHS := {
 	"wagon": [Vector2(32.0, -2.0), Vector2(31,-7), Vector2(34,-11), Vector2(39,-14), Vector2(38,-19), Vector2(36,-23), Vector2(40,-28), Vector2(41.0, -35.4)],
 	"cliff": [Vector2(-9.0, 2.0), Vector2(-11.0, -7.0), Vector2(-6.0, -15.0), Vector2(-8.0, -24.0), Vector2(-9.0, -35.4)],
 	"grove": [Vector2(-9.0, 2.0), Vector2(-18.0, 0.0), Vector2(-27.0, -5.0), Vector2(-33,-4), Vector2(-38,-1), Vector2(-43,-3), Vector2(-47,-8), Vector2(-51,-9), Vector2(-59.0, -8.0)],
-	"south": [Vector2(-9.0, 2.0), Vector2(-7.0, 9.0), Vector2(-3.0, 15.0), Vector2(-1.5, 19.0), Vector2(-3.0, 26.0), Vector2(-3.0, 38.0)],
+	"south": [Vector2(-9.0, 2.0), Vector2(-6.8, 7.0), Vector2(-3.0, 12.0), Vector2(-3.0, 16.0), Vector2(-3.0, 22.0), Vector2(-3.0, 26.0), Vector2(-3.0, 38.0)],
 	# v1.04e (người dùng: "2 cầu gần nhau quá"): đường hang sói rẽ ra từ đường Nam SAU cầu, dùng chung một cây cầu
 	"den": [Vector2(-3.0, 25.0), Vector2(-7.5, 27.5), Vector2(-17.5, 30.0), Vector2(-20.0, 34.0), Vector2(-20.0, 38.0)],
 }
@@ -60,11 +60,15 @@ const RAVINE_R := 5.05   # trong bán kính này là khe: không đi được, k
 
 # Đồi cỏ nhiều tầng giữa các nhánh đường: [tâm x, tâm z, rộng, sâu, cao, số tầng]
 const HILLS := [
+	# Stepped shoulders in the unused pockets between the paths.
+	[50,-26,8,6,1.4,1], [47,-6,7,5,0.92,1], [28,-22,6,5,1.05,1],
+	[-20,-29,10,6,1.75,1], [-31,-22,7,6,1.1,1], [-48,-16,7,5,1.2,1],
+	[-51,4,6,5,1.2,1], [34,21,8,6,1.0,1], [46,28,8,5,0.82,1],
 	[47.0, -15.0, 9.0, 8.0, 2.2, 2], [22.0, -15.0, 9.0, 8.0, 1.8, 2], [24.0, 12.0, 9.0, 6.0, 1.4, 1],
 	[42.0, 14.0, 10.0, 7.0, 1.6, 2], [-22.0, -17.0, 9.0, 8.0, 2.0, 2], [-38.0, -20.0, 11.0, 9.0, 2.4, 2],
 	[-40.0, 12.0, 10.0, 8.0, 1.6, 2], [0.0, -27.0, 8.0, 7.0, 2.6, 2], [28.0, -29.0, 10.0, 6.0, 2.0, 2],
 	[-26.0, 7.0, 6.0, 4.6, 1.2, 1], [52.0, 22.0, 7.0, 6.0, 1.0, 1], [16.0, 24.0, 8.0, 5.0, 0.9, 1],
-	[-48.0, -24.0, 8.0, 7.0, 2.4, 2], [-50.0, 4.0, 6.0, 6.0, 1.4, 1],
+	[-48.0, -24.0, 8.0, 7.0, 2.4, 2],
 ]
 
 
@@ -289,21 +293,51 @@ static func build(parent: Node3D) -> Dictionary:
 	O.valley_mist(parent,Vector3(15,0.7,-31),15.0)
 	_build_hub_props(parent, refs)
 	_walls(parent)
-	var wood := O.tri_mat("log_bark", 1.2, Color(0.82, 0.74, 0.66))
-	var amber := StandardMaterial3D.new()
-	amber.albedo_color = Color("ffc569")
-	amber.emission_enabled = true
-	amber.emission = Color("ff932f")
-	for key in ["village_exit", "grove_exit", "den_exit", "well_exit", "wagon_exit", "cliff_exit"]:
-		var base: Vector3 = ANCHORS[key]
-		base += Vector3(-signf(base.x) * 3.0, 0, 1.9) if absf(base.x) > 50 else Vector3(1.9, 0, -signf(base.z) * 3.0)
-		B.add_box(parent, base + Vector3.UP * 0.81, Vector3(0.14, 1.62, 0.14), wood, false)
-		B.add_box(parent, base + Vector3.UP * 1.33, Vector3(0.86, 0.18, 0.18), wood, false)
-		B.add_box(parent, base + Vector3.UP * 1.76, Vector3(0.26, 0.32, 0.26), amber, false)
-		B.add_box(parent, base + Vector3.UP * 1.96, Vector3(0.39, 0.08, 0.39), wood, false)
-		O.clump(parent, base, 0.024)
+	_trail_gates(parent,stream)
 	_clear_spawn_views(parent)
 	return refs
+
+
+# Low shoulders flank the road. Tall tiers stay behind the player in camera view.
+static func rock_spur(parent: Node3D, pos: Vector3, length_m: float, depth: float, height: float, seed_v: int) -> void:
+	var root := Node3D.new()
+	root.name = "RockSpur"
+	root.position = pos
+	parent.add_child(root,true)
+	var low := O.blob(root,Vector3.ZERO,length_m*0.5,depth*0.5,height,seed_v,0.095,true)
+	var cap := Vector3(-0.12*length_m,height,-0.06*depth)
+	var high := O.blob(root,cap,length_m*0.29,depth*0.31,height*0.68,seed_v+3,0.08,false)
+	low.set_meta("occ_group",[low,high])
+	high.set_meta("occ_group",[low,high])
+	if height>0.8:
+		O.pine(root,cap+Vector3.UP*height*0.68,seed_v%4,0.018)
+	else:
+		O.clump(root,cap+Vector3.UP*height*0.68,0.024)
+	for side in [-1.0,1.0]:
+		var foot := Vector3(side*length_m*0.40,0,depth*0.33)
+		B.add_prop_spr(root,"res://assets/env/rock2.png",foot,0.045,false)
+		O.clump(root,foot+Vector3(0.22,0,0.1),0.021)
+
+
+static func _trail_gates(parent: Node3D, stream: PackedVector2Array) -> void:
+	var wood := O.tri_mat("log_bark",1.2,Color(0.82,0.74,0.66))
+	for key in ["village_exit","grove_exit","den_exit","well_exit","wagon_exit","cliff_exit"]:
+		var entry: Vector3 = ANCHORS[key]
+		var horizontal := absf(entry.x)>50.0
+		var inward := Vector3(-signf(entry.x),0,0) if horizontal else Vector3(0,0,-signf(entry.z))
+		var across := Vector3.BACK if horizontal else Vector3.RIGHT
+		var lamp := entry+inward*2.85+across*2.28
+		B.build_lantern(parent,lamp,true,true)
+		O.clump(parent,lamp+inward*0.35,0.019)
+		for side in [-1.0,1.0]:
+			var a: Vector3 = entry+inward*2.65+across*side*2.62
+			var b: Vector3 = entry+inward*1.65+across*side*5.95
+			if dist_to_line(Vector2(b.x,b.z),stream)<RAVINE_R+0.75:
+				continue
+			B._build_low_rail_segment(parent,a,b,wood)
+			O.clump(parent,a.lerp(b,0.4)+inward*0.23,0.024)
+			B.add_prop_spr(parent,"res://assets/env/rock.png",b,0.038)
+			B.add_prop_spr(parent,"res://assets/env/bush.png",b+across*side*0.62,0.036)
 
 
 ## Bỏ cây cao đứng giữa camera và các điểm vào rừng (camera đặt phía Nam, nên xét dải ngay phía Nam điểm vào).
