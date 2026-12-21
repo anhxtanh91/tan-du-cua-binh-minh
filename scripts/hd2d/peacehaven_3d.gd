@@ -653,7 +653,7 @@ func _build_all_npcs_and_interactables() -> void:
 	_spawn_npc_in("village", "elder_f", "Bà cụ Elma", "elder_f", Vector3(-3.8, 0.0, 1.6), 6)
 	_add_interactable("village", "notice_board", "Đọc Bảng Thông Báo", Vector3(3.05, 0.0, -1.2), 2.5)
 	_add_interactable("village", "bench_sit", "Ngồi nghỉ (thời gian trôi nhanh)", Vector3(-3.4, 0.0, -1.5), 1.5)
-	_add_interactable("village", "enter_church", "Vào Gian Chính Nhà Thờ", Vector3(-14.6, 0.0, -7.0), 2.6)
+	_add_interactable("village", "enter_church", "Vào Gian Chính Nhà Thờ", BUILDERS.CHURCH_FRONT + Vector3(0,0,0.8), 2.6)
 	_add_interactable("village", "maren_door", "Gõ cửa nhà Maren", Vector3(5.0, 0.0, -6.8), 2.8)
 	_add_interactable("village", "west_gate", "Ra Rừng Dawnlight", Vector3(-24.2, 0.0, 0.0), 3.2)
 
@@ -1445,7 +1445,7 @@ func _interact_object(id: String) -> void:
 	elif id == "church_exit":
 		# Step out onto the raised cobblestone Hilltop Church courtyard above the grand stone steps!
 		_p_dir_idx = 0
-		_enter_zone("village", Vector3(-14.6, VLEVELS.ground_y(-14.6, -6.9) + 0.05, -6.9), true)
+		_enter_zone("village", BUILDERS.CHURCH_FRONT + Vector3(0,VLEVELS.ground_y(BUILDERS.CHURCH_FRONT.x,BUILDERS.CHURCH_FRONT.z)+0.05,1.85), true)
 	elif id == "church_to_backroom":
 		# Exiting RIGHT wall of Church Main Hall -> emerge from LEFT wall of Backroom facing East!
 		_p_dir_idx = 6
@@ -3492,17 +3492,20 @@ func _village_paths(root: Node3D) -> void:
 	var paths := [
 		[0, 3.1, [Vector2(-25.6, 0), Vector2(-22.8, 0)]],
 		[1.38, 2.8, [Vector2(-20.8, 0), Vector2(-18, 0.25), Vector2(-14.6, 0), Vector2(-10, 0.45), Vector2(-7, 0), Vector2(-4.6, 0)]],
-		[1.38, 1.48, [Vector2(-14.6, -4.3), Vector2(-14.6, 0), Vector2(-13.85, 4), Vector2(-13.74, 7.4), Vector2(-13,10)]],
+		[1.38, 3.9, [Vector2(-14.6,-4.3),Vector2(-14.6,0)]],
+		[1.38, 1.48, [Vector2(-14.6, 0), Vector2(-13.85, 4), Vector2(-13.74, 7.4), Vector2(-13,10)]],
 		[1.38, 1.9, [Vector2(-7,0), Vector2(-6.4,2.2), Vector2(-6.1,4), Vector2(-6.15,5.8)]],
 		[0, 3.8, [Vector2(0, 7.0), Vector2(0, 10), Vector2(0.6, 15), Vector2(0, 19), Vector2(4, 20), Vector2(10, 18), Vector2(16, 17), Vector2(21, 16), Vector2(26, 17), Vector2(32, 16), Vector2(34, 11)]],
-		[0, 2.3, [Vector2(0, 11), Vector2(3, 9), Vector2(8, 8.45), Vector2(12, 8.3), Vector2(18.4, 8.1), Vector2(21.8, 6.2), Vector2(22.7, 4), Vector2(24, 1), Vector2(26, -2), Vector2(26, -5)]],
+		[0, 2.3, [Vector2(0, 11), Vector2(3, 9), Vector2(8, 8.45), Vector2(12, 8.3), Vector2(20.2, 8.1), Vector2(23.5, 7.8), Vector2(24.2, 3), Vector2(24.7, 0), Vector2(26, -2), Vector2(26, -5)]],
 		[1.38, 2.35, [Vector2(4.6, 0), Vector2(7,0.4), Vector2(9, 0), Vector2(10.35, -1), Vector2(10.55, -5.9)]],
-		[1.38, 1.8, [Vector2(9,0), Vector2(8.3,3), Vector2(9.6,5.6), Vector2(14,6), Vector2(17,5.9), Vector2(18.4,5.15)]],
+		[1.38, 1.8, [Vector2(9,0), Vector2(8.3,3), Vector2(9.6,5.6), Vector2(14,6), Vector2(17,5.65), Vector2(20.2,5.05)]],
 		[0, 2.15, [Vector2(11,8.3),Vector2(11,11),Vector2(10,18)]],
-		[0, 2.4, [Vector2(22.7, 4), Vector2(26, 2), Vector2(32, 3), Vector2(37, 0), Vector2(37, -5)]],
+		[0, 2.4, [Vector2(24.2, 3), Vector2(26, 2), Vector2(32, 3), Vector2(37, 0), Vector2(37, -5)]],
 		[0, 2.6, [Vector2(37, 0), Vector2(42, 4), Vector2(41, 9), Vector2(34, 11), Vector2(31, 10), Vector2(27, 9), Vector2(23, 9), Vector2(20, 11), Vector2(21, 16)]],
 		[0, 2.1, [Vector2(0, 19), Vector2(0, 25), Vector2(5, 26), Vector2(10, 28), Vector2(17, 26), Vector2(22, 25), Vector2(26, 17)]],
-		[0, 1.9, [Vector2(22.7, 4), Vector2(21.45, 1.2), Vector2(21, -3), Vector2(20.9, -12), Vector2(19, -19), Vector2(15,-20), Vector2(11, -20.45), Vector2(6, -25), Vector2(0, -26)]],
+		[1.38, 2.5, [Vector2(20.2,5.05), Vector2(20.8,1.2), Vector2(21,-3), Vector2(21,-8), Vector2(20,-12), Vector2(15,-13)]],
+		[1.38, 2.0, [Vector2(21,-8), Vector2(23,-7.2),Vector2(26,-7.3)]],
+		[0, 1.9, [Vector2(15,-20), Vector2(11, -20.45), Vector2(6, -25), Vector2(0, -26)]],
 		[0, 2.1, [Vector2(0, 12), Vector2(-5, 13.3), Vector2(-9, 14), Vector2(-14, 14), Vector2(-15, 17), Vector2(-11, 20), Vector2(-5, 19), Vector2(0, 19)]],
 		[1.38, 2.1, [Vector2(-4.65, 0), Vector2(-2.8, 0.1), Vector2(-1.9, 2), Vector2(0, 2.6), Vector2(2, 2), Vector2(3, 0.1), Vector2(4.7, 0)]],
 		[1.38, 3.9, [Vector2(0, 2.5), Vector2(0, 4), Vector2(0, 5.05)]],
@@ -3510,15 +3513,15 @@ func _village_paths(root: Node3D) -> void:
 		[1.38, 1.6, [Vector2(-1, -8), Vector2(-3, -8), Vector2(-6, -8.2)]],
 		[1.38, 1.65, [Vector2(10.55, -5.8), Vector2(11.5, -7.5), Vector2(14.5, -8.2), Vector2(15,-11), Vector2(15,-15.25)]],
 		[0, 2.3, [Vector2(15,-17.25), Vector2(15,-20), Vector2(15,-22), Vector2(15,-25)]],
-		[1.16, 2.2, [Vector2(26, -6.65), Vector2(26, -8), Vector2(29, -7), Vector2(34.5, -7.5), Vector2(37, -7), Vector2(37, -6.6)]],
-		[1.16, 1.65, [Vector2(34.5, -7.5), Vector2(34.5, -11), Vector2(33.9,-12.8), Vector2(32, -13.4), Vector2(31, -15)]],
+		[1.38, 2.2, [Vector2(26, -7.05), Vector2(26, -8), Vector2(29, -7), Vector2(34.5, -7.5), Vector2(37, -7), Vector2(37, -7.05)]],
+		[1.38, 1.65, [Vector2(34.5, -7.5), Vector2(34.5, -11), Vector2(33.9,-12.8), Vector2(32, -13.4), Vector2(31, -15)]],
 		[2.32, 1.65, [Vector2(26, -17), Vector2(29, -16.8), Vector2(31, -16.8), Vector2(33, -16.8)]],
 		[1.38, 1.75, [Vector2(-6.15, 5.8), Vector2(-6.1, 8), Vector2(-8, 10.4), Vector2(-13, 10), Vector2(-17, 10)]],
 		[0, 2.8, [Vector2(34,11),Vector2(40,10),Vector2(45,6),Vector2(48,1),Vector2(50,-8),Vector2(48,-17),Vector2(41,-24),Vector2(32,-30),Vector2(22,-32),Vector2(12,-32),Vector2(8,-29),Vector2(6,-25)]],
 		[0, 2.55, [Vector2(41,9),Vector2(43,14),Vector2(41,19),Vector2(34,22),Vector2(29,27),Vector2(18,32),Vector2(9,32),Vector2(5,26)]],
 		[0, 2.15, [Vector2(26,17),Vector2(31,19),Vector2(34,22)]],
 		[0, 2.0, [Vector2(17,26),Vector2(15,29),Vector2(14,32)]],
-		[1.16, 1.9, [Vector2(37,-7),Vector2(39,-8),Vector2(42,-8),Vector2(43,-12),Vector2(41,-16),Vector2(38,-19)]],
+		[1.38, 1.9, [Vector2(37,-7),Vector2(39,-8),Vector2(42,-8),Vector2(43,-12),Vector2(41,-16),Vector2(38,-19)]],
 
 	]
 	# Một mặt nạ khoảng cách cho mỗi cốt. Các nhánh giao nhau dùng chung mép ngoài.

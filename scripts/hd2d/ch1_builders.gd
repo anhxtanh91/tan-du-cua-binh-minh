@@ -8,6 +8,7 @@ extends RefCounted
 ## - Map_Dawnlight_Woods: Misty forest west of Peacehaven with 3 Sun Herbs & fallen watchtower patrol soldier
 
 
+const CHURCH_FRONT := Vector3(-14.6,0.0,-15.4)
 const GRAVEYARD := Vector3(15.0, 0.0, -25.7)
 const HOUSE_SCALE: float = 1.4
 
@@ -772,7 +773,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 
 	# Các lối đi được trải sau khi dựng nền làng.
 	# 1. WEST-NORTHWEST: nhà thờ gothic đá vàng theo ảnh mẫu (v0.96)
-	_build_cruciform_church(parent, Vector3(-14.6, 0.0, -7.8), mat_stone, mat_roof_slate, mat_cobble)
+	_build_cruciform_church(parent, CHURCH_FRONT, mat_stone, mat_roof_slate, mat_cobble)
 
 	# 2. NORTH-NORTHWEST: Compact Octopath Garden Cottage + LUSH MULTI-CROP OCTOPATH VEGETABLE GARDEN!
 	_build_octo_cottage(parent, Vector3(-6.0, 0.0, -10.6), mat_roof_gold, true, false, false, refs["window_mats"], 5.35)
@@ -893,7 +894,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	for x in [24,26,28]:
 		for z in [11,13]:
 			_build_garden_plot(parent,Vector3(x,0,z),mat_soil,"crop_cabbage" if x==24 else "crop_onion")
-	for p in [Vector2(22.6,0.25),Vector2(33,1),Vector2(12,25),Vector2(28,-7),Vector2(6,18),Vector2(38,12),Vector2(46,8),Vector2(32,23),Vector2(11,33),Vector2(45,-14)]:
+	for p in [Vector2(22.15,0.25),Vector2(33,1),Vector2(12,25),Vector2(28,-7),Vector2(6,18),Vector2(38,12),Vector2(46,8),Vector2(32,23),Vector2(11,33),Vector2(45,-14)]:
 		refs["lantern_lights"].append(build_lantern(parent,Vector3(p.x,0,p.y)))
 	for p in [Vector2(14,27),Vector2(39,3),Vector2(24,-9)]:
 		_build_park_bench(parent,Vector3(p.x,0,p.y),mat_wood)
@@ -904,14 +905,14 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 		Vector2(39,28),Vector2(36,29),Vector2(22,37),Vector2(18,38),Vector2(12,37),
 		Vector2(5,34),Vector2(1,30),Vector2(52,-7),Vector2(55,-10),Vector2(49,-20),
 		Vector2(44,-26),Vector2(38,-31),Vector2(31,-35),Vector2(26,-37),Vector2(13,-36),
-		Vector2(9,-35),Vector2(-1,-32),Vector2(-11,-23),Vector2(47,-10),Vector2(38,-22)]:
+		Vector2(9,-35),Vector2(-1,-32),Vector2(-10,-25),Vector2(47,-10),Vector2(38,-22)]:
 		var tree_tex := "tree_fruit" if p.y>0 else "tree_birch"
 		_tag_tree(add_prop_spr(parent,"res://assets/env/"+tree_tex+".png",Vector3(p.x,0,p.y),rng.randf_range(0.032,0.044),true))
 		for j in range(3 if p.length()>35 else 5):
 			var d := Vector2.from_angle(rng.randf_range(0,TAU))*rng.randf_range(0.45,1.55)
 			add_prop_spr(parent,"res://assets/env/"+("bush" if j==0 else "flower")+".png",Vector3(p.x+d.x,0,p.y+d.y),0.018,false)
 
-	for tp_in in [Vector3(-9.5, 0.0, -14.2), Vector3(10.6, 0.0, -7.8), Vector3(-19.4, 0.0, 3.4), Vector3(9.8, 0.0, 7.6)]:
+	for tp_in in [Vector3(-20.55, 0.0, -8.8), Vector3(10.6, 0.0, -7.8), Vector3(-19.4, 0.0, 3.4), Vector3(9.8, 0.0, 7.6)]:
 		_tag_tree(add_prop_spr(parent, "res://assets/env/tree_oak.png", tp_in, 0.042, true))
 
 	# Warm Street Lanterns across central plaza & crossroads
@@ -1098,26 +1099,85 @@ static func _bed_quad(parent: Node3D, pos: Vector3, size: Vector2, rot: Vector3,
 	parent.add_child(mi)
 
 
-static func _add_window(parent: Node3D, pos: Vector3, size: Vector2, win_mats: Array) -> void:
-	var wm: StandardMaterial3D = make_mat("res://assets/hd2d/window_shutter.png", Vector3(1, 1, 1), 0.75)
-	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	wm.alpha_scissor_threshold = 0.5
-	wm.emission_enabled = true
-	wm.emission_texture = wm.albedo_texture
-	wm.emission = Color(1.0, 0.78, 0.38)
-	wm.emission_energy_multiplier = 0.22
-	win_mats.append(wm)
-	var wq: MeshInstance3D = MeshInstance3D.new()
-	var q: QuadMesh = QuadMesh.new()
-	q.size = size
-	wq.mesh = q
-	wq.material_override = wm
-	wq.position = pos
-	parent.add_child(wq)
-	var sill := make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3.ONE, 0.9, Color("855437"))
-	add_box(parent, pos + Vector3(0, -size.y*0.5, 0.055), Vector3(size.x + 0.16, 0.07, 0.16), sill, false, true)
+# Tái sử dụng hình học. Mỗi cửa có vật liệu kính riêng để đổi sáng theo giờ.
+static var _casements := {}
+
+static func _window_part(st: SurfaceTool, pos: Vector3, size: Vector3, tint: Color) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	var arrays := box.get_mesh_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in arrays[Mesh.ARRAY_INDEX]:
+		st.set_normal(normals[i])
+		st.set_color(tint.srgb_to_linear())
+		st.add_vertex(pos + verts[i])
+
+
+static func _casement_mesh(kind: int, small: bool) -> ArrayMesh:
+	var key := kind + (4 if small else 0)
+	if _casements.has(key):
+		return _casements[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var paint: Color = [Color("4e6044"),Color("745040"),Color("465660")][kind]
+	var oak := Color("493225")
+	var trim := Color("926543")
+	var iron := Color("332e2b")
+	_window_part(st,Vector3.ZERO,Vector3(0.78,1.04,0.083),oak)
 	for side in [-1.0,1.0]:
-		add_box(parent, pos + Vector3(side*size.x*0.35, -size.y*0.5-0.09, 0.045), Vector3(0.07, 0.16, 0.11), sill, false, true)
+		var sx := float(side)
+		_window_part(st,Vector3(sx*0.35,0,0.06),Vector3(0.075,1.0,0.09),trim)
+		_window_part(st,Vector3(0,sx*0.46,0.067),Vector3(0.71,0.065,0.09),trim)
+		_window_part(st,Vector3(0,sx*0.143,0.087),Vector3(0.65,0.036,0.048),oak)
+		if not small:
+			for i in range(3):
+				var plank := paint.lightened(0.045*i)
+				_window_part(st,Vector3(sx*(0.438+i*0.067),0,0.016),Vector3(0.064,0.92,0.087),plank)
+			for y in [-0.32,0.32]:
+				_window_part(st,Vector3(sx*0.505,y,0.074),Vector3(0.208,0.063,0.04),iron)
+				_window_part(st,Vector3(sx*0.552,y,0.098),Vector3(0.026,0.028,0.016),Color("c39b63"))
+		_window_part(st,Vector3(sx*0.3,-0.625,0.065),Vector3(0.09,0.19,0.18),oak)
+	_window_part(st,Vector3(0,0,0.087),Vector3(0.04,0.91,0.05),oak)
+	_window_part(st,Vector3(0,0.53,0.063),Vector3(0.94,0.086,0.2),oak)
+	_window_part(st,Vector3(0,0.582,0.07),Vector3(0.98,0.03,0.215),trim)
+	_window_part(st,Vector3(0,-0.52,0.075),Vector3(1.0,0.095,0.29),trim)
+	_window_part(st,Vector3(0,-0.57,0.065),Vector3(0.89,0.044,0.23),oak)
+	var result := st.commit()
+	_casements[key] = result
+	return result
+
+
+static func _add_window(parent: Node3D, pos: Vector3, size: Vector2, win_mats: Array) -> void:
+	var small := pos.y>2.5
+	var style := absi(roundi(parent.position.x*2+parent.position.z))%3
+	var frame := MeshInstance3D.new()
+	frame.name = "Casement"
+	frame.mesh = _casement_mesh(style,small)
+	var wood := StandardMaterial3D.new()
+	wood.vertex_color_use_as_albedo = true
+	wood.roughness = 0.9
+	frame.material_override = wood
+	frame.set_meta("own_mat", BaseMaterial3D.TRANSPARENCY_DISABLED)
+	frame.position = pos
+	frame.scale = Vector3(size.x,size.y,1.0)
+	parent.add_child(frame,true)
+	var glass := MeshInstance3D.new()
+	var pane := QuadMesh.new()
+	pane.size = Vector2(0.655,0.88)
+	glass.mesh = pane
+	glass.position.z = 0.052
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color("806b51") if style!=2 else Color("667376")
+	wm.roughness = 0.34
+	wm.emission_enabled = true
+	wm.emission = Color(1.0,0.65,0.26)
+	wm.emission_energy_multiplier = 0.18
+	win_mats.append(wm)
+	glass.material_override = wm
+	glass.set_meta("own_mat",BaseMaterial3D.TRANSPARENCY_DISABLED)
+	frame.add_child(glass)
 
 
 static func _add_banner(parent: Node3D, pos: Vector3, size: Vector2) -> void:
@@ -1549,7 +1609,7 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 	## bậc đá bán nguyệt trước cửa, hàng rào sắt hai bên, bồn đá xanh đồng trước sân, lá thu rụng.
 	## pos = chân mặt tiền, chính giữa cửa; nhà quay mặt về +z.
 	const S: float = 0.021  # 1px ảnh mặt tiền = 0.021 m (cửa ~2.1 m, cao hơn Kael rõ)
-	const DEPTH: float = 7.6
+	const DEPTH: float = 6.6
 	var c: Node3D = Node3D.new()
 	c.position = pos
 	c.set_meta("vlift_children", true)   # village_levels: nền nhà thờ cao hơn sân trước
@@ -1629,7 +1689,9 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 		c.add_child(fq)
 
 	# 3. Sân lát đá + bậc bán nguyệt trước cửa
-	var yard: MeshInstance3D = add_box(c, Vector3(0.0, 0.012, 1.6), Vector3(fw + 0.6, 0.024, 3.2), mat_cobble, false, false)
+	var court := mat_cobble.duplicate() as StandardMaterial3D
+	court.uv1_scale = Vector3(6.3,5.6,1.0)
+	var yard: MeshInstance3D = add_box(c, Vector3(0.0, 0.012, 4.3), Vector3(fw - 0.25, 0.024, 8.6), court, false, false)
 	yard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var step_m: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(1.6, 0.4, 1.0), 0.92, Color(0.72, 0.68, 0.58))
 	var step_r: Array = [1.55, 1.25, 0.95]
@@ -1637,10 +1699,10 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 		add_cyl(c, Vector3(0.0, 0.05 * float(k + 1), 0.0), step_r[k], step_r[k], 0.1 * float(k + 1), step_m, 24, false, true)
 
 	# 4. Hàng rào sắt hai bên cửa (trụ đá ở đầu, chấn song có mũi giáo)
-	var fence_z: float = 1.25
+	var fence_z: float = 8.2
 	var fence_h: float = 0.95
 	for sd in [-1.0, 1.0]:
-		var x_in: float = sd * 1.75
+		var x_in: float = sd * 2.25
 		var x_out: float = sd * (wing_out - 0.1)
 		add_box(c, Vector3(x_in, 0.62, fence_z), Vector3(0.34, 1.24, 0.34), warm_stone, false, true)
 		add_box(c, Vector3(x_in, 1.28, fence_z), Vector3(0.42, 0.10, 0.42), mat_stone, false, false)
@@ -1655,8 +1717,8 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 			var bx: float = mid - run * 0.5 + run * float(b) / float(nb)
 			add_box(c, Vector3(bx, fence_h * 0.5 + 0.04, fence_z), Vector3(0.028, fence_h, 0.028), iron_m, false, false)
 			add_box(c, Vector3(bx, fence_h + 0.1, fence_z), Vector3(0.06, 0.07, 0.06), iron_m, false, false)
-		# đoạn rào quay vào tường ở góc ngoài
-		add_box(c, Vector3(x_out, fence_h * 0.5, fence_z * 0.5), Vector3(0.05, fence_h, fence_z), iron_m, false, false)
+		# Bó vỉa thấp dọc hai cạnh sân.
+		add_box(c, Vector3(x_out, 0.08, fence_z * 0.5), Vector3(0.2, 0.16, fence_z), warm_stone, false, true)
 		# va chạm: một khối vô hình cho cả đoạn rào
 		var sb: StaticBody3D = StaticBody3D.new()
 		var cs: CollisionShape3D = CollisionShape3D.new()
@@ -1668,8 +1730,8 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 		c.add_child(sb)
 
 	# 5. Bồn đá xanh đồng trước sân (như ảnh mẫu)
-	var ux: float = 2.5
-	var uz: float = 2.3
+	var ux: float = 4.12
+	var uz: float = 6.65
 	add_box(c, Vector3(ux, 0.2, uz), Vector3(0.75, 0.4, 0.75), mat_stone, true, true)
 	add_cyl(c, Vector3(ux, 0.75, uz), 0.13, 0.18, 0.75, bronze_m, 10, false, true)
 	add_cyl(c, Vector3(ux, 1.32, uz), 0.62, 0.16, 0.42, bronze_m, 14, false, true)
@@ -1677,8 +1739,8 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 
 	# 6. Cây thu lá cam quanh nhà thờ + lá rụng
 	var autumn: Color = Color(1.35, 0.74, 0.46)
-	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(-wing_out - 2.8, 0.0, -1.4), 0.048, true, autumn))  # tán không chạm tường
-	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(wing_out + 2.6, 0.0, -5.2), 0.044, true, autumn))
+	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(-wing_out - 1.3, 0.0, 2.1), 0.048, true, autumn))  # tán không chạm tường
+	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(wing_out + 1.7, 0.0, -3.6), 0.044, true, autumn))
 	var leaf_m: StandardMaterial3D = StandardMaterial3D.new()
 	leaf_m.albedo_color = Color(0.62, 0.26, 0.12)
 	leaf_m.roughness = 1.0

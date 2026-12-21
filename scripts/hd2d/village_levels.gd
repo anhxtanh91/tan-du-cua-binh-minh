@@ -1,5 +1,5 @@
 extends RefCounted
-## v1.30 — Cao độ trong làng Peacehaven theo ảnh mẫu của người dùng (assets/source/octo_ref2/village_ref.png):
+## v1.35 — Cao độ trong làng Peacehaven theo ảnh mẫu của người dùng (assets/source/octo_ref2/village_ref.png):
 ## cả làng nằm trên vài TẦNG ĐẤT RỘNG chạy liền nhiều nhà (không phải mỗi nhà một mẩu đất riêng).
 ## Vách đất rêu bao quanh từng tầng, mép cỏ bo tròn rủ xuống, bậc thang gỗ ở chỗ đường đi cắt qua mép tầng.
 ##
@@ -24,9 +24,11 @@ const SHELVES := [
 		Vector2(-20.3, 10.6), Vector2(-19.4, 11.85), Vector2(-12, 11.9),
 		Vector2(-4.4, 11.85), Vector2(-3.75, 10.8), Vector2(-3.55, 7.75), Vector2(-2.95, 7.05),
 		Vector2(3.5, 7.0), Vector2(9, 6.75), Vector2(14, 7.1), Vector2(19, 7.0),
-		Vector2(20.2, 5.6), Vector2(20.25, 1), Vector2(19.8, -3.6),
-		Vector2(19.6, -10.2), Vector2(17.7, -15.6), Vector2(14.4, -17.2), Vector2(10.2, -17.4), Vector2(7.4, -18.8), Vector2(6.6, -22.0), Vector2(0.0, -23.0),
-		Vector2(-8.0, -22.0), Vector2(-12.0, -21.38), Vector2(-17.2, -17.6), Vector2(-20.0, -15.6), Vector2(-22.4, -11.0),
+		Vector2(21.9,6.9), Vector2(22.6,5.8), Vector2(22.8,0), Vector2(23.3,-4.2),
+		Vector2(24.2,-5),Vector2(29,-5),Vector2(33,-6.3),Vector2(36,-5),Vector2(39,-5),
+		Vector2(45,-6),Vector2(46,-13),Vector2(44,-18),Vector2(38,-24),Vector2(29,-28),
+		Vector2(23,-27),Vector2(21.8,-21),Vector2(20,-18),Vector2(18,-17.3), Vector2(14.4, -17.2), Vector2(10.2, -17.4), Vector2(7.4, -18.8), Vector2(6.6, -22.0), Vector2(0.0, -23.0),
+		Vector2(-8.0, -22.0), Vector2(-13.0,-23.7), Vector2(-17.4,-23.2), Vector2(-19.7,-21.5), Vector2(-21.6,-16.5), Vector2(-22.4,-11.0),
 		Vector2(-22.8, -8.0)]},
 	{"name": "north_hi", "h": 2.36, "base": 1.38, "pts": [
 		Vector2(-8.7, -14.6), Vector2(-7.9, -14.0), Vector2(0.0, -14.0), Vector2(8.2, -14.0), Vector2(9.0, -14.6),
@@ -34,12 +36,10 @@ const SHELVES := [
 		Vector2(-8.7, -20.2)]},
 	# nền nhà thờ: cao hơn sân trước một cốt (nhà thờ lùi vào, sân rộng phía trước)
 	{"name": "church", "h": 2.96, "base": 1.38, "pts": [
-		Vector2(-20.3, -5.3), Vector2(-19.5, -4.32), Vector2(-10.2, -4.32), Vector2(-9.1, -5.3), Vector2(-9.1, -14.5),
-		Vector2(-10.6, -16.0), Vector2(-17.4, -16.6), Vector2(-19.4, -15.6), Vector2(-20.3, -14.6)]},
-	{"name":"orchard", "h":1.16, "base":0.0, "pts":[
-		Vector2(22,-6),Vector2(24,-5),Vector2(29,-5),Vector2(33,-6.3),Vector2(36,-5),Vector2(39,-5),
-		Vector2(45,-6),Vector2(46,-13),Vector2(44,-18),Vector2(38,-24),Vector2(29,-28),Vector2(23,-27),Vector2(21.7,-21)]},
-	{"name":"ridge", "h":2.32, "base":1.16, "pts":[
+		Vector2(-21.1,-5.0), Vector2(-20,-4.32), Vector2(-10,-4.32), Vector2(-9.1,-5.2),
+		Vector2(-9.1,-16.0),Vector2(-9.55,-21.3),Vector2(-12.3,-22.6),Vector2(-16.8,-22.65),
+		Vector2(-19.52,-21.0),Vector2(-20.7,-16),Vector2(-21.3,-10)]},
+	{"name":"ridge", "h":2.32, "base":1.38, "pts":[
 		Vector2(23,-17),Vector2(25,-15),Vector2(34,-15),Vector2(37,-16),Vector2(35.65,-21.3),
 		Vector2(28,-24),Vector2(23.5,-24)]},
 ]
@@ -51,11 +51,11 @@ const STAIRS := [
 	["north", Vector2(15,-17.2), Vector2.UP, 2.7], # lối xuống nghĩa trang
 	["north", Vector2(0.0, 7.0), Vector2.DOWN, 4.8],
 	["north", Vector2(-22.8, 0.0), Vector2.LEFT, 3.3],
-	["north", Vector2(18.4, 7.0), Vector2.DOWN, 2.35],
-	["orchard", Vector2(26, -5), Vector2.DOWN, 2.8],
-	["orchard", Vector2(37, -5), Vector2.DOWN, 2.3],
+	["north", Vector2(20.2, 7.0), Vector2.DOWN, 3.4],
+	["north", Vector2(26, -5), Vector2.DOWN, 2.8],
+	["north", Vector2(37, -5), Vector2.DOWN, 2.3],
 	["ridge", Vector2(31, -15), Vector2.DOWN, 2.4],
-	["church", Vector2(-14.6, -4.32), Vector2(0.0, 1.0), 2.65],   # sân trước -> nền nhà thờ
+	["church", Vector2(-14.6, -4.32), Vector2(0.0, 1.0), 4.0],   # sân trước -> nền nhà thờ
 	["north_hi", Vector2(4.6, -14.0), Vector2(0.0, 1.0), 1.95],  # tầng Bắc -> căn nhà phía Bắc
 ]
 
@@ -441,12 +441,17 @@ static func _stair_finish(root: Node3D, width: float, height: float, n: int, run
 		var tone := rng.randf_range(0.88,1.0)
 		var phase := rng.randf()
 		# Cổ bậc sẫm, tấm mặt nhô ra và gờ gỗ mòn bắt sáng.
-		_piece(st,Vector3(0,(y-0.08)*0.5,mid),Vector3(width+0.04,y+0.01,front-back),Color("805b42"),phase)
-		_piece(st,Vector3(0,y-0.025,mid+0.013),Vector3(width,0.074,front-back+0.026),Color("d8ae80")*Color(tone,tone,tone),phase)
-		_piece(st,Vector3(0,y-0.008,front+0.032),Vector3(width,0.036,0.026),Color("edc498"),phase)
+		_piece(st,Vector3(0,(y-0.08)*0.5,mid),Vector3(width+0.04,y+0.01,front-back),Color("523e32"),phase)
+		_piece(st,Vector3(0,y-0.025,mid+0.013),Vector3(width,0.074,front-back+0.026),Color("a77d56")*Color(tone,tone,tone),phase)
+		_piece(st,Vector3(0,y-0.008,front+0.032),Vector3(width,0.036,0.026),Color("d7ac77"),phase)
 		for side in [-1.0,1.0]:
 			var x: float = side*(width*0.5-0.07)
-			_piece(stone,Vector3(x,(y+0.01)*0.5,mid),Vector3(0.23,y+0.15,front-back-0.008),Color("aaa18a")*Color(tone,tone,tone),phase)
+			_piece(stone,Vector3(x,(y-0.025)*0.5,mid),Vector3(0.22,y+0.095,front-back),Color("889354")*Color(tone,tone,tone),phase)
+			# Rêu lấn nhẹ lên đầu ván, không che phần giữa lối đi.
+			for j in range(3):
+				var reach := rng.randf_range(0.05,0.17)
+				var moss_y := rng.randf_range(0.025,0.065)
+				_piece(stone, Vector3(x-side*reach*0.5,y+0.028,back+(j+0.5)*(front-back)/3),Vector3(reach+0.14,moss_y,(front-back)*0.34),Color("b4bf6d"),phase)
 			_piece(st,Vector3(side*(width*0.5-0.28),y+0.016,front-0.075),Vector3(0.058,0.02,0.058),Color("403e38"),phase)
 		if width>3.0:
 			var joint := width*(0.105 if k%2==0 else -0.13)
@@ -460,7 +465,7 @@ static func _stair_finish(root: Node3D, width: float, height: float, n: int, run
 	st.set_material(oak)
 	st.commit(mesh)
 	var rock := StandardMaterial3D.new()
-	rock.albedo_texture = preload("res://assets/hd2d/wall_stone.png")
+	rock.albedo_texture = preload("res://assets/hd2d/ground_moss.png")
 	rock.vertex_color_use_as_albedo = true
 	rock.uv1_triplanar = true
 	rock.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST

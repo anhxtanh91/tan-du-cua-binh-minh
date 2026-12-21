@@ -102,7 +102,7 @@ const SPOTS: Dictionary = {
 	"patrol_n": ["village", Vector3(0.6, 0.0, -12.0), 4],
 	"patrol_w": ["village", Vector3(-14.4, 0.0, 0.0), 2],
 	# --- Chân đồi nhà thờ (cửa sang khu nhà thờ) ---
-	"church_base": ["village", Vector3(-14.6, 0.0, 0.3), 4],
+	"church_base": ["village", Vector3(-14.6, 2.96, -13.55), 4],
 	# --- TRONG NHÀ THỜ ---
 	"church_entry": ["church", Vector3(0.0, 0.0, 5.6), 4],
 	"altar_pray": ["church", Vector3(0.0, 0.14, -3.35), 0],
@@ -136,7 +136,7 @@ const WAYPOINTS: Dictionary = {
 	"pne": Vector3(2.5, 0.0, -2.9), "pnw": Vector3(-2.5, 0.0, -2.9), "pw": Vector3(-4.1, 0.0, 0.6),
 	"psw": Vector3(-2.9, 0.0, 2.9),
 	"west1": Vector3(-9.0, 0.0, 1.0), "west2": Vector3(-14.4, 0.0, 0.0), "gate": Vector3(-20.2, 0.0, 0.0),
-	"chb": Vector3(-14.6, 0.0, 0.3),
+	"chb": Vector3(-14.6, 2.96, -13.55),
 	"gs": Vector3(-6.0, 0.0, -3.1), "gw": Vector3(-9.6, 0.0, -3.0),
 	"gne": Vector3(-0.8, 0.0, -5.9), "gyard": Vector3(-1.2, 0.0, -8.2), "hdoor": Vector3(-6.6, 0.0, -8.2),
 	"mgate": Vector3(5.0, 0.0, -4.35), "mwalk": Vector3(0.2, 0.0, -4.3), "gnf": Vector3(-0.8, 0.0, -1.9),
