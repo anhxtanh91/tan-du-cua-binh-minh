@@ -913,11 +913,11 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 
 	# Warm Street Lanterns across central plaza & crossroads
 	var lamps: Array[Vector3] = [
-		Vector3(-4.8, 0.0, -4.0),
-		Vector3(4.8, 0.0, -4.0),
-		Vector3(-4.8, 0.0, 4.2),
+		Vector3(-4.8, 0.0, -4.3),
+		Vector3(4.8, 0.0, -4.3),
+		Vector3(-4.95, 0.0, 3.6),
 		Vector3(4.8, 0.0, 4.2),
-		Vector3(-11.0, 0.0, -1.8),
+		Vector3(-11.0, 0.0, -2.0),
 		Vector3(-21.2, 0.0, -2.2),
 	]
 	for lp in lamps:
