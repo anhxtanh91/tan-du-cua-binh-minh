@@ -21,24 +21,28 @@ const OCTO := preload("res://scripts/hd2d/octo_terrain.gd")
 const CLOCK_SPEED: float = 2.0
 const TOD_ANCHORS: Array[float] = [360.0, 720.0, 930.0, 1095.0, 1320.0]
 
+# World-space layout v1.1. Outdoor chunks are placed by matching their exit/entry
+# anchors, not in isolated 120m slots. Indoor rooms remain private portal spaces.
+# All positions are metres in the same persistent world coordinate system.
 const ZONE_OFFSETS: Dictionary = {
-	"backroom": Vector3(0.0, 0.0, 0.0),
-	"village": Vector3(120.0, 0.0, 0.0),
-	"church": Vector3(240.0, 0.0, 0.0),
-	"crypt": Vector3(360.0, 0.0, 0.0),
-	"woods": Vector3(480.0, 0.0, 0.0),
-	# Nhiệm vụ phụ Chương 1 (ch1_side_quests.gd)
-	"garan_house": Vector3(600.0, 0.0, 0.0),
-	"grove": Vector3(720.0, 0.0, 0.0),
-	"well": Vector3(840.0, 0.0, 0.0),
-	"camp": Vector3(960.0, 0.0, 0.0),
-	"wagon": Vector3(1080.0, 0.0, 0.0),
-	# Nhiệm vụ chính Chương 1 kéo dài (ch1_main_quest.gd)
-	"cliff": Vector3(1200.0, 0.0, 0.0),
-	"den": Vector3(1320.0, 0.0, 0.0),
-	"crypt_f1": Vector3(1440.0, 0.0, 0.0),
-	"crypt_f2": Vector3(1560.0, 0.0, 0.0),
+	"village": Vector3(0.0, 0.0, 0.0),
+	"woods": Vector3(-79.8, 0.0, -4.0),
+	"grove": Vector3(-146.0, 0.0, -12.0),
+	"well": Vector3(-82.8, 0.0, 39.6),
+	"camp": Vector3(-60.4, 0.0, 39.6),
+	"wagon": Vector3(-38.8, 0.0, -47.2),
+	"cliff": Vector3(-88.8, 0.0, -46.8),
+	"den": Vector3(-109.2, 0.0, 36.8),
+	# Interior spaces are kept away from the outdoor playfield. They are portal
+	# interiors (church/backroom/crypt), not separate outdoor world maps.
+	"backroom": Vector3(0.0, -40.0, 0.0),
+	"church": Vector3(0.0, -60.0, 0.0),
+	"crypt": Vector3(0.0, -80.0, 0.0),
+	"garan_house": Vector3(28.0, -40.0, 0.0),
+	"crypt_f1": Vector3(28.0, -60.0, 0.0),
+	"crypt_f2": Vector3(28.0, -80.0, 0.0),
 }
+const OUTDOOR_ZONES: Array[String] = ["village", "woods", "grove", "well", "camp", "wagon", "cliff", "den"]
 
 # Core 3D nodes & UI
 var _world_env: WorldEnvironment
@@ -318,7 +322,7 @@ func _build_all_zones() -> void:
 		var root: Node3D = Node3D.new()
 		root.name = "Zone_" + zid
 		root.position = ZONE_OFFSETS[zid]
-		root.visible = false
+		root.visible = zid in OUTDOOR_ZONES
 		add_child(root)
 		_zone_roots[zid] = root
 
@@ -507,7 +511,7 @@ func _build_all_npcs_and_interactables() -> void:
 
 	# --- CHURCH CRYPT (Map_Church_Crypt) ---
 	_lyra_crypt = _spawn_npc_in("crypt", "lyra_crypt", "Lyra (Biến dị)", "lyra_dark", Vector3(-1.35, 0.36, -2.2), 0, 0.035)
-	_toma_crypt = _spawn_npc_in("crypt", "toma_crypt", "Kẻ lữ hành Toma", "merchant", Vector3(0.0, 0.36, -1.6), 0, 0.034)
+	_toma_crypt = _spawn_npc_in("crypt", "toma_crypt", "Kẻ lữ hành Toma", "toma", Vector3(0.0, 0.36, -1.6), 0, 0.034)
 	_add_interactable("crypt", "lyra_diary", "Đọc Nhật Ký Đẫm Máu", Vector3(-2.8, 0.0, 2.8), 2.4)
 	_add_interactable("crypt", "crypt_exit", "Lên lại Nhà Thờ", Vector3(0.0, 0.0, 6.2), 2.8)
 
@@ -623,18 +627,26 @@ func _build_hud_and_overlays() -> void:
 # ==============================================================================
 func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> void:
 	_edge_armed = false
-	if with_fade:
+	# Outdoor-to-outdoor movement is a seamless anchor hand-off: both chunks
+	# already exist in the persistent world and remain visible. Only portals to
+	# indoor spaces use the short fade (no scene/map resource is loaded here).
+	var seamless_outdoor: bool = with_fade and _cur_zone in OUTDOOR_ZONES and zid in OUTDOOR_ZONES
+	var use_fade: bool = with_fade and not seamless_outdoor
+	if use_fade:
 		_cinematic_lock = true
 		var tw_out: Tween = create_tween()
 		tw_out.tween_property(_fade_rect, "color:a", 1.0, 0.25)
 		await tw_out.finished
 
 	for k in _zone_roots.keys():
-		(_zone_roots[k] as Node3D).visible = (k == zid)
+		var root: Node3D = _zone_roots[k] as Node3D
+		root.process_mode = Node.PROCESS_MODE_INHERIT if str(k) == zid else Node.PROCESS_MODE_DISABLED
+		root.visible = (str(k) in OUTDOOR_ZONES) or (str(k) == zid)
 	_cur_zone = zid
 	var zoff: Vector3 = ZONE_OFFSETS[zid]
-	_player.position = zoff + local_spawn
-	_player.velocity = Vector3.ZERO
+	if not seamless_outdoor:
+		_player.position = zoff + local_spawn
+		_player.velocity = Vector3.ZERO
 
 	_apply_zone_atmosphere()
 	_refresh_story_entities()
@@ -655,12 +667,12 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 			reg = _main.region_name(zid)
 		_hud.call("show_region", reg if reg != "" else zid)
 
-	# Snap camera right away so there is zero slide-in across 120m offsets
-	_cam_target = _compute_cam_desired()
-	_cam.position = _cam_target + _cam_offset
-	_cam.look_at(_cam_target + _cam_look_add, Vector3.UP)
+	if not seamless_outdoor:
+		_cam_target = _compute_cam_desired()
+		_cam.position = _cam_target + _cam_offset
+		_cam.look_at(_cam_target + _cam_look_add, Vector3.UP)
 
-	if with_fade:
+	if use_fade:
 		var tw_in: Tween = create_tween()
 		tw_in.tween_property(_fade_rect, "color:a", 0.0, 0.30)
 		await tw_in.finished
@@ -1218,7 +1230,7 @@ func _interact_object(id: String) -> void:
 	elif id == "west_gate":
 		_enter_zone("woods", WOODS.ANCHORS["village_spawn"], true)
 	elif id == "woods_to_village":
-		_enter_zone("village", Vector3(-22.4, 0.05, 0.0), true)
+		_enter_zone("village", Vector3(-24.2, 0.05, 0.0), true)
 	elif id == "watchtower_relic":
 		if not _relic_watchtower_picked:
 			_relic_watchtower_picked = true
@@ -1494,6 +1506,7 @@ func _resolve_stage3(outcome: String) -> void:
 
 	SaveManager.set_quest("MQ_01_ROTTING_PRAYER", "DONE")
 	SaveManager.set_stage("MQ_01_ROTTING_PRAYER", 3)
+	menu_save_state()
 	SaveManager.save_game()
 	_sync_hud()
 	_cinematic_lock = false
@@ -1591,6 +1604,7 @@ func _run_chapter2_bridge() -> void:
 	_ch2_bridge_seen = true
 	_cinematic_lock = true
 	SaveManager.set_quest("MQ_02_BLIND_LIGHTHOUSE", "ACTIVE")
+	menu_save_state()
 	SaveManager.save_game()
 	_play_sfx("glitch", 0.0, 0.78)
 	_shake(0.45, 0.70)
@@ -2602,10 +2616,8 @@ func _compute_cam_desired() -> Vector3:
 	var lp: Vector3 = _player.position - zoff
 	if _cur_zone == "backroom":
 		return zoff + Vector3(clampf(lp.x * 0.25, -1.2, 1.2), 0.75, clampf(lp.z * 0.20, -0.8, 0.8))
-	elif _cur_zone == "village":
-		return zoff + Vector3(clampf(lp.x, -18.5, 18.5), 0.85 + maxf(0.0, lp.y) * 0.7, clampf(lp.z, -16.5, 16.5))
-	elif _cur_zone == "woods":
-		return zoff + Vector3(clampf(lp.x, WOODS.RECT.position.x + 5.5, WOODS.RECT.end.x - 5.5), 0.85, clampf(lp.z, WOODS.RECT.position.y + 7.0, WOODS.RECT.end.y - 6.0))
+	elif _cur_zone in OUTDOOR_ZONES:
+		return zoff + Vector3(lp.x, 0.85 + maxf(0.0, lp.y) * 0.7, lp.z)
 	elif _main != null and _cur_zone in MAIN_QUEST.ZONES:
 		return _main.camera_bounds(_cur_zone, lp, zoff)
 	return zoff + Vector3(clampf(lp.x * 0.45, -3.5, 3.5), 0.85, clampf(lp.z * 0.45, -3.0, 3.0))

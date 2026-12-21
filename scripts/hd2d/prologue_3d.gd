@@ -149,6 +149,19 @@ func _ready() -> void:
 	_build_allies_and_malakor()
 	_build_camera()
 	_build_hud_and_overlays()
+	var badge := CanvasLayer.new()
+	badge.layer = 110
+	add_child(badge)
+	var tag := Label.new()
+	tag.text = "OPEN WORLD  •  1.05"
+	tag.position = Vector2(18, 12)
+	tag.modulate = Color("ffe3a6")
+	tag.add_theme_constant_override("outline_size", 5)
+	badge.add_child(tag)
+	var fade := create_tween()
+	fade.tween_interval(10.0)
+	fade.tween_property(tag, "modulate:a", 0.0, 1.0)
+	fade.tween_callback(badge.queue_free)
 	_run_opening_sequence()
 
 

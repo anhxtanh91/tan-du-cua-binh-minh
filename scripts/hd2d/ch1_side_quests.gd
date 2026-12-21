@@ -542,7 +542,7 @@ func interact(id: String) -> void:
 			h._toast("Lò rèn nguội lạnh. Không có khói than hay tiếng búa đập quen thuộc.")
 		"sq_to_grove":
 			h._p_dir_idx = 2
-			h._enter_zone("grove", Vector3(9.4, 0.05, 0.0), true)
+			h._enter_zone("grove", Vector3(10.6, 0.05, 0.0), true)
 		"sq_grove_exit":
 			h._p_dir_idx = 6
 			h._enter_zone("woods", WB.ANCHORS["grove_spawn"], true)
@@ -550,22 +550,22 @@ func interact(id: String) -> void:
 			await _sq01_grove()
 		"sq_to_well":
 			h._p_dir_idx = 0
-			h._enter_zone("well", Vector3(0.0, 0.05, -8.0), true)
+			h._enter_zone("well", Vector3(0.0, 0.05, -9.2), true)
 		"sq_well_exit":
 			h._p_dir_idx = 4
 			h._enter_zone("woods", WB.ANCHORS["well_spawn"], true)
 		"sq_to_wagon":
 			h._p_dir_idx = 4
-			h._enter_zone("wagon", Vector3(0.0, 0.05, 7.6), true)
+			h._enter_zone("wagon", Vector3(0.0, 0.05, 8.8), true)
 		"sq_wagon_exit":
 			h._p_dir_idx = 0
 			h._enter_zone("woods", WB.ANCHORS["wagon_spawn"], true)
 		"sq_to_camp":
 			h._p_dir_idx = 6
-			h._enter_zone("camp", Vector3(-10.0, 0.05, 0.5), true)
+			h._enter_zone("camp", Vector3(-11.2, 0.05, 0.5), true)
 		"sq_camp_exit":
 			h._p_dir_idx = 2
-			h._enter_zone("well", Vector3(10.0, 0.05, 0.5), true)
+			h._enter_zone("well", Vector3(11.2, 0.05, 0.5), true)
 		"sq_clue_footprints":
 			_add_clue("footprints")
 			await h._say([["Kael", "Nhiều dấu giày đinh thô kệch giẫm nát một đôi giày vải nhỏ của phụ nữ và mảnh áo rách..."]])

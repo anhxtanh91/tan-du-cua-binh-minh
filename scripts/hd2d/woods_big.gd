@@ -16,12 +16,12 @@ const RECT := Rect2(-57.0, -36.0, 114.0, 72.0)
 
 # Điểm neo dùng chung cho các script nhiệm vụ (toạ độ cục bộ trong khu "woods")
 const ANCHORS := {
-	"village_exit": Vector3(55.6, 0.0, 4.0), "village_spawn": Vector3(52.0, 0.05, 4.0),
-	"wagon_exit": Vector3(41.0, 0.0, -34.4), "wagon_spawn": Vector3(40.6, 0.05, -31.4),
-	"cliff_exit": Vector3(-9.0, 0.0, -34.4), "cliff_spawn": Vector3(-8.8, 0.05, -31.4),
-	"grove_exit": Vector3(-55.6, 0.0, -8.0), "grove_spawn": Vector3(-52.4, 0.05, -7.8),
-	"well_exit": Vector3(-3.0, 0.0, 34.4), "well_spawn": Vector3(-3.0, 0.05, 31.2),
-	"den_exit": Vector3(-14.0, 0.0, 34.4), "den_spawn": Vector3(-14.0, 0.05, 31.2),
+	"village_exit": Vector3(55.6, 0.0, 4.0), "village_spawn": Vector3(55.6, 0.05, 4.0),
+	"wagon_exit": Vector3(41.0, 0.0, -34.4), "wagon_spawn": Vector3(41.0, 0.05, -34.4),
+	"cliff_exit": Vector3(-9.0, 0.0, -34.4), "cliff_spawn": Vector3(-9.0, 0.05, -34.4),
+	"grove_exit": Vector3(-55.6, 0.0, -8.0), "grove_spawn": Vector3(-55.6, 0.05, -8.0),
+	"well_exit": Vector3(-3.0, 0.0, 34.4), "well_spawn": Vector3(-3.0, 0.05, 34.4),
+	"den_exit": Vector3(-20.0, 0.0, 34.4), "den_spawn": Vector3(-20.0, 0.05, 34.4),
 	"hub": Vector3(-9.0, 0.0, 2.0),
 	"relic": Vector3(-13.6, 0.0, -2.6), "ruin": Vector3(-14.4, 0.0, -6.0),
 	"deer": Vector3(24.0, 0.0, -5.6),
@@ -41,7 +41,7 @@ const PATHS := {
 	"grove": [Vector2(-9.0, 2.0), Vector2(-18.0, 0.0), Vector2(-27.0, -5.0), Vector2(-37.0, -3.0), Vector2(-46.0, -8.0), Vector2(-59.0, -8.0)],
 	"south": [Vector2(-9.0, 2.0), Vector2(-7.0, 9.0), Vector2(-3.0, 15.0), Vector2(-1.5, 19.0), Vector2(-3.0, 26.0), Vector2(-3.0, 38.0)],
 	# v1.04e (người dùng: "2 cầu gần nhau quá"): đường hang sói rẽ ra từ đường Nam SAU cầu, dùng chung một cây cầu
-	"den": [Vector2(-3.0, 25.0), Vector2(-7.5, 27.5), Vector2(-12.5, 30.0), Vector2(-14.0, 34.0), Vector2(-14.0, 38.0)],
+	"den": [Vector2(-3.0, 25.0), Vector2(-7.5, 27.5), Vector2(-17.5, 30.0), Vector2(-20.0, 34.0), Vector2(-20.0, 38.0)],
 }
 const PATH_W := {"main": 2.8, "wagon": 2.2, "cliff": 2.2, "grove": 2.3, "south": 2.2, "den": 2.0}
 
@@ -285,6 +285,19 @@ static func build(parent: Node3D) -> Dictionary:
 
 	_build_hub_props(parent, refs)
 	_walls(parent)
+	var wood := O.tri_mat("log_bark", 1.2, Color(0.82, 0.74, 0.66))
+	var amber := StandardMaterial3D.new()
+	amber.albedo_color = Color("ffc569")
+	amber.emission_enabled = true
+	amber.emission = Color("ff932f")
+	for key in ["village_exit", "grove_exit", "den_exit", "well_exit", "wagon_exit", "cliff_exit"]:
+		var base: Vector3 = ANCHORS[key]
+		base += Vector3(-signf(base.x) * 3.0, 0, 1.9) if absf(base.x) > 50 else Vector3(1.9, 0, -signf(base.z) * 3.0)
+		B.add_box(parent, base + Vector3.UP * 0.81, Vector3(0.14, 1.62, 0.14), wood, false)
+		B.add_box(parent, base + Vector3.UP * 1.33, Vector3(0.86, 0.18, 0.18), wood, false)
+		B.add_box(parent, base + Vector3.UP * 1.76, Vector3(0.26, 0.32, 0.26), amber, false)
+		B.add_box(parent, base + Vector3.UP * 1.96, Vector3(0.39, 0.08, 0.39), wood, false)
+		O.clump(parent, base, 0.024)
 	_clear_spawn_views(parent)
 	return refs
 

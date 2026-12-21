@@ -113,7 +113,7 @@ func build(host) -> void:
 	h._add_interactable("cliff", "mq_log", "Đẩy khúc gỗ đổ tựa vào vách đá", Vector3(-5.2, 0.0, 1.6), 2.0)
 	h._add_interactable("cliff", "mq_herb_cliff", "Hái Thảo Mộc Ánh Sáng", Vector3(6.2, 2.4, -4.9), 1.7)
 	# --- Hang Sói ---
-	h._add_interactable("den", "mq_den_exit", "Về Rừng Dawnlight", Vector3(9.4, 0.0, 2.0), 2.6)
+	h._add_interactable("den", "mq_den_exit", "Về Rừng Dawnlight", Vector3(9.4, 0.0, -6.4), 2.6)
 	h._add_interactable("den", "mq_herb_den", "Hái Thảo Mộc Ánh Sáng", Vector3(-0.6, 0.0, -4.6), 1.8)
 	# --- Làng & nhà thờ ---
 	h._add_interactable("church", "mq_ledger", "Lén xem cuốn sổ trên bàn", Vector3(-4.7, 0.0, -2.2), 1.6)
@@ -275,10 +275,11 @@ func _build_den(p: Node3D) -> Dictionary:
 	var refs: Dictionary = {}
 	var ground: StandardMaterial3D = B.make_mat("res://assets/hd2d/ground_moss.png", Vector3(12.0, 9.0, 1.0), 0.96, Color(0.52, 0.48, 0.38))
 	B.add_box(p, Vector3(0.0, -0.25, 0.0), Vector3(24.0, 0.5, 18.0), ground, true, false)
+	B.add_road(p, Vector3(9.0, 0.02, -2.4), 1.8, 8.4, 0.0, Color(0.62, 0.56, 0.46))
 	B.add_road(p, Vector3(4.6, 0.02, 1.6), 9.0, 1.8, 0.0, Color(0.62, 0.56, 0.46))
 	# vách đá sau hang, chừa miệng hang ở giữa
 	O.terrace(p, Vector3(-6.8, 0.0, -7.6), 8.6, 3.2, 3.6, 21, 2)
-	O.terrace(p, Vector3(6.0, 0.0, -7.6), 9.8, 3.2, 3.4, 22, 2)
+	O.terrace(p, Vector3(4.3, 0.0, -7.6), 6.4, 3.2, 3.4, 22, 2)
 	# khối đá tròn trịa ôm lấy miệng hang
 	O.blob(p, Vector3(-0.6, 0.0, -8.5), 2.9, 1.9, 4.0, 23, 0.06)
 	# miệng hang tối hình vòm (không vuông) + va chạm ẩn
@@ -321,7 +322,7 @@ func _octo_restyle() -> void:
 		O.restyle_ground(h._zone_roots[z])
 		O.restyle_trees(h._zone_roots[z], 6, 5.5)
 	O.frame_zone(h._zone_roots["cliff"], Rect2(-11.6, -9.0, 23.2, 18.0), [Vector3(0.0, 0, 8.4)], 41)
-	O.frame_zone(h._zone_roots["den"], Rect2(-11.0, -8.0, 22.0, 16.0), [Vector3(9.4, 0, 2.0)], 42)
+	O.frame_zone(h._zone_roots["den"], Rect2(-11.0, -8.0, 22.0, 16.0), [Vector3(9.4, 0, -6.4)], 42)
 	# cây mọc xuyên khối bậc thềm -> bỏ
 	for z in ["woods", "cliff", "den"]:
 		O.drop_buried_trees(h._zone_roots[z])
@@ -723,7 +724,7 @@ func interact(id: String) -> void:
 	match id:
 		"mq_to_cliff":
 			h._p_dir_idx = 4
-			await h._enter_zone("cliff", Vector3(0.0, 0.05, 7.4), true)
+			await h._enter_zone("cliff", Vector3(0.0, 0.05, 8.4), true)
 			if not bool(g("cliff_seen", false)):
 				sset("cliff_seen", true)
 				await h._say([["Kael", "Một bông Thảo Mộc Ánh Sáng mọc trên gờ đá cao kia... Phải tìm đường leo lên."]])
@@ -732,7 +733,7 @@ func interact(id: String) -> void:
 			h._enter_zone("woods", WB.ANCHORS["cliff_spawn"], true)
 		"mq_to_den":
 			h._p_dir_idx = 2
-			await h._enter_zone("den", Vector3(8.4, 0.05, 2.0), true)
+			await h._enter_zone("den", Vector3(9.4, 0.05, -6.4), true)
 			if not bool(g("den_seen", false)) and not bool(g("wolf_dead", false)):
 				sset("den_seen", true)
 				await h._say([
