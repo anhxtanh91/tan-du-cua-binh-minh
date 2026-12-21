@@ -8,7 +8,7 @@ render_mode cull_disabled, depth_prepass_alpha, diffuse_lambert, specular_disabl
 
 uniform sampler2D tex : source_color, filter_nearest;
 uniform float sway = 0.0;       // nghiêng cả sprite (chỉ dùng cho cỏ)
-uniform float speed = 0.45;
+uniform float speed = 0.52;
 uniform float leaf_px = 0.0;    // độ lay tối đa của tán (điểm ảnh)
 uniform float trunk_y = 0.7;    // UV.y bắt đầu phần thân đứng yên (0 = đỉnh, 1 = gốc)
 uniform float ripple = 0.0;     // lá gợn lăn tăn theo hàng (điểm ảnh)

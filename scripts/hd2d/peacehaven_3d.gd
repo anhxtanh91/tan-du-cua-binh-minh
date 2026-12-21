@@ -409,6 +409,7 @@ func _build_landscape() -> void:
 		var half: Vector2 = EXTENTS[key]
 		_areas[key] = Rect2(Vector2(origin.x,origin.z)+_area_center(key)-half,half*2)
 	WOODS.landscape(_land,_areas)
+	OCTO.add_sway(_land)
 	_street_lights = get_tree().get_nodes_in_group("outdoor_lanterns")
 	_air_layers = get_tree().get_nodes_in_group("octo_day_fx")
 	for group in ["occluder_tree","occluder_terrain"]:
