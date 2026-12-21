@@ -1,13 +1,13 @@
 extends RefCounted
-## v1.28 — Cao độ trong làng Peacehaven theo ảnh mẫu của người dùng (assets/source/octo_ref2/village_ref.png):
+## v1.29 — Cao độ trong làng Peacehaven theo ảnh mẫu của người dùng (assets/source/octo_ref2/village_ref.png):
 ## cả làng nằm trên vài TẦNG ĐẤT RỘNG chạy liền nhiều nhà (không phải mỗi nhà một mẩu đất riêng).
 ## Vách đất rêu bao quanh từng tầng, mép cỏ bo tròn rủ xuống, bậc thang gỗ ở chỗ đường đi cắt qua mép tầng.
 ##
 ##   Tầng Bắc (cao 1.38):      quảng trường giếng, nhà Rolf, nghĩa trang, nhà Hanna + vườn, nhà Maren + sân rào, đất phía sau tới hàng rào làng.
 ##   Tầng Bắc trên (cao 2.36): căn nhà phía Bắc, lùi vào trong tầng Bắc một bậc.
-##   Tầng Tây Nam (cao 0.9):  lò rèn, nhà Garan.
+##   Sân Tây liền quảng trường (cao 1.38):  lò rèn, nhà Garan.
 ##   Nền nhà thờ (cao 2.96):   nhà thờ lùi vào trên nền cao hai cốt, sân trước rộng ở tầng Bắc (người dùng yêu cầu).
-##   Mặt bằng thấp (0):       chợ Bramwell, đường cổng Tây/Nam,
+##   Mặt bằng thấp (0):       chợ Bramwell, chân thang cổng Tây/Nam,
 ##                            cả dải nhà phía Nam (căn nhà phía Nam, nhà bà Elma, nhà Fenn — người dùng muốn hạ một cốt).
 ##
 ## Cách làm: làng vẫn dựng ở y = 0 (ch1_builders + các module nhiệm vụ), rồi build() nâng mọi nút con nằm trong
@@ -20,9 +20,9 @@ const O := preload("res://scripts/hd2d/octo_terrain.gd")
 ## Các tầng: điểm điều khiển đường viền (khép kín, nối bằng Catmull-Rom), độ cao mặt tầng, độ cao chân vách.
 const SHELVES := [
 	{"name": "north", "h": 1.38, "base": 0.0, "pts": [
-		Vector2(-22.6, -2.4), Vector2(-21.8, -1.6), Vector2(-11.0, -1.6), Vector2(-10.2, -2.4), Vector2(-10.2, -3.0),
-		Vector2(-9.5, -3.75), Vector2(-7.3, -3.8), Vector2(-6.6, -2.7), Vector2(-6.6, 1.7),
-		Vector2(-5.6, 2.9), Vector2(-3.4, 3.3), Vector2(-2.65, 5.8), Vector2(-1.9, 6.9),
+		Vector2(-22.8, -2.4), Vector2(-22.8, 2.6), Vector2(-21, 6.5),
+		Vector2(-20.3, 10.6), Vector2(-19.4, 11.85), Vector2(-12, 11.9),
+		Vector2(-4.4, 11.85), Vector2(-3.35, 11.1), Vector2(-3.0, 8.1), Vector2(-1.9, 6.9),
 		Vector2(2.4, 6.9), Vector2(5.6, 5.8), Vector2(6.7, 2.2), Vector2(6.65, -2.6), Vector2(8.8, -3.75), Vector2(11.35, -3.6),
 		Vector2(12.3, -2.3), Vector2(17.6, -2.25), Vector2(19.6, -3.6),
 		Vector2(19.6, -10.2), Vector2(17.7, -15.6), Vector2(14.4, -17.2), Vector2(10.2, -17.4), Vector2(7.4, -18.8), Vector2(6.6, -22.0), Vector2(0.0, -23.0),
@@ -36,9 +36,6 @@ const SHELVES := [
 	{"name": "church", "h": 2.96, "base": 1.38, "pts": [
 		Vector2(-20.3, -5.3), Vector2(-19.5, -4.32), Vector2(-10.2, -4.32), Vector2(-9.1, -5.3), Vector2(-9.1, -14.5),
 		Vector2(-10.6, -16.0), Vector2(-17.4, -16.6), Vector2(-19.4, -15.6), Vector2(-20.3, -14.6)]},
-	{"name": "southwest", "h": 0.9, "base": 0.0, "pts": [
-		Vector2(-20.3, 5.2), Vector2(-19.4, 4.4), Vector2(-4.2, 4.4), Vector2(-3.2, 5.3), Vector2(-3.2, 11.1),
-		Vector2(-4.0, 11.85), Vector2(-12.0, 11.9), Vector2(-19.4, 11.85), Vector2(-20.3, 11.0)]},
 	{"name":"orchard", "h":1.16, "base":0.0, "pts":[
 		Vector2(22,-6),Vector2(24,-5),Vector2(29,-5),Vector2(33,-6.3),Vector2(36,-5),Vector2(39,-5),
 		Vector2(41,-8),Vector2(40,-14),Vector2(36,-22),Vector2(29,-26),Vector2(23,-27),Vector2(21.7,-21)]},
@@ -52,16 +49,14 @@ const SHELVES := [
 ## tầng, điểm trên mép tầng (x, z), hướng đi xuống (x, z), bề rộng.
 const STAIRS := [
 	["north", Vector2(0.0, 6.9), Vector2.DOWN, 3.4],
-	["north", Vector2(-6.6, 0.0), Vector2.LEFT, 2.45],
+	["north", Vector2(-22.8, 0.0), Vector2.LEFT, 3.3],
 	["north", Vector2(6.65, 0.0), Vector2.RIGHT, 2.45],
 	["orchard", Vector2(26, -5), Vector2.DOWN, 2.8],
 	["orchard", Vector2(37, -5), Vector2.DOWN, 2.3],
 	["ridge", Vector2(31, -15), Vector2.DOWN, 2.4],
-	["north", Vector2(-14.6, -1.6), Vector2(0.0, 1.0), 2.65],    # đường cổng Tây -> sân trước nhà thờ
 	["church", Vector2(-14.6, -4.32), Vector2(0.0, 1.0), 2.65],   # sân trước -> nền nhà thờ
 	["north", Vector2(10.55, -3.7), Vector2(0.0, 1.0), 1.72], # chợ -> nhà Rolf
 	["north_hi", Vector2(4.6, -14.0), Vector2(0.0, 1.0), 1.95],  # tầng Bắc -> căn nhà phía Bắc
-	["southwest", Vector2(-6.15, 4.4), Vector2(0.0, -1.0), 1.6], # đường cổng Tây -> lò rèn
 ]
 
 const RUN := 0.31        # chiều sâu mỗi bậc

@@ -75,7 +75,7 @@ const SPOTS: Dictionary = {
 	"anvil": ["village", Vector3(-5.55, 0.0, 8.75), 2],
 	"forge_fire": ["village", Vector3(-12.5, 0.0, 10.0), 4],
 	"forge_wood": ["village", Vector3(-6.2, 0.0, 11.3), 2],
-	"garan_door": ["village", Vector3(-17.1, 0.9, 9.7), 0],
+	"garan_door": ["village", Vector3(-17.1, 1.38, 9.7), 0],
 	# --- Chợ & kho Bramwell (Đông) ---
 	"bram_stall": ["village", Vector3(10.25, 0.0, -1.6), 2],
 	"bram_stall2": ["village", Vector3(10.25, 0.0, 2.2), 2],
@@ -96,7 +96,7 @@ const SPOTS: Dictionary = {
 	"farmer_cart": ["village", Vector3(11.0, 0.0, 5.3), 6],
 	# --- Lính canh Rolf (nhà Đông Bắc) & cổng ---
 	"rolf_door": ["village", Vector3(13.7, 0.0, -2.75), 0],
-	"gate_post": ["village", Vector3(-21.6, 0.0, 0.9), 2],
+	"gate_post": ["village", Vector3(-20.2, 0.0, 1.5), 2],
 	"patrol_s": ["village", Vector3(0.0, 0.0, 12.0), 0],
 	"patrol_e": ["village", Vector3(19.0, 0.0, 6.4), 6],
 	"patrol_n": ["village", Vector3(0.6, 0.0, -12.0), 4],
@@ -135,7 +135,7 @@ const WAYPOINTS: Dictionary = {
 	"ps": Vector3(0.0, 0.0, 3.8), "pse": Vector3(2.9, 0.0, 2.9), "pe": Vector3(4.0, 0.0, 0.2),
 	"pne": Vector3(2.5, 0.0, -2.9), "pnw": Vector3(-2.5, 0.0, -2.9), "pw": Vector3(-4.1, 0.0, 0.6),
 	"psw": Vector3(-2.9, 0.0, 2.9),
-	"west1": Vector3(-9.0, 0.0, 1.0), "west2": Vector3(-14.4, 0.0, 0.0), "gate": Vector3(-21.6, 0.0, 0.0),
+	"west1": Vector3(-9.0, 0.0, 1.0), "west2": Vector3(-14.4, 0.0, 0.0), "gate": Vector3(-20.2, 0.0, 0.0),
 	"chb": Vector3(-14.6, 0.0, 0.3),
 	"gs": Vector3(-6.0, 0.0, -3.1), "gw": Vector3(-9.6, 0.0, -3.0),
 	"gne": Vector3(-0.8, 0.0, -5.9), "gyard": Vector3(-1.2, 0.0, -8.2), "hdoor": Vector3(-6.6, 0.0, -8.2),
@@ -149,7 +149,7 @@ const WAYPOINTS: Dictionary = {
 	"se3": Vector3(9.0, 0.0, 4.6), "se4": Vector3(10.9, 0.0, 9.2), "se5": Vector3(10.9, 0.0, 14.2),
 	"fdoor": Vector3(13.9, 0.9, 12.75), "fst": Vector3(13.9, 0.0, 14.7), "fhay": Vector3(16.0, 0.0, 5.6),
 	"fe": Vector3(-6.15, 0.0, 6.4), "fs": Vector3(-6.0, 0.0, 11.0), "fsw": Vector3(-12.5, 0.0, 11.0),
-	"gdoor": Vector3(-17.1, 0.9, 9.7), "gst": Vector3(-17.1, 0.0, 11.2),
+	"gdoor": Vector3(-17.1, 1.38, 9.7), "gst": Vector3(-17.1, 0.0, 11.2),
 	"s1": Vector3(0.0, 0.0, 12.0), "n1": Vector3(0.6, 0.0, -12.0), "nw1": Vector3(-1.1, 0.0, -11.0),
 	"pe_far": Vector3(19.0, 0.0, 6.4),
 }

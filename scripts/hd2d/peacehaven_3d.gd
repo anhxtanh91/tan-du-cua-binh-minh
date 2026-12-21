@@ -3108,7 +3108,7 @@ func _setup_schedules() -> void:
 	_village_graph = SCHED.build_graph()
 	# Dân làng mới cho đủ nhà: nông dân Fenn & lính canh Rolf
 	_spawn_npc_in("village", "fenn", "Nông dân Fenn", "farmer", Vector3(16.0, 0.0, 5.3), 6)
-	_spawn_npc_in("village", "rolf", "Lính canh Rolf", "guard", Vector3(-21.6, 0.0, 0.9), 2)
+	_spawn_npc_in("village", "rolf", "Lính canh Rolf", "guard", Vector3(-20.2, 0.0, 1.5), 2)
 	# Bản thể trong nhà thờ của người có lịch đi lễ / đi gặp Nữ tu
 	_spawn_npc_in("church", "elder_f@church", "Bà cụ Elma", "elder_f", Vector3(0.0, 0.0, 5.6), 4)
 	_spawn_npc_in("church", "maren@church", "Trưởng làng Maren", "maren", Vector3(0.0, 0.0, 5.6), 4)
@@ -3484,8 +3484,10 @@ func _animate_sched_npc(n: Dictionary) -> void:
 func _village_paths(root: Node3D) -> void:
 	# Dải sỏi trên từng cốt, kết thúc ở chiếu nghỉ.
 	var paths := [
-		[0, 3.1, [Vector2(-25.6, 0), Vector2(-19, 0.3), Vector2(-14.6, 0), Vector2(-10, 0.7), Vector2(-6.6, 0)]],
-		[0, 2.4, [Vector2(-14.6, -1.5), Vector2(-14.6, 0), Vector2(-10, 2), Vector2(-6.6, 3), Vector2(-6.15, 4.4)]],
+		[0, 3.1, [Vector2(-25.6, 0), Vector2(-22.8, 0)]],
+		[1.38, 2.8, [Vector2(-20.8, 0), Vector2(-18, 0.25), Vector2(-14.6, 0), Vector2(-10, 0.45), Vector2(-7, 0), Vector2(-4.6, 0)]],
+		[1.38, 1.48, [Vector2(-14.6, -4.3), Vector2(-14.6, 0), Vector2(-13.85, 4), Vector2(-13.74, 7.4), Vector2(-13,10)]],
+		[1.38, 1.9, [Vector2(-7,0), Vector2(-6.4,2.2), Vector2(-6.1,4), Vector2(-6.15,5.8)]],
 		[0, 3.3, [Vector2(0, 6.9), Vector2(0, 10), Vector2(0.6, 15), Vector2(0, 19), Vector2(4, 20), Vector2(10, 18), Vector2(16, 17), Vector2(21, 16), Vector2(26, 17), Vector2(32, 16), Vector2(34, 11)]],
 		[0, 2.3, [Vector2(0, 11), Vector2(3, 9), Vector2(8, 7.6), Vector2(11, 6), Vector2(18, 6), Vector2(20, 3), Vector2(24, 1), Vector2(26, -2), Vector2(26, -5)]],
 		[0, 2.8, [Vector2(6.6, 0), Vector2(9, 0), Vector2(10.55, -1), Vector2(10.55, -3.8)]],
@@ -3503,7 +3505,7 @@ func _village_paths(root: Node3D) -> void:
 		[1.16, 2.2, [Vector2(26, -6.65), Vector2(26, -8), Vector2(29, -7), Vector2(33, -8), Vector2(37, -7), Vector2(37, -6.6)]],
 		[1.16, 2.1, [Vector2(33, -8), Vector2(33.2, -11), Vector2(32, -13), Vector2(31, -15)]],
 		[2.32, 1.65, [Vector2(26, -17), Vector2(29, -16.8), Vector2(31, -16.8), Vector2(33, -16.8)]],
-		[0.9, 1.75, [Vector2(-6.15, 5.8), Vector2(-6.1, 8), Vector2(-8, 10.4), Vector2(-13, 10), Vector2(-17, 10)]],
+		[1.38, 1.75, [Vector2(-6.15, 5.8), Vector2(-6.1, 8), Vector2(-8, 10.4), Vector2(-13, 10), Vector2(-17, 10)]],
 
 	]
 	for i in range(paths.size()):
