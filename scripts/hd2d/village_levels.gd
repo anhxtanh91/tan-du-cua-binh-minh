@@ -1,13 +1,13 @@
 extends RefCounted
-## v1.03e — Cao độ trong làng Peacehaven theo ảnh mẫu của người dùng (assets/source/octo_ref2/village_ref.png):
+## v1.27 — Cao độ trong làng Peacehaven theo ảnh mẫu của người dùng (assets/source/octo_ref2/village_ref.png):
 ## cả làng nằm trên vài TẦNG ĐẤT RỘNG chạy liền nhiều nhà (không phải mỗi nhà một mẩu đất riêng).
 ## Vách đất rêu bao quanh từng tầng, mép cỏ bo tròn rủ xuống, bậc thang gỗ ở chỗ đường đi cắt qua mép tầng.
 ##
-##   Tầng Bắc (cao 1.2):      nhà Hanna + vườn, nhà Maren + sân rào, đất phía sau tới hàng rào làng.
-##   Tầng Bắc trên (cao 2.3): căn nhà phía Bắc, lùi vào trong tầng Bắc một bậc.
+##   Tầng Bắc (cao 1.38):      nhà Rolf, nghĩa trang, nhà Hanna + vườn, nhà Maren + sân rào, đất phía sau tới hàng rào làng.
+##   Tầng Bắc trên (cao 2.36): căn nhà phía Bắc, lùi vào trong tầng Bắc một bậc.
 ##   Tầng Tây Nam (cao 0.9):  lò rèn, nhà Garan.
-##   Nền nhà thờ (cao 2.3):   nhà thờ lùi vào trên nền cao hai cốt, sân trước rộng ở tầng Bắc (người dùng yêu cầu).
-##   Mặt bằng thấp (0):       quảng trường giếng, chợ Bramwell, nhà Rolf, nghĩa trang, đường cổng Tây/Nam,
+##   Nền nhà thờ (cao 2.96):   nhà thờ lùi vào trên nền cao hai cốt, sân trước rộng ở tầng Bắc (người dùng yêu cầu).
+##   Mặt bằng thấp (0):       quảng trường giếng, chợ Bramwell, đường cổng Tây/Nam,
 ##                            cả dải nhà phía Nam (căn nhà phía Nam, nhà bà Elma, nhà Fenn — người dùng muốn hạ một cốt).
 ##
 ## Cách làm: làng vẫn dựng ở y = 0 (ch1_builders + các module nhiệm vụ), rồi build() nâng mọi nút con nằm trong
@@ -19,19 +19,20 @@ const O := preload("res://scripts/hd2d/octo_terrain.gd")
 
 ## Các tầng: điểm điều khiển đường viền (khép kín, nối bằng Catmull-Rom), độ cao mặt tầng, độ cao chân vách.
 const SHELVES := [
-	{"name": "north", "h": 1.2, "base": 0.0, "pts": [
+	{"name": "north", "h": 1.38, "base": 0.0, "pts": [
 		Vector2(-22.6, -2.4), Vector2(-21.8, -1.6), Vector2(-11.0, -1.6), Vector2(-10.2, -2.4), Vector2(-10.2, -3.0),
-		Vector2(-9.5, -3.75), Vector2(0.0, -3.8), Vector2(8.8, -3.75), Vector2(9.6, -4.5),
-		Vector2(9.6, -15.6), Vector2(8.6, -17.0), Vector2(7.4, -18.8), Vector2(6.6, -22.0), Vector2(0.0, -23.0),
-		Vector2(-8.0, -22.0), Vector2(-12.0, -21.2), Vector2(-17.2, -17.6), Vector2(-20.0, -15.6), Vector2(-22.4, -11.0),
+		Vector2(-9.5, -3.75), Vector2(0.0, -3.8), Vector2(8.8, -3.75), Vector2(11.35, -3.6),
+		Vector2(12.3, -2.3), Vector2(17.6, -2.25), Vector2(19.6, -3.6),
+		Vector2(19.6, -10.2), Vector2(17.7, -15.6), Vector2(14.4, -17.2), Vector2(10.2, -17.4), Vector2(7.4, -18.8), Vector2(6.6, -22.0), Vector2(0.0, -23.0),
+		Vector2(-8.0, -22.0), Vector2(-12.0, -21.38), Vector2(-17.2, -17.6), Vector2(-20.0, -15.6), Vector2(-22.4, -11.0),
 		Vector2(-22.8, -8.0)]},
-	{"name": "north_hi", "h": 2.3, "base": 1.2, "pts": [
+	{"name": "north_hi", "h": 2.36, "base": 1.38, "pts": [
 		Vector2(-8.7, -14.6), Vector2(-7.9, -14.0), Vector2(0.0, -14.0), Vector2(8.2, -14.0), Vector2(9.0, -14.6),
 		Vector2(8.4, -16.2), Vector2(6.8, -18.4), Vector2(5.9, -21.4), Vector2(0.0, -22.4), Vector2(-7.4, -21.4),
 		Vector2(-8.7, -20.2)]},
 	# nền nhà thờ: cao hơn sân trước một cốt (nhà thờ lùi vào, sân rộng phía trước)
-	{"name": "church", "h": 2.3, "base": 1.2, "pts": [
-		Vector2(-20.3, -5.3), Vector2(-19.5, -4.5), Vector2(-9.9, -4.5), Vector2(-9.1, -5.3), Vector2(-9.1, -14.5),
+	{"name": "church", "h": 2.96, "base": 1.38, "pts": [
+		Vector2(-20.3, -5.3), Vector2(-19.5, -4.32), Vector2(-10.2, -4.32), Vector2(-9.1, -5.3), Vector2(-9.1, -14.5),
 		Vector2(-10.6, -16.0), Vector2(-17.4, -16.6), Vector2(-19.4, -15.6), Vector2(-20.3, -14.6)]},
 	{"name": "southwest", "h": 0.9, "base": 0.0, "pts": [
 		Vector2(-20.3, 5.2), Vector2(-19.4, 4.4), Vector2(-4.2, 4.4), Vector2(-3.2, 5.3), Vector2(-3.2, 11.1),
@@ -42,14 +43,15 @@ const SHELVES := [
 ## Bậc thang khoét lõm vào vách tầng như ảnh mẫu (hai bên là vách đất, không hở):
 ## tầng, điểm trên mép tầng (x, z), hướng đi xuống (x, z), bề rộng.
 const STAIRS := [
-	["north", Vector2(-0.8, -3.8), Vector2(0.0, 1.0), 1.6],     # quảng trường -> tầng Bắc (nhà Hanna, nhà Maren, nhà phía Bắc)
-	["north", Vector2(-14.6, -1.6), Vector2(0.0, 1.0), 2.0],    # đường cổng Tây -> sân trước nhà thờ
-	["church", Vector2(-14.6, -4.5), Vector2(0.0, 1.0), 2.0],   # sân trước -> nền nhà thờ
-	["north_hi", Vector2(4.6, -14.0), Vector2(0.0, 1.0), 1.5],  # tầng Bắc -> căn nhà phía Bắc
+	["north", Vector2(-0.8, -3.8), Vector2(0.0, 1.0), 2.15],     # quảng trường -> tầng Bắc (nhà Hanna, nhà Maren, nhà phía Bắc)
+	["north", Vector2(-14.6, -1.6), Vector2(0.0, 1.0), 2.65],    # đường cổng Tây -> sân trước nhà thờ
+	["church", Vector2(-14.6, -4.32), Vector2(0.0, 1.0), 2.65],   # sân trước -> nền nhà thờ
+	["north", Vector2(10.55, -3.7), Vector2(0.0, 1.0), 1.72], # chợ -> nhà Rolf
+	["north_hi", Vector2(4.6, -14.0), Vector2(0.0, 1.0), 1.95],  # tầng Bắc -> căn nhà phía Bắc
 	["southwest", Vector2(-4.3, 4.4), Vector2(0.0, -1.0), 1.6], # đường cổng Tây -> lò rèn
 ]
 
-const RUN := 0.34        # chiều sâu mỗi bậc
+const RUN := 0.31        # chiều sâu mỗi bậc
 const OVER := 0.12       # mặt cỏ chìa ra ngoài vách
 
 static var _outlines: Array = []    # PackedVector2Array cho từng tầng (đã làm mượt + gợn nhẹ)

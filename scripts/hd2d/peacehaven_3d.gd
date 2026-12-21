@@ -1439,7 +1439,7 @@ func _interact_object(id: String) -> void:
 	elif id == "church_exit":
 		# Step out onto the raised cobblestone Hilltop Church courtyard above the grand stone steps!
 		_p_dir_idx = 0
-		_enter_zone("village", Vector3(-14.6, 2.35, -6.6), true)
+		_enter_zone("village", Vector3(-14.6, VLEVELS.ground_y(-14.6, -6.9) + 0.05, -6.9), true)
 	elif id == "church_to_backroom":
 		# Exiting RIGHT wall of Church Main Hall -> emerge from LEFT wall of Backroom facing East!
 		_p_dir_idx = 6
