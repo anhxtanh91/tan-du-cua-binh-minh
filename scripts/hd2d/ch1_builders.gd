@@ -812,10 +812,9 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	# 7. SOUTHEAST & PERIMETER: STRAIGHT Compact Octopath Cottages with wide open yards & garden plots!
 	_build_octo_cottage(parent, Vector3(6.8, 0.0, 11.4), mat_roof_gold, true, true, false, refs["window_mats"], 5.85)
 	_build_garden_plot(parent, Vector3(6.8, 0.0, 14.8), mat_soil, "crop_cabbage")
-	_build_octo_cottage(parent, Vector3(0.4, 0.0, -17.0), mat_roof_terra, false, false, false, refs["window_mats"], 5.65)
+	_build_octo_cottage(parent, Vector3(-0.8, 0.0, -18.9), mat_roof_terra, false, false, false, refs["window_mats"], 5.65)
 	_build_octo_cottage(parent, Vector3(14.2, 0.0, -5.2), mat_roof_gold, false, false, false, refs["window_mats"], 5.1)
 	_build_octo_cottage(parent, Vector3(-16.92, 0.0, 7.6), mat_roof_slate, false, false, false, refs["window_mats"], 5.2)
-	_build_octo_cottage(parent, Vector3(-4.2, 0.0, 14.6), mat_roof_gold, false, false, false, refs["window_mats"], 5.9)
 	_build_octo_cottage(parent, Vector3(14.4, 0.0, 10.8), mat_roof_slate, false, false, false, refs["window_mats"], 5.45)
 
 	# LOW RUSTIC SPLIT-RAIL PERIMETER FENCE (0.68m tall — open & airy, NEVER blocking view!) + GOLDEN BARRIER RING!
@@ -887,7 +886,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	add_box(parent, Vector3(-25.2, 1.35, 2.8), Vector3(0.42, 2.7, 0.42), mat_wood, true, true)
 	add_box(parent, Vector3(-25.2, 2.65, 0.0), Vector3(0.42, 0.30, 6.0), mat_wood, false, true)
 	# Xóm đồi và sân phơi ở phía đông.
-	for p in [Vector2(26,-20), Vector2(33,-19), Vector2(30,-10), Vector2(39,-11), Vector2(26.8,5.7), Vector2(36.8,7), Vector2(19,22), Vector2(5,23)]:
+	for p in [Vector2(27.8,-20.3), Vector2(40,-11.5), Vector2(27.2,5.7), Vector2(20.5,22), Vector2(4,23)]:
 		var lot_width := 5.2 if p.y < -15 else (6.6 if p.y < 0 else 7.7)
 		_build_octo_cottage(parent,Vector3(p.x,0,p.y),mat_roof_gold if p.x < 27 else mat_roof_terra,false,p.y < -15,false,refs["window_mats"], lot_width)
 	for x in [24,26,28]:
@@ -899,7 +898,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 		_build_park_bench(parent,Vector3(p.x,0,p.y),mat_wood)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77128
-	for p in [Vector2(22.7,-21),Vector2(25,-12),Vector2(44,-10),Vector2(31.8,5),Vector2(42,6),Vector2(31,13),Vector2(24,21),Vector2(13,24),Vector2(-0.5,22),Vector2(-10,17),Vector2(-3,27),Vector2(8,30),Vector2(20,28),Vector2(28,22),Vector2(40,-1),Vector2(7,-25),Vector2(14,-23),Vector2(-6,-25),Vector2(19,-27),
+	for p in [Vector2(22.7,-21),Vector2(25,-12),Vector2(45,-10),Vector2(31.8,5),Vector2(42,6),Vector2(31,13),Vector2(26,21),Vector2(13,24),Vector2(-2,22),Vector2(-10,17),Vector2(-3,27),Vector2(8,30),Vector2(20,28),Vector2(28,22),Vector2(40,-1),Vector2(7,-25),Vector2(14,-23),Vector2(-6,-25),Vector2(19,-27),
 		Vector2(50,6),Vector2(52,8),Vector2(54,4),Vector2(46,18),Vector2(44,20),
 		Vector2(39,28),Vector2(36,29),Vector2(22,37),Vector2(18,38),Vector2(12,37),
 		Vector2(5,34),Vector2(1,30),Vector2(52,-7),Vector2(55,-10),Vector2(49,-20),
