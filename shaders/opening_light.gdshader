@@ -1,5 +1,5 @@
 shader_type canvas_item;
-uniform bool duel = false;
+uniform int shot = 0;
 uniform float magnification = 1.0;
 
 // Move vertices after pixel snapping so subpixel movement remains smooth.
@@ -18,7 +18,21 @@ void fragment() {
 	float t = TIME;
 	float violet = smoothstep(0.05,0.31,c.b-c.g);
 	float gold = smoothstep(0.11,0.52,c.r-c.b)*smoothstep(0.18,0.62,c.g);
-	if (!duel) {
+	if (shot == 0) {
+		vec2 q = p-vec2(160.0,44.0);
+		float vortex = falloff(q/vec2(81.0,61.0));
+		float wave = sin(dot(q,vec2(cos(t*1.9),sin(t*1.9)))*0.13+length(q)*0.20-t);
+		c += vec3(0.65,0.28,1.0)*violet*(vortex*(0.2+0.17*wave)+0.09*(1.0+sin(t*2.3+p.y*0.07)));
+	} else if (shot == 1) {
+		float sparks = sin(t*5.1+p.y*0.16+p.x*0.06)*0.12+sin(t*7.4-p.x*0.21)*0.07;
+		c += vec3(1.0,0.53,0.1)*gold*smoothstep(0.54,0.90,c.r)*(0.22+sparks);
+	} else if (shot == 2) {
+		float sun = falloff((p-vec2(279.0,76.0))/vec2(95.0,53.0));
+		float blade = falloff((p-vec2(204.0,28.0))/vec2(15.0,36.0));
+		float glint = 1.0-smoothstep(0.0,10.0,abs(p.y-70.0+fract(t*0.25)*112.0));
+		c += vec3(1.0,0.74,0.32)*sun*(0.1+0.06*sin(t*1.55));
+		c += vec3(1.0,0.94,0.73)*blade*glint*smoothstep(0.32,0.68,c.r)*0.64;
+	} else if (shot == 3) {
 		vec2 d = p-vec2(239.5,35.5);
 		float r = length(d);
 		float corona = smoothstep(20.4,22.8,r)*(1.0-smoothstep(23.0,51.0,r));

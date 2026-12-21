@@ -152,7 +152,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.16"
+	tag.text = "OPEN WORLD  •  1.17"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)
@@ -839,13 +839,19 @@ func _battle_shot(focus: Vector3, duration: float) -> void:
 const OPENING_TEXT := [
 	[
 		"Năm trăm năm trước... Chúa quỷ Malakor trỗi dậy từ vực sâu, mang theo quyền năng hắc ám và tham vọng nuốt chửng cả lục địa Aethelgard.",
+	],
+	[
 		"Binh đoàn của hắn tràn qua như cơn bão lửa, nghiền nát từng pháo đài, thiêu rụi mọi thành trì.",
 		"Chỉ trong chớp mắt, bình yên sụp đổ thành tro bụi.",
 	],
 	[
 		"Khi thế giới tưởng chừng đã chìm sâu vào tuyệt vọng... một vị anh hùng đã đứng lên.",
 		"Anh hiệu triệu những linh hồn còn sót lại, lập nên Liên Minh Các Dân Tộc Tự Do Aethelgard.",
+	],
+	[
 		"Họ cùng nhau phản công, đẩy lùi binh đoàn bóng tối về tận sào huyệt của hắn.",
+	],
+	[
 		"Và tại mảnh đất này... một trận huyết chiến ác liệt nhất trong lịch sử đã nổ ra.",
 	],
 ]
@@ -872,6 +878,14 @@ class OpeningMotion extends Node2D:
 			var pt: Vector2
 			var color := Color("ffbd69")
 			if shot == 0:
+				color = Color("ddaaff")
+				pt = Vector2(160,44)+Vector2.from_angle(i*2.4+t*3.6)*(52-44*t)
+			elif shot == 1:
+				pt = Vector2(122+(i*73)%290+drift,165-(i*31)%94-80*t)
+			elif shot == 2:
+				color = Color("ffe3a4")
+				pt = Vector2(64+(i*87)%352+drift,194-t*(78+(i*29)%109))
+			elif shot == 3:
 				var side := 1.0 if i%2 == 0 else -1.0
 				pt = Vector2(240+side*(139-48*t)+drift+(i*13)%17-8,229-t*(74+(i*29)%106))
 			elif i%2 == 0:
@@ -888,7 +902,13 @@ func _line_duration(line: String) -> float:
 
 
 func _opening_paintings() -> void:
-	var paintings := [preload("res://assets/cutscene/cs01_eclipse_tower.jpg"), preload("res://assets/cutscene/cs02_four_allies.jpg")]
+	var paintings := [
+		preload("res://assets/cutscene/rise.jpg"),
+		preload("res://assets/cutscene/siege.jpg"),
+		preload("res://assets/cutscene/alliance.jpg"),
+		preload("res://assets/cutscene/cs01_eclipse_tower.jpg"),
+		preload("res://assets/cutscene/cs02_four_allies.jpg"),
+	]
 	var stage := Control.new()
 	stage.size = Vector2(480,270)
 	stage.clip_contents = true
@@ -945,7 +965,7 @@ func _opening_paintings() -> void:
 		set_zoom.call(1.09)
 		var pullback := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		pullback.tween_method(set_zoom,1.09,1.0,seconds)
-		light.set_shader_parameter("duel",i == 1)
+		light.set_shader_parameter("shot",i)
 		stage.modulate.a = 0.0
 		caption.modulate.a = 0.0
 		await create_tween().tween_property(stage,"modulate:a",1.0,0.6).finished
