@@ -359,11 +359,60 @@ static func build_well(parent: Node3D) -> Dictionary:
 # ==============================================================================
 # TRẠI CƯỚP RỪNG ĐÔNG NAM (Map_Dawnlight_Woods_BanditCamp)
 # ==============================================================================
+# Hand-placed silhouettes behind the tents. Low growth is batched per texture.
+static func _camp_edge(parent: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 121
+	for pt in [Vector2(-11,-7),Vector2(-9,-9.6),Vector2(-6,-8.8),Vector2(-3.4,-10),
+			Vector2(1,-8.8),Vector2(3,-10.5),Vector2(6.8,-9),Vector2(10.2,-8),
+			Vector2(11.5,-5),Vector2(9.7,-2),Vector2(11.6,2.8),Vector2(-10.8,5.5)]:
+		OT.pine(parent,Vector3(pt.x,0,pt.y),rng.randi_range(0,3),rng.randf_range(0.016,0.026))
+	for prop in [["cart",-7.1,-4.3,0.033],["crates",-8.6,-3.6,0.021],["hay",-6.2,-3.3,0.017],
+			["stump",7.3,-3.9,0.048],["log",8.3,-4.3,0.043],["log",8.1,-3.7,0.036],
+			["fence",-5.0,-6.7,0.046],["fence",-2.9,-6.8,0.046],["fence",-0.8,-6.7,0.046],
+			["fence",3.4,-6.4,0.043],["fence",5.3,-6.6,0.043],["fence",7.2,-6.5,0.043]]:
+		B.add_prop_spr(parent,"res://assets/env/%s.png"%prop[0],Vector3(prop[1],0,prop[2]),prop[3])
+	OT.sun_shaft(parent,Vector3(-5.4,3.2,-5.3),1.7,8.0,0.10)
+	var batches := {}
+	for anchor in [Vector2(-10,-5),Vector2(-6,-7.8),Vector2(-2,-8),Vector2(3,-8),Vector2(8,-7.7),
+			Vector2(10,-4),Vector2(10,0),Vector2(9,4),Vector2(7,7),Vector2(3,8),
+			Vector2(-2,8),Vector2(-7,7),Vector2(-10,5)]:
+		for i in range(16):
+			var pt: Vector2 = anchor + Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(0.1,1.7)
+			var kind: String = ["rock","bush","rock2","fern","mushroom","fern","flower","tuft_day0"][mini(i,7)]
+			var px := rng.randf_range(0.025,0.041)
+			if not batches.has(kind):
+				batches[kind] = []
+			batches[kind].append(Vector3(pt.x,px,pt.y))
+	for key in batches:
+		var tex: Texture2D = load("res://assets/env/%s.png"%key)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = tex
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var quad := QuadMesh.new()
+		quad.material = mat
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = quad
+		batch.instance_count = batches[key].size()
+		for i in range(batch.instance_count):
+			var p: Vector3 = batches[key][i]
+			var size := Vector3(tex.get_width()*p.y,tex.get_height()*p.y,1)
+			batch.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(size),Vector3(p.x,size.y*0.46,p.z)))
+		var group := MultiMeshInstance3D.new()
+		group.multimesh = batch
+		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(group)
+
+
 static func build_camp(parent: Node3D) -> Dictionary:
 	var refs: Dictionary = {"fire_light": null, "chest": null}
 	_ground(parent, 30.0, 26.0, Color(0.40, 0.40, 0.30))
 	_limits(parent, 12.5, 10.5)
 	_trail(parent,[Vector2(-11.2,0.5),Vector2(-9.7,0.5),Vector2(-7.3,1.6),Vector2(-4.2,0.9),Vector2(-1.5,0.2)])
+	_camp_edge(parent)
 	# Lều vải bạt chắp vá vẽ pixel art (tools/gen_camp_props.py); va chạm hộp ẩn như cũ
 	var canvas: StandardMaterial3D = _mat(Color(0.52, 0.42, 0.30))
 	for t in [[Vector3(-2.5, 0.0, -4.5), "tent_a"], [Vector3(3.0, 0.0, -4.0), "tent_b"], [Vector3(5.2, 0.0, 1.5), "tent_a"]]:

@@ -216,7 +216,9 @@ static func build(parent: Node3D) -> Dictionary:
 				continue
 			if p.y > 21.0:
 				# dải phía Nam sát camera: chỉ bụi thấp, không cây cao che màn hình
-				if rng.randf() < 0.45:
+				if p.x>4.0 and p.y<30.5 and rng.randf()<0.46:
+					O.pine(parent,Vector3(p.x,0,p.y),rng.randi_range(0,3),rng.randf_range(0.015,0.022))
+				elif rng.randf() < 0.68:
 					B.add_prop_spr(parent, "res://assets/env/bush.png" if rng.randf() < 0.6 else "res://assets/env/fern.png", Vector3(p.x, 0.0, p.y), rng.randf_range(0.032, 0.042), true)
 				continue
 			if rng.randf() < 0.78:
