@@ -152,7 +152,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.15"
+	tag.text = "OPEN WORLD  •  1.16"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)
@@ -857,12 +857,15 @@ var _next_line := false
 class OpeningMotion extends Node2D:
 	var shot := 0
 	var elapsed := 0.0
+	var magnification := 1.0
 
 	func _process(delta: float) -> void:
 		elapsed += delta
 		queue_redraw()
 
 	func _draw() -> void:
+		var center := Vector2(240,135)
+		draw_set_transform(center*(1.0-magnification),0.0,Vector2.ONE*magnification)
 		for i in range(36):
 			var t := fposmod(elapsed*(0.12+0.011*(i%9))+i*0.618034,1.0)
 			var drift := sin(t*7.0+i)*t*9.0
@@ -933,6 +936,15 @@ func _opening_paintings() -> void:
 		art.texture = paintings[i]
 		fx.shot = i
 		fx.elapsed = 0.0
+		var seconds := 0.6
+		for sentence: String in OPENING_TEXT[i]:
+			seconds += _line_duration(sentence) + 0.58
+		var set_zoom := func(value: float) -> void:
+			light.set_shader_parameter("magnification", value)
+			fx.magnification = value
+		set_zoom.call(1.09)
+		var pullback := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		pullback.tween_method(set_zoom,1.09,1.0,seconds)
 		light.set_shader_parameter("duel",i == 1)
 		stage.modulate.a = 0.0
 		caption.modulate.a = 0.0
@@ -947,6 +959,8 @@ func _opening_paintings() -> void:
 				remaining -= get_process_delta_time()
 			await create_tween().tween_property(caption,"modulate:a",0.0,0.26).finished
 		await create_tween().tween_property(stage,"modulate:a",0.0,0.55).finished
+		if pullback.is_valid():
+			pullback.kill()
 	_reading = false
 	stage.queue_free()
 

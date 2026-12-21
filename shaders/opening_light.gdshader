@@ -1,5 +1,12 @@
 shader_type canvas_item;
 uniform bool duel = false;
+uniform float magnification = 1.0;
+
+// Move vertices after pixel snapping so subpixel movement remains smooth.
+void vertex() {
+	vec2 center = vec2(240.0,135.0);
+	VERTEX = center + (VERTEX-center)*magnification;
+}
 
 float falloff(vec2 p) {
 	return 1.0 - smoothstep(0.0, 1.0, dot(p,p));
