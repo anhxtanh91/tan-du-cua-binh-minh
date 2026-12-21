@@ -208,14 +208,14 @@ const LAKE_TRAIL := [Vector2(0,-9.2),Vector2(0,-7.4),Vector2(1.8,-4.6),
 	Vector2(26,-1.4),Vector2(29,0.4),Vector2(31.2,0.5)]
 
 
-static func _trail(parent: Node3D, points: Array) -> PackedVector2Array:
+static func _trail(parent: Node3D, points: Array, width: float = 2.45, level: float = 0.021) -> PackedVector2Array:
 	var line := WB.smooth(points,0.35)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/trail_path.gdshader")
 	mat.set_shader_parameter("road_tex",preload("res://assets/hd2d/octo/gravel_path.png"))
-	mat.set_shader_parameter("road_w",2.45)
+	mat.set_shader_parameter("road_w",width)
 	mat.set_shader_parameter("tint",Color(0.88,0.84,0.76))
-	parent.add_child(WB.ribbon(line,2.45,0.021,mat))
+	parent.add_child(WB.ribbon(line,width,level,mat))
 	return line
 
 
@@ -333,6 +333,9 @@ static func build_well(parent: Node3D) -> Dictionary:
 	_limits(fence,22.5,10.5)
 	var line := _trail(parent,LAKE_TRAIL)
 	_lakeside(parent,line)
+	# Join the bend at the den to the south side of the well, below the rocky ridge.
+	_trail(parent,[Vector2(-17.4,-1.2),Vector2(-14.0,-1.3),Vector2(-11.4,-1.0),
+		Vector2(-8.0,0.1),Vector2(-5.1,0.2),Vector2(-2.7,1.5),Vector2(-1.2,2.0)],2.05,0.032)
 	var w := Vector3(-1.0,0,-0.5)
 	B.build_stone_well(parent,w,B._well_tex("coping",Color("abb19b")),true)
 	# Bãi cỏ bị giẫm nát + dấu giày đinh (manh mối 1)

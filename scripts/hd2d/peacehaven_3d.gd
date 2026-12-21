@@ -375,7 +375,7 @@ func _build_environment_and_lights() -> void:
 const EXTENTS := {
 	"woods": Vector2(57,36), "village": Vector2(27,25),
 	"grove": Vector2(12,10), "well": Vector2(22,10), "camp": Vector2(12,10),
-	"den": Vector2(11,8), "cliff": Vector2(12,10), "wagon": Vector2(12,10)
+	"den": Vector2(13,9.9), "cliff": Vector2(12,10), "wagon": Vector2(12,10)
 }
 var _land := Node3D.new()
 var _areas := {}
@@ -391,6 +391,8 @@ var _rock_grid := {}
 
 
 func _area_center(zone: String) -> Vector2:
+	if zone == "den":
+		return Vector2(2,0)
 	return Vector2(10,0) if zone == "well" else Vector2.ZERO
 
 
@@ -2233,6 +2235,28 @@ func _check_edge_exits(busy: bool) -> void:
 	if _edge_busy or _cinematic_lock or busy or get_tree().paused:
 		return
 	if _lyra_fight_on or (_side != null and _side.fight_on):
+		return
+	# The southern clearings share a walkable strip, not just their north gates.
+	# Change ownership before hitting either perimeter. Leave position and velocity intact.
+	var p := _player.position
+	var next := ""
+	if p.z >= 30.4 and p.z <= 46.0:
+		if _cur_zone == "well" and p.x < -95.55:
+			next = "den"
+		elif _cur_zone == "den" and p.x > -95.45:
+			next = "well"
+	if p.x > -97.2 and p.x < -85.4:
+		if _cur_zone == "woods" and p.z > 30.45:
+			next = "den" if p.x < -95.5 else "well"
+		elif _cur_zone in ["well","den"] and p.z < 30.35:
+			next = "woods"
+	if next != "":
+		_edge_busy = true
+		if next == "den":
+			await _interact_object("mq_to_den")
+		else:
+			_enter_zone(next,p-ZONE_OFFSETS[next],true)
+		_edge_busy = false
 		return
 	var local_p: Vector3 = _player.position - ZONE_OFFSETS[_cur_zone]
 	for obj in _interactables:

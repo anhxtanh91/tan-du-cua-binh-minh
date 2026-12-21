@@ -305,7 +305,11 @@ func _build_den(p: Node3D) -> Dictionary:
 			B.add_prop_spr(p, "res://assets/env/bush.png" if i % 2 == 0 else "res://assets/env/thorns.png", tp, 0.04, true)
 		else:
 			B._tag_tree(B.add_prop_spr(p, "res://assets/env/tree_oak.png" if i % 2 == 0 else "res://assets/env/tree_pine.png", tp, 0.056, true))
-	_invisible_walls(p, 11.0, 9.9)
+	# Extend only the east edge to overlap the well clearing.
+	var bounds := Node3D.new()
+	bounds.position.x = 2.0
+	p.add_child(bounds)
+	_invisible_walls(bounds,13.0,9.9)
 	return refs
 
 
