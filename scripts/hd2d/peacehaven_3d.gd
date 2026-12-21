@@ -162,6 +162,7 @@ var _zzz_marks: Dictionary = {}
 var _light_acc: float = 0.0
 var _target_light := {}
 var _shown_light := {}
+var _street_lights: Array[Node] = []
 var _air_layers: Array[Node] = []
 var _kael_ext_tex: Texture2D
 var _p_sitting: bool = false
@@ -376,6 +377,7 @@ func _build_landscape() -> void:
 		var half: Vector2 = EXTENTS[key]
 		_areas[key] = Rect2(Vector2(origin.x,origin.z)+_area_center(key)-half,half*2)
 	WOODS.landscape(_land,_areas)
+	_street_lights = get_tree().get_nodes_in_group("outdoor_lanterns")
 	_air_layers = get_tree().get_nodes_in_group("octo_day_fx")
 	for group in ["occluder_tree","occluder_terrain"]:
 		var grid: Dictionary = _tree_grid if group == "occluder_tree" else _rock_grid
@@ -1078,15 +1080,19 @@ func _apply_light_dict(d: Dictionary) -> void:
 	sky_mat.sky_horizon_color = d["sky_hor"]
 	_dof_mat.set_shader_parameter("warmth", d["warmth"])
 	_dof_mat.set_shader_parameter("grade_tint", d["grade"])
+	var burn := smoothstep(0.36,2.40,float(d["lamp"]))
+	for node in _street_lights:
+		var light := node as OmniLight3D
+		if not light.is_visible_in_tree():
+			continue
+		light.light_energy = 2.4*burn*float(light.get_meta("power"))
+		(light.get_meta("glass") as ShaderMaterial).set_shader_parameter("burn",burn)
 	# The village props only need refreshing at the clock tick.
 	if _light_acc > 0.001:
 		return
-	var lamp_e: float = d["lamp"]
 	var win_e: float = d["win"]
 
 	var vrefs: Dictionary = _zone_refs["village"]
-	for ol in vrefs["lantern_lights"]:
-		(ol as OmniLight3D).light_energy = lamp_e
 	for wm in vrefs["window_mats"]:
 		(wm as StandardMaterial3D).emission_energy_multiplier = win_e
 

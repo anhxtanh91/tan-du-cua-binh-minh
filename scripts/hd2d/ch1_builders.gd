@@ -921,7 +921,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 		Vector3(-21.2, 0.0, -2.2),
 	]
 	for lp in lamps:
-		_build_lantern(parent, lp, refs["lantern_lights"])
+		refs["lantern_lights"].append(build_lantern(parent,lp))
 
 	return refs
 
@@ -1725,90 +1725,115 @@ static func _build_graveyard(parent: Node3D, pos: Vector3, mat_stone: Material, 
 			add_box(g, Vector3(gx, 0.38, gz), Vector3(0.42, 0.76, 0.16), mat_stone, false, true)
 
 
-static func _build_lantern(parent: Node3D, pos: Vector3, list: Array) -> void:
-	## v0.96: đèn đường sắt rèn chi tiết (người dùng yêu cầu): bệ đá 2 tầng, cột loe chân có đai,
-	## tay đỡ uốn, lồng đèn lục giác 6 khung + kính sáng, mái chóp, núm và móc treo trên đỉnh.
-	var lamp: Node3D = Node3D.new()
+# One shared mesh per style. Merge static fittings by finish instead of drawing each rivet.
+static var _lantern_models := {}
+
+
+static func _strut(root: Node3D, a: Vector3, b: Vector3, width: float, finish: Material) -> void:
+	var piece := add_box(root,(a+b)*0.5,Vector3(width,a.distance_to(b),width),finish,false,false)
+	piece.basis = Basis(Quaternion(Vector3.UP,(b-a).normalized()))
+
+
+static func _lantern_frame(lake: bool, y: float) -> ArrayMesh:
+	if _lantern_models.has(lake):
+		return _lantern_models[lake]
+	var root := Node3D.new()
+	var iron := make_mat("",Vector3.ONE,0.49,Color("39383b"))
+	iron.metallic = 0.52
+	var bronze := make_mat("",Vector3.ONE,0.38,Color("c69554"))
+	bronze.metallic = 0.58
+	var copper := make_mat("",Vector3.ONE,0.62,Color("44615b"))
+	copper.metallic = 0.42
+	var stone := _well_tex("coping",Color("bcb7a3"))
+	var oak := _well_tex("timber")
+	# Chamfered socket, mounting plate, fluted post and ferrules.
+	add_cyl(root,Vector3.UP*0.075,0.255,0.285,0.15,stone,8)
+	add_cyl(root,Vector3.UP*0.19,0.208,0.252,0.08,stone,8)
+	add_cyl(root,Vector3.UP*0.255,0.18,0.20,0.05,iron,8)
+	for i in range(4):
+		var a := i*PI*0.5+PI*0.25
+		add_cyl(root,Vector3(cos(a)*0.145,0.295,sin(a)*0.145),0.026,0.026,0.04,bronze,6)
+	var top := y-0.38
+	if lake:
+		add_box(root,Vector3.UP*((top+0.28)*0.5),Vector3(0.18,top-0.28,0.18),oak,false)
+		for h in [0.36,top-0.08]:
+			add_box(root,Vector3.UP*h,Vector3(0.205,0.07,0.205),iron,false)
+			add_cyl(root,Vector3(0,h,0.11),0.022,0.022,0.025,bronze,6).rotation.x = PI/2
+	else:
+		add_cyl(root,Vector3.UP*0.45,0.087,0.135,0.35,iron,10)
+		add_cyl(root,Vector3.UP*((top+0.60)*0.5),0.064,0.080,top-0.60,iron,10)
+		for h in [0.34,0.61,0.68,top-0.3,top-0.06]:
+			var radius := 0.144 if h<0.4 else 0.096
+			add_cyl(root,Vector3.UP*h,radius,radius,0.037,bronze,10)
+		for i in range(4):
+			var side := Vector3.RIGHT.rotated(Vector3.UP,i*PI*0.5)
+			_strut(root,Vector3.UP*0.69+side*0.078,Vector3.UP*(top-0.30)+side*0.066,0.021,bronze)
+			_strut(root,Vector3.UP*(top-0.25),Vector3.UP*(top+0.045)+side*0.19,0.046,iron)
+	# Splayed glazing bars, divided transom and a ribbed copper rain cap.
+	add_cyl(root,Vector3.UP*(y-0.35),0.235,0.11,0.12,iron,6)
+	add_cyl(root,Vector3.UP*(y-0.285),0.247,0.247,0.034,bronze,6)
+	add_cyl(root,Vector3.UP*(y-0.247),0.206,0.237,0.048,iron,6)
+	add_cyl(root,Vector3.UP*(y+0.135),0.256,0.256,0.023,bronze,6)
+	add_cyl(root,Vector3.UP*(y+0.251),0.295,0.26,0.052,iron,6)
+	add_cyl(root,Vector3.UP*(y+0.293),0.329,0.329,0.034,bronze,6)
+	add_cyl(root,Vector3.UP*(y+0.417),0.073,0.33,0.22,copper,6)
+	for i in range(6):
+		var angle := TAU*i/6.0
+		var v := Vector3(sin(angle),0,cos(angle))
+		_strut(root,v*0.197+Vector3.UP*(y-0.24),v*0.255+Vector3.UP*(y+0.24),0.039,iron)
+		_strut(root,v*0.328+Vector3.UP*(y+0.31),v*0.071+Vector3.UP*(y+0.531),0.023,bronze)
+	add_cyl(root,Vector3.UP*(y+0.546),0.064,0.085,0.054,iron,8)
+	add_cyl(root,Vector3.UP*(y+0.622),0.008,0.066,0.116,bronze,8)
+	var merged := ArrayMesh.new()
+	var batches := {}
+	for part in root.get_children():
+		var finish: Material = part.material_override
+		if not batches.has(finish):
+			var tool := SurfaceTool.new()
+			tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+			tool.set_material(finish)
+			batches[finish] = tool
+		batches[finish].append_from(part.mesh,0,part.transform)
+	for batch in batches.values():
+		batch.commit(merged)
+	root.free()
+	_lantern_models[lake] = merged
+	return merged
+
+
+static func build_lantern(parent: Node3D, pos: Vector3, lake: bool = false) -> OmniLight3D:
+	var lamp := Node3D.new()
+	lamp.name = "LakesideLantern" if lake else "PeacehavenLantern"
 	lamp.position = pos
-	parent.add_child(lamp)
-	var iron: StandardMaterial3D = StandardMaterial3D.new()
-	iron.albedo_color = Color(0.13, 0.14, 0.16)
-	iron.metallic = 0.6
-	iron.roughness = 0.45
-	var brass: StandardMaterial3D = StandardMaterial3D.new()
-	brass.albedo_color = Color(0.62, 0.48, 0.24)
-	brass.metallic = 0.7
-	brass.roughness = 0.35
-	var stone: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(0.5, 0.4, 1.0), 0.92, Color(0.70, 0.67, 0.60))
-	var glow: StandardMaterial3D = StandardMaterial3D.new()
-	glow.albedo_color = Color(1.0, 0.70, 0.34)
-	glow.emission_enabled = true
-	glow.emission = Color(1.0, 0.58, 0.18)
-	glow.emission_energy_multiplier = 1.3
-	var flame: StandardMaterial3D = StandardMaterial3D.new()
-	flame.albedo_color = Color(1.0, 0.95, 0.7)
-	flame.emission_enabled = true
-	flame.emission = Color(1.0, 0.85, 0.45)
-	flame.emission_energy_multiplier = 4.0
-
-	# bệ đá hai tầng
-	add_box(lamp, Vector3(0.0, 0.09, 0.0), Vector3(0.46, 0.18, 0.46), stone, true, true)
-	add_box(lamp, Vector3(0.0, 0.23, 0.0), Vector3(0.34, 0.10, 0.34), stone, false, true)
-	# chân cột loe + các đai
-	add_cyl(lamp, Vector3(0.0, 0.42, 0.0), 0.06, 0.12, 0.28, iron, 8, false, true)
-	add_cyl(lamp, Vector3(0.0, 0.58, 0.0), 0.085, 0.085, 0.05, brass, 8, false, false)
-	add_cyl(lamp, Vector3(0.0, 1.22, 0.0), 0.045, 0.055, 1.25, iron, 8, false, true)
-	add_cyl(lamp, Vector3(0.0, 1.10, 0.0), 0.07, 0.07, 0.04, iron, 8, false, false)
-	add_cyl(lamp, Vector3(0.0, 1.86, 0.0), 0.075, 0.05, 0.06, brass, 8, false, false)
-	# tay đỡ uốn (bốn nhánh xiên từ cột lên đáy lồng đèn) + đĩa đỡ
-	for k in range(4):
-		var arm: MeshInstance3D = add_box(lamp, Vector3(0.0, 1.88, 0.0), Vector3(0.022, 0.24, 0.022), iron, false, false)
-		var ang: float = float(k) * PI * 0.5 + PI * 0.25
-		arm.rotation = Vector3(0.0, ang, 0.55)
-		arm.position = Vector3(cos(ang) * 0.07, 1.94, -sin(ang) * 0.07)
-		add_cyl(lamp, Vector3(cos(ang) * 0.13, 1.84, -sin(ang) * 0.13), 0.022, 0.022, 0.022, iron, 6, false, false)
-	add_cyl(lamp, Vector3(0.0, 2.02, 0.0), 0.20, 0.13, 0.06, iron, 6, false, true)
-	add_cyl(lamp, Vector3(0.0, 1.96, 0.0), 0.0, 0.05, 0.08, iron, 6, false, false)
-	# lồng đèn lục giác: kính sáng + ngọn lửa + 6 khung đứng + đai trên dưới
-	add_cyl(lamp, Vector3(0.0, 2.24, 0.0), 0.17, 0.14, 0.38, glow, 6, false, false)
-	add_cyl(lamp, Vector3(0.0, 2.20, 0.0), 0.0, 0.035, 0.12, flame, 6, false, false)
-	for k in range(6):
-		var a: float = float(k) * TAU / 6.0
-		add_box(lamp, Vector3(cos(a) * 0.165, 2.24, sin(a) * 0.165), Vector3(0.026, 0.42, 0.026), iron, false, false)
-	add_cyl(lamp, Vector3(0.0, 2.06, 0.0), 0.16, 0.16, 0.03, iron, 6, false, false)
-	add_cyl(lamp, Vector3(0.0, 2.43, 0.0), 0.20, 0.20, 0.035, iron, 6, false, false)
-	# mái chóp + vành mái + núm đồng + móc
-	add_cyl(lamp, Vector3(0.0, 2.55, 0.0), 0.05, 0.25, 0.20, iron, 6, false, true)
-	add_cyl(lamp, Vector3(0.0, 2.68, 0.0), 0.03, 0.05, 0.08, iron, 6, false, false)
-	var knob: MeshInstance3D = MeshInstance3D.new()
-	var sm: SphereMesh = SphereMesh.new()
-	sm.radius = 0.045
-	sm.height = 0.09
-	sm.radial_segments = 8
-	sm.rings = 4
-	knob.mesh = sm
-	knob.material_override = brass
-	knob.position = Vector3(0.0, 2.76, 0.0)
-	lamp.add_child(knob)
-	var ring: MeshInstance3D = MeshInstance3D.new()
-	var tm: TorusMesh = TorusMesh.new()
-	tm.inner_radius = 0.03
-	tm.outer_radius = 0.05
-	tm.rings = 8
-	tm.ring_segments = 4
-	ring.mesh = tm
-	ring.material_override = iron
-	ring.rotation.x = PI * 0.5
-	ring.position = Vector3(0.0, 2.84, 0.0)
-	lamp.add_child(ring)
-
-	var ol: OmniLight3D = OmniLight3D.new()
-	ol.light_color = Color(1.0, 0.78, 0.38)
-	ol.light_energy = 0.45
-	ol.omni_range = 7.8
-	ol.position = pos + Vector3(0.0, 2.25, 0.0)
-	parent.add_child(ol)
-	list.append(ol)
+	parent.add_child(lamp,true)
+	var y := 1.24 if lake else 2.14
+	var frame := MeshInstance3D.new()
+	frame.mesh = _lantern_frame(lake,y)
+	lamp.add_child(frame)
+	var body := StaticBody3D.new()
+	var hit := CollisionShape3D.new()
+	var foot := CylinderShape3D.new()
+	foot.radius = 0.245
+	foot.height = y-0.25
+	hit.shape = foot
+	hit.position.y = foot.height*0.5
+	body.add_child(hit)
+	lamp.add_child(body)
+	var glass := ShaderMaterial.new()
+	glass.shader = preload("res://shaders/lantern_glass.gdshader")
+	glass.set_shader_parameter("phase",pos.x*1.37+pos.z)
+	add_cyl(lamp,Vector3.UP*y,0.242,0.183,0.47,glass,6,false,false)
+	var ol := OmniLight3D.new()
+	ol.light_color = Color("ffb660")
+	ol.light_energy = 0.0
+	ol.omni_range = 3.8 if lake else 6.4
+	ol.position = Vector3(0,y,0)
+	ol.shadow_enabled = false
+	ol.set_meta("glass",glass)
+	ol.set_meta("power",0.54 if lake else 1.0)
+	ol.add_to_group("outdoor_lanterns")
+	lamp.add_child(ol)
+	return ol
 
 
 # ==============================================================================

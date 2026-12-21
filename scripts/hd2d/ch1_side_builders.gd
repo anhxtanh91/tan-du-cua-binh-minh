@@ -311,17 +311,7 @@ static func _lakeside(parent: Node3D, line: PackedVector2Array) -> void:
 		boot.rotation.y = atan2(d.x,d.y)
 	# A pair of weathered lantern posts at the water's edge.
 	for x in [14.8,21.8]:
-		var base := Vector3(x,0,0.26)
-		var oak := _mat(Color("57402e"))
-		B.add_box(parent,base+Vector3.UP*0.48,Vector3(0.13,0.96,0.13),oak,false)
-		B.add_box(parent,base+Vector3.UP*1.08,Vector3(0.23,0.3,0.23),_glow(Color("ffbc65"),1.25),false,false)
-		B.add_cyl(parent,base+Vector3.UP*1.30,0.055,0.27,0.16,oak,4)
-		var lamp := OmniLight3D.new()
-		lamp.position = base+Vector3.UP*1.1
-		lamp.omni_range = 3.6
-		lamp.light_color = Color("ffae63")
-		lamp.light_energy = 0.85
-		parent.add_child(lamp)
+		B.build_lantern(parent,Vector3(x,0,0.26),true)
 
 
 static func build_well(parent: Node3D) -> Dictionary:
