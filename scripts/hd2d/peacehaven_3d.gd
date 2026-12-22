@@ -3140,6 +3140,8 @@ func _setup_schedules() -> void:
 		var sheet_path: String = (spr.texture.resource_path if spr.texture != null else "")
 		var ext_path: String = sheet_path.replace("/anim8/", "/anim8/ext/")
 		n["ext_tex"] = load(ext_path) if (ext_path != "" and ResourceLoader.exists(ext_path)) else null
+		if nid=="garan" and n["ext_tex"]!=null:
+			n["strike_tex"] = _smith_strike(n["ext_tex"])
 		n["state"] = "init"
 		n["sched_vis"] = true
 		n["story_ok"] = true
@@ -3472,6 +3474,10 @@ func _animate_sched_npc(n: Dictionary) -> void:
 			tex = ext
 			row = r
 			fps = float(SCHED.ACT_FPS.get(act, 7.0))
+	var striking := tex==ext and act=="hammer" and row==SCHED.act_row("hammer",6) and n.has("strike_tex")
+	if striking:
+		tex = n["strike_tex"]
+		row = 0
 	if spr.texture != tex:
 		spr.texture = tex
 		spr.hframes = 12
@@ -3479,13 +3485,15 @@ func _animate_sched_npc(n: Dictionary) -> void:
 	var f: int = int(floor((_time_acc + ph) * fps)) % 12
 	spr.frame_coords = Vector2i(f, row)
 	# Tia lửa khi búa nện xuống đe / rìu bổ vào củi
-	if tex == ext and (act == "hammer" or act == "chop") and f == 7 and int(n["last_f"]) != 7 and str(n["zone"]) == _cur_zone:
+	if (striking or tex == ext) and (act == "hammer" or act == "chop") and f == 7 and int(n["last_f"]) != 7 and str(n["zone"]) == _cur_zone:
 		var node: Node3D = n["node"]
 		var lp: Vector3 = _player.global_position
 		if node.global_position.distance_to(lp) < 14.0:
 			var fwd: Vector2 = Vector2(0.0, 1.0).rotated(float(int(n["dir"])) * PI / 4.0)
 			var hit: Vector3 = node.global_position + Vector3(fwd.x * 0.45, 0.62, fwd.y * 0.45)
 			if act == "hammer":
+				if striking:
+					hit = node.global_position + Vector3(20*spr.pixel_size,0.575,0)
 				_spawn_hit_burst_3d(hit, Color(1.0, 0.62, 0.22), 0.32, Color(1.0, 0.55, 0.2), 5)
 				_play_sfx("clang", -20.0, randf_range(1.35, 1.6))
 			else:
@@ -3595,3 +3603,35 @@ func _build_road_layer(root: Node3D, level: float, paths: Array) -> void:
 	roads.material_override = mat
 	roads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(roads)
+
+# Draw the hammer and glove into the east-facing action once, keeping the
+# handle pivot in the hand. At frame 7 the lower edge is 16 px above the feet.
+func _smith_strike(ext: Texture2D) -> Texture2D:
+	var source := ext.get_image()
+	if source.is_compressed():
+		source.decompress()
+	var strip := source.get_region(Rect2i(0,SCHED.act_row("hammer",6)*64,768,64))
+	strip.convert(Image.FORMAT_RGBA8)
+	var ink := Color("302027")
+	for i in range(12):
+		var hand: Vector2i = [Vector2i(39,43),Vector2i(39,41),Vector2i(39,39),Vector2i(40,37),Vector2i(41,36),Vector2i(41,36),Vector2i(42,38),Vector2i(43,44),Vector2i(43,43),Vector2i(42,42),Vector2i(40,43),Vector2i(39,43)][i]
+		var a := deg_to_rad(float([-24,-42,-65,-83,-98,-94,-51,0,-13,-21,-18,-20][i]))
+		var axis := Vector2.from_angle(a)
+		var across := Vector2(-axis.y,axis.x)
+		var origin := Vector2i(i*64,0)
+		var shoulder := Vector2i(34 if i in [7,8] else 31,40)
+		for r in [2,1]:
+			for j in range(16):
+				var p := Vector2i(Vector2(shoulder).lerp(Vector2(hand),j/15.0).round())
+				strip.fill_rect(Rect2i(origin+p-Vector2i(r,r),Vector2i.ONE*(2*r+1)),ink if r==2 else Color("8a5a39"))
+		for j in range(-2,10):
+			var p := origin+hand+Vector2i((axis*j).round())
+			strip.fill_rect(Rect2i(p,Vector2i(2,2)),Color("744126"))
+			strip.set_pixelv(p,Color("d29958"))
+		for u in range(7,12):
+			for v in range(-4,4):
+				var p := origin+hand+Vector2i((axis*u+across*v).round())
+				var c := ink if u==7 or u==11 or v==-4 or v==3 else (Color("dad6bd") if u==8 else Color("777986"))
+				strip.fill_rect(Rect2i(p,Vector2i(2,1)),c)
+		strip.fill_rect(Rect2i(origin+hand-Vector2i.ONE,Vector2i(3,3)),Color("cf9162"))
+	return ImageTexture.create_from_image(strip)

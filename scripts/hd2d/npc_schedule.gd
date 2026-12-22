@@ -72,7 +72,7 @@ const SPOTS: Dictionary = {
 	"maren_cab": ["village", Vector3(1.8, 0.0, -5.25), 4],
 	"maren_onion": ["village", Vector3(8.2, 0.0, -5.25), 4],
 	# --- Lò rèn & nhà Garan (Tây Nam) ---
-	"anvil": ["village", Vector3(-8.39, 0.0, 8.65), 6],
+	"anvil": ["village", Vector3(-8.27, 0.0, 8.53), 6],
 	"forge_fire": ["village", Vector3(-9.93, 0.0, 8.36), 4],
 	"forge_wood": ["village", Vector3(-6.2, 0.0, 11.3), 2],
 	"garan_door": ["village", Vector3(-19.2, 1.38, 10.0), 0],

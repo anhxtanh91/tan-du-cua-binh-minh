@@ -1839,13 +1839,34 @@ static func _build_garan_forge(parent: Node3D, pos: Vector3, mat_stone: Material
 		add_box(f,Vector3(x,1.65,-1.41),Vector3(0.06,0.78,0.08),oak,false)
 		add_box(f,Vector3(x,1.99,-1.39),Vector3(0.31,0.15,0.14),iron,false)
 		add_box(f,Vector3(x,0.9,-0.99),Vector3(0.38,0.14,0.3),iron,false)
-	add_box(f,Vector3(1.18,0.28,1.18),Vector3(0.65,0.56,0.62),oak)
-	for y in [0.12,0.46,0.59]:
-		add_box(f,Vector3(1.18,y,1.18),Vector3(0.69,0.076,0.66),iron,false)
-	add_box(f,Vector3(1.18,0.76,1.18),Vector3(0.38,0.34,0.38),iron)
-	add_box(f,Vector3(1.18,0.97,1.18),Vector3(0.96,0.2,0.44),iron,false)
-	for j in range(4):
-		add_box(f,Vector3(1.72+j*0.1,1,1.18),Vector3(0.11,0.15-j*0.03,0.36-j*0.08),iron,false)
+	# The smith's 34-pixel figure is about 1.19 units tall. Face at 16 pixels.
+	var anvil := Node3D.new()
+	anvil.name = "Anvil"
+	anvil.position = Vector3(1.18,0.015,1.18)
+	f.add_child(anvil)
+	var steel := iron.duplicate() as StandardMaterial3D
+	steel.albedo_color = Color("858991")
+	steel.roughness = 0.48
+	add_box(anvil,Vector3(0,0.146,0),Vector3(0.39,0.292,0.36),oak,false)
+	for y in [0.052,0.253]:
+		add_box(anvil,Vector3(0,y,0),Vector3(0.408,0.036,0.375),iron,false)
+	add_box(anvil,Vector3(0,0.317,0),Vector3(0.398,0.05,0.31),iron,false)
+	add_box(anvil,Vector3(0,0.395,0),Vector3(0.205,0.11,0.18),iron,false)
+	add_box(anvil,Vector3(0,0.456,0),Vector3(0.32,0.035,0.195),iron,false)
+	add_box(anvil,Vector3(0,0.505,0),Vector3(0.518,0.077,0.213),iron,false)
+	add_box(anvil,Vector3(0,0.552,0),Vector3(0.528,0.016,0.217),steel,false)
+	var horn := MeshInstance3D.new()
+	var taper := CylinderMesh.new()
+	taper.bottom_radius = 0.085
+	taper.top_radius = 0.012
+	taper.height = 0.235
+	taper.radial_segments = 8
+	horn.mesh = taper
+	horn.material_override = steel
+	horn.position = Vector3(0.372,0.489,0)
+	horn.rotation.z = -PI*0.5+0.18
+	anvil.add_child(horn)
+	_footprint(anvil,Vector3(0.61,0.56,0.375),0.048)
 	return fl
 
 
