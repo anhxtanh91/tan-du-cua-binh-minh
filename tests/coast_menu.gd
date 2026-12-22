@@ -32,6 +32,13 @@ func _ready():
 			print("MENU ",area," ",k," visible=",menu.visible," tab=",menu.tab_i," region=",game.menu_region())
 			assert(menu.visible and get_tree().paused and not game.south.dialog.visible)
 			assert(game._cam.current and hud.visible)
+			if k==KEY_M:
+				for zoom in [true,false]:
+					key(KEY_M,true)
+					key(KEY_M,false)
+					await get_tree().process_frame
+					assert(menu.regional==zoom and menu.map_tex.size.x==(480 if zoom else 226))
+					assert(menu.map_tex.get_rect().has_point(menu.pin.position+Vector2(4,12)))
 			if k==KEY_C:
 				assert(menu.tab_i==1 and menu.rows[0].text=="Ngọn Hải Đăng Mù")
 				key(KEY_ESCAPE,true)

@@ -116,7 +116,7 @@ func _ready() -> void:
 	if host!=null:
 		hero.hide()
 		standby()
-	print("HD2D SOUTH 1.51 READY demo=",demo)
+	print("HD2D SOUTH 1.52 READY demo=",demo)
 
 func _exit_tree() -> void:
 	snd.stop()
@@ -171,7 +171,7 @@ func build_ui() -> void:
 	task=label(strip,10,18,300,19,12,"fff5d3")
 	var tag:=label(hud,332,11,139,17,10,"ffe4ac")
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	tag.text="CH. 02    /    1.51"
+	tag.text="CH. 02    /    1.52"
 	strip.visible=host==null
 	tag.visible=host==null
 	hint=label(hud,0,244,480,19,11,"ffe6ac")

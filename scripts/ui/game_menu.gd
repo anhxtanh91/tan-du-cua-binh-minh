@@ -109,7 +109,10 @@ func _build() -> void:
 	map_tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	map_tex.size = Vector2(226,245)
 	map_tex.position=Vector2(129,9)
-	map_tex.modulate = Color(1.0, 0.92, 0.78)
+	var map_ink:=ShaderMaterial.new()
+	map_ink.shader=preload("res://shaders/atlas_menu.gdshader")
+	map_ink.set_shader_parameter("original",_tex("res://assets/ui/aethelgard.webp"))
+	map_tex.material=map_ink
 	map_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(map_tex)
 	var vig := TextureRect.new()
@@ -369,13 +372,29 @@ func _refresh_side() -> void:
 	_set_bar("st", stv / mst, "%d/%d" % [ceili(stv), int(mst)])
 	_set_bar("mr", rot / 100.0, "%d%%" % int(rot))
 	region_label.text = "Đang ở:\n" + _region()
+	_update_map()
+
+
+func _update_map() -> void:
 	var coord:=Vector2(746,202)
 	if _zone()=="south":
 		coord+=(host.get("south").pos+Vector2(0,170))/.62
 	elif host!=null and host.get("_player")!=null and _zone() in host.OUTDOOR_ZONES:
 		var here:Vector3=host._player.position
 		coord+=Vector2(here.x,here.z)/.62
-	var at:=Vector2(129,9)+coord*Vector2(226.0/1887.0,245.0/2047.0)
+	var full:=Vector2(1887,2047)
+	var zoom:=regional and tab_i==0
+	var span:=Vector2(560,294) if zoom else full
+	var corner:=(coord-span*.5).clamp(Vector2.ZERO,full-span)
+	map_tex.size=Vector2(480,252) if zoom else Vector2(226,245)
+	map_tex.position=Vector2.ZERO if zoom else Vector2(129,9)
+	map_tex.z_index=2 if zoom else 0
+	pin.z_index=3 if zoom else 0
+	pin_label.z_index=pin.z_index
+	var uv:=corner/full
+	var extent:=span/full
+	(map_tex.material as ShaderMaterial).set_shader_parameter("region",Vector4(uv.x,uv.y,extent.x,extent.y))
+	var at:=map_tex.position+(coord-corner)*map_tex.size/span
 	pin.position = at - Vector2(4, 12)
 	pin.pivot_offset = Vector2(4, 12)
 	pin_label.position = at + Vector2(6, -14)
@@ -498,21 +517,8 @@ func _show_tab() -> void:
 		(tab_labels[i] as Label).add_theme_color_override("font_color", GOLD if i == tab_i else Color(0.86, 0.80, 0.68))
 	var id: String = TABS[tab_i][0]
 	pane.visible = id != "map"
-	map_tex.texture=_tex("res://assets/ui/atlas.webp")
-	map_tex.size=Vector2(226,245)
-	map_tex.position=Vector2(129,9)
-	if regional:
-		var crop:=AtlasTexture.new()
-		crop.atlas=map_tex.texture
-		var coord:Vector2=Vector2(746,202)+(host.south.pos+Vector2(0,170))/.62
-		var factor:=Vector2(crop.atlas.get_size())/Vector2(1887,2047)
-		crop.region=Rect2((coord-Vector2(175,190))*factor,Vector2(350,380)*factor)
-		map_tex.texture=crop
 	_refresh_side()
 	pin.visible = id == "map"
-	if regional:
-		pin.position=Vector2(238,119)
-		pin_label.position=Vector2(248,117)
 	pin_label.visible = pin.visible
 	pane_title.text = TABS[tab_i][1]
 	rows = _build_rows()
@@ -553,7 +559,7 @@ func _update_row() -> void:
 	row_hl.position = Vector2(10, 26 + row_i * 11)
 	if id == "map":
 		desc_label.text = "Bạn đang ở: " + _region()
-		hint_label.text = "M • Đổi bản đồ   Esc • Đóng" if _zone()=="south" else "W/S: Chọn mục   Esc: Đóng"
+		hint_label.text = ("M • Toàn cảnh   Esc • Đóng" if regional else "M • Phóng to   Esc • Đóng") if tab_i==0 else "W/S: Chọn mục   Esc: Đóng"
 		return
 	if focus == "pane" and not rows.is_empty():
 		var r: Dictionary = rows[row_i]
@@ -608,7 +614,7 @@ func _input(event: InputEvent) -> void:
 			else:
 				close()
 		elif not event.echo and k == KEY_M:
-			if tab_i==0 and _zone()=="south": regional=not regional
+			if tab_i==0: regional=not regional
 			tab_i = 0
 			focus = "tabs"
 			_show_tab()
@@ -657,6 +663,7 @@ func _activate() -> void:
 
 
 func _tab_mouse(ev: InputEvent, idx: int) -> void:
+	if regional and tab_i==0: return
 	if ev is InputEventMouseMotion and tab_i != idx and focus == "tabs":
 		tab_i = idx
 		_show_tab()
