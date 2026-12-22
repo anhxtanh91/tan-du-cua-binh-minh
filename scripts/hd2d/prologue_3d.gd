@@ -141,9 +141,11 @@ func is_hd2d_prologue() -> bool:
 
 func _ready() -> void:
 	# Direct web playtest starts a temporary run and never writes the campaign file.
+	print("BOOT")
 	var demo := "--south" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
-		demo = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('chapter') === '2'") == true
+		demo = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("chapter=2")
+	print("PREVIEW ",demo)
 	if demo:
 		SaveManager.set_flag("south_demo", true)
 		SaveManager.set_flag("mq01_outcome", "SPARED_LYRA_SECRET")

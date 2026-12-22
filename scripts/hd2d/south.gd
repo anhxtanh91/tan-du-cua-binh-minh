@@ -52,6 +52,7 @@ var closeup:=0.0
 var locked:=false
 
 func _ready() -> void:
+	print("SOUTH boot")
 	demo=SaveManager.flag("south_demo")==true
 	SaveManager.s("kael_status/current_chapter",2)
 	if SaveManager.quest(Q)=="LOCKED": SaveManager.set_quest(Q,"ACTIVE")
@@ -62,8 +63,10 @@ func _ready() -> void:
 	elif SaveManager.stage(Q)>0:
 		pos=Vector2(-14,36)
 		waypoint=10
+	print("SOUTH coast")
 	add_child(coast)
 	coast.make()
+	print("SOUTH camera")
 	coast.cart.visible=waypoint<3
 	coast.flame.visible=SaveManager.flag("mq02_outcome")=="BURNED_OWN_ARM_FUEL"
 	add_child(cam)
@@ -85,6 +88,7 @@ func _ready() -> void:
 	amb.volume_db=-17
 	amb.finished.connect(amb.play)
 	if DisplayServer.get_name()!="headless": amb.play()
+	print("SOUTH UI")
 	build_ui()
 	focus=coast.xyz(pos,coast.deck(pos)+.82)
 	update_view(0)
