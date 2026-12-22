@@ -175,8 +175,18 @@ var _p_sitting: bool = false
 var south
 const SEAM=170.0
 
+func at_south_opening(p:Vector2) -> bool:
+	return p.y>33 and (p.x> -4.79 and p.x<18.26)
+
+func village_radius(p:Vector2) -> float:
+	return p.distance_to(Vector2(18.25,0))
+
+
 func _connect_south() -> void:
 	if south!=null: return
+	var rails:Node3D=_zone_refs.village.south_rails
+	rails.get_parent().remove_child(rails)
+	rails.queue_free()
 	south=preload("res://scenes/HD2D_South.tscn").instantiate()
 	south.host=self
 	south.position.z=SEAM
@@ -2378,7 +2388,8 @@ func _physics_process(delta: float) -> void:
 		_update_clock(delta)
 		_update_schedules(delta)
 		_update_player(delta)
-		if south!=null and _cur_zone=="village" and absf(_player.position.x)<2.15 and _player.position.z>=26 and _player.position.z<27:
+		var crossing_point:=Vector2(_player.position.x,_player.position.z)
+		if south!=null and _cur_zone=="village" and at_south_opening(crossing_point) and village_radius(crossing_point)>=43.35:
 			menu_save_state()
 			south.enter_road(Vector2(_player.position.x,_player.position.z-SEAM))
 			return
@@ -2670,8 +2681,12 @@ func _update_player(delta: float) -> void:
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 			iz += 1.0
 		var mv: Vector2 = Vector2(ix, iz)
-		if south!=null and _cur_zone=="village" and mv==Vector2.ZERO and Input.is_key_pressed(KEY_E) and _player.position.z>=10 and _player.position.z<26 and absf(_player.position.x)<2:
-			mv=Vector2(-_player.position.x,1.5)
+		if south!=null and _cur_zone=="village" and mv==Vector2.ZERO and Input.is_key_pressed(KEY_E):
+			var here:=Vector2(_player.position.x,_player.position.z-SEAM)
+			if _player.position.z>=24 and south.coast.trail_distance(here)<3.35:
+				mv=here.direction_to(south.approach(here))
+			elif _player.position.z>=10 and _player.position.z<26 and absf(_player.position.x)<2:
+				mv=Vector2(-_player.position.x,1.5)
 		_p_sprinting = Input.is_key_pressed(KEY_SHIFT) and not _p_guarding
 		var spd: float = 5.6 if _p_sprinting else 3.6
 		if mv.length_squared() > 0.01:

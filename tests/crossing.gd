@@ -21,17 +21,33 @@ func _ready():
 	var original=game._player
 	print("SPAWN ",original.position)
 	key(KEY_E,true)
-	for frame in 270:
+	for frame in 650:
 		await get_tree().physics_frame
 		if frame%60==0: print("SOUTHBOUND ",original.position,game.south.on_road)
-		if game.south.on_road and original.position.z>29: break
+		if game.south.on_road and original.position.z>45: break
 	key(KEY_E,false)
 	var crossed=game.south.on_road
 	key(KEY_W,true)
-	for frame in 140:
+	for frame in 200:
 		await get_tree().physics_frame
-		if not game.south.on_road and original.position.z<24: break
+		if not game.south.on_road and original.position.z<39: break
 	key(KEY_W,false)
-	var passed=crossed and game._player==original and original.position.z<24 and not game.south.on_road and game._cam.current
+	var passed=crossed and game._player==original and original.position.z<39 and not game.south.on_road and game._cam.current
 	print("RETURN ",original.position," PASS=",passed)
+	for x in [0.0,4.0,11.0]:
+		original.position=Vector3(x,.05,36)
+		key(KEY_S,true)
+		for frame in 185:
+			await get_tree().physics_frame
+			if game.south.on_road and original.position.z>44: break
+		key(KEY_S,false)
+		passed=passed and game.south.on_road and original.position.z>44
+		print("GATE ",x," ",original.position," ",passed)
+		key(KEY_W,true)
+		for frame in 190:
+			await get_tree().physics_frame
+			if not game.south.on_road and original.position.z<37: break
+		key(KEY_W,false)
+		passed=passed and not game.south.on_road and original.position.z<37
+	print("GATES PASS=",passed)
 	get_tree().quit(0 if passed else 1)

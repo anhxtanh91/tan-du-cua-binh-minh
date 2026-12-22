@@ -846,19 +846,27 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	# Giữ nguyên tiếp điểm cổng rừng ở x = -25.5.
 	const R := 43.75
 	const CX := R - 25.5
+	var gates:=Node3D.new()
+	gates.name="SouthTrailRails"
+	gates.set_meta("vroad",true)
+	parent.add_child(gates)
+	refs["south_rails"]=gates
 	const SEG := 68
 	for i in range(SEG):
 		var a0 := TAU * i / SEG
 		var mid := a0 + PI / SEG
 		if absf(mid - PI) < 0.09:
 			continue
+		# Two cart trails intersect the perimeter here. Keep the rails
+		# and their collision bodies together until the valley opens.
+		var section = gates if i in [17,18,19,20,21,22] else parent
 		var p := Vector3(CX + cos(a0)*R,0,sin(a0)*R)
 		var m := Vector3(CX,0,0) + Vector3(cos(mid),0,sin(mid)) * R * cos(PI/SEG)
-		add_box(parent,p+Vector3.UP*0.36,Vector3(0.2,0.72,0.2),mat_wood,false,true)
+		add_box(gates if i in [18,19,20,21,22] else parent,p+Vector3.UP*0.36,Vector3(0.2,0.72,0.2),mat_wood,false,true)
 		for y in [0.25,0.56]:
-			var rail := add_box(parent,m+Vector3.UP*float(y),Vector3(0.13,0.13,4.08),mat_wood,false,true)
+			var rail := add_box(section,m+Vector3.UP*float(y),Vector3(0.13,0.13,4.08),mat_wood,false,true)
 			rail.rotation.y = -mid
-		var wall := add_box(parent,m+Vector3.UP*0.7,Vector3(0.26,1.4,4.12),mat_wood,true,false)
+		var wall := add_box(section,m+Vector3.UP*0.7,Vector3(0.26,1.4,4.12),mat_wood,true,false)
 		wall.rotation.y = -mid
 		wall.visible = false
 

@@ -100,7 +100,7 @@ func _ready() -> void:
 	if host!=null:
 		hero.hide()
 		standby()
-	print("HD2D SOUTH 1.46 READY demo=",demo)
+	print("HD2D SOUTH 1.47 READY demo=",demo)
 
 func _exit_tree() -> void:
 	snd.stop()
@@ -155,7 +155,7 @@ func build_ui() -> void:
 	task=label(strip,10,18,300,19,12,"fff5d3")
 	var tag:=label(hud,332,11,139,17,10,"ffe4ac")
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	tag.text="CH. 02    /    1.46"
+	tag.text="CH. 02    /    1.47"
 	hint=label(hud,0,244,480,19,11,"ffe6ac")
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	arrow=label(hud,0,0,26,26,19,"ffce63")
@@ -273,7 +273,7 @@ func cross_north() -> void:
 	standby()
 	host._hud.process_mode=Node.PROCESS_MODE_INHERIT
 	host._hud.show()
-	host._player.position=Vector3(pos.x,.06,25.8)
+	host._player.position=Vector3(pos.x,.06,pos.y+host.SEAM)
 	host._safe_floor=host._player.position
 	host._player.velocity=Vector3.ZERO
 	host._cam_target=host._compute_cam_desired()
@@ -436,7 +436,11 @@ func side(i:int,found:bool) -> void:
 	else: talk([[job[0],"Chuyện đó đã khép lại rồi, Kael."]])
 
 func walkable(p:Vector2) -> bool:
-	if p.y<0: return coast.valley_walk(p)
+	if p.y<0:
+		if host!=null:
+			var world:=Vector2(p.x,p.y+host.SEAM)
+			if world.y<46 and host.village_radius(world)<44.2 and not host.at_south_opening(world): return false
+		return coast.valley_walk(p)
 	if p.x>14.17: return false
 	if waypoint<3 and p.y>7.1: return false
 	if p.x< -29 and SaveManager.stage(Q)==0: return false
@@ -450,14 +454,14 @@ func walkable(p:Vector2) -> bool:
 		if r.has_point(p): return true
 	return false
 
-func approach() -> Vector2:
+func approach(from_point:Vector2=pos) -> Vector2:
 	# Rejoin the main trail at the downstream end of whichever loop Kael chose.
 	var best:=INF
 	var next:=Vector2.ZERO
 	for path in coast.trails:
 		var line:PackedVector2Array=path
 		for i in range(line.size()-(1 if path==coast.trails[0] else 4)):
-			var d:=pos.distance_squared_to(line[i])
+			var d:=from_point.distance_squared_to(line[i])
 			if d<best:
 				best=d
 				next=line[mini(i+4,line.size()-1)]
@@ -501,7 +505,7 @@ func _process(dt:float) -> void:
 		elif walkable(pos+Vector2(step.x,0)): pos.x+=step.x
 		elif walkable(pos+Vector2(0,step.y)): pos.y+=step.y
 		if mv.length_squared()>.01: face=posmod(roundi(atan2(-mv.x,mv.y)*4/PI),8)
-		if host!=null and pos.y<Coast.NORTH-.1:
+		if host!=null and host.village_radius(Vector2(pos.x,pos.y+host.SEAM))<43.1:
 			cross_north()
 			return
 		if waypoint>=3 and pos.y>=0 and pos.y<7 and pos.x<9: goal=ROAD[2]
@@ -565,7 +569,7 @@ func update_view(dt:float) -> void:
 	aim=aim.lerp(Vector3(-34,6.9,35.7),closeup)
 	focus=focus.lerp(aim,1.0-exp(-dt*9))
 	cam.position=focus+Vector3(0,10.3-high*2,13+high*9)
-	var blend:=smoothstep(Coast.NORTH,Coast.NORTH+15,pos.y)
+	var blend:=smoothstep(-126,-111,pos.y)
 	if host!=null:
 		var base:=hero.position+Vector3.UP*.85
 		cam.position=(base+host._cam_offset).lerp(cam.position,blend)
