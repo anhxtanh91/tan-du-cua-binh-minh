@@ -554,12 +554,14 @@ func _update_row() -> void:
 			"quit": "Thoát trò chơi? Tiến trình chưa lưu sẽ mất.\nF: đồng ý · Esc: huỷ"}.get(_confirm, "")
 		desc_label.text = "Xác nhận"
 		hint_label.text = "F: Đồng ý   Esc: Huỷ"
+		if MobilePad.active: hint_label.text="Chọn để xác nhận  •  Đóng để hủy"
 		return
 	row_hl.visible = focus == "pane" and not rows.is_empty() and id != "map"
 	row_hl.position = Vector2(10, 26 + row_i * 11)
 	if id == "map":
 		desc_label.text = "Bạn đang ở: " + _region()
 		hint_label.text = ("M • Toàn cảnh   Esc • Đóng" if regional else "M • Phóng to   Esc • Đóng") if tab_i==0 else "W/S: Chọn mục   Esc: Đóng"
+		if MobilePad.active: hint_label.text="Zoom  •  Đóng"
 		return
 	if focus == "pane" and not rows.is_empty():
 		var r: Dictionary = rows[row_i]
@@ -570,6 +572,7 @@ func _update_row() -> void:
 		detail.text = str(TABS[tab_i][2])
 		desc_label.text = str(TABS[tab_i][2])
 		hint_label.text = "W/S: Chọn   F: Mở   Esc: Đóng"
+	if MobilePad.active: hint_label.text="▲ ▼  Chuyển mục  •  Chọn  •  Đóng"
 
 
 # ------------------------------------------------------------------------------ điều khiển

@@ -215,6 +215,7 @@ func show_line() -> void:
 	actions.text="F  /  Enter    •    Tiếp tục"
 	if lines.size()==1 and options.size()>0:
 		actions.text="◀   "+str(chosen+1)+" / "+str(options.size())+"   "+str(options[chosen])+"   ▶       F  •  Chọn"
+	if MobilePad.active: actions.text=actions.text.replace("F  /  Enter    •    Tiếp tục","Chạm Tiếp").replace("F  •  Chọn","Chọn")
 
 func advance() -> void:
 	lines.pop_front()
