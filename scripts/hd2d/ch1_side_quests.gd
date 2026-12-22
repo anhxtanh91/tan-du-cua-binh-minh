@@ -16,7 +16,9 @@ const OT := preload("res://scripts/hd2d/octo_terrain.gd")
 const ZONES: Array[String] = ["blades", "coats", "garan_house", "grove", "well", "camp", "wagon"]
 const FOREST_ZONES: Array[String] = ["woods", "grove", "well", "camp", "wagon"]
 var apiary=preload("res://scripts/hd2d/apiary.gd").new()
+var river=preload("res://scripts/hd2d/haldor.gd").new()
 const QKEY := {
+	"sq06":"sq06_river",
 	"sq05":"sq05_black_honey",
 	"sq01": "sq01_heart_of_woods", "sq02": "sq02_well_broken_vows",
 	"sq03": "sq03_winter_granary", "sq04": "sq04_night_gravekeeper",
@@ -236,7 +238,6 @@ func _clara_hours() -> bool:
 # ------------------------------------------------------------------------------ dựng cảnh
 func build(host) -> void:
 	h = host
-	apiary.build(self)
 	for zid in ZONES:
 		var root: Node3D = Node3D.new()
 		root.name = "Zone_" + zid
@@ -244,6 +245,8 @@ func build(host) -> void:
 		root.visible = false
 		h.add_child(root)
 		h._zone_roots[zid] = root
+	river.build(self)
+	apiary.build(self)
 	for z in ["blades","coats"]:
 		var blade: bool = z=="blades"
 		var x: float = 4.8 if blade else 20.5
@@ -494,6 +497,8 @@ func handles(id: String) -> bool:
 
 
 func interactable_ok(id: String) -> bool:
+	if id.begins_with("sq_plate"): return river.pieces[int(id.right(1))].visible
+	if id.begins_with("sq_fish"): return SaveManager.has_item("steel_hook")
 	if not id.begins_with("sq_"):
 		return true
 	if world != null and world.handles(id):
@@ -527,6 +532,12 @@ func interactable_ok(id: String) -> bool:
 
 
 func interact(id: String) -> void:
+	if id.begins_with("sq_plate"):
+		river.collect(int(id.right(1)))
+		return
+	if id.begins_with("sq_fish"):
+		river.fishing.start(int(id.right(1)))
+		return
 	if world != null and world.handles(id):
 		world.interact(id)
 		return
@@ -642,6 +653,7 @@ func rumor_line(minutes: float) -> String:
 
 func ready_to_turn_in(nid: String) -> bool:
 	match nid:
+		"haldor": return st("sq06")==3
 		"beekeeper": return st("sq05")==2
 		"garan_home": return st("sq01") == 2
 		"julian": return st("sq02") == 3
@@ -653,6 +665,7 @@ func ready_to_turn_in(nid: String) -> bool:
 func npc_marker(id: String) -> bool:
 	var nid: String = id.split("@")[0]
 	match nid:
+		"haldor": return st("sq06")==0
 		"beekeeper": return st("sq05")==0
 		"vendor_blades","vendor_coats":
 			return st("sq01")==0 and not bool(SaveManager.g("ch01_side/forge_lead",false))
@@ -668,6 +681,15 @@ func npc_marker(id: String) -> bool:
 
 
 func talk(id: String) -> bool:
+	if id=="haldor":
+		await river.talk()
+		return true
+	if id in ["bram","soren"] and sq("sq06")=="HIDE" and SaveManager.has_item("black_scale"):
+		if await _choose(["Bán Mảnh Vảy Đen • 12 vàng" if id=="bram" else "Giao Mảnh Vảy Đen cho Soren","Chuyện khác"])==0:
+			SaveManager.take_item("black_scale")
+			if id=="bram": SaveManager.add_gold(12)
+			await h._say([["Bram","Mười hai vàng. Ta sẽ hỏi mấy chủ tàu xem họ từng thấy thứ này chưa."] if id=="bram" else ["Dược Sĩ Soren","Vảy cá nước ngọt mà lại có muối trong kẽ vảy… Ta phải soi kỹ hơn mới được."]])
+			return true
 	if id=="beekeeper":
 		await apiary.talk()
 		return true
@@ -1294,6 +1316,7 @@ func _bram_shop() -> void:
 
 # ------------------------------------------------------------------------------ vòng lặp
 func tick(delta: float) -> void:
+	river.tick()
 	apiary.tick(delta)
 	if boss != null and boss.active:
 		boss.tick(delta)
@@ -1422,6 +1445,7 @@ func journal_text() -> String:
 		elif s > 0:
 			state = "đang làm"
 		parts.append("%s: %s" % [names[k], state])
+	if st("sq06")>0: parts.append("Dấu Sắt Bên Suối: "+["","Tìm giáp","Hạ quái","Gặp Haldor","xong"][st("sq06")])
 	if st("sq05")>0: parts.append("Mật Đen: "+["","Theo ong qua cổng Tây","Về vườn ong","xong"][st("sq05")])
 	return "Nhiệm vụ phụ — " + " | ".join(parts)
 

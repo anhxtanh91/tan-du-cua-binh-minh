@@ -394,7 +394,7 @@ func _build_rows() -> Array:
 			var side: Object = host.get("_side") if host != null else null
 			if side != null and side.has_method("st"):
 				var names := {"sq01": ["Trái Tim Rừng Dawnlight", 3], "sq02": ["Giếng Nước Lời Thề Vỡ", 4],
-					"sq03": ["Kho Lương Thực Mùa Đông", 3], "sq04": ["Kẻ Canh Gác Nghĩa Trang Đêm", 3], "sq05":["Mật Đen",3]}
+					"sq03": ["Kho Lương Thực Mùa Đông", 3], "sq04": ["Kẻ Canh Gác Nghĩa Trang Đêm", 3], "sq05":["Mật Đen",3],"sq06":["Dấu Sắt Bên Suối",4]}
 				for k in names:
 					var s := int(side.call("st", k))
 					if s <= 0:
@@ -413,6 +413,10 @@ func _build_rows() -> Array:
 				var usable: bool = k == "potion" and host != null and host.get("_side") != null
 				out.append({"text": str(it["name"]), "right": "×%d" % n, "desc": "Đồ dùng" + (" · F: dùng" if usable else ""),
 					"detail": str(it["desc"]), "cb": (func(): _use_potion()) if usable else null})
+			var fishing=preload("res://scripts/hd2d/fishing.gd")
+			for i in fishing.FISH.size():
+				var count=int(SaveManager.g("ch01_side/fish%d"%i,0))
+				if count>0: out.append({"text":fishing.FISH[i],"right":"×%d"%count,"desc":fishing.WATER[i/2],"detail":"Haldor mua với giá %d vàng mỗi con."%fishing.VALUE[i]})
 			var honey:=int(SaveManager.g("ch01_side/honey",0))
 			if honey>0:
 				out.append({"text":"Lọ Mật Đen","right":"×%d"%honey,"desc":"Phím 3 khi chơi","detail":"Hồi 60% thể lực trong 5 giây. Giảm 10% HP tối đa trong cùng thời gian."})
@@ -454,6 +458,12 @@ func _build_rows() -> Array:
 
 
 func _side_detail(side: Object, k: String) -> String:
+	if k=="sq06":
+		match int(side.call("st",k)):
+			1: return "Nhặt ba mảnh giáp có huy hiệu lạ dọc bờ suối phía tây Haldor."
+			2: return "Hạ Sinh Vật Rìa Suối ở mảnh giáp cuối."
+			3: return "Quay lại chỗ Haldor gần ao phía tây nam."
+		return ("Men bờ suối trước cổng trấn về tây nam, qua cầu tới cảng. Hải đăng phía tây. " if side.call("sq",k)=="SHARE" else "")+"Câu cá ở ao, hồ và biển. Bán cá cho Haldor."
 	if k=="sq05":
 		match int(side.call("st",k)):
 			1: return "Theo đàn ong qua cổng Tây. Hạ Ong Chúa Đột Biến tại gốc sồi ở khúc ngoặt đầu tiên của Rừng Dawnlight."

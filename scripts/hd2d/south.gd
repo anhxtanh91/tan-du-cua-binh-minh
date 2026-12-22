@@ -10,6 +10,7 @@ const JOBS=[
 	["Doran","Tìm sổ hạm đội ở cửa hang, cuối cầu phía đông.","Tờ lệnh trong hộp chì cho thấy Doran tráo thuốc giải lấy chỗ chở vàng.","Giao sổ cho Bram","Đòi tiền bịt miệng","RETURNED_MANIFEST_PUBLIC","BLACKMAILED_DORAN","item_flagship_broken_sword","item_anti_rot_ring",300],
 	["Lena","Tìm dây chuyền san hô ở mỏm đá phía nam chân tháp.","Bên dây chuyền có tờ biên nhận. Aldous lấy tiền làm lễ rồi đem đánh bạc.","Đòi lại 100 vàng","Buộc Aldous làm lễ","TOLD_TRUTH_TO_LENA","KEPT_ILLUSION","","item_fisher_charm",0]]
 const MARKS={
+	"Câu cá biển":Vector2(-14,32.2),
 	"Peacehaven":Vector2(0,0),"Tuần tra":Vector2(13.6,5),"Bram":Vector2(-15.7,35.2),
 	"Orin":Vector2(-34.5,37.13),"Hồ sơ":Vector2(-36.7,37.15),
 	"Tide":Vector2(-14.87,39.5),"Hanna":Vector2(-9.1,34.55),"Doran":Vector2(-5.9,36.3),"Lena":Vector2(-22.7,35.04),
@@ -99,7 +100,7 @@ func _ready() -> void:
 	if host!=null:
 		hero.hide()
 		standby()
-	print("HD2D SOUTH 1.43 READY demo=",demo)
+	print("HD2D SOUTH 1.44 READY demo=",demo)
 
 func _exit_tree() -> void:
 	snd.stop()
@@ -154,7 +155,7 @@ func build_ui() -> void:
 	task=label(strip,10,18,300,19,12,"fff5d3")
 	var tag:=label(hud,332,11,139,17,10,"ffe4ac")
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	tag.text="CH. 02    /    1.43"
+	tag.text="CH. 02    /    1.44"
 	hint=label(hud,0,244,480,19,11,"ffe6ac")
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	arrow=label(hud,0,0,26,26,19,"ffce63")
@@ -299,6 +300,7 @@ func nearest() -> String:
 	var closest:=""
 	var dist:=2.34
 	for key in MARKS:
+		if key=="Câu cá biển" and not SaveManager.has_item("steel_hook"): continue
 		if key=="Peacehaven": continue
 		if key=="Hồ sơ" and SaveManager.stage(Q)<3: continue
 		if key in FINDS and SaveManager.stage(SIDE[FINDS.find(key)])!=1: continue
@@ -346,6 +348,9 @@ func patrol() -> void:
 		checkpoint())
 
 func use(id:String) -> void:
+	if id=="Câu cá biển" and host!=null:
+		host._side.river.fishing.start(2)
+		return
 	match id:
 		"Tuần tra":
 			if waypoint<3: patrol()

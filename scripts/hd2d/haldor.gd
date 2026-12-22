@@ -1,0 +1,206 @@
+extends RefCounted
+const B=preload("res://scripts/hd2d/ch1_builders.gd")
+const W=preload("res://scripts/hd2d/woods_big.gd")
+const Fishing=preload("res://scripts/hd2d/fishing.gd")
+const POINTS=[Vector3(-10.6,0,21),Vector3(-14,0,20.5),Vector3(-17.5,0,21)]
+const KEY="sq06"
+var h
+var q
+var pieces=[]
+var hook
+var held_plate
+var rod
+var fishing=Fishing.new()
+
+func mat(s):
+	var m=StandardMaterial3D.new()
+	m.albedo_color=Color(s)
+	return m
+
+func build(side):
+	h=side.h
+	q=weakref(side)
+	h.add_child(fishing)
+	if side.sq(KEY)=="SHARE": h._p_max_hp=115
+	var village=h._zone_roots.village
+	var npc=h._spawn_npc_in("village","haldor","Haldor • Lão ngư","oldman2",Vector3(-7,0,21),0)
+	npc.get_child(0).scale.y=.81
+	npc.get_child(0).position.y=.22
+	var rock=mat("646661")
+	var wood=mat("835438")
+	var silver=mat("e2ece4")
+	B.add_cyl(npc,Vector3(0,.26,0),.53,.75,.58,rock,7)
+	rod=B.add_cyl(npc,Vector3(.83,1,.22),.016,.047,2.8,wood)
+	rod.rotation.z=-.56
+	B.add_cyl(npc,Vector3(1.57,1.15,.22),.005,.005,1.97,silver)
+	hook=B.add_cyl(npc,Vector3(-.18,.8,.37),.026,.026,.24,silver)
+	B.add_box(hook,Vector3(.055,-.12,0),Vector3(.14,.034,.04),silver,false)
+	B.add_box(hook,Vector3(.11,-.085,0),Vector3(.03,.09,.04),silver,false)
+	var palm=B.add_box(npc,Vector3(.12,.79,.4),Vector3(.17,.13,.085),mat("b77c56"),false)
+	for i in 3:
+		B.add_box(palm,Vector3(-.06+i*.06,.084,.044),Vector3(.042,.112,.056),mat("dbab82"),false)
+	B.add_box(palm,Vector3(-.099,.012,.05),Vector3(.055,.114,.06),mat("dbab82"),false).rotation.z=.68
+	B.add_box(palm,Vector3(-.04,.116,-.023),Vector3(.31,.076,.105),rock,false)
+	var path=W.smooth([Vector2(-28,21),Vector2(-21,23),Vector2(-17,23.2),Vector2(-14,22.8),Vector2(-8,23.5),Vector2(-8,28),Vector2(-9,32),Vector2(-14,44)],.45)
+	var water=ShaderMaterial.new()
+	water.shader=preload("res://shaders/stream_water.gdshader")
+	village.add_child(W.ribbon(path,2.7,.075,water))
+	for i in range(1,path.size(),3):
+		var p=path[i]
+		var v=(path[i]-path[i-1]).normalized().orthogonal()*(1.38 if i%2 else -1.38)
+		B.add_cyl(village,Vector3(p.x+v.x,.1,p.y+v.y),.13,.26,.15+.12*sin(i),rock,6)
+	var pool=MeshInstance3D.new()
+	pool.mesh=PlaneMesh.new()
+	pool.mesh.size=Vector2(8,6)
+	pool.position=Vector3(-8,.086,28)
+	var lake=ShaderMaterial.new()
+	lake.shader=preload("res://shaders/dawn_pool.gdshader")
+	lake.set_shader_parameter("blossom",preload("res://assets/hd2d/octo/dawn_cherry.png"))
+	pool.material_override=lake
+	village.add_child(pool)
+	B.add_cyl(village,Vector3(-8,-.55,28),2.7,2.7,1.14,rock,18,true)
+	for i in 6:
+		B.add_box(village,Vector3(-10,.16,23.4+i*.59),Vector3(1.6,.14,.55),wood,false)
+	for row in [["village",Vector3(-10,0,25.1),0],["well",Vector3(18,0,.5),1]]:
+		var p=row[1]
+		h._add_interactable(row[0],"sq_fish%d"%row[2],"Câu cá • "+Fishing.WATER[row[2]],p,2.15)
+		var post=B.add_cyl(h._zone_roots[row[0]],p+Vector3(.78,.52,0),.055,.085,1.1,wood)
+		B.add_box(post,Vector3(0,.5,0),Vector3(.76,.36,.09),wood,false)
+		B.add_cyl(post,Vector3(0,.5,.06),.1,.1,.32,silver).rotation.z=PI/2
+		B.add_cyl(post,Vector3(.21,.5,.06),.13,0,.14,silver,4).rotation.z=-PI/2
+	for i in 3:
+		var piece=Node3D.new()
+		village.add_child(piece)
+		piece.position=POINTS[i]
+		pieces.append(piece)
+		B.add_box(piece,Vector3(0,.17,0),Vector3(.69,.42,.14),mat("914324"),false)
+		for signum in [-1,1]:
+			B.add_box(piece,Vector3(.09*signum,.2,.086),Vector3(.06,.27,.04),silver,false).rotation.z=-signum*.68
+		var star=Label3D.new()
+		star.text="✦"
+		star.font_size=52
+		star.modulate=Color("ffd570")
+		star.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		star.no_depth_test=true
+		piece.add_child(star)
+		h._add_interactable("village","sq_plate%d"%i,"Nhặt giáp • Huy hiệu lạ",POINTS[i],1.85)
+	held_plate=pieces[0].duplicate()
+	npc.add_child(held_plate)
+	held_plate.get_child(3).hide()
+	held_plate.position=Vector3(0,.82,.48)
+	held_plate.scale=Vector3.ONE*.79
+	held_plate.hide()
+	update_pieces()
+	if side.st(KEY)==2: ambush(side.st("last_plate"))
+
+func tick():
+	if h._cur_zone!="village": return
+	var t:float=h._time_acc
+	hook.position.x=-.18+.1*sin(t*11)
+	hook.rotation.z=.22*cos(t*11)
+	for i in 3:
+		if pieces[i].visible: pieces[i].get_child(3).position.y=.87+.14*sin(4*t+i)
+
+func update_pieces():
+	var side=q.get_ref()
+	for i in 3:
+		pieces[i].visible=side.st(KEY)==1 and (side.st("plates") & (1<<i))==0
+
+func collect(i):
+	var side=q.get_ref()
+	if not pieces[i].visible: return
+	var bits=side.st("plates") | (1<<i)
+	side.set_st("plates",bits)
+	SaveManager.give_item("rust%d"%i,true)
+	update_pieces()
+	h._play_sfx("clang",-8,1.4)
+	h._toast("Giáp sắt cũ • %d / 3"%int((bits&1)+((bits>>1)&1)+(bits>>2)))
+	if bits==7:
+		side.set_st("last_plate",i)
+		side.set_st(KEY,2)
+		ambush(i)
+
+func ambush(i):
+	var crab=q.get_ref()._spawn_enemy("village","river_crab",{"display_name":"Sinh Vật Rìa Suối","max_hp":104.0,"dmg":12.0,"speed":3.8,"gold_drop":0,"sheet_path":"","bounds":Rect2(-19,15,15,10)},POINTS[i]+Vector3(0,0,1.32))
+	var img=Image.create(25,14,false,Image.FORMAT_RGBA8)
+	var rows=["..v..v.............v..v..",".vpb.v.............v.bpv.","vppbbv.............vbbppv","vpppbv..r.......r..vbpppv",".vbbv..bvbbbbbbbvb..vbbv.","..bb..bbvpppppppvbb..bb..","...bbbvvppvvvvvppvvbbb...",".....bvvrwvvvvvwrvvb.....","..bbbbvvrrvvvvvrrvvbbbb..",".bb..bbvvvvvvvvvvvbb..bb.","bb.bbb.bbbpppppbbb.bbb.bb","..bb..bb.bbbbbbb.bb..bb..",".bb..bb...........bb..bb.","....bb.............bb...."]
+	var colors={"v":"463364","p":"9460bc","b":"181329","r":"ff3941","w":"fff4c5"}
+	for y in rows.size():
+		for x in rows[y].length():
+			if colors.has(rows[y][x]): img.set_pixel(x,y,Color(colors[rows[y][x]]))
+	crab._spr.texture=ImageTexture.create_from_image(img)
+	crab._spr.pixel_size=.092
+	crab._spr.offset=Vector2(0,7)
+	crab._spr.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	h._spawn_hit_burst_3d(crab.global_position+Vector3.UP*.3,Color.AQUA,2,Color.WHITE,14)
+	crab.died.connect(defeat)
+
+func defeat():
+	var side=q.get_ref()
+	if side.st(KEY)!=2: return
+	side.set_st(KEY,3)
+	SaveManager.give_item("black_scale",true)
+	h._toast("Mảnh Vảy Đen • Trở lại gặp Haldor")
+
+func talk():
+	var side=q.get_ref()
+	h._face_each_other("haldor")
+	match side.st(KEY):
+		0:
+			await h._say([["Haldor","Sống ở biển cả đời, về già tưởng được yên thân bên con suối nhỏ này... vậy mà ngay cả cá ở đây cũng bỏ đi hết rồi."],["Kael","Chuyện gì đã xảy ra với dòng suối vậy?"],["Haldor","Nhìn dòng nước chảy xuôi ra hướng Bến Cảng kia đi. Sáng nay ta vớt được toàn mảnh giáp sắt rỉ sét trôi dạt vào bờ."],["Haldor","Không biết ngoài biển hay trên thượng nguồn đang có chuyện gì... Ngươi trẻ khỏe, ra đoạn suối phía Tây kiểm tra giúp ta xem. Coi chừng thứ gì đó đang ẩn dưới đáy nước."]])
+			side.set_st(KEY,1)
+			update_pieces()
+			h._toast("Dấu Sắt Bên Suối • Tìm 3 mảnh giáp phía Tây")
+		1,2:
+			await h._say([["Haldor","Men theo bờ bên này, về phía Tây. Nhớ để mắt tới những chỗ nước sủi bọt."]])
+		3:
+			hook.hide()
+			held_plate.show()
+			var turn=h.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+			turn.tween_property(held_plate,"rotation:y",TAU,1.8)
+			await h._say([["Haldor","Chết tiệt... đây không phải giáp của lính làng Peacehaven. Kiểu rèn này là của đội tuần tra tuyến Bến Cảng..."],["Haldor","Mà chúng ta lại tìm thấy chúng ngay ở con suối nối thẳng từ ngoài đó về."]])
+			held_plate.hide()
+			hook.show()
+			var n=await side._choose(["Cho Haldor xem cả Mảnh Vảy Đen","Giấu chiếc vảy, chỉ kể chuyện con quái"])
+			if n==0:
+				await h._say([["Kael","Không chỉ có giáp đâu, tôi còn đánh bắt được thứ này dưới suối."],["Haldor","Quả nhiên... thứ bóng tối ngoài biển đang lan ngược vào đất liền rồi. Ta không còn trẻ để cầm gươm nữa, nhưng ta biết cách sống sót."],["Haldor","Cầm lấy thứ này đi, khi nào ra tới Bến Cảng, chắc chắn ngươi sẽ cần nó."],["Haldor","Đừng vào trấn. Ngay trước cổng Dawnlight, rẽ xuống bờ suối rồi men theo rừng về tây nam. Qua cầu là tới cảng. Hải đăng ở phía tây bến."]])
+			else:
+				await h._say([["Kael","Chỉ là một con quái sông hoang thôi, tôi xử lý rồi. Chắc đám lính đánh rơi đồ khi đi tuần."],["Haldor","Ngươi không giỏi nói dối đâu, nhóc ạ. Nhưng thôi, ta cũng chẳng ép. Ít nhất ngươi đã dọn sạch dòng suối giúp ta. Cầm ít tiền đi đường này."]])
+			await h._say([["Haldor","Lưỡi câu này ta vừa mài xong. Thử ở cầu gỗ sau lưng ta đi. Có cá thì đem về đây, ta mua."]])
+			reward(n)
+		4:
+			var price=fish_price()
+			if price>0:
+				if await side._choose(["Bán cả giỏ cá • %d vàng"%price,"Giữ cá"])==0: sell()
+			else:
+				await h._say([["Haldor","Thử ao sau lưng ta, hồ anh đào phía đông giếng cổ hoặc cầu tàu ngoài biển. Đợi phao chìm rồi hẵng giật nhé."]])
+	h._sync_hud()
+
+func reward(n):
+	var side=q.get_ref()
+	if side.st(KEY)!=3 or not SaveManager.has_item("black_scale"): return
+	side.set_st(KEY,4)
+	side.set_sq(KEY,"SHARE" if n==0 else "HIDE")
+	for i in 3: SaveManager.take_item("rust%d"%i)
+	SaveManager.give_item("steel_hook",true)
+	if n==0:
+		SaveManager.take_item("black_scale")
+		SaveManager.give_item("survival",true)
+		if side.apiary.remaining>0:
+			side.apiary.normal_hp+=15
+			h._p_max_hp=side.apiary.normal_hp*.9
+		else: h._p_max_hp+=15
+		h._p_hp=minf(h._p_hp+15,h._p_max_hp)
+	else: SaveManager.add_gold(35)
+	h._toast(("Bí Kíp Sinh Tồn • +15 HP tối đa" if n==0 else "+35 vàng")+" • Mở câu cá")
+
+func fish_price():
+	var total=0
+	for i in Fishing.FISH.size(): total+=q.get_ref().st("fish%d"%i)*Fishing.VALUE[i]
+	return total
+
+func sell():
+	var total=fish_price()
+	for i in Fishing.FISH.size(): q.get_ref().set_st("fish%d"%i,0)
+	SaveManager.add_gold(total)
+	h._toast("Bán cá • +%d vàng"%total)
