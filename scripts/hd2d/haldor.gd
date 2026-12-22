@@ -44,7 +44,23 @@ func build(side):
 	var path=W.smooth([Vector2(-28,21),Vector2(-21,23),Vector2(-17,23.2),Vector2(-14,22.8),Vector2(-8,23.5),Vector2(-8,28),Vector2(-9,32),Vector2(-14,44)],.45)
 	var water=ShaderMaterial.new()
 	water.shader=preload("res://shaders/stream_water.gdshader")
-	village.add_child(W.ribbon(path,2.7,.075,water))
+	# The mesh vertices already use village coordinates. Its origin is the
+	# raised square, so never lift the whole ribbon by the origin's shelf.
+	water.set_shader_parameter("edge_foam",.17)
+	water.set_shader_parameter("alpha_mid",.98)
+	var stream=W.ribbon(path,2.7,.028,water)
+	stream.name="HaldorStream"
+	stream.set_meta("vroad",true)
+	village.add_child(stream)
+	var bank=B.make_mat("res://assets/hd2d/octo/log_bark.png",Vector3(2,1,1),.98,Color("92805a"))
+	for signum in [-1,1]:
+		var rim=PackedVector2Array()
+		for i in path.size():
+			var tangent=(path[mini(i+1,path.size()-1)]-path[maxi(0,i-1)]).normalized()
+			rim.append(path[i]+tangent.orthogonal()*signum*(1.39+.055*sin(i*.8)))
+		var strip=W.ribbon(rim,.38,.045,bank)
+		strip.set_meta("vroad",true)
+		village.add_child(strip)
 	for i in range(1,path.size(),3):
 		var p=path[i]
 		var v=(path[i]-path[i-1]).normalized().orthogonal()*(1.38 if i%2 else -1.38)
@@ -52,7 +68,7 @@ func build(side):
 	var pool=MeshInstance3D.new()
 	pool.mesh=PlaneMesh.new()
 	pool.mesh.size=Vector2(8,6)
-	pool.position=Vector3(-8,.086,28)
+	pool.position=Vector3(-8,.054,28)
 	var lake=ShaderMaterial.new()
 	lake.shader=preload("res://shaders/dawn_pool.gdshader")
 	lake.set_shader_parameter("blossom",preload("res://assets/hd2d/octo/dawn_cherry.png"))

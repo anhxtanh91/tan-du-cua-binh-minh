@@ -20,6 +20,10 @@ func _ready():
 	add_child(game)
 	await get_tree().physics_frame
 	var side=game._side
+	var stream=game._zone_roots.village.get_node("HaldorStream")
+	var bounds=stream.global_transform*stream.get_aabb()
+	print("STREAM ",bounds)
+	assert(bounds.position.y>0 and bounds.end.y<.05)
 	var r=side.river
 	var f=r.fishing
 	assert(game._find_nearest_interaction().get("id")=="haldor")
