@@ -72,8 +72,8 @@ const SPOTS: Dictionary = {
 	"maren_cab": ["village", Vector3(1.8, 0.0, -5.25), 4],
 	"maren_onion": ["village", Vector3(8.2, 0.0, -5.25), 4],
 	# --- Lò rèn & nhà Garan (Tây Nam) ---
-	"anvil": ["village", Vector3(-4.55, 0.0, 8.75), 2],
-	"forge_fire": ["village", Vector3(-11.45, 0.0, 10.0), 4],
+	"anvil": ["village", Vector3(-8.39, 0.0, 8.65), 6],
+	"forge_fire": ["village", Vector3(-9.93, 0.0, 8.36), 4],
 	"forge_wood": ["village", Vector3(-6.2, 0.0, 11.3), 2],
 	"garan_door": ["village", Vector3(-19.2, 1.38, 10.0), 0],
 	# --- Chợ & kho Bramwell (Đông) ---
@@ -148,7 +148,7 @@ const WAYPOINTS: Dictionary = {
 	"se1": Vector3(3.4, 0.0, 8.4), "se2": Vector3(3.4, 0.0, 15.9), "edoor": Vector3(5.0, 0.0, 15.9),
 	"se3": Vector3(9.0, 0.0, 4.6), "se4": Vector3(10.9, 0.0, 9.2), "se5": Vector3(10.9, 0.0, 14.2),
 	"fdoor": Vector3(16.0, 0.0, 13.95), "fst": Vector3(16.0, 0.0, 14.7), "fhay": Vector3(16.0, 0.0, 5.6),
-	"fe": Vector3(-4.6, 0.0, 6.4), "fs": Vector3(-6.0, 0.0, 11.0), "fsw": Vector3(-14.6, 0.0, 9.6),
+	"fe": Vector3(-4.6, 0.0, 6.4), "fs": Vector3(-6.0, 0.0, 11.0), "smith_lane": Vector3(-8.72,0,9.84), "fsw": Vector3(-14.6, 0.0, 9.6),
 	"gdoor": Vector3(-19.2, 1.38, 10.0), "gst": Vector3(-19.2, 0.0, 10.0),
 	"s1": Vector3(0.0, 0.0, 12.0), "n1": Vector3(0.6, 0.0, -12.0), "nw1": Vector3(-1.1, 0.0, -11.0),
 	"pe_far": Vector3(16.6, 0.0, 6.1),
@@ -162,7 +162,7 @@ const EDGES: Array = [
 	["pe", "e1"], ["e1", "e2"], ["e2", "e3"], ["e1", "ne1"], ["ne1", "ne_top"], ["ne_top", "ne_turn"], ["ne_turn", "ne_path"], ["ne_path", "rdoor"],
 	["ps", "sfoot"], ["sfoot", "set"], ["sfoot", "sef"], ["sef", "set"], ["set", "se1"], ["se1", "se2"], ["se2", "edoor"],  ["e1", "se3"], ["se3", "s7f"], ["set", "s7t"], ["s7t", "se4"],
 	["se4", "se5"], ["se5", "fst"], ["fst", "fdoor"], ["e3", "fhay"], ["fhay", "pe_far"], ["se3", "e3"],
-	 ["fen", "fe"], ["fe", "fs"], ["fs", "fsw"], ["fsw", "gst"], ["gst", "gdoor"], ["west1", "fen"],
+	 ["fen", "fe"], ["fe", "fs"], ["fs", "smith_lane"], ["smith_lane", "fsw"], ["fsw", "gst"], ["gst", "gdoor"], ["west1", "fen"],
 	["ps", "s1"], ["se1", "s9t"], ["s9t", "s9f"], ["s9f", "s1"],
 ]
 

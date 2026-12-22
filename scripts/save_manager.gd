@@ -51,6 +51,8 @@ const ITEM_NAMES := {
 	"item_sunheart_stone": "Đá Tâm Dương",
 	"charm_living_root": "Bùa Rễ Sống (tự hồi máu chậm khi đứng trong vùng rừng cây)",
 	"weapon_sunheart_blade": "Kiếm Lõi Tâm Dương",
+	"weapon_hawk": "Kiếm Lưỡi Ưng",
+	"armor_silver_thread": "Áo giáp Chỉ Bạc",
 	"item_bloodstained_ribbon": "Dải Ruy Băng Dính Bùn",
 	"item_secret_love_letter": "Bức Thư Hẹn Ước",
 	"item_clara_silver_ring": "Chiếc Nhẫn Bạc Của Clara",

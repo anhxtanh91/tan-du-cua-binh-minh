@@ -638,3 +638,111 @@ static func _grain_sack(parent: Node3D, pos: Vector3, yaw: float, torn: bool) ->
 	crest.rotation.x = -0.05
 	sk.add_child(crest)
 	return sk
+
+
+# A single coloured mesh per sign or display. The timber fixtures carry collision.
+static func _trade_emblem(st: SurfaceTool, p: Vector3, blade: bool, tint: Color) -> void:
+	var gold := Color("ebbd65")
+	if blade:
+		B._window_part(st,p+Vector3(0,0.09,0),Vector3(0.118,0.56,0.06),Color("c6d6dc"))
+		B._window_part(st,p+Vector3(-0.032,0.11,0.035),Vector3(0.02,0.52,0.015),Color("fff3cf"))
+		B._window_part(st,p+Vector3(0,0.4,0),Vector3(0.055,0.08,0.055),Color("e8efef"))
+		B._window_part(st,p+Vector3(0,-0.2,0),Vector3(0.42,0.07,0.1),gold)
+		B._window_part(st,p+Vector3(0,-0.31,0),Vector3(0.08,0.19,0.08),Color("a56842"))
+		B._window_part(st,p+Vector3(0,-0.42,0),Vector3(0.13,0.08,0.09),gold)
+	else:
+		B._window_part(st,p,Vector3(0.45,0.64,0.08),tint)
+		B._window_part(st,p+Vector3(0,0.19,0),Vector3(0.71,0.23,0.1),tint)
+		B._window_part(st,p+Vector3(0,0.29,0.054),Vector3(0.19,0.11,0.03),Color("352731"))
+		for y in [-0.28,-0.07]:
+			B._window_part(st,p+Vector3(0,y,0.05),Vector3(0.47,0.043,0.04),gold)
+		for y in [0.03,0.14]:
+			B._window_part(st,p+Vector3(0,y,0.05),Vector3(0.04,0.04,0.04),gold)
+
+
+static func build_trade_room(root: Node3D, village: Node3D, shop_x: float, blade: bool) -> Dictionary:
+	var dye := Color("852f2a") if blade else Color("226164")
+	var sign_mesh := SurfaceTool.new()
+	sign_mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	B._window_part(sign_mesh,Vector3(0,2.04,0),Vector3(1.04,1.29,0.14),Color("50331d"))
+	B._window_part(sign_mesh,Vector3(0,2.04,0.078),Vector3(0.92,1.17,0.04),dye)
+	for y in [1.51,2.57]:
+		B._window_part(sign_mesh,Vector3(0,y,0.11),Vector3(0.91,0.035,0.03),Color("efbd6f"))
+	_trade_emblem(sign_mesh,Vector3(0,2.04,0.14),blade,Color("f3dfae"))
+	B._yard_mesh(village,Vector3(shop_x+1.43,0,23.99),sign_mesh,"GuildSign")
+	var plank := B.make_mat("res://assets/hd2d/wood_plank_floor.png",Vector3(3,2,1),0.88,Color("d9b58f"))
+	var wall := B.make_mat("res://assets/hd2d/wall_stone.png" if blade else "res://assets/hd2d/wall_timber.png",Vector3(3,1,1),0.9)
+	var oak := B.make_mat("res://assets/hd2d/wood_carved.png",Vector3.ONE,0.9,Color("be8964"))
+	var rug := B.make_mat("res://assets/hd2d/carpet_ornate.png",Vector3.ONE,0.95,dye.lightened(0.26))
+	B.add_box(root,Vector3(0,-0.15,0),Vector3(8.4,0.3,6.6),plank)
+	B.add_box(root,Vector3(0,1.65,-3.25),Vector3(8.5,3.3,0.24),wall)
+	B.add_box(root,Vector3(0,0.14,3.25),Vector3(8.4,0.28,0.22),oak)
+	B.add_box(root,Vector3(0,0.012,1.25),Vector3(2.53,0.022,3.55),rug,false,false)
+	B.add_box(root,Vector3(0,0.36,-0.87),Vector3(4.76,0.72,0.73),oak)
+	B.add_box(root,Vector3(0,0.75,-0.87),Vector3(4.91,0.09,0.87),plank,false)
+	var fixtures := SurfaceTool.new()
+	fixtures.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1,1]:
+		B.add_box(root,Vector3(4.16*side,1.62,0),Vector3(0.21,3.24,6.6),wall)
+		B.add_box(root,Vector3(3.2*side,0.58,-1.27),Vector3(1.53,1.16,2.41),oak)
+		B.add_box(root,Vector3(3.44*side,0.34,1.4),Vector3(1.05,0.68,1.78),oak)
+		B.add_box(root,Vector3(2.25*side,1.65,-3.01),Vector3(0.2,3.3,0.23),oak,false)
+		var light := OmniLight3D.new()
+		light.position = Vector3(2.28*side,2.15,-1.65)
+		light.light_color = Color("ffcd8a")
+		light.light_energy = 1.75
+		light.omni_range = 5.5
+		root.add_child(light)
+		B.add_box(root,Vector3(2.25*side,2.1,-2.8),Vector3(0.23,0.41,0.23),_mat(Color("ffdc8b")),false)
+		for y in [1.87,2.33]:
+			B._window_part(fixtures,Vector3(2.25*side,y,-2.8),Vector3(0.32,0.07,0.32),Color("503735"))
+		for j in range(5):
+			var p := Vector3(3.44*side,0.75+j*0.122,1.36)
+			B._window_part(fixtures,p,Vector3(0.82-j*0.06,0.108,0.61),Color("777983") if blade else [dye,Color("e5c891"),Color("843f59")][j%3])
+		for i in range(3):
+			var p := Vector3(3.22*side,1.17,-2.02+i*0.65)
+			if blade:
+				B._window_part(fixtures,p+Vector3.UP*0.11,Vector3(1.08,0.2,0.21),Color("71553c"))
+				B._window_part(fixtures,p+Vector3.UP*0.11,Vector3(0.72,0.11,0.25),Color("48404a"))
+			else:
+				B._window_part(fixtures,p+Vector3.UP*0.15,Vector3(1.21,0.29,0.36),[dye,Color("953d38"),Color("bd913d")][i])
+				B._window_part(fixtures,p+Vector3.UP*0.15,Vector3(0.11,0.31,0.38),Color("f3cd94"))
+	# A whetstone and empty scabbards, or a tailor's wooden dress form.
+	if blade:
+		var wheel := MeshInstance3D.new()
+		var stone := CylinderMesh.new()
+		stone.top_radius = 0.46
+		stone.bottom_radius = 0.46
+		stone.height = 0.26
+		stone.radial_segments = 16
+		wheel.mesh = stone
+		wheel.material_override = _mat(Color("969089"))
+		wheel.rotation.x = PI*0.5
+		wheel.position = Vector3(-3.44,1.22,1.35)
+		root.add_child(wheel)
+		B._window_part(fixtures,Vector3(-3.44,1.21,1.37),Vector3(0.16,0.16,0.81),Color("53413a"))
+		for j in range(4):
+			var x := 3.14+0.21*j
+			B._window_part(fixtures,Vector3(x,1.39,1.49),Vector3(0.14,1.28-0.14*(j%2),0.14),Color("533128"))
+			B._window_part(fixtures,Vector3(x,2.02-0.07*(j%2),1.49),Vector3(0.18,0.12,0.17),Color("d9ab5e"))
+	else:
+		B._window_part(fixtures,Vector3(3.44,1.33,1.4),Vector3(0.11,1.41,0.11),Color("995832"))
+		for j in range(8):
+			var width: float = [0.61,0.53,0.45,0.47,0.55,0.65,0.74,0.24][j]
+			B._window_part(fixtures,Vector3(3.44,1.39+j*0.109,1.4),Vector3(width,0.11,0.35),Color("c79862") if j!=2 else Color("784b31"))
+		for j in range(5):
+			var x := -3.84+j*0.2
+			B._window_part(fixtures,Vector3(x,1.44,1.59),Vector3(0.12,0.33,0.12),Color("dfb17e"))
+			B._window_part(fixtures,Vector3(x,1.44,1.59),Vector3(0.18,0.22,0.18),[dye,Color("d59a52"),Color("96364d")][j%3])
+	for y in [1.28,2.69]:
+		B._window_part(fixtures,Vector3(0,y,-2.97),Vector3(4.45,0.13,0.24),Color("614131"))
+	for i in range(3):
+		var p := Vector3((i-1)*1.22,2,-2.89)
+		B._window_part(fixtures,p,Vector3(1,1.28,0.11),Color("382b2a"))
+		_trade_emblem(fixtures,p+Vector3.BACK*0.11,blade,[dye,Color("973942"),Color("434f8d")][i])
+	for i in range(5):
+		B._window_part(fixtures,Vector3(i*0.9-1.8,0.37,-0.49),Vector3(0.79,0.55,0.05),Color("6d4227"))
+		B._window_part(fixtures,Vector3(i*0.9-1.8,0.44,-0.435),Vector3(0.15,0.06,0.08),Color("d19b49"))
+	B._window_part(fixtures,Vector3(-1.71,0.835,-0.83),Vector3(0.54,0.072,0.36),Color("f4d7a2"))
+	B._yard_mesh(root,Vector3.ZERO,fixtures,"ShopDetails")
+	return {}

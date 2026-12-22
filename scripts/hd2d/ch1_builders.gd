@@ -12,7 +12,7 @@ const CHURCH_FRONT := Vector3(-14.6,0.0,-15.4)
 const GRAVEYARD := Vector3(15.0, 0.0, -26.65)
 const VILLAGE_BENCHES := [
 	Vector2(-3.4,-2.1),Vector2(14,27),Vector2(39,3),Vector2(24,-9),
-	Vector2(17.35,-8.05),Vector2(-20.3,9.96),Vector2(7.2,24.4),Vector2(31.7,8.0),
+	Vector2(17.35,-8.05),Vector2(-21.28,9.93),Vector2(7.2,24.4),Vector2(31.7,8.0),
 	Vector2(-2.65,-16.45),Vector2(41.85,-9.15)
 ]
 const HOUSE_SCALE: float = 1.4
@@ -1779,36 +1779,73 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 
 
 static func _build_garan_forge(parent: Node3D, pos: Vector3, mat_stone: Material, mat_roof: Material) -> OmniLight3D:
-	## 100% STRAIGHT compact stone & timber blacksmith forge!
-	var f: Node3D = Node3D.new()
+	var f := Node3D.new()
 	f.position = pos
-	f.scale = Vector3.ONE * 1.3
+	f.name = "GaranSmithy"
 	parent.add_child(f)
-	f.add_to_group("occluder_house")
-	var timber: StandardMaterial3D = make_mat("res://assets/hd2d/gable_timber.png", Vector3(1.8, 1.2, 1.0), 0.88, Color(0.90, 0.86, 0.80))
-	add_box(f, Vector3(0.0, 1.15, 0.0), Vector3(3.6, 2.3, 2.9), timber, true, true)
-	var rm: MeshInstance3D = MeshInstance3D.new()
-	var pm: PrismMesh = PrismMesh.new()
-	pm.size = Vector3(3.4, 1.65, 4.1)
-	rm.mesh = pm
-	rm.material_override = mat_roof
-	rm.position = Vector3(0.0, 3.1, 0.0)
-	rm.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-	f.add_child(rm)
-	add_box(f, Vector3(-2.1, 1.85, 0.1), Vector3(1.05, 3.7, 1.15), mat_stone, true, true)
-	var fire_m: StandardMaterial3D = StandardMaterial3D.new()
-	fire_m.albedo_color = Color(1.0, 0.36, 0.08)
-	fire_m.emission_enabled = true
-	fire_m.emission = Color(1.0, 0.40, 0.08)
-	fire_m.emission_energy_multiplier = 2.0
-	add_box(f, Vector3(-2.1, 0.64, 0.70), Vector3(0.62, 0.42, 0.12), fire_m, false, false)
-	add_prop_spr(f, "res://assets/env/anvil.png", Vector3(2.5, 0.0, 1.1), 0.025, true)
-	var fl: OmniLight3D = OmniLight3D.new()
-	fl.light_color = Color(1.0, 0.46, 0.14)
-	fl.light_energy = 1.8
-	fl.omni_range = 6.2
-	fl.position = Vector3(-2.1, 0.95, 1.25)
+	var oak := make_mat("res://assets/hd2d/wood_carved.png",Vector3.ONE,0.9,Color("99694c"))
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color("393941")
+	iron.metallic = 0.42
+	var ash := StandardMaterial3D.new()
+	ash.albedo_color = Color("231e22")
+	add_box(f,Vector3(0,-0.09,0),Vector3(5.6,0.21,3.9),mat_stone,false)
+	add_box(f,Vector3(0,1.45,-1.64),Vector3(5.2,2.9,0.26),mat_stone)
+	for x in [-2.45,2.45]:
+		for z in [-1.45,1.41]:
+			add_box(f,Vector3(x,1.51,z),Vector3(0.24,3.02,0.24),oak)
+			add_box(f,Vector3(x,0.21,z),Vector3(0.42,0.42,0.42),mat_stone)
+			for y in [0.51,2.58]:
+				add_box(f,Vector3(x,y,z),Vector3(0.27,0.11,0.27),iron,false)
+			add_box(f,Vector3(x*0.84,2.57,z),Vector3(0.16,1.08,0.17),oak,false).rotation.z = signf(x)*0.78
+	# Only the canopy fades as Kael steps underneath.
+	var canopy := Node3D.new()
+	canopy.position.z = 1.91
+	f.add_child(canopy)
+	canopy.add_to_group("occluder_house")
+	canopy.set_meta("fade_width",3.1)
+	for side in [-1,1]:
+		var z: float = side*1.02-1.91
+		add_box(canopy,Vector3(0,3.47,z),Vector3(5.98,0.16,2.34),mat_roof,false).rotation.x=side*0.47
+		add_box(canopy,Vector3(0,2.91,side*1.98-1.91),Vector3(6.04,0.18,0.18),oak,false)
+	add_box(canopy,Vector3(0,4.02,-1.91),Vector3(6.1,0.16,0.22),iron,false)
+	# Stone firebox with a recessed bed of coals and stepped flue.
+	add_box(f,Vector3(-1.18,0.36,-0.59),Vector3(1.86,0.72,1.82),mat_stone)
+	for x in [-1.93,-0.43]:
+		add_box(f,Vector3(x,1.16,-0.7),Vector3(0.36,0.9,1.6),mat_stone)
+	add_box(f,Vector3(-1.18,1.15,-1.36),Vector3(1.15,0.88,0.17),ash,false)
+	add_box(f,Vector3(-1.18,0.76,-0.49),Vector3(1.15,0.09,1.42),ash,false)
+	for j in range(4):
+		add_box(f,Vector3(-1.18,1.74+j*0.23,-0.68),Vector3(2.03-j*0.29,0.24,1.8-j*0.23),mat_stone)
+	add_box(f,Vector3(-1.18,3.46,-0.68),Vector3(0.91,2.12,0.95),mat_stone)
+	add_box(f,Vector3(-1.18,4.55,-0.68),Vector3(1.14,0.19,1.15),iron,false)
+	var fl := OmniLight3D.new()
+	fl.light_color = Color("ff893b")
+	fl.light_energy = 2.2
+	fl.omni_range = 4.6
+	fl.position = Vector3(-1.18,1.12,0.2)
 	f.add_child(fl)
+	var ember := StandardMaterial3D.new()
+	ember.albedo_color = Color("ff7320")
+	ember.emission_enabled = true
+	ember.emission = Color("ff5c0b")
+	for i in range(9):
+		add_box(fl,Vector3((i%3-1)*0.29,-0.3,-0.22-0.27*int(i/3)),Vector3(0.24,0.09+0.04*(i%2),0.21),ember,false,false)
+	fl.visible=false
+	# Workbench, hanging tongs, billets and horned anvil on a banded stump.
+	add_box(f,Vector3(1.18,0.41,-1.03),Vector3(1.93,0.82,0.8),oak)
+	for i in range(4):
+		var x := 0.45+0.47*i
+		add_box(f,Vector3(x,1.65,-1.41),Vector3(0.06,0.78,0.08),oak,false)
+		add_box(f,Vector3(x,1.99,-1.39),Vector3(0.31,0.15,0.14),iron,false)
+		add_box(f,Vector3(x,0.9,-0.99),Vector3(0.38,0.14,0.3),iron,false)
+	add_box(f,Vector3(1.18,0.28,1.18),Vector3(0.65,0.56,0.62),oak)
+	for y in [0.12,0.46,0.59]:
+		add_box(f,Vector3(1.18,y,1.18),Vector3(0.69,0.076,0.66),iron,false)
+	add_box(f,Vector3(1.18,0.76,1.18),Vector3(0.38,0.34,0.38),iron)
+	add_box(f,Vector3(1.18,0.97,1.18),Vector3(0.96,0.2,0.44),iron,false)
+	for j in range(4):
+		add_box(f,Vector3(1.72+j*0.1,1,1.18),Vector3(0.11,0.15-j*0.03,0.36-j*0.08),iron,false)
 	return fl
 
 
@@ -2518,10 +2555,10 @@ static func _porch_chest(parent: Node3D, p: Vector2) -> void:
 
 
 static func _home_details(parent: Node3D) -> void:
-	var lines := [Vector2(-2.15,-10.45),Vector2(18.4,14.85),Vector2(2.4,24.75),Vector2(22.9,24.7)]
+	var lines := [Vector2(-2.15,-10.45),Vector2(18.4,14.85),Vector2(2.0,19.2),Vector2(23.1,19.3)]
 	for i in range(lines.size()):
 		_clothesline(parent,lines[i],i)
-	for p in [Vector2(-17.2,9.8),Vector2(-8.8,9.7),Vector2(18.1,3.05),Vector2(13.85,-8.05),Vector2(18.45,13.85),Vector2(9.05,13.75),Vector2(-7.98,-8.2),Vector2(7.8,-7.55),Vector2(1.25,-16.58),Vector2(29.75,-18.1),Vector2(37.45,-9.28),Vector2(25.15,8.03),Vector2(17.48,24.26)]:
+	for p in [Vector2(-17.2,9.8),Vector2(18.1,3.05),Vector2(13.85,-8.05),Vector2(18.45,13.85),Vector2(9.05,13.75),Vector2(-7.98,-8.2),Vector2(7.8,-7.55),Vector2(1.25,-16.58),Vector2(29.75,-18.1),Vector2(37.45,-9.28),Vector2(25.15,8.03),Vector2(17.48,24.26)]:
 		_porch_chest(parent,p)
 
 static func _apiary_box(parent: Node3D,p: Vector2) -> void:

@@ -38,6 +38,8 @@ const ZONE_OFFSETS: Dictionary = {
 	"backroom": Vector3(0.0, -40.0, 0.0),
 	"church": Vector3(0.0, -60.0, 0.0),
 	"crypt": Vector3(0.0, -80.0, 0.0),
+	"blades": Vector3(56,-40,0),
+	"coats": Vector3(84,-40,0),
 	"garan_house": Vector3(28.0, -40.0, 0.0),
 	"crypt_f1": Vector3(28.0, -60.0, 0.0),
 	"crypt_f2": Vector3(28.0, -80.0, 0.0),
@@ -2392,7 +2394,7 @@ func _apply_bokeh_mood() -> void:
 	if _cur_zone.begins_with("crypt"):
 		col = Color(0.74, 0.52, 1.0)
 		st = 0.55
-	elif _cur_zone in ["backroom", "church", "garan_house"]:
+	elif _cur_zone in ["backroom", "church", "garan_house", "blades", "coats"]:
 		col = Color(1.0, 0.74, 0.42)
 		st = 0.6
 	elif _is_night:
@@ -3506,6 +3508,8 @@ func _village_paths(root: Node3D) -> void:
 		[0, 2.15, [Vector2(11,8.3),Vector2(11,11),Vector2(11,18)]],
 		[0, 2.4, [Vector2(24.2, 3), Vector2(26, 2), Vector2(32, 3), Vector2(37, 0), Vector2(37, -5)]],
 		[0, 2.6, [Vector2(37, 0), Vector2(42, 4), Vector2(41, 9), Vector2(34, 11), Vector2(31, 10), Vector2(27, 9), Vector2(23, 9), Vector2(20, 11), Vector2(21, 16)]],
+		[0,1.5,[Vector2(4.8,24),Vector2(5,26)]],
+		[0,1.5,[Vector2(20.5,24),Vector2(20.5,25.3)]],
 		[0, 2.1, [Vector2(0, 19), Vector2(0, 25), Vector2(5, 26), Vector2(10, 28), Vector2(17, 26), Vector2(22, 25), Vector2(26, 17)]],
 		[1.38, 2.5, [Vector2(20.2,5.05), Vector2(20.8,1.2), Vector2(21,-3), Vector2(21,-8), Vector2(20,-12), Vector2(19.8,-13.7),Vector2(15,-13.8)]],
 		[1.38, 2.0, [Vector2(21,-8), Vector2(23,-7.2),Vector2(26,-7.3)]],

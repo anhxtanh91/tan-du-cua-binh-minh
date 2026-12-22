@@ -13,7 +13,7 @@ const BOSS := preload("res://scripts/hd2d/lyra_boss.gd")
 const ENEMY := preload("res://scripts/hd2d/side_enemy.gd")
 const OT := preload("res://scripts/hd2d/octo_terrain.gd")
 
-const ZONES: Array[String] = ["garan_house", "grove", "well", "camp", "wagon"]
+const ZONES: Array[String] = ["blades", "coats", "garan_house", "grove", "well", "camp", "wagon"]
 const FOREST_ZONES: Array[String] = ["woods", "grove", "well", "camp", "wagon"]
 const QKEY := {
 	"sq01": "sq01_heart_of_woods", "sq02": "sq02_well_broken_vows",
@@ -241,6 +241,13 @@ func build(host) -> void:
 		root.visible = false
 		h.add_child(root)
 		h._zone_roots[zid] = root
+	for z in ["blades","coats"]:
+		var blade: bool = z=="blades"
+		var x: float = 4.8 if blade else 20.5
+		h._zone_refs[z] = SB.build_trade_room(h._zone_roots[z],h._zone_roots["village"],x,blade)
+		h._add_interactable("village","sq_enter_"+z,"Vào "+region_name(z),Vector3(x,0,24.45),1.72)
+		h._add_interactable(z,"sq_leave_"+z,"Ra phố phía nam",Vector3(0,0,3.0),1.52)
+		h._spawn_npc_in(z,"vendor_"+z,"Eron • Vũ khí" if blade else "Mira • Áo giáp","merchant" if blade else "lady",Vector3(0,0,-1.69),0)
 	h._zone_refs["garan_house"] = SB.build_garan_house(h._zone_roots["garan_house"])
 	h._zone_refs["grove"] = SB.build_grove(h._zone_roots["grove"])
 	h._zone_refs["well"] = SB.build_well(h._zone_roots["well"])
@@ -250,6 +257,7 @@ func build(host) -> void:
 	h._zone_refs["woods_side"] = {"rot_nodes": [], "heal_herbs": []}  # v1.03: đường mòn & biển chỉ đường nằm trong woods_big.gd
 
 	# --- Làng ---
+	h._add_interactable("village","sq_cold_smithy","Xem lò rèn của Garan",Vector3(-9.93,0,7.98),1.68)
 	h._add_interactable("village", "sq_garan_door", "Đẩy cửa vào nhà Garan", Vector3(-19.2, 0.0, 10), 2.4)
 	var jul: Node3D = h._spawn_npc_in("village", "julian", "Julian", "noble", Vector3(-1.6, 0.0, 7.8), 0)
 	jul.visible = false
@@ -491,6 +499,8 @@ func interactable_ok(id: String) -> bool:
 		var i: int = int(id.replace("sq_heal_herb_", ""))
 		return (not woods_rotting()) and int(_herb_taken.get(i, -1)) != _day()
 	match id:
+		"sq_cold_smithy":
+			return st("sq01") < 3 or sq("sq01")!="TOOK_STONE"
 		"sq_garan_forge":
 			return st("sq01") < 3
 		# Manh mối, oán linh Clara và chiếc nhẫn: gặp được cả khi chưa nhận việc của Julian
@@ -527,6 +537,15 @@ func interact(id: String) -> void:
 		refresh()
 		return
 	match id:
+		"sq_cold_smithy":
+			h._toast("Tro đã nguội. Nhà Garan ở phía tây, bên trái lò rèn." if st("sq01")<3 else "Chiếc đe phủ bụi từ ngày Garan rời làng.")
+		"sq_enter_blades","sq_enter_coats":
+			h._p_dir_idx = 4
+			await h._enter_zone(id.trim_prefix("sq_enter_"),Vector3(0,0.05,1.39),true)
+		"sq_leave_blades","sq_leave_coats":
+			h._p_dir_idx = 0
+			var x := 4.8 if id=="sq_leave_blades" else 20.5
+			await h._enter_zone("village",Vector3(x,h.VLEVELS.ground_y(x,25.14)+0.05,25.14),true)
 		"sq_garan_door":
 			if h._is_night:
 				h._toast("Cửa nhà Garan đã cài then.")
@@ -630,6 +649,8 @@ func ready_to_turn_in(nid: String) -> bool:
 func npc_marker(id: String) -> bool:
 	var nid: String = id.split("@")[0]
 	match nid:
+		"vendor_blades","vendor_coats":
+			return st("sq01")==0 and not bool(SaveManager.g("ch01_side/forge_lead",false))
 		"garan_home":
 			return st("sq01") == 0
 		"julian":
@@ -643,6 +664,9 @@ func npc_marker(id: String) -> bool:
 
 func talk(id: String) -> bool:
 	match id:
+		"vendor_blades","vendor_coats":
+			await _trade_talk(id=="vendor_blades")
+			return true
 		"garan_home":
 			if st("sq01") == 0:
 				await _sq01_scene1()
@@ -1328,15 +1352,18 @@ func has_enemies_here() -> bool:
 
 ## Bùa Hộ Mệnh Rơm Khô: giảm 15% sát thương từ quái vật rừng
 func damage_mult() -> float:
+	var factor := 0.90 if SaveManager.has_item("armor_silver_thread") else 1.0
 	if SaveManager.has_item("charm_dry_straw") and h._cur_zone in FOREST_ZONES:
-		return 0.85
-	return 1.0
+		return factor*0.85
+	return factor
 
 
 func dmg_bonus() -> float:
 	var b: float = 3.0 * float(int(SaveManager.g("ch01_side/forge_lvl", 0)))
 	if SaveManager.has_item("weapon_sunheart_blade"):
 		b += 6.0
+	if SaveManager.has_item("weapon_hawk"):
+		b += 4.0
 	return b
 
 
@@ -1370,6 +1397,8 @@ func journal_text() -> String:
 	for k in ["sq01", "sq02", "sq03", "sq04"]:
 		var s: int = st(k)
 		var state: String = "chưa nhận"
+		if k=="sq01" and s==0 and bool(SaveManager.g("ch01_side/forge_lead",false)):
+			state = "Gặp Garan ban ngày ở nhà mái xanh phía tây lò rèn"
 		if s >= int(done_at[k]):
 			state = "xong"
 		elif s > 0:
@@ -1390,7 +1419,7 @@ func apply_atmosphere(env: Environment, sky_mat: ProceduralSkyMaterial, sun: Dir
 			sun.light_color = Color(0.80, 0.74, 0.72)
 		return false
 	var night: bool = h._is_night
-	if z == "garan_house":
+	if z in ["garan_house","blades","coats"]:
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color(0.0, 0.0, 0.0)
 		env.ambient_light_color = Color(0.32, 0.28, 0.26)
@@ -1449,9 +1478,40 @@ func apply_atmosphere(env: Environment, sky_mat: ProceduralSkyMaterial, sun: Dir
 
 func region_name(z: String) -> String:
 	return {
+		"blades": "Tiệm vũ khí • Lưỡi Ưng",
+		"coats": "Tiệm áo giáp • Chỉ Bạc",
 		"garan_house": "Nhà Thợ Rèn Garan",
 		"grove": "Khu Rừng Thiêng · Rừng Dawnlight",
 		"well": "Giếng Cổ Bìa Nam · Rừng Dawnlight",
 		"camp": "Trại Cướp Rừng · Rừng Dawnlight",
 		"wagon": "Đường Mòn Phía Đông · Rừng Dawnlight",
 	}.get(z, "")
+
+
+func _trade_talk(blade: bool) -> void:
+	var who := "Eron" if blade else "Mira"
+	if st("sq01")==0:
+		var reason := "Cậu cần kiếm à? Thanh cuối cùng ta bán cho đội tuần đêm rồi. Từ hôm Garan ngừng rèn, chẳng có lưỡi mới nào về cả." if blade else "Áo giáp hết sạch rồi. Vải thì ta còn, nhưng Garan ngừng làm việc, lấy đâu ra khoen thép với khóa cài?"
+		var favor := "Sáng nào ta cũng nghe tiếng búa từ bên ấy. Mấy hôm nay im ắng quá. Cậu ghé hỏi thăm ông ấy giúp ta nhé?" if blade else "Hôm trước ông ấy còn hẹn sang đo lại bộ giáp. Giờ lò tắt ngấm… Cậu qua xem ông ấy có chuyện gì giúp ta được không?"
+		await h._say([[who,reason],[who,favor],[who,"Nhà ông ấy mái xanh, ngay phía tây lò rèn. Cậu nhớ đến ban ngày nhé."]])
+		if not bool(SaveManager.g("ch01_side/forge_lead",false)):
+			SaveManager.s("ch01_side/forge_lead",true)
+			h._toast("Gặp Garan tại nhà phía tây lò rèn vào ban ngày.")
+			h._sync_hud()
+		return
+	if st("sq01")<3:
+		await h._say([[who,"Tiệm vẫn hết hàng. Garan còn đang ở bên Toby. Mong thằng bé qua khỏi."]])
+		return
+	if sq("sq01")!="TOOK_STONE":
+		await h._say([[who,"Từ ngày Garan rời làng, lò rèn vẫn lạnh. Ta chưa tìm được ai thay ông ấy."]])
+		return
+	var item := "weapon_hawk" if blade else "armor_silver_thread"
+	var title := "Kiếm Lưỡi Ưng" if blade else "Áo giáp Chỉ Bạc"
+	if SaveManager.has_item(item):
+		await h._say([[who,"Món ta để dành cho cậu vẫn dùng tốt chứ? Đợt hàng tiếp theo còn phải chờ Garan."]])
+		return
+	await h._say([[who,"Nghe tiếng búa ngoài phố chưa? Garan lại làm việc rồi. Ta để dành cho cậu một món đây."]])
+	_shop(region_name(h._cur_zone),[[title+(" (+4 sát thương)" if blade else " (giảm 10% sát thương nhận)"),85 if blade else 75,func():
+		SaveManager.give_item(item)
+		h._toast("Đã trang bị "+title)
+	]])
