@@ -2230,6 +2230,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not near.is_empty():
 				_interact_with(near)
 				get_viewport().set_input_as_handled()
+		elif k in [KEY_3,KEY_KP_3,KEY_4,KEY_KP_4] and _side!=null:
+			_side.use_item(3 if k in [KEY_3,KEY_KP_3] else 4)
+			get_viewport().set_input_as_handled()
 		elif (k == KEY_1 or k == KEY_KP_1) and _side != null:
 			_side.use_item(1)
 			get_viewport().set_input_as_handled()

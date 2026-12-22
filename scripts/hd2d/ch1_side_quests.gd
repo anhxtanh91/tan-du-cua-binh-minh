@@ -15,7 +15,9 @@ const OT := preload("res://scripts/hd2d/octo_terrain.gd")
 
 const ZONES: Array[String] = ["blades", "coats", "garan_house", "grove", "well", "camp", "wagon"]
 const FOREST_ZONES: Array[String] = ["woods", "grove", "well", "camp", "wagon"]
+var apiary=preload("res://scripts/hd2d/apiary.gd").new()
 const QKEY := {
+	"sq05":"sq05_black_honey",
 	"sq01": "sq01_heart_of_woods", "sq02": "sq02_well_broken_vows",
 	"sq03": "sq03_winter_granary", "sq04": "sq04_night_gravekeeper",
 }
@@ -234,6 +236,7 @@ func _clara_hours() -> bool:
 # ------------------------------------------------------------------------------ dựng cảnh
 func build(host) -> void:
 	h = host
+	apiary.build(self)
 	for zid in ZONES:
 		var root: Node3D = Node3D.new()
 		root.name = "Zone_" + zid
@@ -375,7 +378,7 @@ func _on_bandit_died() -> void:
 
 
 func _spawn_rot_monsters() -> void:
-	var cfg: Dictionary = {"display_name": "Quái Hư Không", "sheet_path": "res://assets/anim8/thrall.png", "tint": Color(0.72, 0.55, 0.95),
+	var cfg: Dictionary = {"venom":true,"display_name": "Quái Hư Không", "sheet_path": "res://assets/anim8/thrall.png", "tint": Color(0.72, 0.55, 0.95),
 		"max_hp": 110.0, "dmg": 15.0, "speed": 2.9, "aggro": 8.5, "gold_drop": 14, "bar_color": Color(0.72, 0.30, 1.0),
 		"bounds": WB.RECT.grow(-1.0)}
 	for p in [Vector3(46.0, 0.0, 6.4), Vector3(44.0, 0.0, -1.6), Vector3(38.0, 0.0, 7.0)]:
@@ -639,6 +642,7 @@ func rumor_line(minutes: float) -> String:
 
 func ready_to_turn_in(nid: String) -> bool:
 	match nid:
+		"beekeeper": return st("sq05")==2
 		"garan_home": return st("sq01") == 2
 		"julian": return st("sq02") == 3
 		"bram": return st("sq03") == 2
@@ -649,6 +653,7 @@ func ready_to_turn_in(nid: String) -> bool:
 func npc_marker(id: String) -> bool:
 	var nid: String = id.split("@")[0]
 	match nid:
+		"beekeeper": return st("sq05")==0
 		"vendor_blades","vendor_coats":
 			return st("sq01")==0 and not bool(SaveManager.g("ch01_side/forge_lead",false))
 		"garan_home":
@@ -663,6 +668,9 @@ func npc_marker(id: String) -> bool:
 
 
 func talk(id: String) -> bool:
+	if id=="beekeeper":
+		await apiary.talk()
+		return true
 	match id:
 		"vendor_blades","vendor_coats":
 			await _trade_talk(id=="vendor_blades")
@@ -1286,6 +1294,7 @@ func _bram_shop() -> void:
 
 # ------------------------------------------------------------------------------ vòng lặp
 func tick(delta: float) -> void:
+	apiary.tick(delta)
 	if boss != null and boss.active:
 		boss.tick(delta)
 	for e in _enemies:
@@ -1353,6 +1362,7 @@ func has_enemies_here() -> bool:
 ## Bùa Hộ Mệnh Rơm Khô: giảm 15% sát thương từ quái vật rừng
 func damage_mult() -> float:
 	var factor := 0.90 if SaveManager.has_item("armor_silver_thread") else 1.0
+	if SaveManager.has_item("raw_cloak"): factor*=.95
 	if SaveManager.has_item("charm_dry_straw") and h._cur_zone in FOREST_ZONES:
 		return factor*0.85
 	return factor
@@ -1369,6 +1379,14 @@ func dmg_bonus() -> float:
 
 ## Phím 1: bình thuốc hồi máu · Phím 2: Thuốc Mỡ Tử Thi
 func use_item(slot: int) -> void:
+	if slot==3:
+		apiary.drink()
+		return
+	if slot==4:
+		if st("medium")<1 or h._p_hp>=h._p_max_hp: return
+		set_st("medium",st("medium")-1)
+		h._p_hp=minf(h._p_max_hp,h._p_hp+60)
+		h._toast("Bình Máu vừa • Còn %d"%st("medium"))
 	if slot == 1:
 		if int(GS.items["potion"]) <= 0:
 			h._toast("Hết bình thuốc hồi máu.")
@@ -1404,6 +1422,7 @@ func journal_text() -> String:
 		elif s > 0:
 			state = "đang làm"
 		parts.append("%s: %s" % [names[k], state])
+	if st("sq05")>0: parts.append("Mật Đen: "+["","Theo ong qua cổng Tây","Về vườn ong","xong"][st("sq05")])
 	return "Nhiệm vụ phụ — " + " | ".join(parts)
 
 

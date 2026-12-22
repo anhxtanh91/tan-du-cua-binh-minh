@@ -30,6 +30,9 @@ const CODEX := {
 }
 
 const ITEM_NAMES := {
+	"dark_jar":"Hũ Mật Đen (chứa ma khí)",
+	"wax":"Mảnh Sáp Sạch (sáp ong chưa nhiễm độc)",
+	"raw_cloak":"Áo Choàng Da Thô (giảm 5% sát thương)",
 	"weapon_chipped_greatsword": "Đại Kiếm Sứt Mẻ",
 	"key_item_kael_nametag": "Thẻ tên KAEL",
 	"item_sun_herb": "Thảo Mộc Ánh Sáng",

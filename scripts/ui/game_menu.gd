@@ -394,7 +394,7 @@ func _build_rows() -> Array:
 			var side: Object = host.get("_side") if host != null else null
 			if side != null and side.has_method("st"):
 				var names := {"sq01": ["Trái Tim Rừng Dawnlight", 3], "sq02": ["Giếng Nước Lời Thề Vỡ", 4],
-					"sq03": ["Kho Lương Thực Mùa Đông", 3], "sq04": ["Kẻ Canh Gác Nghĩa Trang Đêm", 3]}
+					"sq03": ["Kho Lương Thực Mùa Đông", 3], "sq04": ["Kẻ Canh Gác Nghĩa Trang Đêm", 3], "sq05":["Mật Đen",3]}
 				for k in names:
 					var s := int(side.call("st", k))
 					if s <= 0:
@@ -413,6 +413,12 @@ func _build_rows() -> Array:
 				var usable: bool = k == "potion" and host != null and host.get("_side") != null
 				out.append({"text": str(it["name"]), "right": "×%d" % n, "desc": "Đồ dùng" + (" · F: dùng" if usable else ""),
 					"detail": str(it["desc"]), "cb": (func(): _use_potion()) if usable else null})
+			var honey:=int(SaveManager.g("ch01_side/honey",0))
+			if honey>0:
+				out.append({"text":"Lọ Mật Đen","right":"×%d"%honey,"desc":"Phím 3 khi chơi","detail":"Hồi 60% thể lực trong 5 giây. Giảm 10% HP tối đa trong cùng thời gian."})
+			var medium:=int(SaveManager.g("ch01_side/medium",0))
+			if medium>0:
+				out.append({"text":"Bình Máu vừa","right":"×%d"%medium,"desc":"Phím 4 khi chơi","detail":"Hồi 60 HP."})
 			var salve := int(SaveManager.g("ch01_side/salve", 0))
 			if salve > 0:
 				out.append({"text": "Thuốc Mỡ Tử Thi", "right": "×%d" % salve, "desc": "Đồ dùng · F: dùng",
@@ -448,6 +454,11 @@ func _build_rows() -> Array:
 
 
 func _side_detail(side: Object, k: String) -> String:
+	if k=="sq05":
+		match int(side.call("st",k)):
+			1: return "Theo đàn ong qua cổng Tây. Hạ Ong Chúa Đột Biến tại gốc sồi ở khúc ngoặt đầu tiên của Rừng Dawnlight."
+			2: return "Mang mật đen và sáp sạch về chòi Orin ở vườn ong phía đông nam."
+		return {"BURN":"Đã đốt tổ ong. Kháng Độc +5% vĩnh viễn.","KEEP":"Đã giữ mật đen. Mục rữa +1.","MOVE":"Orin đã chuyển về gần quảng trường."}.get(side.call("sq",k),"")
 	var txt := ""
 	if side.has_method("objective"):
 		txt = str(side.call("objective"))

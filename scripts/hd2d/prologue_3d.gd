@@ -143,8 +143,11 @@ func _ready() -> void:
 	# Direct web playtest starts a temporary run and never writes the campaign file.
 	print("BOOT")
 	var demo := "--south" in OS.get_cmdline_user_args()
+	var bees := "--orin" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		demo = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("chapter=2")
+		bees = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("quest=orin")
+	demo = demo or bees
 	print("PREVIEW ",demo)
 	if demo:
 		SaveManager.set_flag("south_demo", true)
@@ -153,7 +156,7 @@ func _ready() -> void:
 		SaveManager.set_quest("MQ_02_BLIND_LIGHTHOUSE","ACTIVE")
 		SaveManager.s("kael_status/assumed_name","KAEL")
 		SaveManager.s("hd2d/zone","village")
-		SaveManager.s("hd2d/pos",[0,.05,17])
+		SaveManager.s("hd2d/pos",[34,.05,27.5] if bees else [0,.05,17])
 		SaveManager.s("hd2d/minutes",940)
 		SaveManager.set_flag("hd2d_resume",true)
 		SaveManager.set_flag("mq01_outcome", "SPARED_LYRA_SECRET")
@@ -174,7 +177,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.42"
+	tag.text = "OPEN WORLD  •  1.43"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)

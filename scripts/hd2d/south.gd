@@ -99,7 +99,7 @@ func _ready() -> void:
 	if host!=null:
 		hero.hide()
 		standby()
-	print("HD2D SOUTH 1.42 READY demo=",demo)
+	print("HD2D SOUTH 1.43 READY demo=",demo)
 
 func _exit_tree() -> void:
 	snd.stop()
@@ -154,7 +154,7 @@ func build_ui() -> void:
 	task=label(strip,10,18,300,19,12,"fff5d3")
 	var tag:=label(hud,332,11,139,17,10,"ffe4ac")
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	tag.text="CH. 02    /    1.42"
+	tag.text="CH. 02    /    1.43"
 	hint=label(hud,0,244,480,19,11,"ffe6ac")
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	arrow=label(hud,0,0,26,26,19,"ffce63")
@@ -479,6 +479,7 @@ func follow() -> Vector2:
 
 func _process(dt:float) -> void:
 	if locked or map.visible: return
+	if host!=null and not dialog.visible: host._side.apiary.tick_honey(dt)
 	elapsed+=dt
 	for i in people.size():
 		people[i].frame=(int(elapsed*7)+i)%12 + (24 if i<2 else 0)
