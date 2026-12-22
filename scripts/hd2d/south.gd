@@ -116,7 +116,7 @@ func _ready() -> void:
 	if host!=null:
 		hero.hide()
 		standby()
-	print("HD2D SOUTH 1.50 READY demo=",demo)
+	print("HD2D SOUTH 1.51 READY demo=",demo)
 
 func _exit_tree() -> void:
 	snd.stop()
@@ -171,7 +171,7 @@ func build_ui() -> void:
 	task=label(strip,10,18,300,19,12,"fff5d3")
 	var tag:=label(hud,332,11,139,17,10,"ffe4ac")
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	tag.text="CH. 02    /    1.50"
+	tag.text="CH. 02    /    1.51"
 	strip.visible=host==null
 	tag.visible=host==null
 	hint=label(hud,0,244,480,19,11,"ffe6ac")
@@ -281,7 +281,7 @@ func standby() -> void:
 	coast.breeze(Vector2(0,Coast.NORTH),0)
 
 func enter_road(at:Vector2) -> void:
-	pos=at
+	pos=Vector2(-23,-129.9) if at.x< -25 and at.x> -31 and absf(at.y+129.9)<2 else at
 	on_road=true
 	SaveManager.s("kael_status/current_chapter",2)
 	host._hud.head_prompt.hide()
@@ -302,9 +302,6 @@ func enter_road(at:Vector2) -> void:
 	refresh()
 	update_view(0)
 	host._sync_hud()
-	if pos.x< -29.3 and pos.x> -30.5 and absf(pos.y+129.9)<1.6:
-		pos=Vector2(-29.5,-129.9)
-		cross_north("camp")
 
 func cross_north(zone:="village") -> void:
 	standby()
@@ -475,13 +472,13 @@ func walkable(p:Vector2) -> bool:
 	if host!=null and world.y<46:
 		for post in host.BUILDERS.SOUTH_POSTS:
 			if world.distance_squared_to(Vector2(post.x,post.z))<.88: return false
-		if host.village_radius(world)<44.2 and not host.at_south_opening(world): return false
+		if world.x>=-25.7 and world.y<43.35 and host.at_south_meadow(world): return true
 	if p.y< -117 and p.x> -170 and p.x<68:
-		if p.x< -28.4: return p.x>=-30 and absf(p.y+129.9)<1.6
+		if p.x< -25.7: return false
 		if p.y< -137: return absf(p.x)<2.2
 	if (p-P).x>14.1 and (p-P).x<22 and absf(p.y-P.y-5)<9: return false
 	if SaveManager.stage(Q)<4:
-		if p.x>48.1 or p.y>63 or (p.x>14 and p.y> -68): return false
+		if (p.x>48.1 and (p.x>62.75 or p.y> -119)) or p.y>63 or (p.x>14 and p.y> -68): return false
 		if waypoint<3 and p.y> -78: return false
 	var h:=p-H
 	if h.y>=29 and h.x>=-35 and h.x<=6 and h.y<55:
@@ -504,13 +501,6 @@ func approach(from_point:Vector2=pos) -> Vector2:
 		if d<best:
 			best=d
 			at=i
-	if index==0 and from_point.x< -2 and from_point.y< -118: line=ROUTES[3]; at=0
-	if line==ROUTES[3]:
-		best=INF
-		for i in line.size():
-			if from_point.distance_squared_to(line[i])<best:
-				at=i
-				best=from_point.distance_squared_to(line[i])
 	while at+1<line.size() and from_point.distance_to(line[at+1])<.65: at+=1
 	return line[mini(at+1,line.size()-1)]
 
@@ -536,10 +526,7 @@ func _process(dt:float) -> void:
 		elif walkable(pos+Vector2(step.x,0)): pos.x+=step.x
 		elif walkable(pos+Vector2(0,step.y)): pos.y+=step.y
 		if mv.length_squared()>.01: face=posmod(roundi(atan2(-mv.x,mv.y)*4/PI),8)
-		if host!=null and pos.x< -29.3 and pos.x> -30.5 and absf(pos.y+129.9)<1.6:
-			cross_north("camp")
-			return
-		if host!=null and host.at_south_opening(Vector2(pos.x,pos.y+host.SEAM)) and host.village_radius(Vector2(pos.x,pos.y+host.SEAM))<43.1:
+		if host!=null and step.y<0 and host.at_south_meadow(Vector2(pos.x,pos.y+host.SEAM)) and pos.y+host.SEAM<43.1:
 			cross_north()
 			return
 		if waypoint<3 and pos.distance_to(P+Vector2(12,5))<1.58:

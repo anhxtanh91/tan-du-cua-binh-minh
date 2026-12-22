@@ -23,7 +23,7 @@ func _ready():
 	var hud=game._hud
 	var menu=hud.game_menu
 	for area in ["village","south"]:
-		if area=="south": game.south.enter_road(Vector2(-26,-129.9))
+		if area=="south": game.south.enter_road(Vector2(-23,-129.9))
 		await get_tree().process_frame
 		for k in [KEY_ESCAPE,KEY_M,KEY_C]:
 			key(k,true)
@@ -43,18 +43,29 @@ func _ready():
 	game.menu_save_state()
 	assert(SaveManager.g("hd2d/zone")=="south")
 	key(KEY_A,true)
-	for frame in 200:
-		await get_tree().physics_frame
-		if game._cur_zone=="camp" and original.position.x< -32: break
+	for frame in 95: await get_tree().physics_frame
 	key(KEY_A,false)
-	print("CAMP ",original.position,game._cur_zone,game.on_coast())
-	assert(game._cur_zone=="camp" and not game.on_coast() and game._side.has_enemies_here())
+	assert(game.on_coast() and original.position.x>=-25.71)
+	game.south.standby()
+	game._enter_zone("camp",Vector3.ZERO,true)
+	original.position=Vector3(-33.5,.06,38.75)
 	key(KEY_D,true)
-	for frame in 180:
-		await get_tree().physics_frame
-		if game.on_coast() and original.position.x> -27: break
+	for frame in 110: await get_tree().physics_frame
 	key(KEY_D,false)
-	print("ROAD ",original.position,game.on_coast())
-	assert(game.on_coast())
+	print("RIDGE ",original.position)
+	assert(game._cur_zone=="camp" and original.position.x< -29.8)
+	original.position=Vector3(-50,.06,40.1)
+	key(KEY_A,true)
+	for frame in 80:
+		await get_tree().physics_frame
+		if game._cur_zone=="well": break
+	key(KEY_A,false)
+	assert(game._cur_zone=="well")
+	key(KEY_D,true)
+	for frame in 80:
+		await get_tree().physics_frame
+		if game._cur_zone=="camp": break
+	key(KEY_D,false)
+	assert(game._cur_zone=="camp")
 	print("MENU CAMP PASS")
 	get_tree().quit()

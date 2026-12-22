@@ -10,6 +10,7 @@ var pieces=[]
 var hook
 var held_plate
 var rod
+var outlet:MeshInstance3D
 var fishing=Fishing.new()
 
 func mat(s):
@@ -41,7 +42,7 @@ func build(side):
 		B.add_box(palm,Vector3(-.06+i*.06,.084,.044),Vector3(.042,.112,.056),mat("dbab82"),false)
 	B.add_box(palm,Vector3(-.099,.012,.05),Vector3(.055,.114,.06),mat("dbab82"),false).rotation.z=.68
 	B.add_box(palm,Vector3(-.04,.116,-.023),Vector3(.31,.076,.105),rock,false)
-	var path=W.smooth([Vector2(-28,21),Vector2(-21,23),Vector2(-17,23.2),Vector2(-14,22.8),Vector2(-8,23.5),Vector2(-8,28),Vector2(-9,32),Vector2(-14,44)],.45)
+	var path=W.smooth([Vector2(-28,21),Vector2(-21,23),Vector2(-17,23.2),Vector2(-14,22.8),Vector2(-8,23.5),Vector2(-8,28),Vector2(-9,32),Vector2(-11.8,35),Vector2(-12.6,38.6),Vector2(-13.2,42.0)],.45)
 	var water=ShaderMaterial.new()
 	water.shader=preload("res://shaders/stream_water.gdshader")
 	# The mesh vertices already use village coordinates. Its origin is the
@@ -58,7 +59,7 @@ func build(side):
 		for i in path.size():
 			var tangent=(path[mini(i+1,path.size()-1)]-path[maxi(0,i-1)]).normalized()
 			rim.append(path[i]+tangent.orthogonal()*signum*(1.39+.055*sin(i*.8)))
-		var strip=W.ribbon(rim,.38,.045,bank)
+		var strip=W.ribbon(rim,.23,.032,bank)
 		strip.set_meta("vroad",true)
 		village.add_child(strip)
 	for i in range(1,path.size(),3):
@@ -74,6 +75,53 @@ func build(side):
 	lake.set_shader_parameter("blossom",preload("res://assets/hd2d/octo/dawn_cherry.png"))
 	pool.material_override=lake
 	village.add_child(pool)
+	# Rounded spring and a widening pool at the chapter seam.
+	for site in [Vector3(-28,.039,21),Vector3(-13.2,.038,42.05)]:
+		var basin=pool.duplicate()
+		basin.mesh=PlaneMesh.new()
+		basin.mesh.size=Vector2(5.4,4.1) if site.x< -20 else Vector2(6.3,4.7)
+		basin.position=site
+		basin.set_meta("vroad",true)
+		village.add_child(basin)
+		for i in 16:
+			var ang=TAU*i/16
+			if (site.x< -20 and cos(ang)>.56) or (site.x> -20 and absf(sin(ang))>.55): continue
+			var edge=site+Vector3(cos(ang)*basin.mesh.size.x*.49,0,sin(ang)*basin.mesh.size.y*.49)
+			B.add_cyl(village,edge,.39,.26,.26+.14*sin(i),rock,6)
+	# Spring emerging between mossy stones on the west bank.
+	var moss=B.make_mat("res://assets/hd2d/octo/terrace_side.png",Vector3.ONE,.95,Color("8d9b83"))
+	var spring=Node3D.new()
+	spring.name="WestSpring"
+	spring.set_meta("vroad",true)
+	village.add_child(spring)
+	for b in [[-28.7,18.7,1.05,1.42],[-30.1,19.5,.83,1.18],[-27.05,18.9,.6,.84],[-29.5,20.6,.42,.59],[-28.25,18.44,1.24,1.02]]:
+		B.add_cyl(spring,Vector3(b[0],b[2]-.15,b[1]),b[3]*.69,b[3],b[2]*2,moss,8,true)
+	var sheet=water.duplicate()
+	sheet.set_shader_parameter("speed",2.25)
+	sheet.set_shader_parameter("edge_foam",.58)
+	sheet.set_shader_parameter("shallow",Color("c2efeb"))
+	var cascade=W.ribbon(PackedVector2Array([Vector2(-28.45,19.34),Vector2(-28.44,19.81),Vector2(-28.4,20.15),Vector2(-28.34,20.46),Vector2(-28.3,20.85)]),.96,0,sheet)
+	var flow=cascade.mesh.surface_get_arrays(0)
+	var stones:PackedVector3Array=flow[Mesh.ARRAY_VERTEX]
+	for i in stones.size():
+		stones[i].y=1.68*(1.-smoothstep(19.38,20.57,stones[i].z))+.065
+	flow[Mesh.ARRAY_VERTEX]=stones
+	cascade.mesh=ArrayMesh.new()
+	cascade.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,flow)
+	spring.add_child(cascade)
+	# Sink the end below the moving river surface. Keep the upland part level.
+	var fall=W.smooth([Vector2(-13.2,42),Vector2(-13.1,43.35),Vector2(-12.6,44.5),Vector2(-11.5,46.2)],.2)
+	outlet=W.ribbon(fall,3.25,.048,water)
+	var arrays=outlet.mesh.surface_get_arrays(0)
+	var vertices:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	for i in vertices.size():
+		vertices[i].y-=1.04*smoothstep(43.22,45.45,vertices[i].z)
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	outlet.mesh=ArrayMesh.new()
+	outlet.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	outlet.set_meta("vroad",true)
+	outlet.visible=false
+	village.add_child(outlet)
 	B.add_cyl(village,Vector3(-8,-.55,28),2.7,2.7,1.14,rock,18,true)
 	for i in 6:
 		B.add_box(village,Vector3(-10,.16,23.4+i*.59),Vector3(1.6,.14,.55),wood,false)

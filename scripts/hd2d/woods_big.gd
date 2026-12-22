@@ -987,6 +987,13 @@ static func _build_waterfall(parent: Node3D) -> void:
 static func landscape(parent: Node3D, bounds: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8108
+	var rim := [Vector3(54,0,-12),Vector3(56,0,8),Vector3(42,0,-31),Vector3(4,0,-36),Vector3(-10,0,-32),Vector3(31,0,-35),Vector3(49,0,34),Vector3(56,0,18),Vector3(-20,0,-26)]
+	for i in rim.size():
+		var foot:Vector3 = rim[i]
+		rock_spur(parent,foot,7.5+i%3,5.2,1.15+.4*(i%4),841+i*17)
+		for n in 4:
+			var angle:=i*1.4+n*1.1
+			O.pine(parent,foot+Vector3(4.8*cos(angle),0,3.5*sin(angle)),(i+n)%4,.015+.003*(n%3))
 	var protected: Array[Rect2] = []
 	for key in bounds:
 		var rect: Rect2 = bounds[key]
@@ -1081,10 +1088,8 @@ static func _build_hub_props(parent: Node3D, refs: Dictionary) -> void:
 static func _walls(parent: Node3D) -> void:
 	var m: StandardMaterial3D = O.side_mat()
 	var x0: float = RECT.position.x - 0.5
-	var x1: float = RECT.end.x + 0.5
 	var z0: float = RECT.position.y - 0.5
 	var z1: float = RECT.end.y + 0.5
 	B.add_box(parent, Vector3(x0, 1.5, 0.0), Vector3(0.6, 4.0, RECT.size.y + 2.0), m, true, false).visible = false
-	B.add_box(parent, Vector3(x1, 1.5, 0.0), Vector3(0.6, 4.0, RECT.size.y + 2.0), m, true, false).visible = false
 	B.add_box(parent, Vector3(0.0, 1.5, z0), Vector3(RECT.size.x + 2.0, 4.0, 0.6), m, true, false).visible = false
 	B.add_box(parent, Vector3(0.0, 1.5, z1), Vector3(RECT.size.x + 2.0, 4.0, 0.6), m, true, false).visible = false

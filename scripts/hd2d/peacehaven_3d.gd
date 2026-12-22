@@ -102,6 +102,7 @@ var _ch2_bridge_seen: bool = false
 # Player (Kael) 3D state & combat (for Dawnlight Woods)
 var _player: CharacterBody3D
 var _player_spr: Sprite3D
+var _night_glow:=OmniLight3D.new()
 var _kael_walk_tex: Texture2D
 var _kael_act_tex: Texture2D
 var _thrall_combat_tex: Texture2D
@@ -175,19 +176,15 @@ var _p_sitting: bool = false
 var south
 const SEAM=170.0
 
-func at_south_opening(p:Vector2) -> bool:
-	return p.y>33 and (p.x> -2.5 and p.x<17.5)
-
-func village_radius(p:Vector2) -> float:
-	return p.distance_to(Vector2(18.25,0))
-
+# Switch controllers across the entire south meadow, with a small return margin.
+func at_south_meadow(p:Vector2) -> bool:
+	return p.x>=-26.25 and p.x<=62.75 and p.y>=33
 
 func _connect_south() -> void:
 	if south!=null: return
-	var rails:Node3D=_zone_refs.village.south_rails
-	rails.get_parent().remove_child(rails)
-	rails.queue_free()
 	south=preload("res://scenes/HD2D_South.tscn").instantiate()
+	_grass.set_shader_parameter("coast_open",true)
+	_side.river.outlet.show()
 	south.host=self
 	south.position.z=SEAM
 	add_child(south)
@@ -543,6 +540,15 @@ func _build_player() -> void:
 	_player.floor_max_angle = deg_to_rad(52.0)
 	_player.floor_snap_length = 0.35
 	_player.add_child(_player_spr)
+	_night_glow.name="KaelNightGlow"
+	_night_glow.position=Vector3(0,1.16,.64)
+	_night_glow.light_color=Color("ffda9c")
+	_night_glow.omni_range=3.65
+	_night_glow.omni_attenuation=1.55
+	_night_glow.light_energy=0
+	_night_glow.light_specular=0
+	_night_glow.shadow_enabled=false
+	_player.add_child(_night_glow)
 	add_child(_player)
 
 
@@ -2296,6 +2302,12 @@ func _check_edge_exits(busy: bool) -> void:
 	# Change ownership before hitting either perimeter. Leave position and velocity intact.
 	var p := _player.position
 	var next := ""
+	# The old gate is only a landmark. The eastern forest shares this whole bank.
+	if p.z>=-39.5 and p.z<=31.8:
+		if _cur_zone=="village" and p.x< -24.4:
+			next="woods"
+		elif _cur_zone=="woods" and p.x> -24.0:
+			next="village"
 	if p.z >= 30.4 and p.z <= 46.0:
 		if _cur_zone == "well" and p.x < -95.55:
 			next = "den"
@@ -2316,6 +2328,7 @@ func _check_edge_exits(busy: bool) -> void:
 		return
 	var local_p: Vector3 = _player.position - ZONE_OFFSETS[_cur_zone]
 	for obj in _interactables:
+		if obj.id in ["west_gate","woods_to_village"]: continue
 		if obj.zone != _cur_zone or not CROSSINGS.has(obj.id):
 			continue
 		var normal: Vector2 = CROSSINGS[obj.id]
@@ -2380,6 +2393,10 @@ func _find_nearest_interaction() -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	_time_acc += delta
+	var fade:=maxf(smoothstep(1170.,1320.,_minutes),1.-smoothstep(300.,395.,_minutes))
+	var power:=.82*fade if _cur_zone in OUTDOOR_ZONES else 0.
+	_night_glow.light_energy=move_toward(_night_glow.light_energy,power,delta*1.6)
+	_night_glow.visible=_night_glow.light_energy>.001
 	if south!=null and south.on_road: return
 	_snap_village_heights()
 	_update_zone_animations(delta)
@@ -2400,9 +2417,8 @@ func _physics_process(delta: float) -> void:
 		_update_schedules(delta)
 		_update_player(delta)
 		var crossing_point:=Vector2(_player.position.x,_player.position.z)
-		var from_gate:=_cur_zone=="village" and at_south_opening(crossing_point) and village_radius(crossing_point)>=43.35
-		var from_camp:=_cur_zone=="camp" and crossing_point.x> -29.25 and absf(crossing_point.y-40.1)<1.6
-		if south!=null and (from_gate or from_camp):
+		var from_meadow:=_cur_zone=="village" and at_south_meadow(crossing_point) and crossing_point.y>=43.35
+		if south!=null and from_meadow:
 			menu_save_state()
 			south.enter_road(Vector2(_player.position.x,_player.position.z-SEAM))
 			return

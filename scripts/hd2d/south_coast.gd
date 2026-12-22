@@ -227,11 +227,11 @@ func make() -> void:
 	patrol_gate()
 	move_set(start,Atlas.P)
 	start=get_child_count()
-	block(Vector3(-.1,-.61,26.75),Vector3(63,1.18,5.1),"ffdb9e","dirt_path")
 	for i in 70:
 		var x:=rng.randf_range(-32,25)
 		if absf(x+14)<2: continue
-		drum(Vector3(x,-.82,rng.randf_range(28.9,29.8)),1.3,.64,rng.randf_range(.59,1.52),"c5ac8b","cobble",6)
+		var edge:=29.0-.0061*(x+14)*(x+14)+1.4*sin((x+14)/9)
+		drum(Vector3(x,-.82,edge+rng.randf_range(-.1,.8)),1.3,.64,rng.randf_range(.59,1.52),"c5ac8b","cobble",6)
 	boardwalk(-14,31.5,3.45,5.8)
 	boardwalk(-14,36,18,4.5)
 	boardwalk(-26,36,6.15,2.85)

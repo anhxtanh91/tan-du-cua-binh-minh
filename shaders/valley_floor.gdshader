@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 uniform sampler2D grass : source_color, filter_nearest_mipmap, repeat_enable;
+uniform bool coast_open = false;
 uniform float drought = 0.0;
 uniform float grove_loss = 0.0;
 varying vec2 world_xz;
@@ -15,6 +16,7 @@ void vertex() {
 
 #include "res://shaders/forest_shadow.gdshaderinc"
 void fragment() {
+	if (coast_open && world_xz.y > 43.25 && world_xz.x > -28.0) discard;
 	vec3 tint = mix(vec3(1.0),vec3(0.82,0.62,0.34),masks.x*drought);
 	tint *= mix(vec3(1.0),vec3(0.69,0.56,0.58),masks.y*grove_loss);
 	ALBEDO = texture(grass,world_xz*0.25).rgb*tint*forest_shadow(world_xz);

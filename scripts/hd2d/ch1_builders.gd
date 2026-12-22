@@ -842,34 +842,10 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	_build_octo_cottage(parent, Vector3(-18.95, 0.0, 7.35), mat_roof_slate, false, false, false, refs["window_mats"], 5.2)
 	_build_octo_cottage(parent, Vector3(16.45, 0.0, 11.45), mat_roof_slate, false, false, false, refs["window_mats"], 5.45)
 
-	# LOW RUSTIC SPLIT-RAIL PERIMETER FENCE (0.68m tall — open & airy, NEVER blocking view!)!
-	# Giữ nguyên tiếp điểm cổng rừng ở x = -25.5.
+	# The story dome is visual only. Keep the two gate landmarks.
 	const R := 43.75
 	const CX := R - 25.5
-	var gates:=Node3D.new()
-	gates.name="SouthTrailRails"
-	gates.set_meta("vroad",true)
-	parent.add_child(gates)
-	refs["south_rails"]=gates
 	_south_gate(parent,mat_stone,mat_wood)
-	const SEG := 68
-	for i in range(SEG):
-		var a0 := TAU * i / SEG
-		var mid := a0 + PI / SEG
-		if absf(mid - PI) < 0.09:
-			continue
-		# Two cart trails intersect the perimeter here. Keep the rails
-		# and their collision bodies together until the valley opens.
-		var section = gates if i in [17,18,19,20,21,22] else parent
-		var p := Vector3(CX + cos(a0)*R,0,sin(a0)*R)
-		var m := Vector3(CX,0,0) + Vector3(cos(mid),0,sin(mid)) * R * cos(PI/SEG)
-		add_box(gates if i in [18,19,20,21,22] else parent,p+Vector3.UP*0.36,Vector3(0.2,0.72,0.2),mat_wood,false,true)
-		for y in [0.25,0.56]:
-			var rail := add_box(section,m+Vector3.UP*float(y),Vector3(0.13,0.13,4.08),mat_wood,false,true)
-			rail.rotation.y = -mid
-		var wall := add_box(section,m+Vector3.UP*0.7,Vector3(0.26,1.4,4.12),mat_wood,true,false)
-		wall.rotation.y = -mid
-		wall.visible = false
 
 	var dome_mat: StandardMaterial3D = StandardMaterial3D.new()
 	dome_mat.albedo_color = Color(1.0, 0.92, 0.54, 0.075)
@@ -882,10 +858,11 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	var dome_m: MeshInstance3D = MeshInstance3D.new()
 	var sph: SphereMesh = SphereMesh.new()
 	sph.radius = R
-	sph.height = R * 1.05
+	sph.height = R * 2.10
 	sph.radial_segments = 24
 	sph.rings = 10
-	sph.is_hemisphere = true
+	# No flat base coincident with the raised village floor.
+	dome_m.set_meta("vroad",true)
 	dome_m.position.x = CX
 	dome_m.mesh = sph
 	dome_m.material_override = dome_mat
@@ -894,7 +871,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	refs["barrier_nodes"].append(dome_m)
 	refs["barrier_mats"].append(dome_mat)
 
-	# West Gate Posts (exit to Rừng Dawnlight!) & South Gate blocker
+	# West Gate Posts (exit to Rừng Dawnlight!)
 	add_box(parent, Vector3(-25.2, 1.35, -2.8), Vector3(0.42, 2.7, 0.42), mat_wood, true, true)
 	add_box(parent, Vector3(-25.2, 1.35, 2.8), Vector3(0.42, 2.7, 0.42), mat_wood, true, true)
 	add_box(parent, Vector3(-25.2, 2.65, 0.0), Vector3(0.42, 0.30, 6.0), mat_wood, false, true)
@@ -2613,8 +2590,6 @@ static func _south_gate(parent:Node3D,stone:Material,wood:Material) -> void:
 	gate.name="PeacehavenSouthGate"
 	gate.set_meta("vroad",true)
 	parent.add_child(gate)
-	_build_low_rail_segment(gate,Vector3(-4.78,0,37.2),SOUTH_POSTS[0],wood)
-	_build_low_rail_segment(gate,SOUTH_POSTS[1],Vector3(18.25,0,43.75),wood)
 	for p in SOUTH_POSTS:
 		add_box(gate,p+Vector3.UP*.24,Vector3(.76,.48,.76),stone)
 		add_box(gate,p+Vector3.UP*1.53,Vector3(.4,2.25,.4),wood,false)

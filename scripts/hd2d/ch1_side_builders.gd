@@ -421,12 +421,14 @@ static func build_camp(parent: Node3D) -> Dictionary:
 	_trail(parent,[Vector2(-11.2,0.5),Vector2(-9.7,0.5),Vector2(-7.3,1.6),Vector2(-4.2,0.9),Vector2(-1.5,0.2)])
 	_camp_edge(parent)
 	WB.rock_spur(parent,Vector3(-10.2,0,-6.9),3.8,3.3,1.04,945)
-	WB.rock_spur(parent,Vector3(10.8,0,-6.6),3.4,4.2,1.25,981)
-	WB.rock_spur(parent,Vector3(9.2,0,6.3),5.1,3.4,0.74,996)
+	# An overlapping rock and pine ridge closes the east flank from both banks.
+	for i in 7:
+		var z:float=-9.7+i*3.55
+		var x:float=11.4+.48*sin(i*1.9)
+		WB.rock_spur(parent,Vector3(x,0,z),6.5,6.35,1.6+.56*sin(i*1.65),971+i*13)
+		OT.pine(parent,Vector3(x+1.8,0,z+.42),i%4,.022)
+		OT.pine(parent,Vector3(x-2.32,0,z-.64),(i+1)%4,.014)
 	var rails := OT.tri_mat("log_bark",1.2,Color("937b63"))
-	B._build_low_rail_segment(parent,Vector3(10.3,0,-4.9),Vector3(10.1,0,-1.5),rails)
-	B._build_low_rail_segment(parent,Vector3(10.1,0,2.5),Vector3(10.0,0,5.4),rails)
-	_trail(parent,[Vector2(11.4,.5),Vector2(8,.5),Vector2(6,-.6),Vector2(3,-.7)],1.9,.035)
 	B._build_low_rail_segment(parent,Vector3(-11.5,0,4.1),Vector3(-7.0,0,7.2),rails)
 	B._build_low_rail_segment(parent,Vector3(-7.0,0,7.2),Vector3(-2.8,0,7.5),rails)
 	# Lều vải bạt chắp vá vẽ pixel art (tools/gen_camp_props.py); va chạm hộp ẩn như cũ
