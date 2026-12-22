@@ -100,7 +100,7 @@ func _ready() -> void:
 	if host!=null:
 		hero.hide()
 		standby()
-	print("HD2D SOUTH 1.47 READY demo=",demo)
+	print("HD2D SOUTH 1.48 READY demo=",demo)
 
 func _exit_tree() -> void:
 	snd.stop()
@@ -155,7 +155,7 @@ func build_ui() -> void:
 	task=label(strip,10,18,300,19,12,"fff5d3")
 	var tag:=label(hud,332,11,139,17,10,"ffe4ac")
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	tag.text="CH. 02    /    1.47"
+	tag.text="CH. 02    /    1.48"
 	hint=label(hud,0,244,480,19,11,"ffe6ac")
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	arrow=label(hud,0,0,26,26,19,"ffce63")
@@ -439,6 +439,9 @@ func walkable(p:Vector2) -> bool:
 	if p.y<0:
 		if host!=null:
 			var world:=Vector2(p.x,p.y+host.SEAM)
+			if world.y<46:
+				for post in host.BUILDERS.SOUTH_POSTS:
+					if world.distance_squared_to(Vector2(post.x,post.z))<.88: return false
 			if world.y<46 and host.village_radius(world)<44.2 and not host.at_south_opening(world): return false
 		return coast.valley_walk(p)
 	if p.x>14.17: return false
@@ -535,6 +538,7 @@ func _process(dt:float) -> void:
 		host._p_sprinting=Input.is_key_pressed(KEY_SHIFT)
 		host._update_player_anim(dt)
 		host._update_view()
+		if pos.y< -116: host._update_house_occlusion(dt)
 	coast.breeze(pos,elapsed)
 	update_view(dt)
 

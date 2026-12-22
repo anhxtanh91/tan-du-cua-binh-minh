@@ -2453,6 +2453,9 @@ func _update_house_occlusion(delta: float) -> void:
 			continue
 		var hp: Vector3 = hn.global_position
 		var occl: bool = hp.z > pp.z + 0.6 and hp.z - pp.z < 9.5 and absf(hp.x - pp.x) < float(hn.get_meta("fade_width",4.2))
+		if hn.has_meta("gate_roof"):
+			var local_gate:=hn.to_local(pp)
+			occl=absf(local_gate.x)<6.5 and local_gate.z< -2.4 and local_gate.z> -10.0
 		var cur: float = float(hn.get_meta("fade", 0.0))
 		var tgt: float = 0.88 if occl else 0.0
 		if is_equal_approx(cur, tgt):
@@ -2472,6 +2475,9 @@ func _update_house_occlusion(delta: float) -> void:
 		# Renderer Compatibility không hỗ trợ GeometryInstance3D.transparency -> làm mờ bằng alpha của vật liệu
 		# (mỗi nhà nhân bản vật liệu riêng một lần để không làm mờ lây sang nhà khác).
 		for g in hn.get_meta("geo"):
+			if g is Label3D:
+				g.visible=cur<.35
+				continue
 			if g is SpriteBase3D:
 				(g as SpriteBase3D).modulate.a = 1.0 - cur
 				continue

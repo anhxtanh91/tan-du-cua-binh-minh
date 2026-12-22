@@ -341,6 +341,10 @@ func valley() -> void:
 			groves[key]=group
 		var shrub:=dist<4 or i%4==0
 		var t:=sprite("hd2d/octo/"+("grass_clump" if shrub else "pine_"+str(i%4)),xyz(p),rng.randf_range(.35,.8) if shrub else rng.randf_range(4.2,8.7))
+		# Leave both gate spans and the south-facing camera corridor clear.
+		if not shrub and Rect2(-7,-136,28,22).has_point(p):
+			t.queue_free()
+			continue
 		t.reparent(groves[key],false)
 		if not shrub:
 			for x in range(-1,2):
