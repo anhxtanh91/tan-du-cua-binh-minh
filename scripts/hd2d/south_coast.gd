@@ -207,7 +207,7 @@ func make() -> void:
 	sun.rotation_degrees=Vector3(-48,-31,0)
 	sun.light_color=Color("ffe1ad")
 	sun.light_energy=1.0
-	sun.shadow_enabled=true
+	sun.shadow_enabled=not MobilePad.active
 	sun.directional_shadow_max_distance=47
 	add_child(sun)
 	sun.visible=get_parent().host==null

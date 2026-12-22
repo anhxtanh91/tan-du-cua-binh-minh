@@ -390,7 +390,7 @@ func _build_environment_and_lights() -> void:
 	add_child(_world_env)
 
 	_sun = DirectionalLight3D.new()
-	_sun.shadow_enabled = true
+	_sun.shadow_enabled = not MobilePad.active
 	_sun.shadow_blur = 1.5
 	_sun.shadow_bias = 0.04
 	_sun.directional_shadow_max_distance = 30.0

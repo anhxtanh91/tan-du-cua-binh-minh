@@ -21,6 +21,7 @@ var message:=""
 var panel:=Control.new()
 
 func _ready():
+	add_to_group("fishing_panel")
 	layer=96
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE

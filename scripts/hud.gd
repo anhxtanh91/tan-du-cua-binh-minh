@@ -189,6 +189,7 @@ void fragment(){
 
 	# Kỹ năng góc phải dưới (thu gọn 0.72x): Q, E, SPACE, L
 	var sk_group := Control.new()
+	sk_group.visible = not MobilePad.active
 	sk_group.position = Vector2(480 - 78, 270 - 25)
 	sk_group.scale = Vector2(0.72, 0.72)
 	sk_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -213,6 +214,9 @@ void fragment(){
 	var item_group := Control.new()
 	item_group.position = Vector2(202, 249)
 	item_group.scale = Vector2(0.74, 0.74)
+	if MobilePad.active:
+		item_group.position = Vector2(180,239)
+		item_group.scale = Vector2(1.2,1.2)
 	item_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(item_group)
 	for i in range(4):
