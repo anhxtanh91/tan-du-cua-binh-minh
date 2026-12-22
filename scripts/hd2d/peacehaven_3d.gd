@@ -176,7 +176,7 @@ var south
 const SEAM=170.0
 
 func at_south_opening(p:Vector2) -> bool:
-	return p.y>33 and (p.x> -4.79 and p.x<18.26)
+	return p.y>33 and (p.x> -2.5 and p.x<17.5)
 
 func village_radius(p:Vector2) -> float:
 	return p.distance_to(Vector2(18.25,0))
@@ -983,7 +983,11 @@ func cycle_tod() -> void:
 	_set_clock(nxt)
 
 
+func on_coast() -> bool:
+	return south!=null and south.on_road
+
 func menu_region() -> String:
+	if on_coast(): return south.place.text.capitalize()
 	## Tên vùng hiện tại cho menu (cùng tên với biển báo khi vào vùng).
 	var reg_names: Dictionary = {
 		"backroom": "Buồng Sau Nhà Thờ", "village": "Làng Peacehaven", "church": "Nhà Thờ Gỗ Peacehaven",
@@ -1000,7 +1004,10 @@ func menu_region() -> String:
 func menu_save_state() -> void:
 	## Ghi vùng, vị trí (toạ độ trong vùng), giờ, ngày, máu vào SaveManager trước khi lưu file.
 	var local: Vector3 = _player.position - ZONE_OFFSETS[_cur_zone]
-	SaveManager.s("hd2d/zone", _cur_zone)
+	if on_coast():
+		SaveManager.s("hd2d/south",[south.pos.x,south.pos.y,south.waypoint])
+	SaveManager.s("hd2d/zone", "south" if on_coast() else _cur_zone)
+	SaveManager.s("hd2d/region",menu_region())
 	SaveManager.s("hd2d/pos", [local.x, maxf(local.y, 0.05), local.z])
 	SaveManager.s("hd2d/minutes", _minutes)
 	SaveManager.s("hd2d/day", GS.day)
@@ -2214,7 +2221,11 @@ func _open_codex_journal() -> void:
 # INPUT, UPDATE LOOPS & HUD SYNC
 # ==============================================================================
 func _unhandled_input(event: InputEvent) -> void:
-	if south!=null and south.on_road: return
+	if on_coast():
+		if not south.dialog.visible and not get_tree().paused and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_C:
+			_hud.open_game_menu("journal",self)
+			get_viewport().set_input_as_handled()
+		return
 	if _hud != null and _hud.has_method("is_busy") and _hud.call("is_busy"):
 		return
 	if _cinematic_lock or get_tree().paused:
@@ -2389,7 +2400,9 @@ func _physics_process(delta: float) -> void:
 		_update_schedules(delta)
 		_update_player(delta)
 		var crossing_point:=Vector2(_player.position.x,_player.position.z)
-		if south!=null and _cur_zone=="village" and at_south_opening(crossing_point) and village_radius(crossing_point)>=43.35:
+		var from_gate:=_cur_zone=="village" and at_south_opening(crossing_point) and village_radius(crossing_point)>=43.35
+		var from_camp:=_cur_zone=="camp" and crossing_point.x> -29.1 and absf(crossing_point.y-40.1)<1.6
+		if south!=null and (from_gate or from_camp):
 			menu_save_state()
 			south.enter_road(Vector2(_player.position.x,_player.position.z-SEAM))
 			return
@@ -2453,9 +2466,6 @@ func _update_house_occlusion(delta: float) -> void:
 			continue
 		var hp: Vector3 = hn.global_position
 		var occl: bool = hp.z > pp.z + 0.6 and hp.z - pp.z < 9.5 and absf(hp.x - pp.x) < float(hn.get_meta("fade_width",4.2))
-		if hn.has_meta("gate_roof"):
-			var local_gate:=hn.to_local(pp)
-			occl=absf(local_gate.x)<6.5 and local_gate.z< -2.4 and local_gate.z> -10.0
 		var cur: float = float(hn.get_meta("fade", 0.0))
 		var tgt: float = 0.88 if occl else 0.0
 		if is_equal_approx(cur, tgt):
@@ -3073,6 +3083,7 @@ func _herb_toast() -> String:
 
 
 func _objective_text() -> String:
+	if on_coast(): return south.task.text
 	var q: String = SaveManager.quest("MQ_01_ROTTING_PRAYER")
 	var st: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
 	if not _sword_picked:

@@ -37,6 +37,7 @@ var rows: Array = []           # mỗi dòng: {text, desc, enabled, cb, adjust(o
 var _t := 0.0
 var _confirm := ""             # hỏi lại trước khi tải / thoát
 
+var regional:=false
 var map_tex: TextureRect
 var pin: TextureRect
 var pin_label: Label
@@ -292,6 +293,7 @@ func _frame(pos: Vector2, sz: Vector2, col: Color) -> void:
 # ------------------------------------------------------------------------------ mở / đóng
 func open(tab := "map", host_scene: Node = null) -> void:
 	host = host_scene
+	regional=false
 	tab_i = 0
 	for i in TABS.size():
 		if TABS[i][0] == tab:
@@ -330,6 +332,7 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------------------------ dữ liệu
 func _zone() -> String:
+	if host!=null and host.has_method("on_coast") and host.call("on_coast"): return "south"
 	return str(host.get("_cur_zone")) if host != null and host.get("_cur_zone") != null else "village"
 
 
@@ -366,6 +369,11 @@ func _refresh_side() -> void:
 	_set_bar("mr", rot / 100.0, "%d%%" % int(rot))
 	region_label.text = "Đang ở:\n" + _region()
 	var uv: Vector2 = MAP_UV.get(_zone(), MAP_UV["village"])
+	if _zone()=="south":
+		var p:Vector2=host.get("south").pos
+		uv=Vector2(.32,.2).lerp(Vector2(.405,.32),clampf((p.y+144)/149,0,1))
+		if p.y>5: uv=Vector2(.405,.32).lerp(Vector2(.21,.39),clampf((p.y-5)/30,0,1))
+		if p.x< -25 and p.y>28: uv=Vector2(.14,.38)
 	var at := uv * Vector2(W, H)
 	pin.position = at - Vector2(4, 12)
 	pin.pivot_offset = Vector2(4, 12)
@@ -389,8 +397,15 @@ func _build_rows() -> Array:
 			if host != null and host.has_method("_objective_text"):
 				obj = str(host.call("_objective_text"))
 			var mq := SaveManager.quest("MQ_01_ROTTING_PRAYER")
-			out.append({"text": "Lời Nguyện Cầu Mục Rữa", "right": {"DONE": "xong", "ACTIVE": "đang làm"}.get(mq, ""),
-				"desc": "Nhiệm vụ chính · Chương 1", "detail": "Mục tiêu hiện tại: " + obj})
+			var road=host.get("south") if host!=null and host.has_method("on_coast") else null
+			if road!=null:
+				out.append({"text":"Ngọn Hải Đăng Mù","right":"xong" if SaveManager.stage(road.Q)>=4 else "đang làm","desc":"Nhiệm vụ chính · Chương 2","detail":obj if _zone()=="south" else "Theo đường phía nam Peacehaven. "+road.task.text})
+				for i in road.SIDE.size():
+					var step=SaveManager.stage(road.SIDE[i])
+					if step>0:
+						out.append({"text":road.JOBS[i][0],"right":"xong" if step>=3 else "đang làm","desc":"Nhiệm vụ phụ · Bến Thuyền Gió","detail":road.JOBS[i][1] if step==1 else ("Về gặp "+road.JOBS[i][0] if step==2 else "Đã hoàn thành")})
+			out.append({"text": "Lời Nguyện Cầu Mục Rữa", "right": {"DONE": "xong","COMPLETED":"xong", "ACTIVE": "đang làm"}.get(mq, ""),
+				"desc": "Nhiệm vụ chính · Chương 1", "detail": "Đã hoàn thành." if mq in ["DONE","COMPLETED"] else obj})
 			var side: Object = host.get("_side") if host != null else null
 			if side != null and side.has_method("st"):
 				var names := {"sq01": ["Trái Tim Rừng Dawnlight", 3], "sq02": ["Giếng Nước Lời Thề Vỡ", 4],
@@ -482,8 +497,9 @@ func _show_tab() -> void:
 		(tab_labels[i] as Label).add_theme_color_override("font_color", GOLD if i == tab_i else Color(0.86, 0.80, 0.68))
 	var id: String = TABS[tab_i][0]
 	pane.visible = id != "map"
-	pin.visible = id == "map"
-	pin_label.visible = id == "map"
+	map_tex.texture=_tex("res://assets/ui/peacehaven_south.webp" if regional else "res://assets/ui/aethelgard.webp")
+	pin.visible = id == "map" and not regional
+	pin_label.visible = pin.visible
 	pane_title.text = TABS[tab_i][1]
 	rows = _build_rows()
 	row_i = clampi(row_i, 0, maxi(0, rows.size() - 1))
@@ -523,7 +539,7 @@ func _update_row() -> void:
 	row_hl.position = Vector2(10, 26 + row_i * 11)
 	if id == "map":
 		desc_label.text = "Bạn đang ở: " + _region()
-		hint_label.text = "W/S: Chọn mục   Esc: Đóng"
+		hint_label.text = "M • Đổi bản đồ   Esc • Đóng" if _zone()=="south" else "W/S: Chọn mục   Esc: Đóng"
 		return
 	if focus == "pane" and not rows.is_empty():
 		var r: Dictionary = rows[row_i]
@@ -578,6 +594,7 @@ func _input(event: InputEvent) -> void:
 			else:
 				close()
 		elif not event.echo and k == KEY_M:
+			if tab_i==0 and _zone()=="south": regional=not regional
 			tab_i = 0
 			focus = "tabs"
 			_show_tab()
@@ -662,6 +679,7 @@ func _use_salve() -> void:
 
 
 func _can_save() -> String:
+	if SaveManager.flag("south_demo")==true: return "Bản thử không ghi đè bản lưu"
 	if host == null or not host.has_method("menu_save_state"):
 		return "Không lưu được ở đây"
 	if bool(host.get("_cinematic_lock")):

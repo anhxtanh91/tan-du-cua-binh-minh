@@ -2605,75 +2605,38 @@ static func _apiary_box(parent: Node3D,p: Vector2) -> void:
 		_window_part(st,Vector3(0,1.01+i*0.065,0),Vector3(1.05-i*0.23,0.07,0.86),Color("485555").lightened(i*0.06))
 	_yard_mesh(parent,Vector3(p.x,0,p.y),st,"Beehive")
 
-# The two widths follow the chords of the circular palisade at both trail exits.
-const SOUTH_POSTS=[Vector3(-4.78,0,37.20), Vector3(6.28,0,42.08), Vector3(18.25,0,43.75)]
+# One roofless opening shared by the two trails.
+const SOUTH_POSTS=[Vector3(-2.5,0,38.5),Vector3(17.5,0,43.74)]
 
 static func _south_gate(parent:Node3D,stone:Material,wood:Material) -> void:
 	var gate=Node3D.new()
 	gate.name="PeacehavenSouthGate"
 	gate.set_meta("vroad",true)
 	parent.add_child(gate)
-	var trim=make_mat("res://assets/hd2d/wood_carved.png",Vector3.ONE,.9,Color("9b6645"))
-	var gold=make_mat("",Vector3.ONE,.57,Color("d49b51"))
-	var blue=make_mat("",Vector3.ONE,.95,Color("17383c"))
-	var tiles=make_mat("res://assets/hd2d/roof_slate.png",Vector3(5,1,1),.84,Color("8daab3"))
+	_build_low_rail_segment(gate,Vector3(-4.78,0,37.2),SOUTH_POSTS[0],wood)
+	_build_low_rail_segment(gate,SOUTH_POSTS[1],Vector3(18.25,0,43.75),wood)
 	for p in SOUTH_POSTS:
-		add_box(gate,p+Vector3.UP*.46,Vector3(1.14,.92,1.16),stone,true)
-		add_box(gate,p+Vector3.UP*.96,Vector3(1.26,.18,1.28),stone,false)
-		add_box(gate,p+Vector3.UP*2.6,Vector3(.7,3.1,.72),trim,false)
-		for y in [1.22,3.16,3.43]:
-			add_box(gate,p+Vector3.UP*y,Vector3(.78,.095,.8),gold,false)
-		add_box(gate,p+Vector3.UP*3.62,Vector3(1,.21,1.08),wood,false)
-		add_box(gate,p+Vector3.UP*4.21,Vector3(.72,.72,.72),trim,false).rotation.z=PI/4
-	for i in 2:
-		var a:Vector3=SOUTH_POSTS[i]
-		var b:Vector3=SOUTH_POSTS[i+1]
-		var span=a.distance_to(b)
-		var root=Node3D.new()
-		gate.add_child(root)
-		root.position=(a+b)*.5
-		root.rotation.y=-atan2(b.z-a.z,b.x-a.x)
-		var roof=Node3D.new()
-		root.add_child(roof)
-		roof.add_to_group("occluder_house")
-		roof.set_meta("gate_roof",true)
-		roof.set_meta("fade_width",span*.5+.45)
-		var height=3.94 if i==1 else 3.62
-		add_box(roof,Vector3.UP*height,Vector3(span+.5,.45,.62),trim,false)
-		for side in [-1,1]:
-			var x=side*(span*.5-1.02)
-			add_box(roof,Vector3(x,height-.84,0),Vector3(.26,2.53,.34),wood,false).rotation.z=side*.85
-			add_box(roof,Vector3(0,height+.87,.76*side),Vector3(span+.9,.18,1.81),tiles,false).rotation.x=side*.54
-			add_box(roof,Vector3(0,height+.38,1.55*side),Vector3(span+1.02,.2,.2),trim,false)
-			add_box(roof,Vector3(0,height+.49,1.56*side),Vector3(span+.98,.052,.23),gold,false)
-			add_box(roof,Vector3(side*(span*.5+.32),height+1.43,0),Vector3(.79,.19,.28),trim,false).rotation.z=side*.42
-			var lamp=Node3D.new()
-			root.add_child(lamp)
-			lamp.position=Vector3(x,height-1.15,.51)
-			add_cyl(lamp,Vector3.UP*.81,.024,.024,1.27,trim,6)
-			var glass=ShaderMaterial.new()
-			glass.shader=preload("res://shaders/lantern_glass.gdshader")
-			glass.set_shader_parameter("phase",x)
-			glass.set_shader_parameter("burn",1.3)
-			add_cyl(lamp,Vector3.ZERO,.22,.19,.53,glass,6,false,false)
-			add_cyl(lamp,Vector3.UP*.32,.1,.32,.14,trim,6)
-			add_cyl(lamp,Vector3.DOWN*.29,.24,.13,.12,gold,6)
-			var light=OmniLight3D.new()
-			lamp.add_child(light)
-			light.light_color=Color("ffb45a")
-			light.light_energy=1.6
-			light.omni_range=4.7
-			light.position.z=.32
-		add_box(roof,Vector3.UP*(height+1.35),Vector3(span+.58,.2,.33),trim,false)
-		add_box(roof,Vector3(0,height-.32,.43),Vector3(4.32,.95,.16),gold,false)
-		add_box(roof,Vector3(0,height-.32,.53),Vector3(4.2,.82,.08),blue,false)
-		var nameplate=Label3D.new()
-		roof.add_child(nameplate)
-		nameplate.text="PEACEHAVEN"
-		nameplate.position=Vector3(0,height-.32,.6)
-		nameplate.pixel_size=.013
-		nameplate.font_size=40
-		nameplate.modulate=Color("ffdf99")
-		nameplate.outline_size=4
-		for side in [-1,1]:
-			add_box(roof,Vector3(side*1.88,height-.32,.59),Vector3(.2,.2,.04),gold,false).rotation.z=PI/4
+		add_box(gate,p+Vector3.UP*.24,Vector3(.76,.48,.76),stone)
+		add_box(gate,p+Vector3.UP*1.53,Vector3(.4,2.25,.4),wood,false)
+		add_box(gate,p+Vector3.UP*2.67,Vector3(.58,.13,.58),wood,false)
+		var glass=ShaderMaterial.new()
+		glass.shader=preload("res://shaders/lantern_glass.gdshader")
+		glass.set_shader_parameter("burn",1.4)
+		add_cyl(gate,p+Vector3.UP*2.96,.19,.2,.47,glass,6,false,false)
+		add_cyl(gate,p+Vector3.UP*3.22,.12,.26,.12,wood,6)
+		var light=OmniLight3D.new()
+		gate.add_child(light)
+		light.light_color=Color("ffbd77")
+		light.light_energy=1.5
+		light.omni_range=5
+		light.position=p+Vector3.UP*2.98
+	var sign_pos=SOUTH_POSTS[1]+Vector3(-.85,1.96,.26)
+	add_box(gate,sign_pos,Vector3(3.42,.69,.14),wood,false)
+	var plate=Label3D.new()
+	gate.add_child(plate)
+	plate.position=sign_pos+Vector3(0,0,.09)
+	plate.text="PEACEHAVEN"
+	plate.pixel_size=.011
+	plate.font_size=38
+	plate.modulate=Color("ffdf99")
+	plate.outline_size=5

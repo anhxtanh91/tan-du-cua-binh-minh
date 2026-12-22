@@ -38,6 +38,7 @@ var words:Label
 var actions:Label
 var map:TextureRect
 var map_num:=0
+var last_region:=""
 var lines:Array=[]
 var options:Array=[]
 var chosen:=0
@@ -100,7 +101,7 @@ func _ready() -> void:
 	if host!=null:
 		hero.hide()
 		standby()
-	print("HD2D SOUTH 1.48 READY demo=",demo)
+	print("HD2D SOUTH 1.49 READY demo=",demo)
 
 func _exit_tree() -> void:
 	snd.stop()
@@ -155,9 +156,12 @@ func build_ui() -> void:
 	task=label(strip,10,18,300,19,12,"fff5d3")
 	var tag:=label(hud,332,11,139,17,10,"ffe4ac")
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	tag.text="CH. 02    /    1.48"
+	tag.text="CH. 02    /    1.49"
+	strip.visible=host==null
+	tag.visible=host==null
 	hint=label(hud,0,244,480,19,11,"ffe6ac")
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	hint.visible=host==null
 	arrow=label(hud,0,0,26,26,19,"ffce63")
 	arrow.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	dialog=panel(15,155,450,106)
@@ -201,18 +205,30 @@ func advance() -> void:
 		show_line()
 		return
 	dialog.hide()
-	hint.show()
+	hint.visible=host==null
 	var cb:=finish
 	finish=Callable()
 	if cb.is_valid(): cb.call(chosen)
 	refresh()
 
 func _input(e:InputEvent) -> void:
-	if locked: return
+	if locked or get_tree().paused: return
 	var click:bool=e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT
 	if not click and not (e is InputEventKey and e.pressed and not e.echo): return
 	var k:int=KEY_F if click else e.keycode
-	if k==KEY_M or (map.visible and k==KEY_ESCAPE):
+	if host!=null:
+		if dialog.visible:
+			get_viewport().set_input_as_handled()
+		elif k in [KEY_ESCAPE,KEY_M,KEY_C]:
+			# Let the common HUD handle Esc and M in the same input phase as Peacehaven.
+			return
+		elif k in [KEY_1,KEY_2,KEY_3,KEY_4]:
+			host._side.use_item(k-KEY_1+1)
+			get_viewport().set_input_as_handled()
+			return
+		elif k in [KEY_F,KEY_ENTER,KEY_SPACE]:
+			get_viewport().set_input_as_handled()
+	if host==null and (k==KEY_M or (map.visible and k==KEY_ESCAPE)):
 		map_num=0 if k==KEY_ESCAPE else (map_num+1)%3
 		map.visible=map_num>0
 		if map.visible: map.texture=load("res://assets/ui/"+("peacehaven_south" if map_num==1 else "aethelgard")+".webp")
@@ -237,9 +253,6 @@ func _input(e:InputEvent) -> void:
 			if SaveManager.stage(SIDE[i])==1: log_text+=JOBS[i][0]+"  ·  "+FINDS[i]+"    "
 			if SaveManager.stage(SIDE[i])==2: log_text+="Về gặp "+JOBS[i][0]+"    "
 		talk([["Nhật ký   /   "+str(SaveManager.gold())+" vàng",log_text if log_text!="" else "Gặp Tide, Hanna, Doran và Lena trên cầu cảng để nhận việc."]])
-	elif k==KEY_ESCAPE:
-		checkpoint()
-		talk([["Hành trình","WASD · Di chuyển     Shift · Chạy     M · Bản đồ\nE · Theo đường chính     C · Nhật ký"]])
 
 func standby() -> void:
 	on_road=false
@@ -254,8 +267,12 @@ func enter_road(at:Vector2) -> void:
 	pos=at
 	on_road=true
 	SaveManager.s("kael_status/current_chapter",2)
-	host._hud.hide()
-	host._hud.process_mode=Node.PROCESS_MODE_DISABLED
+	host._hud.head_prompt.hide()
+	host._player.position=Vector3(pos.x,coast.deck(pos)+.08,pos.y+host.SEAM)
+	host._cam_target=host._compute_cam_desired()
+	host._cam.position=host._cam_target+host._cam_offset
+	host._cam.make_current()
+	last_region=""
 	host._player.velocity=Vector3.ZERO
 	host._p_dash_t=0.0
 	host._slash_t=0.0
@@ -265,29 +282,30 @@ func enter_road(at:Vector2) -> void:
 	hud.show()
 	ambience.stream_paused=false
 	focus=coast.xyz(pos,.85)
-	cam.make_current()
 	refresh()
 	update_view(0)
-
-func cross_north() -> void:
-	standby()
-	host._hud.process_mode=Node.PROCESS_MODE_INHERIT
-	host._hud.show()
-	host._player.position=Vector3(pos.x,.06,pos.y+host.SEAM)
-	host._safe_floor=host._player.position
-	host._player.velocity=Vector3.ZERO
-	host._cam_target=host._compute_cam_desired()
-	host._cam.global_transform=cam.global_transform
-	host._update_view(true)
 	host._sync_hud()
+	if pos.x< -29.3 and pos.y< -118:
+		pos=Vector2(-29.5,-129.9)
+		cross_north("camp")
+
+func cross_north(zone:="village") -> void:
+	standby()
+	host._hud.head_prompt.hide()
+	host._player.position=Vector3(pos.x,.06,pos.y+host.SEAM)
+	host._player.velocity=Vector3.ZERO
+	host._enter_zone(zone,host._player.position-host.ZONE_OFFSETS[zone],true)
 	host.menu_save_state()
 	SaveManager.save_game()
 
 func checkpoint() -> void:
 	if demo: return
-	SaveManager.s("hd2d/south",[pos.x,pos.y,waypoint])
-	SaveManager.s("hd2d/zone","south")
-	SaveManager.s("hd2d/region",place.text)
+	if host!=null:
+		host.menu_save_state()
+	else:
+		SaveManager.s("hd2d/south",[pos.x,pos.y,waypoint])
+		SaveManager.s("hd2d/zone","south")
+		SaveManager.s("hd2d/region",place.text)
 	SaveManager.save_game()
 
 func sound(name_:String) -> void:
@@ -490,8 +508,10 @@ func follow() -> Vector2:
 	return pos.direction_to(goal)
 
 func _process(dt:float) -> void:
-	if locked or map.visible: return
-	if host!=null and not dialog.visible: host._side.apiary.tick_honey(dt)
+	if locked or map.visible or get_tree().paused: return
+	if host!=null and not dialog.visible:
+		host._side.apiary.tick_honey(dt)
+		host._update_clock(dt)
 	elapsed+=dt
 	for i in people.size():
 		people[i].frame=(int(elapsed*7)+i)%12 + (24 if i<2 else 0)
@@ -508,7 +528,10 @@ func _process(dt:float) -> void:
 		elif walkable(pos+Vector2(step.x,0)): pos.x+=step.x
 		elif walkable(pos+Vector2(0,step.y)): pos.y+=step.y
 		if mv.length_squared()>.01: face=posmod(roundi(atan2(-mv.x,mv.y)*4/PI),8)
-		if host!=null and host.village_radius(Vector2(pos.x,pos.y+host.SEAM))<43.1:
+		if host!=null and pos.x< -29.3 and absf(pos.y+129.9)<1.6:
+			cross_north("camp")
+			return
+		if host!=null and host.at_south_opening(Vector2(pos.x,pos.y+host.SEAM)) and host.village_radius(Vector2(pos.x,pos.y+host.SEAM))<43.1:
 			cross_north()
 			return
 		if waypoint>=3 and pos.y>=0 and pos.y<7 and pos.x<9: goal=ROAD[2]
@@ -538,7 +561,13 @@ func _process(dt:float) -> void:
 		host._p_sprinting=Input.is_key_pressed(KEY_SHIFT)
 		host._update_player_anim(dt)
 		host._update_view()
-		if pos.y< -116: host._update_house_occlusion(dt)
+		if pos.y< -116:
+			host._update_house_occlusion(dt)
+			host._update_tree_occlusion(dt)
+		host._update_camera(dt)
+		host._hud.head_prompt.hide()
+		if near!="" and not dialog.visible:
+			host._hud.set_head_prompt_3d(host._cam.unproject_position(hero.global_position+Vector3.UP*2.25),near)
 	coast.breeze(pos,elapsed)
 	update_view(dt)
 
@@ -573,14 +602,17 @@ func update_view(dt:float) -> void:
 	aim=aim.lerp(Vector3(-34,6.9,35.7),closeup)
 	focus=focus.lerp(aim,1.0-exp(-dt*9))
 	cam.position=focus+Vector3(0,10.3-high*2,13+high*9)
-	var blend:=smoothstep(-126,-111,pos.y)
-	if host!=null:
-		var base:=hero.position+Vector3.UP*.85
-		cam.position=(base+host._cam_offset).lerp(cam.position,blend)
-		cam.look_at(to_global((base+host._cam_look_add).lerp(focus,blend)))
-	else: cam.look_at(focus)
+	cam.look_at(focus)
+	if host!=null and on_road:
+		if last_region!=place.text:
+			last_region=place.text
+			host._hud.show_region(host.menu_region())
+		host._hud.obj_label.text=task.text
+		host._sync_hud_vitals_only()
+		arrow.visible=arrow.visible and near==""
 	var delta:=goal-pos
 	var at:=pos+delta.limit_length(3.9)
-	var screen:=cam.unproject_position(to_global(coast.xyz(at,coast.deck(at)+2.09+.11*sin(4*elapsed))))
+	var active_cam:Camera3D=host._cam if host!=null else cam
+	var screen:=active_cam.unproject_position(to_global(coast.xyz(at,coast.deck(at)+2.09+.11*sin(4*elapsed))))
 	arrow.position=Vector2(clampf(screen.x-13,12,442),clampf(screen.y-13,50,207))
 	arrow.text="◆" if delta.length()<2.1 else ["→","↘","↓","↙","←","↖","↑","↗"][posmod(roundi(delta.angle()*4/PI),8)]

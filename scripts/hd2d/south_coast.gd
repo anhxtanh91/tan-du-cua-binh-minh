@@ -303,6 +303,8 @@ func trail_distance(p:Vector2) -> float:
 
 func valley_walk(p:Vector2) -> bool:
 	if p.y<NORTH-1 or p.x< -35 or p.x>56: return false
+	if p.y< -117 and p.x< -28.4:
+		return p.x>= -30 and absf(p.y+129.9)<1.6
 	if p.y< -137: return absf(p.x)<2.2
 	if p.y> -14: return trail_distance(p)<3.2
 	for point in trunks.get(Vector2i(p.floor()),[]):
@@ -310,7 +312,15 @@ func valley_walk(p:Vector2) -> bool:
 	return true
 
 func valley() -> void:
-	block(Vector3(8,-.52,-86.5),Vector3(124,1,117),"cdddac","octo/grass_top")
+	# Keep the camp footprint clear. A short spur meets its east opening.
+	block(Vector3(20.8,-.52,-86.5),Vector3(98.4,1,117),"cdddac","octo/grass_top")
+	block(Vector3(-41.2,-.52,-72.5),Vector3(25.6,1,89),"cdddac","octo/grass_top")
+	var spur=Woods.smooth([Vector2(-29.3,-129.9),Vector2(-24,-129.9),Vector2(-18,-126),Vector2(-12,-124),Vector2(-6,-126)],.55)
+	var gravel=ShaderMaterial.new()
+	gravel.shader=preload("res://shaders/valley_track.gdshader")
+	gravel.set_shader_parameter("track",load("res://assets/hd2d/road_dirt.png"))
+	gravel.set_shader_parameter("width_m",2.4)
+	add_child(Woods.ribbon(spur,2.4,.04,gravel))
 	var lines:=[MAIN,WEST,EAST,HOLLOW]
 	for j in lines.size():
 		var path:=Woods.smooth(lines[j],.68)
@@ -342,7 +352,7 @@ func valley() -> void:
 		var shrub:=dist<4 or i%4==0
 		var t:=sprite("hd2d/octo/"+("grass_clump" if shrub else "pine_"+str(i%4)),xyz(p),rng.randf_range(.35,.8) if shrub else rng.randf_range(4.2,8.7))
 		# Leave both gate spans and the south-facing camera corridor clear.
-		if not shrub and Rect2(-7,-136,28,22).has_point(p):
+		if (p.x< -25 and p.y< -115) or Woods.dist_to_line(p,spur)<2.6 or (not shrub and Rect2(-7,-136,28,22).has_point(p)):
 			t.queue_free()
 			continue
 		t.reparent(groves[key],false)

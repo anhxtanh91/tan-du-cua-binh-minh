@@ -143,6 +143,7 @@ func _ready() -> void:
 	# Direct web playtest starts a temporary run and never writes the campaign file.
 	print("BOOT")
 	var demo := "--south" in OS.get_cmdline_user_args()
+	var camp_demo := "--camp" in OS.get_cmdline_user_args()
 	var gate_demo := "--gate" in OS.get_cmdline_user_args()
 	var angler := "--haldor" in OS.get_cmdline_user_args()
 	var bees := "--orin" in OS.get_cmdline_user_args()
@@ -151,7 +152,8 @@ func _ready() -> void:
 		bees = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("quest=orin")
 		angler = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("quest=haldor")
 		gate_demo = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("gate=south")
-	demo = demo or bees or angler or gate_demo
+		camp_demo = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("gate=camp")
+	demo = demo or bees or angler or gate_demo or camp_demo
 	print("PREVIEW ",demo)
 	if demo:
 		SaveManager.set_flag("south_demo", true)
@@ -161,7 +163,10 @@ func _ready() -> void:
 		SaveManager.s("kael_status/assumed_name","KAEL")
 		SaveManager.s("hd2d/zone","village")
 		SaveManager.s("hd2d/pos",[-7,.05,19.8] if angler else ([34,.05,27.5] if bees else [0,.05,17]))
-		if gate_demo: SaveManager.s("hd2d/pos",[12,.05,42.3])
+		if gate_demo: SaveManager.s("hd2d/pos",[11,.05,42.3])
+		if camp_demo:
+			SaveManager.s("hd2d/zone","south")
+			SaveManager.s("hd2d/south",[-26,-129.9,1])
 		SaveManager.s("hd2d/minutes",940)
 		SaveManager.set_flag("hd2d_resume",true)
 		SaveManager.set_flag("mq01_outcome", "SPARED_LYRA_SECRET")
@@ -182,7 +187,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.48"
+	tag.text = "OPEN WORLD  •  1.49"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)
