@@ -49,19 +49,11 @@ func build(side):
 	# raised square, so never lift the whole ribbon by the origin's shelf.
 	water.set_shader_parameter("edge_foam",.17)
 	water.set_shader_parameter("alpha_mid",.98)
-	var stream=W.ribbon(path,2.7,.028,water)
+	var stream=W.ribbon(path,3.05,-.24,water)
 	stream.name="HaldorStream"
 	stream.set_meta("vroad",true)
 	village.add_child(stream)
-	var bank=B.make_mat("res://assets/hd2d/octo/log_bark.png",Vector3(2,1,1),.98,Color("92805a"))
-	for signum in [-1,1]:
-		var rim=PackedVector2Array()
-		for i in path.size():
-			var tangent=(path[mini(i+1,path.size()-1)]-path[maxi(0,i-1)]).normalized()
-			rim.append(path[i]+tangent.orthogonal()*signum*(1.39+.055*sin(i*.8)))
-		var strip=W.ribbon(rim,.23,.032,bank)
-		strip.set_meta("vroad",true)
-		village.add_child(strip)
+	_channel(village,path)
 	for i in range(1,path.size(),3):
 		var p=path[i]
 		var v=(path[i]-path[i-1]).normalized().orthogonal()*(1.38 if i%2 else -1.38)
@@ -69,14 +61,15 @@ func build(side):
 	var pool=MeshInstance3D.new()
 	pool.mesh=PlaneMesh.new()
 	pool.mesh.size=Vector2(8,6)
-	pool.position=Vector3(-8,.054,28)
+	pool.position=Vector3(-8,-.215,28)
 	var lake=ShaderMaterial.new()
 	lake.shader=preload("res://shaders/dawn_pool.gdshader")
 	lake.set_shader_parameter("blossom",preload("res://assets/hd2d/octo/dawn_cherry.png"))
+	pool.set_meta("vroad",true)
 	pool.material_override=lake
 	village.add_child(pool)
 	# Rounded spring and a widening pool at the chapter seam.
-	for site in [Vector3(-28,.039,21),Vector3(-13.2,.038,42.05)]:
+	for site in [Vector3(-28,-.215,21),Vector3(-13.2,-.215,42.05)]:
 		var basin=pool.duplicate()
 		basin.mesh=PlaneMesh.new()
 		basin.mesh.size=Vector2(5.4,4.1) if site.x< -20 else Vector2(6.3,4.7)
@@ -104,25 +97,27 @@ func build(side):
 	var flow=cascade.mesh.surface_get_arrays(0)
 	var stones:PackedVector3Array=flow[Mesh.ARRAY_VERTEX]
 	for i in stones.size():
-		stones[i].y=1.68*(1.-smoothstep(19.38,20.57,stones[i].z))+.065
+		stones[i].y=1.96*(1.-smoothstep(19.38,20.57,stones[i].z))-.24
 	flow[Mesh.ARRAY_VERTEX]=stones
 	cascade.mesh=ArrayMesh.new()
 	cascade.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,flow)
 	spring.add_child(cascade)
 	# Sink the end below the moving river surface. Keep the upland part level.
 	var fall=W.smooth([Vector2(-13.2,42),Vector2(-13.1,43.35),Vector2(-12.6,44.5),Vector2(-11.5,46.2)],.2)
-	outlet=W.ribbon(fall,3.25,.048,water)
+	outlet=W.ribbon(fall,3.25,-.21,water)
 	var arrays=outlet.mesh.surface_get_arrays(0)
 	var vertices:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 	for i in vertices.size():
-		vertices[i].y-=1.04*smoothstep(43.22,45.45,vertices[i].z)
+		vertices[i].y-=.81*smoothstep(43.22,45.45,vertices[i].z)
 	arrays[Mesh.ARRAY_VERTEX]=vertices
 	outlet.mesh=ArrayMesh.new()
 	outlet.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	outlet.set_meta("vroad",true)
 	outlet.visible=false
 	village.add_child(outlet)
-	B.add_cyl(village,Vector3(-8,-.55,28),2.7,2.7,1.14,rock,18,true)
+	# Deck spans both banks, with the fishing platform on its south end.
+	for i in 4:
+		B.add_box(village,Vector3(-10,.16,21.04+i*.59),Vector3(1.6,.14,.55),wood,false)
 	for i in 6:
 		B.add_box(village,Vector3(-10,.16,23.4+i*.59),Vector3(1.6,.14,.55),wood,false)
 	for row in [["village",Vector3(-10,0,25.1),0],["well",Vector3(18,0,.5),1]]:
@@ -268,3 +263,43 @@ func sell():
 	for i in Fishing.FISH.size(): q.get_ref().set_st("fish%d"%i,0)
 	SaveManager.add_gold(total)
 	h._toast("Bán cá • +%d vàng"%total)
+
+# One signed distance field drives both the recessed bed and the walkable banks.
+func _channel(village:Node3D,path:PackedVector2Array)->void:
+	var floor_mesh:=SurfaceTool.new()
+	floor_mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var body:=StaticBody3D.new()
+	body.name="CreekBanks"
+	body.set_meta("vroad",true)
+	village.add_child(body)
+	var stride:=121
+	for row in 102:
+		var run:=-1
+		for col in stride:
+			var p:=Vector2(-32+col*.25,18+row*.25)
+			var d:float=W.dist_to_line(p,path)-1.29
+			for pool in [Vector4(-8,28,3.82,2.85),Vector4(-28,21,2.55,1.92),Vector4(-13.2,42.05,3,2.2)]:
+				d=minf(d,(((p-Vector2(pool.x,pool.y))/Vector2(pool.z,pool.w)).length()-1.)*pool.w)
+			var depth:float=1.-smoothstep(-.45,.45,d)
+			floor_mesh.set_uv(p)
+			floor_mesh.set_normal(Vector3.UP)
+			floor_mesh.set_color(Color.WHITE.lerp(Color("897660"),smoothstep(.0,.42,depth)))
+			floor_mesh.add_vertex(Vector3(p.x,-.51*depth,p.y))
+			if row>0 and col>0:
+				var a:=row*stride+col
+				for k in [a-stride-1,a-stride,a,a-stride-1,a,a-1]: floor_mesh.add_index(k)
+			var plank:=absf(p.x+10)<.87 and p.y<26.62
+			var wet:=d< -.2 and not plank
+			if wet and run<0: run=col
+			if not wet and run>=0:
+				W._blocker_shape(body,Vector2(-32+(run+col-1)*.125,p.y),Vector3((col-run)*.25,2,.25),0)
+				run=-1
+	var mesh:=MeshInstance3D.new()
+	mesh.mesh=floor_mesh.commit()
+	mesh.set_meta("vroad",true)
+	var ground:=ShaderMaterial.new()
+	ground.shader=preload("res://shaders/valley_floor.gdshader")
+	ground.set_shader_parameter("grass",preload("res://assets/hd2d/octo/grass_top.png"))
+	ground.set_shader_parameter("channel",true)
+	mesh.material_override=ground
+	village.add_child(mesh)

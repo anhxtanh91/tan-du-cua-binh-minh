@@ -656,6 +656,7 @@ static func _stream_blockers(parent: Node3D, stream: PackedVector2Array, bridges
 	parent.add_child(body)
 	var deck_half := 1.3 - 0.05      # nửa bề rộng mặt cầu (W = 2.6 trong _build_bridge)
 	var cell := 0.5
+	var lip:=4.48
 	var i: int = 0
 	while i < stream.size() - 1:
 		var a: Vector2 = stream[i]
@@ -671,10 +672,10 @@ static func _stream_blockers(parent: Node3D, stream: PackedVector2Array, bridges
 			if c.distance_to(br["pos"]) < float(br["len"]) * 0.5 + 3.0:
 				near.append(br)
 		if near.is_empty():
-			_blocker_shape(body, c, Vector3(seg_len, 4.0, RAVINE_R * 2.0 - 0.1), atan2(-d.y, d.x))
+			_blocker_shape(body, c, Vector3(seg_len, 4.0, lip * 2.0), atan2(-d.y, d.x))
 			continue
-		var k: float = -RAVINE_R + cell * 0.5
-		while k < RAVINE_R:
+		var k: float = -lip + cell * 0.5
+		while k < lip:
 			var p: Vector2 = c + n * k
 			var on_deck := false
 			for br in near:

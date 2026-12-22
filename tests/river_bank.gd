@@ -35,6 +35,14 @@ func _ready():
 		key(KEY_D,false)
 		ok=ok and game._cur_zone=="village" and game._player.position.x> -22.2
 		print("BANK E ",game._player.position," ",game._cur_zone)
+	# At the same latitude the creek blocks wading, but the jetty is accessible.
+	for x in [-15.0,-10.0]:
+		game._player.position=Vector3(x,.05,20.75)
+		key(KEY_S,true)
+		for i in 68: await get_tree().physics_frame
+		key(KEY_S,false)
+		print("CREEK ",x," ",game._player.position)
+		ok=ok and (game._player.position.z<22.1 if x< -11 else game._player.position.z>24.1)
 	game._set_clock(1380)
 	for i in 38: await get_tree().physics_frame
 	ok=ok and game._night_glow.visible and game._night_glow.light_energy>.5

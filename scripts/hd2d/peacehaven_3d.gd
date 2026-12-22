@@ -3582,6 +3582,7 @@ func _animate_sched_npc(n: Dictionary) -> void:
 func _village_paths(root: Node3D) -> void:
 	# Dải sỏi trên từng cốt, kết thúc ở chiếu nghỉ.
 	var paths := [
+		[0, 3.9, [Vector2(0,24),Vector2(-.48,30),Vector2(0,32),Vector2(3.42,36.16),Vector2(7,40),Vector2(9.56,43.41)]],
 		[0, 3.1, [Vector2(-25.6, 0), Vector2(-22.8, 0)]],
 		[1.38, 2.8, [Vector2(-20.8, 0), Vector2(-18, 0.25), Vector2(-14.6, 0), Vector2(-10, 0.45), Vector2(-7, 0), Vector2(-4.6, 0)]],
 		[1.38, 3.9, [Vector2(-14.6,-4.3),Vector2(-14.6,0)]],

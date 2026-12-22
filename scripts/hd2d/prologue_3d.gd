@@ -144,6 +144,8 @@ func _ready() -> void:
 	print("BOOT")
 	var atlas_demo:="--atlas" in OS.get_cmdline_user_args()
 	var spring_demo:=false
+	var ravine_demo:=false
+	var bridge_demo:=false
 	var creek_demo:=false
 	var dusk_demo:=false
 	var patrol_demo:="--patrol" in OS.get_cmdline_user_args()
@@ -162,9 +164,11 @@ func _ready() -> void:
 		atlas_demo=query.has("world=atlas")
 		dusk_demo=query.has("time=night")
 		spring_demo=query.has("gate=spring")
+		ravine_demo=query.has("gate=ravine")
+		bridge_demo=query.has("gate=bridge")
 		creek_demo=query.has("gate=creek")
 		patrol_demo=query.has("gate=patrol")
-	demo = spring_demo or creek_demo or atlas_demo or patrol_demo or demo or bees or angler or gate_demo or camp_demo
+	demo = bridge_demo or ravine_demo or spring_demo or creek_demo or atlas_demo or patrol_demo or demo or bees or angler or gate_demo or camp_demo
 	print("PREVIEW ",demo)
 	if demo:
 		SaveManager.set_flag("south_demo", true)
@@ -175,14 +179,19 @@ func _ready() -> void:
 		SaveManager.s("hd2d/zone","village")
 		SaveManager.s("hd2d/pos",[-7,.05,19.8] if angler else ([34,.05,27.5] if bees else [0,.05,17]))
 		if spring_demo: SaveManager.s("hd2d/pos",[-24,.05,24.5])
+		if ravine_demo:
+			SaveManager.s("hd2d/zone","woods")
+			var crossing=preload("res://scripts/hd2d/woods_big.gd")
+			var at:Vector2=crossing._find_bridges({"main":crossing.smooth(crossing.PATHS.main,.4)},crossing.smooth(crossing.STREAM,.8))[0].pos
+			SaveManager.s("hd2d/pos",[at.x,.12,at.y])
 		if creek_demo: SaveManager.s("hd2d/pos",[-9.5,.05,42.6])
 		if gate_demo: SaveManager.s("hd2d/pos",[11,.05,42.3])
 		if camp_demo:
 			SaveManager.s("hd2d/zone","camp")
 			SaveManager.s("hd2d/pos",[6.7,.05,-.85])
-		if atlas_demo or patrol_demo:
+		if atlas_demo or patrol_demo or bridge_demo:
 			SaveManager.s("hd2d/zone","south")
-			SaveManager.s("hd2d/south",[190,131,12,150] if atlas_demo else [42,-81,1,150])
+			SaveManager.s("hd2d/south",[190,131,12,150] if atlas_demo else ([15,-104,1,150] if bridge_demo else [42,-81,1,150]))
 			if atlas_demo:
 				SaveManager.set_stage("MQ_02_BLIND_LIGHTHOUSE",4)
 				SaveManager.set_quest("MQ_02_BLIND_LIGHTHOUSE","COMPLETED")
@@ -206,7 +215,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.53"
+	tag.text = "OPEN WORLD  •  1.54"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)

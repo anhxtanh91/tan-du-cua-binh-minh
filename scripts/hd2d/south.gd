@@ -85,6 +85,9 @@ func _ready() -> void:
 	print("SOUTH coast")
 	add_child(coast)
 	coast.make()
+	# A pre-1.54 save may be on the old strip of wood outside the bridge rails.
+	if saved is Array and saved.size()>=3:
+		pos=restore_bank(pos)
 	print("SOUTH camera")
 	coast.cart.visible=waypoint<3
 	coast.flame.visible=SaveManager.flag("mq02_outcome")=="BURNED_OWN_ARM_FUEL"
@@ -116,7 +119,7 @@ func _ready() -> void:
 	if host!=null:
 		hero.hide()
 		standby()
-	print("HD2D SOUTH 1.53 READY demo=",demo)
+	print("HD2D SOUTH 1.54 READY demo=",demo)
 
 func _exit_tree() -> void:
 	snd.stop()
@@ -171,7 +174,7 @@ func build_ui() -> void:
 	task=label(strip,10,18,300,19,12,"fff5d3")
 	var tag:=label(hud,332,11,139,17,10,"ffe4ac")
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	tag.text="CH. 02    /    1.53"
+	tag.text="CH. 02    /    1.54"
 	strip.visible=host==null
 	tag.visible=host==null
 	hint=label(hud,0,244,480,19,11,"ffe6ac")
@@ -468,6 +471,15 @@ func side(i:int,found:bool) -> void:
 			talk([["Đã hoàn thành",job[3+n]+"   •   "+str(SaveManager.ITEM_NAMES.get(reward,""))+("   +%d vàng"%gold if gold>0 else "")]]))
 	else: talk([[job[0],"Chuyện đó đã khép lại rồi, Kael."]])
 
+func restore_bank(at:Vector2)->Vector2:
+	if walkable(at): return at
+	for i in range(1,41):
+		for n in 24:
+			var check:=at+Vector2.RIGHT.rotated(n*TAU/24.)*(i*.25)
+			if walkable(check) and walkable(check+Vector2(.18,0)) and walkable(check-Vector2(.18,0)):
+				return check
+	return at
+
 func walkable(p:Vector2) -> bool:
 	var world:=p+Vector2(0,170)
 	if host!=null and world.y<46:
@@ -477,15 +489,20 @@ func walkable(p:Vector2) -> bool:
 	if p.y< -117 and p.x> -170 and p.x<68:
 		if p.x< -25.7: return false
 		if p.y< -137: return absf(p.x)<2.2
-	if (p-P).x>14.1 and (p-P).x<22 and absf(p.y-P.y-5)<9: return false
+	var gate:=p-P
+	if gate.x>14.25 and gate.x<15.55 and absf(gate.y-5)<4: return false
+	if gate.x>18.65 and gate.x<21.35 and absf(gate.y-4)<11.8: return false
+	for tower_z in [1,9]:
+		if gate.distance_squared_to(Vector2(19,tower_z))<6.76: return false
 	if SaveManager.stage(Q)<4:
-		if (p.x>48.1 and (p.x>62.75 or p.y> -119)) or p.y>63 or (p.x>14 and p.y> -68): return false
+		if (p.x>52.8 and (p.x>62.75 or p.y> -119)) or p.y>63 or (p.x>14 and p.y> -68): return false
 		if waypoint<3 and p.y> -78: return false
 	var h:=p-H
+	if h.y>=24.45 and h.y<29 and absf(h.x+14)<1.38: return true
 	if h.y>=29 and h.x>=-35 and h.x<=6 and h.y<55:
-		for r in [Rect2(-15.38,28.6,2.76,7.5),Rect2(-22.85,34,17.6,4),Rect2(-29.35,34.91,7.1,2.18),Rect2(-15.22,37.6,2.44,8.15),Rect2(-20.91,44.15,7.5,1.65),Rect2(-6.09,28.2,2.18,8.1)]:
+		for r in [Rect2(-15.38,24.45,2.76,11.65),Rect2(-22.85,34,17.6,4),Rect2(-29.35,34.91,7.1,2.18),Rect2(-15.22,37.6,2.44,8.15),Rect2(-20.91,44.15,7.5,1.65),Rect2(-6.09,28.2,2.18,8.1)]:
 			if r.has_point(h): return true
-		return false
+		return coast.atlas.sample(p).b8<225 and coast.atlas.can_walk(p)
 	var tower:=p-T
 	if tower.x< -28 and absf(tower.y-36)<9:
 		if SaveManager.stage(Q)==0 and tower.x< -29: return false

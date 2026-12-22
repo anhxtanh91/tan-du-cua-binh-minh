@@ -34,7 +34,7 @@ func build(owner_coast)->void:
 	plane.subdivide_depth=111
 	mat.shader=preload("res://shaders/atlas.gdshader")
 	mat.set_shader_parameter("atlas",TEX)
-	for pair in [["grass","octo/grass_top"],["dirt","road_dirt"],["rock","octo/terrace_side"],["timber","wood_plank_floor"]]:
+	for pair in [["grass","octo/grass_top"],["dirt","road_dirt"],["rock","octo/terrace_side"]]:
 		mat.set_shader_parameter(pair[0],load("res://assets/hd2d/"+pair[1]+".png"))
 	plane.material=mat
 	surface.mesh=plane
@@ -89,7 +89,7 @@ func span(at:Vector2)->void:
 			dir=d
 	var root:=Node3D.new()
 	add_child(root)
-	root.position=c.xyz(mid)
+	root.position=c.xyz(mid,.04)
 	root.rotation.y=-dir.angle()
 	for i in range(-16,17):
 		c.block(Vector3(i*.45,0,0),Vector3(.445,.1,3.2),"e0b579","bridge/plank_"+str(absi(i)%4),root)
@@ -112,11 +112,14 @@ func can_walk(p:Vector2)->bool:
 		if p.distance_squared_to(fort)<4.4: return false
 	if p.x< -454 or p.x>699 or p.y< -287 or p.y>955: return false
 	var v:=sample(p)
-	if v.b8>225:
-		for b in bridges:
-			var q:Vector2=(p-b[0]).rotated(-b[1].angle())
-			if absf(q.x)<7.4 and absf(q.y)<1.46: return true
-		return v.g8<81
+	for bridge in bridges:
+		var along:Vector2=p-bridge[0]
+		if along.length_squared()>60: continue
+		var q:=along.rotated(-bridge[1].angle())
+		if absf(q.x)<7.4:
+			if absf(q.y)<1.28: return true
+			if absf(q.y)<1.86: return false
+	if v.b8>225: return false
 	if v.b8>175 and v.g8>86: return false
 	if v.g8<91: return true
 	for item in blockers.get(Vector2i((p/16).floor()),[]):
@@ -149,7 +152,7 @@ func populate(key:Vector2i)->void:
 			continue
 		var prop=c.sprite("hd2d/octo/"+("pine_"+str(i%4) if tree else "grass_clump"),pos,rng.randf_range(4.3,7.6) if tree else rng.randf_range(.26,.68))
 		prop.reparent(group,false)
-		if tree: blockers[key].append([p,.31])
+		if tree: blockers[key].append([p,.16])
 func update(p:Vector2)->void:
 	var center:=Vector2i((p/16).floor())
 	if center!=prev:
@@ -171,4 +174,5 @@ func update(p:Vector2)->void:
 		if (k-center).length_squared()>2: continue
 		for n in chunks[k].get_children():
 			var d:Vector3=n.position-c.xyz(p)
-			n.visible=not (d.z>0 and d.z<7 and absf(d.x)<2 and d.y>1.2)
+			# Leave nearby trunks visible so the player can see what blocks the path.
+			n.visible=not (d.z>1.15 and d.z<7 and absf(d.x)<2 and d.y>1.2)

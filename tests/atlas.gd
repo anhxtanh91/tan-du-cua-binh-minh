@@ -16,6 +16,10 @@ func _ready()->void:
 		print("TUNNEL ",line.size()," missed ",missed)
 		if missed!=0: ok=false
 	for bridge in terrain.bridges:
+		if terrain.sample(bridge[0]).b8!=250: ok=false
+		for side in [-1,1]:
+			var rail:Vector2=bridge[0]+bridge[1].orthogonal()*side*1.58
+			if terrain.can_walk(rail) or not game.walkable(game.restore_bank(rail)): ok=false
 		for i in range(-6,7):
 			if not game.walkable(bridge[0]+bridge[1]*i): ok=false
 	print("BRIDGES ",terrain.bridges.size())
