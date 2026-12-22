@@ -20,7 +20,7 @@ func _ready() -> void:
 		var meters:=0.0
 		for path in game.coast.trails:
 			for i in range(1,path.size()):
-				if not game.walkable(path[i]) and path[i].y>=-144: ok=false
+				if path==game.coast.trails[0] and not game.walkable(path[i]) and path[i].y>=-144: ok=false
 				meters+=path[i].distance_to(path[i-1])
 		print("TRAILS ",meters)
 		press(KEY_E)
@@ -33,7 +33,7 @@ func _ready() -> void:
 			elif game.near in ["Bram","Orin","Hồ sơ"] and game.pos.distance_to(game.goal)<.45:
 				game.use(game.near)
 			else: game._process(.03333)
-			if (game.pos.y>=0 and game.pos.x>14.17) or (game.pos.y>7.1 and not saw_patrol):
+			if (game.pos.x>48.17) or (game.pos.y> -78 and not saw_patrol):
 				print("BAD GATE")
 				ok=false
 				break

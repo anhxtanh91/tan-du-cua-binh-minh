@@ -103,11 +103,12 @@ func _build() -> void:
 	var under := _rect(Vector2.ZERO, Vector2(W, H), Color(0.05, 0.035, 0.02, 1.0))
 	under.name = "Under"
 	map_tex = TextureRect.new()
-	map_tex.texture = _tex("res://assets/ui/aethelgard.webp")
+	map_tex.texture = _tex("res://assets/ui/atlas.webp")
 	map_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	map_tex.stretch_mode = TextureRect.STRETCH_SCALE
 	map_tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	map_tex.size = Vector2(W, H)
+	map_tex.size = Vector2(226,245)
+	map_tex.position=Vector2(129,9)
 	map_tex.modulate = Color(1.0, 0.92, 0.78)
 	map_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(map_tex)
@@ -368,13 +369,13 @@ func _refresh_side() -> void:
 	_set_bar("st", stv / mst, "%d/%d" % [ceili(stv), int(mst)])
 	_set_bar("mr", rot / 100.0, "%d%%" % int(rot))
 	region_label.text = "Đang ở:\n" + _region()
-	var uv: Vector2 = MAP_UV.get(_zone(), MAP_UV["village"])
+	var coord:=Vector2(746,202)
 	if _zone()=="south":
-		var p:Vector2=host.get("south").pos
-		uv=Vector2(.32,.2).lerp(Vector2(.405,.32),clampf((p.y+144)/149,0,1))
-		if p.y>5: uv=Vector2(.405,.32).lerp(Vector2(.21,.39),clampf((p.y-5)/30,0,1))
-		if p.x< -25 and p.y>28: uv=Vector2(.14,.38)
-	var at := uv * Vector2(W, H)
+		coord+=(host.get("south").pos+Vector2(0,170))/.62
+	elif host!=null and host.get("_player")!=null and _zone() in host.OUTDOOR_ZONES:
+		var here:Vector3=host._player.position
+		coord+=Vector2(here.x,here.z)/.62
+	var at:=Vector2(129,9)+coord*Vector2(226.0/1887.0,245.0/2047.0)
 	pin.position = at - Vector2(4, 12)
 	pin.pivot_offset = Vector2(4, 12)
 	pin_label.position = at + Vector2(6, -14)
@@ -497,8 +498,21 @@ func _show_tab() -> void:
 		(tab_labels[i] as Label).add_theme_color_override("font_color", GOLD if i == tab_i else Color(0.86, 0.80, 0.68))
 	var id: String = TABS[tab_i][0]
 	pane.visible = id != "map"
-	map_tex.texture=_tex("res://assets/ui/peacehaven_south.webp" if regional else "res://assets/ui/aethelgard.webp")
-	pin.visible = id == "map" and not regional
+	map_tex.texture=_tex("res://assets/ui/atlas.webp")
+	map_tex.size=Vector2(226,245)
+	map_tex.position=Vector2(129,9)
+	if regional:
+		var crop:=AtlasTexture.new()
+		crop.atlas=map_tex.texture
+		var coord:Vector2=Vector2(746,202)+(host.south.pos+Vector2(0,170))/.62
+		var factor:=Vector2(crop.atlas.get_size())/Vector2(1887,2047)
+		crop.region=Rect2((coord-Vector2(175,190))*factor,Vector2(350,380)*factor)
+		map_tex.texture=crop
+	_refresh_side()
+	pin.visible = id == "map"
+	if regional:
+		pin.position=Vector2(238,119)
+		pin_label.position=Vector2(248,117)
 	pin_label.visible = pin.visible
 	pane_title.text = TABS[tab_i][1]
 	rows = _build_rows()

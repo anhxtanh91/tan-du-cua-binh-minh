@@ -2,14 +2,17 @@ extends Node3D
 ## MQ_02_BLIND_LIGHTHOUSE • south of Peacehaven, one continuous playable coast.
 const Coast=preload("res://scripts/hd2d/south_coast.gd")
 const Q="MQ_02_BLIND_LIGHTHOUSE"
-const ROAD=Coast.ROAD
+const P=Coast.Atlas.P
+const H=Coast.Atlas.H
+const T=Coast.Atlas.T
+const ROUTES=Coast.Atlas.PATHS
 const SIDE=["SQ_02_01_SUNKEN_BELL","SQ_02_02_WHALE_OIL_FLAME","SQ_02_03_WRECK_OF_THE_DAWN","SQ_02_04_PROMISE_TO_THE_DEEP"]
 const JOBS=[
 	["Tide","Tìm la bàn dưới xác tàu ở cuối cầu phía nam.","Nhật ký thú nhận Tide đã đẩy sáu thủy thủ xuống biển để thoát thân.","Công bố nhật ký","Giữ kín bí mật","EXPOSED_CAPTAIN","COVERED_CAPTAIN","item_silver_hook","item_west_treasure_map",220],
 	["Hanna","Lấy dầu trong kho dưới bậc thang hải đăng.","Vex thú nhận dầu được nấu từ xác bệnh nhân. Khói của nó gây mù.","Phá thùng dầu","Giao dầu cho Hanna","DESTROYED_TAINTED_OIL","DELIVERED_TO_HANNA","item_old_bronze_lantern","",160],
 	["Doran","Tìm sổ hạm đội ở cửa hang, cuối cầu phía đông.","Tờ lệnh trong hộp chì cho thấy Doran tráo thuốc giải lấy chỗ chở vàng.","Giao sổ cho Bram","Đòi tiền bịt miệng","RETURNED_MANIFEST_PUBLIC","BLACKMAILED_DORAN","item_flagship_broken_sword","item_anti_rot_ring",300],
 	["Lena","Tìm dây chuyền san hô ở mỏm đá phía nam chân tháp.","Bên dây chuyền có tờ biên nhận. Aldous lấy tiền làm lễ rồi đem đánh bạc.","Đòi lại 100 vàng","Buộc Aldous làm lễ","TOLD_TRUTH_TO_LENA","KEPT_ILLUSION","","item_fisher_charm",0]]
-const MARKS={
+var MARKS={
 	"Câu cá biển":Vector2(-14,32.2),
 	"Peacehaven":Vector2(0,0),"Tuần tra":Vector2(13.6,5),"Bram":Vector2(-15.7,35.2),
 	"Orin":Vector2(-34.5,37.13),"Hồ sơ":Vector2(-36.7,37.15),
@@ -44,7 +47,7 @@ var options:Array=[]
 var chosen:=0
 var finish:=Callable()
 var near:=""
-var arrow:Label
+var arrow:Polygon2D
 var snd:=AudioStreamPlayer.new()
 var wraith:Sprite3D
 var goal:Vector2
@@ -55,17 +58,29 @@ var ritual:=false
 var closeup:=0.0
 var locked:=false
 
+func offset_for(id:String)->Vector2:
+	if id in ["guard","guard2","elder_f","Tuần tra"]: return P
+	if id in ["Orin","orin","Hồ sơ","San hô","Kho dầu"]: return T
+	return H
+
 func _ready() -> void:
 	print("SOUTH boot")
+	for key in MARKS:
+		MARKS[key]+=offset_for(key)
+
 	demo=SaveManager.flag("south_demo")==true
 	SaveManager.s("kael_status/current_chapter",2)
 	if SaveManager.quest(Q)=="LOCKED": SaveManager.set_quest(Q,"ACTIVE")
 	var saved=SaveManager.g("hd2d/south",[])
-	if saved is Array and saved.size()==3:
+	if saved is Array and saved.size()>=3:
 		pos=Vector2(saved[0],saved[1])
+		if saved.size()==3 and pos.y> -118:
+			if pos.y>=24: pos+=T if pos.x< -28 else H
+			elif pos.y>=0: pos=P+Vector2(8,5)
+			else: pos=Vector2(10,-122)
 		waypoint=clampi(int(saved[2]),1,12)
 	elif SaveManager.stage(Q)>0:
-		pos=Vector2(-14,36)
+		pos=H+Vector2(-14,36)
 		waypoint=10
 	print("SOUTH coast")
 	add_child(coast)
@@ -77,14 +92,14 @@ func _ready() -> void:
 	cam.current=true
 	cam.fov=36
 	hero=actor("kael",pos)
-	wraith=actor("ghost",Vector2(-35,36.5))
+	wraith=actor("ghost",T+Vector2(-35,36.5))
 	wraith.modulate=Color("83daff")
 	wraith.hide()
 	for row in [["guard",13.63,4.0],["guard2",13.63,6.1],["elder_f",10.15,6.74],["bram",-15.7,35.2],["tide",-14.87,39.5],["hanna",-9.1,34.55],["doran",-5.9,36.3],["lena",-22.7,35.04],["orin",-34.5,37.13],["boy",-19.5,35.1],["merchant",-8,36.95]]:
-		people.append(actor(row[0],Vector2(row[1],row[2])))
-	coast.block(Vector3(-36.7,2.55,37.15),Vector3(.8,.8,.75),"dfbd89","crate_wood")
-	coast.drum(Vector3(-28.45,.5,35.15),.38,.38,1,"94e5ed","barrel_wood")
-	coast.drum(Vector3(-32.7,2.15,38.1),.24,.09,.44,"96efff")
+		people.append(actor(row[0],offset_for(row[0])+Vector2(row[1],row[2])))
+	coast.block(coast.xyz(T)+Vector3(-36.7,2.55,37.15),Vector3(.8,.8,.75),"dfbd89","crate_wood")
+	coast.drum(coast.xyz(T)+Vector3(-28.45,.5,35.15),.38,.38,1,"94e5ed","barrel_wood")
+	coast.drum(coast.xyz(T)+Vector3(-32.7,2.15,38.1),.24,.09,.44,"96efff")
 	add_child(snd)
 	var amb:=ambience
 	add_child(amb)
@@ -101,7 +116,7 @@ func _ready() -> void:
 	if host!=null:
 		hero.hide()
 		standby()
-	print("HD2D SOUTH 1.49 READY demo=",demo)
+	print("HD2D SOUTH 1.50 READY demo=",demo)
 
 func _exit_tree() -> void:
 	snd.stop()
@@ -113,14 +128,14 @@ func actor(id:String,p:Vector2) -> Sprite3D:
 	a.texture=load("res://assets/anim8/"+id+".png")
 	a.hframes=12
 	a.vframes=16
-	a.pixel_size=.042
-	a.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	a.pixel_size={"elder_f":.031,"guard":.033,"guard2":.034,"ghost":.042}.get(id,.035)
+	a.shaded=id!="ghost"
 	a.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	a.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
-	a.offset=Vector2(0,28)
+	a.offset=Vector2(0,29 if id=="elder_f" else (28 if id.begins_with("guard") else 27))
 	a.position=coast.xyz(p,coast.deck(p)+.08)
 	add_child(a)
-	var shadow:=coast.drum(Vector3.ZERO,.45,.45,.016,"423325","",10,a)
+	var shadow:=coast.drum(Vector3.ZERO,.34,.34,.016,"423325","",10,a)
 	shadow.scale.z=.61
 	shadow.position.y=-.015
 	return a
@@ -156,14 +171,16 @@ func build_ui() -> void:
 	task=label(strip,10,18,300,19,12,"fff5d3")
 	var tag:=label(hud,332,11,139,17,10,"ffe4ac")
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	tag.text="CH. 02    /    1.49"
+	tag.text="CH. 02    /    1.50"
 	strip.visible=host==null
 	tag.visible=host==null
 	hint=label(hud,0,244,480,19,11,"ffe6ac")
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	hint.visible=host==null
-	arrow=label(hud,0,0,26,26,19,"ffce63")
-	arrow.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	arrow=Polygon2D.new()
+	arrow.polygon=PackedVector2Array([Vector2(8,0),Vector2(-5,-5),Vector2(-2,0),Vector2(-5,5)])
+	arrow.color=Color("ffd468")
+	hud.add_child(arrow)
 	dialog=panel(15,155,450,106)
 	speaker=label(dialog,14,6,420,18,12,"ffca77")
 	words=label(dialog,14,28,422,53,13,"fff6db")
@@ -285,7 +302,7 @@ func enter_road(at:Vector2) -> void:
 	refresh()
 	update_view(0)
 	host._sync_hud()
-	if pos.x< -29.3 and pos.y< -118:
+	if pos.x< -29.3 and pos.x> -30.5 and absf(pos.y+129.9)<1.6:
 		pos=Vector2(-29.5,-129.9)
 		cross_north("camp")
 
@@ -303,7 +320,7 @@ func checkpoint() -> void:
 	if host!=null:
 		host.menu_save_state()
 	else:
-		SaveManager.s("hd2d/south",[pos.x,pos.y,waypoint])
+		SaveManager.s("hd2d/south",[pos.x,pos.y,waypoint,150])
 		SaveManager.s("hd2d/zone","south")
 		SaveManager.s("hd2d/region",place.text)
 	SaveManager.save_game()
@@ -329,7 +346,7 @@ func nearest() -> String:
 	return closest
 
 func refresh() -> void:
-	goal=ROAD[waypoint]
+	goal=approach()
 	target=""
 	var st:=SaveManager.stage(Q)
 	if waypoint<3:
@@ -348,9 +365,9 @@ func refresh() -> void:
 	else:
 		task.text="Đã xong Chương 2   •   Đồi Windswept"
 	if target!="": goal=MARKS[target]
-	if target=="Orin": goal=Vector2(-34,36.5)
-	if target=="Hồ sơ": goal=Vector2(-36.55,37)
-	if target=="Bram": goal=Vector2(-14.95,36)
+	if target=="Orin": goal=T+Vector2(-34,36.5)
+	if target=="Hồ sơ": goal=T+Vector2(-36.55,37)
+	if target=="Bram": goal=H+Vector2(-14.95,36)
 	print("SOUTH stage=",st," waypoint=",waypoint)
 
 func patrol() -> void:
@@ -454,58 +471,48 @@ func side(i:int,found:bool) -> void:
 	else: talk([[job[0],"Chuyện đó đã khép lại rồi, Kael."]])
 
 func walkable(p:Vector2) -> bool:
-	if p.y<0:
-		if host!=null:
-			var world:=Vector2(p.x,p.y+host.SEAM)
-			if world.y<46:
-				for post in host.BUILDERS.SOUTH_POSTS:
-					if world.distance_squared_to(Vector2(post.x,post.z))<.88: return false
-			if world.y<46 and host.village_radius(world)<44.2 and not host.at_south_opening(world): return false
-		return coast.valley_walk(p)
-	if p.x>14.17: return false
-	if waypoint<3 and p.y>7.1: return false
-	if p.x< -29 and SaveManager.stage(Q)==0: return false
-	if p.y<25:
-		for i in 7:
-			var d:=p.distance_to(Geometry2D.get_closest_point_to_segment(p,ROAD[i],ROAD[i+1]))
-			if d<(1.64 if i<2 else 1.22): return true
-	if Rect2(-23,24.55,20,4.45).has_point(p):
-		return p.x< -9 or p.y>27.4
-	for r in [Rect2(-15.32,28.6,2.64,6.6),Rect2(-22.85,34,17.6,4),Rect2(-29.35,34.91,7.1,2.18),Rect2(-37.5,35,8.4,2.5),Rect2(-37.5,36.6,5.1,1.65),Rect2(-15.22,37.6,2.44,8.15),Rect2(-20.91,44.15,7.5,1.65),Rect2(-6.09,28.2,2.18,8.1)]:
-		if r.has_point(p): return true
-	return false
+	var world:=p+Vector2(0,170)
+	if host!=null and world.y<46:
+		for post in host.BUILDERS.SOUTH_POSTS:
+			if world.distance_squared_to(Vector2(post.x,post.z))<.88: return false
+		if host.village_radius(world)<44.2 and not host.at_south_opening(world): return false
+	if p.y< -117 and p.x> -170 and p.x<68:
+		if p.x< -28.4: return p.x>=-30 and absf(p.y+129.9)<1.6
+		if p.y< -137: return absf(p.x)<2.2
+	if (p-P).x>14.1 and (p-P).x<22 and absf(p.y-P.y-5)<9: return false
+	if SaveManager.stage(Q)<4:
+		if p.x>48.1 or p.y>63 or (p.x>14 and p.y> -68): return false
+		if waypoint<3 and p.y> -78: return false
+	var h:=p-H
+	if h.y>=29 and h.x>=-35 and h.x<=6 and h.y<55:
+		for r in [Rect2(-15.38,28.6,2.76,7.5),Rect2(-22.85,34,17.6,4),Rect2(-29.35,34.91,7.1,2.18),Rect2(-15.22,37.6,2.44,8.15),Rect2(-20.91,44.15,7.5,1.65),Rect2(-6.09,28.2,2.18,8.1)]:
+			if r.has_point(h): return true
+		return false
+	var tower:=p-T
+	if tower.x< -28 and absf(tower.y-36)<9:
+		if SaveManager.stage(Q)==0 and tower.x< -29: return false
+		return Rect2(-37.5,34.85,10,2.7).has_point(tower) or Rect2(-37.5,36.6,5.1,1.65).has_point(tower)
+	return coast.atlas.can_walk(p)
 
 func approach(from_point:Vector2=pos) -> Vector2:
-	# Rejoin the main trail at the downstream end of whichever loop Kael chose.
+	var index:=0 if waypoint<3 else (1 if SaveManager.stage(Q)==0 else 2)
+	var line=ROUTES[index]
 	var best:=INF
-	var next:=Vector2.ZERO
-	for path in coast.trails:
-		var line:PackedVector2Array=path
-		for i in range(line.size()-(1 if path==coast.trails[0] else 4)):
-			var d:=from_point.distance_squared_to(line[i])
-			if d<best:
-				best=d
-				next=line[mini(i+4,line.size()-1)]
-	return next
-
-func follow() -> Vector2:
-	if pos.y<0: return pos.direction_to(goal)
-	if pos.y>=24 and pos.y<=29 and waypoint>=10 and absf(pos.x+14)<.8: return Vector2.DOWN
-	if pos.y < 24 and waypoint>=8:
-		for i in range(7,0,-1):
-			if pos.distance_to(Geometry2D.get_closest_point_to_segment(pos,ROAD[i-1],ROAD[i]))<1.73: return pos.direction_to(ROAD[i])
-	if waypoint>=10 and pos.y<35.7 and absf(pos.x+14)<1.6: return Vector2.DOWN
-	# Recover the corridor after free exploration, including the two side piers.
-	if pos.y>38.35 and pos.x> -23:
-		if pos.x< -15.1: return Vector2.RIGHT
-		return Vector2.UP
-	if pos.x> -8 and pos.y>27 and pos.y<34.2:
-		return Vector2.DOWN
-	if pos.y>24.5 and pos.y<29.1 and waypoint>=8 and absf(pos.x+14)>.8:
-		return Vector2(signf(-14-pos.x),0)
-	if pos.y>=34 and waypoint>=10 and absf(pos.y-36)>.34 and absf(goal.x-pos.x)>2:
-		return Vector2(0,signf(36-pos.y))
-	return pos.direction_to(goal)
+	var at:=0
+	for i in line.size():
+		var d:=from_point.distance_squared_to(line[i])
+		if d<best:
+			best=d
+			at=i
+	if index==0 and from_point.x< -2 and from_point.y< -118: line=ROUTES[3]; at=0
+	if line==ROUTES[3]:
+		best=INF
+		for i in line.size():
+			if from_point.distance_squared_to(line[i])<best:
+				at=i
+				best=from_point.distance_squared_to(line[i])
+	while at+1<line.size() and from_point.distance_to(line[at+1])<.65: at+=1
+	return line[mini(at+1,line.size()-1)]
 
 func _process(dt:float) -> void:
 	if locked or map.visible or get_tree().paused: return
@@ -519,34 +526,35 @@ func _process(dt:float) -> void:
 	if not dialog.visible:
 		mv=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 		mv+=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
-		if pos.y<0: goal=approach()
-		elif goal.y<4 and pos.y<5: goal=ROAD[1]
+		if SaveManager.stage(Q)<3:
+			goal=approach()
+			if pos.distance_to(H+Vector2(-14,36))<1.25 and SaveManager.stage(Q)==0: goal=H+Vector2(-14.95,36)
 		if mv==Vector2.ZERO and Input.is_key_pressed(KEY_E) and SaveManager.stage(Q)<4 and goal.distance_to(pos)>.29:
-			mv=follow()
+			mv=pos.direction_to(goal)
 		var step:=mv.normalized()*minf(.22,dt*(6.8 if Input.is_key_pressed(KEY_SHIFT) else 4.65))
 		if walkable(pos+step): pos+=step
 		elif walkable(pos+Vector2(step.x,0)): pos.x+=step.x
 		elif walkable(pos+Vector2(0,step.y)): pos.y+=step.y
 		if mv.length_squared()>.01: face=posmod(roundi(atan2(-mv.x,mv.y)*4/PI),8)
-		if host!=null and pos.x< -29.3 and absf(pos.y+129.9)<1.6:
+		if host!=null and pos.x< -29.3 and pos.x> -30.5 and absf(pos.y+129.9)<1.6:
 			cross_north("camp")
 			return
 		if host!=null and host.at_south_opening(Vector2(pos.x,pos.y+host.SEAM)) and host.village_radius(Vector2(pos.x,pos.y+host.SEAM))<43.1:
 			cross_north()
 			return
-		if waypoint>=3 and pos.y>=0 and pos.y<7 and pos.x<9: goal=ROAD[2]
-		elif waypoint>=3 and pos.x>=9 and pos.y<7 and pos.y>=0: goal=ROAD[3]
-		elif waypoint>=4 and pos.y>=7 and pos.y<14 and pos.x>9: goal=ROAD[3] if pos.y<11 else ROAD[4]
-		if waypoint<3 and pos.x>10.46 and absf(pos.y-5)<2.1:
+		if waypoint<3 and pos.distance_to(P+Vector2(12,5))<1.58:
 			patrol()
-		elif waypoint<12 and (waypoint!=9 or SaveManager.stage(Q)>0) and (pos.distance_to(ROAD[waypoint])<1.0 or (waypoint<8 and pos.distance_to(ROAD[waypoint+1])<1.3)):
-			waypoint+=1
-			if waypoint==7: SaveManager.set_flag("mq02_route","FOREST_EDGE")
-			if waypoint==8: SaveManager.set_flag("mq02_route","HARBOR")
+		elif waypoint>=3 and waypoint<9 and pos.distance_to(H+Vector2(-14,36))<1.3:
+			waypoint=9
 			refresh()
 			checkpoint()
-		if waypoint==9 and pos.distance_to(ROAD[9])<1.2:
-			goal=Vector2(-14.9,36)
+		elif waypoint==3 and pos.x< -100:
+			waypoint=7
+			SaveManager.set_flag("mq02_route","FOREST_EDGE")
+			refresh()
+		elif waypoint==10 and pos.distance_to(T+Vector2(-35,36))<1.3:
+			waypoint=12
+			refresh()
 		near=nearest()
 		hint.text="WASD  •  Đi       E  •  Theo đường       M  •  Bản đồ       C  •  Nhật ký"
 		if near!="": hint.text="[ F ]   "+near+"      ·      M   Bản đồ"
@@ -572,13 +580,16 @@ func _process(dt:float) -> void:
 	update_view(dt)
 
 func update_view(dt:float) -> void:
-	var sea:=smoothstep(16,35,pos.y)
+	var sea:=1.0-smoothstep(25,75,pos.distance_to(H+Vector2(-14,36)))
 	place.text="ĐƯỜNG NAM PEACEHAVEN"
-	if pos.y< -7: task.text="Theo đường xe về phía Trấn Dawnlight"
-	elif task.text=="Theo đường xe về phía Trấn Dawnlight": refresh()
-	if waypoint>=3 and pos.y>=0: place.text="RỪNG DAWNLIGHT"
-	if pos.y>=24: place.text="BẾN THUYỀN GIÓ"
-	if pos.x< -28 and pos.y>28: place.text="HẢI ĐĂNG BÌNH MINH"
+	if waypoint>=3: place.text="RỪNG DAWNLIGHT"
+	if pos.distance_to(H+Vector2(-14,36))<22: place.text="BẾN THUYỀN GIÓ"
+	if pos.distance_to(T+Vector2(-35,36))<18: place.text="HẢI ĐĂNG BÌNH MINH"
+	if SaveManager.stage(Q)>=4 and (pos.x>49 or pos.y>64 or pos.y< -146):
+		place.text="AETHELGARD"
+		for entry in [[1052,687,95,"KINH ĐÔ AURELIA"],[628,1025,84,"SYLVALEN"],[1024,1097,49,"VERITAS"],[1463,1795,139,"AETHELPOT"],[825,396,42,"TRẤN DAWNLIGHT"]]:
+			if pos.distance_to(coast.atlas.point(entry[0],entry[1]))<entry[2]: place.text=entry[3]
+		if coast.atlas.sample(pos).b8==200: place.text="HẦM PHOTONIC" if pos.y<0 else "HẦM IRON SOUL"
 	coast.sky.fog_density=.004+sea*.003
 	coast.sun.light_energy=1.04-.58*sea
 	coast.sky.ambient_light_energy=.63-.16*sea
@@ -596,10 +607,10 @@ func update_view(dt:float) -> void:
 	wraith.position.y=5.22+.17*sin(elapsed*2)
 	wraith.frame=int(elapsed*7)%12
 	closeup=move_toward(closeup,1.0 if ritual else 0.0,dt*1.3)
-	var high:=maxf(smoothstep(26,34,-pos.x),closeup) if pos.y>28 else 0.0
+	var high:=1.0-smoothstep(4,12,pos.distance_to(T+Vector2(-35,36)))
 	var aim:=hero.position+Vector3(0,.82,-.15)
 	aim.y+=high*2.66
-	aim=aim.lerp(Vector3(-34,6.9,35.7),closeup)
+	aim=aim.lerp(coast.xyz(T)+Vector3(-34,6.9,35.7),closeup)
 	focus=focus.lerp(aim,1.0-exp(-dt*9))
 	cam.position=focus+Vector3(0,10.3-high*2,13+high*9)
 	cam.look_at(focus)
@@ -614,5 +625,5 @@ func update_view(dt:float) -> void:
 	var at:=pos+delta.limit_length(3.9)
 	var active_cam:Camera3D=host._cam if host!=null else cam
 	var screen:=active_cam.unproject_position(to_global(coast.xyz(at,coast.deck(at)+2.09+.11*sin(4*elapsed))))
-	arrow.position=Vector2(clampf(screen.x-13,12,442),clampf(screen.y-13,50,207))
-	arrow.text="◆" if delta.length()<2.1 else ["→","↘","↓","↙","←","↖","↑","↗"][posmod(roundi(delta.angle()*4/PI),8)]
+	arrow.position=Vector2(clampf(screen.x,25,455),clampf(screen.y,63,220))
+	arrow.rotation=delta.angle()

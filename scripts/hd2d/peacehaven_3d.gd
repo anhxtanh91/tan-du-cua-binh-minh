@@ -1005,7 +1005,7 @@ func menu_save_state() -> void:
 	## Ghi vùng, vị trí (toạ độ trong vùng), giờ, ngày, máu vào SaveManager trước khi lưu file.
 	var local: Vector3 = _player.position - ZONE_OFFSETS[_cur_zone]
 	if on_coast():
-		SaveManager.s("hd2d/south",[south.pos.x,south.pos.y,south.waypoint])
+		SaveManager.s("hd2d/south",[south.pos.x,south.pos.y,south.waypoint,150])
 	SaveManager.s("hd2d/zone", "south" if on_coast() else _cur_zone)
 	SaveManager.s("hd2d/region",menu_region())
 	SaveManager.s("hd2d/pos", [local.x, maxf(local.y, 0.05), local.z])
@@ -2401,7 +2401,7 @@ func _physics_process(delta: float) -> void:
 		_update_player(delta)
 		var crossing_point:=Vector2(_player.position.x,_player.position.z)
 		var from_gate:=_cur_zone=="village" and at_south_opening(crossing_point) and village_radius(crossing_point)>=43.35
-		var from_camp:=_cur_zone=="camp" and crossing_point.x> -29.1 and absf(crossing_point.y-40.1)<1.6
+		var from_camp:=_cur_zone=="camp" and crossing_point.x> -29.25 and absf(crossing_point.y-40.1)<1.6
 		if south!=null and (from_gate or from_camp):
 			menu_save_state()
 			south.enter_road(Vector2(_player.position.x,_player.position.z-SEAM))

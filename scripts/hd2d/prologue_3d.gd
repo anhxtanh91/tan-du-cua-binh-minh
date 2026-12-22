@@ -142,6 +142,8 @@ func is_hd2d_prologue() -> bool:
 func _ready() -> void:
 	# Direct web playtest starts a temporary run and never writes the campaign file.
 	print("BOOT")
+	var atlas_demo:="--atlas" in OS.get_cmdline_user_args()
+	var patrol_demo:="--patrol" in OS.get_cmdline_user_args()
 	var demo := "--south" in OS.get_cmdline_user_args()
 	var camp_demo := "--camp" in OS.get_cmdline_user_args()
 	var gate_demo := "--gate" in OS.get_cmdline_user_args()
@@ -153,7 +155,10 @@ func _ready() -> void:
 		angler = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("quest=haldor")
 		gate_demo = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("gate=south")
 		camp_demo = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("gate=camp")
-	demo = demo or bees or angler or gate_demo or camp_demo
+		var query=str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&")
+		atlas_demo=query.has("world=atlas")
+		patrol_demo=query.has("gate=patrol")
+	demo = atlas_demo or patrol_demo or demo or bees or angler or gate_demo or camp_demo
 	print("PREVIEW ",demo)
 	if demo:
 		SaveManager.set_flag("south_demo", true)
@@ -167,7 +172,13 @@ func _ready() -> void:
 		if camp_demo:
 			SaveManager.s("hd2d/zone","south")
 			SaveManager.s("hd2d/south",[-26,-129.9,1])
-		SaveManager.s("hd2d/minutes",940)
+		if atlas_demo or patrol_demo:
+			SaveManager.s("hd2d/zone","south")
+			SaveManager.s("hd2d/south",[190,131,12,150] if atlas_demo else [42,-81,1,150])
+			if atlas_demo:
+				SaveManager.set_stage("MQ_02_BLIND_LIGHTHOUSE",4)
+				SaveManager.set_quest("MQ_02_BLIND_LIGHTHOUSE","COMPLETED")
+		SaveManager.s("hd2d/minutes",750)
 		SaveManager.set_flag("hd2d_resume",true)
 		SaveManager.set_flag("mq01_outcome", "SPARED_LYRA_SECRET")
 		process_mode=Node.PROCESS_MODE_DISABLED
@@ -187,7 +198,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.49"
+	tag.text = "OPEN WORLD  •  1.50"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)
