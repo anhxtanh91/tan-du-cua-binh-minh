@@ -19,7 +19,9 @@ var coast:=Coast.new()
 var cam:=Camera3D.new()
 var hero:Sprite3D
 var people: Array=[]
-var pos:=Vector2.ZERO
+var host
+var pos:=Vector2(0,Coast.NORTH)
+var on_road:=false
 var face:=0
 var elapsed:=0.0
 var waypoint:=1
@@ -93,9 +95,11 @@ func _ready() -> void:
 	focus=coast.xyz(pos,coast.deck(pos)+.82)
 	update_view(0)
 	refresh()
-	if waypoint==1:
-		talk([["CHƯƠNG 2    /    NGỌN HẢI ĐĂNG MÙ","Khói đen rỉ qua lớp băng, trỏ về phía biển. Trước mặt Kael, hai vệt bánh xe chạy về Trấn Dawnlight."],["Kael","Ta sẽ hỏi đường ở cổng trấn.\n\nWASD để đi, hoặc giữ E để theo đường. M mở bản đồ."]])
-	print("HD2D SOUTH 1.41 READY demo=",demo)
+	hud.layer=42
+	if host!=null:
+		hero.hide()
+		standby()
+	print("HD2D SOUTH 1.42 READY demo=",demo)
 
 func _exit_tree() -> void:
 	snd.stop()
@@ -150,7 +154,7 @@ func build_ui() -> void:
 	task=label(strip,10,18,300,19,12,"fff5d3")
 	var tag:=label(hud,332,11,139,17,10,"ffe4ac")
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	tag.text="CH. 02    /    1.41"
+	tag.text="CH. 02    /    1.42"
 	hint=label(hud,0,244,480,19,11,"ffe6ac")
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	arrow=label(hud,0,0,26,26,19,"ffce63")
@@ -233,26 +237,50 @@ func _input(e:InputEvent) -> void:
 			if SaveManager.stage(SIDE[i])==2: log_text+="Về gặp "+JOBS[i][0]+"    "
 		talk([["Nhật ký   /   "+str(SaveManager.gold())+" vàng",log_text if log_text!="" else "Gặp Tide, Hanna, Doran và Lena trên cầu cảng để nhận việc."]])
 	elif k==KEY_ESCAPE:
-		if demo:
-			talk([["Chơi thử Chương 2","Phiên thử này được tách khỏi bản lưu chính."]],["Tiếp tục","Chơi lại từ đầu chương"],func(n:int):
-				if n==1:
-					SaveManager.reset()
-					SaveManager.set_flag("south_demo",true)
-					SaveManager.set_flag("mq01_outcome","SPARED_LYRA_SECRET")
-					get_tree().reload_current_scene())
-		else:
-			talk([["Hành trình","Bạn có muốn quay về Peacehaven?"]],["Tiếp tục","Lưu và về làng"],func(n:int):
-				if n==1: go_home())
+		checkpoint()
+		talk([["Hành trình","WASD · Di chuyển     Shift · Chạy     M · Bản đồ\nE · Theo đường chính     C · Nhật ký"]])
 
-func go_home() -> void:
-	if demo: return
-	locked=true
-	SaveManager.s("hd2d/south",[pos.x,pos.y,waypoint])
-	SaveManager.s("hd2d/zone","village")
-	SaveManager.s("hd2d/pos",[0,.05,11.6])
-	SaveManager.set_flag("hd2d_resume",true)
+func standby() -> void:
+	on_road=false
+	hud.hide()
+	ambience.stream_paused=true
+	set_process(false)
+	set_process_input(false)
+	host._cam.make_current()
+	coast.breeze(Vector2(0,Coast.NORTH),0)
+
+func enter_road(at:Vector2) -> void:
+	pos=at
+	on_road=true
+	SaveManager.s("kael_status/current_chapter",2)
+	host._hud.hide()
+	host._hud.process_mode=Node.PROCESS_MODE_DISABLED
+	host._player.velocity=Vector3.ZERO
+	host._p_dash_t=0.0
+	host._slash_t=0.0
+	host._p_sitting=false
+	set_process(true)
+	set_process_input(true)
+	hud.show()
+	ambience.stream_paused=false
+	focus=coast.xyz(pos,.85)
+	cam.make_current()
+	refresh()
+	update_view(0)
+
+func cross_north() -> void:
+	standby()
+	host._hud.process_mode=Node.PROCESS_MODE_INHERIT
+	host._hud.show()
+	host._player.position=Vector3(pos.x,.06,25.8)
+	host._safe_floor=host._player.position
+	host._player.velocity=Vector3.ZERO
+	host._cam_target=host._compute_cam_desired()
+	host._cam.global_transform=cam.global_transform
+	host._update_view(true)
+	host._sync_hud()
+	host.menu_save_state()
 	SaveManager.save_game()
-	get_tree().change_scene_to_file("res://scenes/HD2D_Peacehaven.tscn")
 
 func checkpoint() -> void:
 	if demo: return
@@ -271,7 +299,7 @@ func nearest() -> String:
 	var closest:=""
 	var dist:=2.34
 	for key in MARKS:
-		if key=="Peacehaven" and demo: continue
+		if key=="Peacehaven": continue
 		if key=="Hồ sơ" and SaveManager.stage(Q)<3: continue
 		if key in FINDS and SaveManager.stage(SIDE[FINDS.find(key)])!=1: continue
 		var d:=pos.distance_to(MARKS[key])
@@ -319,7 +347,6 @@ func patrol() -> void:
 
 func use(id:String) -> void:
 	match id:
-		"Peacehaven": go_home()
 		"Tuần tra":
 			if waypoint<3: patrol()
 			else: talk([["Đội trưởng","Cổng trấn vẫn đóng. Đường xuống biển ở phía sau ngươi."]])
@@ -404,7 +431,8 @@ func side(i:int,found:bool) -> void:
 	else: talk([[job[0],"Chuyện đó đã khép lại rồi, Kael."]])
 
 func walkable(p:Vector2) -> bool:
-	if p.x>14.17 or p.y<-.65: return false
+	if p.y<0: return coast.valley_walk(p)
+	if p.x>14.17: return false
 	if waypoint<3 and p.y>7.1: return false
 	if p.x< -29 and SaveManager.stage(Q)==0: return false
 	if p.y<25:
@@ -417,7 +445,21 @@ func walkable(p:Vector2) -> bool:
 		if r.has_point(p): return true
 	return false
 
+func approach() -> Vector2:
+	# Rejoin the main trail at the downstream end of whichever loop Kael chose.
+	var best:=INF
+	var next:=Vector2.ZERO
+	for path in coast.trails:
+		var line:PackedVector2Array=path
+		for i in range(line.size()-(1 if path==coast.trails[0] else 4)):
+			var d:=pos.distance_squared_to(line[i])
+			if d<best:
+				best=d
+				next=line[mini(i+4,line.size()-1)]
+	return next
+
 func follow() -> Vector2:
+	if pos.y<0: return pos.direction_to(goal)
 	if pos.y>=24 and pos.y<=29 and waypoint>=10 and absf(pos.x+14)<.8: return Vector2.DOWN
 	if pos.y < 24 and waypoint>=8:
 		for i in range(7,0,-1):
@@ -444,6 +486,8 @@ func _process(dt:float) -> void:
 	if not dialog.visible:
 		mv=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 		mv+=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+		if pos.y<0: goal=approach()
+		elif goal.y<4 and pos.y<5: goal=ROAD[1]
 		if mv==Vector2.ZERO and Input.is_key_pressed(KEY_E) and SaveManager.stage(Q)<4 and goal.distance_to(pos)>.29:
 			mv=follow()
 		var step:=mv.normalized()*minf(.22,dt*(6.8 if Input.is_key_pressed(KEY_SHIFT) else 4.65))
@@ -451,6 +495,12 @@ func _process(dt:float) -> void:
 		elif walkable(pos+Vector2(step.x,0)): pos.x+=step.x
 		elif walkable(pos+Vector2(0,step.y)): pos.y+=step.y
 		if mv.length_squared()>.01: face=posmod(roundi(atan2(-mv.x,mv.y)*4/PI),8)
+		if host!=null and pos.y<Coast.NORTH-.1:
+			cross_north()
+			return
+		if waypoint>=3 and pos.y>=0 and pos.y<7 and pos.x<9: goal=ROAD[2]
+		elif waypoint>=3 and pos.x>=9 and pos.y<7 and pos.y>=0: goal=ROAD[3]
+		elif waypoint>=4 and pos.y>=7 and pos.y<14 and pos.x>9: goal=ROAD[3] if pos.y<11 else ROAD[4]
 		if waypoint<3 and pos.x>10.46 and absf(pos.y-5)<2.1:
 			patrol()
 		elif waypoint<12 and (waypoint!=9 or SaveManager.stage(Q)>0) and (pos.distance_to(ROAD[waypoint])<1.0 or (waypoint<8 and pos.distance_to(ROAD[waypoint+1])<1.3)):
@@ -468,14 +518,24 @@ func _process(dt:float) -> void:
 		if dialog.visible: mv=Vector2.ZERO
 	hero.frame=(face+(8 if mv!=Vector2.ZERO else 0))*12+int(elapsed*(18 if mv!=Vector2.ZERO else 7))%12
 	hero.position=coast.xyz(pos,coast.deck(pos)+.08)
+	if host!=null:
+		host._player.global_position=hero.global_position
+		host._p_dir_idx=face
+		host._p_moving=mv!=Vector2.ZERO and not dialog.visible
+		host._p_sprinting=Input.is_key_pressed(KEY_SHIFT)
+		host._update_player_anim(dt)
+		host._update_view()
+	coast.breeze(pos,elapsed)
 	update_view(dt)
 
 func update_view(dt:float) -> void:
 	var sea:=smoothstep(16,35,pos.y)
 	place.text="ĐƯỜNG NAM PEACEHAVEN"
-	if waypoint>=3: place.text="RỪNG DAWNLIGHT"
+	if pos.y< -7: task.text="Theo đường xe về phía Trấn Dawnlight"
+	elif task.text=="Theo đường xe về phía Trấn Dawnlight": refresh()
+	if waypoint>=3 and pos.y>=0: place.text="RỪNG DAWNLIGHT"
 	if pos.y>=24: place.text="BẾN THUYỀN GIÓ"
-	if pos.x< -28: place.text="HẢI ĐĂNG BÌNH MINH"
+	if pos.x< -28 and pos.y>28: place.text="HẢI ĐĂNG BÌNH MINH"
 	coast.sky.fog_density=.004+sea*.003
 	coast.sun.light_energy=1.04-.58*sea
 	coast.sky.ambient_light_energy=.63-.16*sea
@@ -493,15 +553,20 @@ func update_view(dt:float) -> void:
 	wraith.position.y=5.22+.17*sin(elapsed*2)
 	wraith.frame=int(elapsed*7)%12
 	closeup=move_toward(closeup,1.0 if ritual else 0.0,dt*1.3)
-	var high:=maxf(smoothstep(26,34,-pos.x),closeup)
+	var high:=maxf(smoothstep(26,34,-pos.x),closeup) if pos.y>28 else 0.0
 	var aim:=hero.position+Vector3(0,.82,-.15)
 	aim.y+=high*2.66
 	aim=aim.lerp(Vector3(-34,6.9,35.7),closeup)
 	focus=focus.lerp(aim,1.0-exp(-dt*9))
 	cam.position=focus+Vector3(0,10.3-high*2,13+high*9)
-	cam.look_at(focus)
+	var blend:=smoothstep(Coast.NORTH,Coast.NORTH+15,pos.y)
+	if host!=null:
+		var base:=hero.position+Vector3.UP*.85
+		cam.position=(base+host._cam_offset).lerp(cam.position,blend)
+		cam.look_at(to_global((base+host._cam_look_add).lerp(focus,blend)))
+	else: cam.look_at(focus)
 	var delta:=goal-pos
 	var at:=pos+delta.limit_length(3.9)
-	var screen:=cam.unproject_position(coast.xyz(at,coast.deck(at)+2.09+.11*sin(4*elapsed)))
+	var screen:=cam.unproject_position(to_global(coast.xyz(at,coast.deck(at)+2.09+.11*sin(4*elapsed))))
 	arrow.position=Vector2(clampf(screen.x-13,12,442),clampf(screen.y-13,50,207))
 	arrow.text="◆" if delta.length()<2.1 else ["→","↘","↓","↙","←","↖","↑","↗"][posmod(roundi(delta.angle()*4/PI),8)]

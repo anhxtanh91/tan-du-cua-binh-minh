@@ -262,6 +262,7 @@ func has_save() -> bool:
 
 
 func save_game() -> void:
+	if flag("south_demo")==true: return
 	data["clock"] = {"minutes": GS.minutes, "day": GS.day}
 	if GS.player:
 		data["player_pos"] = [GS.player.global_position.x, GS.player.global_position.y]
@@ -312,5 +313,6 @@ func _merge(dst: Dictionary, src: Dictionary) -> void:
 
 
 func delete_save() -> void:
+	if flag("south_demo")==true: return
 	if has_save():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))

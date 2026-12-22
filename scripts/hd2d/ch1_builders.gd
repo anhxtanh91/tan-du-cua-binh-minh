@@ -910,7 +910,7 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	for p in [Vector2(22.7,-21),Vector2(25,-12),Vector2(45,-10),Vector2(34.25,5),Vector2(42,6),Vector2(31,13),Vector2(26,21),Vector2(13,24),Vector2(-2,22),Vector2(-10,17),Vector2(-3,27),Vector2(8,30),Vector2(20,28),Vector2(28,22),Vector2(40,-1),Vector2(7,-25),Vector2(7.4,-23.5),Vector2(-6,-25),Vector2(23.4,-29.5),
 		Vector2(50,6),Vector2(52,8),Vector2(54,4),Vector2(46,18),Vector2(44,20),
 		Vector2(48,24),Vector2(45,26),Vector2(29,34),Vector2(26,36),Vector2(39,28),Vector2(36,29),Vector2(22,37),Vector2(18,38),Vector2(12,37),
-		Vector2(5,34),Vector2(1,30),Vector2(52,-7),Vector2(55,-10),Vector2(49,-20),
+		Vector2(5,34),Vector2(-5,31),Vector2(52,-7),Vector2(55,-10),Vector2(49,-20),
 		Vector2(44,-26),Vector2(38,-31),Vector2(31,-35),Vector2(26,-37),Vector2(13,-36),
 		Vector2(9,-35),Vector2(-1,-32),Vector2(-10,-25),Vector2(47,-10),Vector2(38,-22)]:
 		var tree_tex := "tree_fruit" if p.y>0 else "tree_birch"

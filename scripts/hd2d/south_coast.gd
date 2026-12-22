@@ -18,6 +18,7 @@ func xyz(p: Vector2, y:=0.0) -> Vector3:
 	return Vector3(p.x,y,p.y)
 
 func deck(p: Vector2) -> float:
+	if p.y<0: return 0.0
 	if p.x < -29.0:
 		return clampf((-p.x-29.0)*0.54,0.0,2.16)
 	if p.x > -8.0 and p.x < -2.0 and p.y < 21.0:
@@ -166,8 +167,9 @@ func forest() -> void:
 	# A shallow stream cuts through the woodland at the footbridge.
 	for side in [-1,1]:
 		block(Vector3(-5+side*27,-.58,-3),Vector3(50,1.14,55),"cad49a","octo/grass_top")
+	block(Vector3(-5,-.58,-15),Vector3(4.1,1.14,27),"cad49a","octo/grass_top")
 	block(Vector3(-5,-.58,21.86),Vector3(4.1,1.14,5.3),"cad49a","octo/grass_top")
-	for i in ROAD.size()-1:
+	for i in range(2,ROAD.size()-1):
 		if i>=8: break
 		var a:Vector2=ROAD[i]
 		var b:Vector2=ROAD[i+1]
@@ -185,7 +187,7 @@ func forest() -> void:
 		var p:=Vector2(rng.randf_range(-26,26),rng.randf_range(-13,24))
 		var d:=100.0
 		for j in 7: d=minf(d,p.distance_to(Geometry2D.get_closest_point_to_segment(p,ROAD[j],ROAD[j+1])))
-		if absf(p.x+5)<2.1 or d<1.92 or (p.x>11 and p.y<9 and p.y>0): continue
+		if (p.y<1 and absf(p.x)<5) or absf(p.x+5)<2.1 or d<1.92 or (p.x>11 and p.y<9 and p.y>0): continue
 		if d<3.5 or i%3==0:
 			sprite("hd2d/octo/grass_clump",xyz(p),rng.randf_range(.28,.75))
 		else:
@@ -229,7 +231,8 @@ func make() -> void:
 	sky.fog_light_color=Color("92acb7")
 	sky.fog_density=.004
 	world.environment=sky
-	add_child(world)
+	if get_parent().host==null: add_child(world)
+	else: world.free()
 	sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-48,-31,0)
 	sun.light_color=Color("ffe1ad")
@@ -237,15 +240,17 @@ func make() -> void:
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=47
 	add_child(sun)
+	sun.visible=get_parent().host==null
 	water=MeshInstance3D.new()
 	var sea_mesh:=BoxMesh.new()
-	sea_mesh.size=Vector3(350,.6,350)
+	sea_mesh.size=Vector3(240,.6,160)
 	var waves:=ShaderMaterial.new()
 	waves.shader=preload("res://shaders/harbor.gdshader")
 	if DisplayServer.get_name()!="headless": sea_mesh.material=waves
 	water.mesh=sea_mesh
-	water.position=Vector3(0,-1.1,0)
+	water.position=Vector3(0,-1.1,65)
 	add_child(water)
+	valley()
 	forest()
 	block(Vector3(-.1,-.61,26.75),Vector3(63,1.18,5.1),"ffdb9e","dirt_path")
 	for i in 70:
@@ -277,3 +282,98 @@ func make() -> void:
 	boat(Vector3(-9,-.54,45.5))
 	hull=boat(Vector3(-32,-.45,44))
 	tower()
+
+# In local metres the south gate is at -144. World z = local z + 170.
+const NORTH=-144.0
+const MAIN=[Vector2(0,-146),Vector2(0,-138),Vector2(7,-130),Vector2(17,-124),Vector2(19,-116),Vector2(12,-110),Vector2(-1,-106),Vector2(-9,-98),Vector2(-6,-91),Vector2(9,-86),Vector2(24,-81),Vector2(31,-71),Vector2(28,-63),Vector2(13,-58),Vector2(6,-49),Vector2(9,-40),Vector2(22,-34),Vector2(23,-25),Vector2(14,-17),Vector2(3,-13),Vector2(0,-6),Vector2(0,0),Vector2(6,5),Vector2(12,5)]
+const WEST=[Vector2(7,-130),Vector2(-6,-126),Vector2(-17,-117),Vector2(-19,-107),Vector2(-9,-98)]
+const EAST=[Vector2(24,-81),Vector2(38,-84),Vector2(48,-76),Vector2(47,-64),Vector2(34,-53),Vector2(31,-43),Vector2(22,-34)]
+const HOLLOW=[Vector2(-6,-91),Vector2(-19,-82),Vector2(-26,-68),Vector2(-16,-58),Vector2(-4,-61),Vector2(6,-49)]
+const Woods=preload("res://scripts/hd2d/woods_big.gd")
+var trails:Array=[]
+var trunks:Dictionary={}
+var groves:Dictionary={}
+var smoke:Array=[]
+
+func trail_distance(p:Vector2) -> float:
+	var d:=INF
+	for line in trails:
+		for v in line: d=minf(d,p.distance_squared_to(v))
+	return sqrt(d)
+
+func valley_walk(p:Vector2) -> bool:
+	if p.y<NORTH-1 or p.x< -35 or p.x>56: return false
+	if p.y< -137: return absf(p.x)<2.2
+	if p.y> -14: return trail_distance(p)<3.2
+	for point in trunks.get(Vector2i(p.floor()),[]):
+		if p.distance_squared_to(point)<.48: return false
+	return true
+
+func valley() -> void:
+	block(Vector3(8,-.52,-86.5),Vector3(124,1,117),"cdddac","octo/grass_top")
+	var lines:=[MAIN,WEST,EAST,HOLLOW]
+	for j in lines.size():
+		var path:=Woods.smooth(lines[j],.68)
+		trails.append(path)
+		var m:=ShaderMaterial.new()
+		m.shader=preload("res://shaders/valley_track.gdshader")
+		m.set_shader_parameter("track",load("res://assets/hd2d/road_dirt.png"))
+		m.set_shader_parameter("width_m",4.1 if j==0 else 2.45)
+		add_child(Woods.ribbon(path,4.1 if j==0 else 2.45,.042-j*.006,m))
+	# Open glades, ruins, fork markers and a wayside camp.
+	for v in [Vector2(-19,-110),Vector2(48,-71),Vector2(-26,-68),Vector2(13,-58),Vector2(19,-116),Vector2(7,-130),Vector2(24,-81),Vector2(22,-34)]:
+		lamp(xyz(v+Vector2(2.25,-1.8)))
+		for side in [-1,1]:
+			drum(xyz(v+Vector2(2.9+side*.46,-2.6),.41),.41,.38,.84,"ffffff","barrel_wood")
+	for p in [Vector2(-21,-72),Vector2(39,-66),Vector2(-13,-111)]:
+		sprite("hd2d/octo/"+("tower_ruin" if p.x< -19 else "tent_a"),xyz(p),5.5)
+		sprite("hd2d/octo/loot_chest",xyz(p+Vector2(1.9,.6)),.85)
+	for p in [Vector2(0,-141),Vector2(8,-86),Vector2(9,-41),Vector2(-1,-6)]:
+		for side in [-1,1]: lamp(xyz(p+Vector2(side*2.65,0)))
+	for i in 1020:
+		var p:=Vector2(rng.randf_range(-47,63),rng.randf_range(-136,-14))
+		var dist:=trail_distance(p)
+		if dist<2.85: continue
+		var key:=Vector2i((p/16).floor())
+		if not groves.has(key):
+			var group:=Node3D.new()
+			add_child(group)
+			groves[key]=group
+		var shrub:=dist<4 or i%4==0
+		var t:=sprite("hd2d/octo/"+("grass_clump" if shrub else "pine_"+str(i%4)),xyz(p),rng.randf_range(.35,.8) if shrub else rng.randf_range(4.2,8.7))
+		t.reparent(groves[key],false)
+		if not shrub:
+			for x in range(-1,2):
+				for y in range(-1,2):
+					var cell:=Vector2i(p.floor())+Vector2i(x,y)
+					if not trunks.has(cell): trunks[cell]=[]
+					trunks[cell].append(p)
+	for i in 9:
+		var puff:=MeshInstance3D.new()
+		var ball:=SphereMesh.new()
+		ball.radial_segments=6
+		ball.rings=3
+		var ink:=StandardMaterial3D.new()
+		ink.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		ink.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		ball.material=ink
+		puff.mesh=ball
+		add_child(puff)
+		smoke.append(puff)
+
+func breeze(p:Vector2,time:float) -> void:
+	for k in groves:
+		var group:Node3D=groves[k]
+		group.visible=(Vector2(k)*16+Vector2(8,8)).distance_squared_to(p)<1521
+		if group.visible:
+			for t in group.get_children():
+				var dx:float=absf(t.position.x-p.x)
+				var dz:float=t.position.z-p.y
+				t.visible=not (dx<1.85 and dz>0 and dz<6.4)
+	for i in smoke.size():
+		var f:=fposmod(time*.62+i/9.0,1.0)
+		var n:MeshInstance3D=smoke[i]
+		n.visible=p.y<0
+		n.position=xyz(p, .95+f*.92)+Vector3(.34-1.88*f,.06*sin(f*12),.15+f*.88)
+		n.scale=Vector3.ONE*(.095+f*.34)
+		n.mesh.material.albedo_color=Color(.055,.025,.078,.74*(1-f))

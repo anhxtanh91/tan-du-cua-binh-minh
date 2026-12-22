@@ -17,9 +17,15 @@ func _ready() -> void:
 		var game=preload("res://scenes/HD2D_South.tscn").instantiate()
 		add_child(game)
 		game.set_process(false)
+		var meters:=0.0
+		for path in game.coast.trails:
+			for i in range(1,path.size()):
+				if not game.walkable(path[i]) and path[i].y>=-144: ok=false
+				meters+=path[i].distance_to(path[i-1])
+		print("TRAILS ",meters)
 		press(KEY_E)
 		var saw_patrol:=false
-		for tick in 1700:
+		for tick in 3600:
 			if game.dialog.visible:
 				if game.speaker.text=="Đội trưởng": saw_patrol=true
 				if game.options.size()==3: game.chosen=ending
@@ -27,7 +33,7 @@ func _ready() -> void:
 			elif game.near in ["Bram","Orin","Hồ sơ"] and game.pos.distance_to(game.goal)<.45:
 				game.use(game.near)
 			else: game._process(.03333)
-			if game.pos.x>14.17 or (game.pos.y>7.1 and not saw_patrol):
+			if (game.pos.y>=0 and game.pos.x>14.17) or (game.pos.y>7.1 and not saw_patrol):
 				print("BAD GATE")
 				ok=false
 				break

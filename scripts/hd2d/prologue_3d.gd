@@ -148,9 +148,17 @@ func _ready() -> void:
 	print("PREVIEW ",demo)
 	if demo:
 		SaveManager.set_flag("south_demo", true)
+		SaveManager.set_quest("MQ_01_ROTTING_PRAYER","COMPLETED")
+		SaveManager.set_stage("MQ_01_ROTTING_PRAYER",8)
+		SaveManager.set_quest("MQ_02_BLIND_LIGHTHOUSE","ACTIVE")
+		SaveManager.s("kael_status/assumed_name","KAEL")
+		SaveManager.s("hd2d/zone","village")
+		SaveManager.s("hd2d/pos",[0,.05,17])
+		SaveManager.s("hd2d/minutes",940)
+		SaveManager.set_flag("hd2d_resume",true)
 		SaveManager.set_flag("mq01_outcome", "SPARED_LYRA_SECRET")
 		process_mode=Node.PROCESS_MODE_DISABLED
-		get_tree().call_deferred("change_scene_to_file", "res://scenes/HD2D_South.tscn")
+		get_tree().call_deferred("change_scene_to_file", "res://scenes/HD2D_Peacehaven.tscn")
 		return
 	SaveManager.set_quest("MQ_00_PROLOGUE_WAR", "ACTIVE")
 	SaveManager.s("kael_status/assumed_name", "???")
@@ -166,7 +174,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.41"
+	tag.text = "OPEN WORLD  •  1.42"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)

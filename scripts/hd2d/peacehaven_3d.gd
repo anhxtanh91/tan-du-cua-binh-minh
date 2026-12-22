@@ -172,12 +172,22 @@ var _kael_ext_tex: Texture2D
 var _p_sitting: bool = false
 
 
+var south
+const SEAM=170.0
+
+func _connect_south() -> void:
+	if south!=null: return
+	south=preload("res://scenes/HD2D_South.tscn").instantiate()
+	south.host=self
+	south.position.z=SEAM
+	add_child(south)
+	_ch2_bridge_seen=true
+
 func _ready() -> void:
-	if SaveManager.g("hd2d/zone") == "south" and SaveManager.flag("hd2d_resume"):
-		SaveManager.set_flag("hd2d_resume",false)
-		process_mode=Node.PROCESS_MODE_DISABLED
-		get_tree().call_deferred("change_scene_to_file","res://scenes/HD2D_South.tscn")
-		return
+	var resume_south:bool=SaveManager.g("hd2d/zone")=="south" and SaveManager.flag("hd2d_resume")==true
+	if resume_south:
+		SaveManager.s("hd2d/zone","village")
+		SaveManager.s("hd2d/pos",[0,.06,25.8])
 	_load_assets()
 	_build_audio()
 	_build_bubble_textures()
@@ -223,6 +233,10 @@ func _ready() -> void:
 		# v0.94: đường "tiếp tục" trước đây để màn hình đen (lớp mờ dần không được tắt)
 		create_tween().tween_property(_fade_rect, "color:a", 0.0, 0.6)
 
+
+	if SaveManager.quest("MQ_02_BLIND_LIGHTHOUSE") in ["ACTIVE","COMPLETED"]:
+		_connect_south()
+		if resume_south: south.enter_road(south.pos)
 
 # A pre-1.24 save can be inside a new bank or on the former southern bridge.
 func _restore_trail(zone: String, local: Vector3) -> Vector3:
@@ -1903,6 +1917,7 @@ func _run_chapter2_bridge() -> void:
 	_ch2_bridge_seen = true
 	_cinematic_lock = true
 	SaveManager.set_quest("MQ_02_BLIND_LIGHTHOUSE", "ACTIVE")
+	_connect_south()
 	menu_save_state()
 	SaveManager.save_game()
 	_play_sfx("glitch", 0.0, 0.78)
@@ -1911,7 +1926,6 @@ func _run_chapter2_bridge() -> void:
 	if _hud != null and _hud.has_method("blink_rot"):
 		_hud.call("blink_rot", 3.2)
 	await _say([
-		["Kael", "(Cánh tay trái đột ngột rung lên dữ dội, rỉ ra những dải khói đen chỉ thẳng về hướng Tây Nam...)"],
 		["Kael", "Phía tây nam… Khói đen đang trỏ về phía biển."],
 		["Kael", "Ta sẽ rời làng theo cổng nam, hỏi đường ở lối vào Trấn Dawnlight."],
 	])
@@ -2190,6 +2204,7 @@ func _open_codex_journal() -> void:
 # INPUT, UPDATE LOOPS & HUD SYNC
 # ==============================================================================
 func _unhandled_input(event: InputEvent) -> void:
+	if south!=null and south.on_road: return
 	if _hud != null and _hud.has_method("is_busy") and _hud.call("is_busy"):
 		return
 	if _cinematic_lock or get_tree().paused:
@@ -2211,10 +2226,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				_toast("Màn đêm 22:00 đã buông xuống! " + _objective_text())
 				get_viewport().set_input_as_handled()
 		elif k == KEY_F:
-			if _cur_zone == "village" and _player.position.z > 12.0 and absf(_player.position.x) < 4.5 and SaveManager.quest("MQ_02_BLIND_LIGHTHOUSE") in ["ACTIVE","COMPLETED"]:
-				menu_save_state()
-				get_tree().change_scene_to_file("res://scenes/HD2D_South.tscn")
-				return
 			var near: Dictionary = _find_nearest_interaction()
 			if not near.is_empty():
 				_interact_with(near)
@@ -2345,6 +2356,7 @@ func _find_nearest_interaction() -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	_time_acc += delta
+	if south!=null and south.on_road: return
 	_snap_village_heights()
 	_update_zone_animations(delta)
 	if _cur_zone in OUTDOOR_ZONES:
@@ -2363,6 +2375,10 @@ func _physics_process(delta: float) -> void:
 		_update_clock(delta)
 		_update_schedules(delta)
 		_update_player(delta)
+		if south!=null and _cur_zone=="village" and absf(_player.position.x)<2.15 and _player.position.z>=26 and _player.position.z<27:
+			menu_save_state()
+			south.enter_road(Vector2(_player.position.x,_player.position.z-SEAM))
+			return
 		if _cur_zone == "village" and not _maren_intro_done and _npc_has_quest("maren") and _maren_village.is_visible_in_tree():
 			var gap := _player.position.distance_to(_maren_village.global_position)
 			if gap < 2.65 and _player.position.length() < 5.0:
@@ -2651,6 +2667,8 @@ func _update_player(delta: float) -> void:
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 			iz += 1.0
 		var mv: Vector2 = Vector2(ix, iz)
+		if south!=null and _cur_zone=="village" and mv==Vector2.ZERO and Input.is_key_pressed(KEY_E) and _player.position.z>=10 and _player.position.z<26 and absf(_player.position.x)<2:
+			mv=Vector2(-_player.position.x,1.5)
 		_p_sprinting = Input.is_key_pressed(KEY_SHIFT) and not _p_guarding
 		var spd: float = 5.6 if _p_sprinting else 3.6
 		if mv.length_squared() > 0.01:
@@ -3055,7 +3073,7 @@ func _objective_text() -> String:
 		return "Vào Nhà Thờ tối om -> Vén tấm rèm sau bệ thờ xuống Hầm Mộ"
 	if q == "ACTIVE" and st == 2:
 		return "Đối mặt Lyra tại Hầm Mộ (hoặc gõ cửa nhà Maren lúc đêm)"
-	return "Ch.2 • Từ giếng đi xuống cổng Nam, nhấn F để đi tiếp"
+	return "Ch.2 • Đi về phía nam   ·   Giữ E để theo đường"
 
 
 func _sync_hud() -> void:

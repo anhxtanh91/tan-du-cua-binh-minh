@@ -991,6 +991,7 @@ static func landscape(parent: Node3D, bounds: Dictionary) -> void:
 		var rect: Rect2 = bounds[key]
 		protected.append(rect.grow(2.0))
 	protected.append(Rect2(-156,17,24,22))
+	protected.append(Rect2(-18,44,48,21))
 	protected.append(Rect2(-75,-57,20,22))
 	var ridges: Array[Rect2] = []
 	for x in range(-170, 49, 10):
