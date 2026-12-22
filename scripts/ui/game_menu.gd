@@ -466,7 +466,7 @@ func _side_detail(side: Object, k: String) -> String:
 		return ("Men bờ suối trước cổng trấn về tây nam, qua cầu tới cảng. Hải đăng phía tây. " if side.call("sq",k)=="SHARE" else "")+"Câu cá ở ao, hồ và biển. Bán cá cho Haldor."
 	if k=="sq05":
 		match int(side.call("st",k)):
-			1: return "Theo đàn ong qua cổng Tây. Hạ Ong Chúa Đột Biến tại gốc sồi ở khúc ngoặt đầu tiên của Rừng Dawnlight."
+			1: return "Qua cầu trong Rừng Dawnlight, đi tiếp về phía tây theo lối Rừng Thiêng. Theo đàn ong rẽ lên phía bắc để tìm gốc sồi mục và hạ Ong Chúa."
 			2: return "Mang mật đen và sáp sạch về chòi Orin ở vườn ong phía đông nam."
 		return {"BURN":"Đã đốt tổ ong. Kháng Độc +5% vĩnh viễn.","KEEP":"Đã giữ mật đen. Mục rữa +1.","MOVE":"Orin đã chuyển về gần quảng trường."}.get(side.call("sq",k),"")
 	var txt := ""

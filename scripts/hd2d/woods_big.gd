@@ -16,6 +16,7 @@ const RECT := Rect2(-57.0, -36.0, 114.0, 72.0)
 
 # Điểm neo dùng chung cho các script nhiệm vụ (toạ độ cục bộ trong khu "woods")
 const ANCHORS := {
+	"bee_oak": Vector3(-34,0,-9),
 	"village_exit": Vector3(55.6, 0.0, 4.0), "village_spawn": Vector3(55.6, 0.05, 4.0),
 	"wagon_exit": Vector3(41.0, 0.0, -34.4), "wagon_spawn": Vector3(41.0, 0.05, -34.4),
 	"cliff_exit": Vector3(-9.0, 0.0, -34.4), "cliff_spawn": Vector3(-9.0, 0.05, -34.4),
@@ -341,7 +342,7 @@ static func _trail_gates(parent: Node3D, stream: PackedVector2Array) -> void:
 
 ## Bỏ cây cao đứng giữa camera và các điểm vào rừng (camera đặt phía Nam, nên xét dải ngay phía Nam điểm vào).
 static func _clear_spawn_views(root: Node) -> void:
-	var spots: Array = []
+	var spots: Array = [ANCHORS["bee_oak"]]
 	for k in ANCHORS.keys():
 		if str(k).ends_with("_spawn"):
 			spots.append(ANCHORS[k])

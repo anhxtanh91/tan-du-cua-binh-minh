@@ -25,10 +25,14 @@ func _ready():
 	assert(game._find_nearest_interaction().get("id")=="beekeeper")
 	assert(side.npc_marker("beekeeper"))
 	assert(game._hud._portrait_tex("orin_bees")!=null)
+	assert(not a.hive.visible)
+	assert(a.OAK.distance_to(Vector3(55.6,0,4))>85)
+	assert(a.flight[-1].distance_to(Vector2(a.OAK.x,a.OAK.z))<.1)
 	side.set_st("sq05",1)
 	a.spawn()
 	a.tick(.1)
 	var boss=side._enemies.back().node
+	assert(a.hive.visible and boss.bounds.has_point(Vector2(boss.position.x,boss.position.z)))
 	game._player.global_position=boss.global_position
 	game._cur_zone="woods"
 	assert(side.player_attack(200))
