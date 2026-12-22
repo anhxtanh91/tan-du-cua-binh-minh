@@ -140,6 +140,16 @@ func is_hd2d_prologue() -> bool:
 
 
 func _ready() -> void:
+	# Direct web playtest starts a temporary run and never writes the campaign file.
+	var demo := "--south" in OS.get_cmdline_user_args()
+	if OS.has_feature("web"):
+		demo = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('chapter') === '2'") == true
+	if demo:
+		SaveManager.set_flag("south_demo", true)
+		SaveManager.set_flag("mq01_outcome", "SPARED_LYRA_SECRET")
+		process_mode=Node.PROCESS_MODE_DISABLED
+		get_tree().call_deferred("change_scene_to_file", "res://scenes/HD2D_South.tscn")
+		return
 	SaveManager.set_quest("MQ_00_PROLOGUE_WAR", "ACTIVE")
 	SaveManager.s("kael_status/assumed_name", "???")
 	_load_textures()
@@ -154,7 +164,7 @@ func _ready() -> void:
 	badge.layer = 110
 	add_child(badge)
 	var tag := Label.new()
-	tag.text = "OPEN WORLD  •  1.40"
+	tag.text = "OPEN WORLD  •  1.41"
 	tag.position = Vector2(18, 12)
 	tag.modulate = Color("ffe3a6")
 	tag.add_theme_constant_override("outline_size", 5)

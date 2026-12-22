@@ -102,7 +102,7 @@ func _build() -> void:
 	var under := _rect(Vector2.ZERO, Vector2(W, H), Color(0.05, 0.035, 0.02, 1.0))
 	under.name = "Under"
 	map_tex = TextureRect.new()
-	map_tex.texture = _tex("res://assets/ui/world_map.jpg")
+	map_tex.texture = _tex("res://assets/ui/aethelgard.webp")
 	map_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	map_tex.stretch_mode = TextureRect.STRETCH_SCALE
 	map_tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR

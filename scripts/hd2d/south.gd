@@ -1,0 +1,503 @@
+extends Node3D
+## MQ_02_BLIND_LIGHTHOUSE • south of Peacehaven, one continuous playable coast.
+const Coast=preload("res://scripts/hd2d/south_coast.gd")
+const Q="MQ_02_BLIND_LIGHTHOUSE"
+const ROAD=Coast.ROAD
+const SIDE=["SQ_02_01_SUNKEN_BELL","SQ_02_02_WHALE_OIL_FLAME","SQ_02_03_WRECK_OF_THE_DAWN","SQ_02_04_PROMISE_TO_THE_DEEP"]
+const JOBS=[
+	["Tide","Tìm la bàn dưới xác tàu ở cuối cầu phía nam.","Nhật ký thú nhận Tide đã đẩy sáu thủy thủ xuống biển để thoát thân.","Công bố nhật ký","Giữ kín bí mật","EXPOSED_CAPTAIN","COVERED_CAPTAIN","item_silver_hook","item_west_treasure_map",220],
+	["Hanna","Lấy dầu trong kho dưới bậc thang hải đăng.","Vex thú nhận dầu được nấu từ xác bệnh nhân. Khói của nó gây mù.","Phá thùng dầu","Giao dầu cho Hanna","DESTROYED_TAINTED_OIL","DELIVERED_TO_HANNA","item_old_bronze_lantern","",160],
+	["Doran","Tìm sổ hạm đội ở cửa hang, cuối cầu phía đông.","Tờ lệnh trong hộp chì cho thấy Doran tráo thuốc giải lấy chỗ chở vàng.","Giao sổ cho Bram","Đòi tiền bịt miệng","RETURNED_MANIFEST_PUBLIC","BLACKMAILED_DORAN","item_flagship_broken_sword","item_anti_rot_ring",300],
+	["Lena","Tìm dây chuyền san hô ở mỏm đá phía nam chân tháp.","Bên dây chuyền có tờ biên nhận. Aldous lấy tiền làm lễ rồi đem đánh bạc.","Đòi lại 100 vàng","Buộc Aldous làm lễ","TOLD_TRUTH_TO_LENA","KEPT_ILLUSION","","item_fisher_charm",0]]
+const MARKS={
+	"Peacehaven":Vector2(0,0),"Tuần tra":Vector2(13.6,5),"Bram":Vector2(-15.7,35.2),
+	"Orin":Vector2(-34.5,37.13),"Hồ sơ":Vector2(-36.7,37.15),
+	"Tide":Vector2(-14.87,39.5),"Hanna":Vector2(-9.1,34.55),"Doran":Vector2(-5.9,36.3),"Lena":Vector2(-22.7,35.04),
+	"Xác tàu":Vector2(-20.4,45),"Kho dầu":Vector2(-28.45,35.15),"Hang biển":Vector2(-5,27.5),"San hô":Vector2(-32.7,38.1)}
+const FINDS=["Xác tàu","Kho dầu","Hang biển","San hô"]
+var coast:=Coast.new()
+var cam:=Camera3D.new()
+var hero:Sprite3D
+var people: Array=[]
+var pos:=Vector2.ZERO
+var face:=0
+var elapsed:=0.0
+var waypoint:=1
+var demo:=false
+var hud:=CanvasLayer.new()
+var strip:Panel
+var hint:Label
+var task:Label
+var place:Label
+var dialog:Panel
+var speaker:Label
+var words:Label
+var actions:Label
+var map:TextureRect
+var map_num:=0
+var lines:Array=[]
+var options:Array=[]
+var chosen:=0
+var finish:=Callable()
+var near:=""
+var arrow:Label
+var snd:=AudioStreamPlayer.new()
+var wraith:Sprite3D
+var goal:Vector2
+var focus:Vector3
+var target:String
+var ambience:=AudioStreamPlayer.new()
+var ritual:=false
+var closeup:=0.0
+var locked:=false
+
+func _ready() -> void:
+	demo=SaveManager.flag("south_demo")==true
+	SaveManager.s("kael_status/current_chapter",2)
+	if SaveManager.quest(Q)=="LOCKED": SaveManager.set_quest(Q,"ACTIVE")
+	var saved=SaveManager.g("hd2d/south",[])
+	if saved is Array and saved.size()==3:
+		pos=Vector2(saved[0],saved[1])
+		waypoint=clampi(int(saved[2]),1,12)
+	elif SaveManager.stage(Q)>0:
+		pos=Vector2(-14,36)
+		waypoint=10
+	add_child(coast)
+	coast.make()
+	coast.cart.visible=waypoint<3
+	coast.flame.visible=SaveManager.flag("mq02_outcome")=="BURNED_OWN_ARM_FUEL"
+	add_child(cam)
+	cam.current=true
+	cam.fov=36
+	hero=actor("kael",pos)
+	wraith=actor("ghost",Vector2(-35,36.5))
+	wraith.modulate=Color("83daff")
+	wraith.hide()
+	for row in [["guard",13.63,4.0],["guard2",13.63,6.1],["elder_f",10.15,6.74],["bram",-15.7,35.2],["tide",-14.87,39.5],["hanna",-9.1,34.55],["doran",-5.9,36.3],["lena",-22.7,35.04],["orin",-34.5,37.13],["boy",-19.5,35.1],["merchant",-8,36.95]]:
+		people.append(actor(row[0],Vector2(row[1],row[2])))
+	coast.block(Vector3(-36.7,2.55,37.15),Vector3(.8,.8,.75),"dfbd89","crate_wood")
+	coast.drum(Vector3(-28.45,.5,35.15),.38,.38,1,"94e5ed","barrel_wood")
+	coast.drum(Vector3(-32.7,2.15,38.1),.24,.09,.44,"96efff")
+	add_child(snd)
+	var amb:=ambience
+	add_child(amb)
+	amb.stream=load("res://assets/audio/nature-soundscape.ogg")
+	amb.volume_db=-17
+	amb.finished.connect(amb.play)
+	if DisplayServer.get_name()!="headless": amb.play()
+	build_ui()
+	focus=coast.xyz(pos,coast.deck(pos)+.82)
+	update_view(0)
+	refresh()
+	if waypoint==1:
+		talk([["CHƯƠNG 2    /    NGỌN HẢI ĐĂNG MÙ","Khói đen rỉ qua lớp băng, trỏ về phía biển. Trước mặt Kael, hai vệt bánh xe chạy về Trấn Dawnlight."],["Kael","Ta sẽ hỏi đường ở cổng trấn.\n\nWASD để đi, hoặc giữ E để theo đường. M mở bản đồ."]])
+	print("HD2D SOUTH 1.41 READY demo=",demo)
+
+func _exit_tree() -> void:
+	snd.stop()
+	ambience.stop()
+
+
+func actor(id:String,p:Vector2) -> Sprite3D:
+	var a:=Sprite3D.new()
+	a.texture=load("res://assets/anim8/"+id+".png")
+	a.hframes=12
+	a.vframes=16
+	a.pixel_size=.042
+	a.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	a.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	a.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
+	a.offset=Vector2(0,28)
+	a.position=coast.xyz(p,coast.deck(p)+.08)
+	add_child(a)
+	var shadow:=coast.drum(Vector3.ZERO,.45,.45,.016,"423325","",10,a)
+	shadow.scale.z=.61
+	shadow.position.y=-.015
+	return a
+
+func panel(x:int,y:int,w:int,h:int) -> Panel:
+	var n:=Panel.new()
+	var style:=StyleBoxFlat.new()
+	style.bg_color=Color("101b23ee")
+	style.border_color=Color("bb9356")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(3)
+	n.add_theme_stylebox_override("panel",style)
+	n.position=Vector2(x,y)
+	n.size=Vector2(w,h)
+	hud.add_child(n)
+	return n
+
+func label(parent:Node,x:int,y:int,w:int,h:int,sz:int,c:String) -> Label:
+	var l:=Label.new()
+	l.position=Vector2(x,y)
+	l.size=Vector2(w,h)
+	l.add_theme_font_size_override("font_size",sz)
+	l.add_theme_color_override("font_color",Color(c))
+	l.add_theme_constant_override("outline_size",3)
+	l.add_theme_color_override("font_outline_color",Color("101921"))
+	parent.add_child(l)
+	return l
+
+func build_ui() -> void:
+	add_child(hud)
+	strip=panel(9,8,315,41)
+	place=label(strip,10,3,300,15,10,"ffce7e")
+	task=label(strip,10,18,300,19,12,"fff5d3")
+	var tag:=label(hud,332,11,139,17,10,"ffe4ac")
+	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	tag.text="CH. 02    /    1.41"
+	hint=label(hud,0,244,480,19,11,"ffe6ac")
+	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	arrow=label(hud,0,0,26,26,19,"ffce63")
+	arrow.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	dialog=panel(15,155,450,106)
+	speaker=label(dialog,14,6,420,18,12,"ffca77")
+	words=label(dialog,14,28,422,53,13,"fff6db")
+	words.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	actions=label(dialog,14,80,422,21,11,"ffda90")
+	actions.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	dialog.hide()
+	map=TextureRect.new()
+	map.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	map.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	map.size=Vector2(480,270)
+	map.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	hud.add_child(map)
+	map.hide()
+	var tip:=label(map,0,249,480,18,11,"ffffff")
+	tip.text="M  •  Đổi bản đồ      /      Esc  •  Đóng"
+	tip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+
+func talk(text:Array, choices:Array=[],cb:=Callable()) -> void:
+	lines=text.duplicate()
+	finish=cb
+	options=choices
+	chosen=0
+	dialog.show()
+	hint.hide()
+	arrow.hide()
+	show_line()
+
+func show_line() -> void:
+	speaker.text=lines[0][0]
+	words.text=lines[0][1]
+	actions.text="F  /  Enter    •    Tiếp tục"
+	if lines.size()==1 and options.size()>0:
+		actions.text="◀   "+str(chosen+1)+" / "+str(options.size())+"   "+str(options[chosen])+"   ▶       F  •  Chọn"
+
+func advance() -> void:
+	lines.pop_front()
+	if lines.size()>0:
+		show_line()
+		return
+	dialog.hide()
+	hint.show()
+	var cb:=finish
+	finish=Callable()
+	if cb.is_valid(): cb.call(chosen)
+	refresh()
+
+func _input(e:InputEvent) -> void:
+	if locked: return
+	var click:bool=e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT
+	if not click and not (e is InputEventKey and e.pressed and not e.echo): return
+	var k:int=KEY_F if click else e.keycode
+	if k==KEY_M or (map.visible and k==KEY_ESCAPE):
+		map_num=0 if k==KEY_ESCAPE else (map_num+1)%3
+		map.visible=map_num>0
+		if map.visible: map.texture=load("res://assets/ui/"+("peacehaven_south" if map_num==1 else "aethelgard")+".webp")
+		return
+	if map.visible: return
+	if dialog.visible:
+		if options.size()>0 and lines.size()==1:
+			if k in [KEY_RIGHT,KEY_D,KEY_DOWN,KEY_LEFT,KEY_A,KEY_UP]:
+				chosen=wrapi(chosen+(1 if k in [KEY_RIGHT,KEY_D,KEY_DOWN] else -1),0,options.size())
+				show_line()
+				return
+			if k>=KEY_1 and k<KEY_1+options.size():
+				chosen=k-KEY_1
+				show_line()
+				return
+		if k in [KEY_F,KEY_ENTER,KEY_SPACE]: advance()
+		return
+	if k in [KEY_F,KEY_ENTER,KEY_SPACE] and near!="": use(near)
+	elif k==KEY_C:
+		var log_text:=""
+		for i in 4:
+			if SaveManager.stage(SIDE[i])==1: log_text+=JOBS[i][0]+"  ·  "+FINDS[i]+"    "
+			if SaveManager.stage(SIDE[i])==2: log_text+="Về gặp "+JOBS[i][0]+"    "
+		talk([["Nhật ký   /   "+str(SaveManager.gold())+" vàng",log_text if log_text!="" else "Gặp Tide, Hanna, Doran và Lena trên cầu cảng để nhận việc."]])
+	elif k==KEY_ESCAPE:
+		if demo:
+			talk([["Chơi thử Chương 2","Phiên thử này được tách khỏi bản lưu chính."]],["Tiếp tục","Chơi lại từ đầu chương"],func(n:int):
+				if n==1:
+					SaveManager.reset()
+					SaveManager.set_flag("south_demo",true)
+					SaveManager.set_flag("mq01_outcome","SPARED_LYRA_SECRET")
+					get_tree().reload_current_scene())
+		else:
+			talk([["Hành trình","Bạn có muốn quay về Peacehaven?"]],["Tiếp tục","Lưu và về làng"],func(n:int):
+				if n==1: go_home())
+
+func go_home() -> void:
+	if demo: return
+	locked=true
+	SaveManager.s("hd2d/south",[pos.x,pos.y,waypoint])
+	SaveManager.s("hd2d/zone","village")
+	SaveManager.s("hd2d/pos",[0,.05,11.6])
+	SaveManager.set_flag("hd2d_resume",true)
+	SaveManager.save_game()
+	get_tree().change_scene_to_file("res://scenes/HD2D_Peacehaven.tscn")
+
+func checkpoint() -> void:
+	if demo: return
+	SaveManager.s("hd2d/south",[pos.x,pos.y,waypoint])
+	SaveManager.s("hd2d/zone","south")
+	SaveManager.s("hd2d/region",place.text)
+	SaveManager.save_game()
+
+func sound(name_:String) -> void:
+	if DisplayServer.get_name()=="headless": return
+	snd.stream=load("res://assets/audio/prologue_"+name_+".wav")
+	snd.volume_db=-9
+	snd.play()
+
+func nearest() -> String:
+	var closest:=""
+	var dist:=2.34
+	for key in MARKS:
+		if key=="Peacehaven" and demo: continue
+		if key=="Hồ sơ" and SaveManager.stage(Q)<3: continue
+		if key in FINDS and SaveManager.stage(SIDE[FINDS.find(key)])!=1: continue
+		var d:=pos.distance_to(MARKS[key])
+		if d<dist:
+			dist=d
+			closest=key
+	return closest
+
+func refresh() -> void:
+	goal=ROAD[waypoint]
+	target=""
+	var st:=SaveManager.stage(Q)
+	if waypoint<3:
+		task.text="Đi tới chốt trước cổng Trấn Dawnlight"
+	elif waypoint<7:
+		task.text="Theo lối mòn ven Rừng Dawnlight"
+	elif st==0:
+		task.text="Gặp Bram trên cầu cảng"
+		if waypoint>=10: target="Bram"
+	elif st<3:
+		task.text="Qua cầu phía tây, tìm Orin ở hải đăng"
+		if waypoint==12: target="Orin"
+	elif st==3:
+		task.text="Đọc hồ sơ trong rương bên trái Orin"
+		target="Hồ sơ"
+	else:
+		task.text="Đã xong Chương 2   •   Đồi Windswept"
+	if target!="": goal=MARKS[target]
+	if target=="Orin": goal=Vector2(-34,36.5)
+	if target=="Hồ sơ": goal=Vector2(-36.55,37)
+	if target=="Bram": goal=Vector2(-14.95,36)
+	print("SOUTH stage=",st," waypoint=",waypoint)
+
+func patrol() -> void:
+	sound("clang")
+	var reply:="Chưa ai biết chuyện gì xảy ra dưới nhà thờ. Tạm thời cấm người từ Peacehaven vào trấn."
+	match SaveManager.flag("mq01_outcome"):
+		"DESTROYED_CRYSTAL": reply="Người chạy nạn nhận ra thẻ tên ngươi. Chính ngươi đã đập vỡ kết giới Peacehaven!"
+		"SACRIFICED_SELF": reply="Đội trưởng, nhìn tay hắn kìa! Thứ đen ngòm đang nhỏ xuống đất…"
+	talk([["Lính tuần tra",reply],["Đội trưởng","Dừng lại! Sau chuyện ở Peacehaven, chúng ta đã chặn đường trước cổng trấn. Không ai được qua, kể cả người đi Aurelia."],["Kael","Ta cần xuống biển. Có ai biết lối tới Bến Thuyền Gió không?"],["Người bán cá","Giúp ta nhấc càng xe lên đã… Đấy! Rẽ ngay trước rào này. Men bìa rừng về tây nam, qua cầu suối là tới làng chài."]],[],func(_n:int):
+		coast.cart.visible=false
+		waypoint=3
+		SaveManager.set_flag("mq02_route","STOPPED")
+		checkpoint())
+
+func use(id:String) -> void:
+	match id:
+		"Peacehaven": go_home()
+		"Tuần tra":
+			if waypoint<3: patrol()
+			else: talk([["Đội trưởng","Cổng trấn vẫn đóng. Đường xuống biển ở phía sau ngươi."]])
+		"Bram":
+			if SaveManager.stage(Q)>0:
+				talk([["Bram","Qua cây cầu gỗ phía tây là bậc thang lên tháp."]])
+				return
+			var intro:="Thuyền từ biển Tây chở toàn người bệnh. Sương độc đã tràn vào bến rồi."
+			if SaveManager.flag("mq01_outcome")=="DESTROYED_CRYSTAL":
+				intro="Hắn đấy! Kẻ đập vỡ kết giới Peacehaven! Đừng để hắn mang tai họa tới đây!"
+			talk([["Người tị nạn",intro],["Bram","Ba đêm nay hải đăng không sáng. Bọn cướp biển chặn đường đến Aethelport. Chẳng ai dám nhổ neo."],["Bram","Cầm chìa khóa này. Qua cầu phía tây, tìm lão gác tháp mù Orin. Ngoài kia vẫn còn một chiếc tàu chưa về."]],[],func(_n:int):
+				SaveManager.set_stage(Q,1)
+				SaveManager.give_item("item_watchtower_gate_key",true)
+				SaveManager.add_codex("ORAL_HARBOR_SUN_AND_TIDE")
+				waypoint=10
+				checkpoint())
+		"Orin":
+			if SaveManager.stage(Q)==0: talk([["Cổng đá","Cổng khóa. Trưởng bến Bram giữ chìa khóa."]])
+			elif SaveManager.stage(Q)==1: meet_orin()
+			else: talk([["Orin","Hãy mở chiếc rương bên trái ta. Có thứ về căn bệnh của ngươi trong đó."]])
+		"Hồ sơ":
+			if SaveManager.stage(Q)==3:
+				SaveManager.give_item("item_plague_treatise",true)
+				SaveManager.add_codex("RELIC_PLAGUE_TREATISE")
+				SaveManager.set_stage(Q,4)
+				SaveManager.set_quest(Q,"COMPLETED")
+				checkpoint()
+			talk([["Hồ sơ y thuật cổ","Lúa mì ở Đồi Windswept có thể kìm hãm sự ăn mòn Hư Không. Một nhánh lúa khô vẫn nằm giữa hai trang sách."],["Kết thúc Chương 2","Chốt trước Dawnlight vẫn đóng. Bạn có thể trở lại làng chài làm bốn nhiệm vụ phụ. Nhấn C để xem nhật ký."]])
+		_:
+			for i in 4:
+				if id==JOBS[i][0] or id==FINDS[i]: side(i,id==FINDS[i])
+
+func meet_orin() -> void:
+	SaveManager.set_stage(Q,2)
+	ritual=true
+	sound("horn")
+	talk([["Orin","Dầu quang năng cạn rồi. Từ khi hai vương quốc quên Lời Thề Sun & Tide, chẳng ai gửi đá sáng đến nữa."],["Bóng Ma Non","Đau quá… thả ta ra…"],["Kael","Lão dùng ống đồng khuếch đại tiếng thét của nó thành còi báo đá ngầm?"],["Orin","Ngươi nghe thấy con tàu kia không? Nếu nó im tiếng, cả tàu sẽ đâm vào đá. Hãy chọn đi."],["Con tàu tị nạn","Mảnh Hắc Thiết dưới tay áo nóng rực. Kael đặt tay lên sợi xích. Dùng ← → để chọn, nhấn F để xác nhận."]],["Giải thoát linh hồn","Giữ tiếng còi","Đốt dịch đen từ cánh tay"],resolve)
+
+func resolve(n:int) -> void:
+	SaveManager.set_flag("mq02_outcome",["FREED_WRAITH","KEPT_TORTURE_BEACON","BURNED_OWN_ARM_FUEL"][n])
+	if n==0:
+		SaveManager.add_axis("light_zeal",2)
+		SaveManager.add_axis("chaos_index",2)
+		sound("clang")
+	elif n==1:
+		SaveManager.add_axis("human_sacrifice",2)
+		SaveManager.add_axis("void_corruption",2)
+		sound("horn")
+	else:
+		SaveManager.add_axis("light_zeal",1)
+		SaveManager.add_rot(15)
+		coast.flame.visible=true
+		sound("glitch")
+	SaveManager.set_stage(Q,3)
+	checkpoint()
+	talk([["Hải đăng Bình Minh",["Xích vỡ. Tiếng còi tắt hẳn. Con tàu mắc vào bãi đá rồi chìm dưới màn sương.","Tiếng thét dẫn tàu tránh đá. Người tị nạn sống sót, mang theo dịch Hư Không lên bờ.","Ngọn lửa tím bùng lên. Linh hồn được giải thoát và con tàu cập bến. Vết thương trên tay Kael lan rộng."][n]],["Orin","Bên trái ta có rương hồ sơ y thuật. Tìm trong đó đi, trước khi cánh tay ngươi mục hết."]],[],func(_v:int): ritual=false)
+
+func side(i:int,found:bool) -> void:
+	var job:Array=JOBS[i]
+	var key:String=SIDE[i]
+	var st:=SaveManager.stage(key)
+	if found and st==1:
+		SaveManager.set_stage(key,2)
+		checkpoint()
+		talk([[FINDS[i],job[2]],["Nhật ký","Trở về gặp "+job[0]+"."]])
+	elif st<=1:
+		SaveManager.set_quest(key,"ACTIVE")
+		SaveManager.set_stage(key,1)
+		checkpoint()
+		talk([[job[0],job[1]]])
+	elif st==2:
+		talk([[job[0],job[2]]],[job[3],job[4]],func(n:int):
+			SaveManager.set_flag("sq02_0%d_outcome"%(i+1),job[5+n])
+			var reward:String=job[7+n]
+			var gold:int=job[9] if n==1 else (100 if i==3 else 0)
+			if gold>0: SaveManager.add_gold(gold)
+			if reward!="": SaveManager.give_item(reward,true)
+			SaveManager.set_stage(key,3)
+			SaveManager.set_quest(key,"COMPLETED")
+			checkpoint()
+			talk([["Đã hoàn thành",job[3+n]+"   •   "+str(SaveManager.ITEM_NAMES.get(reward,""))+("   +%d vàng"%gold if gold>0 else "")]]))
+	else: talk([[job[0],"Chuyện đó đã khép lại rồi, Kael."]])
+
+func walkable(p:Vector2) -> bool:
+	if p.x>14.17 or p.y<-.65: return false
+	if waypoint<3 and p.y>7.1: return false
+	if p.x< -29 and SaveManager.stage(Q)==0: return false
+	if p.y<25:
+		for i in 7:
+			var d:=p.distance_to(Geometry2D.get_closest_point_to_segment(p,ROAD[i],ROAD[i+1]))
+			if d<(1.64 if i<2 else 1.22): return true
+	if Rect2(-23,24.55,20,4.45).has_point(p):
+		return p.x< -9 or p.y>27.4
+	for r in [Rect2(-15.32,28.6,2.64,6.6),Rect2(-22.85,34,17.6,4),Rect2(-29.35,34.91,7.1,2.18),Rect2(-37.5,35,8.4,2.5),Rect2(-37.5,36.6,5.1,1.65),Rect2(-15.22,37.6,2.44,8.15),Rect2(-20.91,44.15,7.5,1.65),Rect2(-6.09,28.2,2.18,8.1)]:
+		if r.has_point(p): return true
+	return false
+
+func follow() -> Vector2:
+	if pos.y>=24 and pos.y<=29 and waypoint>=10 and absf(pos.x+14)<.8: return Vector2.DOWN
+	if pos.y < 24 and waypoint>=8:
+		for i in range(7,0,-1):
+			if pos.distance_to(Geometry2D.get_closest_point_to_segment(pos,ROAD[i-1],ROAD[i]))<1.73: return pos.direction_to(ROAD[i])
+	if waypoint>=10 and pos.y<35.7 and absf(pos.x+14)<1.6: return Vector2.DOWN
+	# Recover the corridor after free exploration, including the two side piers.
+	if pos.y>38.35 and pos.x> -23:
+		if pos.x< -15.1: return Vector2.RIGHT
+		return Vector2.UP
+	if pos.x> -8 and pos.y>27 and pos.y<34.2:
+		return Vector2.DOWN
+	if pos.y>24.5 and pos.y<29.1 and waypoint>=8 and absf(pos.x+14)>.8:
+		return Vector2(signf(-14-pos.x),0)
+	if pos.y>=34 and waypoint>=10 and absf(pos.y-36)>.34 and absf(goal.x-pos.x)>2:
+		return Vector2(0,signf(36-pos.y))
+	return pos.direction_to(goal)
+
+func _process(dt:float) -> void:
+	if locked or map.visible: return
+	elapsed+=dt
+	for i in people.size():
+		people[i].frame=(int(elapsed*7)+i)%12 + (24 if i<2 else 0)
+	var mv:=Vector2.ZERO
+	if not dialog.visible:
+		mv=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+		mv+=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+		if mv==Vector2.ZERO and Input.is_key_pressed(KEY_E) and SaveManager.stage(Q)<4 and goal.distance_to(pos)>.29:
+			mv=follow()
+		var step:=mv.normalized()*minf(.22,dt*(6.8 if Input.is_key_pressed(KEY_SHIFT) else 4.65))
+		if walkable(pos+step): pos+=step
+		elif walkable(pos+Vector2(step.x,0)): pos.x+=step.x
+		elif walkable(pos+Vector2(0,step.y)): pos.y+=step.y
+		if mv.length_squared()>.01: face=posmod(roundi(atan2(-mv.x,mv.y)*4/PI),8)
+		if waypoint<3 and pos.x>10.46 and absf(pos.y-5)<2.1:
+			patrol()
+		elif waypoint<12 and (waypoint!=9 or SaveManager.stage(Q)>0) and (pos.distance_to(ROAD[waypoint])<1.0 or (waypoint<8 and pos.distance_to(ROAD[waypoint+1])<1.3)):
+			waypoint+=1
+			if waypoint==7: SaveManager.set_flag("mq02_route","FOREST_EDGE")
+			if waypoint==8: SaveManager.set_flag("mq02_route","HARBOR")
+			refresh()
+			checkpoint()
+		if waypoint==9 and pos.distance_to(ROAD[9])<1.2:
+			goal=Vector2(-14.9,36)
+		near=nearest()
+		hint.text="WASD  •  Đi       E  •  Theo đường       M  •  Bản đồ       C  •  Nhật ký"
+		if near!="": hint.text="[ F ]   "+near+"      ·      M   Bản đồ"
+		arrow.visible=SaveManager.stage(Q)<4 and not dialog.visible
+		if dialog.visible: mv=Vector2.ZERO
+	hero.frame=(face+(8 if mv!=Vector2.ZERO else 0))*12+int(elapsed*(18 if mv!=Vector2.ZERO else 7))%12
+	hero.position=coast.xyz(pos,coast.deck(pos)+.08)
+	update_view(dt)
+
+func update_view(dt:float) -> void:
+	var sea:=smoothstep(16,35,pos.y)
+	place.text="ĐƯỜNG NAM PEACEHAVEN"
+	if waypoint>=3: place.text="RỪNG DAWNLIGHT"
+	if pos.y>=24: place.text="BẾN THUYỀN GIÓ"
+	if pos.x< -28: place.text="HẢI ĐĂNG BÌNH MINH"
+	coast.sky.fog_density=.004+sea*.003
+	coast.sun.light_energy=1.04-.58*sea
+	coast.sky.ambient_light_energy=.63-.16*sea
+	for i in coast.lamps.size():
+		var l:OmniLight3D=coast.lamps[i]
+		l.visible=l.position.distance_to(hero.position)<15
+		if l.visible: l.light_energy=2.13+.13*sin(elapsed*7+i)
+	for tree in coast.trees:
+		var offset:Vector3=tree.position-hero.position
+		tree.visible=offset.length_squared()<760 and not (offset.z>0 and offset.z<8 and absf(offset.x)<2.02)
+	coast.hull.rotation.z=.04*sin(elapsed*1.7)
+	coast.hull.position.y=-.53+.08*cos(elapsed)
+	if SaveManager.flag("mq02_outcome")=="FREED_WRAITH": coast.hull.position.y=-4.6
+	wraith.visible=ritual and SaveManager.stage(Q)==2
+	wraith.position.y=5.22+.17*sin(elapsed*2)
+	wraith.frame=int(elapsed*7)%12
+	closeup=move_toward(closeup,1.0 if ritual else 0.0,dt*1.3)
+	var high:=maxf(smoothstep(26,34,-pos.x),closeup)
+	var aim:=hero.position+Vector3(0,.82,-.15)
+	aim.y+=high*2.66
+	aim=aim.lerp(Vector3(-34,6.9,35.7),closeup)
+	focus=focus.lerp(aim,1.0-exp(-dt*9))
+	cam.position=focus+Vector3(0,10.3-high*2,13+high*9)
+	cam.look_at(focus)
+	var delta:=goal-pos
+	var at:=pos+delta.limit_length(3.9)
+	var screen:=cam.unproject_position(coast.xyz(at,coast.deck(at)+2.09+.11*sin(4*elapsed)))
+	arrow.position=Vector2(clampf(screen.x-13,12,442),clampf(screen.y-13,50,207))
+	arrow.text="◆" if delta.length()<2.1 else ["→","↘","↓","↙","←","↖","↑","↗"][posmod(roundi(delta.angle()*4/PI),8)]

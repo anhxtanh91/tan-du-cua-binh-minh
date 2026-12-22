@@ -173,6 +173,11 @@ var _p_sitting: bool = false
 
 
 func _ready() -> void:
+	if SaveManager.g("hd2d/zone") == "south" and SaveManager.flag("hd2d_resume"):
+		SaveManager.set_flag("hd2d_resume",false)
+		process_mode=Node.PROCESS_MODE_DISABLED
+		get_tree().call_deferred("change_scene_to_file","res://scenes/HD2D_South.tscn")
+		return
 	_load_assets()
 	_build_audio()
 	_build_bubble_textures()
@@ -1907,8 +1912,8 @@ func _run_chapter2_bridge() -> void:
 		_hud.call("blink_rot", 3.2)
 	await _say([
 		["Kael", "(Cánh tay trái đột ngột rung lên dữ dội, rỉ ra những dải khói đen chỉ thẳng về hướng Tây Nam...)"],
-		["Kael", "Hướng Tây Nam... Bến Thuyền Gió (Map_Wind_Harbor) và Tháp Canh Bình Minh (Map_Dawn_Watchtower) đang bị sương độc Hư Không bao phủ."],
-		["Kael", "Đã mở khóa Chương 2: Ngọn Hải Đăng Mù (MQ_02_BLIND_LIGHTHOUSE)! Tiến trình đã được lưu."],
+		["Kael", "Phía tây nam… Khói đen đang trỏ về phía biển."],
+		["Kael", "Ta sẽ rời làng theo cổng nam, hỏi đường ở lối vào Trấn Dawnlight."],
 	])
 	_cinematic_lock = false
 	_sync_hud()
@@ -2206,6 +2211,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_toast("Màn đêm 22:00 đã buông xuống! " + _objective_text())
 				get_viewport().set_input_as_handled()
 		elif k == KEY_F:
+			if _cur_zone == "village" and _player.position.z > 12.0 and absf(_player.position.x) < 4.5 and SaveManager.quest("MQ_02_BLIND_LIGHTHOUSE") in ["ACTIVE","COMPLETED"]:
+				menu_save_state()
+				get_tree().change_scene_to_file("res://scenes/HD2D_South.tscn")
+				return
 			var near: Dictionary = _find_nearest_interaction()
 			if not near.is_empty():
 				_interact_with(near)
@@ -3046,7 +3055,7 @@ func _objective_text() -> String:
 		return "Vào Nhà Thờ tối om -> Vén tấm rèm sau bệ thờ xuống Hầm Mộ"
 	if q == "ACTIVE" and st == 2:
 		return "Đối mặt Lyra tại Hầm Mộ (hoặc gõ cửa nhà Maren lúc đêm)"
-	return "Chương 1 hoàn tất! Hướng Tây Nam: Chương 2 (Ngọn Hải Đăng Mù) · [C] Codex"
+	return "Ch.2 • Từ giếng đi xuống cổng Nam, nhấn F để đi tiếp"
 
 
 func _sync_hud() -> void:
