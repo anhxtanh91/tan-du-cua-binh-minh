@@ -147,9 +147,6 @@ func populate(key:Vector2i)->void:
 			blockers[key].append([p,6.5])
 			continue
 		var tree:=i<(15 if v.b8==100 else 4) and v.g8>133 and v.b8!=150
-		if MobilePad.active and not tree and i%2==1:
-			rng.randf() # Preserve placement of subsequent obstacles.
-			continue
 		var prop=c.sprite("hd2d/octo/"+("pine_"+str(i%4) if tree else "grass_clump"),pos,rng.randf_range(4.3,7.6) if tree else rng.randf_range(.26,.68))
 		prop.reparent(group,false)
 		if tree: blockers[key].append([p,.16])

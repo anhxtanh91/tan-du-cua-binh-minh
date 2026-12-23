@@ -119,7 +119,7 @@ func _ready() -> void:
 	if host!=null:
 		hero.hide()
 		standby()
-	print("HD2D SOUTH 1.54 READY demo=",demo)
+	print("HD2D SOUTH 1.55 READY demo=",demo)
 
 func _exit_tree() -> void:
 	snd.stop()
@@ -174,7 +174,7 @@ func build_ui() -> void:
 	task=label(strip,10,18,300,19,12,"fff5d3")
 	var tag:=label(hud,332,11,139,17,10,"ffe4ac")
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	tag.text="CH. 02    /    1.54"
+	tag.text="CH. 02    /    1.55"
 	strip.visible=host==null
 	tag.visible=host==null
 	hint=label(hud,0,244,480,19,11,"ffe6ac")
@@ -218,7 +218,6 @@ func show_line() -> void:
 	actions.text="F  /  Enter    •    Tiếp tục"
 	if lines.size()==1 and options.size()>0:
 		actions.text="◀   "+str(chosen+1)+" / "+str(options.size())+"   "+str(options[chosen])+"   ▶       F  •  Chọn"
-	if MobilePad.active: actions.text=actions.text.replace("F  /  Enter    •    Tiếp tục","Chạm Tiếp").replace("F  •  Chọn","Chọn")
 
 func advance() -> void:
 	lines.pop_front()
@@ -563,7 +562,6 @@ func _process(dt:float) -> void:
 		near=nearest()
 		hint.text="WASD  •  Đi       E  •  Theo đường       M  •  Bản đồ       C  •  Nhật ký"
 		if near!="": hint.text="[ F ]   "+near+"      ·      M   Bản đồ"
-		if MobilePad.active: hint.text=""
 		arrow.visible=SaveManager.stage(Q)<4 and not dialog.visible
 		if dialog.visible: mv=Vector2.ZERO
 	hero.frame=(face+(8 if mv!=Vector2.ZERO else 0))*12+int(elapsed*(18 if mv!=Vector2.ZERO else 7))%12

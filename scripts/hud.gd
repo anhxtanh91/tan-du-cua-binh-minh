@@ -189,7 +189,6 @@ void fragment(){
 
 	# Kỹ năng góc phải dưới (thu gọn 0.72x): Q, E, SPACE, L
 	var sk_group := Control.new()
-	sk_group.visible = not MobilePad.active
 	sk_group.position = Vector2(480 - 78, 270 - 25)
 	sk_group.scale = Vector2(0.72, 0.72)
 	sk_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -214,9 +213,6 @@ void fragment(){
 	var item_group := Control.new()
 	item_group.position = Vector2(202, 249)
 	item_group.scale = Vector2(0.74, 0.74)
-	if MobilePad.active:
-		item_group.position = Vector2(180,239)
-		item_group.scale = Vector2(1.2,1.2)
 	item_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(item_group)
 	for i in range(4):
@@ -380,7 +376,6 @@ void fragment(){
 	dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialog_text.custom_minimum_size = Vector2(340, 36)
 	var hint := _label("[F / Enter / Chuột trái] tiếp tục", 7, Color(0.7, 0.7, 0.8))
-	if MobilePad.active: hint.text="Chạm Tiếp"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	dv.add_child(dialog_name)
 	dv.add_child(dialog_text)
@@ -924,7 +919,6 @@ func show_menu(title: String, desc: String, options: Array, cancelable := true, 
 	var hint_l := menu_panel.find_child("Hint", true, false) as Label
 	if hint_l:
 		hint_l.text = "W/S chọn  ·  F / Enter xác nhận" + ("  ·  Esc đóng" if cancelable else "")
-		if MobilePad.active: hint_l.text="▲ ▼  Chuyển mục  •  Chọn"
 	menu_panel.custom_minimum_size = Vector2(400 if _menu_bottom else 352, 56)
 	menu_panel.size = Vector2(400 if _menu_bottom else 352, 56)
 	menu_panel.visible = true
