@@ -8,8 +8,9 @@ import { lightAt, applyLight } from '../daylight.js';
 import { Q } from '../engine/game.js';
 
 const CLOCK_SPEED = 2.0;
-const CAM_OFFSET = new THREE.Vector3(0, 7.2, 13.8);
-const CAM_LOOK = new THREE.Vector3(0, 1.1, -1.5);
+// như camera của peacehaven_3d.gd: Kael + (0, 7.635, 13.8), chúc xuống 21.74°, fov 36
+const CAM_OFFSET = new THREE.Vector3(0, 7.635, 13.8);
+const CAM_PITCH = THREE.MathUtils.degToRad(-21.737);
 const N_LIGHTS = 8;
 const SPAWNS = { village: [0, 0.06, 25.8], plaza: [0, 0.1, 6], woods: [-62, 0, -4] };
 
@@ -33,10 +34,12 @@ export class World {
 
   start() {
     const g = this.g, s = this.scene;
-    g.renderer.toneMapping = THREE.NoToneMapping;
+    g.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    g.renderer.toneMappingExposure = Number(Q.get('exp') ?? 2.1);
+    this.ambK = Number(Q.get('amb') ?? 1.3);
     Object.assign(g.post.uniforms.focus_y, { value: 0.56 });
     g.post.uniforms.focus_band.value = 0.15;
-    g.post.uniforms.dof_strength.value = 1.2;
+    g.post.uniforms.dof_strength.value = 0.9;
     g.post.uniforms.forest_depth.value = 0;
     this.fog = new THREE.FogExp2(0x888888, 0.01);
     s.fog = this.fog;
@@ -97,14 +100,15 @@ export class World {
     this.minutes += dt * CLOCK_SPEED;
     this.physics.curY = player.pos.y;
     player.update(dt, camera);
-    focus.set(player.pos.x, player.pos.y * 0.6, player.pos.z);
+    focus.copy(player.pos);
     camera.position.copy(focus).add(CAM_OFFSET);
-    camera.lookAt(tmp.copy(focus).add(CAM_LOOK));
+    camera.rotation.set(CAM_PITCH, 0, 0);
     camera.updateMatrixWorld();
     this.sky.position.copy(camera.position);
     const forest = THREE.MathUtils.smoothstep(Math.hypot(player.pos.x, player.pos.z), 21, 48);
     const d = lightAt(this.minutes, forest);
     applyLight(d, { sun: this.sun, amb: this.amb, hemi: this.hemi, fog: this.fog, sky: this.skyMat, post: this.g.post, glow: this.glow });
+    this.amb.intensity *= this.ambK;
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(this.sun.userData.dir, -50);
     this.glow.position.copy(player.pos).add(tmp.set(0, 1.6, 1.3));

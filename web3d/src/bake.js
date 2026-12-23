@@ -68,7 +68,7 @@ function customLambert(uniforms, body, { side = THREE.FrontSide, transparent = f
     }).join('\n');
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec2 vUv0; varying vec3 vWpos; varying vec4 vCol0; uniform float uTime;\n${decl}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvUv0 = uv;\n${vcol ? 'vCol0 = vec4(color.rgb, 1.0);' : 'vCol0 = vec4(1.0);'}\n${vertex}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvUv0 = vec2(uv.x, 1.0 - uv.y);\n${vcol ? 'vCol0 = vec4(color.rgb, 1.0);' : 'vCol0 = vec4(1.0);'}\n${vertex}`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWpos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec2 vUv0; varying vec3 vWpos; varying vec4 vCol0; uniform float uTime;\n${decl}\n${NOISE}`)
@@ -94,7 +94,11 @@ function shaderMaterial(d) {
         tint: { value: COL(p.tint, [1, 1, 1]) }, grass_col: { value: COL(p.grass_col, [0.36, 0.46, 0.22]) }, px_per_m: { value: P(p, 'px_per_m', 24) },
         junctions: { value: texOf(p.junctions) || new THREE.Texture() }, mask_rect: { value: C4(p.mask_rect, [0, 0, 0, 0]) },
       };
-      if (u.junctions.value?.isTexture && p.junctions) { u.junctions.value.magFilter = u.junctions.value.minFilter = THREE.LinearFilter; u.junctions.value.colorSpace = THREE.NoColorSpace; }
+      if (p.junctions && u.junctions.value?.image) {
+        const jt = u.junctions.value.clone();
+        jt.flipY = false; jt.magFilter = jt.minFilter = THREE.LinearFilter; jt.colorSpace = THREE.NoColorSpace; jt.generateMipmaps = false; jt.needsUpdate = true;
+        u.junctions.value = jt;
+      }
       const body = road ? /* glsl */`
         vec2 m = vec2(vUv0.x * road_len, vUv0.y * road_w);
         vec2 mq = floor(m * px_per_m) / px_per_m;
@@ -105,7 +109,7 @@ function shaderMaterial(d) {
         float d = length(vec2(across, cap));
         float lim = 0.86 - (vnoise(wq * 1.7) * 0.22 + vnoise(wq * 5.3) * 0.10);
         if (d > lim) discard;
-        vec3 c = texture2D(road_tex, wq / 2.6).rgb * tint;
+        vec3 c = texture2D(road_tex, vec2(wq.x, -wq.y) / 2.6).rgb * tint;
         c = mix(c, c * 0.72, smoothstep(lim - 0.16, lim - 0.02, d) * 0.8);
         c = mix(c, grass_col, step(0.62, vnoise(wq * 9.0)) * step(lim - 0.10, d));
         diffuseColor.rgb = c;` : /* glsl */`
@@ -114,7 +118,7 @@ function shaderMaterial(d) {
         if (mask_rect.z > 0.0) { vec2 mm = (wq - mask_rect.xy) / mask_rect.zw; across = sqrt(max(0.0, 1.0 - texture2D(junctions, mm).r)); }
         float lim = 0.92 - (vnoise(wq * 1.7) * 0.22 + vnoise(wq * 5.3) * 0.10);
         if (across > lim) discard;
-        vec3 c = texture2D(road_tex, wq / 2.6).rgb * tint;
+        vec3 c = texture2D(road_tex, vec2(wq.x, -wq.y) / 2.6).rgb * tint;
         float track = abs(across-0.38-0.042*sin((wq.x+wq.y)*1.4));
         c *= 1.0-0.095*(1.0-smoothstep(0.02,0.15,track))+0.055*sin(dot(wq,vec2(0.57,0.87)));
         c = mix(c,vec3(0.62,0.54,0.39)*vec3(0.62,0.54,0.39),0.35*step(0.972,hsh(floor(wq*12.0))));
@@ -130,7 +134,7 @@ function shaderMaterial(d) {
       return customLambert(u, /* glsl */`
         if (!channel && vWpos.x > -32. && vWpos.x < -2. && vWpos.z > 18. && vWpos.z < 43.25) discard;
         if (coast_open && vWpos.z > 43.25 && vWpos.x > -28.0) discard;
-        diffuseColor.rgb = texture2D(grass, vWpos.xz * 0.25).rgb * forest_shadow(vWpos.xz);
+        diffuseColor.rgb = texture2D(grass, vec2(vWpos.x, -vWpos.z) * 0.25).rgb * forest_shadow(vWpos.xz);
         if (channel) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19,.12,.064)*vec3(.19,.12,.064)*(.86+.4*diffuseColor.r), 1.-smoothstep(.46,.99,vCol0.g));`, { vcol: true });
     }
     case 'stream_water.gdshader': {
@@ -166,7 +170,7 @@ function shaderMaterial(d) {
     case 'lantern_glass.gdshader': {
       const u = { burn: { value: P(p, 'burn', 0) }, phase: { value: P(p, 'phase', 0) } };
       const m = customLambert(u, /* glsl */`
-        float height = 1.0 - vUv0.y;
+        float height = vUv0.y;
         float pane = fract(vUv0.x*6.0);
         float shimmer = 0.96+0.027*sin(uTime*6.1+phase)+0.013*sin(uTime*10.7-phase);
         float core = 1.0-smoothstep(0.01,0.49,abs(height-0.54));
@@ -307,7 +311,12 @@ export class BakedWorld {
     if (!s.pos) return null;
     g.setAttribute('position', new THREE.BufferAttribute(f32(bin, s.pos), 3));
     if (s.nrm) g.setAttribute('normal', new THREE.BufferAttribute(f32(bin, s.nrm), 3));
-    if (s.uv) g.setAttribute('uv', new THREE.BufferAttribute(f32(bin, s.uv), 2));
+    if (s.uv) {
+      // UV của Godot gốc ở trên-trái, three (flipY) gốc ở dưới-trái: lật v
+      const uv = f32(bin, s.uv).slice();
+      for (let k = 1; k < uv.length; k += 2) uv[k] = 1 - uv[k];
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    }
     if (s.col) g.setAttribute('color', new THREE.BufferAttribute(f32(bin, s.col), 4));
     // Godot coi mặt trước là chiều kim đồng hồ, three là ngược chiều: đảo thứ tự đỉnh của mỗi tam giác
     let idx;
@@ -452,8 +461,7 @@ export class BakedWorld {
       modc: { value: new THREE.Vector3(mod[0], mod[1], mod[2]) },
     };
     const m = customLambert(u, /* glsl */`
-      vec2 uv = vec2(vUv0.x, 1.0 - vUv0.y);
-      vec3 wp0 = (vec3(0.0));
+      vec2 uv = vUv0;
       float vph = vPhase;
       if (leaf_px > 0.0) {
         float row = floor(uv.y * tex_size.y);
