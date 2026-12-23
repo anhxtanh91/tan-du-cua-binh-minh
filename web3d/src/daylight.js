@@ -43,7 +43,7 @@ export function lightAt(minutes, forest = 1) {
 }
 
 /** Áp ánh sáng lên cảnh. Cường độ nhân π vì three.js dùng đơn vị vật lý (Lambert chia π). */
-export function applyLight(d, { sun, amb, hemi, fog, sky, post, glow }) {
+export function applyLight(d, { sun, amb, hemi, fog, sky, post, glow, fogK = 1.3 }) {
   const e = new THREE.Euler(THREE.MathUtils.degToRad(d.sun_rot[0]), THREE.MathUtils.degToRad(d.sun_rot[1]), 0, 'YXZ');
   sun.userData.dir = new THREE.Vector3(0, 0, -1).applyEuler(e);
   sun.color.copy(srgb(...d.sun_col));
@@ -52,7 +52,7 @@ export function applyLight(d, { sun, amb, hemi, fog, sky, post, glow }) {
   amb.intensity = d.amb_e * Math.PI * 1.05;
   hemi.intensity = 0.25 * d.day * Math.PI;
   fog.color.copy(srgb(...d.fog_col));
-  fog.density = d.fog_d * 1.3;
+  fog.density = d.fog_d * fogK;
   sky.uniforms.top.value.copy(srgb(...d.sky_top));
   sky.uniforms.hor.value.copy(srgb(...d.sky_hor));
   const u = post.uniforms;

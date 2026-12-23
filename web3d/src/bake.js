@@ -32,6 +32,21 @@ function texPath(t) {
   if (typeof t === 'string') return t.startsWith('gen/') ? '../bake/' + t : t;
   return null;
 }
+/** Texture lặp, lọc như khai báo trong shader Godot: nearest (không mipmap) hoặc nearest_mipmap. */
+function texNR(t, mip = false) {
+  const base = texOf(t, true);
+  if (!base) return null;
+  const key = mip ? '__nrm' : '__nr';
+  if (base.userData[key]) return base.userData[key];
+  const c = base.clone();
+  c.needsUpdate = true;
+  c.wrapS = c.wrapT = THREE.RepeatWrapping;
+  c.magFilter = THREE.NearestFilter;
+  c.minFilter = mip ? THREE.NearestMipmapNearestFilter : THREE.NearestFilter;
+  c.generateMipmaps = mip;
+  base.userData[key] = c;
+  return c;
+}
 function texOf(t, repeat = false) {
   const p = texPath(t);
   return p ? tex(p, repeat) : null;
@@ -90,7 +105,7 @@ function shaderMaterial(d) {
     case 'road_path.gdshader': {
       const road = !!d.shader.startsWith('road');
       const u = {
-        road_tex: { value: texOf(p.road_tex, true) }, road_w: { value: P(p, 'road_w', road ? 2.8 : 2.6) }, road_len: { value: P(p, 'road_len', 10) },
+        road_tex: { value: texNR(p.road_tex) }, road_w: { value: P(p, 'road_w', road ? 2.8 : 2.6) }, road_len: { value: P(p, 'road_len', 10) },
         tint: { value: COL(p.tint, [1, 1, 1]) }, grass_col: { value: COL(p.grass_col, [0.36, 0.46, 0.22]) }, px_per_m: { value: P(p, 'px_per_m', 24) },
         junctions: { value: texOf(p.junctions) || new THREE.Texture() }, mask_rect: { value: C4(p.mask_rect, [0, 0, 0, 0]) },
       };
@@ -130,7 +145,7 @@ function shaderMaterial(d) {
       return m;
     }
     case 'valley_floor.gdshader': {
-      const u = { grass: { value: texOf(p.grass, true) }, channel: { value: !!p.channel }, coast_open: { value: !!p.coast_open }, drought: { value: P(p, 'drought', 0) }, grove_loss: { value: P(p, 'grove_loss', 0) } };
+      const u = { grass: { value: texNR(p.grass, true) }, channel: { value: !!p.channel }, coast_open: { value: !!p.coast_open }, drought: { value: P(p, 'drought', 0) }, grove_loss: { value: P(p, 'grove_loss', 0) } };
       return customLambert(u, /* glsl */`
         if (!channel && vWpos.x > -32. && vWpos.x < -2. && vWpos.z > 18. && vWpos.z < 43.25) discard;
         if (coast_open && vWpos.z > 43.25 && vWpos.x > -28.0) discard;
@@ -229,18 +244,36 @@ function shaderMaterial(d) {
   }
 }
 
-/** StandardMaterial3D của Godot -> vật liệu three. */
+/** StandardMaterial3D của Godot -> vật liệu three (PBR như Godot: nhám, kim loại, bản đồ pháp tuyến nổi khối). */
+function texFiltered(path, filter) {
+  // filter Godot: 0 nearest, 1 linear, 2 nearest+mipmap, 3 linear+mipmap (dự án đặt texture nearest)
+  const t = texOf(path, true);
+  if (!t) return null;
+  const key = '__f' + filter;
+  if (t.userData[key]) return t.userData[key];
+  const c = t.clone();
+  c.needsUpdate = true;
+  c.wrapS = c.wrapT = THREE.RepeatWrapping;
+  c.magFilter = filter === 1 || filter === 3 ? THREE.LinearFilter : THREE.NearestFilter;
+  c.minFilter = filter >= 2 ? (filter === 3 ? THREE.LinearMipmapLinearFilter : THREE.NearestMipmapNearestFilter) : c.magFilter;
+  c.generateMipmaps = filter >= 2;
+  c.anisotropy = filter >= 2 ? 4 : 1;
+  t.userData[key] = c;
+  return c;
+}
+function withUv(t, d) {
+  if (!t) return null;
+  const sc = d.uv1_scale || [1, 1, 1], of = d.uv1_offset || [0, 0, 0];
+  if (d.uv1_triplanar || (sc[0] === 1 && sc[1] === 1 && !of[0] && !of[1])) return t;
+  const m = t.clone();
+  m.needsUpdate = true;
+  m.repeat.set(sc[0], sc[1]);
+  m.offset.set(of[0], -of[1]);
+  return m;
+}
 function stdMaterial(d) {
-  // Godot bật lặp texture mặc định (texture_repeat), UV của nhiều lưới vượt 0..1
-  const t = texOf(d.tex, true);
-  let map = t;
-  if (t && d.uv1_scale && !d.uv1_triplanar && (d.uv1_scale[0] !== 1 || d.uv1_scale[1] !== 1 || d.uv1_offset?.[0] || d.uv1_offset?.[1])) {
-    map = t.clone();
-    map.needsUpdate = true;
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.repeat.set(d.uv1_scale[0], d.uv1_scale[1]);
-    map.offset.set(d.uv1_offset?.[0] || 0, d.uv1_offset?.[1] || 0);
-  }
+  const t = texFiltered(d.tex, d.filter ?? 0);
+  const map = withUv(t, d);
   const c = d.color || [1, 1, 1, 1];
   const opts = {
     map, color: srgb(c[0], c[1], c[2]), side: d.cull === 2 ? THREE.DoubleSide : d.cull === 1 ? THREE.BackSide : THREE.FrontSide,
@@ -255,7 +288,18 @@ function stdMaterial(d) {
   if (d.unshaded) m = new THREE.MeshBasicMaterial(opts);
   else {
     if (d.emission) { opts.emissive = srgb(d.emission[0], d.emission[1], d.emission[2]); opts.emissiveIntensity = d.emission_energy ?? 1; opts.emissiveMap = texOf(d.emission_tex); }
-    m = new THREE.MeshLambertMaterial(opts);
+    opts.roughness = d.rough ?? 1;
+    opts.metalness = d.metal ?? 0;
+    if (d.normal_tex) {
+      let nt = texOf(d.normal_tex, true);
+      if (nt) {
+        nt = nt.clone(); nt.needsUpdate = true; nt.colorSpace = THREE.NoColorSpace;
+        nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.magFilter = THREE.LinearFilter; nt.minFilter = THREE.LinearMipmapLinearFilter; nt.generateMipmaps = true;
+        opts.normalMap = withUv(nt, d);
+        opts.normalScale = new THREE.Vector2(d.normal_scale ?? 1, -(d.normal_scale ?? 1));
+      }
+    }
+    m = new THREE.MeshStandardMaterial(opts);
   }
   if (d.uv1_triplanar && t) {
     const sc = d.uv1_scale || [1, 1, 1];

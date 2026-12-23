@@ -35,11 +35,11 @@ export class World {
   start() {
     const g = this.g, s = this.scene;
     g.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    g.renderer.toneMappingExposure = Number(Q.get('exp') ?? 2.1);
+    g.renderer.toneMappingExposure = Number(Q.get('exp') ?? 1.9);
     this.ambK = Number(Q.get('amb') ?? 1.3);
-    Object.assign(g.post.uniforms.focus_y, { value: 0.56 });
-    g.post.uniforms.focus_band.value = 0.15;
-    g.post.uniforms.dof_strength.value = 0.9;
+    g.post.uniforms.focus_y.value = 0.54;
+    g.post.uniforms.focus_band.value = 0.16;
+    g.post.uniforms.dof_strength.value = 0.92;
     g.post.uniforms.forest_depth.value = 0;
     this.fog = new THREE.FogExp2(0x888888, 0.01);
     s.fog = this.fog;
@@ -107,7 +107,7 @@ export class World {
     this.sky.position.copy(camera.position);
     const forest = THREE.MathUtils.smoothstep(Math.hypot(player.pos.x, player.pos.z), 21, 48);
     const d = lightAt(this.minutes, forest);
-    applyLight(d, { sun: this.sun, amb: this.amb, hemi: this.hemi, fog: this.fog, sky: this.skyMat, post: this.g.post, glow: this.glow });
+    applyLight(d, { sun: this.sun, amb: this.amb, hemi: this.hemi, fog: this.fog, sky: this.skyMat, post: this.g.post, glow: this.glow, fogK: Number(Q.get('fog') ?? 0.8) });
     this.amb.intensity *= this.ambK;
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(this.sun.userData.dir, -50);

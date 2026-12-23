@@ -96,7 +96,9 @@ func _mat(m: Material) -> int:
 			"emission": _val(s.emission) if s.emission_enabled else null, "emission_energy": s.emission_energy_multiplier,
 			"emission_tex": _tex(s.emission_texture) if s.emission_enabled else null, "filter": s.texture_filter, "blend": s.blend_mode,
 			"billboard": s.billboard_mode, "no_depth": s.no_depth_test, "depth_draw": s.depth_draw_mode, "rough": s.roughness, "metal": s.metallic,
-			"render_priority": s.render_priority, "fixed_size": s.fixed_size})
+			"render_priority": s.render_priority, "fixed_size": s.fixed_size,
+			"normal_tex": _tex(s.normal_texture) if s.normal_enabled else null, "normal_scale": s.normal_scale, "spec": s.metallic_specular,
+			"rim": s.rim if s.rim_enabled else null, "backlight": _val(s.backlight) if s.backlight_enabled else null})
 	elif m is ShaderMaterial:
 		var sm: ShaderMaterial = m
 		d["shader"] = sm.shader.resource_path.get_file() if sm.shader and sm.shader.resource_path != "" else ("inline:%d" % sm.shader.get_instance_id() if sm.shader else "")
