@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tàn Dư Của Bình Minh - three.js</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b0d12; overflow: hidden; }
+    canvas { display: block; image-rendering: pixelated; }
+    #clock { position: fixed; left: 14px; top: 12px; font: 600 18px/1 'Courier New', monospace; color: #f4ead0;
+      text-shadow: 0 0 2px #000, 1px 1px 0 #000, -1px -1px 0 #000; pointer-events: none; }
+    #ver { position: fixed; right: 10px; bottom: 8px; font: 12px monospace; color: #cfc8b4aa; pointer-events: none; }
+    #load { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      font: 18px serif; color: #e8dfc6; background: #0b0d12; transition: opacity .6s; }
+  </style>
+</head>
+<body>
+  <div id="load">Đang tải Rừng Dawnlight…</div>
+  <div id="clock"></div>
+  <div id="ver">three.js 0.1</div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
