@@ -6,6 +6,7 @@ import { Physics } from '../physics.js';
 import { Player } from '../player.js';
 import { lightAt, applyLight } from '../daylight.js';
 import { Q } from '../engine/game.js';
+import { Zoo, ANIMAL_SHEETS } from '../animals.js';
 
 const CLOCK_SPEED = 2.0;
 // như camera của peacehaven_3d.gd: Kael + (0, 7.635, 13.8), chúc xuống 21.74°, fov 36
@@ -25,7 +26,7 @@ export class World {
 
   async load() {
     this.data = await loadBake();
-    const paths = new Set(['anim8/kael.png']);
+    const paths = new Set(['anim8/kael.png', ...ANIMAL_SHEETS]);
     const add = (t) => { if (typeof t === 'string') paths.add(t.startsWith('gen/') ? '../bake/' + t : t); else if (t?.atlas) add(t.atlas); };
     for (const m of this.data.materials) { add(m.tex); add(m.emission_tex); for (const v of Object.values(m.params || {})) add(v); }
     for (const n of this.data.nodes) if (n.t === 'sprite') add(n.tex);
@@ -78,6 +79,9 @@ export class World {
     this.physics.curY = y0;
     this.player = new Player(s, this.physics, x, z, g.keys);
     this.player.pos.y = y0;
+    const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')
+      .map((o) => { const v = new THREE.Vector3().setFromMatrixPosition(o.matrix); return { x: v.x, z: v.z }; });
+    if (!Q.has('nozoo')) this.zoo = new Zoo(s, this.physics, trees, this.data.zone_offsets);
     this.glow = new THREE.PointLight(0xffda9c, 0, 4.6, 1.4);
     s.add(this.glow);
     this.focus = new THREE.Vector3();
@@ -100,6 +104,7 @@ export class World {
     this.minutes += dt * CLOCK_SPEED;
     this.physics.curY = player.pos.y;
     player.update(dt, camera);
+    if (this.zoo) { this.zoo.update(dt, player.pos, this.minutes); this.physics.curY = player.pos.y; }
     focus.copy(player.pos);
     camera.position.copy(focus).add(CAM_OFFSET);
     camera.rotation.set(CAM_PITCH, 0, 0);

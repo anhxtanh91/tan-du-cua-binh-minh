@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { tex, preload, srgb } from '../materials.js';
 import { SheetSprite, FrameSprite } from '../engine/sprite.js';
 import { FX } from '../engine/fx.js';
+import { Comic } from '../engine/comic.js';
 import { loadSounds, play, Loop } from '../engine/audio.js';
 import { buildKaelDiagonal } from '../engine/kaelDiag.js';
 import { Q } from '../engine/game.js';
@@ -88,6 +89,7 @@ export class Prologue {
     this.buildBattlefield();
     this.buildActors();
     this.fx = new FX(this.scene, this.camera, 5);
+    this.comic = new Comic(this.camera);
     this.drone = new Loop(SND.drone, -8);
     this.heart = new Loop(SND.heart, -6);
     const ui = g.ui;
@@ -556,6 +558,7 @@ export class Prologue {
     else this.fx.slash(this.player, ad, SL, [1.55, 1.35, 0.82, 1], 4.0, -14, 74, [1.0, 0.82, 0.36]);
     P.vel.set(ad.x * 4.5, ad.y * 4.5);
     const dmg = P.combo === 3 ? 26 : 17;
+    let landed = false;
     for (const e of this.enemies) {
       if (e.dead || e.dying) continue;
       const d = e.pos.clone().sub(this.player);
@@ -567,10 +570,16 @@ export class Prologue {
         e.pos.x = clamp(e.pos.x + push.x, -8.2, 8.2);
         e.pos.z = clamp(e.pos.z + push.z, -5.2, 5.2);
         this.fx.burst(e.pos.clone().add(V3(0, 0.92, 0)), blocked ? [0.85, 0.95, 1.25, 0.95] : [1.45, 1.18, 0.68, 1], blocked ? 1.65 : P.combo === 3 ? 2.75 : 2.25, [1.0, 0.8, 0.36], blocked ? 6 : P.combo === 3 ? 14 : 10);
+        if (!landed) this.comic.hit(e.pos.clone().add(V3(0, 1.5, 0)), blocked ? 1 : P.combo);
+        landed = true;
         if (e.hp <= 0) this.kill(e);
       }
     }
-    if (this.stage === 3 && this.player.distanceTo(this.malakor.root.position) < 3.4) {
+    const bossHit = this.stage === 3 && this.player.distanceTo(this.malakor.root.position) < 3.4;
+    if (bossHit && !landed) this.comic.hit(this.malakor.root.position.clone().lerp(this.player, 0.32).add(V3(0, 2.0, 0)), P.combo);
+    // chém hụt: "VÈO!" phía trước lưỡi kiếm
+    if (!landed && !bossHit) this.comic.miss(this.player.clone().add(V3(ad.x * 1.3, 1.35, ad.y * 1.3)), ad.x < 0 ? -1 : 1);
+    if (bossHit) {
       const hp = this.malakor.root.position.clone().lerp(this.player, 0.32).add(V3(0, 1.15, 0));
       this.fx.burst(hp, [1.5, 1.22, 0.72, 1], P.combo === 3 ? 2.9 : 2.35, [1.0, 0.84, 0.4], P.combo === 3 ? 14 : 10);
       this.damageBoss(dmg);
@@ -1043,6 +1052,7 @@ export class Prologue {
       if (this.emberCd <= 0) { this.emberCd = 0.11; this.fx.ember(this.torches[Math.floor(Math.random() * this.torches.length)].top, [1.0, 0.58, 0.16]); }
       if (P.slashT > 0) P.slashT = Math.max(0, P.slashT - dt);
       this.fx.update(dt);
+      this.comic.update(dt);
       this.updateFrags(dt);
       if (!this.lock) {
         this.updatePlayer(dt);
@@ -1096,6 +1106,8 @@ export class Prologue {
   }
 
   dispose() {
+    this.comic?.clear();
+    this.comic?.layer.remove();
     this.drone?.stop();
     this.heart?.stop();
     this.g.ui.prologue = false;
