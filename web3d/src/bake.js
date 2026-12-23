@@ -114,33 +114,39 @@ function shaderMaterial(d) {
         jt.flipY = false; jt.magFilter = jt.minFilter = THREE.LinearFilter; jt.colorSpace = THREE.NoColorSpace; jt.generateMipmaps = false; jt.needsUpdate = true;
         u.junctions.value = jt;
       }
+      // Mép đường mềm (người chơi muốn tự nhiên, không bậc pixel): mép tính trên toạ độ liên tục,
+      // nhoè dần vào cỏ bằng alpha; lòng đường vẫn lấy texture theo ô pixel như Godot.
+      const edge = /* glsl */`
+        // mép mềm: lỗ thưa dần trên lưới rất mịn (≈2 cm) thay cho bậc pixel 4 cm, nên mép tan vào cỏ
+        float feather = smoothstep(lim - 0.12, lim, d);
+        if (hsh(floor(ws * 56.0)) < feather) discard;
+        c = mix(c, c * 0.76, smoothstep(lim - 0.32, lim - 0.04, d) * 0.7);
+        c = mix(c, grass_col * 0.8, smoothstep(0.55, 0.75, vnoise(ws * 6.0)) * smoothstep(lim - 0.2, lim - 0.02, d) * 0.7);`;
       const body = road ? /* glsl */`
         vec2 m = vec2(vUv0.x * road_len, vUv0.y * road_w);
-        vec2 mq = floor(m * px_per_m) / px_per_m;
-        vec2 wq = floor(vWpos.xz * px_per_m) / px_per_m;
-        float across = abs(mq.y - road_w * 0.5) / (road_w * 0.5);
-        float end_d = min(mq.x, road_len - mq.x);
+        vec2 ws = vWpos.xz;
+        vec2 wq = floor(ws * px_per_m) / px_per_m;
+        float across = abs(m.y - road_w * 0.5) / (road_w * 0.5);
+        float end_d = min(m.x, road_len - m.x);
         float cap = clamp(1.0 - end_d / (road_w * 0.5), 0.0, 1.0);
         float d = length(vec2(across, cap));
-        float lim = 0.86 - (vnoise(wq * 1.7) * 0.22 + vnoise(wq * 5.3) * 0.10);
-        if (d > lim) discard;
+        float lim = 0.86 - (vnoise(ws * 1.7) * 0.22 + vnoise(ws * 5.3) * 0.08);
         vec3 c = texture2D(road_tex, vec2(wq.x, -wq.y) / 2.6).rgb * tint;
-        c = mix(c, c * 0.72, smoothstep(lim - 0.16, lim - 0.02, d) * 0.8);
-        c = mix(c, grass_col, step(0.62, vnoise(wq * 9.0)) * step(lim - 0.10, d));
+        ${edge}
         diffuseColor.rgb = c;` : /* glsl */`
-        vec2 wq = floor(vWpos.xz * px_per_m) / px_per_m;
+        vec2 ws = vWpos.xz;
+        vec2 wq = floor(ws * px_per_m) / px_per_m;
         float across = abs(vUv0.x - 0.5) * 2.0;
-        if (mask_rect.z > 0.0) { vec2 mm = (wq - mask_rect.xy) / mask_rect.zw; across = sqrt(max(0.0, 1.0 - texture2D(junctions, mm).r)); }
-        float lim = 0.92 - (vnoise(wq * 1.7) * 0.22 + vnoise(wq * 5.3) * 0.10);
-        if (across > lim) discard;
+        if (mask_rect.z > 0.0) { vec2 mm = (ws - mask_rect.xy) / mask_rect.zw; across = sqrt(max(0.0, 1.0 - texture2D(junctions, mm).r)); }
+        float d = across;
+        float lim = 0.92 - (vnoise(ws * 1.7) * 0.22 + vnoise(ws * 5.3) * 0.08);
         vec3 c = texture2D(road_tex, vec2(wq.x, -wq.y) / 2.6).rgb * tint;
-        float track = abs(across-0.38-0.042*sin((wq.x+wq.y)*1.4));
-        c *= 1.0-0.095*(1.0-smoothstep(0.02,0.15,track))+0.055*sin(dot(wq,vec2(0.57,0.87)));
+        float track = abs(across-0.38-0.042*sin((ws.x+ws.y)*1.4));
+        c *= 1.0-0.095*(1.0-smoothstep(0.02,0.15,track))+0.055*sin(dot(ws,vec2(0.57,0.87)));
         c = mix(c,vec3(0.62,0.54,0.39)*vec3(0.62,0.54,0.39),0.35*step(0.972,hsh(floor(wq*12.0))));
-        c = mix(c, c * 0.72, smoothstep(lim - 0.16, lim - 0.02, across) * 0.8);
-        c = mix(c, grass_col, step(0.62, vnoise(wq * 9.0)) * step(lim - 0.10, across));
+        ${edge}
         diffuseColor.rgb = c * forest_shadow(vWpos.xz);`;
-      const m = customLambert(u, body, { side: THREE.DoubleSide });
+      const m = customLambert(u, body, { side: THREE.DoubleSide, });
       m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2;
       return m;
     }
@@ -315,8 +321,65 @@ function stdMaterial(d) {
           diffuseColor *= tc;`);
     };
   }
+  if (d.vcolor) {
+    // Godot Compatibility đổ màu đỉnh thẳng vào không gian sRGB; three tính sáng tuyến tính nên đổi về linear
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (s, r) => {
+      if (prev) prev.call(m, s, r);
+      s.vertexShader = s.vertexShader.replace('#include <color_vertex>',
+        '#include <color_vertex>\n#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)\nvColor.rgb = mix(vColor.rgb / 12.92, pow((vColor.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, vColor.rgb));\n#endif');
+    };
+    m.customProgramCacheKey = () => 'vcsrgb' + (d.uv1_triplanar ? 't' : '');
+  }
   if (d.billboard) m.userData.billboard = d.billboard;
   return m;
+}
+
+/**
+ * Cửa nhà trong wall_octo_front.png chỉ là hình vẽ phẳng. Dựng thêm vòm đá và cánh cửa gỗ nổi khối
+ * đúng chỗ vẽ trên texture (đo theo pixel 256x256), dùng lại texture và normal map của mặt tường.
+ */
+const DOOR_PX = { cx: 66.5, cy: 147, rOut: 44.5, rIn: 32, bottom: 250 };
+function archShape(r, toLocal) {
+  const { cx, cy, bottom } = DOOR_PX;
+  const sh = new THREE.Shape();
+  const p = (x, y) => toLocal(x, y);
+  sh.moveTo(...p(cx - r, bottom));
+  sh.lineTo(...p(cx - r, cy));
+  for (let i = 1; i <= 16; i++) { const a = Math.PI - (i / 16) * Math.PI; sh.lineTo(...p(cx + Math.cos(a) * r, cy - Math.sin(a) * r)); }
+  sh.lineTo(...p(cx + r, bottom));
+  sh.closePath();
+  return sh;
+}
+function addDoorRelief(mesh, g, m) {
+  g.computeBoundingBox();
+  const b = g.boundingBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y;
+  if (w <= 0 || h <= 0) return;
+  const toLocal = (px, py) => [b.min.x + (px / 256) * w, b.max.y - (py / 256) * h];
+  const planarUv = (geo) => {
+    const pos = geo.attributes.position, uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) { uv[i * 2] = (pos.getX(i) - b.min.x) / w; uv[i * 2 + 1] = (pos.getY(i) - b.min.y) / h; }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    return geo;
+  };
+  const z0 = b.max.z;
+  // vòm đá: vành giữa hai cung, nhô 10 cm
+  const ring = archShape(DOOR_PX.rOut, toLocal);
+  ring.holes.push(archShape(DOOR_PX.rIn, toLocal));
+  const frame = new THREE.Mesh(planarUv(new THREE.ExtrudeGeometry(ring, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 2, curveSegments: 4 })), m);
+  frame.position.z = z0 + 0.002;
+  // cánh cửa gỗ lùi sau vòm, dày 2.5 cm
+  const panel = new THREE.Mesh(planarUv(new THREE.ExtrudeGeometry(archShape(DOOR_PX.rIn - 0.5, toLocal), { depth: 0.025, bevelEnabled: false, curveSegments: 4 })), m);
+  panel.position.z = z0 + 0.004;
+  // tay nắm đồng
+  const [kx, ky] = toLocal(85, 196);
+  const knob = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 6, 12), new THREE.MeshStandardMaterial({ color: 0xc8a050, roughness: 0.35, metalness: 0.8 }));
+  knob.position.set(kx, ky, z0 + 0.04);
+  // bậc đá trước cửa
+  const [sx0, sy0] = toLocal(DOOR_PX.cx - DOOR_PX.rOut - 4, DOOR_PX.bottom), [sx1] = toLocal(DOOR_PX.cx + DOOR_PX.rOut + 4, DOOR_PX.bottom);
+  const step = new THREE.Mesh(planarUv(new THREE.BoxGeometry(sx1 - sx0, 0.07, 0.24)), m);
+  step.position.set((sx0 + sx1) / 2, sy0 - 0.035, z0 + 0.12);
+  for (const o of [frame, panel, knob, step]) { o.castShadow = true; o.receiveShadow = true; mesh.add(o); }
 }
 
 export class BakedWorld {
@@ -425,6 +488,7 @@ export class BakedWorld {
       mesh.receiveShadow = true;
       if (m.userData.prio) mesh.renderOrder = m.userData.prio;
       if (m.userData.dayFx) mesh.userData.dayFx = true;
+      if (this.d.materials[n.so?.[si] >= 0 ? n.so[si] : n.mo]?.tex === 'hd2d/wall_octo_front.png') addDoorRelief(mesh, g, m);
       grp.add(mesh);
     });
     return grp.children.length === 1 ? (() => { const c = grp.children[0]; grp.remove(c); return c; })() : grp;
