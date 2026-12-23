@@ -8,7 +8,7 @@ render_mode cull_disabled, depth_prepass_alpha, diffuse_lambert, specular_disabl
 
 uniform sampler2D tex : source_color, filter_nearest;
 uniform float sway = 0.0;       // nghiêng cả sprite (chỉ dùng cho cỏ)
-uniform float speed = 0.45;
+uniform float speed = 1.45;
 uniform float leaf_px = 0.0;    // độ lay tối đa của tán (điểm ảnh)
 uniform float trunk_y = 0.7;    // UV.y bắt đầu phần thân đứng yên (0 = đỉnh, 1 = gốc)
 uniform float ripple = 0.0;     // lá gợn lăn tăn theo hàng (điểm ảnh)
@@ -21,7 +21,9 @@ void vertex() {
 	v_phase = wp.x * 0.37 + wp.z * 0.23;
 	if (sway > 0.0) {
 		float hgt = max(VERTEX.y, 0.0);
-		float w = sin(TIME * speed + v_phase) * 0.75 + sin(TIME * speed * 2.3 + v_phase * 1.7) * 0.25;
+		float breeze = TIME * speed * 1.7 - v_phase;
+		float gust = 0.80 + 0.20 * sin(TIME * 0.88 - v_phase * 0.6);
+		float w = gust * (0.82 * sin(breeze) + 0.18 * sin(breeze * 2.35 + wp.z));
 		VERTEX.x += w * sway * hgt * (1.0 - UV.y);
 	}
 }

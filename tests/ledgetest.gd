@@ -34,31 +34,44 @@ func _run() -> void:
 	sc._fade_rect.color.a = 0.0
 	sc._cinematic_lock = false
 	await wait(1.5)
-	var VLs = VL
-	# nhảy xuống từ mép tầng: đặt Kael trên mặt tầng gần mép, đi ra ngoài
-	for t in [[Vector3(2.5, 1.3, -5.0), KEY_S], [Vector3(-5.0, 1.3, -5.0), KEY_S], [Vector3(9.0, 1.3, -8.0), KEY_D]]:
-		sc._player.position = sc.ZONE_OFFSETS["village"] + t[0]
-		sc._player.velocity = Vector3.ZERO
-		await wait(0.6)
-		var y0: float = lp().y
-		key(t[1], true)
-		await wait(0.5)
-		for ci in range(sc._player.get_slide_collision_count()):
-			var col = sc._player.get_slide_collision(ci)
-			var o: Node = col.get_collider()
-			var desc: String = str(o.get_path())
-			if o and o.get_parent() is MeshInstance3D:
-				var mi: MeshInstance3D = o.get_parent()
-				desc += " pos=%s size=%s parent=%s" % [mi.global_position - sc.ZONE_OFFSETS["village"], mi.get_aabb().size, mi.get_parent().name]
-			print("  hit ", desc, " n=", col.get_normal())
-		print("  vel ", sc._player.velocity, " lock=", sc._cinematic_lock)
-		await wait(1.1)
-		key(t[1], false)
-		await wait(0.5)
-		var p1: Vector3 = lp()
-		print("DROP from ", t[0], " y0=%.2f -> " % y0, p1, " ok=", p1.y < y0 - 0.5)
+	# nhảy xuống từ mép tầng: lấy điểm dọc viền mỗi tầng, đặt Kael ở mép trong, đi thẳng ra ngoài
+	VL._ensure()
+	var ok_n := 0
+	var tot := 0
+	for si in range(VL.SHELVES.size()):
+		var poly: PackedVector2Array = VL._outlines[si]
+		var nr: PackedVector2Array = VL._outward(poly)
+		var h: float = float(VL.SHELVES[si]["h"])
+		var step: int = maxi(1, poly.size() / 6)
+		for i in range(0, poly.size(), step):
+			var nv: Vector2 = nr[i]
+			var kk: int = KEY_S if nv.y > 0.7 else (KEY_W if nv.y < -0.7 else (KEY_D if nv.x > 0.0 else KEY_A))
+			var dv: Vector2 = {KEY_S: Vector2(0, 1), KEY_W: Vector2(0, -1), KEY_D: Vector2(1, 0), KEY_A: Vector2(-1, 0)}[kk]
+			var start: Vector2 = poly[i] - dv * 0.7
+			if not Geometry2D.is_point_in_polygon(start, poly):
+				continue
+			sc._player.position = sc.ZONE_OFFSETS["village"] + Vector3(start.x, h + 0.1, start.y)
+			sc._player.velocity = Vector3.ZERO
+			await wait(0.4)
+			var y0: float = lp().y
+			key(kk, true)
+			await wait(0.9)
+			key(kk, false)
+			await wait(0.5)
+			var p1: Vector3 = lp()
+			var dropped: bool = p1.y < y0 - 0.4
+			tot += 1
+			if dropped:
+				ok_n += 1
+			else:
+				var why := ""
+				for ci in range(sc._player.get_slide_collision_count()):
+					var o: Node = sc._player.get_slide_collision(ci).get_collider()
+					why += str(o.name) + " "
+				print("  STUCK ", VL.SHELVES[si]["name"], " at ", start, " key=", OS.get_keycode_string(kk), " -> ", p1, " ", why)
+	print("DROPS ", ok_n, "/", tot)
 	# từ dưới đi vào vách: không được trèo lên
-	sc._player.position = sc.ZONE_OFFSETS["village"] + Vector3(2.5, 0.05, -1.5)
+	sc._player.position = sc.ZONE_OFFSETS["village"] + Vector3(0.0, 0.05, 30.0)
 	sc._player.velocity = Vector3.ZERO
 	await wait(0.5)
 	key(KEY_W, true)

@@ -1,13 +1,13 @@
 extends RefCounted
-## v1.03e — Cao độ trong làng Peacehaven theo ảnh mẫu của người dùng (assets/source/octo_ref2/village_ref.png):
+## v1.35 — Cao độ trong làng Peacehaven theo ảnh mẫu của người dùng (assets/source/octo_ref2/village_ref.png):
 ## cả làng nằm trên vài TẦNG ĐẤT RỘNG chạy liền nhiều nhà (không phải mỗi nhà một mẩu đất riêng).
 ## Vách đất rêu bao quanh từng tầng, mép cỏ bo tròn rủ xuống, bậc thang gỗ ở chỗ đường đi cắt qua mép tầng.
 ##
-##   Tầng Bắc (cao 1.2):      nhà Hanna + vườn, nhà Maren + sân rào, đất phía sau tới hàng rào làng.
-##   Tầng Bắc trên (cao 2.3): căn nhà phía Bắc, lùi vào trong tầng Bắc một bậc.
-##   Tầng Tây Nam (cao 0.9):  lò rèn, nhà Garan.
-##   Nền nhà thờ (cao 2.3):   nhà thờ lùi vào trên nền cao hai cốt, sân trước rộng ở tầng Bắc (người dùng yêu cầu).
-##   Mặt bằng thấp (0):       quảng trường giếng, chợ Bramwell, nhà Rolf, nghĩa trang, đường cổng Tây/Nam,
+##   Tầng Bắc (cao 1.38):      quảng trường giếng, chợ Bramwell, nhà Rolf, nhà Hanna + vườn, nhà Maren + sân rào, đất phía sau tới hàng rào làng.
+##   Tầng Bắc trên (cao 2.36): căn nhà phía Bắc, lùi vào trong tầng Bắc một bậc.
+##   Sân Tây liền quảng trường (cao 1.38):  lò rèn, nhà Garan.
+##   Nền nhà thờ (cao 2.96):   nhà thờ lùi vào trên nền cao hai cốt, sân trước rộng ở tầng Bắc (người dùng yêu cầu).
+##   Mặt bằng thấp (0):       chân thang cổng Tây/Nam,
 ##                            cả dải nhà phía Nam (căn nhà phía Nam, nhà bà Elma, nhà Fenn — người dùng muốn hạ một cốt).
 ##
 ## Cách làm: làng vẫn dựng ở y = 0 (ch1_builders + các module nhiệm vụ), rồi build() nâng mọi nút con nằm trong
@@ -19,37 +19,48 @@ const O := preload("res://scripts/hd2d/octo_terrain.gd")
 
 ## Các tầng: điểm điều khiển đường viền (khép kín, nối bằng Catmull-Rom), độ cao mặt tầng, độ cao chân vách.
 const SHELVES := [
-	{"name": "north", "h": 1.2, "base": 0.0, "pts": [
-		Vector2(-22.6, -2.4), Vector2(-21.8, -1.6), Vector2(-11.0, -1.6), Vector2(-10.2, -2.4), Vector2(-10.2, -3.0),
-		Vector2(-9.5, -3.75), Vector2(0.0, -3.8), Vector2(8.8, -3.75), Vector2(9.6, -4.5),
-		Vector2(9.6, -15.6), Vector2(8.6, -17.0), Vector2(7.4, -18.8), Vector2(6.6, -22.0), Vector2(0.0, -23.0),
-		Vector2(-8.0, -22.0), Vector2(-12.0, -21.2), Vector2(-17.2, -17.6), Vector2(-20.0, -15.6), Vector2(-22.4, -11.0),
+	{"name": "north", "h": 1.38, "base": 0.0, "pts": [
+		Vector2(-22.8, -2.4), Vector2(-22.8, 2.6), Vector2(-22.55, 6.5),
+		Vector2(-22.15, 10.6), Vector2(-21.2, 11.85), Vector2(-12, 11.9),
+		Vector2(-4.4, 11.85), Vector2(-3.75, 10.8), Vector2(-3.55, 7.75), Vector2(-2.95, 7.05),
+		Vector2(3.5, 7.0), Vector2(9, 6.75), Vector2(14, 7.1), Vector2(19, 7.0),
+		Vector2(21.9,6.9), Vector2(22.6,5.8), Vector2(22.8,0), Vector2(23.3,-4.2),
+		Vector2(24.2,-5),Vector2(29,-5),Vector2(33,-6.3),Vector2(36,-5),Vector2(39,-5),
+		Vector2(45,-6),Vector2(46,-13),Vector2(44,-18),Vector2(38,-24),Vector2(29,-28),
+		Vector2(23,-27),Vector2(21.8,-21),Vector2(20,-18),Vector2(18,-17.3), Vector2(14.4, -17.2), Vector2(10.2, -17.4), Vector2(7.4, -18.8), Vector2(6.6, -22.0), Vector2(0.0, -23.0),
+		Vector2(-8.0, -22.0), Vector2(-13.0,-23.7), Vector2(-17.4,-23.2), Vector2(-19.7,-21.5), Vector2(-21.6,-16.5), Vector2(-22.4,-11.0),
 		Vector2(-22.8, -8.0)]},
-	{"name": "north_hi", "h": 2.3, "base": 1.2, "pts": [
+	{"name": "north_hi", "h": 2.36, "base": 1.38, "pts": [
 		Vector2(-8.7, -14.6), Vector2(-7.9, -14.0), Vector2(0.0, -14.0), Vector2(8.2, -14.0), Vector2(9.0, -14.6),
 		Vector2(8.4, -16.2), Vector2(6.8, -18.4), Vector2(5.9, -21.4), Vector2(0.0, -22.4), Vector2(-7.4, -21.4),
 		Vector2(-8.7, -20.2)]},
 	# nền nhà thờ: cao hơn sân trước một cốt (nhà thờ lùi vào, sân rộng phía trước)
-	{"name": "church", "h": 2.3, "base": 1.2, "pts": [
-		Vector2(-20.3, -5.3), Vector2(-19.5, -4.5), Vector2(-9.9, -4.5), Vector2(-9.1, -5.3), Vector2(-9.1, -14.5),
-		Vector2(-10.6, -16.0), Vector2(-17.4, -16.6), Vector2(-19.4, -15.6), Vector2(-20.3, -14.6)]},
-	{"name": "southwest", "h": 0.9, "base": 0.0, "pts": [
-		Vector2(-20.3, 5.2), Vector2(-19.4, 4.4), Vector2(-4.2, 4.4), Vector2(-3.2, 5.3), Vector2(-3.2, 11.1),
-		Vector2(-4.0, 11.85), Vector2(-12.0, 11.9), Vector2(-19.4, 11.85), Vector2(-20.3, 11.0)]},
+	{"name": "church", "h": 2.96, "base": 1.38, "pts": [
+		Vector2(-21.1,-5.0), Vector2(-20,-4.32), Vector2(-10,-4.32), Vector2(-9.1,-5.2),
+		Vector2(-9.1,-16.0),Vector2(-9.55,-21.3),Vector2(-12.3,-22.6),Vector2(-16.8,-22.65),
+		Vector2(-19.52,-21.0),Vector2(-20.7,-16),Vector2(-21.3,-10)]},
+	{"name":"ridge", "h":2.32, "base":1.38, "pts":[
+		Vector2(23,-17),Vector2(25,-15),Vector2(34,-15),Vector2(37,-16),Vector2(35.65,-21.3),
+		Vector2(28,-24),Vector2(23.5,-24)]},
 ]
 
 ## Ít bậc thang thôi (người dùng: "đừng cho mỗi nhà 1 cái") — mỗi tầng một lối lên chung.
 ## Bậc thang khoét lõm vào vách tầng như ảnh mẫu (hai bên là vách đất, không hở):
 ## tầng, điểm trên mép tầng (x, z), hướng đi xuống (x, z), bề rộng.
 const STAIRS := [
-	["north", Vector2(-0.8, -3.8), Vector2(0.0, 1.0), 1.6],     # quảng trường -> tầng Bắc (nhà Hanna, nhà Maren, nhà phía Bắc)
-	["north", Vector2(-14.6, -1.6), Vector2(0.0, 1.0), 2.0],    # đường cổng Tây -> sân trước nhà thờ
-	["church", Vector2(-14.6, -4.5), Vector2(0.0, 1.0), 2.0],   # sân trước -> nền nhà thờ
-	["north_hi", Vector2(4.6, -14.0), Vector2(0.0, 1.0), 1.5],  # tầng Bắc -> căn nhà phía Bắc
-	["southwest", Vector2(-4.3, 4.4), Vector2(0.0, -1.0), 1.6], # đường cổng Tây -> lò rèn
+	["north", Vector2(15,-17.2), Vector2.UP, 2.7], # lối xuống nghĩa trang
+	["north", Vector2(-14.6,11.9), Vector2.DOWN, 3.2],
+	["north", Vector2(0.0, 7.0), Vector2.DOWN, 4.8],
+	["north", Vector2(-22.8, 0.0), Vector2.LEFT, 3.3],
+	["north", Vector2(20.2, 7.0), Vector2.DOWN, 3.4],
+	["north", Vector2(26, -5), Vector2.DOWN, 2.8],
+	["north", Vector2(37, -5), Vector2.DOWN, 2.3],
+	["ridge", Vector2(31, -15), Vector2.DOWN, 2.4],
+	["church", Vector2(-14.6, -4.32), Vector2(0.0, 1.0), 4.0],   # sân trước -> nền nhà thờ
+	["north_hi", Vector2(4.6, -14.0), Vector2(0.0, 1.0), 1.95],  # tầng Bắc -> căn nhà phía Bắc
 ]
 
-const RUN := 0.34        # chiều sâu mỗi bậc
+const RUN := 0.31        # chiều sâu mỗi bậc
 const OVER := 0.12       # mặt cỏ chìa ra ngoài vách
 
 static var _outlines: Array = []    # PackedVector2Array cho từng tầng (đã làm mượt + gợn nhẹ)
@@ -171,7 +182,7 @@ static func ground_y(x: float, z: float, with_stairs: bool = true) -> float:
 			var rel: Vector2 = p - top
 			var along: float = rel.dot(out)
 			var side: float = absf(rel.dot(Vector2(-out.y, out.x)))
-			var L: float = float(si[5]) + 0.25
+			var L: float = float(si[5]) + 0.3
 			if side < float(si[2]) * 0.5 + 0.05 and along > -0.05 and along < L:
 				var y: float = float(si[3]) + float(si[4]) * (1.0 - clampf(along / L, 0.0, 1.0))
 				best = maxf(best, y)
@@ -398,16 +409,75 @@ static func _clear_of_stairs(p: Vector2) -> bool:
 	return true
 
 
-static func _plank_mat(size: Vector3, idx: int) -> StandardMaterial3D:
-	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.albedo_texture = load("res://assets/hd2d/bridge/plank_%d.png" % idx)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	m.uv1_triplanar = true
-	# ván nằm ngang theo trục x của bậc: texture 10x80 px xoay theo chiều dài bậc
-	m.uv1_scale = Vector3(1.0 / size.z, 1.0 / size.y, 1.0 / size.x)
-	m.uv1_offset = Vector3(0.5, 0.5, 0.5)
-	m.roughness = 0.92
-	return m
+# UV dọc tấm ván chạy theo trục ngang của bậc. Gộp toàn bộ chi tiết vào một lưới.
+static func _piece(st: SurfaceTool, center: Vector3, size: Vector3, color: Color, phase: float) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	var data := box.get_mesh_arrays()
+	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+	for i in data[Mesh.ARRAY_INDEX]:
+		var p := vertices[i]
+		var normal := normals[i]
+		var u := p.z / size.z if absf(normal.y)>0.5 else p.y / size.y
+		var v := p.z if absf(normal.x)>0.5 else p.x
+		st.set_uv(Vector2(0.5 + u * 0.86, v / 2.7 + phase))
+		st.set_normal(normal)
+		st.set_color(color)
+		st.add_vertex(center+p)
+
+
+static func _stair_finish(root: Node3D, width: float, height: float, n: int, run: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stone := SurfaceTool.new()
+	stone.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rise := height/n
+	var depth := run/n
+	var rng := RandomNumberGenerator.new()
+	rng.seed = roundi(1000.0*width)
+	for k in range(n):
+		var y := height-rise*k
+		var front := depth*(k+0.5)
+		var back := -0.32 if k==0 else front-depth
+		var mid := (front+back)*0.5
+		var tone := rng.randf_range(0.88,1.0)
+		var phase := rng.randf()
+		# Cổ bậc sẫm, tấm mặt nhô ra và gờ gỗ mòn bắt sáng.
+		_piece(st,Vector3(0,(y-0.08)*0.5,mid),Vector3(width+0.04,y+0.01,front-back),Color("523e32"),phase)
+		_piece(st,Vector3(0,y-0.025,mid+0.013),Vector3(width,0.074,front-back+0.026),Color("a77d56")*Color(tone,tone,tone),phase)
+		_piece(st,Vector3(0,y-0.008,front+0.032),Vector3(width,0.036,0.026),Color("d7ac77"),phase)
+		for side in [-1.0,1.0]:
+			var x: float = side*(width*0.5-0.07)
+			_piece(stone,Vector3(x,(y-0.025)*0.5,mid),Vector3(0.22,y+0.095,front-back),Color("889354")*Color(tone,tone,tone),phase)
+			# Rêu lấn nhẹ lên đầu ván, không che phần giữa lối đi.
+			for j in range(3):
+				var reach := rng.randf_range(0.05,0.17)
+				var moss_y := rng.randf_range(0.025,0.065)
+				_piece(stone, Vector3(x-side*reach*0.5,y+0.028,back+(j+0.5)*(front-back)/3),Vector3(reach+0.14,moss_y,(front-back)*0.34),Color("b4bf6d"),phase)
+			_piece(st,Vector3(side*(width*0.5-0.28),y+0.016,front-0.075),Vector3(0.058,0.02,0.058),Color("403e38"),phase)
+		if width>3.0:
+			var joint := width*(0.105 if k%2==0 else -0.13)
+			_piece(st,Vector3(joint,y+0.013,mid),Vector3(0.022,0.005,front-back),Color("533623"),phase)
+	var mesh := ArrayMesh.new()
+	var oak := StandardMaterial3D.new()
+	oak.albedo_texture = preload("res://assets/hd2d/bridge/plank_1.png")
+	oak.vertex_color_use_as_albedo = true
+	oak.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	oak.roughness = 0.93
+	st.set_material(oak)
+	st.commit(mesh)
+	var rock := StandardMaterial3D.new()
+	rock.albedo_texture = preload("res://assets/hd2d/ground_moss.png")
+	rock.vertex_color_use_as_albedo = true
+	rock.uv1_triplanar = true
+	rock.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	rock.roughness = 1.0
+	stone.set_material(rock)
+	stone.commit(mesh)
+	var detail := MeshInstance3D.new()
+	detail.mesh = mesh
+	root.add_child(detail)
 
 
 ## Bậc thang gỗ từ mép tầng (top: điểm giữa mép trên, y bỏ qua) đi xuống theo hướng `out`, từ base lên base+hgt.
@@ -419,21 +489,11 @@ static func stairs(parent: Node3D, top: Vector3, out: Vector3, width: float, hgt
 	root.rotation.y = atan2(out.x, out.z)   # trục z cục bộ = hướng xuống bậc
 	parent.add_child(root)
 	var n: int = maxi(3, int(ceil(hgt / 0.2)))
-	var rise: float = hgt / float(n)
-	var bark: StandardMaterial3D = O.tri_mat("log_bark", 1.2, Color(0.70, 0.62, 0.54))
-	# bậc nằm lọt trong rãnh khoét vào vách tầng (hai bên là vách đất), nên không cần dầm hai bên
-	for k in range(n - 1):
-		# bậc k: mặt trên ở độ cao hgt - (k+1)*rise, nằm từ -0.25 (chui vào vách) ra tới (k+1)*RUN
-		var y_top: float = hgt - float(k + 1) * rise
-		var z0: float = -0.25 if k == 0 else float(k) * RUN
-		var z1: float = float(k + 1) * RUN
-		var size: Vector3 = Vector3(width, y_top + 0.08, z1 - z0)
-		B.add_box(root, Vector3(0.0, (y_top - 0.08) * 0.5 + 0.04, (z0 + z1) * 0.5), size, _plank_mat(Vector3(width, 0.1, z1 - z0), (k * 3) % 4), false, true)
-	# thềm gỗ ngang mặt tầng để mép không lộ khe
-	B.add_box(root, Vector3(0.0, hgt - 0.03, -0.2), Vector3(width, 0.08, 0.5), _plank_mat(Vector3(width, 0.08, 0.5), 2), false, true)
+	var bark := StandardMaterial3D.new()
 	var L: float = float(n - 1) * RUN
 	# dốc va chạm ẩn: mặt dốc chạm đúng cao độ mặt tầng ở mép (z = 0), thêm một chiếu nghỉ phẳng chui vào trong tầng
 	var run_len: float = L + 0.3
+	_stair_finish(root,width,hgt,n,run_len)
 	var th: float = atan2(hgt, run_len)
 	var slope_len: float = sqrt(run_len * run_len + hgt * hgt)
 	var ramp: MeshInstance3D = B.add_box(root, Vector3(0.0, hgt * 0.5 - 0.1 / cos(th) + 0.01, run_len * 0.5), Vector3(width, 0.2, slope_len), bark, true, false)

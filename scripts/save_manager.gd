@@ -30,6 +30,15 @@ const CODEX := {
 }
 
 const ITEM_NAMES := {
+	"steel_hook":"Lưỡi Câu Thép (câu cá tại ao, hồ và biển)",
+	"survival":"Bí Kíp Sinh Tồn (+15 máu tối đa vĩnh viễn)",
+	"black_scale":"Mảnh Vảy Đen (bán cho Bram hoặc giao cho Soren)",
+	"rust0":"Giáp sắt cũ I (huy hiệu lạ)",
+	"rust1":"Giáp sắt cũ II (huy hiệu lạ)",
+	"rust2":"Giáp sắt cũ III (huy hiệu lạ)",
+	"dark_jar":"Hũ Mật Đen (chứa ma khí)",
+	"wax":"Mảnh Sáp Sạch (sáp ong chưa nhiễm độc)",
+	"raw_cloak":"Áo Choàng Da Thô (giảm 5% sát thương)",
 	"weapon_chipped_greatsword": "Đại Kiếm Sứt Mẻ",
 	"key_item_kael_nametag": "Thẻ tên KAEL",
 	"item_sun_herb": "Thảo Mộc Ánh Sáng",
@@ -51,6 +60,8 @@ const ITEM_NAMES := {
 	"item_sunheart_stone": "Đá Tâm Dương",
 	"charm_living_root": "Bùa Rễ Sống (tự hồi máu chậm khi đứng trong vùng rừng cây)",
 	"weapon_sunheart_blade": "Kiếm Lõi Tâm Dương",
+	"weapon_hawk": "Kiếm Lưỡi Ưng",
+	"armor_silver_thread": "Áo giáp Chỉ Bạc",
 	"item_bloodstained_ribbon": "Dải Ruy Băng Dính Bùn",
 	"item_secret_love_letter": "Bức Thư Hẹn Ước",
 	"item_clara_silver_ring": "Chiếc Nhẫn Bạc Của Clara",
@@ -260,6 +271,7 @@ func has_save() -> bool:
 
 
 func save_game() -> void:
+	if flag("south_demo")==true: return
 	data["clock"] = {"minutes": GS.minutes, "day": GS.day}
 	if GS.player:
 		data["player_pos"] = [GS.player.global_position.x, GS.player.global_position.y]
@@ -310,5 +322,6 @@ func _merge(dst: Dictionary, src: Dictionary) -> void:
 
 
 func delete_save() -> void:
+	if flag("south_demo")==true: return
 	if has_save():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))

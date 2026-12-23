@@ -2,6 +2,14 @@
 
 Action-RPG 2D top-down, pixel art, có chu kỳ ngày/đêm thời gian thực, thế giới mở **Lục Địa Aethelgard**.
 
+## v1.42 — Đường phía nam Peacehaven · Chương 2
+
+[Chơi thử trực tiếp Chương 2](https://anhxtanh91.github.io/tan-du-cua-binh-minh/?chapter=2). Bản thử dùng nhánh tha Lyra và không ghi vào bản lưu chính. Khi chơi từ đầu, rời hầm mộ sau quyết định cuối Chương 1, đi từ giếng xuống cổng nam. Kael có thể đi bộ qua lại giữa làng và đường rừng. Bản thử bắt đầu trong làng. Giữ E để đi theo vệt bánh xe hoặc dùng WASD để khám phá ba đường nhánh.
+
+- WASD hoặc phím mũi tên để di chuyển, Shift để chạy. Giữ E để đi theo đường chính. Nhấn F để nói chuyện và xác nhận, ← và → để đổi lựa chọn. M lần lượt mở bản đồ vùng và bản đồ lục địa. C xem nhiệm vụ phụ.
+- Lính chặn Kael trước cổng Trấn Dawnlight. Lối mòn ven rừng dẫn qua cầu suối, tới làng chài và hải đăng. Phần trên tháp và các nhiệm vụ phụ được rút gọn thành các tương tác tại hiện trường.
+- [Địa lý](docs/chapter2/00.Tong-quan.md) · [Kịch bản](docs/chapter2/03.Chuong-2.md) · Kiểm tra đường đi bằng `godot --headless tests/south_route.tscn`.
+
 ## v0.93 — Theo góp ý sau khi chơi thử v0.92
 - Bỏ hẳn bảng hướng dẫn điều khiển (phím H và mục trong menu ESC cũng bỏ).
 - Thông báo không còn đè lên tên + thanh máu boss (tự dời xuống dưới thanh boss). Đồng hồ HUD khớp đúng mốc giờ của cảnh 3D (06:00, 15:30, 18:15, 22:00).

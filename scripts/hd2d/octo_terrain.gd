@@ -28,6 +28,7 @@ static func tri_mat(name: String, scale_m: float, tint: Color = Color.WHITE) -> 
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE / scale_m
 	m.roughness = 0.95
+	B.surface_detail(m, 0.16 if name == "grass_top" else 0.32)
 	_cache[key] = m
 	return m
 
@@ -205,6 +206,7 @@ static func blob(parent: Node3D, center: Vector3, rx: float, rz: float, h: float
 	var r_rim: PackedVector3Array = _ring(pts, 1.02, h + 0.03, jit, 0.01)
 	var r_in: PackedVector3Array = _ring(pts, 0.93, h + 0.08, jit, 0.0)
 	var r_mid: PackedVector3Array = _ring(pts, 0.55, h + 0.12, jit, 0.0)
+	_band2(g, rings.back(), r_under)
 	_band2(g, r_under, r_out)
 	_band2(g, r_out, r_rim)
 	_band2(g, r_in, r_rim)
@@ -459,14 +461,11 @@ static func sun_shaft(parent: Node3D, pos: Vector3, w: float, h: float, alpha: f
 	var q: QuadMesh = QuadMesh.new()
 	q.size = Vector2(w, h)
 	mi.mesh = q
-	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.albedo_texture = load("res://assets/hd2d/sunbeam_soft.png")
-	m.albedo_color = Color(1.0, 0.95, 0.80, alpha)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.no_depth_test = false
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/dawn_air.gdshader")
+	m.set_shader_parameter("phase",pos.x*1.72+pos.z)
+	m.set_shader_parameter("hue",Color(1,0.94,0.78,alpha))
+	mi.set_meta("strength",alpha)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
@@ -474,6 +473,13 @@ static func sun_shaft(parent: Node3D, pos: Vector3, w: float, h: float, alpha: f
 	mi.add_to_group("octo_day_fx")
 	parent.add_child(mi)
 	return mi
+
+
+static func valley_mist(parent: Node3D, pos: Vector3, width: float) -> void:
+	var veil := sun_shaft(parent,pos,width,2.5,0.16)
+	veil.rotation = Vector3.ZERO
+	veil.set_meta("mist",true)
+	(veil.material_override as ShaderMaterial).set_shader_parameter("mist",true)
 
 
 ## Đổi mặt đất & đường đất của một khu rừng sang cỏ + sỏi kiểu Octopath.
@@ -664,8 +670,8 @@ static func set_atmosphere(env: Environment, sky_mat: ProceduralSkyMaterial, sun
 
 ## Gió: mọi sprite cây / cỏ / bụi trong khu được thay material bằng shader đung đưa (shaders/sway_sprite.gdshader).
 # [nghiêng cả khóm (cỏ), độ lay tán theo điểm ảnh, UV.y nơi thân cây bắt đầu (đứng yên), gợn lá]
-const SWAY_KEYS := {"pine_": [0.0, 1.2, 0.88, 0.5], "tree_": [0.0, 1.2, 0.68, 0.5], "ancient_tree": [0.0, 1.5, 0.48, 0.5],
-	"grass": [0.06, 0.0, 1.0, 0.0], "clump": [0.06, 0.0, 1.0, 0.0], "bush": [0.0, 0.8, 1.0, 0.4], "fern": [0.08, 0.0, 1.0, 0.0],
+const SWAY_KEYS := {"dawn_cherry": [0.0, 1.2, 0.48, 0.5], "pine_": [0.0, 1.2, 0.88, 0.5], "tree_": [0.0, 1.85, 0.68, 0.5], "ancient_tree": [0.0, 1.5, 0.48, 0.5],
+	"grass": [0.155, 0.0, 1.0, 0.0], "clump": [0.155, 0.0, 1.0, 0.0], "bush": [0.0, 0.8, 1.0, 0.4], "fern": [0.08, 0.0, 1.0, 0.0],
 	"flower": [0.08, 0.0, 1.0, 0.0], "thorns": [0.05, 0.0, 1.0, 0.0], "reed": [0.10, 0.0, 1.0, 0.0], "shrub": [0.0, 0.8, 1.0, 0.4]}
 static var _sway_cache: Dictionary = {}
 

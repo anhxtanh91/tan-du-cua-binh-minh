@@ -113,11 +113,11 @@ func build(host) -> void:
 	h._add_interactable("cliff", "mq_log", "Đẩy khúc gỗ đổ tựa vào vách đá", Vector3(-5.2, 0.0, 1.6), 2.0)
 	h._add_interactable("cliff", "mq_herb_cliff", "Hái Thảo Mộc Ánh Sáng", Vector3(6.2, 2.4, -4.9), 1.7)
 	# --- Hang Sói ---
-	h._add_interactable("den", "mq_den_exit", "Về Rừng Dawnlight", Vector3(9.4, 0.0, 2.0), 2.6)
+	h._add_interactable("den", "mq_den_exit", "Về Rừng Dawnlight", Vector3(9.4, 0.0, -6.4), 2.6)
 	h._add_interactable("den", "mq_herb_den", "Hái Thảo Mộc Ánh Sáng", Vector3(-0.6, 0.0, -4.6), 1.8)
 	# --- Làng & nhà thờ ---
 	h._add_interactable("church", "mq_ledger", "Lén xem cuốn sổ trên bàn", Vector3(-4.7, 0.0, -2.2), 1.6)
-	h._add_interactable("village", "mq_crypt_key", "Nhặt vật lấp lánh dưới chân bia mộ", Vector3(14.1, 0.0, -10.6), 1.6)
+	h._add_interactable("village", "mq_crypt_key", "Nhặt vật lấp lánh dưới chân bia mộ", B.GRAVEYARD + Vector3(1.5,0,2.2), 1.6)
 	# --- Hầm mộ Tầng Một ---
 	h._add_interactable("crypt_f1", "mq_f1_up", "Lên lại Nhà Thờ", Vector3(0.0, 0.0, 5.6), 2.2)
 	h._add_interactable("crypt_f1", "mq_f1_plaque", "Đọc dòng chữ khắc trên bệ đá", Vector3(0.0, 0.0, 0.9), 1.6)
@@ -192,8 +192,6 @@ func _invisible_walls(parent: Node3D, rx: float, rz: float) -> void:
 ## Vách Đá phía Bắc: gờ đá cao 2.4m, dây leo mục, khúc gỗ đổ có thể đẩy thành dốc
 func _build_cliff(p: Node3D) -> Dictionary:
 	var refs: Dictionary = {}
-	var ground: StandardMaterial3D = B.make_mat("res://assets/hd2d/ground_moss.png", Vector3(13.0, 10.0, 1.0), 0.96, Color(0.40, 0.46, 0.36))
-	B.add_box(p, Vector3(0.0, -0.25, 0.0), Vector3(26.0, 0.5, 20.0), ground, true, false)
 	B.add_road(p, Vector3(0.0, 0.02, 4.0), 9.0, 1.8, 90.0, Color(0.70, 0.64, 0.54))
 	# Vách đá dựng đứng phía Bắc (khối đá gồ ghề, cao thấp lệch nhau)
 	# Vách bậc thềm phía Bắc kiểu Octopath: nhiều tầng cỏ, thông trên đỉnh
@@ -243,7 +241,7 @@ func _build_cliff(p: Node3D) -> Dictionary:
 			B.add_prop_spr(p, "res://assets/env/bush.png" if i % 2 == 0 else "res://assets/env/fern.png", tp, 0.04, true)
 		else:
 			B._tag_tree(B.add_prop_spr(p, "res://assets/env/tree_pine.png" if i % 2 == 0 else "res://assets/env/tree_oak.png", tp, 0.056, true))
-	_invisible_walls(p, 11.6, 9.0)
+	_invisible_walls(p, 11.6, 10.8)
 	return refs
 
 
@@ -273,12 +271,11 @@ func _raise_ramp(instant: bool) -> void:
 ## Hang Sói Bờm Mặt Trời: khoảng đất đá, xương thú, miệng hang tối, bông hoa phía trong
 func _build_den(p: Node3D) -> Dictionary:
 	var refs: Dictionary = {}
-	var ground: StandardMaterial3D = B.make_mat("res://assets/hd2d/ground_moss.png", Vector3(12.0, 9.0, 1.0), 0.96, Color(0.52, 0.48, 0.38))
-	B.add_box(p, Vector3(0.0, -0.25, 0.0), Vector3(24.0, 0.5, 18.0), ground, true, false)
+	B.add_road(p, Vector3(9.0, 0.027, -2.4), 8.4, 1.8, 90.0, Color(0.62, 0.56, 0.46))
 	B.add_road(p, Vector3(4.6, 0.02, 1.6), 9.0, 1.8, 0.0, Color(0.62, 0.56, 0.46))
 	# vách đá sau hang, chừa miệng hang ở giữa
 	O.terrace(p, Vector3(-6.8, 0.0, -7.6), 8.6, 3.2, 3.6, 21, 2)
-	O.terrace(p, Vector3(6.0, 0.0, -7.6), 9.8, 3.2, 3.4, 22, 2)
+	O.terrace(p, Vector3(4.3, 0.0, -7.6), 6.4, 3.2, 3.4, 22, 2)
 	# khối đá tròn trịa ôm lấy miệng hang
 	O.blob(p, Vector3(-0.6, 0.0, -8.5), 2.9, 1.9, 4.0, 23, 0.06)
 	# miệng hang tối hình vòm (không vuông) + va chạm ẩn
@@ -308,7 +305,11 @@ func _build_den(p: Node3D) -> Dictionary:
 			B.add_prop_spr(p, "res://assets/env/bush.png" if i % 2 == 0 else "res://assets/env/thorns.png", tp, 0.04, true)
 		else:
 			B._tag_tree(B.add_prop_spr(p, "res://assets/env/tree_oak.png" if i % 2 == 0 else "res://assets/env/tree_pine.png", tp, 0.056, true))
-	_invisible_walls(p, 11.0, 8.0)
+	# Extend only the east edge to overlap the well clearing.
+	var bounds := Node3D.new()
+	bounds.position.x = 2.0
+	p.add_child(bounds)
+	_invisible_walls(bounds,13.0,9.9)
 	return refs
 
 
@@ -320,31 +321,12 @@ func _octo_restyle() -> void:
 	for z in ["cliff", "den"]:
 		O.restyle_ground(h._zone_roots[z])
 		O.restyle_trees(h._zone_roots[z], 6, 5.5)
-	O.frame_zone(h._zone_roots["cliff"], Rect2(-11.6, -9.0, 23.2, 18.0), [Vector3(0.0, 0, 8.4)], 41)
-	O.frame_zone(h._zone_roots["den"], Rect2(-11.0, -8.0, 22.0, 16.0), [Vector3(9.4, 0, 2.0)], 42)
-	# cây mọc xuyên khối bậc thềm -> bỏ
-	for z in ["woods", "cliff", "den"]:
+	for z in ["grove","well","camp","wagon"]:
+		O.restyle_ground(h._zone_roots[z])
+		O.restyle_trees(h._zone_roots[z],7)
+	for z in ["woods","cliff","den","grove","well","camp","wagon"]:
 		O.drop_buried_trees(h._zone_roots[z])
-	# 4 khu rừng của nhiệm vụ phụ: mặt cỏ, lối sỏi và thông mới
-	# viền bậc thềm nhiều tầng làm phông nền (không còn trời trống phía sau), chừa lối ra của từng khu
-	var side_gaps: Dictionary = {
-		"grove": [Vector3(10.6, 0, 0)],
-		"well": [Vector3(0.0, 0, -9.2), Vector3(11.2, 0, 0.5)],
-		"camp": [Vector3(-11.2, 0, 0.5)],
-		"wagon": [Vector3(0.0, 0, 8.8)],
-	}
-	var sd: int = 51
-	for z in ["grove", "well", "camp", "wagon"]:
-		if h._zone_roots.has(z):
-			O.restyle_ground(h._zone_roots[z])
-			O.restyle_trees(h._zone_roots[z], 7)
-			O.frame_zone(h._zone_roots[z], Rect2(-11.3, -9.5, 22.6, 19.0), side_gaps[z], sd)
-			O.drop_buried_trees(h._zone_roots[z])
-			sd += 1
-	# Làng: phông nền phía sau không còn trống trải (người dùng yêu cầu) -> viền đồi bậc thềm phủ thông
-	# quanh làng, chừa Cổng Tây; thêm khóm cỏ ở rìa làng.
 	var v: Node3D = h._zone_roots["village"]
-	O.frame_zone(v, Rect2(-31.0, -28.0, 62.0, 52.0), [Vector3(-31.0, 0, 0.0)], 61)
 	var rr: RandomNumberGenerator = RandomNumberGenerator.new()
 	rr.seed = 62
 	for i in range(70):
@@ -354,23 +336,6 @@ func _octo_restyle() -> void:
 		if cp.x < -17.0 and absf(cp.z) < 4.0:
 			continue
 		O.clump(v, cp, 0.022)
-	# dải cây giữa nhà và đồi (phía Bắc, hai bên), tránh nghĩa trang và Cổng Tây
-	for i in range(46):
-		var tp: Vector3
-		if i < 26:
-			tp = Vector3(rr.randf_range(-29.0, 29.0), 0.0, rr.randf_range(-27.5, -21.5))
-		else:
-			var sx: float = -1.0 if i % 2 == 0 else 1.0
-			tp = Vector3(sx * rr.randf_range(24.0, 29.0), 0.0, rr.randf_range(-21.0, 6.0))
-		if tp.x > 6.0 and tp.x < 24.0 and tp.z > -22.5:
-			continue
-		if tp.x < -20.0 and absf(tp.z) < 5.0:
-			continue
-		if i % 3 == 0:
-			B._tag_tree(B.add_prop_spr(v, "res://assets/env/tree_oak.png", tp, rr.randf_range(0.040, 0.052), true))
-		else:
-			O.pine(v, tp, rr.randi() % 4, rr.randf_range(0.030, 0.040))
-		B.add_prop_spr(v, "res://assets/env/bush.png", tp + Vector3(rr.randf_range(-1.6, 1.6), 0.0, rr.randf_range(0.8, 1.8)), 0.03, true)
 	O.drop_buried_trees(v)
 
 
@@ -433,7 +398,7 @@ func _build_church_ledger(cp: Node3D) -> Dictionary:
 func _build_village_extras(v: Node3D) -> Dictionary:
 	var refs: Dictionary = {}
 	var k: Node3D = Node3D.new()
-	k.position = Vector3(14.1, 0.0, -10.6)
+	k.position = B.GRAVEYARD + Vector3(1.5,0,2.2)
 	v.add_child(k)
 	var iron: StandardMaterial3D = _glow(Color(0.75, 0.70, 0.60), 0.6)
 	iron.metallic = 0.7
@@ -723,7 +688,7 @@ func interact(id: String) -> void:
 	match id:
 		"mq_to_cliff":
 			h._p_dir_idx = 4
-			await h._enter_zone("cliff", Vector3(0.0, 0.05, 7.4), true)
+			await h._enter_zone("cliff", Vector3(0.0, 0.05, 8.4), true)
 			if not bool(g("cliff_seen", false)):
 				sset("cliff_seen", true)
 				await h._say([["Kael", "Một bông Thảo Mộc Ánh Sáng mọc trên gờ đá cao kia... Phải tìm đường leo lên."]])
@@ -732,7 +697,7 @@ func interact(id: String) -> void:
 			h._enter_zone("woods", WB.ANCHORS["cliff_spawn"], true)
 		"mq_to_den":
 			h._p_dir_idx = 2
-			await h._enter_zone("den", Vector3(8.4, 0.05, 2.0), true)
+			await h._enter_zone("den", Vector3(9.4, 0.05, -6.4), true)
 			if not bool(g("den_seen", false)) and not bool(g("wolf_dead", false)):
 				sset("den_seen", true)
 				await h._say([
@@ -1124,11 +1089,13 @@ func objective() -> String:
 
 # ------------------------------------------------------------------------------ Đêm đầu tiên: bám theo bóng người trùm áo
 const HOOD_PATH: Array = [
-	Vector3(-9.0, 0.0, 1.0), Vector3(-4.1, 0.0, 0.6), Vector3(-2.5, 0.0, -2.9), Vector3(2.5, 0.0, -2.9),
-	Vector3(6.1, 0.0, -2.0), Vector3(9.6, 0.0, -2.9), Vector3(13.7, 0.0, -2.75), Vector3(14.5, 0.0, -6.8),
-	Vector3(14.3, 0.0, -9.6),
+	Vector3(-14.6,2.96,-7.9),Vector3(-14.6,1.38,-3.4),Vector3(-14.6,1.38,0),
+	Vector3(-7,1.38,0),Vector3(-4.6,1.38,0),Vector3(-2.15,1.38,2.2),Vector3(0,1.38,2.6),
+	Vector3(2.1,1.38,2.0),Vector3(4.65,1.38,0),Vector3(9,1.38,0),Vector3(10.2,1.38,-1.2),
+	Vector3(10.5,1.38,-5.9),Vector3(10.5,1.38,-13.6),Vector3(15,1.38,-13.8),
+	Vector3(15,0,-20),Vector3(15,0,-22.6),B.GRAVEYARD+Vector3(1.5,0,2.5)
 ]
-const HOOD_PAUSES: Dictionary = {3: 2.2, 6: 2.6}
+const HOOD_PAUSES: Dictionary = {4:2.2,11:2.6,14:1.4}
 
 
 func _hood_can_start() -> bool:
@@ -1141,7 +1108,7 @@ func _hood_start() -> void:
 	_hooded.position = HOOD_PATH[0]
 	_hooded.visible = true
 	(_hooded.get_child(0) as Sprite3D).modulate = Color(0.46, 0.42, 0.54, 1.0)
-	_set_hood_dir(6, false)
+	_set_hood_dir(0, false)
 	h._toast("Một bóng người trùm áo vừa lẻn ra từ phía Nhà Thờ... Bám theo, nhưng đừng lại quá gần.")
 
 
@@ -1163,7 +1130,7 @@ func _hood_fail(msg: String) -> void:
 	tw.tween_property(h._fade_rect, "color:a", 1.0, 0.3)
 	await tw.finished
 	_hooded.visible = false
-	h._player.position = h.ZONE_OFFSETS["village"] + Vector3(-12.6, 0.05, 1.2)
+	h._player.position = h.ZONE_OFFSETS["village"] + Vector3(-14.6, 1.43, -1.3)
 	h._player.velocity = Vector3.ZERO
 	_hood = {}
 	var tw2: Tween = h.create_tween()

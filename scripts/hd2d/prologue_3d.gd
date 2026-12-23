@@ -10,7 +10,6 @@ extends Node3D
 ##   -> tất cả trắng xoá -> cắt sang Quảng Trường Làng Peacehaven 3D!
 
 const HUD_SCRIPT: GDScript = preload("res://scripts/hud.gd")
-const CUTSCENE_GD: GDScript = preload("res://scripts/cutscene_prologue.gd")
 
 # Scene / stage state
 # 0=opening cutscene, 1=wave1 (thralls), 2=wave2 (iron guards), 3=boss Malakor, 5=boss explosion finale
@@ -68,6 +67,8 @@ var _slash_crimson_tex: Texture2D
 var _slash_void_tex: Texture2D
 var _hit_starburst_tex: Texture2D
 var _slash_t: float = 0.0
+var _strike_dir := 0
+var _diagonal_tex: Texture2D
 var _slash_row: int = 1
 var _p_face_left: bool = false
 var _p_hp: float = 120.0
@@ -139,6 +140,67 @@ func is_hd2d_prologue() -> bool:
 
 
 func _ready() -> void:
+	# Direct web playtest starts a temporary run and never writes the campaign file.
+	print("BOOT")
+	var atlas_demo:="--atlas" in OS.get_cmdline_user_args()
+	var spring_demo:=false
+	var ravine_demo:=false
+	var bridge_demo:=false
+	var creek_demo:=false
+	var dusk_demo:=false
+	var patrol_demo:="--patrol" in OS.get_cmdline_user_args()
+	var demo := "--south" in OS.get_cmdline_user_args()
+	var camp_demo := "--camp" in OS.get_cmdline_user_args()
+	var gate_demo := "--gate" in OS.get_cmdline_user_args()
+	var angler := "--haldor" in OS.get_cmdline_user_args()
+	var bees := "--orin" in OS.get_cmdline_user_args()
+	if OS.has_feature("web"):
+		demo = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("chapter=2")
+		bees = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("quest=orin")
+		angler = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("quest=haldor")
+		gate_demo = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("gate=south")
+		camp_demo = str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&").has("gate=camp")
+		var query=str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&")
+		atlas_demo=query.has("world=atlas")
+		dusk_demo=query.has("time=night")
+		spring_demo=query.has("gate=spring")
+		ravine_demo=query.has("gate=ravine")
+		bridge_demo=query.has("gate=bridge")
+		creek_demo=query.has("gate=creek")
+		patrol_demo=query.has("gate=patrol")
+	demo = bridge_demo or ravine_demo or spring_demo or creek_demo or atlas_demo or patrol_demo or demo or bees or angler or gate_demo or camp_demo
+	print("PREVIEW ",demo)
+	if demo:
+		SaveManager.set_flag("south_demo", true)
+		SaveManager.set_quest("MQ_01_ROTTING_PRAYER","COMPLETED")
+		SaveManager.set_stage("MQ_01_ROTTING_PRAYER",8)
+		SaveManager.set_quest("MQ_02_BLIND_LIGHTHOUSE","ACTIVE")
+		SaveManager.s("kael_status/assumed_name","KAEL")
+		SaveManager.s("hd2d/zone","village")
+		SaveManager.s("hd2d/pos",[-7,.05,19.8] if angler else ([34,.05,27.5] if bees else [0,.05,17]))
+		if spring_demo: SaveManager.s("hd2d/pos",[-24,.05,24.5])
+		if ravine_demo:
+			SaveManager.s("hd2d/zone","woods")
+			var crossing=preload("res://scripts/hd2d/woods_big.gd")
+			var at:Vector2=crossing._find_bridges({"main":crossing.smooth(crossing.PATHS.main,.4)},crossing.smooth(crossing.STREAM,.8))[0].pos
+			SaveManager.s("hd2d/pos",[at.x,.12,at.y])
+		if creek_demo: SaveManager.s("hd2d/pos",[-9.5,.05,42.6])
+		if gate_demo: SaveManager.s("hd2d/pos",[11,.05,42.3])
+		if camp_demo:
+			SaveManager.s("hd2d/zone","camp")
+			SaveManager.s("hd2d/pos",[6.7,.05,-.85])
+		if atlas_demo or patrol_demo or bridge_demo:
+			SaveManager.s("hd2d/zone","south")
+			SaveManager.s("hd2d/south",[190,131,12,150] if atlas_demo else ([15,-104,1,150] if bridge_demo else [42,-81,1,150]))
+			if atlas_demo:
+				SaveManager.set_stage("MQ_02_BLIND_LIGHTHOUSE",4)
+				SaveManager.set_quest("MQ_02_BLIND_LIGHTHOUSE","COMPLETED")
+		SaveManager.s("hd2d/minutes",1380 if dusk_demo else 750)
+		SaveManager.set_flag("hd2d_resume",true)
+		SaveManager.set_flag("mq01_outcome", "SPARED_LYRA_SECRET")
+		process_mode=Node.PROCESS_MODE_DISABLED
+		get_tree().call_deferred("change_scene_to_file", "res://scenes/HD2D_Peacehaven.tscn")
+		return
 	SaveManager.set_quest("MQ_00_PROLOGUE_WAR", "ACTIVE")
 	SaveManager.s("kael_status/assumed_name", "???")
 	_load_textures()
@@ -149,11 +211,25 @@ func _ready() -> void:
 	_build_allies_and_malakor()
 	_build_camera()
 	_build_hud_and_overlays()
+	var badge := CanvasLayer.new()
+	badge.layer = 110
+	add_child(badge)
+	var tag := Label.new()
+	tag.text = "OPEN WORLD  •  1.55"
+	tag.position = Vector2(18, 12)
+	tag.modulate = Color("ffe3a6")
+	tag.add_theme_constant_override("outline_size", 5)
+	badge.add_child(tag)
+	var fade := create_tween()
+	fade.tween_interval(10.0)
+	fade.tween_property(tag, "modulate:a", 0.0, 1.0)
+	fade.tween_callback(badge.queue_free)
 	_run_opening_sequence()
 
 
 func _load_textures() -> void:
 	_kael_walk_tex = load("res://assets/anim8/kael.png")
+	_diagonal_tex = preload("res://scripts/hd2d/kael_diagonal.gd").build(_kael_walk_tex)
 	_kael_act_tex = load("res://assets/hd2d/kael_actions.png")
 	_thrall_walk_tex = load("res://assets/anim8/thrall.png")
 	_thrall_combat_tex = load("res://assets/hd2d/thrall_combat.png")
@@ -260,7 +336,8 @@ func _build_environment_and_lights() -> void:
 	_sun.shadow_enabled = true
 	_sun.shadow_blur = 1.6
 	_sun.shadow_bias = 0.04
-	_sun.directional_shadow_max_distance = 45.0
+	_sun.directional_shadow_max_distance = 28.0
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.light_color = Color(1.0, 0.62, 0.46)
 	_sun.light_energy = 1.02
 	_sun.rotation_degrees = Vector3(-32.0, -28.0, 0.0)
@@ -313,6 +390,8 @@ func _build_battlefield_3d() -> void:
 	var mat_floor: StandardMaterial3D = _make_mat("res://assets/hd2d/cobble.png", Vector3(11.0, 9.0, 1.0), 0.92, Color(0.42, 0.34, 0.36))
 	var mat_outer: StandardMaterial3D = _make_mat("res://assets/env/ground_void.png", Vector3(18.0, 14.0, 1.0), 0.96, Color(0.32, 0.22, 0.26))
 	var mat_basalt: StandardMaterial3D = _make_mat("res://assets/hd2d/wall_stone.png", Vector3(3.0, 1.2, 1.0), 0.94, Color(0.34, 0.28, 0.32))
+	for rock in [mat_floor, mat_outer, mat_basalt]:
+		preload("res://scripts/hd2d/ch1_builders.gd").surface_detail(rock, 0.42)
 	var mat_obsidian: StandardMaterial3D = StandardMaterial3D.new()
 	mat_obsidian.albedo_color = Color(0.10, 0.07, 0.13)
 	mat_obsidian.roughness = 0.72
@@ -815,24 +894,178 @@ func _toast(msg: String) -> void:
 
 
 # ------------------------------------------------------------ Opening Anime + In-Engine 3D Cutscene
+func _battle_shot(focus: Vector3, duration: float) -> void:
+	var shot := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	shot.tween_property(self, "_cam_target", focus - _cam_look_add, duration)
+	await shot.finished
+
+
+const OPENING_TEXT := [
+	[
+		"Năm trăm năm trước... Chúa quỷ Malakor trỗi dậy từ vực sâu, mang theo quyền năng hắc ám và tham vọng nuốt chửng cả lục địa Aethelgard.",
+	],
+	[
+		"Binh đoàn của hắn tràn qua như cơn bão lửa, nghiền nát từng pháo đài, thiêu rụi mọi thành trì.",
+		"Chỉ trong chớp mắt, bình yên sụp đổ thành tro bụi.",
+	],
+	[
+		"Khi thế giới tưởng chừng đã chìm sâu vào tuyệt vọng... một vị anh hùng đã đứng lên.",
+		"Anh hiệu triệu những linh hồn còn sót lại, lập nên Liên Minh Các Dân Tộc Tự Do Aethelgard.",
+	],
+	[
+		"Họ cùng nhau phản công, đẩy lùi binh đoàn bóng tối về tận sào huyệt của hắn.",
+	],
+	[
+		"Và tại mảnh đất này... một trận huyết chiến ác liệt nhất trong lịch sử đã nổ ra.",
+	],
+]
+var _reading := false
+var _next_line := false
+
+
+# Local sparks follow the painted updrafts. Never move the illustration itself.
+class OpeningMotion extends Node2D:
+	var shot := 0
+	var elapsed := 0.0
+	var magnification := 1.0
+
+	func _process(delta: float) -> void:
+		elapsed += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var center := Vector2(240,135)
+		draw_set_transform(center*(1.0-magnification),0.0,Vector2.ONE*magnification)
+		for i in range(36):
+			var t := fposmod(elapsed*(0.12+0.011*(i%9))+i*0.618034,1.0)
+			var drift := sin(t*7.0+i)*t*9.0
+			var pt: Vector2
+			var color := Color("ffbd69")
+			if shot == 0:
+				color = Color("ddaaff")
+				pt = Vector2(160,44)+Vector2.from_angle(i*2.4+t*3.6)*(52-44*t)
+			elif shot == 1:
+				pt = Vector2(122+(i*73)%290+drift,165-(i*31)%94-80*t)
+			elif shot == 2:
+				color = Color("ffe3a4")
+				pt = Vector2(64+(i*87)%352+drift,194-t*(78+(i*29)%109))
+			elif shot == 3:
+				var side := 1.0 if i%2 == 0 else -1.0
+				pt = Vector2(240+side*(139-48*t)+drift+(i*13)%17-8,229-t*(74+(i*29)%106))
+			elif i%2 == 0:
+				color = Color("d298ff")
+				pt = Vector2(190,115)+Vector2.from_angle(i*2.3+t*3.4)*(36-29*t)
+			else:
+				pt = Vector2((i*137)%470+drift+15*t,220-t*(65+(i*31)%118))
+			color.a = sin(PI*t)*(0.42+0.21*sin(i+elapsed*4.3))
+			draw_circle(pt,0.45+0.15*(i%3),color,true,-1.0,true)
+
+
+func _line_duration(line: String) -> float:
+	return maxf(4.0, line.split(" ").size()*0.32)
+
+
+func _opening_paintings() -> void:
+	var paintings := [
+		preload("res://assets/cutscene/rise.jpg"),
+		preload("res://assets/cutscene/siege.jpg"),
+		preload("res://assets/cutscene/alliance.jpg"),
+		preload("res://assets/cutscene/cs01_eclipse_tower.jpg"),
+		preload("res://assets/cutscene/cs02_four_allies.jpg"),
+	]
+	var stage := Control.new()
+	stage.size = Vector2(480,270)
+	stage.clip_contents = true
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fx_layer.add_child(stage)
+	var art := TextureRect.new()
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.size = Vector2(480,270)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var light := ShaderMaterial.new()
+	light.shader = preload("res://shaders/opening_light.gdshader")
+	art.material = light
+	stage.add_child(art)
+	var fx := OpeningMotion.new()
+	art.add_child(fx)
+	var shade := TextureRect.new()
+	var ramp := GradientTexture2D.new()
+	ramp.gradient = Gradient.new()
+	ramp.gradient.colors = PackedColorArray([Color("09061000"), Color("090610ec")])
+	ramp.fill_to = Vector2(0,0.78)
+	shade.texture = ramp
+	shade.position = Vector2(0,150)
+	shade.size = Vector2(480,120)
+	stage.add_child(shade)
+	var caption := Label.new()
+	caption.position = Vector2(30,183)
+	caption.size = Vector2(420,67)
+	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.add_theme_font_size_override("font_size",11)
+	caption.add_theme_color_override("font_color",Color("fff1d4"))
+	caption.add_theme_constant_override("outline_size",3)
+	stage.add_child(caption)
+	var hint := Label.new()
+	hint.text = "Space  ·  Tiếp"
+	hint.position = Vector2(415,252)
+	hint.add_theme_font_size_override("font_size",7)
+	hint.modulate = Color("dec799")
+	stage.add_child(hint)
+	_reading = true
+	for i in range(paintings.size()):
+		art.texture = paintings[i]
+		fx.shot = i
+		fx.elapsed = 0.0
+		var seconds := 0.6
+		for sentence: String in OPENING_TEXT[i]:
+			seconds += _line_duration(sentence) + 0.58
+		var set_zoom := func(value: float) -> void:
+			light.set_shader_parameter("magnification", value)
+			fx.magnification = value
+		set_zoom.call(1.09)
+		var pullback := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		pullback.tween_method(set_zoom,1.09,1.0,seconds)
+		light.set_shader_parameter("shot",i)
+		stage.modulate.a = 0.0
+		caption.modulate.a = 0.0
+		await create_tween().tween_property(stage,"modulate:a",1.0,0.6).finished
+		for line: String in OPENING_TEXT[i]:
+			caption.text = line
+			_next_line = false
+			await create_tween().tween_property(caption,"modulate:a",1.0,0.32).finished
+			var remaining := _line_duration(line)
+			while remaining > 0 and not _next_line:
+				await get_tree().process_frame
+				remaining -= get_process_delta_time()
+			await create_tween().tween_property(caption,"modulate:a",0.0,0.26).finished
+		await create_tween().tween_property(stage,"modulate:a",0.0,0.55).finished
+		if pullback.is_valid():
+			pullback.kill()
+	_reading = false
+	stage.queue_free()
+
+
 func _run_opening_sequence() -> void:
 	_cinematic_lock = true
 	_drone.play()
+	_hud.visible = false
+	await _opening_paintings()
 	_heart.play()
 	_play_sfx("horn", -3.0)
 
-	# 1. Play existing HD anime opening cutscene (cs01 Black Tower & Eclipse, cs02 4 Allies vs Malakor)
-	var cs: CanvasLayer = CUTSCENE_GD.new()
-	cs.start_scene = 0
-	cs.end_scene = 1
-	add_child(cs)
-	await cs.finished
-
-	# 2. In-Engine 3D Battlefield Cutscene (matching user's exact requested choreography!)
+	# Establish the battlefield with live actors and the gameplay camera.
+	_hud.visible = false
+	_cam_target = _malakor_node.position + Vector3.UP*1.6 - _cam_look_add
+	_cam.position = _cam_target + _cam_offset
 	await _cinema_bars(true, 0.25)
-	_cam_offset = Vector3(0.0, 6.8, 15.8)
-	_cam_target = Vector3(0.0, 1.8, -2.5)
 	await _fade_to(0.0, 0.75)
+	await _battle_shot(Vector3(0.0,1.25,-0.4), 1.8)
+	_hud.visible = true
+	_toast("500 năm trước  ·  Tháp Black Tower")
 
 	# Spawn 4 Ash-Thralls frozen along the glowing Rift
 	_spawn_wave1(true)
@@ -841,21 +1074,17 @@ func _run_opening_sequence() -> void:
 	await get_tree().create_timer(0.50).timeout
 
 	# Pan to Aelion on his rock ledge -> fires 1 detailed radiant 3D arrow -> "Bọn chúng đông quá!"
-	_cam_offset = Vector3(0.0, 4.8, 11.4)
-	_cam_target = _aelion_node.position + Vector3(1.2, 0.6, 0.0)
-	await get_tree().create_timer(0.45).timeout
+	await _battle_shot(_aelion_node.position + Vector3(1.2, 1.0, -0.35), 0.86)
 	await _aelion_fire_arrow(true)
 	await _say([["Cung thủ Tiên Tộc", "Bọn chúng đông quá!"]])
 
 	# Pan to Thrain at the right stone arch -> leaps & slams warhammer -> "Cố gắng trụ vững!"
-	_cam_target = _thrain_node.position + Vector3(-1.0, 0.6, 0.0)
-	await get_tree().create_timer(0.40).timeout
+	await _battle_shot(_thrain_node.position + Vector3(-1.0, 1.0, -0.35), 1.05)
 	await _thrain_cine_slam()
 	await _say([["Chiến binh Người Lùn", "Cố gắng trụ vững!"]])
 
 	# Pan to Protagonist (???) -> gleaming sword slash arc -> "Xông lên nào!"
-	_cam_target = _player.position + Vector3(0.0, 0.6, -0.5)
-	await get_tree().create_timer(0.35).timeout
+	await _battle_shot(_player.position + Vector3(0.0, 1.0, -0.35), 0.82)
 	_p_combo = 3
 	_trigger_slash_visual()
 	_spawn_slash_fx_3d(_player.position, Vector2(0.25, -1.0).normalized(), _slash_hero_tex, Color(1.45, 1.32, 0.95, 1.0), 3.4, -22.0, 26.0, Color(1.0, 0.88, 0.48))
@@ -865,8 +1094,8 @@ func _run_opening_sequence() -> void:
 	await _say([["???", "Xông lên nào!"]])
 
 	# Open combat!
-	_cam_offset = Vector3(0.0, 5.2, 13.8)
-	await _cinema_bars(false, 0.30)
+	_battle_shot(_player.position + Vector3(0, 1.45, -2.4), 0.55)
+	await _cinema_bars(false, 0.55)
 	_stage = 1
 	_p_combo = 0
 	_cinematic_lock = false
@@ -1265,12 +1494,17 @@ func _thrain_cine_slam() -> void:
 
 
 func _trigger_slash_visual() -> void:
+	_strike_dir = _vec_to_dir8(_p_facing_vec)
 	_slash_t = 0.28
 	_slash_row = clampi(_p_combo, 1, 3)
 
 
 # ------------------------------------------------------------ Input & Combat Actions
 func _unhandled_input(event: InputEvent) -> void:
+	if _reading and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
+		_next_line = true
+		get_viewport().set_input_as_handled()
+		return
 	if _hud != null and _hud.has_method("is_busy") and _hud.call("is_busy"):
 		return
 	if _cinematic_lock or get_tree().paused:
@@ -1317,6 +1551,11 @@ func _player_attack() -> void:
 		if absf(diff_m.x) > 0.15:
 			_p_face_left = (diff_m.x < 0.0)
 
+	var axis := preload("res://scripts/hd2d/kael_diagonal.gd").input_axis()
+	if axis.x != 0 and axis.y != 0:
+		atk_dir = axis.normalized()
+		_p_face_left = axis.x < 0
+	_strike_dir = _vec_to_dir8(atk_dir)
 	# Spawn dazzling Star Ocean 2R sweeping light slash arc matching Combo 1 / 2 / 3!
 	if _p_combo == 1:
 		_spawn_slash_fx_3d(_player.position, atk_dir, _slash_hero_tex, Color(1.45, 1.38, 1.10, 1.0), 3.1, -64.0, 12.0, Color(1.0, 0.90, 0.54))
@@ -1555,7 +1794,9 @@ func _set_player_sheet(use_actions: bool) -> void:
 
 
 func _update_player_anim(delta: float) -> void:
-	if _slash_t > 0.0:
+	if _slash_t > 0.0 and _strike_dir%2==1:
+		preload("res://scripts/hd2d/kael_diagonal.gd").play(_player_spr,_diagonal_tex,_strike_dir,_slash_row,_slash_t)
+	elif _slash_t > 0.0:
 		# Dedicated 6-frame sword combo animation (Row 1=Horiz, Row 2=Upward, Row 3=Overhead Cleave)
 		_set_player_sheet(true)
 		_player_spr.flip_h = _p_face_left
@@ -2123,8 +2364,7 @@ func _run_boss_explosion_finale() -> void:
 	await _cinema_bars(true, 0.28)
 
 	# 1. Boss Malakor collapses and BLAZES BLINDINGLY BRIGHT ("sáng rực lên")
-	# Khung hình cận cảnh: Quỷ Vương nằm giữa màn hình (look_at = target + (0, 1.75, -2.4))
-	_cam_offset = Vector3(2.4, 3.6, 6.6)
+	# Giữ khoảng cách máy quay: Quỷ Vương nằm giữa màn hình (look_at = target + (0, 1.75, -2.4))
 	_cam_target = _malakor_node.position + Vector3(0.0, -0.95, 2.3)
 	_play_sfx("clang", 0.0, 0.60)
 	_shake(0.35, 1.5)
@@ -2164,7 +2404,6 @@ func _run_boss_explosion_finale() -> void:
 	await get_tree().create_timer(1.6).timeout
 
 	# 3. Elf (Tiên) & Dwarf (Người Lùn) cry out ("sau đó tiên và người lùn hét lên")
-	_cam_offset = Vector3(0.0, 4.6, 10.8)
 	_cam_target = _aelion_node.position + Vector3(0.8, 0.6, 0.0)
 	_shake(0.32, 0.45)
 	await get_tree().create_timer(0.28).timeout
@@ -2217,7 +2456,7 @@ func _update_camera(delta: float) -> void:
 			_shake_amp = 0.0
 
 	_cam.position = _cam.position.lerp(_cam_target + _cam_offset, clampf(delta * 5.5, 0.0, 1.0)) + shake_v
-	_cam.look_at(_cam_target + _cam_look_add, Vector3.UP)
+	_cam.look_at(_cam.position - _cam_offset + _cam_look_add - shake_v, Vector3.UP)
 
 
 # ------------------------------------------------------------ Malakor shatter (v0.93)

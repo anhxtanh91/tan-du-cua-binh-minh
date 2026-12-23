@@ -21,24 +21,30 @@ const OCTO := preload("res://scripts/hd2d/octo_terrain.gd")
 const CLOCK_SPEED: float = 2.0
 const TOD_ANCHORS: Array[float] = [360.0, 720.0, 930.0, 1095.0, 1320.0]
 
+# World-space layout v1.1. Outdoor chunks are placed by matching their exit/entry
+# anchors, not in isolated 120m slots. Indoor rooms remain private portal spaces.
+# All positions are metres in the same persistent world coordinate system.
 const ZONE_OFFSETS: Dictionary = {
-	"backroom": Vector3(0.0, 0.0, 0.0),
-	"village": Vector3(120.0, 0.0, 0.0),
-	"church": Vector3(240.0, 0.0, 0.0),
-	"crypt": Vector3(360.0, 0.0, 0.0),
-	"woods": Vector3(480.0, 0.0, 0.0),
-	# Nhiệm vụ phụ Chương 1 (ch1_side_quests.gd)
-	"garan_house": Vector3(600.0, 0.0, 0.0),
-	"grove": Vector3(720.0, 0.0, 0.0),
-	"well": Vector3(840.0, 0.0, 0.0),
-	"camp": Vector3(960.0, 0.0, 0.0),
-	"wagon": Vector3(1080.0, 0.0, 0.0),
-	# Nhiệm vụ chính Chương 1 kéo dài (ch1_main_quest.gd)
-	"cliff": Vector3(1200.0, 0.0, 0.0),
-	"den": Vector3(1320.0, 0.0, 0.0),
-	"crypt_f1": Vector3(1440.0, 0.0, 0.0),
-	"crypt_f2": Vector3(1560.0, 0.0, 0.0),
+	"village": Vector3(0.0, 0.0, 0.0),
+	"woods": Vector3(-79.8, 0.0, -4.0),
+	"grove": Vector3(-146.0, 0.0, -12.0),
+	"well": Vector3(-82.8, 0.0, 39.6),
+	"camp": Vector3(-40.4, 0.0, 39.6),
+	"wagon": Vector3(-38.8, 0.0, -47.2),
+	"cliff": Vector3(-88.8, 0.0, -46.8),
+	"den": Vector3(-109.2, 0.0, 36.8),
+	# Interior spaces are kept away from the outdoor playfield. They are portal
+	# interiors (church/backroom/crypt), not separate outdoor world maps.
+	"backroom": Vector3(0.0, -40.0, 0.0),
+	"church": Vector3(0.0, -60.0, 0.0),
+	"crypt": Vector3(0.0, -80.0, 0.0),
+	"blades": Vector3(56,-40,0),
+	"coats": Vector3(84,-40,0),
+	"garan_house": Vector3(28.0, -40.0, 0.0),
+	"crypt_f1": Vector3(28.0, -60.0, 0.0),
+	"crypt_f2": Vector3(28.0, -80.0, 0.0),
 }
+const OUTDOOR_ZONES: Array[String] = ["village", "woods", "grove", "well", "camp", "wagon", "cliff", "den"]
 
 # Core 3D nodes & UI
 var _world_env: WorldEnvironment
@@ -63,7 +69,18 @@ var _cinematic_lock: bool = false
 const EDGE_EXITS: Array[String] = ["west_gate", "woods_to_village", "sq_to_grove", "sq_to_well", "sq_to_wagon",
 	"sq_grove_exit", "sq_well_exit", "sq_to_camp", "sq_camp_exit", "sq_wagon_exit",
 	"mq_to_cliff", "mq_to_den", "mq_cliff_exit", "mq_den_exit"]
-var _edge_armed: bool = false  # chỉ kích hoạt sau khi Kael đã rời xa mọi lối ra (tránh vừa tới đã bị đẩy ngược)
+# Direction out of the current area. The opposite side uses the same plane.
+const CROSSINGS := {
+	"west_gate": Vector2.LEFT, "woods_to_village": Vector2.RIGHT,
+	"sq_to_grove": Vector2.LEFT, "sq_grove_exit": Vector2.RIGHT,
+	"sq_to_camp": Vector2.RIGHT, "sq_camp_exit": Vector2.LEFT,
+	"sq_to_wagon": Vector2.UP, "sq_wagon_exit": Vector2.DOWN,
+	"mq_to_cliff": Vector2.UP, "mq_cliff_exit": Vector2.DOWN,
+	"sq_to_well": Vector2.DOWN, "sq_well_exit": Vector2.UP,
+	"mq_to_den": Vector2.DOWN, "mq_den_exit": Vector2.UP,
+}
+var _safe_floor := Vector3.ZERO
+var _safe_zone := ""
 var _edge_busy: bool = false
 var _cam_target: Vector3 = Vector3.ZERO
 var _cam_offset: Vector3 = Vector3(0.0, 5.2, 8.8)
@@ -85,6 +102,7 @@ var _ch2_bridge_seen: bool = false
 # Player (Kael) 3D state & combat (for Dawnlight Woods)
 var _player: CharacterBody3D
 var _player_spr: Sprite3D
+var _night_glow:=OmniLight3D.new()
 var _kael_walk_tex: Texture2D
 var _kael_act_tex: Texture2D
 var _thrall_combat_tex: Texture2D
@@ -105,6 +123,8 @@ var _p_atk_cd: float = 0.0
 var _p_combo: int = 0
 var _p_combo_reset: float = 0.0
 var _slash_t: float = 0.0
+var _strike_dir := 0
+var _diagonal_tex: Texture2D
 var _slash_row: int = 1
 var _p_dash_t: float = 0.0
 var _p_dash_cd: float = 0.0
@@ -145,11 +165,36 @@ var _village_graph: AStar3D
 var _sched_npcs: Array[Dictionary] = []
 var _zzz_marks: Dictionary = {}
 var _light_acc: float = 0.0
+var _target_light := {}
+var _shown_light := {}
+var _street_lights: Array[Node] = []
+var _air_layers: Array[Node] = []
 var _kael_ext_tex: Texture2D
 var _p_sitting: bool = false
 
 
+var south
+const SEAM=170.0
+
+# Switch controllers across the entire south meadow, with a small return margin.
+func at_south_meadow(p:Vector2) -> bool:
+	return p.x>=-26.25 and p.x<=62.75 and p.y>=33
+
+func _connect_south() -> void:
+	if south!=null: return
+	south=preload("res://scenes/HD2D_South.tscn").instantiate()
+	_grass.set_shader_parameter("coast_open",true)
+	_side.river.outlet.show()
+	south.host=self
+	south.position.z=SEAM
+	add_child(south)
+	_ch2_bridge_seen=true
+
 func _ready() -> void:
+	var resume_south:bool=SaveManager.g("hd2d/zone")=="south" and SaveManager.flag("hd2d_resume")==true
+	if resume_south:
+		SaveManager.s("hd2d/zone","village")
+		SaveManager.s("hd2d/pos",[0,.06,25.8])
 	_load_assets()
 	_build_audio()
 	_build_bubble_textures()
@@ -157,6 +202,7 @@ func _ready() -> void:
 	_build_all_zones()
 	_build_player()
 	_build_all_npcs_and_interactables()
+	_build_landscape()
 	_build_camera()
 	_bokeh = load("res://scripts/hd2d/bokeh_layer.gd").new()
 	add_child(_bokeh)
@@ -182,18 +228,55 @@ func _ready() -> void:
 			SaveManager.set_flag("hd2d_resume", false)
 			_set_clock(float(SaveManager.g("hd2d/minutes", _minutes)))
 			GS.day = int(SaveManager.g("hd2d/day", GS.day))
+			_herbs_collected = clampi(int(SaveManager.g("herbs", 0)), 0, 3)
+			_diary_read = SaveManager.has_item("item_lyra_diary")
 			_p_hp = clampf(float(SaveManager.g("hd2d/hp", _p_max_hp)), 1.0, _p_max_hp)
-			_enter_zone(rz, Vector3(float(rp[0]), float(rp[1]), float(rp[2])), false)
+			var restored := _restore_trail(rz,Vector3(float(rp[0]),float(rp[1]),float(rp[2])))
+			_enter_zone(rz,restored,false)
 		else:
-			_enter_zone("village", Vector3(0.0, 0.05, 4.2), false)
+			_enter_zone("village", Vector3(0.0, 0.05, 10.4), false)
 		_refresh_story_entities()
 		_sync_hud()
 		# v0.94: đường "tiếp tục" trước đây để màn hình đen (lớp mờ dần không được tắt)
 		create_tween().tween_property(_fade_rect, "color:a", 0.0, 0.6)
 
 
+	if SaveManager.quest("MQ_02_BLIND_LIGHTHOUSE") in ["ACTIVE","COMPLETED"]:
+		_connect_south()
+		if resume_south: south.enter_road(south.pos)
+
+# A pre-1.24 save can be inside a new bank or on the former southern bridge.
+func _restore_trail(zone: String, local: Vector3) -> Vector3:
+	if zone not in ["woods","camp","well"]:
+		return local
+	if zone=="woods" and local.z>13.0 and local.z<25.8 and local.x>-2.15 and local.x<0.5:
+		return Vector3(-3,0.42,local.z)
+	var world: Vector3 = ZONE_OFFSETS[zone]+local
+	for wall in get_tree().get_nodes_in_group("occluder_terrain"):
+		if not _zone_roots[zone].is_ancestor_of(wall):
+			continue
+		var size: Vector3 = wall.get_meta("occ_shape")
+		var delta: Vector3 = world-wall.global_position
+		if delta.y>=size.y or Vector2(delta.x/size.x,delta.z/size.z).length()>1.06:
+			continue
+		if zone=="camp":
+			return Vector3(-7,0.05,1.5)
+		var lines: Array = WOODS.PATHS.values() if zone=="woods" else [preload("res://scripts/hd2d/ch1_side_builders.gd").LAKE_TRAIL]
+		var closest := Vector2.ZERO
+		var distance := INF
+		for points in lines:
+			for point in WOODS.smooth(points,0.45):
+				var gap := Vector2(local.x,local.z).distance_squared_to(point)
+				if gap<distance and absf(point.x)<55.5 and absf(point.y)<34.4:
+					distance = gap
+					closest = point
+		return Vector3(closest.x,0.05,closest.y)
+	return local
+
+
 func _load_assets() -> void:
 	_kael_walk_tex = load("res://assets/anim8/kael.png")
+	_diagonal_tex = preload("res://scripts/hd2d/kael_diagonal.gd").build(_kael_walk_tex)
 	_kael_ext_tex = load("res://assets/anim8/ext/kael.png")
 	_kael_act_tex = load("res://assets/hd2d/kael_actions.png")
 	_thrall_combat_tex = load("res://assets/hd2d/thrall_combat.png")
@@ -224,32 +307,36 @@ func _play_sfx(k: String, db: float = -5.0, pitch: float = 1.0) -> void:
 
 
 var _quest_excl_tex: ImageTexture
-var _side_excl_tex: ImageTexture  # dấu ! đỏ cho người giao nhiệm vụ phụ
+var _side_excl_tex: ImageTexture
+var _main_offer_tex: ImageTexture
+var _side_offer_tex: ImageTexture
 
 
 func _build_bubble_textures() -> void:
 	_bubble_tex = _make_speech_bubble(Color(0.96, 0.94, 0.88, 0.92), Color(0.22, 0.17, 0.14, 1.0))
 	_bubble_hi_tex = _make_speech_bubble(Color(1.0, 0.94, 0.72, 1.0), Color(0.75, 0.45, 0.10, 1.0))
-	_quest_excl_tex = _make_quest_exclamation()
-	_side_excl_tex = _make_quest_exclamation(Color(0.92, 0.16, 0.12), Color(1.0, 0.62, 0.52), Color(0.22, 0.03, 0.02))
+	_quest_excl_tex = _quest_icon(false, false)
+	_side_excl_tex = _quest_icon(false, true)
+	_main_offer_tex = _quest_icon(true, false)
+	_side_offer_tex = _quest_icon(true, true)
 
 
-func _make_quest_exclamation(gold_c: Color = Color(1.0, 0.84, 0.14, 1.0), hi_c: Color = Color(1.0, 0.98, 0.74, 1.0), out_c: Color = Color(0.20, 0.12, 0.02, 1.0)) -> ImageTexture:
-	## Crisp gleaming golden-yellow '!' marker above NPCs with an active quest!
-	var w: int = 18
-	var h: int = 24
-	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	# Upper bar of '!' (x: 6..11, y: 2..14)
-	for y in range(2, 15):
-		for x in range(6, 12):
-			var edge: bool = (y == 2 or y == 14 or x == 6 or x == 11)
-			img.set_pixel(x, y, out_c if edge else (hi_c if x == 7 and y < 12 else gold_c))
-	# Bottom dot of '!' (x: 6..11, y: 17..22)
-	for y in range(17, 23):
-		for x in range(6, 12):
-			var edge: bool = (y == 17 or y == 22 or x == 6 or x == 11)
-			img.set_pixel(x, y, out_c if edge else (hi_c if x == 7 and y == 18 else gold_c))
+func _quest_icon(offer: bool, side: bool) -> ImageTexture:
+	var fill := Color("ff4035") if side else Color("ffda22")
+	var shine := Color("ff9984") if side else Color("fff5ad")
+	var edge := Color("340d08") if side else Color("392400")
+	var img := Image.create(18, 24, false, Image.FORMAT_RGBA8)
+	var bars: Array[Rect2i] = [Rect2i(7, 18, 4, 4)]
+	if offer:
+		bars.append_array([Rect2i(5, 2, 8, 4), Rect2i(3, 4, 4, 4),
+			Rect2i(11, 4, 4, 7), Rect2i(8, 9, 5, 4), Rect2i(7, 11, 4, 4)])
+	else:
+		bars.append(Rect2i(7, 3, 4, 12))
+	for bar in bars:
+		img.fill_rect(bar.grow(1), edge)
+	for bar in bars:
+		img.fill_rect(bar, fill)
+		img.fill_rect(Rect2i(bar.position, Vector2i(1, bar.size.y)), shine)
 	return ImageTexture.create_from_image(img)
 
 
@@ -306,11 +393,110 @@ func _build_environment_and_lights() -> void:
 	_sun.shadow_enabled = true
 	_sun.shadow_blur = 1.5
 	_sun.shadow_bias = 0.04
-	_sun.directional_shadow_max_distance = 55.0
+	_sun.directional_shadow_max_distance = 30.0
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.light_color = Color(1.0, 0.94, 0.82)
 	_sun.light_energy = 1.02
 	_sun.rotation_degrees = Vector3(-40.0, -32.0, 0.0)
 	add_child(_sun)
+
+
+# Playable clearings, in metres around each quest origin. The same plan
+# controls both scenery placement and the visibility of neighbouring regions.
+const EXTENTS := {
+	"woods": Vector2(57,36), "village": Vector2(44.5,44.5),
+	"grove": Vector2(12,10), "well": Vector2(22,10), "camp": Vector2(12,10),
+	"den": Vector2(13,9.9), "cliff": Vector2(12,10), "wagon": Vector2(12,10)
+}
+var _land := Node3D.new()
+var _areas := {}
+var _last_view := Vector2.INF
+var _occlusion_clock := 0.0
+var _grass_state := Vector2(-1,-1)
+var _grass: ShaderMaterial
+var _local_trees: Array = []
+var _local_rocks: Array = []
+var _last_cell := Vector2i(9999,9999)
+var _tree_grid := {}
+var _rock_grid := {}
+
+
+func _area_center(zone: String) -> Vector2:
+	if zone == "village":
+		return Vector2(18.25,0)
+	if zone == "den":
+		return Vector2(2,0)
+	return Vector2(10,0) if zone == "well" else Vector2.ZERO
+
+
+func _build_landscape() -> void:
+	_land.name = "PeacehavenValley"
+	add_child(_land)
+	var terrain: MeshInstance3D = _zone_roots["woods"].get_node("ground")
+	terrain.reparent(_land,true)
+	# This body must outlive zone activation changes, including a dash across a seam.
+	_zone_roots["woods"].get_node("ground_body").reparent(_land,true)
+	_grass = terrain.material_override
+	for key in OUTDOOR_ZONES:
+		var origin: Vector3 = ZONE_OFFSETS[key]
+		var half: Vector2 = EXTENTS[key]
+		_areas[key] = Rect2(Vector2(origin.x,origin.z)+_area_center(key)-half,half*2)
+	WOODS.landscape(_land,_areas)
+	OCTO.add_sway(_land)
+	_street_lights = get_tree().get_nodes_in_group("outdoor_lanterns")
+	_air_layers = get_tree().get_nodes_in_group("octo_day_fx")
+	for group in ["occluder_tree","occluder_terrain"]:
+		var grid: Dictionary = _tree_grid if group == "occluder_tree" else _rock_grid
+		for obj in get_tree().get_nodes_in_group(group):
+			if obj.is_queued_for_deletion():
+				continue
+			var pos: Vector3 = obj.global_position
+			var cell := Vector2i(floori(pos.x/16),floori(pos.z/16))
+			if not grid.has(cell):
+				grid[cell] = []
+			grid[cell].append(obj)
+
+
+func _update_view(force: bool = false) -> void:
+	var pos := Vector2(_player.position.x,_player.position.z)
+	if not force and pos.distance_squared_to(_last_view) < 4.0:
+		return
+	_last_view = pos
+	var outdoors := _cur_zone in OUTDOOR_ZONES
+	_land.visible = outdoors
+	if outdoors:
+		var state := Vector2(_side.wither_level(),1.0 if _side.sq("sq01") == "TOOK_STONE" else 0.0)
+		if state != _grass_state:
+			_grass_state = state
+			_grass.set_shader_parameter("drought", state.x)
+			_grass.set_shader_parameter("grove_loss",state.y)
+	for key in OUTDOOR_ZONES:
+		var rect: Rect2 = _areas[key]
+		var root: Node3D = _zone_roots[key]
+		var margin := 23.0 if root.visible else 20.0
+		root.visible = outdoors and (key == _cur_zone or rect.grow(margin).has_point(pos))
+	var cell := Vector2i((pos/16.0).floor())
+	if not force and cell == _last_cell:
+		return
+	_last_cell = cell
+	var trees: Array = []
+	var rocks: Array = []
+	if outdoors:
+		for x in range(-1,2):
+			for z in range(-1,3):
+				var k := cell + Vector2i(x,z)
+				trees.append_array(_tree_grid.get(k,[]))
+				rocks.append_array(_rock_grid.get(k,[]))
+	for wall in _local_rocks:
+		if is_instance_valid(wall) and wall.get_meta("fade",0.0) > 0.0 and not wall in rocks:
+			_fade_terrain_wall(wall,0.0,1.0)
+	for tree in _local_trees:
+		if is_instance_valid(tree) and tree.get_meta("fade",0.0) > 0.0 and not tree in trees:
+			tree.set_meta("fade",0.0)
+			tree.modulate.a = 1.0
+			tree.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_local_trees = trees
+	_local_rocks = rocks
 
 
 func _build_all_zones() -> void:
@@ -318,7 +504,7 @@ func _build_all_zones() -> void:
 		var root: Node3D = Node3D.new()
 		root.name = "Zone_" + zid
 		root.position = ZONE_OFFSETS[zid]
-		root.visible = false
+		root.visible = zid in OUTDOOR_ZONES
 		add_child(root)
 		_zone_roots[zid] = root
 
@@ -354,6 +540,15 @@ func _build_player() -> void:
 	_player.floor_max_angle = deg_to_rad(52.0)
 	_player.floor_snap_length = 0.35
 	_player.add_child(_player_spr)
+	_night_glow.name="KaelNightGlow"
+	_night_glow.position=Vector3(0,1.16,.64)
+	_night_glow.light_color=Color("ffda9c")
+	_night_glow.omni_range=3.65
+	_night_glow.omni_attenuation=1.55
+	_night_glow.light_energy=0
+	_night_glow.light_specular=0
+	_night_glow.shadow_enabled=false
+	_player.add_child(_night_glow)
 	add_child(_player)
 
 
@@ -404,7 +599,7 @@ func _spawn_npc_in(zone: String, id: String, display_name: String, sheet: String
 
 
 ## v1.03e: làng có nhiều tầng đất — NPC đi theo mặt đất/bậc thang; Kael được dịch chuyển vào trong khối tầng thì đặt lên mặt tầng.
-func _snap_village_heights() -> void:
+func _ground_village_npcs() -> void:
 	if _cur_zone != "village":
 		return
 	for n in _npcs:
@@ -416,7 +611,10 @@ func _snap_village_heights() -> void:
 		node.position.y = VLEVELS.ground_y(node.position.x, node.position.z)
 		if not node.is_in_group("village_npc"):
 			node.add_to_group("village_npc")   # chim ở bảng thông báo bay khi dân làng đi ngang
-	if _player != null:
+
+
+func _snap_village_heights() -> void:
+	if _cur_zone == "village" and _player != null:
 		var lp: Vector3 = _player.position - ZONE_OFFSETS["village"]
 		var gy: float = VLEVELS.ground_y(lp.x, lp.z)
 		if lp.y < gy - 0.3:
@@ -488,14 +686,16 @@ func _build_all_npcs_and_interactables() -> void:
 
 	# --- VILLAGE (Map_Village_Peacehaven — wide clearances, ZERO stuck NPCs/benches!) ---
 	_maren_village = _spawn_npc_in("village", "maren", "Trưởng làng Maren", "maren", Vector3(-1.8, 0.0, 2.5), 0)
-	_garan_village = _spawn_npc_in("village", "garan", "Thợ rèn Garan", "garan", Vector3(-8.0, 0.0, 10.2), 0)
+	_garan_village = _spawn_npc_in("village", "garan", "Thợ rèn Garan", "garan", Vector3(-7.0, 0.0, 10.2), 0)
 	_child_village = _spawn_npc_in("village", "child", "Đứa trẻ bên giếng", "boy1", Vector3(1.8, 0.0, 1.8), 2, 0.027)
 	_spawn_npc_in("village", "bram", "Thương nhân Bram", "bram", Vector3(10.6, 0.0, 2.2), 2)
 	_spawn_npc_in("village", "hanna", "Cô Hanna", "hanna", Vector3(4.2, 0.0, 5.4), 1)
 	_spawn_npc_in("village", "elder_f", "Bà cụ Elma", "elder_f", Vector3(-3.8, 0.0, 1.6), 6)
 	_add_interactable("village", "notice_board", "Đọc Bảng Thông Báo", Vector3(3.05, 0.0, -1.2), 2.5)
-	_add_interactable("village", "bench_sit", "Ngồi nghỉ (thời gian trôi nhanh)", Vector3(-3.4, 0.0, -1.5), 1.5)
-	_add_interactable("village", "enter_church", "Vào Gian Chính Nhà Thờ", Vector3(-14.6, 0.0, -7.0), 2.6)
+	for i in range(BUILDERS.VILLAGE_BENCHES.size()):
+		var seat: Vector2 = BUILDERS.VILLAGE_BENCHES[i]
+		_add_interactable("village","bench_sit_%d"%i,"Ngồi nghỉ (thời gian trôi nhanh)",Vector3(seat.x,0,seat.y+0.5),1.35)
+	_add_interactable("village", "enter_church", "Vào Gian Chính Nhà Thờ", BUILDERS.CHURCH_FRONT + Vector3(0,0,0.8), 2.6)
 	_add_interactable("village", "maren_door", "Gõ cửa nhà Maren", Vector3(5.0, 0.0, -6.8), 2.8)
 	_add_interactable("village", "west_gate", "Ra Rừng Dawnlight", Vector3(-24.2, 0.0, 0.0), 3.2)
 
@@ -507,7 +707,7 @@ func _build_all_npcs_and_interactables() -> void:
 
 	# --- CHURCH CRYPT (Map_Church_Crypt) ---
 	_lyra_crypt = _spawn_npc_in("crypt", "lyra_crypt", "Lyra (Biến dị)", "lyra_dark", Vector3(-1.35, 0.36, -2.2), 0, 0.035)
-	_toma_crypt = _spawn_npc_in("crypt", "toma_crypt", "Kẻ lữ hành Toma", "merchant", Vector3(0.0, 0.36, -1.6), 0, 0.034)
+	_toma_crypt = _spawn_npc_in("crypt", "toma_crypt", "Kẻ lữ hành Toma", "toma", Vector3(0.0, 0.36, -1.6), 0, 0.034)
 	_add_interactable("crypt", "lyra_diary", "Đọc Nhật Ký Đẫm Máu", Vector3(-2.8, 0.0, 2.8), 2.4)
 	_add_interactable("crypt", "crypt_exit", "Lên lại Nhà Thờ", Vector3(0.0, 0.0, 6.2), 2.8)
 
@@ -527,6 +727,7 @@ func _build_all_npcs_and_interactables() -> void:
 	_side.build_world()
 	# v1.03e: làng nằm trên các tầng đất rộng (sau khi mọi module đã đặt đồ vào làng)
 	VLEVELS.build(_zone_roots["village"])
+	_village_paths(_zone_roots["village"])
 	# gió: cây, cỏ, bụi trong mọi khu đều đung đưa
 	for zr in _zone_roots.values():
 		OCTO.add_sway(zr)
@@ -576,7 +777,7 @@ func _build_camera() -> void:
 	_cam = Camera3D.new()
 	_cam.fov = 36.0
 	_cam.near = 0.2
-	_cam.far = 140.0
+	_cam.far = 62.0
 	add_child(_cam)
 
 
@@ -622,21 +823,39 @@ func _build_hud_and_overlays() -> void:
 # ZONE SWITCHING & ATMOSPHERE
 # ==============================================================================
 func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> void:
-	_edge_armed = false
-	if with_fade:
+	# Outdoor-to-outdoor movement is a seamless anchor hand-off: both chunks
+	# already exist in the persistent world and remain visible. Only portals to
+	# indoor spaces use the short fade (no scene/map resource is loaded here).
+	var seamless_outdoor: bool = with_fade and _cur_zone in OUTDOOR_ZONES and zid in OUTDOOR_ZONES
+	var use_fade: bool = with_fade and not seamless_outdoor
+	if use_fade:
 		_cinematic_lock = true
 		var tw_out: Tween = create_tween()
 		tw_out.tween_property(_fade_rect, "color:a", 1.0, 0.25)
 		await tw_out.finished
 
 	for k in _zone_roots.keys():
-		(_zone_roots[k] as Node3D).visible = (k == zid)
+		var root: Node3D = _zone_roots[k] as Node3D
+		root.process_mode = Node.PROCESS_MODE_INHERIT if str(k) == zid else Node.PROCESS_MODE_DISABLED
+		if not str(k) in OUTDOOR_ZONES:
+			root.visible = str(k) == zid
 	_cur_zone = zid
 	var zoff: Vector3 = ZONE_OFFSETS[zid]
-	_player.position = zoff + local_spawn
-	_player.velocity = Vector3.ZERO
+	if not seamless_outdoor:
+		if zid in OUTDOOR_ZONES:
+			var half: Vector2 = EXTENTS[zid]
+			if absf(local_spawn.x-_area_center(zid).x) > half.x + 2.0 or absf(local_spawn.z) > half.y + 2.0:
+				local_spawn = Vector3(0,0.05,4.2)
+			local_spawn.y = maxf(local_spawn.y,0.05)
+		_player.position = zoff + local_spawn
+		_player.velocity = Vector3.ZERO
 
-	_apply_zone_atmosphere()
+	_safe_zone = zid
+	_safe_floor = _player.position
+	_safe_floor.y = maxf(zoff.y+0.05,_safe_floor.y)
+	_update_view(true)
+	if not seamless_outdoor:
+		_apply_zone_atmosphere()
 	_refresh_story_entities()
 	_sync_hud()
 
@@ -655,12 +874,12 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 			reg = _main.region_name(zid)
 		_hud.call("show_region", reg if reg != "" else zid)
 
-	# Snap camera right away so there is zero slide-in across 120m offsets
-	_cam_target = _compute_cam_desired()
-	_cam.position = _cam_target + _cam_offset
-	_cam.look_at(_cam_target + _cam_look_add, Vector3.UP)
+	if not seamless_outdoor:
+		_cam_target = _compute_cam_desired()
+		_cam.position = _cam_target + _cam_offset
+		_cam.look_at(_cam_target + _cam_look_add, Vector3.UP)
 
-	if with_fade:
+	if use_fade:
 		var tw_in: Tween = create_tween()
 		tw_in.tween_property(_fade_rect, "color:a", 0.0, 0.30)
 		await tw_in.finished
@@ -668,11 +887,26 @@ func _enter_zone(zid: String, local_spawn: Vector3, with_fade: bool = true) -> v
 
 
 func _apply_zone_atmosphere() -> void:
+	if _cur_zone in OUTDOOR_ZONES and not _shown_light.is_empty():
+		_apply_outdoor_light(_minutes)
+		return
+	_dof_mat.set_shader_parameter("forest_depth",0.0)
+	_shown_light.clear()
+	_target_light.clear()
 	_apply_bokeh_mood()
 	var env: Environment = _world_env.environment
 	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
 	OCTO.set_post(_dof_mat, false, _is_night)
 	_sun.shadow_opacity = 1.0
+	_sun.shadow_blur = 1.5
+	if _cur_zone in OUTDOOR_ZONES:
+		env.background_mode = Environment.BG_SKY
+		env.fog_enabled = true
+		_cam_offset = Vector3(0.0, 7.2, 13.8)
+		_cam_look_add = Vector3(0.0, 1.1, -1.5)
+		_sun.shadow_blur = 1.15
+		_apply_outdoor_light(_minutes)
+		return
 	if _side != null and _cur_zone in SIDE_QUESTS.ZONES:
 		_side.apply_atmosphere(env, sky_mat, _sun)
 		return
@@ -699,6 +933,7 @@ func _apply_zone_atmosphere() -> void:
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color(0.04, 0.04, 0.07)
 		env.fog_enabled = false
+		(_zone_refs["church"]["aisle_fire"] as Node3D).visible = _is_night
 		var clights: Array = _zone_refs["church"]["lights"]
 		var csuns: Array = _zone_refs["church"]["sunbeams"]
 		if _is_night:
@@ -706,7 +941,7 @@ func _apply_zone_atmosphere() -> void:
 			env.ambient_light_energy = 0.30
 			_sun.light_energy = 0.12
 			for l in clights:
-				(l as OmniLight3D).light_energy = 0.15
+				(l as OmniLight3D).light_energy = 1.05
 			for sb in csuns:
 				(sb as Node3D).visible = false
 		else:
@@ -738,20 +973,6 @@ func _apply_zone_atmosphere() -> void:
 		_dof_mat.set_shader_parameter("bloom_strength", 0.26)
 		_dof_mat.set_shader_parameter("mote_intensity", 0.60)
 		_dof_mat.set_shader_parameter("grade_tint", Vector3(0.95, 0.86, 1.12))
-	elif _cur_zone == "woods":
-		# v1.01: sương sáng, nắng ấm, nhoè hai đầu kiểu Octopath (theo ảnh mẫu của người dùng)
-		OCTO.set_atmosphere(env, sky_mat, _sun, _zone_roots["woods"], _is_night)
-		OCTO.set_post(_dof_mat, true, _is_night)
-		_cam_offset = Vector3(0.0, 7.2, 13.8)
-		_cam_look_add = Vector3(0.0, 1.1, -1.5)
-		if _side != null:
-			_side.apply_atmosphere(env, sky_mat, _sun) # Rừng mục rữa (SQ_01 nhánh B)
-	else: # Map_Village_Peacehaven
-		env.background_mode = Environment.BG_SKY
-		env.fog_enabled = true
-		_cam_offset = Vector3(0.0, 8.2, 15.6)
-		_cam_look_add = Vector3(0.0, 1.1, -1.6)
-		_apply_village_light(_minutes)
 
 
 func cycle_tod() -> void:
@@ -768,7 +989,11 @@ func cycle_tod() -> void:
 	_set_clock(nxt)
 
 
+func on_coast() -> bool:
+	return south!=null and south.on_road
+
 func menu_region() -> String:
+	if on_coast(): return south.place.text.capitalize()
 	## Tên vùng hiện tại cho menu (cùng tên với biển báo khi vào vùng).
 	var reg_names: Dictionary = {
 		"backroom": "Buồng Sau Nhà Thờ", "village": "Làng Peacehaven", "church": "Nhà Thờ Gỗ Peacehaven",
@@ -785,7 +1010,10 @@ func menu_region() -> String:
 func menu_save_state() -> void:
 	## Ghi vùng, vị trí (toạ độ trong vùng), giờ, ngày, máu vào SaveManager trước khi lưu file.
 	var local: Vector3 = _player.position - ZONE_OFFSETS[_cur_zone]
-	SaveManager.s("hd2d/zone", _cur_zone)
+	if on_coast():
+		SaveManager.s("hd2d/south",[south.pos.x,south.pos.y,south.waypoint,150])
+	SaveManager.s("hd2d/zone", "south" if on_coast() else _cur_zone)
+	SaveManager.s("hd2d/region",menu_region())
 	SaveManager.s("hd2d/pos", [local.x, maxf(local.y, 0.05), local.z])
 	SaveManager.s("hd2d/minutes", _minutes)
 	SaveManager.s("hd2d/day", GS.day)
@@ -856,7 +1084,7 @@ func _tod_preset(idx: int) -> Dictionary:
 
 
 ## Ánh sáng làng theo phút trong ngày: nội suy mượt giữa các mốc (đêm -> bình minh -> trưa -> chiều -> hoàng hôn -> đêm).
-func _apply_village_light(m: float) -> void:
+func _apply_outdoor_light(m: float) -> void:
 	var keys: Array = [[0.0, 3], [300.0, 3], [390.0, 1], [720.0, 4], [930.0, 0], [1095.0, 2], [1290.0, 3], [1440.0, 3]]
 	var a: Array = keys[0]
 	var b: Array = keys[1]
@@ -873,7 +1101,57 @@ func _apply_village_light(m: float) -> void:
 	var d: Dictionary = {}
 	for k in pa.keys():
 		d[k] = lerp(pa[k], pb[k], t)
+	# Continuous world coordinates keep the same light on both sides of every exit.
+	var pos := Vector2(_player.position.x, _player.position.z)
+	var forest := smoothstep(18.0, 48.0, pos.length())
+	var center: Vector3 = ZONE_OFFSETS["grove"]
+	var grove := 1.0 - smoothstep(3.0, 19.0, pos.distance_to(Vector2(center.x,center.z)))
+	var rot: float = _side.wither_level() if _side != null else 0.0
+	var gold := grove if _side != null and _side.sq("sq01") != "TOOK_STONE" else 0.0
+	var daylight := smoothstep(0.31,1.02,float(d["sun_e"]))
+	d["sun_e"] *= 1.0 + forest * (0.045 - 0.18 * rot)
+	d["amb_e"] *= 1.0 - forest*daylight*0.19
+	d["amb_col"] = d["amb_col"].lerp(Color(0.29,0.39,0.54),forest*daylight*0.46)
+	d["fog_col"] = d["fog_col"].lerp(Color(0.12,0.22,0.36),forest*(1.0-daylight)*0.38)
+	d["fog_d"] += forest * (0.001 + 0.003 * rot)
+	d["grade"] += Vector3(0.05,0.02,-0.05)*gold + Vector3(-0.04,-0.08,0.04)*forest*rot
+	d["forest"] = forest
+	d["day"] = daylight
+	d["gold"] = gold
+	_target_light = d
+	if _shown_light.is_empty():
+		_shown_light = d.duplicate()
+		_blend_light(0.0)
+
+
+func _blend_light(delta: float) -> void:
+	if _target_light.is_empty():
+		return
+	# Smooth even a clock jump or a sudden turn back across a zone boundary.
+	var weight := 1.0-exp(-minf(delta,0.05)/1.65)
+	for key in _target_light:
+		_shown_light[key] = lerp(_shown_light[key],_target_light[key],weight)
+	var d := _shown_light
+	var f: float = d["forest"]
+	var daylight: float = d["day"]
+	_dof_mat.set_shader_parameter("forest_depth",f)
+	_dof_mat.set_shader_parameter("daylight",daylight)
+	_dof_mat.set_shader_parameter("dof_strength",0.92+0.28*f)
+	_dof_mat.set_shader_parameter("vignette_strength",0.28+0.12*f)
+	_dof_mat.set_shader_parameter("bloom_strength",0.16+float(d["gold"])*0.04)
+	_dof_mat.set_shader_parameter("mote_intensity",0.35+0.09*f)
 	_apply_light_dict(d)
+	if _bokeh != null:
+		_bokeh.set_mood(Color(0.54,0.76,1).lerp(Color(1,0.84,0.5),daylight),0.66+0.25*daylight,false)
+	var air := Color(0.33,0.58,0.94).lerp(Color(1.0,0.94,0.78),daylight)
+	for layer in _air_layers:
+		var mesh := layer as MeshInstance3D
+		if not mesh.is_visible_in_tree():
+			continue
+		var tint := air
+		var mist := mesh.has_meta("mist")
+		tint.a = float(mesh.get_meta("strength")) * (lerpf(0.72,0.49,daylight) if mist else lerpf(0.48,1.0,daylight))
+		(mesh.material_override as ShaderMaterial).set_shader_parameter("hue",tint)
 
 
 func _apply_light_dict(d: Dictionary) -> void:
@@ -890,12 +1168,19 @@ func _apply_light_dict(d: Dictionary) -> void:
 	sky_mat.sky_horizon_color = d["sky_hor"]
 	_dof_mat.set_shader_parameter("warmth", d["warmth"])
 	_dof_mat.set_shader_parameter("grade_tint", d["grade"])
-	var lamp_e: float = d["lamp"]
+	var burn := smoothstep(0.36,2.40,float(d["lamp"]))
+	for node in _street_lights:
+		var light := node as OmniLight3D
+		if not light.is_visible_in_tree():
+			continue
+		light.light_energy = 2.4*burn*float(light.get_meta("power"))
+		(light.get_meta("glass") as ShaderMaterial).set_shader_parameter("burn",burn)
+	# The village props only need refreshing at the clock tick.
+	if _light_acc > 0.001:
+		return
 	var win_e: float = d["win"]
 
 	var vrefs: Dictionary = _zone_refs["village"]
-	for ol in vrefs["lantern_lights"]:
-		(ol as OmniLight3D).light_energy = lamp_e
 	for wm in vrefs["window_mats"]:
 		(wm as StandardMaterial3D).emission_energy_multiplier = win_e
 
@@ -905,14 +1190,23 @@ func _apply_light_dict(d: Dictionary) -> void:
 	var bmats: Array = vrefs["barrier_mats"]
 	for i in range(bnodes.size()):
 		(bnodes[i] as Node3D).visible = (integrity > 0.05)
-	if bmats.size() >= 2:
-		(bmats[0] as StandardMaterial3D).albedo_color.a = 0.82 * integrity
-		(bmats[1] as StandardMaterial3D).albedo_color.a = 0.085 * integrity
+	if not bmats.is_empty():
+		(bmats[0] as StandardMaterial3D).albedo_color.a = 0.085 * integrity
 
 
 # ==============================================================================
 # STORY OPENING (CẢNH 1 & CẢNH 2) & ENTITY STATE MACHINE
 # ==============================================================================
+func _frame_shot(subject: Vector3, duration: float) -> Tween:
+	var shot := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	shot.tween_property(self, "_cam_target", subject - _cam_look_add, duration)
+	return shot
+
+
+func _return_shot() -> void:
+	await _frame_shot(_compute_cam_desired() + _cam_look_add, 0.68).finished
+
+
 func _start_chapter1_opening() -> void:
 	_is_night = false
 	_tod_idx = 1
@@ -926,12 +1220,15 @@ func _start_chapter1_opening() -> void:
 	_fade_rect.color.a = 1.0
 	_cinematic_lock = true
 	_set_kael_in_bed(true)
+	_cam_target = ZONE_OFFSETS["backroom"] + Vector3(2.25, 0.65, -1.6) - _cam_look_add
+	_cam.position = _cam_target + _cam_offset
+	_frame_shot(ZONE_OFFSETS["backroom"] + Vector3(1.42,0.86,-1.72), 1.6)
 	var tw: Tween = create_tween()
-	tw.tween_property(_fade_rect, "color:a", 0.0, 1.1)
+	tw.tween_property(_fade_rect, "color:a", 0.0, 1.65)
 	await tw.finished
+	await _return_shot()
 	_cinematic_lock = false
 	_sync_hud()
-	_toast("Cảnh 1 · Căn Phòng Mùi Thuốc Đắng (06:00) — Thử cử động (WASD) và kiểm tra ghế đẩu cạnh giường [F]")
 
 
 ## Mở đầu Chương 1: Kael nằm trên giường cho tới lần cử động đầu tiên.
@@ -965,21 +1262,27 @@ func _run_scene2_lyra_intro() -> void:
 	_cinematic_lock = true
 	_play_sfx("clang", -10.0, 0.65)
 	_lyra_backroom.visible = true
+	_frame_shot(ZONE_OFFSETS["backroom"] + Vector3(-1.26,0.96,1.32), 0.72)
 	_lyra_backroom.position = Vector3(-2.8, 0.0, 1.85)
+	var bubble: Sprite3D = _npc_dict("lyra_backroom")["bub"]
+	bubble.visible = false
+	var medicine := preload("res://scripts/hd2d/medicine_scene.gd").new()
+	_zone_roots["backroom"].add_child(medicine)
+	medicine.setup(_lyra_backroom,_player,_player_spr)
+	var k_local: Vector3 = _player.position - ZONE_OFFSETS["backroom"]
+	var side := 1.0 if k_local.x >= -0.7 else -1.0
+	var stand_p := Vector3(k_local.x-side*0.91,0.0,k_local.z)
+	var turn := Vector3(stand_p.x,0.0,1.35)
 	# Segment 1: Walk East from left wooden door across rug (dir 6 = East, WALK row 14!)
-	_set_npc_motion("lyra_backroom", 6, true)
+	_set_npc_motion("lyra_backroom", 6 if turn.x >= -2.8 else 2, true)
 	var tw: Tween = create_tween()
-	tw.tween_property(_lyra_backroom, "position", Vector3(0.55, 0.0, 1.35), 0.90)
+	tw.tween_property(_lyra_backroom, "position", turn, 1.1)
 	await tw.finished
-	# Segment 2: Walk North-West up beside the bed so she ends up BEHIND Kael (further from camera)
-	# and talks to him facing the camera — the player sees Lyra's face, not her back (v0.93).
-	_set_npc_motion("lyra_backroom", 3, true)
-	var zoff_b: Vector3 = ZONE_OFFSETS["backroom"]
-	var k_local: Vector3 = _player.position - zoff_b
-	# Chỗ trống sát tường sau, giữa ghế đẩu và bàn thuốc: Kael luôn ở phía trước (gần camera) hơn cô ấy
-	var stand_p: Vector3 = Vector3(clampf(k_local.x - 1.0, -0.9, -0.2), 0.0, -2.55)
+	_set_npc_motion("lyra_backroom", 4 if stand_p.z < turn.z else 0, true)
+	var pair := (_player.position + ZONE_OFFSETS["backroom"] + stand_p) * 0.5
+	_frame_shot(pair + Vector3.UP * 0.65, 1.12)
 	var tw_n: Tween = create_tween()
-	tw_n.tween_property(_lyra_backroom, "position", stand_p, 0.75)
+	tw_n.tween_property(_lyra_backroom, "position", stand_p, 1.16)
 	await tw_n.finished
 	# Stop & both turn to face each other!
 	_face_each_other("lyra_backroom")
@@ -1013,21 +1316,37 @@ func _run_scene2_lyra_intro() -> void:
 		["Nữ tu Lyra", "Uống bát thảo dược này đi. Khi thấy đỡ hơn, hãy đi qua gian chính Nhà Thờ ra quảng trường Làng Peacehaven hít thở không khí trong lành nhé."],
 	])
 
+	# Close the gap with footsteps. Both actors retain their original sprite proportions.
+	_set_npc_motion("lyra_backroom", 6 if side > 0 else 2, true)
+	var approach := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	approach.tween_property(_lyra_backroom, "position", stand_p + Vector3.RIGHT * side * (0.91 - 20.0*_player_spr.pixel_size), 0.4)
+	await approach.finished
+	_face_each_other("lyra_backroom")
+	await medicine.serve()
+	_set_npc_motion("lyra_backroom", 6 if side > 0 else 2, true)
+	var retreat := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	retreat.tween_property(_lyra_backroom, "position", stand_p, 0.4)
+	await retreat.finished
+	_face_each_other("lyra_backroom")
+	bubble.visible = true
+	await _return_shot()
 	_lyra_intro_done = true
 	if _hud != null and _hud.has_method("set_vitals"):
 		_hud.call("set_vitals", true)
 	if _hud != null and _hud.has_method("show_rot"):
 		_hud.call("show_rot", true)
 	# Segment 1 exit: Walk South (dir 0 = South, WALK row 8!)
-	_set_npc_motion("lyra_backroom", 0, true)
+	_set_npc_motion("lyra_backroom", 0 if stand_p.z < turn.z else 4, true)
 	var tw2a: Tween = create_tween()
-	tw2a.tween_property(_lyra_backroom, "position", Vector3(0.55, 0.0, 1.35), 0.50)
+	tw2a.tween_property(_lyra_backroom, "position", turn, 0.95)
 	await tw2a.finished
 	# Segment 2 exit: Walk West back through left wooden door (dir 2 = West, WALK row 10!)
 	_set_npc_motion("lyra_backroom", 2, true)
 	var tw2b: Tween = create_tween()
 	tw2b.tween_property(_lyra_backroom, "position", Vector3(-2.9, 0.0, 1.85), 0.85)
 	await tw2b.finished
+	medicine.finish()
+	medicine.queue_free()
 	_set_npc_motion("lyra_backroom", 6, false)
 	_lyra_backroom.visible = false
 	_cinematic_lock = false
@@ -1115,22 +1434,28 @@ func _interact_object(id: String) -> void:
 		if _sword_picked:
 			_toast("Chiếc ghế đẩu gỗ đã trống.")
 			return
+		_cinematic_lock = true
+		await _frame_shot(ZONE_OFFSETS["backroom"] + Vector3(0.62,0.44,-2.24), 0.72).finished
 		_sword_picked = true
 		SaveManager.give_item("weapon_chipped_greatsword", true)
 		SaveManager.give_item("key_item_kael_nametag", true)
 		SaveManager.s("kael_status/assumed_name", "KAEL")
 		SaveManager.add_codex("RELIC_KAEL_NAMETAG")
-		_refresh_story_entities()
 		_sync_hud()
 		await _say([
 			["Kael", "Một thanh Trường Kiếm Sứt Mẻ... và tấm thẻ kim loại khắc đúng một chữ: KAEL."],
 			["Kael", "Ký ức trắng xóa... có lẽ 'Kael' chính là tên của mình."],
 		])
+		_refresh_story_entities()
 		if not _lyra_intro_done:
-			_run_scene2_lyra_intro()
-	elif id == "bench_sit":
+			await _run_scene2_lyra_intro()
+		else:
+			await _return_shot()
+			_cinematic_lock = false
+	elif id.begins_with("bench_sit_"):
+		var seat: Vector2 = BUILDERS.VILLAGE_BENCHES[id.get_slice("_",2).to_int()]
 		_p_sitting = true
-		_player.position = ZONE_OFFSETS["village"] + Vector3(-3.4, 0.05, -1.75)
+		_player.position = ZONE_OFFSETS["village"] + Vector3(seat.x,VLEVELS.ground_y(seat.x,seat.y+0.54)+0.02,seat.y+0.54)
 		_player.velocity = Vector3.ZERO
 		_p_dir_idx = 0
 		_p_facing_vec = Vector2(0.0, 1.0)
@@ -1165,7 +1490,7 @@ func _interact_object(id: String) -> void:
 	elif id == "church_exit":
 		# Step out onto the raised cobblestone Hilltop Church courtyard above the grand stone steps!
 		_p_dir_idx = 0
-		_enter_zone("village", Vector3(-14.6, 2.35, -6.6), true)
+		_enter_zone("village", BUILDERS.CHURCH_FRONT + Vector3(0,VLEVELS.ground_y(BUILDERS.CHURCH_FRONT.x,BUILDERS.CHURCH_FRONT.z)+0.05,1.85), true)
 	elif id == "church_to_backroom":
 		# Exiting RIGHT wall of Church Main Hall -> emerge from LEFT wall of Backroom facing East!
 		_p_dir_idx = 6
@@ -1218,7 +1543,7 @@ func _interact_object(id: String) -> void:
 	elif id == "west_gate":
 		_enter_zone("woods", WOODS.ANCHORS["village_spawn"], true)
 	elif id == "woods_to_village":
-		_enter_zone("village", Vector3(-22.4, 0.05, 0.0), true)
+		_enter_zone("village", Vector3(-24.2, 0.05, 0.0), true)
 	elif id == "watchtower_relic":
 		if not _relic_watchtower_picked:
 			_relic_watchtower_picked = true
@@ -1283,6 +1608,24 @@ func _face_each_other(npc_id: String) -> int:
 	_player_spr.flip_h = false
 	_player_spr.frame_coords = Vector2i(0, _p_dir_idx)
 	return prev
+
+
+func _meet_maren() -> void:
+	_cinematic_lock = true
+	var start := _maren_village.global_position
+	var toward := _player.position - start
+	toward.y = 0
+	var step := minf(0.85, maxf(0, toward.length() - 1.15))
+	_frame_shot((start + _player.position)*0.5 + Vector3.UP*0.65, 0.72)
+	if step > 0.05 and start.lerp(_player.position, 0.5).length() > 2.0:
+		_set_npc_motion("maren", _vec_to_dir8(Vector2(toward.x,toward.z)), true)
+		var walk := create_tween()
+		walk.tween_property(_maren_village,"global_position",start + toward.normalized()*step,0.62)
+		await walk.finished
+	_face_each_other("maren")
+	await _interact_npc_talk("maren")
+	await _return_shot()
+	_cinematic_lock = false
 
 
 func _interact_npc(id: String) -> void:
@@ -1395,14 +1738,19 @@ func _run_crypt_discovery_cutscene() -> void:
 	_crypt_cutscene_seen = true
 	_cinematic_lock = true
 	var zoff: Vector3 = ZONE_OFFSETS["crypt"]
-	_cam_target = zoff + Vector3(0.0, 1.4, -2.4)
+	await _frame_shot(_toma_crypt.global_position + Vector3(-0.55,0.78,0), 1.38).finished
 	_play_sfx("hiss", -3.0, 0.78)
 	_shake(0.24, 0.45)
-	await get_tree().create_timer(1.1).timeout
+	await _frame_shot(zoff + Vector3(-0.35,2.15,-3.0), 1.15).finished
 	await _say([
 		["Kael", "Đó là... Nữ Tu Lyra?! Hình dạng cô ta đang biến dị bóng tối... và đang rút sinh lực từ người lữ hành bị trói trên bàn đá bơm thẳng vào Pha Lê Kết Giới!"],
+	])
+	var book: Node3D = _zone_refs["crypt"]["diary_node"]
+	await _frame_shot(book.global_position, 1.18).finished
+	await _say([
 		["Kael", "Có một cuốn nhật ký đẫm máu trên bục đá bên trái lối vào. Phải đọc nó trước khi quyết định!"],
 	])
+	await _return_shot()
 	_cinematic_lock = false
 
 
@@ -1494,6 +1842,7 @@ func _resolve_stage3(outcome: String) -> void:
 
 	SaveManager.set_quest("MQ_01_ROTTING_PRAYER", "DONE")
 	SaveManager.set_stage("MQ_01_ROTTING_PRAYER", 3)
+	menu_save_state()
 	SaveManager.save_game()
 	_sync_hud()
 	_cinematic_lock = false
@@ -1591,6 +1940,8 @@ func _run_chapter2_bridge() -> void:
 	_ch2_bridge_seen = true
 	_cinematic_lock = true
 	SaveManager.set_quest("MQ_02_BLIND_LIGHTHOUSE", "ACTIVE")
+	_connect_south()
+	menu_save_state()
 	SaveManager.save_game()
 	_play_sfx("glitch", 0.0, 0.78)
 	_shake(0.45, 0.70)
@@ -1598,9 +1949,8 @@ func _run_chapter2_bridge() -> void:
 	if _hud != null and _hud.has_method("blink_rot"):
 		_hud.call("blink_rot", 3.2)
 	await _say([
-		["Kael", "(Cánh tay trái đột ngột rung lên dữ dội, rỉ ra những dải khói đen chỉ thẳng về hướng Tây Nam...)"],
-		["Kael", "Hướng Tây Nam... Bến Thuyền Gió (Map_Wind_Harbor) và Tháp Canh Bình Minh (Map_Dawn_Watchtower) đang bị sương độc Hư Không bao phủ."],
-		["Kael", "Đã mở khóa Chương 2: Ngọn Hải Đăng Mù (MQ_02_BLIND_LIGHTHOUSE)! Tiến trình đã được lưu."],
+		["Kael", "Phía tây nam… Khói đen đang trỏ về phía biển."],
+		["Kael", "Ta sẽ rời làng theo cổng nam, hỏi đường ở lối vào Trấn Dawnlight."],
 	])
 	_cinematic_lock = false
 	_sync_hud()
@@ -1816,7 +2166,9 @@ func _player_attack() -> void:
 	_slash_row = clampi(_p_combo, 1, 3)
 	_play_sfx("clang", -6.0, 1.05 + float(_p_combo) * 0.09)
 
-	var atk_dir: Vector2 = _p_facing_vec.normalized()
+	var axis := preload("res://scripts/hd2d/kael_diagonal.gd").input_axis()
+	var atk_dir := (axis if axis != Vector2.ZERO else _p_facing_vec).normalized()
+	_strike_dir = _vec_to_dir8(atk_dir)
 	if _p_combo == 1:
 		_spawn_slash_fx_3d(_player.position, atk_dir, _slash_hero_tex, Color(1.45, 1.38, 1.10, 1.0), 3.0, -64.0, 12.0, Color(1.0, 0.90, 0.54))
 	elif _p_combo == 2:
@@ -1875,6 +2227,11 @@ func _open_codex_journal() -> void:
 # INPUT, UPDATE LOOPS & HUD SYNC
 # ==============================================================================
 func _unhandled_input(event: InputEvent) -> void:
+	if on_coast():
+		if not south.dialog.visible and not get_tree().paused and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_C:
+			_hud.open_game_menu("journal",self)
+			get_viewport().set_input_as_handled()
+		return
 	if _hud != null and _hud.has_method("is_busy") and _hud.call("is_busy"):
 		return
 	if _cinematic_lock or get_tree().paused:
@@ -1900,6 +2257,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not near.is_empty():
 				_interact_with(near)
 				get_viewport().set_input_as_handled()
+		elif k in [KEY_3,KEY_KP_3,KEY_4,KEY_KP_4] and _side!=null:
+			_side.use_item(3 if k in [KEY_3,KEY_KP_3] else 4)
+			get_viewport().set_input_as_handled()
 		elif (k == KEY_1 or k == KEY_KP_1) and _side != null:
 			_side.use_item(1)
 			get_viewport().set_input_as_handled()
@@ -1938,29 +2298,52 @@ func _check_edge_exits(busy: bool) -> void:
 		return
 	if _lyra_fight_on or (_side != null and _side.fight_on):
 		return
-	var local_p: Vector3 = _player.position - ZONE_OFFSETS[_cur_zone]
-	var hit: String = ""
-	var clear: bool = true
-	for obj in _interactables:
-		if obj["zone"] != _cur_zone or not (str(obj["id"]) in EDGE_EXITS):
-			continue
-		if not _edge_exit_ok(str(obj["id"])):
-			continue
-		var p: Vector3 = obj["pos"]
-		var d: float = Vector2(p.x - local_p.x, p.z - local_p.z).length()
-		var r: float = float(obj["radius"])
-		if d < r + 0.4:
-			clear = false
-		if d < r * 0.55:
-			hit = str(obj["id"])
-	if not _edge_armed:
-		_edge_armed = clear
-		return
-	if hit != "":
-		_edge_armed = false
+	# The southern clearings share a walkable strip, not just their north gates.
+	# Change ownership before hitting either perimeter. Leave position and velocity intact.
+	var p := _player.position
+	var next := ""
+	# The old gate is only a landmark. The eastern forest shares this whole bank.
+	if p.z>=-39.5 and p.z<=31.8:
+		if _cur_zone=="village" and p.x< -24.4:
+			next="woods"
+		elif _cur_zone=="woods" and p.x> -24.0:
+			next="village"
+	if p.z >= 30.4 and p.z <= 46.0:
+		if _cur_zone == "well" and p.x < -95.55:
+			next = "den"
+		elif _cur_zone == "den" and p.x > -95.45:
+			next = "well"
+	if p.x > -97.2 and p.x < -85.4:
+		if _cur_zone == "woods" and p.z > 30.45:
+			next = "den" if p.x < -95.5 else "well"
+		elif _cur_zone in ["well","den"] and p.z < 30.35:
+			next = "woods"
+	if next != "":
 		_edge_busy = true
-		await _interact_object(hit)
+		if next == "den":
+			await _interact_object("mq_to_den")
+		else:
+			_enter_zone(next,p-ZONE_OFFSETS[next],true)
 		_edge_busy = false
+		return
+	var local_p: Vector3 = _player.position - ZONE_OFFSETS[_cur_zone]
+	for obj in _interactables:
+		if obj.id in ["west_gate","woods_to_village"]: continue
+		if obj.zone != _cur_zone or not CROSSINGS.has(obj.id):
+			continue
+		var normal: Vector2 = CROSSINGS[obj.id]
+		var diff := Vector2(local_p.x-obj.pos.x,local_p.z-obj.pos.z)
+		var depth := diff.dot(normal)
+		# Switch only AFTER crossing the shared plane. A small dead band
+		# lets the player reverse immediately without switching every frame.
+		if depth < 0.045 or depth > 3.2 or absf(diff.cross(normal)) > float(obj.radius):
+			continue
+		if not _edge_exit_ok(obj.id):
+			continue
+		_edge_busy = true
+		await _interact_object(obj.id)
+		_edge_busy = false
+		return
 
 
 func _find_nearest_interaction() -> Dictionary:
@@ -2010,11 +2393,22 @@ func _find_nearest_interaction() -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	_time_acc += delta
+	var fade:=maxf(smoothstep(1170.,1320.,_minutes),1.-smoothstep(300.,395.,_minutes))
+	var power:=.82*fade if _cur_zone in OUTDOOR_ZONES else 0.
+	_night_glow.light_energy=move_toward(_night_glow.light_energy,power,delta*1.6)
+	_night_glow.visible=_night_glow.light_energy>.001
+	if south!=null and south.on_road: return
 	_snap_village_heights()
 	_update_zone_animations(delta)
-	_update_house_occlusion(delta)
-	_update_tree_occlusion(delta)
-	_update_terrain_occlusion(delta)
+	if _cur_zone in OUTDOOR_ZONES:
+		_update_view()
+		_blend_light(delta)
+		_occlusion_clock += delta
+		if _occlusion_clock >= 0.05:
+			_update_house_occlusion(_occlusion_clock)
+			_update_tree_occlusion(_occlusion_clock)
+			_update_terrain_occlusion(_occlusion_clock)
+			_occlusion_clock = 0.0
 	_update_vfx(delta)
 
 	var busy: bool = _hud != null and _hud.has_method("is_busy") and _hud.call("is_busy")
@@ -2022,6 +2416,16 @@ func _physics_process(delta: float) -> void:
 		_update_clock(delta)
 		_update_schedules(delta)
 		_update_player(delta)
+		var crossing_point:=Vector2(_player.position.x,_player.position.z)
+		var from_meadow:=_cur_zone=="village" and at_south_meadow(crossing_point) and crossing_point.y>=43.35
+		if south!=null and from_meadow:
+			menu_save_state()
+			south.enter_road(Vector2(_player.position.x,_player.position.z-SEAM))
+			return
+		if _cur_zone == "village" and not _maren_intro_done and _npc_has_quest("maren") and _maren_village.is_visible_in_tree():
+			var gap := _player.position.distance_to(_maren_village.global_position)
+			if gap < 2.65 and _player.position.length() < 5.0:
+				_meet_maren()
 		if _cur_zone != "woods":
 			for e in _woods_enemies:
 				if e["dead"]:
@@ -2038,6 +2442,8 @@ func _physics_process(delta: float) -> void:
 		_p_moving = false
 		_update_player_anim(delta)
 
+	# Cả lịch trình và nhiệm vụ có thể di chuyển NPC trong cùng một khung hình.
+	_ground_village_npcs()
 	_update_npcs_and_prompt(delta, busy)
 	_check_edge_exits(busy)
 	_update_camera(delta)
@@ -2056,7 +2462,7 @@ func _apply_bokeh_mood() -> void:
 	if _cur_zone.begins_with("crypt"):
 		col = Color(0.74, 0.52, 1.0)
 		st = 0.55
-	elif _cur_zone in ["backroom", "church", "garan_house"]:
+	elif _cur_zone in ["backroom", "church", "garan_house", "blades", "coats"]:
 		col = Color(1.0, 0.74, 0.42)
 		st = 0.6
 	elif _is_night:
@@ -2075,7 +2481,7 @@ func _update_house_occlusion(delta: float) -> void:
 		if hn == null or not hn.is_visible_in_tree():
 			continue
 		var hp: Vector3 = hn.global_position
-		var occl: bool = hp.z > pp.z + 0.6 and hp.z - pp.z < 9.5 and absf(hp.x - pp.x) < float(hn.get_meta("occ_rx", 4.2))
+		var occl: bool = hp.z > pp.z + 0.6 and hp.z - pp.z < 9.5 and absf(hp.x - pp.x) < float(hn.get_meta("fade_width",4.2))
 		var cur: float = float(hn.get_meta("fade", 0.0))
 		var tgt: float = 0.88 if occl else 0.0
 		if is_equal_approx(cur, tgt):
@@ -2095,6 +2501,9 @@ func _update_house_occlusion(delta: float) -> void:
 		# Renderer Compatibility không hỗ trợ GeometryInstance3D.transparency -> làm mờ bằng alpha của vật liệu
 		# (mỗi nhà nhân bản vật liệu riêng một lần để không làm mờ lây sang nhà khác).
 		for g in hn.get_meta("geo"):
+			if g is Label3D:
+				g.visible=cur<.35
+				continue
 			if g is SpriteBase3D:
 				(g as SpriteBase3D).modulate.a = 1.0 - cur
 				continue
@@ -2119,7 +2528,9 @@ func _update_house_occlusion(delta: float) -> void:
 ## Cây đứng giữa camera và Kael (phía trước, tán phủ lên người) mờ dần như nhà.
 func _update_tree_occlusion(delta: float) -> void:
 	var pp: Vector3 = _player.global_position
-	for t in get_tree().get_nodes_in_group("occluder_tree"):
+	for t in _local_trees:
+		if not is_instance_valid(t):
+			continue
 		var sp: Sprite3D = t as Sprite3D
 		if sp == null or sp.texture == null or not sp.is_visible_in_tree():
 			continue
@@ -2130,7 +2541,7 @@ func _update_tree_occlusion(delta: float) -> void:
 		# tia nhìn từ camera (cao 5.2, lùi 8.8) tới Kael đi qua cây nếu cây cao hơn dz * 0.6
 		var occl: bool = dz > 0.1 and dz * 0.6 < h * 0.9 and absf(tp.x - pp.x) < w * 0.5
 		# cây đứng sát ống kính (to và nhoè vì DoF) cũng mờ đi
-		if _cam != null and _cam.global_position.z - tp.z < 6.6 and absf(tp.x - _cam.global_position.x) < 7.0:
+		if _cam != null and tp.z < _cam.global_position.z and _cam.global_position.z - tp.z < 6.6 and absf(tp.x - _cam.global_position.x) < 7.0:
 			occl = true
 		var cur: float = float(sp.get_meta("fade", 0.0))
 		var tgt: float = 0.7 if occl else 0.0
@@ -2152,7 +2563,9 @@ func _update_terrain_occlusion(delta: float) -> void:
 	var cp: Vector3 = _cam.global_position
 	var walls: Array = []
 	var group_occ: Dictionary = {}
-	for w in get_tree().get_nodes_in_group("occluder_terrain"):
+	for w in _local_rocks:
+		if not is_instance_valid(w):
+			continue
 		var wall: MeshInstance3D = w as MeshInstance3D
 		if wall == null or not wall.is_visible_in_tree():
 			continue
@@ -2219,6 +2632,8 @@ func _fade_terrain_wall(wall: MeshInstance3D, tgt: float, delta: float) -> void:
 func _update_zone_animations(delta: float) -> void:
 	if _cur_zone == "backroom":
 		var b_lights: Array = _zone_refs["backroom"]["lights"]
+		(_zone_refs["backroom"]["sunbeam"] as Node3D).visible = not _is_night
+		(b_lights[0] as OmniLight3D).visible = not _is_night
 		if b_lights.size() >= 3:
 			(b_lights[1] as OmniLight3D).light_energy = 1.30 + sin(_time_acc * 11.0) * 0.16
 			(b_lights[2] as OmniLight3D).light_energy = 1.80 + cos(_time_acc * 8.5) * 0.14
@@ -2226,6 +2641,11 @@ func _update_zone_animations(delta: float) -> void:
 		var fl: OmniLight3D = _zone_refs["village"]["forge_light"]
 		if fl != null:
 			fl.light_energy = 1.8 + sin(_time_acc * 12.0) * 0.30
+	elif _cur_zone == "church" and _is_night:
+		for candle in _zone_refs["church"]["aisle_lights"]:
+			var lamp := candle as OmniLight3D
+			var t := _time_acc + lamp.position.x + lamp.position.z
+			lamp.light_energy = 1.45 + sin(t * 8.3) * 0.10 + sin(t * 13.7) * 0.05
 	elif _cur_zone == "crypt":
 		var ci: int = 0
 		for cl in _zone_refs["crypt"]["candle_lights"]:
@@ -2293,6 +2713,12 @@ func _update_player(delta: float) -> void:
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 			iz += 1.0
 		var mv: Vector2 = Vector2(ix, iz)
+		if south!=null and _cur_zone=="village" and mv==Vector2.ZERO and Input.is_key_pressed(KEY_E):
+			var here:=Vector2(_player.position.x,_player.position.z-SEAM)
+			if _player.position.z>=24 and south.coast.trail_distance(here)<3.35:
+				mv=here.direction_to(south.approach(here))
+			elif _player.position.z>=10 and _player.position.z<26 and absf(_player.position.x)<2:
+				mv=Vector2(-_player.position.x,1.5)
 		_p_sprinting = Input.is_key_pressed(KEY_SHIFT) and not _p_guarding
 		var spd: float = 5.6 if _p_sprinting else 3.6
 		if mv.length_squared() > 0.01:
@@ -2313,6 +2739,22 @@ func _update_player(delta: float) -> void:
 
 	_player.velocity.y = -0.1 if _player.is_on_floor() else (_player.velocity.y - 18.0 * delta)
 	_player.move_and_slide()
+	if _safe_zone == _cur_zone:
+		var origin: Vector3 = ZONE_OFFSETS[_cur_zone]
+		var local := _player.position-origin
+		var lost := local.y < -0.45
+		if _cur_zone in OUTDOOR_ZONES:
+			var half: Vector2 = EXTENTS[_cur_zone]
+			lost = lost or absf(local.x-_area_center(_cur_zone).x)>half.x+2.0 or absf(local.z)>half.y+2.0
+		if lost:
+			_player.position = _safe_floor + Vector3.UP*0.05
+			_player.velocity = Vector3.ZERO
+			_p_dash_t = 0.0
+		elif _cur_zone in OUTDOOR_ZONES and local.y < -0.005:
+			_player.position.y = origin.y + 0.015
+			_player.velocity.y = 0.0
+		elif _player.is_on_floor() and local.y >= -0.02:
+			_safe_floor = _player.position
 	_update_player_anim(delta)
 
 
@@ -2324,7 +2766,9 @@ func _vec_to_dir8(v: Vector2) -> int:
 
 
 func _update_player_anim(delta: float) -> void:
-	if _slash_t > 0.0:
+	if _slash_t > 0.0 and _strike_dir%2==1:
+		preload("res://scripts/hd2d/kael_diagonal.gd").play(_player_spr,_diagonal_tex,_strike_dir,_slash_row,_slash_t)
+	elif _slash_t > 0.0:
 		if _player_spr.texture != _kael_act_tex:
 			_player_spr.texture = _kael_act_tex
 			_player_spr.hframes = 6
@@ -2542,6 +2986,31 @@ func _npc_has_quest(npc_id: String) -> bool:
 	return false
 
 
+func _quest_texture(id: String) -> ImageTexture:
+	var nid: String = id.split("@")[0]
+	if _npc_has_quest(nid):
+		match nid:
+			"maren":
+				return _main_offer_tex
+			"lyra_church":
+				if _herbs_collected >= 3:
+					return _quest_excl_tex
+				if _main == null or not bool(_main.g("lyra_asked", false)):
+					return _main_offer_tex
+			"lyra_crypt":
+				if _diary_read:
+					return _quest_excl_tex
+	# Investigation dialogue takes precedence over side quests in _interact_npc_talk.
+	if _main != null and _main.npc_marker(nid):
+		return null
+	if _side != null:
+		if _side.ready_to_turn_in(nid):
+			return _side_excl_tex
+		if _side.npc_marker(nid):
+			return _side_offer_tex
+	return null
+
+
 func _update_npcs_and_prompt(delta: float, busy: bool) -> void:
 	var near: Dictionary = _find_nearest_interaction()
 	var near_node: Node3D = near["node"] if (not near.is_empty() and near.has("node")) else null
@@ -2562,13 +3031,12 @@ func _update_npcs_and_prompt(delta: float, busy: bool) -> void:
 			var row_i: int = (int(n["dir"]) + 8) if is_mv else int(n["dir"])
 			var fps: float = 11.5 if is_mv else 5.8
 			spr.frame_coords = Vector2i(int(floor((_time_acc + ph) * fps)) % 12, row_i)
-		var main_q: bool = _npc_has_quest(str(n["id"])) or (_main != null and _main.npc_marker(str(n["id"])))
-		var side_q: bool = not main_q and _side != null and _side.npc_marker(str(n["id"]))
-		var has_q: bool = main_q or side_q
+		var marker := _quest_texture(str(n["id"]))
+		var has_q: bool = marker != null
 		var is_near: bool = (node == near_node)
 		bub.position.y = float(n["bub_y"]) + sin(_time_acc * (5.0 if has_q else 3.0) + ph) * (0.08 if has_q else 0.04)
 		if has_q:
-			bub.texture = _quest_excl_tex if main_q else _side_excl_tex
+			bub.texture = marker
 			bub.pixel_size = 0.024
 		else:
 			bub.texture = _bubble_hi_tex if is_near else _bubble_tex
@@ -2602,10 +3070,8 @@ func _compute_cam_desired() -> Vector3:
 	var lp: Vector3 = _player.position - zoff
 	if _cur_zone == "backroom":
 		return zoff + Vector3(clampf(lp.x * 0.25, -1.2, 1.2), 0.75, clampf(lp.z * 0.20, -0.8, 0.8))
-	elif _cur_zone == "village":
-		return zoff + Vector3(clampf(lp.x, -18.5, 18.5), 0.85 + maxf(0.0, lp.y) * 0.7, clampf(lp.z, -16.5, 16.5))
-	elif _cur_zone == "woods":
-		return zoff + Vector3(clampf(lp.x, WOODS.RECT.position.x + 5.5, WOODS.RECT.end.x - 5.5), 0.85, clampf(lp.z, WOODS.RECT.position.y + 7.0, WOODS.RECT.end.y - 6.0))
+	elif _cur_zone in OUTDOOR_ZONES:
+		return zoff + Vector3(lp.x, 0.85 + maxf(0.0, lp.y) * 0.7, lp.z)
 	elif _main != null and _cur_zone in MAIN_QUEST.ZONES:
 		return _main.camera_bounds(_cur_zone, lp, zoff)
 	return zoff + Vector3(clampf(lp.x * 0.45, -3.5, 3.5), 0.85, clampf(lp.z * 0.45, -3.0, 3.0))
@@ -2624,7 +3090,7 @@ func _update_camera(delta: float) -> void:
 		if _shake_t <= 0.0:
 			_shake_amp = 0.0
 	_cam.position = _cam.position.lerp(_cam_target + _cam_offset, clampf(delta * 5.5, 0.0, 1.0)) + sv
-	_cam.look_at(_cam_target + _cam_look_add, Vector3.UP)
+	_cam.look_at(_cam.position - _cam_offset + _cam_look_add - sv, Vector3.UP)
 	# v1.04j: đẩy hình Kael về phía camera dọc tia nhìn (trên màn hình không đổi chỗ) để bậc thang,
 	# mép tầng hay ván cầu ngay dưới chân không vẽ đè lên nửa người khi đi lên dốc
 	if _player_spr != null:
@@ -2640,6 +3106,7 @@ func _herb_toast() -> String:
 
 
 func _objective_text() -> String:
+	if on_coast(): return south.task.text
 	var q: String = SaveManager.quest("MQ_01_ROTTING_PRAYER")
 	var st: int = SaveManager.stage("MQ_01_ROTTING_PRAYER")
 	if not _sword_picked:
@@ -2664,7 +3131,7 @@ func _objective_text() -> String:
 		return "Vào Nhà Thờ tối om -> Vén tấm rèm sau bệ thờ xuống Hầm Mộ"
 	if q == "ACTIVE" and st == 2:
 		return "Đối mặt Lyra tại Hầm Mộ (hoặc gõ cửa nhà Maren lúc đêm)"
-	return "Chương 1 hoàn tất! Hướng Tây Nam: Chương 2 (Ngọn Hải Đăng Mù) · [C] Codex"
+	return "Ch.2 • Đi về phía nam   ·   Giữ E để theo đường"
 
 
 func _sync_hud() -> void:
@@ -2738,7 +3205,7 @@ func _setup_schedules() -> void:
 	_village_graph = SCHED.build_graph()
 	# Dân làng mới cho đủ nhà: nông dân Fenn & lính canh Rolf
 	_spawn_npc_in("village", "fenn", "Nông dân Fenn", "farmer", Vector3(16.0, 0.0, 5.3), 6)
-	_spawn_npc_in("village", "rolf", "Lính canh Rolf", "guard", Vector3(-21.6, 0.0, 0.9), 2)
+	_spawn_npc_in("village", "rolf", "Lính canh Rolf", "guard", Vector3(-20.2, 0.0, 1.5), 2)
 	# Bản thể trong nhà thờ của người có lịch đi lễ / đi gặp Nữ tu
 	_spawn_npc_in("church", "elder_f@church", "Bà cụ Elma", "elder_f", Vector3(0.0, 0.0, 5.6), 4)
 	_spawn_npc_in("church", "maren@church", "Trưởng làng Maren", "maren", Vector3(0.0, 0.0, 5.6), 4)
@@ -2758,6 +3225,8 @@ func _setup_schedules() -> void:
 		var sheet_path: String = (spr.texture.resource_path if spr.texture != null else "")
 		var ext_path: String = sheet_path.replace("/anim8/", "/anim8/ext/")
 		n["ext_tex"] = load(ext_path) if (ext_path != "" and ResourceLoader.exists(ext_path)) else null
+		if nid=="garan" and n["ext_tex"]!=null:
+			n["strike_tex"] = _smith_strike(n["ext_tex"])
 		n["state"] = "init"
 		n["sched_vis"] = true
 		n["story_ok"] = true
@@ -2946,8 +3415,8 @@ func _update_clock(delta: float) -> void:
 	if _light_acc >= 0.25:
 		_light_acc = 0.0
 		_tod_idx = _tod_from_minutes(_minutes)
-		if _cur_zone == "village":
-			_apply_village_light(_minutes)
+		if _cur_zone in OUTDOOR_ZONES:
+			_apply_outdoor_light(_minutes)
 		_sync_hud_clock(_hud.get("clock_label") if _hud != null else null, _hud.get("day_label") if _hud != null else null)
 
 
@@ -3012,8 +3481,8 @@ func _update_schedules(delta: float) -> void:
 					_sched_arrive(n)
 			else:
 				node.position += v / dist * step
-				# độ cao đổi đều theo quãng đường (lên xuống bậc thang mượt)
-				node.position.y = move_toward(node.position.y, tgt.y, absf(tgt.y - node.position.y) * step / maxf(dist, 0.001))
+				if str(n["zone"]) != "village":
+					node.position.y = move_toward(node.position.y, tgt.y, absf(tgt.y - node.position.y) * step / maxf(dist, 0.001))
 				n["dir"] = _vec_to_dir8(Vector2(v.x, v.z))
 				n["moving"] = true
 		elif st == "act":
@@ -3090,6 +3559,10 @@ func _animate_sched_npc(n: Dictionary) -> void:
 			tex = ext
 			row = r
 			fps = float(SCHED.ACT_FPS.get(act, 7.0))
+	var striking := tex==ext and act=="hammer" and row==SCHED.act_row("hammer",6) and n.has("strike_tex")
+	if striking:
+		tex = n["strike_tex"]
+		row = 0
 	if spr.texture != tex:
 		spr.texture = tex
 		spr.hframes = 12
@@ -3097,15 +3570,154 @@ func _animate_sched_npc(n: Dictionary) -> void:
 	var f: int = int(floor((_time_acc + ph) * fps)) % 12
 	spr.frame_coords = Vector2i(f, row)
 	# Tia lửa khi búa nện xuống đe / rìu bổ vào củi
-	if tex == ext and (act == "hammer" or act == "chop") and f == 7 and int(n["last_f"]) != 7 and str(n["zone"]) == _cur_zone:
+	if (striking or tex == ext) and (act == "hammer" or act == "chop") and f == 7 and int(n["last_f"]) != 7 and str(n["zone"]) == _cur_zone:
 		var node: Node3D = n["node"]
 		var lp: Vector3 = _player.global_position
 		if node.global_position.distance_to(lp) < 14.0:
 			var fwd: Vector2 = Vector2(0.0, 1.0).rotated(float(int(n["dir"])) * PI / 4.0)
 			var hit: Vector3 = node.global_position + Vector3(fwd.x * 0.45, 0.62, fwd.y * 0.45)
 			if act == "hammer":
+				if striking:
+					hit = node.global_position + Vector3(20*spr.pixel_size,0.575,0)
 				_spawn_hit_burst_3d(hit, Color(1.0, 0.62, 0.22), 0.32, Color(1.0, 0.55, 0.2), 5)
 				_play_sfx("clang", -20.0, randf_range(1.35, 1.6))
 			else:
 				_spawn_hit_burst_3d(hit, Color(0.86, 0.72, 0.5), 0.26, Color(0.0, 0.0, 0.0), 4)
 	n["last_f"] = f
+
+
+func _village_paths(root: Node3D) -> void:
+	# Dải sỏi trên từng cốt, kết thúc ở chiếu nghỉ.
+	var paths := [
+		[0, 3.9, [Vector2(0,24),Vector2(-.48,30),Vector2(0,32),Vector2(3.42,36.16),Vector2(7,40),Vector2(9.56,43.41)]],
+		[0, 3.1, [Vector2(-25.6, 0), Vector2(-22.8, 0)]],
+		[1.38, 2.8, [Vector2(-20.8, 0), Vector2(-18, 0.25), Vector2(-14.6, 0), Vector2(-10, 0.45), Vector2(-7, 0), Vector2(-4.6, 0)]],
+		[1.38, 3.9, [Vector2(-14.6,-4.3),Vector2(-14.6,0)]],
+		[1.38, 3.35, [Vector2(-14.6, 0), Vector2(-14.6, 4), Vector2(-14.6, 7.4), Vector2(-14.6,10)]],
+		[1.38, 1.9, [Vector2(-7,0), Vector2(-6.4,2.2), Vector2(-5,4), Vector2(-4.6,6.5)]],
+		[0, 3.8, [Vector2(0, 7.0), Vector2(0, 10), Vector2(0.6, 15), Vector2(0, 19), Vector2(4, 20), Vector2(10, 18), Vector2(16, 17), Vector2(21, 16), Vector2(26, 17), Vector2(32, 16), Vector2(34, 11)]],
+		[0, 2.3, [Vector2(0, 11), Vector2(3, 9), Vector2(8, 8.45), Vector2(12, 8.3), Vector2(20.2, 8.1), Vector2(23.5, 7.8), Vector2(24.2, 3), Vector2(24.7, 0), Vector2(26, -2), Vector2(26, -5)]],
+		[1.38, 2.35, [Vector2(4.6, 0), Vector2(7,0.4), Vector2(9, 0), Vector2(10.35, -1), Vector2(10.55, -5.9)]],
+		[1.38, 1.8, [Vector2(9,0), Vector2(8.3,3), Vector2(9.6,5.6), Vector2(14,6), Vector2(17,5.65), Vector2(20.2,5.05)]],
+		[0, 2.15, [Vector2(11,8.3),Vector2(11,11),Vector2(11,18)]],
+		[0, 2.4, [Vector2(24.2, 3), Vector2(26, 2), Vector2(32, 3), Vector2(37, 0), Vector2(37, -5)]],
+		[0, 2.6, [Vector2(37, 0), Vector2(42, 4), Vector2(41, 9), Vector2(34, 11), Vector2(31, 10), Vector2(27, 9), Vector2(23, 9), Vector2(20, 11), Vector2(21, 16)]],
+		[0,1.5,[Vector2(4.8,24),Vector2(5,26)]],
+		[0,1.5,[Vector2(20.5,24),Vector2(20.5,25.3)]],
+		[0, 2.1, [Vector2(0, 19), Vector2(0, 25), Vector2(5, 26), Vector2(10, 28), Vector2(17, 26), Vector2(22, 25), Vector2(26, 17)]],
+		[1.38, 2.5, [Vector2(20.2,5.05), Vector2(20.8,1.2), Vector2(21,-3), Vector2(21,-8), Vector2(20,-12), Vector2(19.8,-13.7),Vector2(15,-13.8)]],
+		[1.38, 2.0, [Vector2(21,-8), Vector2(23,-7.2),Vector2(26,-7.3)]],
+		[0, 1.9, [Vector2(15,-20), Vector2(11, -19.9), Vector2(7.6,-21),Vector2(6, -25), Vector2(0, -26)]],
+		[0, 2.1, [Vector2(0, 12), Vector2(-5, 13.3), Vector2(-9, 14), Vector2(-14.6, 14.5), Vector2(-14.6, 17), Vector2(-11, 20), Vector2(-5, 19), Vector2(0, 19)]],
+		[1.38, 2.1, [Vector2(-4.65, 0), Vector2(-2.8, 0.1), Vector2(-1.9, 2), Vector2(0, 2.6), Vector2(2, 2), Vector2(3, 0.1), Vector2(4.7, 0)]],
+		[1.38, 3.9, [Vector2(0, 2.5), Vector2(0, 4), Vector2(0, 5.05)]],
+		[1.38, 1.8, [Vector2(-0.7, -2.3), Vector2(-0.7, -5), Vector2(-0.5, -9), Vector2(-1, -12), Vector2(2, -13), Vector2(4.6, -12.7), Vector2(4.6, -14)]],
+		[1.38, 1.6, [Vector2(-1, -8), Vector2(-3, -8), Vector2(-6, -8.2)]],
+		[1.38, 1.65, [Vector2(10.55, -5.8), Vector2(11.5, -7.5), Vector2(10.5,-10), Vector2(10.65,-13.6), Vector2(15,-13.8), Vector2(15,-15.25)]],
+		[0, 2.3, [Vector2(15,-17.25), Vector2(15,-20), Vector2(15,-22), Vector2(15,-26.65),Vector2(15,-30.8)]],
+		[1.38, 2.2, [Vector2(26, -7.05), Vector2(26, -8), Vector2(29, -7), Vector2(34.5, -7.5), Vector2(37, -7), Vector2(37, -7.05)]],
+		[1.38, 1.65, [Vector2(34.5, -7.5), Vector2(34.5, -11), Vector2(33.9,-12.8), Vector2(32, -13.4), Vector2(31, -15)]],
+		[2.32, 1.65, [Vector2(26, -17), Vector2(29, -16.8), Vector2(31, -16.8), Vector2(33, -16.8)]],
+		[1.38, 1.75, [Vector2(-4.6,6.5), Vector2(-4.4,9.4), Vector2(-8, 10.45), Vector2(-14.6,9.7), Vector2(-19.2,10)]],
+		[0, 2.8, [Vector2(34,11),Vector2(40,10),Vector2(45,6),Vector2(48,1),Vector2(50,-8),Vector2(48,-17),Vector2(41,-24),Vector2(32,-30),Vector2(23,-34.5),Vector2(12,-34.5),Vector2(7,-31),Vector2(6,-25)]],
+		[0, 2.55, [Vector2(41,9),Vector2(43,14),Vector2(41,19),Vector2(34,22),Vector2(29,27),Vector2(18,32),Vector2(9,32),Vector2(5,26)]],
+		[0, 2.15, [Vector2(26,17),Vector2(31,19),Vector2(34,22)]],
+		[0, 2.0, [Vector2(17,26),Vector2(15,29),Vector2(14,32)]],
+		[1.38, 1.9, [Vector2(37,-7),Vector2(39,-8),Vector2(42,-8),Vector2(43,-12),Vector2(41,-16),Vector2(38,-19)]],
+		[0,3.6,[Vector2(-14.6,11.9),Vector2(-14.6,14.5),Vector2(-14.6,18)]],
+		[1.38,2.35,[Vector2(-6.5,-7.9),Vector2(-6.1,-4.4),Vector2(-6.2,0)]],
+		[1.38,2.1,[Vector2(4.3,-7),Vector2(4.9,-4),Vector2(5.1,0)]],
+		[1.38,1.9,[Vector2(10.55,-4),Vector2(15.3,-4.2),Vector2(21,-4)]],
+		[1.38,1.8,[Vector2(15.3,-4.2),Vector2(15.3,-7.9)]],
+		[0,1.8,[Vector2(5.5,14.1),Vector2(5.6,16),Vector2(5.4,19.8)]],
+		[0,1.8,[Vector2(15.9,13.45),Vector2(16.35,15.5),Vector2(16,17)]],
+		[2.36,1.8,[Vector2(4.6,-15.55),Vector2(2.3,-16),Vector2(-1.3,-16.35)]],
+
+	]
+	# Một mặt nạ khoảng cách cho mỗi cốt. Các nhánh giao nhau dùng chung mép ngoài.
+	var layers := {}
+	for path in paths:
+		var level := float(path[0])
+		if not layers.has(level):
+			layers[level] = []
+		layers[level].append(path)
+	for level in layers:
+		_build_road_layer(root, level, layers[level])
+
+
+func _build_road_layer(root: Node3D, level: float, paths: Array) -> void:
+	const PPM := 6.0
+	var bounds := Rect2(paths[0][2][0],Vector2.ZERO)
+	for path in paths:
+		for p in path[2]:
+			bounds = bounds.expand(p)
+	bounds = bounds.grow(2.5)
+	var dims := Vector2i((bounds.size*PPM).ceil())
+	var pixels := PackedByteArray()
+	pixels.resize(dims.x*dims.y)
+	var batch := SurfaceTool.new()
+	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for path in paths:
+		var width := float(path[1])
+		var line := WOODS.smooth(path[2],0.24)
+		var radius := width*0.5*PPM
+		for p in line:
+			var c := (p-bounds.position)*PPM-Vector2(0.5,0.5)
+			for row in range(ceili(c.y-radius),floori(c.y+radius)+1):
+				var dy := row-c.y
+				for col in range(ceili(c.x-radius),floori(c.x+radius)+1):
+					var dx := col-c.x
+					var weight := 255-roundi(255.0*(dx*dx+dy*dy)/(radius*radius))
+					var idx := row*dims.x+col
+					if weight>pixels[idx]:
+						pixels[idx]=weight
+		# Đầu đường ở tầng thấp lượn tròn, thềm cao dừng ngay miệng thang.
+		if level == 0.0:
+			line.insert(0,line[0]+line[1].direction_to(line[0])*width*0.5)
+			line.append(line[-1]+line[-2].direction_to(line[-1])*width*0.5)
+		var strip := WOODS.ribbon(line,width,level+0.024,null)
+		batch.append_from(strip.mesh,0,Transform3D.IDENTITY)
+		strip.free()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/trail_path.gdshader")
+	mat.set_shader_parameter("road_tex",preload("res://assets/hd2d/octo/gravel_path.png"))
+	mat.set_shader_parameter("tint",Color(0.96,0.88,0.76))
+	mat.set_shader_parameter("junctions",ImageTexture.create_from_image(Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_R8,pixels)))
+	mat.set_shader_parameter("mask_rect",Vector4(bounds.position.x,bounds.position.y,dims.x/PPM,dims.y/PPM))
+	var roads := MeshInstance3D.new()
+	roads.mesh = batch.commit()
+	roads.material_override = mat
+	roads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(roads)
+
+# Draw the hammer and glove into the east-facing action once, keeping the
+# handle pivot in the hand. At frame 7 the lower edge is 16 px above the feet.
+func _smith_strike(ext: Texture2D) -> Texture2D:
+	var source := ext.get_image()
+	if source.is_compressed():
+		source.decompress()
+	var strip := source.get_region(Rect2i(0,SCHED.act_row("hammer",6)*64,768,64))
+	strip.convert(Image.FORMAT_RGBA8)
+	var ink := Color("302027")
+	for i in range(12):
+		var hand: Vector2i = [Vector2i(39,43),Vector2i(39,41),Vector2i(39,39),Vector2i(40,37),Vector2i(41,36),Vector2i(41,36),Vector2i(42,38),Vector2i(43,44),Vector2i(43,43),Vector2i(42,42),Vector2i(40,43),Vector2i(39,43)][i]
+		var a := deg_to_rad(float([-24,-42,-65,-83,-98,-94,-51,0,-13,-21,-18,-20][i]))
+		var axis := Vector2.from_angle(a)
+		var across := Vector2(-axis.y,axis.x)
+		var origin := Vector2i(i*64,0)
+		var shoulder := Vector2i(34 if i in [7,8] else 31,40)
+		for r in [2,1]:
+			for j in range(16):
+				var p := Vector2i(Vector2(shoulder).lerp(Vector2(hand),j/15.0).round())
+				strip.fill_rect(Rect2i(origin+p-Vector2i(r,r),Vector2i.ONE*(2*r+1)),ink if r==2 else Color("8a5a39"))
+		for j in range(-2,10):
+			var p := origin+hand+Vector2i((axis*j).round())
+			strip.fill_rect(Rect2i(p,Vector2i(2,2)),Color("744126"))
+			strip.set_pixelv(p,Color("d29958"))
+		for u in range(7,12):
+			for v in range(-4,4):
+				var p := origin+hand+Vector2i((axis*u+across*v).round())
+				var c := ink if u==7 or u==11 or v==-4 or v==3 else (Color("dad6bd") if u==8 else Color("777986"))
+				strip.fill_rect(Rect2i(p,Vector2i(2,1)),c)
+		strip.fill_rect(Rect2i(origin+hand-Vector2i.ONE,Vector2i(3,3)),Color("cf9162"))
+	return ImageTexture.create_from_image(strip)

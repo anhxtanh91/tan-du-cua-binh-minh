@@ -773,6 +773,8 @@ func _show_line() -> void:
 
 ## Người nói -> [id chân dung, màu nhuộm]. Thứ tự quan trọng (tên dài trước).
 const PORTRAITS := [
+	["Haldor","haldor",Color.WHITE],
+	["Orin", "orin_bees", Color.WHITE],
 	["Kael", "kael", Color.WHITE], ["???", "kael", Color.WHITE],
 	["Vệ Thần", "guardian", Color.WHITE], ["Clara", "clara", Color.WHITE], ["Julian", "noble", Color.WHITE],
 	["Soren", "mage", Color.WHITE], ["Mort", "elder", Color(0.82, 0.80, 0.76)], ["Người Đàn Ông Tị Nạn", "porter", Color(0.80, 0.78, 0.74)],
@@ -797,6 +799,8 @@ var _portrait_cache := {}
 func _portrait_tex(id: String) -> Texture2D:
 	if not _portrait_cache.has(id):
 		var p := "res://assets/portraits/%s.png" % id
+		if id=="haldor": p="res://assets/portraits/haldor.webp"
+		if id=="orin_bees": p="res://assets/portraits/orin_bees.webp"
 		_portrait_cache[id] = load(p) if ResourceLoader.exists(p) else null
 	return _portrait_cache[id]
 

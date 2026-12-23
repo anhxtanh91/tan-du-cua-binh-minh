@@ -6,6 +6,7 @@ extends Node3D
 signal died
 
 var host
+var venom:=false
 var display_name: String = ""
 var sheet_path: String = "res://assets/anim8/ranger.png"
 var tint: Color = Color.WHITE
@@ -43,7 +44,7 @@ func setup(h) -> void:
 	hp = max_hp
 	home = position
 	_spr = Sprite3D.new()
-	if ResourceLoader.exists(sheet_path):
+	if sheet_path!="" and ResourceLoader.exists(sheet_path):
 		_spr.texture = load(sheet_path)
 	_spr.hframes = 12
 	_spr.vframes = 16
@@ -145,7 +146,11 @@ func tick(delta: float) -> void:
 			moving = true
 	_spr.modulate = Color(1.8, 0.7, 0.7) if _hurt > 0.0 else col
 	_anim += delta * (20.0 if moving else 8.0)
-	_spr.frame_coords = Vector2i(int(_anim) % 12, _dir + (8 if moving else 0))
+	if sheet_path=="":
+		_spr.position.y=.1*sin(_anim)
+		_spr.scale.y=1+.09*sin(4*_anim)
+	else:
+		_spr.frame_coords = Vector2i(int(_anim) % 12, _dir + (8 if moving else 0))
 	# không đứng chồng lên Kael
 	if dist < 0.9 and dist > 0.01:
 		var push: Vector2 = -to_p.normalized() * (0.9 - dist)
@@ -165,6 +170,7 @@ func _hit_player() -> void:
 		_atk_cd = cd_base + 0.6
 		return
 	var d: float = dmg
+	if venom and host._side.sq("sq05")=="BURN": d*=.95
 	if host.has_method("_side_damage_mult"):
 		d *= host._side_damage_mult()
 	if host._p_guarding:

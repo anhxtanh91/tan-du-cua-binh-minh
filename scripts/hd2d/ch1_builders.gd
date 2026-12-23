@@ -3,17 +3,56 @@ extends RefCounted
 ## - Map_Church_Backroom: 1:1 human-scaled Church Backroom diorama + soft sunbeam (connected to Church Main Hall!)
 ## - Map_Church_Interior: Full rich Church Main Hall (Gian chính Nhà Thờ) with pews, stained glass, altar & night blood trail
 ## - Map_Village_Peacehaven: Circular Peacehaven map with 100% STRAIGHT compact Octopath II houses, spacious gardens,
-##   red-canopy stalls, glowing golden runic palisade & barrier dome, ZERO stuck colliders
+##   red-canopy stalls, glowing timber palisade & barrier dome, ZERO stuck colliders
 ## - Map_Church_Crypt: Subterranean basalt crypt with Barrier Crystal, sacrifice altar & blood-stained diary
 ## - Map_Dawnlight_Woods: Misty forest west of Peacehaven with 3 Sun Herbs & fallen watchtower patrol soldier
 
 
+const CHURCH_FRONT := Vector3(-14.6,0.0,-15.4)
+const GRAVEYARD := Vector3(15.0, 0.0, -26.65)
+const VILLAGE_BENCHES := [
+	Vector2(-3.4,-2.1),Vector2(14,27),Vector2(39,3),Vector2(24,-9),
+	Vector2(17.35,-8.05),Vector2(-21.28,9.93),Vector2(7.2,24.4),Vector2(31.7,8.0),
+	Vector2(-2.65,-16.45),Vector2(41.85,-9.15)
+]
 const HOUSE_SCALE: float = 1.4
+
+# Reuse the original grain and mortar patterns across all instances of a material.
+static var _relief_maps: Dictionary = {}
+
+
+static func surface_detail(mat: StandardMaterial3D, strength: float) -> void:
+	var tex := mat.albedo_texture
+	if tex == null:
+		return
+	var key := tex.resource_path
+	if key.is_empty():
+		return
+	if not _relief_maps.has(key):
+		var img := tex.get_image()
+		if img == null or (img.is_compressed() and img.decompress() != OK):
+			return
+		img.clear_mipmaps()
+		if maxi(img.get_width(), img.get_height()) > 256:
+			var ratio := 256.0 / maxi(img.get_width(), img.get_height())
+			img.resize(maxi(1, roundi(img.get_width()*ratio)), maxi(1, roundi(img.get_height()*ratio)))
+		img.convert(Image.FORMAT_L8)
+		img.bump_map_to_normal_map(1.8)
+		img.generate_mipmaps()
+		_relief_maps[key] = ImageTexture.create_from_image(img)
+	mat.normal_enabled = true
+	mat.normal_texture = _relief_maps[key]
+	mat.normal_scale = strength
+
 
 static func make_mat(tex_path: String, uv_scale: Vector3 = Vector3(1, 1, 1), roughness: float = 0.88, tint: Color = Color.WHITE) -> StandardMaterial3D:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	if tex_path != "" and ResourceLoader.exists(tex_path):
 		mat.albedo_texture = load(tex_path)
+		for prefix in ["wall_", "roof_", "wood_", "door_", "gable_", "cobble", "ground_", "stone", "soil_", "carpet_"]:
+			if tex_path.get_file().begins_with(prefix):
+				surface_detail(mat, 0.42 if roughness > 0.8 else 0.25)
+				break
 	mat.albedo_color = tint
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	mat.uv1_scale = uv_scale
@@ -86,6 +125,18 @@ static func add_cyl(parent: Node3D, pos: Vector3, r_top: float, r_bot: float, h:
 	return mi
 
 
+# Va chạm theo phần tiếp đất, không theo toàn bộ hình chữ nhật của sprite.
+static func _footprint(root: Node3D, size: Vector3, x: float = 0.0) -> void:
+	var body := StaticBody3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	cs.position = Vector3(x,size.y*0.5,0)
+	body.add_child(cs)
+	root.add_child(body)
+
+
 static func add_prop_spr(parent: Node3D, tex_path: String, pos: Vector3, px_size: float, shadow: bool = true, tint: Color = Color.WHITE, billboard: bool = false) -> Sprite3D:
 	if not ResourceLoader.exists(tex_path):
 		return null
@@ -103,6 +154,12 @@ static func add_prop_spr(parent: Node3D, tex_path: String, pos: Vector3, px_size
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sp.position = pos
 	parent.add_child(sp)
+	var span := tex.get_width()*px_size
+	match tex_path.get_file():
+		"crates.png","hay.png","cart.png","anvil.png","weapon_rack.png","stump.png":
+			_footprint(sp,Vector3(span*0.82,0.75,clampf(span*0.32,0.35,0.68)))
+		"tree_fruit.png","tree_oak.png","tree_birch.png":
+			_footprint(sp,Vector3(0.42,1.25,0.42))
 	return sp
 
 
@@ -194,6 +251,26 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(beam)
 	refs["sunbeam"] = beam
+	var dust := CPUParticles3D.new()
+	dust.amount = 42
+	dust.lifetime = 6.0
+	dust.preprocess = 5.0
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(0.85, 1.12, 0.48)
+	dust.direction = Vector3(0.25, 0.4, 0.8)
+	dust.gravity = Vector3(0, -0.018, 0)
+	dust.initial_velocity_min = 0.04
+	dust.initial_velocity_max = 0.14
+	dust.scale_amount_min = 0.4
+	var speck := QuadMesh.new()
+	speck.size = Vector2(0.022, 0.022)
+	var mote := StandardMaterial3D.new()
+	mote.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mote.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mote.albedo_color = Color("ffe5ad")
+	speck.material = mote
+	dust.mesh = speck
+	beam.add_child(dust)
 	var sun_ol: OmniLight3D = OmniLight3D.new()
 	sun_ol.light_color = Color(0.90, 0.93, 1.0)
 	sun_ol.light_energy = 1.7
@@ -356,6 +433,19 @@ static func build_church_backroom(parent: Node3D) -> Dictionary:
 	tag_mat.emission_energy_multiplier = 1.6
 	add_box(sw_root, Vector3(0.16, 0.04, 0.16), Vector3(0.20, 0.025, 0.12), tag_mat, false, false)
 	refs["sword_node"] = sw_root
+	for i in range(4):
+		add_box(sw_root, Vector3(-0.52 + i * 0.04, 0.028, 0), Vector3(0.014, 0.047, 0.058), brass_mat, false, false)
+	var engraving := Label3D.new()
+	engraving.text = "KAEL"
+	engraving.font_size = 48
+	engraving.pixel_size = 0.00125
+	engraving.modulate = Color("482b16")
+	engraving.outline_size = 0
+	engraving.position = Vector3(0.16, 0.056, 0.16)
+	engraving.rotation.x = -PI/2
+	sw_root.add_child(engraving)
+	for stripe in range(5):
+		add_box(kb, Vector3(bed_x - 0.7 + 0.22 * stripe, 0.565, bed_z + 0.02), Vector3(0.018, 0.012, 0.62), fold_m, false, false)
 
 	# --- cửa gỗ vòm ở vách trái phía trước (ra gian chính nhà thờ)
 	var door_tex: StandardMaterial3D = make_mat("res://assets/hd2d/door_arch_wood.png", Vector3(1.0, 1.0, 1.0), 0.82, Color.WHITE)
@@ -587,6 +677,22 @@ static func build_church_interior(parent: Node3D) -> Dictionary:
 		parent.add_child(ol)
 		refs["lights"].append(ol)
 
+	# Keep the brass stands in place during the day. Toggle only fire and light.
+	var fire := Node3D.new()
+	fire.name = "AisleFire"
+	parent.add_child(fire)
+	fire.visible = false
+	refs["aisle_fire"] = fire
+	refs["aisle_lights"] = []
+	for x in [-1.96, 1.96]:
+		for z in [-0.6, 1.5, 3.6]:
+			var base := Vector3(x, 0.0, z)
+			_build_candelabra(parent, base, gold_m, paper_m, flame_m, fire)
+			for dx in [-0.24, 0.0, 0.24]:
+				_add_flame_glow(fire, base + Vector3(dx, 1.43 if dx == 0.0 else 1.37, 0), 0.19)
+			if z != 1.5:
+				_add_candle_light(fire, base + Vector3.UP * 1.6, 1.45, 4.5, refs["aisle_lights"])
+
 	return refs
 
 
@@ -641,7 +747,7 @@ static func _build_church_pew(parent: Node3D, pos: Vector3, wood_carved: Materia
 		add_box(pew, Vector3(0.61, 0.542, -0.03), Vector3(0.11, 0.02, 0.17), paper_m, false, false)
 
 
-static func _build_candelabra(parent: Node3D, pos: Vector3, gold_m: Material, wax_m: Material, flame_m: Material) -> void:
+static func _build_candelabra(parent: Node3D, pos: Vector3, gold_m: Material, wax_m: Material, flame_m: Material, fire: Node3D = null) -> void:
 	# Pedestal foot + fluted brass shaft + central cup + 2 curved side arms + 3 glowing wax candles
 	add_cyl(parent, pos + Vector3(0.0, 0.06, 0.0), 0.14, 0.22, 0.12, gold_m, 10, false, true)
 	add_cyl(parent, pos + Vector3(0.0, 0.62, 0.0), 0.04, 0.07, 1.05, gold_m, 8, false, true)
@@ -651,7 +757,7 @@ static func _build_candelabra(parent: Node3D, pos: Vector3, gold_m: Material, wa
 		var cy: float = 1.24 if arm_x == 0.0 else 1.18
 		add_cyl(parent, pos + Vector3(arm_x, cy - 0.03, 0.0), 0.065, 0.03, 0.05, gold_m, 8, false, false)
 		add_cyl(parent, pos + Vector3(arm_x, cy + 0.09, 0.0), 0.028, 0.032, 0.20, wax_m, 8, false, false)
-		add_cyl(parent, pos + Vector3(arm_x, cy + 0.22, 0.0), 0.008, 0.022, 0.07, flame_m, 6, false, false)
+		add_cyl(fire if fire != null else parent, pos + Vector3(arm_x, cy + 0.22, 0.0), 0.008, 0.022, 0.07, flame_m, 6, false, false)
 
 
 # ==============================================================================
@@ -666,7 +772,6 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 		"forge_light": null,
 	}
 
-	var mat_grass: StandardMaterial3D = make_mat("res://assets/hd2d/ground_moss.png", Vector3(34.0, 34.0, 1.0), 0.96, Color(0.68, 0.78, 0.54))
 	var mat_cobble: StandardMaterial3D = make_mat("res://assets/hd2d/cobble.png", Vector3(7.0, 7.0, 1.0), 0.90, Color(0.84, 0.82, 0.76))
 	var mat_dirt: StandardMaterial3D = make_mat("res://assets/hd2d/road_dirt.png", Vector3(0.36, 0.36, 0.36), 0.94, Color(0.86, 0.80, 0.74))
 	mat_dirt.uv1_triplanar = true
@@ -674,59 +779,40 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	var mat_stone: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(3.0, 1.0, 1.0), 0.92, Color(0.86, 0.84, 0.80))
 	var mat_wood: StandardMaterial3D = make_mat("res://assets/hd2d/wood_plank_floor.png", Vector3(2.0, 1.0, 1.0), 0.90, Color(0.76, 0.62, 0.46))
 	var mat_soil: StandardMaterial3D = make_mat("res://assets/hd2d/soil_garden.png", Vector3(1.0, 1.0, 1.0), 0.96, Color.WHITE)
-	var mat_roof_slate: StandardMaterial3D = make_mat("res://assets/hd2d/roof_slate.png", Vector3(2.8, 2.0, 1.0), 0.78, Color(0.78, 0.88, 0.92))
-	var mat_roof_gold: StandardMaterial3D = make_mat("res://assets/hd2d/roof_wood.png", Vector3(2.6, 2.0, 1.0), 0.80, Color(1.0, 0.96, 0.88))
-	var mat_roof_terra: StandardMaterial3D = make_mat("res://assets/hd2d/roof_wood.png", Vector3(2.6, 2.0, 1.0), 0.82, Color(0.92, 0.64, 0.50))
-
-	# Lush village meadow floor
-	add_box(parent, Vector3(0.0, -0.25, 0.0), Vector3(96.0, 0.50, 96.0), mat_grass, true, false)
+	var mat_roof_slate: StandardMaterial3D = make_mat("res://assets/hd2d/roof_slate.png", Vector3(4.2, 3.3, 1.0), 0.86, Color(0.86, 0.82, 0.73))
+	var mat_roof_gold: StandardMaterial3D = make_mat("res://assets/hd2d/roof_wood.png", Vector3(4.2, 3.3, 1.0), 0.88, Color(0.77, 0.77, 0.75))
+	var mat_roof_terra: StandardMaterial3D = make_mat("res://assets/hd2d/roof_wood.png", Vector3(4.2, 3.3, 1.0), 0.88, Color(0.68, 0.63, 0.57))
 
 	# CENTRAL CIRCULAR COBBLESTONE PLAZA ("Quảng Trường & Giếng") at (0, 0, 0) — wide & open!
-	add_cyl(parent, Vector3(0.0, 0.01, 0.0), 6.2, 6.4, 0.06, mat_cobble, 24, false, false)
+	add_cyl(parent, Vector3(0.0, 0.01, 0.0), 2.68, 2.8, 0.06, mat_cobble, 24, false, false)
 	# Detailed Medieval Stone Well with hollow water shaft, oak posts, gabled shingle roof, winch & bucket!
-	_build_village_well(parent, Vector3(0.0, 0.0, 0.0), mat_stone, mat_wood, mat_roof_terra)
+	build_stone_well(parent, Vector3.ZERO, mat_stone)
 
 	# v1.03i: bảng thông báo vẽ chi tiết + chim sẻ đậu trên mái (bay đi khi có người lại gần)
 	_build_notice_board(parent, Vector3(3.05, 0.0, -2.05))
 
 	# Detailed Slatted Wooden Park Bench with iron legs & armrests (NW plaza, wide walkable margin!)
-	_build_park_bench(parent, Vector3(-3.4, 0.0, -2.1), mat_wood)
 
-	# Clean radial warm dirt paths linking every landmark smoothly!
-	var roads: Array[Array] = [
-		[Vector3(-8.5, 0.012, -3.2), Vector3(13.0, 0.03, 3.0), 18.0],   # To Nhà Thờ Hill Stairs (WNW)
-		[Vector3(-14.0, 0.012, 0.6), Vector3(19.5, 0.03, 3.2), -6.0],   # To West Gate -> Rừng Dawnlight
-		[Vector3(-6.2, 0.012, 4.6), Vector3(8.5, 0.03, 2.8), -34.0],    # To Lò Rèn Garan (SW)
-		[Vector3(3.2, 0.012, -6.2), Vector3(9.5, 0.03, 2.6), -68.0],    # To Nhà Trưởng Làng Maren (N)
-		[Vector3(9.2, 0.012, -5.0), Vector3(12.5, 0.03, 2.6), 30.0],    # To Nghĩa Trang (NE)
-		[Vector3(9.6, 0.012, 1.6), Vector3(12.0, 0.03, 2.8), -12.0],    # To Kho Bramwell (E)
-		[Vector3(0.0, 0.012, 12.8), Vector3(3.4, 0.03, 17.5), 0.0],     # To South Gate
-		[Vector3(5.8, 0.012, 6.8), Vector3(9.0, 0.03, 2.4), 40.0],      # To Nhà Julian (SE)
-	]
-	var r_i: int = 0
-	for rd in roads:
-		var sz: Vector3 = rd[1]
-		add_road(parent, rd[0] + Vector3(0.0, 0.004 * float(r_i), 0.0), sz.x, sz.z, float(rd[2]), Color(0.86, 0.82, 0.78))
-		r_i += 1
 
+	# Các lối đi được trải sau khi dựng nền làng.
 	# 1. WEST-NORTHWEST: nhà thờ gothic đá vàng theo ảnh mẫu (v0.96)
-	_build_cruciform_church(parent, Vector3(-14.6, 0.0, -7.8), mat_stone, mat_roof_slate, mat_cobble)
+	_build_cruciform_church(parent, CHURCH_FRONT, mat_stone, mat_roof_slate, mat_cobble)
 
 	# 2. NORTH-NORTHWEST: Compact Octopath Garden Cottage + LUSH MULTI-CROP OCTOPATH VEGETABLE GARDEN!
-	_build_octo_cottage(parent, Vector3(-6.0, 0.0, -10.6), mat_roof_gold, true, false, false, refs["window_mats"])
+	_build_octo_cottage(parent, Vector3(-6.0, 0.0, -10.6), mat_roof_gold, true, false, false, refs["window_mats"], 5.35)
 	# Warm garden dirt patch beneath 6 neat raised crop beds (onions, sprouts, cabbages!)
-	add_box(parent, Vector3(-5.6, 0.012, -5.8), Vector3(7.0, 0.024, 3.8), mat_dirt, false, false)
+	add_box(parent, Vector3(-8, 0.012, -5.8), Vector3(2.2, 0.024, 3.45), mat_dirt, false, false)
 	_build_garden_plot(parent, Vector3(-8.0, 0.0, -6.6), mat_soil, "crop_onion")
 	_build_garden_plot(parent, Vector3(-8.0, 0.0, -5.0), mat_soil, "crop_onion")
-	_build_garden_plot(parent, Vector3(-5.7, 0.0, -6.6), mat_soil, "crop_sprout")
-	_build_garden_plot(parent, Vector3(-5.7, 0.0, -5.0), mat_soil, "crop_sprout")
-	_build_garden_plot(parent, Vector3(-3.4, 0.0, -6.6), mat_soil, "crop_cabbage")
-	_build_garden_plot(parent, Vector3(-3.4, 0.0, -5.0), mat_soil, "crop_cabbage")
+	_build_garden_plot(parent, Vector3(-3.4, 0.0, -6.6), mat_soil, "crop_sprout")
+	_build_garden_plot(parent, Vector3(-3.4, 0.0, -5.0), mat_soil, "crop_sprout")
+	_build_garden_plot(parent, Vector3(-8, 0.0, -3.4), mat_soil, "crop_cabbage")
+	_build_garden_plot(parent, Vector3(-3.4, 0.0, -3.4), mat_soil, "crop_cabbage")
 	add_prop_spr(parent, "res://assets/env/crates.png", Vector3(-1.8, 0.0, -6.7), 0.020, true)
 	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(-8.7, 0.0, -4.4), 0.024, false)
 
 	# 3. NORTH-CENTER: NHÀ TRƯỞNG LÀNG MAREN (Straight Octopath compound house + LOW split-rail yard fence!)
-	_build_octo_cottage(parent, Vector3(5.0, 0.0, -9.8), mat_roof_slate, true, true, true, refs["window_mats"])
+	_build_octo_cottage(parent, Vector3(5.0, 0.0, -9.8), mat_roof_slate, true, true, true, refs["window_mats"], 6.65)
 	_build_wide_yard_fence(parent, Vector3(5.0, 0.0, -8.2), 8.8, 6.8, mat_wood)  # chừa lối đi trên tầng Bắc trước cổng
 	# Lush raised crop beds inside Maren's wide sunlit yard
 	_build_garden_plot(parent, Vector3(1.8, 0.0, -6.2), mat_soil, "crop_cabbage")
@@ -735,13 +821,13 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	add_prop_spr(parent, "res://assets/env/flower.png", Vector3(7.6, 0.0, -5.3), 0.024, false)
 
 	# 4. NORTHEAST: STRAIGHT Fenced NGHĨA TRANG (Graveyard, 0 deg rotation, low iron fence!)
-	_build_graveyard(parent, Vector3(14.5, 0.0, -12.0), mat_stone, mat_roof_slate)
+	_build_graveyard(parent, GRAVEYARD, mat_stone, mat_roof_slate)
 
 	# 5. SOUTHWEST: STRAIGHT LÒ RÈN GARAN (Compact stone & slate forge + outdoor yard!)
-	refs["forge_light"] = _build_garan_forge(parent, Vector3(-9.8, 0.0, 7.2), mat_stone, mat_roof_slate)
+	refs["forge_light"] = _build_garan_forge(parent, Vector3(-8.75, 0.0, 7.35), mat_stone, mat_roof_slate)
 
 	# 6. EAST: STRAIGHT KHO BRAMWELL + Octopath II Red-Canopy Village Market Stalls!
-	_build_octo_cottage(parent, Vector3(16.2, 0.0, 0.5), mat_roof_terra, false, false, false, refs["window_mats"])
+	_build_octo_cottage(parent, Vector3(16.2, 0.0, 0.5), mat_roof_terra, false, false, false, refs["window_mats"], 5.05)
 	_build_market_stall(parent, Vector3(11.8, 0.0, -1.6), mat_wood)
 	_build_market_stall(parent, Vector3(11.8, 0.0, 2.2), mat_wood)
 	add_prop_spr(parent, "res://assets/env/crates.png", Vector3(14.0, 0.0, 3.6), 0.024, true)
@@ -749,59 +835,17 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	add_prop_spr(parent, "res://assets/env/cart.png", Vector3(12.2, 0.0, 5.0), 0.026, true)
 
 	# 7. SOUTHEAST & PERIMETER: STRAIGHT Compact Octopath Cottages with wide open yards & garden plots!
-	_build_octo_cottage(parent, Vector3(6.8, 0.0, 11.4), mat_roof_gold, true, true, false, refs["window_mats"])
-	_build_garden_plot(parent, Vector3(6.8, 0.0, 14.8), mat_soil, "crop_cabbage")
-	_build_octo_cottage(parent, Vector3(0.4, 0.0, -17.0), mat_roof_terra, false, false, false, refs["window_mats"])
-	_build_octo_cottage(parent, Vector3(14.2, 0.0, -5.2), mat_roof_gold, false, false, false, refs["window_mats"])
-	_build_octo_cottage(parent, Vector3(-16.6, 0.0, 7.6), mat_roof_slate, false, false, false, refs["window_mats"])
-	_build_octo_cottage(parent, Vector3(-4.2, 0.0, 14.6), mat_roof_gold, false, false, false, refs["window_mats"])
-	_build_octo_cottage(parent, Vector3(14.4, 0.0, 10.8), mat_roof_slate, false, false, false, refs["window_mats"])
+	_build_octo_cottage(parent, Vector3(6.8, 0.0, 11.4), mat_roof_gold, true, true, false, refs["window_mats"], 5.85)
+	_build_garden_plot(parent, Vector3(8.58, 0.0, 15.0), mat_soil, "crop_cabbage")
+	_build_octo_cottage(parent, Vector3(-0.8, 0.0, -18.9), mat_roof_terra, false, false, false, refs["window_mats"], 5.65)
+	_build_octo_cottage(parent, Vector3(15.65, 0.0, -10.45), mat_roof_gold, false, false, false, refs["window_mats"], 5.1)
+	_build_octo_cottage(parent, Vector3(-18.95, 0.0, 7.35), mat_roof_slate, false, false, false, refs["window_mats"], 5.2)
+	_build_octo_cottage(parent, Vector3(16.45, 0.0, 11.45), mat_roof_slate, false, false, false, refs["window_mats"], 5.45)
 
-	# LOW RUSTIC SPLIT-RAIL PERIMETER FENCE (0.68m tall — open & airy, NEVER blocking view!) + GOLDEN BARRIER RING!
-	var palisade_r: float = 25.5
-	var n_seg: int = 40
-	for i in range(n_seg):
-		var a0: float = (float(i) / float(n_seg)) * TAU
-		var a_mid: float = a0 + (TAU / float(n_seg)) * 0.5
-		var d_west: float = absf(wrapf(a_mid - PI, -PI, PI))
-		var d_south: float = absf(wrapf(a_mid - PI * 0.5, -PI, PI))
-		if d_west < 0.16 or d_south < 0.14:
-			continue
-		var px: float = cos(a_mid) * palisade_r
-		var pz: float = sin(a_mid) * palisade_r
-		# Low wooden post at segment start
-		var post_x: float = cos(a0) * palisade_r
-		var post_z: float = sin(a0) * palisade_r
-		add_box(parent, Vector3(post_x, 0.36, post_z), Vector3(0.20, 0.72, 0.20), mat_wood, false, true)
-		# Two low horizontal timber rails with open air gap + thin invisible boundary collider
-		var r_top: MeshInstance3D = add_box(parent, Vector3(px, 0.54, pz), Vector3(0.11, 0.12, 3.95), mat_wood, false, true)
-		r_top.rotation.y = -a_mid
-		var r_bot: MeshInstance3D = add_box(parent, Vector3(px, 0.24, pz), Vector3(0.11, 0.12, 3.95), mat_wood, false, false)
-		r_bot.rotation.y = -a_mid
-		var col_s: MeshInstance3D = add_box(parent, Vector3(px, 0.45, pz), Vector3(0.24, 0.90, 3.95), mat_wood, true, false)
-		col_s.rotation.y = -a_mid
-		col_s.visible = false
-
-	var b_ring_mat: StandardMaterial3D = StandardMaterial3D.new()
-	b_ring_mat.albedo_color = Color(1.0, 0.90, 0.45, 0.78)
-	b_ring_mat.emission_enabled = true
-	b_ring_mat.emission = Color(1.0, 0.84, 0.34)
-	b_ring_mat.emission_energy_multiplier = 2.0
-	b_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	b_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var ring_m: MeshInstance3D = MeshInstance3D.new()
-	var tor: TorusMesh = TorusMesh.new()
-	tor.inner_radius = palisade_r - 0.14
-	tor.outer_radius = palisade_r + 0.14
-	tor.rings = 48
-	tor.ring_segments = 10
-	ring_m.mesh = tor
-	ring_m.material_override = b_ring_mat
-	ring_m.position = Vector3(0.0, 1.05, 0.0)
-	ring_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(ring_m)
-	refs["barrier_nodes"].append(ring_m)
-	refs["barrier_mats"].append(b_ring_mat)
+	# The story dome is visual only. Keep the two gate landmarks.
+	const R := 43.75
+	const CX := R - 25.5
+	_south_gate(parent,mat_stone,mat_wood)
 
 	var dome_mat: StandardMaterial3D = StandardMaterial3D.new()
 	dome_mat.albedo_color = Color(1.0, 0.92, 0.54, 0.075)
@@ -813,11 +857,13 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	dome_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var dome_m: MeshInstance3D = MeshInstance3D.new()
 	var sph: SphereMesh = SphereMesh.new()
-	sph.radius = palisade_r
-	sph.height = palisade_r * 1.05
+	sph.radius = R
+	sph.height = R * 2.10
 	sph.radial_segments = 24
 	sph.rings = 10
-	sph.is_hemisphere = true
+	# No flat base coincident with the raised village floor.
+	dome_m.set_meta("vroad",true)
+	dome_m.position.x = CX
 	dome_m.mesh = sph
 	dome_m.material_override = dome_mat
 	dome_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -825,37 +871,70 @@ static func build_peacehaven_village(parent: Node3D) -> Dictionary:
 	refs["barrier_nodes"].append(dome_m)
 	refs["barrier_mats"].append(dome_mat)
 
-	# West Gate Posts (exit to Rừng Dawnlight!) & South Gate blocker
+	# West Gate Posts (exit to Rừng Dawnlight!)
 	add_box(parent, Vector3(-25.2, 1.35, -2.8), Vector3(0.42, 2.7, 0.42), mat_wood, true, true)
 	add_box(parent, Vector3(-25.2, 1.35, 2.8), Vector3(0.42, 2.7, 0.42), mat_wood, true, true)
 	add_box(parent, Vector3(-25.2, 2.65, 0.0), Vector3(0.42, 0.30, 6.0), mat_wood, false, true)
-	add_box(parent, Vector3(0.0, 1.4, 26.0), Vector3(7.0, 2.8, 0.5), mat_wood, true, false).visible = false
+	# Lối vào từng sân mở ra phố trước nhà.
+	_build_wide_yard_fence(parent,Vector3(15.65,0,-9.05),8.25,7.65,mat_wood)
+	_build_low_rail_segment(parent,Vector3(13.45,0,15.8),Vector3(15.05,0,15.8),mat_wood)
+	_build_low_rail_segment(parent,Vector3(17.75,0,15.8),Vector3(19.5,0,15.8),mat_wood)
+	_home_details(parent)
+	# Xóm đồi và sân phơi ở phía đông.
+	for p in [Vector2(27.8,-20.3), Vector2(40,-11.5), Vector2(29.2,5.7), Vector2(20.5,22), Vector2(4.8,22)]:
+		var lot_width := 5.2 if p.y < -15 else (6.6 if p.y < 0 else 7.7)
+		_build_octo_cottage(parent,Vector3(p.x,0,p.y),mat_roof_gold if p.x < 27 else mat_roof_terra,false,p.y < -15,false,refs["window_mats"], lot_width)
+	for x in [24,26,28]:
+		for z in [11,13]:
+			_build_garden_plot(parent,Vector3(x,0,z),mat_soil,"crop_cabbage" if x==24 else "crop_onion")
+	for p in [Vector2(22.15,0.25),Vector2(33,1),Vector2(12,25),Vector2(28,-7),Vector2(6,18),Vector2(38,12),Vector2(46,8),Vector2(32,23),Vector2(11,33),Vector2(45,-14)]:
+		refs["lantern_lights"].append(build_lantern(parent,Vector3(p.x,0,p.y)))
+	for p in VILLAGE_BENCHES:
+		_build_park_bench(parent,Vector3(p.x,0,p.y),mat_wood)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77128
+	for p in [Vector2(22.7,-21),Vector2(25,-12),Vector2(45,-10),Vector2(34.25,5),Vector2(42,6),Vector2(31,13),Vector2(26,21),Vector2(13,24),Vector2(-2,22),Vector2(-10,17),Vector2(-3,27),Vector2(8,30),Vector2(20,28),Vector2(28,22),Vector2(40,-1),Vector2(7,-25),Vector2(7.4,-23.5),Vector2(-6,-25),Vector2(23.4,-29.5),
+		Vector2(50,6),Vector2(52,8),Vector2(54,4),Vector2(46,18),Vector2(44,20),
+		Vector2(48,24),Vector2(45,26),Vector2(29,34),Vector2(26,36),Vector2(39,28),Vector2(36,29),Vector2(22,37),Vector2(18,38),Vector2(12,37),
+		Vector2(5,34),Vector2(-5,31),Vector2(52,-7),Vector2(55,-10),Vector2(49,-20),
+		Vector2(44,-26),Vector2(38,-31),Vector2(31,-35),Vector2(26,-37),Vector2(13,-36),
+		Vector2(9,-35),Vector2(-1,-32),Vector2(-10,-25),Vector2(47,-10),Vector2(38,-22)]:
+		var tree_tex := "tree_fruit" if p.y>0 else "tree_birch"
+		_tag_tree(add_prop_spr(parent,"res://assets/env/"+tree_tex+".png",Vector3(p.x,0,p.y),rng.randf_range(0.032,0.044),true))
+		for j in range(3 if p.length()>35 else 5):
+			var d := Vector2.from_angle(rng.randf_range(0,TAU))*rng.randf_range(0.45,1.55)
+			add_prop_spr(parent,"res://assets/env/"+("bush" if j==0 else "flower")+".png",Vector3(p.x+d.x,0,p.y+d.y),0.018,false)
 
-	# Lush greenery trees framing the outer forest & cozy yard corners
-	for i in range(34):
-		var a: float = (float(i) / 34.0) * TAU + 0.06
-		var r_tr: float = 29.0 + float(i % 3) * 2.6
-		var tp: String = "res://assets/env/tree_pine.png" if i % 2 == 0 else "res://assets/env/tree_oak.png"
-		_tag_tree(add_prop_spr(parent, tp, Vector3(cos(a) * r_tr, 0.0, sin(a) * r_tr), 0.056, false))
-	for tp_in in [Vector3(-9.5, 0.0, -14.2), Vector3(10.6, 0.0, -7.8), Vector3(-19.4, 0.0, 3.4), Vector3(9.8, 0.0, 7.6)]:
+	for tp_in in [Vector3(-20.55, 0.0, -8.8), Vector3(11.9, 0.0, -10.4), Vector3(-21.1, 0.0, 3.15), Vector3(12.7, 0.0, 12.25)]:
 		_tag_tree(add_prop_spr(parent, "res://assets/env/tree_oak.png", tp_in, 0.042, true))
+
+	# Vườn ong ở rìa vườn quả, chừa lối giữa các cụm.
+	for p in [Vector2(37,25),Vector2(38.65,24.7),Vector2(40.3,24.6),Vector2(30.8,34.8),Vector2(32.45,35)]:
+		_apiary_box(parent,p)
+	for pair in [[Vector3(36,0,24),Vector3(41.3,0,23.5)],[Vector3(29.9,0,36),Vector3(33.3,0,36.2)]]:
+		_build_low_rail_segment(parent,pair[0],pair[1],mat_wood)
+	for center in [Vector2(35.5,26),Vector2(41.6,25.6),Vector2(44,29),Vector2(34,34),Vector2(27.5,34.6),Vector2(51,19),Vector2(49,10),Vector2(54,-3),Vector2(23,35.5)]:
+		for j in range(7):
+			var v: Vector2 = center+Vector2.from_angle(j*2.4)*sqrt(float(j))*0.46
+			var path := "res://assets/hd2d/octo/grass_clump.png" if j%3==0 else "res://assets/env/flower.png"
+			add_prop_spr(parent,path,Vector3(v.x,0,v.y),0.016+0.002*(j%4),false)
 
 	# Warm Street Lanterns across central plaza & crossroads
 	var lamps: Array[Vector3] = [
-		Vector3(-4.8, 0.0, -4.0),
-		Vector3(4.8, 0.0, -4.0),
-		Vector3(-4.8, 0.0, 4.2),
+		Vector3(-4.72, 0.0, -3.9),
+		Vector3(6.75, 0.0, -4.3),
+		Vector3(-4.95, 0.0, 3.6),
 		Vector3(4.8, 0.0, 4.2),
-		Vector3(-11.0, 0.0, -1.8),
+		Vector3(-11.95, 0.0, -2.7), Vector3(-17.25,0,-2.7),
 		Vector3(-21.2, 0.0, -2.2),
 	]
 	for lp in lamps:
-		_build_lantern(parent, lp, refs["lantern_lights"])
+		refs["lantern_lights"].append(build_lantern(parent,lp))
 
 	return refs
 
 
-static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material, with_wing: bool, with_dormer: bool, with_banner: bool, win_mats: Array) -> void:
+static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material, with_wing: bool, with_dormer: bool, with_banner: bool, win_mats: Array, frontage: float) -> void:
 	## 100% STRAIGHT compact Octopath Traveler II half-timbered house matching user's 2 reference images!
 	## Sized realistically relative to 1.55m-tall Kael & NPCs (no giant oversized walls!).
 	var h: Node3D = Node3D.new()
@@ -873,7 +952,12 @@ static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material
 	trim_mat.roughness = 0.85
 
 	# Compact main body (3.4m wide x 2.15m wall x 2.6m deep)
-	var mw: float = 3.4
+	var mw := frontage / HOUSE_SCALE
+	h.set_meta("frontage", frontage)
+	h.set_meta("fade_width", frontage * 0.5 + 0.78)
+	timber_mat.uv1_scale = Vector3(2 if mw < 4.5 else 3,1,1)
+	var tiles := roof_mat.duplicate() as StandardMaterial3D
+	tiles.uv1_scale.x *= (mw+0.65)/4.05
 	var mh: float = 2.15
 	var md: float = 2.6
 	add_box(h, Vector3(0.0, 0.16, 0.0), Vector3(mw + 0.14, 0.32, md + 0.14), stone_mat, true, true)
@@ -884,7 +968,7 @@ static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material
 	var pm: PrismMesh = PrismMesh.new()
 	pm.size = Vector3(md + 0.65, 1.65, mw + 0.65)
 	main_roof.mesh = pm
-	main_roof.material_override = roof_mat
+	main_roof.material_override = tiles
 	main_roof.position = Vector3(0.0, 0.32 + mh + 0.80, 0.0)
 	main_roof.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 	main_roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -928,7 +1012,7 @@ static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material
 		h.add_child(gtri)
 
 		_add_window(h, Vector3(fx + 0.48, 1.15, fz + fd * 0.5 + 0.05), Vector2(0.78, 0.78), win_mats)
-		_add_window(h, Vector3(1.02, 1.25, md * 0.5 + 0.05), Vector2(0.84, 0.84), win_mats)
+		_add_window(h, Vector3(mw * 0.5 - 0.68, 1.25, md * 0.5 + 0.05), Vector2(0.84, 0.84), win_mats)
 		if with_banner:
 			_add_banner(h, Vector3(fx, 0.32 + fh + 0.40, fz + fd * 0.5 + 0.11), Vector2(0.42, 0.82))
 	else:
@@ -938,14 +1022,16 @@ static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material
 		qm.size = Vector2(2.1, 1.95)
 		dq.mesh = qm
 		dq.material_override = door_mat
-		dq.position = Vector3(-0.35, 1.26, md * 0.5 + 0.025)
+		dq.position = Vector3(0.0 if mw >= 4.6 else -0.35, 1.26, md * 0.5 + 0.025)
 		h.add_child(dq)
-		_add_window(h, Vector3(1.02, 1.26, md * 0.5 + 0.05), Vector2(0.84, 0.84), win_mats)
+		_add_window(h, Vector3(mw * 0.5 - 0.68, 1.26, md * 0.5 + 0.05), Vector2(0.84, 0.84), win_mats)
 
+	if mw >= 4.6:
+		_add_window(h, Vector3(-mw * 0.5 + 0.64, 1.26, md * 0.5 + 0.05), Vector2(0.8, 0.84), win_mats)
 	if with_dormer:
-		var dx: float = 0.85
+		var dx: float = mw * 0.23
 		var dy: float = 0.32 + mh + 0.46
-		var dz: float = 0.50
+		var dz: float = 1.02
 		add_box(h, Vector3(dx, dy, dz), Vector3(0.95, 0.82, 0.88), timber_mat, false, false)
 		var dr: MeshInstance3D = MeshInstance3D.new()
 		var dpm: PrismMesh = PrismMesh.new()
@@ -957,6 +1043,53 @@ static func _build_octo_cottage(parent: Node3D, pos: Vector3, roof_mat: Material
 		_add_window(h, Vector3(dx, dy + 0.02, dz + 0.46), Vector2(0.78, 0.78), win_mats)
 
 	add_box(h, Vector3(mw * 0.34, 0.32 + mh + 1.32, -0.55), Vector3(0.40, 1.05, 0.40), stone_mat, false, true)
+	add_box(h,Vector3(mw*0.34,4.33,-0.55),Vector3(0.53,0.13,0.53),stone_mat,false,true)
+	_cottage_joinery(h,mw,md,with_wing,with_dormer)
+
+
+static func _cottage_joinery(h: Node3D, w: float, d: float, wing: bool, dormer: bool) -> void:
+	# Gộp khung, vì kèo và mái hiên thành một lưới cho mỗi nhà.
+	var oak := make_mat("res://assets/hd2d/wood_plank_floor.png",Vector3.ONE,0.94,Color("81563a"))
+	var parts := Node3D.new()
+	var z := d*0.5
+	var x := w*0.5
+	for side in [-1.0,1.0]:
+		var sx := x*float(side)
+		add_box(parts,Vector3(sx,1.39,z),Vector3(0.14,2.18,0.15),oak,false)
+		add_box(parts,Vector3(sx,1.39,-z),Vector3(0.14,2.18,0.15),oak,false)
+		add_box(parts,Vector3(sx,0.43,0),Vector3(0.13,0.14,d),oak,false)
+		add_box(parts,Vector3(0,2.45,(z+0.31)*side),Vector3(w+0.73,0.15,0.13),oak,false)
+		for end in [-1.0,1.0]:
+			var rake := add_box(parts,Vector3(sx+0.32*side,3.27,0.81*end),Vector3(0.11,0.12,2.39),oak,false)
+			rake.rotation.x = end*atan2(1.65,1.625)
+		var yy := 0.41 if side < 0 else 2.27
+		add_box(parts,Vector3(0,yy,z+0.012),Vector3(w,0.11,0.018),oak,false)
+		var brace := add_box(parts,Vector3(sx-0.25*side,2.03,z+0.055),Vector3(0.085,0.62,0.09),oak,false)
+		brace.rotation.z = side*0.78
+		if wing:
+			var verge := add_box(parts,Vector3(-0.45+side*0.645,2.84,2.215),Vector3(0.105,2.02,0.13),oak,false)
+			verge.rotation.z = side*atan2(1.285,1.48)
+			add_box(parts,Vector3(-0.45+side*1.0,1.23,1.975),Vector3(0.11,1.83,0.14),oak,false)
+		if dormer:
+			add_box(parts,Vector3(w*0.23+side*0.47,2.92,1.46),Vector3(0.08,0.85,0.1),oak,false)
+	if not wing:
+		var cx := 0.0 if w>=4.6 else -0.35
+		var awning := add_box(parts,Vector3(cx,2.31,z+0.29),Vector3(2.29,0.1,0.7),oak,false)
+		awning.rotation.x = 0.27
+		for off in [-1.04,1.04]:
+			add_box(parts,Vector3(cx+off,1.29,z+0.06),Vector3(0.1,1.98,0.13),oak,false)
+			var support := add_box(parts,Vector3(cx+off,2.03,z+0.25),Vector3(0.08,0.49,0.09),oak,false)
+			support.rotation.x = 0.82
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part in parts.get_children():
+		tool.append_from(part.mesh,0,part.transform)
+	parts.free()
+	var detail := MeshInstance3D.new()
+	detail.mesh = tool.commit()
+	detail.material_override = oak
+	h.add_child(detail)
+
 
 
 static func _bed_quad(parent: Node3D, pos: Vector3, size: Vector2, rot: Vector3, mat: Material) -> void:
@@ -970,22 +1103,85 @@ static func _bed_quad(parent: Node3D, pos: Vector3, size: Vector2, rot: Vector3,
 	parent.add_child(mi)
 
 
+# Tái sử dụng hình học. Mỗi cửa có vật liệu kính riêng để đổi sáng theo giờ.
+static var _casements := {}
+
+static func _window_part(st: SurfaceTool, pos: Vector3, size: Vector3, tint: Color) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	var arrays := box.get_mesh_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in arrays[Mesh.ARRAY_INDEX]:
+		st.set_normal(normals[i])
+		st.set_color(tint.srgb_to_linear())
+		st.add_vertex(pos + verts[i])
+
+
+static func _casement_mesh(kind: int, small: bool) -> ArrayMesh:
+	var key := kind + (4 if small else 0)
+	if _casements.has(key):
+		return _casements[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var paint: Color = [Color("4e6044"),Color("745040"),Color("465660")][kind]
+	var oak := Color("493225")
+	var trim := Color("926543")
+	var iron := Color("332e2b")
+	_window_part(st,Vector3.ZERO,Vector3(0.78,1.04,0.083),oak)
+	for side in [-1.0,1.0]:
+		var sx := float(side)
+		_window_part(st,Vector3(sx*0.35,0,0.06),Vector3(0.075,1.0,0.09),trim)
+		_window_part(st,Vector3(0,sx*0.46,0.067),Vector3(0.71,0.065,0.09),trim)
+		_window_part(st,Vector3(0,sx*0.143,0.087),Vector3(0.65,0.036,0.048),oak)
+		if not small:
+			for i in range(3):
+				var plank := paint.lightened(0.045*i)
+				_window_part(st,Vector3(sx*(0.438+i*0.067),0,0.016),Vector3(0.064,0.92,0.087),plank)
+			for y in [-0.32,0.32]:
+				_window_part(st,Vector3(sx*0.505,y,0.074),Vector3(0.208,0.063,0.04),iron)
+				_window_part(st,Vector3(sx*0.552,y,0.098),Vector3(0.026,0.028,0.016),Color("c39b63"))
+		_window_part(st,Vector3(sx*0.3,-0.625,0.065),Vector3(0.09,0.19,0.18),oak)
+	_window_part(st,Vector3(0,0,0.087),Vector3(0.04,0.91,0.05),oak)
+	_window_part(st,Vector3(0,0.53,0.063),Vector3(0.94,0.086,0.2),oak)
+	_window_part(st,Vector3(0,0.582,0.07),Vector3(0.98,0.03,0.215),trim)
+	_window_part(st,Vector3(0,-0.52,0.075),Vector3(1.0,0.095,0.29),trim)
+	_window_part(st,Vector3(0,-0.57,0.065),Vector3(0.89,0.044,0.23),oak)
+	var result := st.commit()
+	_casements[key] = result
+	return result
+
+
 static func _add_window(parent: Node3D, pos: Vector3, size: Vector2, win_mats: Array) -> void:
-	var wm: StandardMaterial3D = make_mat("res://assets/hd2d/window_shutter.png", Vector3(1, 1, 1), 0.75)
-	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	wm.alpha_scissor_threshold = 0.5
+	var small := pos.y>2.5
+	var style := absi(roundi(parent.position.x*2+parent.position.z))%3
+	var frame := MeshInstance3D.new()
+	frame.name = "Casement"
+	frame.mesh = _casement_mesh(style,small)
+	var wood := StandardMaterial3D.new()
+	wood.vertex_color_use_as_albedo = true
+	wood.roughness = 0.9
+	frame.material_override = wood
+	frame.set_meta("own_mat", BaseMaterial3D.TRANSPARENCY_DISABLED)
+	frame.position = pos
+	frame.scale = Vector3(size.x,size.y,1.0)
+	parent.add_child(frame,true)
+	var glass := MeshInstance3D.new()
+	var pane := QuadMesh.new()
+	pane.size = Vector2(0.655,0.88)
+	glass.mesh = pane
+	glass.position.z = 0.052
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color("806b51") if style!=2 else Color("667376")
+	wm.roughness = 0.34
 	wm.emission_enabled = true
-	wm.emission_texture = wm.albedo_texture
-	wm.emission = Color(1.0, 0.78, 0.38)
-	wm.emission_energy_multiplier = 0.22
+	wm.emission = Color(1.0,0.65,0.26)
+	wm.emission_energy_multiplier = 0.18
 	win_mats.append(wm)
-	var wq: MeshInstance3D = MeshInstance3D.new()
-	var q: QuadMesh = QuadMesh.new()
-	q.size = size
-	wq.mesh = q
-	wq.material_override = wm
-	wq.position = pos
-	parent.add_child(wq)
+	glass.material_override = wm
+	glass.set_meta("own_mat",BaseMaterial3D.TRANSPARENCY_DISABLED)
+	frame.add_child(glass)
 
 
 static func _add_banner(parent: Node3D, pos: Vector3, size: Vector2) -> void:
@@ -1016,6 +1212,20 @@ static func _build_market_stall(parent: Node3D, pos: Vector3, mat_wood: Material
 			add_box(st, Vector3(px, 1.05, pz), Vector3(0.10, 2.1, 0.10), mat_wood, false, true)
 	var roof: MeshInstance3D = add_box(st, Vector3(0.0, 2.12, 0.0), Vector3(2.45, 0.14, 1.35), cloth_m, false, true)
 	roof.rotation_degrees = Vector3(12.0, 0.0, 0.0)
+	var trim := StandardMaterial3D.new()
+	trim.albedo_color = Color("f2ce89")
+	for i in range(11):
+		add_box(st, Vector3((i-5)*0.22, 1.90, 0.64), Vector3(0.218, 0.2, 0.045), trim if i%2 else cloth_m, false, false)
+	for row in range(3):
+		var x := (row-1)*0.62
+		var fruit := StandardMaterial3D.new()
+		fruit.albedo_color = [Color("ca4025"),Color("ecaf35"),Color("8eac4b")][row]
+		for z in [-0.28,0.28]:
+			add_box(st, Vector3(x,0.89,z),Vector3(0.59,0.12,0.035),mat_wood,false)
+			add_box(st, Vector3(x+z,0.89,0),Vector3(0.035,0.12,0.54),mat_wood,false)
+		for j in range(10):
+			var center := Vector3(x+0.16*(j%3-1),0.93,0.16*(floori(j/3.0)-1)) if j<9 else Vector3(x+0.06,1.05,0.05)
+			add_cyl(st,center,0.058,0.081,0.14,fruit,8,false,false)
 
 
 static func _well_tex(name: String, tint: Color = Color.WHITE, rough: float = 0.9) -> StandardMaterial3D:
@@ -1092,17 +1302,19 @@ static func _well_bucket(parent: Node3D, pos: Vector3, scale: float, with_handle
 	return b
 
 
-static func _build_village_well(parent: Node3D, pos: Vector3, mat_stone: Material, mat_wood: Material, mat_roof: Material) -> void:
+static func build_stone_well(parent: Node3D, pos: Vector3, mat_stone: Material, forest: bool = false) -> void:
 	## v1.03i: giếng đá vẽ lại chi tiết — thành tròn xếp đá cuội có rêu, bệ đá, nắp đá đẽo từng viên,
 	## khung gỗ sồi có chân đá và thanh chống chéo, mái ván gỗ lợp so le, trục quay quấn thừng, tay quay sắt,
 	## gầu treo trên miệng giếng, nước sâu tối, gầu và đá rơi quanh chân giếng.
 	var w: Node3D = Node3D.new()
-	w.name = "VillageWell"
+	w.name = "ClaraWell" if forest else "VillageWell"
+	if forest:
+		w.scale = Vector3.ONE * 0.82
 	w.position = pos
 	parent.add_child(w)
 	# v1.04j: mái giếng che Kael khi Kael đi lên bậc thang phía sau giếng -> mờ đi như nhà
 	w.add_to_group("occluder_house")
-	w.set_meta("occ_rx", 2.0)
+	w.set_meta("fade_width", 2.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242
 	var shaft_m := _well_tex("shaft")
@@ -1184,7 +1396,7 @@ static func _build_village_well(parent: Node3D, pos: Vector3, mat_stone: Materia
 			var g := Sprite3D.new()
 			g.texture = grass_tex
 			g.pixel_size = 0.0075
-			g.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+			g.shaded = true
 			g.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 			g.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			g.position = Vector3(cos(a) * 1.08, grass_tex.get_height() * g.pixel_size * 0.5 - 0.02, sin(a) * 1.08)
@@ -1204,6 +1416,41 @@ static func _build_village_well(parent: Node3D, pos: Vector3, mat_stone: Materia
 	for px in [-0.98, 0.98]:
 		add_box(w, Vector3(px, 2.36, 0.085), Vector3(0.04, 0.04, 0.02), iron_m, false, false)
 
+	if forest:
+		# Open top keeps Clara and the water visible. Tie her ribbon to the right post.
+		shaft_m.albedo_color = Color("b3bda4")
+		timber_m.albedo_color = Color("b2a695")
+		var cloth := StandardMaterial3D.new()
+		cloth.albedo_color = Color("ca3440")
+		add_box(w,Vector3(0.98,1.39,0),Vector3(0.19,0.11,0.19),cloth,false,false)
+		add_box(w,Vector3(1.02,1.38,0.12),Vector3(0.13,0.135,0.08),cloth,false,false)
+		var tail := add_box(w,Vector3(1.12,1.17,0.13),Vector3(0.105,0.49,0.036),cloth,false,false)
+		tail.rotation.z = 0.42
+		var fold := add_box(w,Vector3(0.98,1.22,0.14),Vector3(0.08,0.34,0.032),cloth,false,false)
+		fold.rotation.z = -0.23
+	else:
+		_well_roof(w,timber_m,shingle_m)
+
+	# trục quay quấn thừng + tay quay sắt + cán gỗ
+	var roller := add_cyl(w, Vector3(0.0, 1.92, 0.0), 0.075, 0.075, 1.84, timber_m, 10, false, true)
+	roller.rotation.z = PI * 0.5
+	var coil := add_cyl(w, Vector3(-0.05, 1.92, 0.0), 0.12, 0.12, 0.50, rope_m, 12, false, false)
+	coil.rotation.z = PI * 0.5
+	add_box(w, Vector3(1.12, 1.92, 0.0), Vector3(0.20, 0.035, 0.035), iron_m, false, false)
+	add_box(w, Vector3(1.21, 1.80, 0.0), Vector3(0.035, 0.26, 0.035), iron_m, false, false)
+	var crank := add_cyl(w, Vector3(1.29, 1.68, 0.0), 0.03, 0.03, 0.18, timber_m, 6, false, false)
+	crank.rotation.z = PI * 0.5
+	# thừng thả xuống, gầu treo trên miệng giếng
+	add_cyl(w, Vector3(0.10, 1.42, 0.0), 0.018, 0.018, 0.92, rope_m, 6, false, false)
+	_well_bucket(w, Vector3(0.10, 0.66, 0.0), 0.9, true)
+	if forest:
+		return
+	# gầu thứ 2 trên bệ, cạnh giếng
+	var b2 := _well_bucket(w, Vector3(0.95, 0.14, 0.72), 1.0, true)
+	b2.rotation.y = 0.6
+
+
+static func _well_roof(w: Node3D, timber_m: Material, shingle_m: Material) -> void:
 	# mái: 2 mặt ván lợp so le, đòn nóc, đầu hồi ván dọc
 	var roof_w := 2.70
 	var half := 0.95
@@ -1235,22 +1482,6 @@ static func _build_village_well(parent: Node3D, pos: Vector3, mat_stone: Materia
 		gab.position = Vector3(px * 1.12, 2.44 + (tan(pitch) * half) * 0.5, 0.0)
 		gab.rotation.y = PI * 0.5
 		w.add_child(gab)
-
-	# trục quay quấn thừng + tay quay sắt + cán gỗ
-	var roller := add_cyl(w, Vector3(0.0, 1.92, 0.0), 0.075, 0.075, 1.84, timber_m, 10, false, true)
-	roller.rotation.z = PI * 0.5
-	var coil := add_cyl(w, Vector3(-0.05, 1.92, 0.0), 0.12, 0.12, 0.50, rope_m, 12, false, false)
-	coil.rotation.z = PI * 0.5
-	add_box(w, Vector3(1.12, 1.92, 0.0), Vector3(0.20, 0.035, 0.035), iron_m, false, false)
-	add_box(w, Vector3(1.21, 1.80, 0.0), Vector3(0.035, 0.26, 0.035), iron_m, false, false)
-	var crank := add_cyl(w, Vector3(1.29, 1.68, 0.0), 0.03, 0.03, 0.18, timber_m, 6, false, false)
-	crank.rotation.z = PI * 0.5
-	# thừng thả xuống, gầu treo trên miệng giếng
-	add_cyl(w, Vector3(0.10, 1.42, 0.0), 0.018, 0.018, 0.92, rope_m, 6, false, false)
-	_well_bucket(w, Vector3(0.10, 0.66, 0.0), 0.9, true)
-	# gầu thứ 2 trên bệ, cạnh giếng
-	var b2 := _well_bucket(w, Vector3(0.95, 0.14, 0.72), 1.0, true)
-	b2.rotation.y = 0.6
 
 
 static func _build_notice_board(parent: Node3D, pos: Vector3) -> void:
@@ -1330,6 +1561,7 @@ static func _build_park_bench(parent: Node3D, pos: Vector3, mat_wood: Material) 
 	## Detailed Slatted Wooden Park Bench with wrought-iron legs & backrest!
 	var b: Node3D = Node3D.new()
 	b.position = pos
+	b.rotation.y = PI
 	parent.add_child(b)
 	var iron: StandardMaterial3D = StandardMaterial3D.new()
 	iron.albedo_color = Color(0.18, 0.20, 0.24)
@@ -1349,11 +1581,15 @@ static func _build_park_bench(parent: Node3D, pos: Vector3, mat_wood: Material) 
 		add_box(b, Vector3(ex, 0.20, -0.18), Vector3(0.06, 0.40, 0.06), iron, false, true)
 		add_box(b, Vector3(ex, 0.38, 0.18), Vector3(0.06, 0.76, 0.06), iron, false, true)
 		add_box(b, Vector3(ex, 0.52, 0.0), Vector3(0.07, 0.05, 0.44), iron, false, false)
+	# Gỗ ghế nhỏ dùng màu và vân thuần, không lấy normal map của mặt ván lớn.
+	mat_wood = mat_wood.duplicate() as StandardMaterial3D
+	mat_wood.normal_enabled = false
+	mat_wood.uv1_scale = Vector3(1,1,1)
 	# Slatted wooden seat (3 planks) + slatted backrest (2 planks)
 	for sz in [-0.14, 0.0, 0.14]:
-		add_box(b, Vector3(0.0, 0.38, sz), Vector3(1.40, 0.045, 0.11), mat_wood, false, true)
+		add_box(b, Vector3(0.0, 0.38, sz), Vector3(1.40, 0.045, 0.11), mat_wood, false, false)
 	for by in [0.56, 0.70]:
-		var sl: MeshInstance3D = add_box(b, Vector3(0.0, by, 0.21), Vector3(1.40, 0.09, 0.045), mat_wood, false, true)
+		var sl: MeshInstance3D = add_box(b, Vector3(0.0, by, 0.235), Vector3(1.40, 0.09, 0.045), mat_wood, false, false)
 		sl.rotation_degrees = Vector3(10.0, 0.0, 0.0)
 
 
@@ -1385,7 +1621,7 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 	## bậc đá bán nguyệt trước cửa, hàng rào sắt hai bên, bồn đá xanh đồng trước sân, lá thu rụng.
 	## pos = chân mặt tiền, chính giữa cửa; nhà quay mặt về +z.
 	const S: float = 0.021  # 1px ảnh mặt tiền = 0.021 m (cửa ~2.1 m, cao hơn Kael rõ)
-	const DEPTH: float = 7.6
+	const DEPTH: float = 6.6
 	var c: Node3D = Node3D.new()
 	c.position = pos
 	c.set_meta("vlift_children", true)   # village_levels: nền nhà thờ cao hơn sân trước
@@ -1465,7 +1701,9 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 		c.add_child(fq)
 
 	# 3. Sân lát đá + bậc bán nguyệt trước cửa
-	var yard: MeshInstance3D = add_box(c, Vector3(0.0, 0.012, 1.6), Vector3(fw + 0.6, 0.024, 3.2), mat_cobble, false, false)
+	var court := mat_cobble.duplicate() as StandardMaterial3D
+	court.uv1_scale = Vector3(6.3,5.6,1.0)
+	var yard: MeshInstance3D = add_box(c, Vector3(0.0, 0.012, 4.3), Vector3(fw - 0.25, 0.024, 8.6), court, false, false)
 	yard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var step_m: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(1.6, 0.4, 1.0), 0.92, Color(0.72, 0.68, 0.58))
 	var step_r: Array = [1.55, 1.25, 0.95]
@@ -1473,10 +1711,10 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 		add_cyl(c, Vector3(0.0, 0.05 * float(k + 1), 0.0), step_r[k], step_r[k], 0.1 * float(k + 1), step_m, 24, false, true)
 
 	# 4. Hàng rào sắt hai bên cửa (trụ đá ở đầu, chấn song có mũi giáo)
-	var fence_z: float = 1.25
+	var fence_z: float = 8.2
 	var fence_h: float = 0.95
 	for sd in [-1.0, 1.0]:
-		var x_in: float = sd * 1.75
+		var x_in: float = sd * 2.25
 		var x_out: float = sd * (wing_out - 0.1)
 		add_box(c, Vector3(x_in, 0.62, fence_z), Vector3(0.34, 1.24, 0.34), warm_stone, false, true)
 		add_box(c, Vector3(x_in, 1.28, fence_z), Vector3(0.42, 0.10, 0.42), mat_stone, false, false)
@@ -1491,8 +1729,8 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 			var bx: float = mid - run * 0.5 + run * float(b) / float(nb)
 			add_box(c, Vector3(bx, fence_h * 0.5 + 0.04, fence_z), Vector3(0.028, fence_h, 0.028), iron_m, false, false)
 			add_box(c, Vector3(bx, fence_h + 0.1, fence_z), Vector3(0.06, 0.07, 0.06), iron_m, false, false)
-		# đoạn rào quay vào tường ở góc ngoài
-		add_box(c, Vector3(x_out, fence_h * 0.5, fence_z * 0.5), Vector3(0.05, fence_h, fence_z), iron_m, false, false)
+		# Bó vỉa thấp dọc hai cạnh sân.
+		add_box(c, Vector3(x_out, 0.08, fence_z * 0.5), Vector3(0.2, 0.16, fence_z), warm_stone, false, true)
 		# va chạm: một khối vô hình cho cả đoạn rào
 		var sb: StaticBody3D = StaticBody3D.new()
 		var cs: CollisionShape3D = CollisionShape3D.new()
@@ -1504,8 +1742,8 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 		c.add_child(sb)
 
 	# 5. Bồn đá xanh đồng trước sân (như ảnh mẫu)
-	var ux: float = 2.5
-	var uz: float = 2.3
+	var ux: float = 4.12
+	var uz: float = 6.65
 	add_box(c, Vector3(ux, 0.2, uz), Vector3(0.75, 0.4, 0.75), mat_stone, true, true)
 	add_cyl(c, Vector3(ux, 0.75, uz), 0.13, 0.18, 0.75, bronze_m, 10, false, true)
 	add_cyl(c, Vector3(ux, 1.32, uz), 0.62, 0.16, 0.42, bronze_m, 14, false, true)
@@ -1513,8 +1751,8 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 
 	# 6. Cây thu lá cam quanh nhà thờ + lá rụng
 	var autumn: Color = Color(1.35, 0.74, 0.46)
-	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(-wing_out - 2.8, 0.0, -1.4), 0.048, true, autumn))  # tán không chạm tường
-	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(wing_out + 2.6, 0.0, -5.2), 0.044, true, autumn))
+	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(-wing_out - 1.3, 0.0, 2.1), 0.048, true, autumn))  # tán không chạm tường
+	_tag_tree(add_prop_spr(c, "res://assets/env/tree_oak.png", Vector3(wing_out + 1.7, 0.0, -3.6), 0.044, true, autumn))
 	var leaf_m: StandardMaterial3D = StandardMaterial3D.new()
 	leaf_m.albedo_color = Color(0.62, 0.26, 0.12)
 	leaf_m.roughness = 1.0
@@ -1530,36 +1768,94 @@ static func _build_cruciform_church(parent: Node3D, pos: Vector3, mat_stone: Mat
 
 
 static func _build_garan_forge(parent: Node3D, pos: Vector3, mat_stone: Material, mat_roof: Material) -> OmniLight3D:
-	## 100% STRAIGHT compact stone & timber blacksmith forge!
-	var f: Node3D = Node3D.new()
+	var f := Node3D.new()
 	f.position = pos
-	f.scale = Vector3.ONE * 1.3
+	f.name = "GaranSmithy"
 	parent.add_child(f)
-	f.add_to_group("occluder_house")
-	var timber: StandardMaterial3D = make_mat("res://assets/hd2d/gable_timber.png", Vector3(1.8, 1.2, 1.0), 0.88, Color(0.90, 0.86, 0.80))
-	add_box(f, Vector3(0.0, 1.15, 0.0), Vector3(3.6, 2.3, 2.9), timber, true, true)
-	var rm: MeshInstance3D = MeshInstance3D.new()
-	var pm: PrismMesh = PrismMesh.new()
-	pm.size = Vector3(3.4, 1.65, 4.1)
-	rm.mesh = pm
-	rm.material_override = mat_roof
-	rm.position = Vector3(0.0, 3.1, 0.0)
-	rm.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-	f.add_child(rm)
-	add_box(f, Vector3(-2.1, 1.85, 0.1), Vector3(1.05, 3.7, 1.15), mat_stone, true, true)
-	var fire_m: StandardMaterial3D = StandardMaterial3D.new()
-	fire_m.albedo_color = Color(1.0, 0.36, 0.08)
-	fire_m.emission_enabled = true
-	fire_m.emission = Color(1.0, 0.40, 0.08)
-	fire_m.emission_energy_multiplier = 2.0
-	add_box(f, Vector3(-2.1, 0.64, 0.70), Vector3(0.62, 0.42, 0.12), fire_m, false, false)
-	add_prop_spr(f, "res://assets/env/anvil.png", Vector3(2.5, 0.0, 1.1), 0.025, true)
-	var fl: OmniLight3D = OmniLight3D.new()
-	fl.light_color = Color(1.0, 0.46, 0.14)
-	fl.light_energy = 1.8
-	fl.omni_range = 6.2
-	fl.position = Vector3(-2.1, 0.95, 1.25)
+	var oak := make_mat("res://assets/hd2d/wood_carved.png",Vector3.ONE,0.9,Color("99694c"))
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color("393941")
+	iron.metallic = 0.42
+	var ash := StandardMaterial3D.new()
+	ash.albedo_color = Color("231e22")
+	add_box(f,Vector3(0,-0.09,0),Vector3(5.6,0.21,3.9),mat_stone,false)
+	add_box(f,Vector3(0,1.45,-1.64),Vector3(5.2,2.9,0.26),mat_stone)
+	for x in [-2.45,2.45]:
+		for z in [-1.45,1.41]:
+			add_box(f,Vector3(x,1.51,z),Vector3(0.24,3.02,0.24),oak)
+			add_box(f,Vector3(x,0.21,z),Vector3(0.42,0.42,0.42),mat_stone)
+			for y in [0.51,2.58]:
+				add_box(f,Vector3(x,y,z),Vector3(0.27,0.11,0.27),iron,false)
+			add_box(f,Vector3(x*0.84,2.57,z),Vector3(0.16,1.08,0.17),oak,false).rotation.z = signf(x)*0.78
+	# Only the canopy fades as Kael steps underneath.
+	var canopy := Node3D.new()
+	canopy.position.z = 1.91
+	f.add_child(canopy)
+	canopy.add_to_group("occluder_house")
+	canopy.set_meta("fade_width",3.1)
+	for side in [-1,1]:
+		var z: float = side*1.02-1.91
+		add_box(canopy,Vector3(0,3.47,z),Vector3(5.98,0.16,2.34),mat_roof,false).rotation.x=side*0.47
+		add_box(canopy,Vector3(0,2.91,side*1.98-1.91),Vector3(6.04,0.18,0.18),oak,false)
+	add_box(canopy,Vector3(0,4.02,-1.91),Vector3(6.1,0.16,0.22),iron,false)
+	# Stone firebox with a recessed bed of coals and stepped flue.
+	add_box(f,Vector3(-1.18,0.36,-0.59),Vector3(1.86,0.72,1.82),mat_stone)
+	for x in [-1.93,-0.43]:
+		add_box(f,Vector3(x,1.16,-0.7),Vector3(0.36,0.9,1.6),mat_stone)
+	add_box(f,Vector3(-1.18,1.15,-1.36),Vector3(1.15,0.88,0.17),ash,false)
+	add_box(f,Vector3(-1.18,0.76,-0.49),Vector3(1.15,0.09,1.42),ash,false)
+	for j in range(4):
+		add_box(f,Vector3(-1.18,1.74+j*0.23,-0.68),Vector3(2.03-j*0.29,0.24,1.8-j*0.23),mat_stone)
+	add_box(f,Vector3(-1.18,3.46,-0.68),Vector3(0.91,2.12,0.95),mat_stone)
+	add_box(f,Vector3(-1.18,4.55,-0.68),Vector3(1.14,0.19,1.15),iron,false)
+	var fl := OmniLight3D.new()
+	fl.light_color = Color("ff893b")
+	fl.light_energy = 2.2
+	fl.omni_range = 4.6
+	fl.position = Vector3(-1.18,1.12,0.2)
 	f.add_child(fl)
+	var ember := StandardMaterial3D.new()
+	ember.albedo_color = Color("ff7320")
+	ember.emission_enabled = true
+	ember.emission = Color("ff5c0b")
+	for i in range(9):
+		add_box(fl,Vector3((i%3-1)*0.29,-0.3,-0.22-0.27*int(i/3)),Vector3(0.24,0.09+0.04*(i%2),0.21),ember,false,false)
+	fl.visible=false
+	# Workbench, hanging tongs, billets and horned anvil on a banded stump.
+	add_box(f,Vector3(1.18,0.41,-1.03),Vector3(1.93,0.82,0.8),oak)
+	for i in range(4):
+		var x := 0.45+0.47*i
+		add_box(f,Vector3(x,1.65,-1.41),Vector3(0.06,0.78,0.08),oak,false)
+		add_box(f,Vector3(x,1.99,-1.39),Vector3(0.31,0.15,0.14),iron,false)
+		add_box(f,Vector3(x,0.9,-0.99),Vector3(0.38,0.14,0.3),iron,false)
+	# The smith's 34-pixel figure is about 1.19 units tall. Face at 16 pixels.
+	var anvil := Node3D.new()
+	anvil.name = "Anvil"
+	anvil.position = Vector3(1.18,0.015,1.18)
+	f.add_child(anvil)
+	var steel := iron.duplicate() as StandardMaterial3D
+	steel.albedo_color = Color("858991")
+	steel.roughness = 0.48
+	add_box(anvil,Vector3(0,0.146,0),Vector3(0.39,0.292,0.36),oak,false)
+	for y in [0.052,0.253]:
+		add_box(anvil,Vector3(0,y,0),Vector3(0.408,0.036,0.375),iron,false)
+	add_box(anvil,Vector3(0,0.317,0),Vector3(0.398,0.05,0.31),iron,false)
+	add_box(anvil,Vector3(0,0.395,0),Vector3(0.205,0.11,0.18),iron,false)
+	add_box(anvil,Vector3(0,0.456,0),Vector3(0.32,0.035,0.195),iron,false)
+	add_box(anvil,Vector3(0,0.505,0),Vector3(0.518,0.077,0.213),iron,false)
+	add_box(anvil,Vector3(0,0.552,0),Vector3(0.528,0.016,0.217),steel,false)
+	var horn := MeshInstance3D.new()
+	var taper := CylinderMesh.new()
+	taper.bottom_radius = 0.085
+	taper.top_radius = 0.012
+	taper.height = 0.235
+	taper.radial_segments = 8
+	horn.mesh = taper
+	horn.material_override = steel
+	horn.position = Vector3(0.372,0.489,0)
+	horn.rotation.z = -PI*0.5+0.18
+	anvil.add_child(horn)
+	_footprint(anvil,Vector3(0.61,0.56,0.375),0.048)
 	return fl
 
 
@@ -1604,7 +1900,7 @@ static func _build_graveyard(parent: Node3D, pos: Vector3, mat_stone: Material, 
 	iron.albedo_color = Color(0.22, 0.24, 0.28)
 	iron.metallic = 0.55
 	iron.roughness = 0.60
-	_build_wide_yard_fence(g, Vector3.ZERO, 9.2, 7.6, iron)
+	_build_wide_yard_fence(g, Vector3.ZERO, 13.0, 10.76, iron)
 	add_box(g, Vector3(2.4, 0.85, -1.8), Vector3(1.9, 1.7, 1.8), mat_stone, true, true)
 	var rm: MeshInstance3D = MeshInstance3D.new()
 	var pm: PrismMesh = PrismMesh.new()
@@ -1613,95 +1909,123 @@ static func _build_graveyard(parent: Node3D, pos: Vector3, mat_stone: Material, 
 	rm.material_override = mat_roof
 	rm.position = Vector3(2.4, 2.15, -1.8)
 	g.add_child(rm)
-	for gx in [-3.2, -1.8, -0.4, 1.0]:
-		for gz in [-2.0, 0.0, 1.8]:
-			add_box(g, Vector3(gx, 0.38, gz), Vector3(0.42, 0.76, 0.16), mat_stone, false, true)
+	for gx in [-5.1, -3.55, -1.85, 1.5, 3.1, 4.85]:
+		for gz in [-3.85, -2.0, 0.0, 1.8]:
+			# Chừa chòi gác bên phải và mộ mới ở hàng trước bên trái.
+			if (gx > 0 and gx < 4 and gz == -2.0) or (gx == -1.85 and gz > 0):
+				continue
+			add_box(g, Vector3(gx, 0.38, gz), Vector3(0.42, 0.76, 0.16), mat_stone, true, true)
 
 
-static func _build_lantern(parent: Node3D, pos: Vector3, list: Array) -> void:
-	## v0.96: đèn đường sắt rèn chi tiết (người dùng yêu cầu): bệ đá 2 tầng, cột loe chân có đai,
-	## tay đỡ uốn, lồng đèn lục giác 6 khung + kính sáng, mái chóp, núm và móc treo trên đỉnh.
-	var lamp: Node3D = Node3D.new()
+# One shared mesh per style. Merge static fittings by finish instead of drawing each rivet.
+static var _lantern_models := {}
+
+
+static func _strut(root: Node3D, a: Vector3, b: Vector3, width: float, finish: Material) -> void:
+	var piece := add_box(root,(a+b)*0.5,Vector3(width,a.distance_to(b),width),finish,false,false)
+	piece.basis = Basis(Quaternion(Vector3.UP,(b-a).normalized()))
+
+
+static func _lantern_frame(lake: bool, y: float) -> ArrayMesh:
+	if _lantern_models.has(y):
+		return _lantern_models[y]
+	var root := Node3D.new()
+	var iron := make_mat("",Vector3.ONE,0.49,Color("39383b"))
+	iron.metallic = 0.52
+	var bronze := make_mat("",Vector3.ONE,0.38,Color("c69554"))
+	bronze.metallic = 0.58
+	var copper := make_mat("",Vector3.ONE,0.62,Color("44615b"))
+	copper.metallic = 0.42
+	var stone := _well_tex("coping",Color("bcb7a3"))
+	var oak := _well_tex("timber")
+	# Chamfered socket, mounting plate, fluted post and ferrules.
+	add_cyl(root,Vector3.UP*0.075,0.255,0.285,0.15,stone,8)
+	add_cyl(root,Vector3.UP*0.19,0.208,0.252,0.08,stone,8)
+	add_cyl(root,Vector3.UP*0.255,0.18,0.20,0.05,iron,8)
+	for i in range(4):
+		var a := i*PI*0.5+PI*0.25
+		add_cyl(root,Vector3(cos(a)*0.145,0.295,sin(a)*0.145),0.026,0.026,0.04,bronze,6)
+	var top := y-0.38
+	if lake:
+		add_box(root,Vector3.UP*((top+0.28)*0.5),Vector3(0.18,top-0.28,0.18),oak,false)
+		for h in [0.36,top-0.08]:
+			add_box(root,Vector3.UP*h,Vector3(0.205,0.07,0.205),iron,false)
+			add_cyl(root,Vector3(0,h,0.11),0.022,0.022,0.025,bronze,6).rotation.x = PI/2
+	else:
+		add_cyl(root,Vector3.UP*0.45,0.087,0.135,0.35,iron,10)
+		add_cyl(root,Vector3.UP*((top+0.60)*0.5),0.064,0.080,top-0.60,iron,10)
+		for h in [0.34,0.61,0.68,top-0.3,top-0.06]:
+			var radius := 0.144 if h<0.4 else 0.096
+			add_cyl(root,Vector3.UP*h,radius,radius,0.037,bronze,10)
+		for i in range(4):
+			var side := Vector3.RIGHT.rotated(Vector3.UP,i*PI*0.5)
+			_strut(root,Vector3.UP*0.69+side*0.078,Vector3.UP*(top-0.30)+side*0.066,0.021,bronze)
+			_strut(root,Vector3.UP*(top-0.25),Vector3.UP*(top+0.045)+side*0.19,0.046,iron)
+	# Splayed glazing bars, divided transom and a ribbed copper rain cap.
+	add_cyl(root,Vector3.UP*(y-0.35),0.235,0.11,0.12,iron,6)
+	add_cyl(root,Vector3.UP*(y-0.285),0.247,0.247,0.034,bronze,6)
+	add_cyl(root,Vector3.UP*(y-0.247),0.206,0.237,0.048,iron,6)
+	add_cyl(root,Vector3.UP*(y+0.135),0.256,0.256,0.023,bronze,6)
+	add_cyl(root,Vector3.UP*(y+0.251),0.295,0.26,0.052,iron,6)
+	add_cyl(root,Vector3.UP*(y+0.293),0.329,0.329,0.034,bronze,6)
+	add_cyl(root,Vector3.UP*(y+0.417),0.073,0.33,0.22,copper,6)
+	for i in range(6):
+		var angle := TAU*i/6.0
+		var v := Vector3(sin(angle),0,cos(angle))
+		_strut(root,v*0.197+Vector3.UP*(y-0.24),v*0.255+Vector3.UP*(y+0.24),0.039,iron)
+		_strut(root,v*0.328+Vector3.UP*(y+0.31),v*0.071+Vector3.UP*(y+0.531),0.023,bronze)
+	add_cyl(root,Vector3.UP*(y+0.546),0.064,0.085,0.054,iron,8)
+	add_cyl(root,Vector3.UP*(y+0.622),0.008,0.066,0.116,bronze,8)
+	var merged := ArrayMesh.new()
+	var batches := {}
+	for part in root.get_children():
+		var finish: Material = part.material_override
+		if not batches.has(finish):
+			var tool := SurfaceTool.new()
+			tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+			tool.set_material(finish)
+			batches[finish] = tool
+		batches[finish].append_from(part.mesh,0,part.transform)
+	for batch in batches.values():
+		batch.commit(merged)
+	root.free()
+	_lantern_models[y] = merged
+	return merged
+
+
+static func build_lantern(parent: Node3D, pos: Vector3, lake: bool = false, trail: bool = false) -> OmniLight3D:
+	var lamp := Node3D.new()
+	lamp.name = "TrailLantern" if trail else ("LakesideLantern" if lake else "PeacehavenLantern")
 	lamp.position = pos
-	parent.add_child(lamp)
-	var iron: StandardMaterial3D = StandardMaterial3D.new()
-	iron.albedo_color = Color(0.13, 0.14, 0.16)
-	iron.metallic = 0.6
-	iron.roughness = 0.45
-	var brass: StandardMaterial3D = StandardMaterial3D.new()
-	brass.albedo_color = Color(0.62, 0.48, 0.24)
-	brass.metallic = 0.7
-	brass.roughness = 0.35
-	var stone: StandardMaterial3D = make_mat("res://assets/hd2d/wall_stone.png", Vector3(0.5, 0.4, 1.0), 0.92, Color(0.70, 0.67, 0.60))
-	var glow: StandardMaterial3D = StandardMaterial3D.new()
-	glow.albedo_color = Color(1.0, 0.70, 0.34)
-	glow.emission_enabled = true
-	glow.emission = Color(1.0, 0.58, 0.18)
-	glow.emission_energy_multiplier = 1.3
-	var flame: StandardMaterial3D = StandardMaterial3D.new()
-	flame.albedo_color = Color(1.0, 0.95, 0.7)
-	flame.emission_enabled = true
-	flame.emission = Color(1.0, 0.85, 0.45)
-	flame.emission_energy_multiplier = 4.0
-
-	# bệ đá hai tầng
-	add_box(lamp, Vector3(0.0, 0.09, 0.0), Vector3(0.46, 0.18, 0.46), stone, true, true)
-	add_box(lamp, Vector3(0.0, 0.23, 0.0), Vector3(0.34, 0.10, 0.34), stone, false, true)
-	# chân cột loe + các đai
-	add_cyl(lamp, Vector3(0.0, 0.42, 0.0), 0.06, 0.12, 0.28, iron, 8, false, true)
-	add_cyl(lamp, Vector3(0.0, 0.58, 0.0), 0.085, 0.085, 0.05, brass, 8, false, false)
-	add_cyl(lamp, Vector3(0.0, 1.22, 0.0), 0.045, 0.055, 1.25, iron, 8, false, true)
-	add_cyl(lamp, Vector3(0.0, 1.10, 0.0), 0.07, 0.07, 0.04, iron, 8, false, false)
-	add_cyl(lamp, Vector3(0.0, 1.86, 0.0), 0.075, 0.05, 0.06, brass, 8, false, false)
-	# tay đỡ uốn (bốn nhánh xiên từ cột lên đáy lồng đèn) + đĩa đỡ
-	for k in range(4):
-		var arm: MeshInstance3D = add_box(lamp, Vector3(0.0, 1.88, 0.0), Vector3(0.022, 0.24, 0.022), iron, false, false)
-		var ang: float = float(k) * PI * 0.5 + PI * 0.25
-		arm.rotation = Vector3(0.0, ang, 0.55)
-		arm.position = Vector3(cos(ang) * 0.07, 1.94, -sin(ang) * 0.07)
-		add_cyl(lamp, Vector3(cos(ang) * 0.13, 1.84, -sin(ang) * 0.13), 0.022, 0.022, 0.022, iron, 6, false, false)
-	add_cyl(lamp, Vector3(0.0, 2.02, 0.0), 0.20, 0.13, 0.06, iron, 6, false, true)
-	add_cyl(lamp, Vector3(0.0, 1.96, 0.0), 0.0, 0.05, 0.08, iron, 6, false, false)
-	# lồng đèn lục giác: kính sáng + ngọn lửa + 6 khung đứng + đai trên dưới
-	add_cyl(lamp, Vector3(0.0, 2.24, 0.0), 0.17, 0.14, 0.38, glow, 6, false, false)
-	add_cyl(lamp, Vector3(0.0, 2.20, 0.0), 0.0, 0.035, 0.12, flame, 6, false, false)
-	for k in range(6):
-		var a: float = float(k) * TAU / 6.0
-		add_box(lamp, Vector3(cos(a) * 0.165, 2.24, sin(a) * 0.165), Vector3(0.026, 0.42, 0.026), iron, false, false)
-	add_cyl(lamp, Vector3(0.0, 2.06, 0.0), 0.16, 0.16, 0.03, iron, 6, false, false)
-	add_cyl(lamp, Vector3(0.0, 2.43, 0.0), 0.20, 0.20, 0.035, iron, 6, false, false)
-	# mái chóp + vành mái + núm đồng + móc
-	add_cyl(lamp, Vector3(0.0, 2.55, 0.0), 0.05, 0.25, 0.20, iron, 6, false, true)
-	add_cyl(lamp, Vector3(0.0, 2.68, 0.0), 0.03, 0.05, 0.08, iron, 6, false, false)
-	var knob: MeshInstance3D = MeshInstance3D.new()
-	var sm: SphereMesh = SphereMesh.new()
-	sm.radius = 0.045
-	sm.height = 0.09
-	sm.radial_segments = 8
-	sm.rings = 4
-	knob.mesh = sm
-	knob.material_override = brass
-	knob.position = Vector3(0.0, 2.76, 0.0)
-	lamp.add_child(knob)
-	var ring: MeshInstance3D = MeshInstance3D.new()
-	var tm: TorusMesh = TorusMesh.new()
-	tm.inner_radius = 0.03
-	tm.outer_radius = 0.05
-	tm.rings = 8
-	tm.ring_segments = 4
-	ring.mesh = tm
-	ring.material_override = iron
-	ring.rotation.x = PI * 0.5
-	ring.position = Vector3(0.0, 2.84, 0.0)
-	lamp.add_child(ring)
-
-	var ol: OmniLight3D = OmniLight3D.new()
-	ol.light_color = Color(1.0, 0.78, 0.38)
-	ol.light_energy = 0.45
-	ol.omni_range = 7.8
-	ol.position = pos + Vector3(0.0, 2.25, 0.0)
-	parent.add_child(ol)
-	list.append(ol)
+	parent.add_child(lamp,true)
+	var y := 1.76 if trail else (1.24 if lake else 2.14)
+	var frame := MeshInstance3D.new()
+	frame.mesh = _lantern_frame(lake,y)
+	lamp.add_child(frame)
+	var body := StaticBody3D.new()
+	var hit := CollisionShape3D.new()
+	var foot := CylinderShape3D.new()
+	foot.radius = 0.245
+	foot.height = y-0.25
+	hit.shape = foot
+	hit.position.y = foot.height*0.5
+	body.add_child(hit)
+	lamp.add_child(body)
+	var glass := ShaderMaterial.new()
+	glass.shader = preload("res://shaders/lantern_glass.gdshader")
+	glass.set_shader_parameter("phase",pos.x*1.37+pos.z)
+	add_cyl(lamp,Vector3.UP*y,0.242,0.183,0.47,glass,6,false,false)
+	var ol := OmniLight3D.new()
+	ol.light_color = Color("ffb660")
+	ol.light_energy = 0.0
+	ol.omni_range = 3.8 if lake else 6.4
+	ol.position = Vector3(0,y,0)
+	ol.shadow_enabled = false
+	ol.set_meta("glass",glass)
+	ol.set_meta("power",0.54 if lake else 1.0)
+	ol.add_to_group("outdoor_lanterns")
+	lamp.add_child(ol)
+	return ol
 
 
 # ==============================================================================
@@ -1773,6 +2097,11 @@ static func build_church_crypt(parent: Node3D) -> Dictionary:
 	diary.position = Vector3(-2.8, 1.02, 2.8)
 	parent.add_child(diary)
 	refs["diary_node"] = diary
+	var parchment := StandardMaterial3D.new()
+	parchment.albedo_color = Color("d7b886")
+	add_box(diary, Vector3(0.012,0,0.01), Vector3(0.37,0.042,0.28), parchment,false,false)
+	add_box(diary, Vector3(-0.14,0.038,0), Vector3(0.018,0.008,0.26), parchment,false,false)
+	add_box(diary, Vector3(0.13,0.04,0),Vector3(0.12,0.012,0.045),parchment,false,false)
 
 	_build_crypt_candles(parent, refs)
 	return refs
@@ -2163,3 +2492,129 @@ static func build_dawnlight_woods(parent: Node3D) -> Dictionary:
 		_tag_tree(add_prop_spr(parent, tp, Vector3(tx, 0.0, tz), 0.056, true))
 
 	return refs
+
+
+# Cụm đạo cụ theo sân. Mỗi cụm là một lưới dùng chung vật liệu.
+static func _yard_mesh(parent: Node3D, pos: Vector3, st: SurfaceTool, name: String) -> void:
+	var prop := MeshInstance3D.new()
+	prop.name = name
+	prop.position = pos
+	prop.mesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.92
+	prop.material_override = mat
+	parent.add_child(prop,true)
+	if name == "Beehive":
+		_footprint(prop,Vector3(0.89,1.2,0.82))
+	elif name == "OakChest":
+		_footprint(prop,Vector3(0.95,0.61,0.62))
+	elif name == "Laundry":
+		_footprint(prop,Vector3(3.05,1.72,0.1))
+
+
+static func _clothesline(parent: Node3D, p: Vector2, variant: int) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var oak := Color("64442e")
+	for x in [-1.48,1.48]:
+		_window_part(st,Vector3(x,0.91,0),Vector3(0.095,1.82,0.095),oak)
+		_window_part(st,Vector3(x,0.12,0),Vector3(0.21,0.24,0.21),Color("756858"))
+		_window_part(st,Vector3(x,1.67,0),Vector3(0.128,0.1,0.128),Color("c29560"))
+	var previous := Vector3(-1.48,1.67,0)
+	for j in range(1,13):
+		var t := j/12.0
+		var next := Vector3(2.96*t-1.48,1.67-0.64*t*(1-t),0)
+		var diff := next-previous
+		for k in range(4):
+			_window_part(st,previous+diff*((k+0.5)/4.0),Vector3(0.064,0.029,0.028),Color("99744a"))
+		previous=next
+	var palette := [Color("ede0bc"),Color("648694"),Color("bf7962"),Color("e1c58e"),Color("87936b")]
+	for j in range(5):
+		var x := (j-2)*0.55
+		var top := 1.51+0.16*x*x/(1.48*1.48)
+		var c: Color = palette[(j+variant)%5]
+		var length_m := [0.54,0.68,0.45,0.6,0.72][j] as float
+		var w := 0.34 if j%2==0 else 0.415
+		for strip in range(6):
+			var fold := sin(strip*2.7+variant)
+			_window_part(st,Vector3(x+(strip-2.5)*w/6,top-length_m*0.5+fold*0.009,0.015+fold*0.015),Vector3(w/6+0.002,length_m,0.032),c.darkened(0.065*(1.0+fold)))
+		for side in [-1,1]:
+			_window_part(st,Vector3(x+side*0.115,top,0.037),Vector3(0.032,0.093,0.048),Color("c19363"))
+			if j%2==0:
+				_window_part(st,Vector3(x+side*0.205,top-0.105,0.016),Vector3(0.09,0.175,0.039),c)
+		_window_part(st,Vector3(x,top-length_m+0.045,0.043),Vector3(w,0.023,0.014),c.darkened(0.22))
+	_yard_mesh(parent,Vector3(p.x,0,p.y),st,"Laundry")
+
+
+static func _porch_chest(parent: Node3D, p: Vector2) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var iron := Color("3c3934")
+	for i in range(4):
+		_window_part(st,Vector3(0,0.08+i*0.119,0),Vector3(0.9,0.111,0.55),Color("855532").lightened(0.04*(i%2)))
+	_window_part(st,Vector3(0,0.54,0),Vector3(0.95,0.095,0.59),Color("a67445"))
+	for side in [-1,1]:
+		var x: float = side*0.315
+		_window_part(st,Vector3(x,0.305,0),Vector3(0.065,0.605,0.60),iron)
+		for y in [0.09,0.40,0.54]:
+			_window_part(st,Vector3(x,y,0.306),Vector3(0.035,0.035,0.017),Color("c4a36a"))
+	_window_part(st,Vector3(0,0.48,0.304),Vector3(0.135,0.19,0.034),Color("bd914a"))
+	_window_part(st,Vector3(0,0.46,0.33),Vector3(0.038,0.072,0.02),iron)
+	_yard_mesh(parent,Vector3(p.x,0,p.y),st,"OakChest")
+
+
+static func _home_details(parent: Node3D) -> void:
+	var lines := [Vector2(-2.15,-10.45),Vector2(18.4,14.85),Vector2(2.0,19.2),Vector2(23.1,19.3)]
+	for i in range(lines.size()):
+		_clothesline(parent,lines[i],i)
+	for p in [Vector2(-17.2,9.8),Vector2(18.1,3.05),Vector2(13.85,-8.05),Vector2(18.45,13.85),Vector2(9.05,13.75),Vector2(-7.98,-8.2),Vector2(7.8,-7.55),Vector2(1.25,-16.58),Vector2(29.75,-18.1),Vector2(37.45,-9.28),Vector2(25.15,8.03),Vector2(17.48,24.26)]:
+		_porch_chest(parent,p)
+
+static func _apiary_box(parent: Node3D,p: Vector2) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var oak := Color("64412a")
+	for x in [-0.32,0.32]:
+		_window_part(st,Vector3(x,0.15,0),Vector3(0.11,0.3,0.61),oak)
+	for j in range(5):
+		_window_part(st,Vector3(0,0.34+j*0.14,0),Vector3(0.84,0.14,0.65),Color("bd823f").lightened(0.09*(j%2)))
+	_window_part(st,Vector3(0,0.43,0.333),Vector3(0.43,0.07,0.03),Color("281d19"))
+	_window_part(st,Vector3(0,0.37,0.43),Vector3(0.58,0.055,0.23),oak)
+	for i in range(4):
+		_window_part(st,Vector3(0,1.01+i*0.065,0),Vector3(1.05-i*0.23,0.07,0.86),Color("485555").lightened(i*0.06))
+	_yard_mesh(parent,Vector3(p.x,0,p.y),st,"Beehive")
+
+# One roofless opening shared by the two trails.
+const SOUTH_POSTS=[Vector3(-2.5,0,38.5),Vector3(17.5,0,43.74)]
+
+static func _south_gate(parent:Node3D,stone:Material,wood:Material) -> void:
+	var gate=Node3D.new()
+	gate.name="PeacehavenSouthGate"
+	gate.set_meta("vroad",true)
+	parent.add_child(gate)
+	for p in SOUTH_POSTS:
+		add_box(gate,p+Vector3.UP*.24,Vector3(.76,.48,.76),stone)
+		add_box(gate,p+Vector3.UP*1.53,Vector3(.4,2.25,.4),wood,false)
+		add_box(gate,p+Vector3.UP*2.67,Vector3(.58,.13,.58),wood,false)
+		var glass=ShaderMaterial.new()
+		glass.shader=preload("res://shaders/lantern_glass.gdshader")
+		glass.set_shader_parameter("burn",1.4)
+		add_cyl(gate,p+Vector3.UP*2.96,.19,.2,.47,glass,6,false,false)
+		add_cyl(gate,p+Vector3.UP*3.22,.12,.26,.12,wood,6)
+		var light=OmniLight3D.new()
+		gate.add_child(light)
+		light.light_color=Color("ffbd77")
+		light.light_energy=1.5
+		light.omni_range=5
+		light.position=p+Vector3.UP*2.98
+	var sign_pos=SOUTH_POSTS[1]+Vector3(-.85,1.96,.26)
+	add_box(gate,sign_pos,Vector3(3.42,.69,.14),wood,false)
+	var plate=Label3D.new()
+	gate.add_child(plate)
+	plate.position=sign_pos+Vector3(0,0,.09)
+	plate.text="PEACEHAVEN"
+	plate.pixel_size=.011
+	plate.font_size=38
+	plate.modulate=Color("ffdf99")
+	plate.outline_size=5

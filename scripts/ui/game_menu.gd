@@ -37,6 +37,7 @@ var rows: Array = []           # mỗi dòng: {text, desc, enabled, cb, adjust(o
 var _t := 0.0
 var _confirm := ""             # hỏi lại trước khi tải / thoát
 
+var regional:=false
 var map_tex: TextureRect
 var pin: TextureRect
 var pin_label: Label
@@ -102,12 +103,16 @@ func _build() -> void:
 	var under := _rect(Vector2.ZERO, Vector2(W, H), Color(0.05, 0.035, 0.02, 1.0))
 	under.name = "Under"
 	map_tex = TextureRect.new()
-	map_tex.texture = _tex("res://assets/ui/world_map.jpg")
+	map_tex.texture = _tex("res://assets/ui/atlas.webp")
 	map_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	map_tex.stretch_mode = TextureRect.STRETCH_SCALE
 	map_tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	map_tex.size = Vector2(W, H)
-	map_tex.modulate = Color(1.0, 0.92, 0.78)
+	map_tex.size = Vector2(226,245)
+	map_tex.position=Vector2(129,9)
+	var map_ink:=ShaderMaterial.new()
+	map_ink.shader=preload("res://shaders/atlas_menu.gdshader")
+	map_ink.set_shader_parameter("original",_tex("res://assets/ui/aethelgard.webp"))
+	map_tex.material=map_ink
 	map_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(map_tex)
 	var vig := TextureRect.new()
@@ -292,6 +297,7 @@ func _frame(pos: Vector2, sz: Vector2, col: Color) -> void:
 # ------------------------------------------------------------------------------ mở / đóng
 func open(tab := "map", host_scene: Node = null) -> void:
 	host = host_scene
+	regional=false
 	tab_i = 0
 	for i in TABS.size():
 		if TABS[i][0] == tab:
@@ -330,6 +336,7 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------------------------ dữ liệu
 func _zone() -> String:
+	if host!=null and host.has_method("on_coast") and host.call("on_coast"): return "south"
 	return str(host.get("_cur_zone")) if host != null and host.get("_cur_zone") != null else "village"
 
 
@@ -365,8 +372,29 @@ func _refresh_side() -> void:
 	_set_bar("st", stv / mst, "%d/%d" % [ceili(stv), int(mst)])
 	_set_bar("mr", rot / 100.0, "%d%%" % int(rot))
 	region_label.text = "Đang ở:\n" + _region()
-	var uv: Vector2 = MAP_UV.get(_zone(), MAP_UV["village"])
-	var at := uv * Vector2(W, H)
+	_update_map()
+
+
+func _update_map() -> void:
+	var coord:=Vector2(746,202)
+	if _zone()=="south":
+		coord+=(host.get("south").pos+Vector2(0,170))/.62
+	elif host!=null and host.get("_player")!=null and _zone() in host.OUTDOOR_ZONES:
+		var here:Vector3=host._player.position
+		coord+=Vector2(here.x,here.z)/.62
+	var full:=Vector2(1887,2047)
+	var zoom:=regional and tab_i==0
+	var span:=Vector2(560,294) if zoom else full
+	var corner:=(coord-span*.5).clamp(Vector2.ZERO,full-span)
+	map_tex.size=Vector2(480,252) if zoom else Vector2(226,245)
+	map_tex.position=Vector2.ZERO if zoom else Vector2(129,9)
+	map_tex.z_index=2 if zoom else 0
+	pin.z_index=3 if zoom else 0
+	pin_label.z_index=pin.z_index
+	var uv:=corner/full
+	var extent:=span/full
+	(map_tex.material as ShaderMaterial).set_shader_parameter("region",Vector4(uv.x,uv.y,extent.x,extent.y))
+	var at:=map_tex.position+(coord-corner)*map_tex.size/span
 	pin.position = at - Vector2(4, 12)
 	pin.pivot_offset = Vector2(4, 12)
 	pin_label.position = at + Vector2(6, -14)
@@ -389,12 +417,19 @@ func _build_rows() -> Array:
 			if host != null and host.has_method("_objective_text"):
 				obj = str(host.call("_objective_text"))
 			var mq := SaveManager.quest("MQ_01_ROTTING_PRAYER")
-			out.append({"text": "Lời Nguyện Cầu Mục Rữa", "right": {"DONE": "xong", "ACTIVE": "đang làm"}.get(mq, ""),
-				"desc": "Nhiệm vụ chính · Chương 1", "detail": "Mục tiêu hiện tại: " + obj})
+			var road=host.get("south") if host!=null and host.has_method("on_coast") else null
+			if road!=null:
+				out.append({"text":"Ngọn Hải Đăng Mù","right":"xong" if SaveManager.stage(road.Q)>=4 else "đang làm","desc":"Nhiệm vụ chính · Chương 2","detail":obj if _zone()=="south" else "Theo đường phía nam Peacehaven. "+road.task.text})
+				for i in road.SIDE.size():
+					var step=SaveManager.stage(road.SIDE[i])
+					if step>0:
+						out.append({"text":road.JOBS[i][0],"right":"xong" if step>=3 else "đang làm","desc":"Nhiệm vụ phụ · Bến Thuyền Gió","detail":road.JOBS[i][1] if step==1 else ("Về gặp "+road.JOBS[i][0] if step==2 else "Đã hoàn thành")})
+			out.append({"text": "Lời Nguyện Cầu Mục Rữa", "right": {"DONE": "xong","COMPLETED":"xong", "ACTIVE": "đang làm"}.get(mq, ""),
+				"desc": "Nhiệm vụ chính · Chương 1", "detail": "Đã hoàn thành." if mq in ["DONE","COMPLETED"] else obj})
 			var side: Object = host.get("_side") if host != null else null
 			if side != null and side.has_method("st"):
 				var names := {"sq01": ["Trái Tim Rừng Dawnlight", 3], "sq02": ["Giếng Nước Lời Thề Vỡ", 4],
-					"sq03": ["Kho Lương Thực Mùa Đông", 3], "sq04": ["Kẻ Canh Gác Nghĩa Trang Đêm", 3]}
+					"sq03": ["Kho Lương Thực Mùa Đông", 3], "sq04": ["Kẻ Canh Gác Nghĩa Trang Đêm", 3], "sq05":["Mật Đen",3],"sq06":["Dấu Sắt Bên Suối",4]}
 				for k in names:
 					var s := int(side.call("st", k))
 					if s <= 0:
@@ -413,6 +448,16 @@ func _build_rows() -> Array:
 				var usable: bool = k == "potion" and host != null and host.get("_side") != null
 				out.append({"text": str(it["name"]), "right": "×%d" % n, "desc": "Đồ dùng" + (" · F: dùng" if usable else ""),
 					"detail": str(it["desc"]), "cb": (func(): _use_potion()) if usable else null})
+			var fishing=preload("res://scripts/hd2d/fishing.gd")
+			for i in fishing.FISH.size():
+				var count=int(SaveManager.g("ch01_side/fish%d"%i,0))
+				if count>0: out.append({"text":fishing.FISH[i],"right":"×%d"%count,"desc":fishing.WATER[i/2],"detail":"Haldor mua với giá %d vàng mỗi con."%fishing.VALUE[i]})
+			var honey:=int(SaveManager.g("ch01_side/honey",0))
+			if honey>0:
+				out.append({"text":"Lọ Mật Đen","right":"×%d"%honey,"desc":"Phím 3 khi chơi","detail":"Hồi 60% thể lực trong 5 giây. Giảm 10% HP tối đa trong cùng thời gian."})
+			var medium:=int(SaveManager.g("ch01_side/medium",0))
+			if medium>0:
+				out.append({"text":"Bình Máu vừa","right":"×%d"%medium,"desc":"Phím 4 khi chơi","detail":"Hồi 60 HP."})
 			var salve := int(SaveManager.g("ch01_side/salve", 0))
 			if salve > 0:
 				out.append({"text": "Thuốc Mỡ Tử Thi", "right": "×%d" % salve, "desc": "Đồ dùng · F: dùng",
@@ -448,6 +493,17 @@ func _build_rows() -> Array:
 
 
 func _side_detail(side: Object, k: String) -> String:
+	if k=="sq06":
+		match int(side.call("st",k)):
+			1: return "Nhặt ba mảnh giáp có huy hiệu lạ dọc bờ suối phía tây Haldor."
+			2: return "Hạ Sinh Vật Rìa Suối ở mảnh giáp cuối."
+			3: return "Quay lại chỗ Haldor gần ao phía tây nam."
+		return ("Men bờ suối trước cổng trấn về tây nam, qua cầu tới cảng. Hải đăng phía tây. " if side.call("sq",k)=="SHARE" else "")+"Câu cá ở ao, hồ và biển. Bán cá cho Haldor."
+	if k=="sq05":
+		match int(side.call("st",k)):
+			1: return "Qua cầu trong Rừng Dawnlight, đi tiếp về phía tây theo lối Rừng Thiêng. Theo đàn ong rẽ lên phía bắc để tìm gốc sồi mục và hạ Ong Chúa."
+			2: return "Mang mật đen và sáp sạch về chòi Orin ở vườn ong phía đông nam."
+		return {"BURN":"Đã đốt tổ ong. Kháng Độc +5% vĩnh viễn.","KEEP":"Đã giữ mật đen. Mục rữa +1.","MOVE":"Orin đã chuyển về gần quảng trường."}.get(side.call("sq",k),"")
 	var txt := ""
 	if side.has_method("objective"):
 		txt = str(side.call("objective"))
@@ -461,8 +517,9 @@ func _show_tab() -> void:
 		(tab_labels[i] as Label).add_theme_color_override("font_color", GOLD if i == tab_i else Color(0.86, 0.80, 0.68))
 	var id: String = TABS[tab_i][0]
 	pane.visible = id != "map"
+	_refresh_side()
 	pin.visible = id == "map"
-	pin_label.visible = id == "map"
+	pin_label.visible = pin.visible
 	pane_title.text = TABS[tab_i][1]
 	rows = _build_rows()
 	row_i = clampi(row_i, 0, maxi(0, rows.size() - 1))
@@ -502,7 +559,7 @@ func _update_row() -> void:
 	row_hl.position = Vector2(10, 26 + row_i * 11)
 	if id == "map":
 		desc_label.text = "Bạn đang ở: " + _region()
-		hint_label.text = "W/S: Chọn mục   Esc: Đóng"
+		hint_label.text = ("M • Toàn cảnh   Esc • Đóng" if regional else "M • Phóng to   Esc • Đóng") if tab_i==0 else "W/S: Chọn mục   Esc: Đóng"
 		return
 	if focus == "pane" and not rows.is_empty():
 		var r: Dictionary = rows[row_i]
@@ -557,6 +614,7 @@ func _input(event: InputEvent) -> void:
 			else:
 				close()
 		elif not event.echo and k == KEY_M:
+			if tab_i==0: regional=not regional
 			tab_i = 0
 			focus = "tabs"
 			_show_tab()
@@ -605,6 +663,7 @@ func _activate() -> void:
 
 
 func _tab_mouse(ev: InputEvent, idx: int) -> void:
+	if regional and tab_i==0: return
 	if ev is InputEventMouseMotion and tab_i != idx and focus == "tabs":
 		tab_i = idx
 		_show_tab()
@@ -641,6 +700,7 @@ func _use_salve() -> void:
 
 
 func _can_save() -> String:
+	if SaveManager.flag("south_demo")==true: return "Bản thử không ghi đè bản lưu"
 	if host == null or not host.has_method("menu_save_state"):
 		return "Không lưu được ở đây"
 	if bool(host.get("_cinematic_lock")):
