@@ -2,8 +2,9 @@
 import { game, Q } from './engine/game.js';
 import { Prologue } from './scenes/prologue.js';
 import { Woods } from './scenes/woods.js';
+import { World } from './scenes/world.js';
 
-const SCENES = { prologue: Prologue, woods: Woods };
+const SCENES = { prologue: Prologue, woods: Woods, world: World };
 
 async function start() {
   game.init();

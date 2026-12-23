@@ -9,13 +9,14 @@ const RADIUS = 0.24;
 export const SPRITE_DEPTH_PULL = 0.45;
 
 export class Player {
-  constructor(scene, world, x, z) {
+  constructor(scene, world, x, z, keys = null) {
     this.world = world;
     this.pos = new THREE.Vector3(x, 0, z);
     this.dir = 0;
     this.moving = false;
     this.animT = 0;
-    this.keys = new Set();
+    this.keys = keys || new Set();
+    const own = !keys;
     const t = tex('anim8/kael.png').clone();
     t.needsUpdate = true;
     t.repeat.set(1 / 12, 1 / 16);
@@ -40,9 +41,11 @@ export class Player {
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
     this.blob.rotation.x = -Math.PI / 2;
     scene.add(this.blob);
-    addEventListener('keydown', (e) => { this.keys.add(e.code); });
-    addEventListener('keyup', (e) => { this.keys.delete(e.code); });
-    addEventListener('blur', () => this.keys.clear());
+    if (own) {
+      addEventListener('keydown', (e) => { this.keys.add(e.code); });
+      addEventListener('keyup', (e) => { this.keys.delete(e.code); });
+      addEventListener('blur', () => this.keys.clear());
+    }
     this.setFrame(0, 0);
   }
 

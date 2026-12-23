@@ -53,7 +53,7 @@ export class Woods {
     s.add(this.amb, this.hemi);
     this.woods = buildWoods(s);
     const spawn = ANCHORS[Q.get('at') || this.args.at || 'village_spawn'] || ANCHORS.village_spawn;
-    this.player = new Player(s, this.woods.world, Number(Q.get('x') ?? spawn.x - 2.0), Number(Q.get('z') ?? spawn.y));
+    this.player = new Player(s, this.woods.world, Number(Q.get('x') ?? spawn.x - 2.0), Number(Q.get('z') ?? spawn.y), g.keys);
     this.glow = new THREE.PointLight(0xffda9c, 0, 4.6, 1.4);
     s.add(this.glow);
     this.focus = new THREE.Vector3();

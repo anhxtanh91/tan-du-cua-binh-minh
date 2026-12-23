@@ -22,7 +22,7 @@ const KEYS = [[0, 3], [300, 3], [390, 1], [720, 4], [930, 0], [1095, 2], [1290, 
 const mix = (a, b, t) => (Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * t) : a + (b - a) * t);
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-export function lightAt(minutes) {
+export function lightAt(minutes, forest = 1) {
   const m = ((minutes % 1440) + 1440) % 1440;
   let a = KEYS[0], b = KEYS[1];
   for (let i = 0; i < KEYS.length - 1; i++) if (m >= KEYS[i][0] && m <= KEYS[i + 1][0]) { a = KEYS[i]; b = KEYS[i + 1]; break; }
@@ -31,7 +31,6 @@ export function lightAt(minutes) {
   const pa = PRESETS[a[1]], pb = PRESETS[b[1]];
   const d = {};
   for (const k in pa) d[k] = mix(pa[k], pb[k], t);
-  const forest = 1;
   const day = smooth(0.31, 1.02, d.sun_e);
   d.sun_e *= 1 + forest * 0.045;
   d.amb_e *= 1 - forest * day * 0.19;
