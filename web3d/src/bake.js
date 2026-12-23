@@ -1,6 +1,7 @@
 // Nạp thế giới Chương 1 đã "nướng" từ bản Godot (tests/bake_world.gd -> bake/world.json + world.bin.gz)
 // và dựng lại bằng three.js: lưới, vật liệu (kể cả các shader riêng của game), sprite, đèn, va chạm.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { tex, srgb, shared, BASE } from './materials.js';
 
 const DIR = './bake/';
@@ -336,50 +337,72 @@ function stdMaterial(d) {
 }
 
 /**
- * Cửa nhà trong wall_octo_front.png chỉ là hình vẽ phẳng. Dựng thêm vòm đá và cánh cửa gỗ nổi khối
- * đúng chỗ vẽ trên texture (đo theo pixel 256x256), dùng lại texture và normal map của mặt tường.
+ * Cửa nhà trong wall_octo_front.png chỉ là hình vẽ phẳng. Dựng cửa gỗ nổi khối cùng kiểu khung cửa sổ
+ * (_casement_mesh trong ch1_builders.gd): khung gỗ sồi sẫm, nẹp gỗ sáng, ván sơn cùng màu cửa chớp của nhà,
+ * nẹp sắt, đinh và vòng nắm bằng đồng. Phủ kín chỗ cửa vẽ trên texture (đo theo pixel 256x256).
  */
-const DOOR_PX = { cx: 66.5, cy: 147, rOut: 44.5, rIn: 32, bottom: 250 };
-function archShape(r, toLocal) {
-  const { cx, cy, bottom } = DOOR_PX;
-  const sh = new THREE.Shape();
-  const p = (x, y) => toLocal(x, y);
-  sh.moveTo(...p(cx - r, bottom));
-  sh.lineTo(...p(cx - r, cy));
-  for (let i = 1; i <= 16; i++) { const a = Math.PI - (i / 16) * Math.PI; sh.lineTo(...p(cx + Math.cos(a) * r, cy - Math.sin(a) * r)); }
-  sh.lineTo(...p(cx + r, bottom));
-  sh.closePath();
-  return sh;
+const DOOR_PAINT = ['4e6044', '745040', '465660'];
+const DOOR_RECT = { x0: 20, x1: 113, y0: 98, y1: 252 };
+function lin(hex, k = 0) {
+  const c = new THREE.Color('#' + hex);
+  if (k) c.lerp(new THREE.Color(1, 1, 1), k);
+  // THREE.Color('#hex') đã đổi sRGB -> linear, đúng như srgb_to_linear() Godot ghi vào màu đỉnh;
+  // vật liệu màu đỉnh ở đây đổi thêm một lần như bản Godot hiển thị
+  return c;
 }
-function addDoorRelief(mesh, g, m) {
+let doorMat = null;
+function doorMaterial() {
+  if (doorMat) return doorMat;
+  doorMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+  doorMat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <color_vertex>',
+      '#include <color_vertex>\n#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)\nvColor.rgb = mix(vColor.rgb / 12.92, pow((vColor.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, vColor.rgb));\n#endif');
+  };
+  doorMat.customProgramCacheKey = () => 'vcsrgb';
+  return doorMat;
+}
+function boxPart(parts, cx, cy, cz, sx, sy, sz, col) {
+  const g = new THREE.BoxGeometry(sx, sy, sz);
+  g.translate(cx, cy, cz);
+  const n = g.attributes.position.count, ca = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { ca[i * 3] = col.r; ca[i * 3 + 1] = col.g; ca[i * 3 + 2] = col.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(ca, 3));
+  g.deleteAttribute('uv');
+  parts.push(g);
+}
+function addDoorRelief(mesh, g, style) {
   g.computeBoundingBox();
   const b = g.boundingBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y;
   if (w <= 0 || h <= 0) return;
-  const toLocal = (px, py) => [b.min.x + (px / 256) * w, b.max.y - (py / 256) * h];
-  const planarUv = (geo) => {
-    const pos = geo.attributes.position, uv = new Float32Array(pos.count * 2);
-    for (let i = 0; i < pos.count; i++) { uv[i * 2] = (pos.getX(i) - b.min.x) / w; uv[i * 2 + 1] = (pos.getY(i) - b.min.y) / h; }
-    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    return geo;
-  };
-  const z0 = b.max.z;
-  // vòm đá: vành giữa hai cung, nhô 10 cm
-  const ring = archShape(DOOR_PX.rOut, toLocal);
-  ring.holes.push(archShape(DOOR_PX.rIn, toLocal));
-  const frame = new THREE.Mesh(planarUv(new THREE.ExtrudeGeometry(ring, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 2, curveSegments: 4 })), m);
-  frame.position.z = z0 + 0.002;
-  // cánh cửa gỗ lùi sau vòm, dày 2.5 cm
-  const panel = new THREE.Mesh(planarUv(new THREE.ExtrudeGeometry(archShape(DOOR_PX.rIn - 0.5, toLocal), { depth: 0.025, bevelEnabled: false, curveSegments: 4 })), m);
-  panel.position.z = z0 + 0.004;
-  // tay nắm đồng
-  const [kx, ky] = toLocal(85, 196);
-  const knob = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 6, 12), new THREE.MeshStandardMaterial({ color: 0xc8a050, roughness: 0.35, metalness: 0.8 }));
-  knob.position.set(kx, ky, z0 + 0.04);
-  // bậc đá trước cửa
-  const [sx0, sy0] = toLocal(DOOR_PX.cx - DOOR_PX.rOut - 4, DOOR_PX.bottom), [sx1] = toLocal(DOOR_PX.cx + DOOR_PX.rOut + 4, DOOR_PX.bottom);
-  const step = new THREE.Mesh(planarUv(new THREE.BoxGeometry(sx1 - sx0, 0.07, 0.24)), m);
-  step.position.set((sx0 + sx1) / 2, sy0 - 0.035, z0 + 0.12);
-  for (const o of [frame, panel, knob, step]) { o.castShadow = true; o.receiveShadow = true; mesh.add(o); }
+  // kích thước cục bộ của quad; nhà được phóng to bằng ma trận cha, nên đổi bề dày theo mét thật bằng tỉ lệ
+  const lx = (px) => b.min.x + (px / 256) * w, ly = (py) => b.max.y - (py / 256) * h;
+  const L = lx(DOOR_RECT.x0), R = lx(DOOR_RECT.x1), T = ly(DOOR_RECT.y0), B = ly(DOOR_RECT.y1);
+  const W = R - L, H = T - B, cx = (L + R) / 2, z0 = b.max.z;
+  const oak = lin('493225'), trim = lin('926543'), iron = lin('332e2b'), brass = lin('c39b63'), paint = DOOR_PAINT[style % 3];
+  const P = [];
+  boxPart(P, cx, (T + B) / 2, z0 + 0.015, W, H, 0.03, oak);                         // lòng cửa
+  const post = W * 0.11, inW = W - post * 2, n = 5, pw = inW / n;
+  for (let i = 0; i < n; i++) {                                                     // ván dọc sơn màu, xen sáng tối
+    const k = [0, 0.05, 0.02, 0.07, 0.03][i];
+    boxPart(P, L + post + pw * (i + 0.5), B + (H - post * 0.9) / 2, z0 + 0.04, pw - 0.012, H - post * 0.9, 0.035, lin(paint, k));
+  }
+  for (const sx of [-1, 1]) boxPart(P, cx + sx * (W / 2 - post / 2), (T + B) / 2, z0 + 0.05, post, H, 0.09, trim); // trụ khung
+  boxPart(P, cx, T - post * 0.35, z0 + 0.06, W * 1.12, post * 0.95, 0.13, oak);     // xà trên như mái cửa sổ
+  boxPart(P, cx, T + post * 0.2, z0 + 0.07, W * 1.17, post * 0.32, 0.15, trim);
+  boxPart(P, cx, B + 0.02, z0 + 0.1, W * 1.2, 0.05, 0.22, trim);                    // bậc cửa như bệ cửa sổ
+  boxPart(P, cx, B - 0.02, z0 + 0.09, W * 1.08, 0.04, 0.18, oak);
+  for (const fy of [0.27, 0.72]) {                                                  // nẹp sắt + đinh đồng
+    const y = B + H * fy;
+    boxPart(P, cx - inW * 0.06, y, z0 + 0.065, inW * 0.82, 0.045, 0.02, iron);
+    for (let i = 0; i < 4; i++) boxPart(P, L + post + inW * (0.12 + i * 0.22), y, z0 + 0.078, 0.022, 0.022, 0.012, brass);
+  }
+  const geo = mergeGeometries(P);
+  const door = new THREE.Mesh(geo, doorMaterial());
+  door.castShadow = true; door.receiveShadow = true;
+  mesh.add(door);
+  const knob = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.008, 6, 12), new THREE.MeshStandardMaterial({ color: 0xc39b63, roughness: 0.4, metalness: 0.7 }));
+  knob.position.set(R - post - pw * 0.55, B + H * 0.47, z0 + 0.08);
+  mesh.add(knob);
 }
 
 export class BakedWorld {
@@ -472,6 +495,24 @@ export class BakedWorld {
     return this;
   }
 
+  /** Kiểu sơn cửa chớp (0 xanh rêu, 1 nâu đỏ, 2 xanh xám) của nhà chứa node n: đọc từ khung cửa sổ cùng nhà. */
+  doorStyle(n) {
+    const parent = n.path.slice(0, n.path.lastIndexOf('/'));
+    const cas = this.d.nodes.find((o) => o.name.startsWith('Casement') && o.path.startsWith(parent + '/Casement'));
+    const g = cas && this.geo(cas.mesh, 0);
+    const col = g?.attributes.color;
+    if (!col) return 0;
+    let best = 0, bestD = 1e9;
+    DOOR_PAINT.forEach((hex, k) => {
+      const c = new THREE.Color('#' + hex);
+      for (let i = 0; i < col.count; i++) {
+        const d = Math.abs(col.getX(i) - c.r) + Math.abs(col.getY(i) - c.g) + Math.abs(col.getZ(i) - c.b);
+        if (d < bestD) { bestD = d; best = k; }
+      }
+    });
+    return best;
+  }
+
   buildMesh(n) {
     const md = this.d.meshes[n.mesh];
     if (!md) return null;
@@ -488,7 +529,7 @@ export class BakedWorld {
       mesh.receiveShadow = true;
       if (m.userData.prio) mesh.renderOrder = m.userData.prio;
       if (m.userData.dayFx) mesh.userData.dayFx = true;
-      if (this.d.materials[n.so?.[si] >= 0 ? n.so[si] : n.mo]?.tex === 'hd2d/wall_octo_front.png') addDoorRelief(mesh, g, m);
+      if (this.d.materials[n.so?.[si] >= 0 ? n.so[si] : n.mo]?.tex === 'hd2d/wall_octo_front.png') addDoorRelief(mesh, g, this.doorStyle(n));
       grp.add(mesh);
     });
     return grp.children.length === 1 ? (() => { const c = grp.children[0]; grp.remove(c); return c; })() : grp;
