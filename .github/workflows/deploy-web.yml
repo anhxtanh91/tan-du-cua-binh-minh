@@ -73,6 +73,20 @@ jobs:
           touch build/web/.nojekyll
           ls -lh build/web
 
+      - name: Setup Node for three.js build
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build three.js version into /three/
+        run: |
+          cd web3d
+          npm ci
+          npm run build
+          mkdir -p ../build/web/three
+          cp -r dist/. ../build/web/three/
+          ls -lh ../build/web/three
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
