@@ -1115,9 +1115,6 @@ func _open_pause_menu() -> void:
 			opts_3d.append({"text": "Chơi Chương 1 · Làng Peacehaven & Nhà Thờ (3D HD-2D)", "enabled": true, "cb": func():
 				get_tree().paused = false
 				get_tree().change_scene_to_file("res://scenes/HD2D_Peacehaven.tscn")})
-		opts_3d.append({"text": "Chuyển sang bản 2D đầy đủ cốt truyện", "enabled": true, "cb": func():
-			get_tree().paused = false
-			get_tree().change_scene_to_file("res://scenes/Main.tscn")})
 		var desc_3d: String = "Mở đầu · Tháp Nhật Thực (HD-2D 3D)" if in_3d_prologue else "Chương 1 · Làng Peacehaven & Nhà Thờ (HD-2D 3D)"
 		show_menu("MENU GAME", desc_3d, opts_3d, true, false)
 		return

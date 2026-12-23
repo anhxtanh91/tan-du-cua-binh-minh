@@ -2,3 +2,4 @@
 tests/shots/
 *.tmp
 build/
+__pycache__/
