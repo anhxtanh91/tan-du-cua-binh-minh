@@ -140,6 +140,7 @@ export function dress(P, t) {
   for (const g of P.gates) { const [ux, uz] = [g.nx, g.nz], reach = g.r ? 19 : 9; mark(Math.min(g.x - ux * 9, g.x + ux * reach) - Math.abs(uz) * 7, Math.min(g.z - uz * 9, g.z + uz * reach) - Math.abs(ux) * 7, Math.max(g.x - ux * 9, g.x + ux * reach) + Math.abs(uz) * 7, Math.max(g.z - uz * 9, g.z + uz * reach) + Math.abs(ux) * 7); }
   for (const q of P.solids) { const w = q.r ?? Math.abs(q.hw * q.c) + Math.abs(q.hd * q.s), h = q.r ?? Math.abs(q.hw * q.s) + Math.abs(q.hd * q.c); if (!q.r && Math.abs(q.s * q.c) > 0.01) { if (q.hw < 5) for (let v = -q.hd; v <= q.hd; v += 0.4) for (let u = -q.hw; u <= q.hw; u += 0.4) { const x = q.x + u * q.c + v * q.s, z = q.z - u * q.s + v * q.c; mark(x - 0.2, z - 0.2, x + 0.2, z + 0.2); } continue; } mark(q.x - w - 0.3, q.z - h - 0.3, q.x + w + 0.3, q.z + h + 0.3); }
   for (const h of P.houses) if (h.zone !== 'ổ' || h.mark) mark(h.x - h.w / 2 - 0.6, h.front, h.x + h.w / 2 + 0.6, h.front + (h.mark ? 4.4 : h.zone === 'đông' ? 3 : 4));
+  for (const q of P.clear) mark(...q);
   for (const k in P.spots) for (const q of P.spots[k]) mark(q.x - 0.9, q.z - 0.9, q.x + 0.9, q.z + 0.9);
   for (const it of P.items) if (it.id === 'dây phơi' || it.id === 'dây cờ') mark(it.x - 2.2, it.z - 0.6, it.x + 2.2, it.z + 0.6);
 

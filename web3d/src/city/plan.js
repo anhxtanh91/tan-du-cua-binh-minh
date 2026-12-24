@@ -4,6 +4,7 @@ import { dress } from './garden.js';
 import { HOMES, SHOPS } from './homes.js';
 import { stock } from './port.js';
 import { LANDMARKS } from './landmarks.js';
+import { SHANTY } from './slum.js';
 import { GATE, KIND, SEG } from './walls.js';
 
 export const CX = 22.5;                      // trục bắc nam của thành
@@ -100,11 +101,17 @@ const SEEDS = [
   ['thợ', -34, -128], ['thợ', -76, -118], ['thợ', -50, -176], ['thợ', 8, -136], ['thợ', 34, -184], ['thợ', 150, 160], ['thợ', 54, -132], ['thợ', -14, 140], ['thợ', 44, 176], ['thợ', 92, 138], ['thợ', 146, 74], ['thợ', 150, 4], ['thợ', 150, -66], ['thợ', -66, 170],
   ['đông', 84, -170], ['đông', 132, -118], ['đông', 172, -132], ['đông', 184, -58], ['đông', 184, 44], ['đông', 176, 110], ['đông', 104, 188], ['đông', 26, 148], ['đông', -10, -164],
 ];
-/** Khu Ổ Chuột dồn về góc tây bắc; ba góc kia chỉ có một nhúm lều bám chân tường ngoài. */
-const CORNER = [CX - 152, -182, 53], FRINGE = [[CX + 152, -182], [CX + 152, 182], [CX - 152, 182]];
+/**
+ * Khu Ổ Chuột dồn về góc tây bắc, nằm gọn trong vòng rào lụp xụp SLUM_YARD (đi theo chiều kim đồng hồ), chừa lối tuần tra dưới chân tường thành.
+ * SLUM_GAPS: [x, z trên vòng rào, 'cổng' hay 'lỗ' (chỗ rào đổ, người lách qua)]. Ba góc kia chỉ có một nhúm lều bám chân tường ngoài.
+ */
+export const SLUM_YARD = [[-148.8, -147.6], [-141.4, -154.6], [-130.6, -166], [-119, -177], [-107.4, -188.8], [-95.6, -200.6], [-86, -200.2], [-85.2, -190], [-87, -179], [-85.6, -168], [-86.4, -158.8], [-85.8, -149], [-87.6, -139], [-93, -132.6], [-100.5, -130.8], [-111, -131.8], [-121, -130.6], [-131.5, -131.4], [-141, -130.4], [-149, -131.6]];
+export const SLUM_GAPS = [[-86.4, -158.8, 'cổng'], [-131.5, -131.4, 'cổng'], [-100.5, -130.8, 'cổng'], [-119, -177, 'cổng'], [-149, -139.5, 'lỗ'], [-86, -184.8, 'lỗ'], [-114, -131.5, 'lỗ']];
+const inYard = (x, z) => { if (x < -150 || x > -84 || z < -202 || z > -129) return false; let c = false; SLUM_YARD.forEach(([a, b], i) => { const [p, q] = SLUM_YARD[(i + 1) % SLUM_YARD.length]; if (b > z !== q > z && x < a + ((p - a) * (z - b)) / (q - b)) c = !c; }); return c; };
+const FRINGE = [[CX + 152, -182], [CX + 152, 182], [CX - 152, 182]];
 const quarter = (x, z) => {
   const u = x + 7 * Math.sin(z * 0.11 + 1) + 4 * Math.sin(z * 0.27), v = z + 7 * Math.sin(x * 0.1 + 2) + 4 * Math.sin(x * 0.23 + 1);
-  if (Math.hypot(u - CORNER[0], v - CORNER[1]) < CORNER[2]) return 'ổ';
+  if (inYard(x, z)) return 'ổ';
   if (FRINGE.some(([a, c]) => Math.hypot(u - a, v - c) < 25) && ringDist(0, x, z) > -21 - 3 * Math.sin(x * 0.2)) return 'ổ';
   let b = 'thợ', bd = 1e9;
   for (const [k, a, c] of SEEDS) { const d = (u - a) ** 2 + (v - c) ** 2; if (d < bd) { bd = d; b = k; } }
@@ -149,7 +156,7 @@ const SIZE = (id) => HOMES[id] ?? SHOPS[id] ?? LANDMARKS[id] ?? [5, 4.6];
 export function makePlan(seed = 11) {
   let s = seed;
   const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, pick = (l) => l[Math.floor(rnd() * l.length)];
-  const P = { items: [], solids: [], houses: [], marks: [], lamps: [], smoke: [], spots: {}, ships: [], stairLamps: [], ground: new Uint8Array(NX * NZ), shade: new Uint8Array(NX * NZ), wallPaths: [] };
+  const P = { items: [], solids: [], houses: [], marks: [], lamps: [], smoke: [], spots: {}, ships: [], stairLamps: [], ground: new Uint8Array(NX * NZ), shade: new Uint8Array(NX * NZ), wallPaths: [], clear: [] };
   const spot = (k, x, z, o) => (P.spots[k] ??= []).push({ x, z, ...o });
   const reserved = [];
   const keep = (x0, z0, x1, z1) => reserved.push([x0, z0, x1, z1]);
@@ -279,7 +286,7 @@ export function makePlan(seed = 11) {
   const lanes = LANES, arches = [], alley = new Uint8Array(NX * NZ);
   TERRACES.forEach((t) => terrace(t));
   const band = (zone) => (zone === 'giữa' ? (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].every(([x, z]) => ringDist(1, x, z) < -8 && ringDist(2, x, z) > 7.5) : (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].every(([x, z]) => ringDist(0, x, z) < -9.5 && ringDist(1, x, z) > 7.4) && quarter((x0 + x1) / 2, (z0 + z1) / 2) === zone);
-  slum();
+  shantyFence(); slum();
   const street = { cảng: G.cuộiCũ, thợ: G.cuộiCũ, đông: G.đất, giữa: G.cuội }, wide = { cảng: 5, thợ: 5, đông: 5, giữa: 5.2 };
   for (const zone of ['giữa', 'cảng', 'thợ', 'đông']) {
     const ok = band(zone), step = PITCH[zone];
@@ -303,6 +310,39 @@ export function makePlan(seed = 11) {
       if (zone !== 'đông') pavement(zone, row, z);
     }
     for (const l of lanes) paint(l - 1.8, -205, l + 1.8, 205, street[zone], (a, b) => ok(a, b, a, b) && free(a - 0.1, b - 0.1, a + 0.1, b + 0.1));
+  }
+  /** Rào ván chắp vá quây kín khu ổ chuột, chỉ hở ở cổng và mấy chỗ rào đổ. Chạy trước khi dựng nhà để hai bên rào không có nhà đè lên. */
+  function shantyFence() {
+    const N = SLUM_YARD.length, legs = [];
+    let len = 0;
+    SLUM_YARD.forEach((a, i) => { const b = SLUM_YARD[(i + 1) % N], l = Math.hypot(b[0] - a[0], b[1] - a[1]); legs.push({ a, b, l, at: len }); len += l; });
+    const point = (t) => { t = ((t % len) + len) % len; const g = legs.find((q) => t <= q.at + q.l) ?? legs[N - 1], f = (t - g.at) / g.l; return [g.a[0] + (g.b[0] - g.a[0]) * f, g.a[1] + (g.b[1] - g.a[1]) * f]; };
+    const block = (x, z, r) => { const [a, b, c, d] = cells(x - r, z - r, x + r, z + r); for (let j = b; j <= d; j++) for (let i = a; i <= c; i++) built[j * NX + i] = 1; };
+    for (let t = 0; t < len; t += 0.5) block(...point(t), 0.8);
+    const gaps = SLUM_GAPS.map(([x, z, kind]) => {
+      let t = 0, bd = 1e9;
+      for (let q = 0; q < len; q += 0.25) { const [a, b] = point(q), d = Math.hypot(a - x, b - z); if (d < bd) { bd = d; t = q; } }
+      return { t, half: kind === 'cổng' ? 1.9 : 1.6, kind };
+    }).sort((a, b) => a.t - b.t);
+    for (const { t, half, kind } of gaps) {
+      const [x, z] = point(t), a = point(t - half), b = point(t + half), ry = Math.atan2(-(b[1] - a[1]), b[0] - a[0]) + Math.PI, nx = Math.sin(ry), nz = Math.cos(ry), y = height(x, z);
+      P.items.push({ id: kind === 'cổng' ? 'cổng xiêu' : 'rào đổ', x, z, y, ry });
+      if (kind === 'cổng') { for (const q of [a, b]) round(q[0], q[1], 0.25); P.lamps.push([x + Math.cos(ry) * 1.7, z - Math.sin(ry) * 1.7, y + 2.2, 3.6]); }
+      // lối đi thẳng qua chỗ hở, cả trong lẫn ngoài, không để gì chắn
+      for (let d = -3.6; d <= 3.6; d += 0.6) { const u = x + nx * d, v = z + nz * d; block(u, v, 1.2); P.clear.push([u - 1.2, v - 1.2, u + 1.2, v + 1.2]); }
+    }
+    // mỗi tấm dài chừng 2,6 m, đầu tấm xô lệch chút ít nên đường rào khúc khuỷu; vật cản nối liền các đầu tấm nên không lọt khe
+    let last = -1;
+    gaps.forEach((g, i) => {
+      const n = gaps[(i + 1) % gaps.length], t0 = g.t + g.half, t1 = (i + 1 < gaps.length ? n.t : n.t + len) - n.half, m = Math.max(1, Math.round((t1 - t0) / 2.6)), P0 = [];
+      for (let k = 0; k <= m; k++) { const [x, z] = point(t0 + ((t1 - t0) * k) / m), e = k && k < m ? 0.5 : 0; P0.push([x + (rnd() - 0.5) * e, z + (rnd() - 0.5) * e]); }
+      for (let k = 0; k < m; k++) {
+        const [a, b] = [P0[k], P0[k + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, ry = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+        let id = Math.floor(rnd() * SHANTY); if (id === last) id = (id + 1) % SHANTY; last = id;
+        P.items.push({ id: `rào lụp xụp ${id}`, x, z, y: height(x, z), ry: ry + (rnd() < 0.35 ? 0 : Math.PI), sx: l / 2.6 });
+        solid(x, z, l / 2 + 0.1, 0.14, ry, 1);
+      }
+    });
   }
   /**
    * Khu Ổ Chuột không có dãy: lều lán đặt chen vào nhau, mỗi căn xoay một góc, chỉ chừa ngõ hẹp ngoằn ngoèo và lối ra trước mỗi cửa.

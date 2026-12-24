@@ -153,4 +153,47 @@ export const SLUM = {
   'nhà chồng 3': [4, 3.1, tenement({ w: 3.1, d: 2.8, n: 3, seed: 11, tilt: 0.07 })],
   'nhà sập 1': [4, 3.2, ruin(3, 'mudwall'), 'hoang'], 'nhà sập 2': [4, 3.2, ruin(8, 'greyplank'), 'hoang'],
 };
-export const SLUM_BITS = { 'đống đổ nát': debris, 'rào gãy': wreckFence };
+/** Số mẫu tấm rào quây khu ổ chuột. */
+export const SHANTY = 7;
+/** Một tấm rào dài 2,6 m chắp từ ván thừa, cửa cũ, vải rách, cành cây: cao thấp lô nhô, ngả nghiêng. Mỗi v là một kiểu. */
+const shanty = (v) => (k) => {
+  const L = 2.6, H = 1.75, sd = v * 31 + 5, lean = (x) => Math.sin(x * 1.3 + v) * 0.1;
+  for (const x of [-L / 2, 0.1 * (v % 3) - 0.1]) k.bar('driftwood', [x, -0.1, -0.06], [x + (rnd(sd + x) - 0.5) * 0.3, H + 0.15 + rnd(sd + x * 7) * 0.45, -0.06 + (rnd(sd + x * 3) - 0.5) * 0.3], 0.075, { n: 5, t: 0.75 });
+  for (const y of [0.45, 1.2]) k.box('driftwood', 0, y + (rnd(sd + y) - 0.5) * 0.15, -0.03, L + 0.25, 0.1, 0.07, { grain: 1, rz: (rnd(sd + y * 5) - 0.5) * 0.12, t: 0.7 });
+  // tấm vá lớn choán một khoảng, phần còn lại đóng ván dọc
+  const big = [null, [-0.55, 1], [0.6, 0.95], null, [0.35, 1.2], [-0.5, 1.15], null][v];
+  for (let x = -L / 2 + 0.1, i = 0; x < L / 2 - 0.04; i++) {
+    const w = 0.17 + rnd(sd + i * 3) * 0.15, c = x + w / 2; x += w + (rnd(sd + i * 11) < 0.2 ? 0.1 : 0.015);
+    if (big && Math.abs(c - big[0]) < big[1] / 2 - 0.05) continue;
+    const q = rnd(sd + i * 5), h = q < 0.14 ? 0.7 + q * 2 : H - 0.45 + rnd(sd + i * 7) * 0.85;
+    k.box(['greyplank', 'driftwood', 'greyplank', 'mudwall'][Math.floor(rnd(sd + i * 13) * (v === 3 ? 4 : 3))], c, -0.05, 0.035 + (i % 2) * 0.03, w, h, 0.045, { grain: 1, rz: (rnd(sd + i * 17) - 0.5) * 0.17, rx: lean(c), t: 0.62 + rnd(sd + i * 19) * 0.5 });
+  }
+  if (v === 1) { k.box('greyplank', big[0], 0, 0.06, 0.92, 1.72, 0.07, { grain: 1, rz: 0.07, t: 0.95 }); for (const y of [0.3, 1.3]) k.box('driftwood', big[0], y, 0.12, 0.86, 0.12, 0.04, { grain: 1, rz: 0.07, t: 0.8 }); k.box('driftwood', big[0], 0.8, 0.12, 1.25, 0.1, 0.04, { grain: 1, rz: 0.75, t: 0.75 }); }      // cánh cửa cũ
+  if (v === 2 || v === 5) { const x = big[0]; k.card(RAGS[v % 3], x, 0.12, 0.07, big[1] + 0.12, 1.5, { rz: 0.04 }); k.bar('driftwood', [x - big[1] / 2 - 0.15, 1.66, 0.04], [x + big[1] / 2 + 0.15, 1.58, 0.04], 0.045, { n: 5 }); k.box('driftwood', x, 0.05, 0.05, big[1] + 0.2, 0.1, 0.06, { grain: 1, rz: -0.04 }); }      // vải rách căng
+  if (v === 4) { for (let i = 0; i < 6; i++) k.box(i % 2 ? 'greyplank' : 'driftwood', big[0] + (rnd(sd + i * 23) - 0.5) * 0.16, 0.03 + i * 0.25, 0.05 + (i % 2) * 0.025, big[1] + 0.2, 0.23, 0.05, { grain: 1, rz: (rnd(sd + i * 29) - 0.5) * 0.16, t: 0.65 + rnd(sd + i) * 0.4 }); }      // ván ngang
+  if (v === 6) for (let i = 0; i < 9; i++) k.bar('driftwood', [-1.2 + i * 0.3, 0, 0.1], [-1.2 + i * 0.3 + (rnd(sd + i * 3) - 0.5) * 0.5, 1.5 + rnd(sd + i) * 0.8, 0.12], 0.03, { n: 4, t: 0.95 });      // cành cây cắm thêm
+  if (v % 2 === 0) k.box('patch', -0.75 + v * 0.12, 0.55, 0.11, 0.5, 0.55, 0.03, { rz: 0.2, t: 0.8 });
+  // cọc chống xiên và đá chèn chân
+  if (v !== 3) k.bar('driftwood', [0.7 - v * 0.2, 0, -0.75], [0.6 - v * 0.2, 1.3, -0.05], 0.05, { n: 5, t: 0.75 });
+  for (let i = 0; i < 3; i++) k.lump('rock', (rnd(sd + i * 37) - 0.5) * L, 0.05, (i % 2 ? -1 : 1) * 0.2, 0.17, 0.12, 0.14, { rough: 0.6, seed: i + v, t: 0.85 });
+};
+/** Lối vào: hai cọc gỗ xiêu, xà ngang vắt vải rách, cánh cổng xệ một bên, đèn lồng treo cọc. */
+const crookedGate = (k) => {
+  const w = 1.9;
+  k.bar('driftwood', [-w, -0.1, 0], [-w + 0.2, 3.05, 0.1], 0.14, { n: 7, t: 0.8 }); k.bar('driftwood', [w, -0.1, 0], [w - 0.05, 2.75, -0.1], 0.13, { n: 7, t: 0.72 });
+  k.bar('driftwood', [-w - 0.45, 2.85, 0.1], [w + 0.5, 2.5, -0.06], 0.1, { n: 6, t: 0.85 }); k.bar('driftwood', [-w + 0.1, 1.9, 0.05], [-w + 0.95, 2.72, 0.05], 0.055, { n: 5, t: 0.75 });
+  for (const [x, l, i] of [[-1.05, 0.62, 0], [-0.3, 0.45, 2], [0.5, 0.7, 1], [1.2, 0.4, 0]]) k.card(RAGS[i], x, 2.84 - (x + w) * 0.09 - l, 0.12, 0.62, l, { rz: 0.06 });
+  k.at(-w + 0.1, 0, 0.1, -1.15, () => { for (let i = 0; i < 5; i++) k.box(i % 2 ? 'driftwood' : 'greyplank', 0.2 + i * 0.27, 0.02 + i * -0.01, 0, 0.25, 1.35 + rnd(i * 7) * 0.45, 0.05, { grain: 1, rz: -0.06 + (rnd(i * 3) - 0.5) * 0.08, t: 0.7 + rnd(i * 5) * 0.4 }); for (const y of [0.35, 1.1]) k.box('driftwood', 0.72, y, 0.05, 1.4, 0.1, 0.05, { grain: 1, rz: -0.06, t: 0.7 }); });
+  k.bar('#4a4038', [w - 0.2, 2.52, 0.05], [w - 0.2, 2.28, 0.05], 0.015, { n: 4 }); k.box('#4a4038', w - 0.2, 2.24, 0.05, 0.26, 0.05, 0.26); k.box('lamp', w - 0.2, 1.96, 0.05, 0.18, 0.28, 0.18); k.box('#4a4038', w - 0.2, 1.92, 0.05, 0.24, 0.05, 0.24);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.lump('rock', s * w + (rnd(i + s) - 0.5) * 0.5, 0.08, (rnd(i * 5 + s) - 0.5) * 0.6, 0.2, 0.15, 0.17, { rough: 0.6, seed: i, t: 0.85 });
+};
+/** Chỗ rào đổ rạp: cọc gãy hai bên, ván nằm bẹp dưới đất, bước qua được. */
+const fallenFence = (k) => {
+  for (const [x, h, q] of [[-1.6, 1.2, -0.3], [1.6, 0.8, 0.35]]) k.bar('driftwood', [x, -0.1, 0], [x + q, h, 0.1], 0.08, { n: 5, t: 0.75 });
+  for (let i = 0; i < 9; i++) k.box(i % 2 ? 'greyplank' : 'driftwood', -1.15 + i * 0.29, 0.02 + (i % 3) * 0.02, 0.55 + (rnd(i * 3) - 0.5) * 0.5, 0.22, 0.04, 1.1 + rnd(i * 7) * 0.5, { ry: (rnd(i * 5) - 0.5) * 0.5, t: 0.7 + rnd(i * 11) * 0.4 });
+  k.box('driftwood', 0, 0.09, 0.7, 2.5, 0.05, 0.1, { ry: 0.12, t: 0.7 }); k.card('rách nâu', 0.5, 0.13, 0.7, 0.9, 0.8, { rx: -HALF });
+};
+
+export const SLUM_BITS = {
+  ...Object.fromEntries(Array.from({ length: SHANTY }, (_, v) => [`rào lụp xụp ${v}`, shanty(v)])), 'cổng xiêu': crookedGate, 'rào đổ': fallenFence,
+  'đống đổ nát': debris, 'rào gãy': wreckFence };
