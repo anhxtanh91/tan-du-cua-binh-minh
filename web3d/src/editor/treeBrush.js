@@ -11,6 +11,7 @@ const kindOf = (id) => (IDS.has(id) ? id : null);
 /** Khoảng cách tới cây bên cạnh so với cây to. */
 const room = (id) => (SMALL.test(id) ? 0.42 : 1);
 
+const HARD = new Set([1, 2, 4, 5]);      // đường, đá lát, đá núi, sỏi: không rải cây lên
 export class TreeBrush {
   constructor(ed) {
     this.ed = ed;
@@ -87,7 +88,7 @@ export class TreeBrush {
     if (g === null || g === undefined || s?.wet || s?.slope > 0.9) return null;
     if (T.raw(x, z, 60).w !== null && !(s && !s.wet)) return null;
     const c = T.v.get(ed.cornerKey(x, z));
-    if (c?.p.some((v, i) => v > 0.4 && i !== 3)) return null;
+    if (c?.p.some((v, i) => v > 0.4 && HARD.has(i))) return null;
     // khối nhà rỗng ruột: nhìn từ trên xuống mà có mái, có vật cao thì bỏ qua
     const top = s?.y ?? g, ray = m.ray;
     ray.origin.set(x, top + 30, z); ray.direction.copy(m.down);

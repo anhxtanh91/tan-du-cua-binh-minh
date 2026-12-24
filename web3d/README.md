@@ -46,4 +46,6 @@ Bờ biển phía nam và Chương 2.
 - Cọ vẽ cây (tab "Vẽ cây"): `src/editor/treeBrush.js` rải cây thưa đều theo độ dày, chừa nước, vách, đường đã tô, nhà; xoá được cả cây có sẵn. Cây, đá đặt thêm vẽ gộp bằng InstancedMesh trong `src/map/grove.js`.
 - Chém bụi, cỏ: `src/map/mow.js` cắt cây quanh nhát kiếm và sóng kiếm Q rồi cho lá văng (hình lá vẽ tay trong `src/map/leafArt.js`). Cây mọc lại sau 3 phút khi Kael ở xa hơn 25 m; mở F2 thì hiện lại hết, không ghi vào bản đồ.
 - Xương: `src/map/bones.js` thay hộp trắng của bản nướng (hang sói, hầm mộ tầng hai) bằng sọ, lồng ngực, đốt sống, hàm, xương ống; giữ nguyên tâm và đáy nên bản đồ đã lưu vẫn khớp.
+- Chất liệu tô mặt đất: `SOILS` trong `src/map/terrain.js` (cỏ, đường đất, đá lát, cát, đá núi, sỏi, bùn, lá rụng, tuyết), ảnh lát sinh từ `tools/gen_ground.py`. Thêm loại mới thì nối vào cuối, nhiều nhất 10.
+- Thời tiết: `src/map/weather.js` tự đổi giữa trời quang, nhiều mây, mưa, giông khi chơi ngoài trời; ô "Thời tiết" trong F2 để xem thử (không lưu vào bản đồ). Tiếng mưa, sấm tạo bằng WebAudio trong `src/engine/audio.js`.
 - Hàng rào ghép nhiều mảnh: mã vật `rào:ref+ref…`, đầu rào tự hít vào đầu rào khác. Xoay: thanh "Góc xoay", các nút xoay, hoặc phím R.

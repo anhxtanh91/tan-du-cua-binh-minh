@@ -5,6 +5,7 @@ import { syncTree } from '../ch1/gd.js';
 import { MOBS, baseMap, widen } from '../map/worldMap.js';
 import { LAND } from '../map/frontier.js';
 import { MAX_PEAK } from '../map/peaks.js';
+import { SKIES } from '../map/weather.js';
 import { BARE, CELL, REACH, SOILS, WATER, coat, cover, key, unkey } from '../map/terrain.js';
 import { MAX_TIERS } from '../map/mesa.js';
 import { BASE } from '../materials.js';
@@ -27,6 +28,7 @@ const CSS = `
 .ed .card { background: #2a2018; border: 2px solid #3d2f20; border-radius: 4px; padding: 3px 2px 4px; cursor: pointer; text-align: center; font-size: 12px; line-height: 1.2; }
 .ed .card img { width: 74px; height: 74px; object-fit: contain; display: block; margin: 0 auto 2px; image-rendering: pixelated; }
 .ed .card.on, .ed .row button.on { border-color: #e8b860; background: #4a3620; }
+.ed label.sl select { grid-column: 2 / 4; background: #2a2018; color: inherit; border: 2px solid #3d2f20; border-radius: 4px; padding: 5px; font: inherit; }
 .ed .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .ed .row button { flex: 1 1 45%; background: #2a2018; border: 2px solid #3d2f20; border-radius: 4px; padding: 7px 6px; cursor: pointer; }
 .ed button:hover { filter: brightness(1.25); }
@@ -164,6 +166,11 @@ export class Editor {
     this.time = h('input'); Object.assign(this.time, { type: 'range', min: 0, max: 1439, step: 10 });
     this.timeTxt = h('span'); time.append(this.time, this.timeTxt);
     this.time.oninput = () => this.setTime(+this.time.value);
+    const sky = h('label', 'sl'); sky.append('Thời tiết');
+    this.sky = h('select'); this.sky.title = 'Xem thử thời tiết; "Ngẫu nhiên" là khi chơi trời tự đổi';
+    for (const [k, name] of Object.entries(SKIES)) { const o = h('option', '', name); o.value = k; this.sky.appendChild(o); }
+    this.sky.onchange = () => { this.ch.weather.force(this.sky.value); this.sky.blur(); };
+    sky.append(this.sky);
     const btn = (row, txt, f) => { const b = h('button', '', txt); b.onclick = () => { f(b); b.blur(); }; row.appendChild(b); return b; };
     this.bUndo = btn(r1, 'Quay lại', () => this.undo());
     this.bUndo.title = 'Bỏ thao tác vừa làm, bấm nhiều lần để lùi tiếp (Ctrl+Z)';
@@ -187,7 +194,7 @@ export class Editor {
     const r0 = h('div', 'row');
     btn(r0, 'Lưu (Ctrl+S)', () => this.saveNow()).classList.add('on');
     this.saved = h('div', 'note', 'Tự lưu trong trình duyệt này sau mỗi thay đổi.');
-    foot.append(time, r0, r1, r2, this.file, this.saved);
+    foot.append(time, sky, r0, r1, r2, this.file, this.saved);
     side.append(tabs, this.body, foot);
     const bar = h('div', 'bar'); this.hint = h('span'); bar.appendChild(this.hint);
     this.msg = h('div', 'msg'); this.msg.appendChild(h('span'));
@@ -399,6 +406,7 @@ export class Editor {
     const mid = this.mid ??= new THREE.Vector3();
     const f = ch.camera.getWorldDirection(this.dir ??= new THREE.Vector3()), t = Math.min(28, f.y < -0.05 ? this.pos.y / -f.y : 28);
     mid.copy(this.pos).addScaledVector(f, t); mid.y = 0;
+    ch.weather.update(dt, mid, true, true);
     ch.light(true, mid, lights);
     ch.fog.density *= 0.35;
     const u = ch.g.post.uniforms;
