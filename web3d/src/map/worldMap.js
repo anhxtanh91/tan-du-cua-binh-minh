@@ -8,6 +8,7 @@ import { Prefabs, TREE, TRUNK } from './prefabs.js';
 import { CELL, Terrain, WATER } from './terrain.js';
 import { fitFall } from './falls.js';
 import { Grove } from './grove.js';
+import { Mow } from './mow.js';
 import { MAX_TIERS, TIER } from './mesa.js';
 
 const DRAFT = 'tdbm_map_ch1';
@@ -52,6 +53,7 @@ export class WorldMap {
     this.spawns = [];
     this.removed = new Set();
     this.mobs = [];
+    this.mow = new Mow(this);
     this.ray = new THREE.Ray();
     this.down = new THREE.Vector3(0, -1, 0);
     physics.map = this;
@@ -60,6 +62,7 @@ export class WorldMap {
 
   // ------------------------------------------------------------ dữ liệu
   load(d = {}) {
+    this.mow.reset();
     for (const o of [...this.objects]) this.remove(o);
     for (const r of [...this.removed]) this.restore(r);
     for (const r of d.removed || []) this.erase(r);
@@ -321,6 +324,7 @@ export class WorldMap {
       if (y !== null) e.position.y += y - g.y;
     }
     this.shiftNow = false;
+    this.mow.update(dt);
   }
 }
 export { WATER };

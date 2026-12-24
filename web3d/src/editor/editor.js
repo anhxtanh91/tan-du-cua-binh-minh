@@ -85,6 +85,7 @@ export class Editor {
     if (!this.seen) { this.seen = true; this.pos.set(p.x, p.y + 11, p.z + 11); }
     c.fov = 45; c.updateProjectionMatrix();
     this.map.clearMobs();
+    this.map.mow.reset();
     this.gizmos ??= this.buildGizmos();
     ch.scene.add(this.gizmos);
     this.syncMarks();

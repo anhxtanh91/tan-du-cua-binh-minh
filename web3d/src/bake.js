@@ -7,8 +7,8 @@ import { tex, srgb, shared, BASE, DIG_PARS, digCut, digCutLow, digStream } from 
 const DIR = './bake/';
 
 /** Tải world.json và world.bin.gz (giải nén ngay trong trình duyệt). */
-/** Vật còn trong bản nướng nhưng người chơi đã yêu cầu bỏ: cụm đá và mảnh thác ở đầu suối phía tây làng. */
-const GONE = /\/WestSpring\//;
+/** Vật còn trong bản nướng nhưng phải bỏ: cụm đá, mảnh thác đầu suối phía tây làng (người chơi yêu cầu); cỏ trại cướp bị bản nướng dồn hết vào một điểm. */
+const GONE = /\/WestSpring\/|\/@MultiMeshInstance3D@/;
 export async function loadBake() {
   const [j, bin] = await Promise.all([
     fetch(DIR + 'world.json').then((r) => r.json()),

@@ -63,3 +63,22 @@ export class Loop {
   }
   stop() { if (this.src) { try { this.src.stop(); } catch (e) { /* đã dừng */ } this.src = null; } }
 }
+
+let swish;
+/** Tiếng lá bị phạt: tiếng ồn ngắn lọc cao, hai nhịp sột soạt. */
+export function rustle(k = 1) {
+  if (ctx.state !== 'running') return;
+  if (!swish) {
+    const n = Math.floor(ctx.sampleRate * 0.32), d = (swish = ctx.createBuffer(1, n, ctx.sampleRate)).getChannelData(0);
+    for (let i = 0; i < n; i++) {
+      const t = i / n, crackle = Math.random() < 0.02 ? 1.6 : 0.7;
+      d[i] = (Math.random() * 2 - 1) * crackle * (Math.exp(-((t - 0.12) ** 2) / 0.006) + 0.55 * Math.exp(-((t - 0.45) ** 2) / 0.02));
+    }
+  }
+  const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  src.buffer = swish; src.playbackRate.value = 0.9 + Math.random() * 0.3;
+  f.type = 'bandpass'; f.frequency.value = 3600; f.Q.value = 0.6;
+  g.gain.value = 0.32 * k;
+  src.connect(f).connect(g).connect(master);
+  src.start();
+}

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 const ROOM = 24;                                                    // cạnh một ô gộp (m), đủ nhỏ để ô ngoài khung hình khỏi vẽ
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const MIRROR = new THREE.Matrix4().makeScale(-1, 1, 1);
 
 export class Grove {
@@ -44,11 +45,17 @@ export class Grove {
       ms.forEach((m, j) => {
         const { M } = list[0].pre.inst[j];
         m.count = list.length;
-        list.forEach((o, i) => { A.multiplyMatrices(inv, o.obj.matrixWorld); if (M) A.multiply(M); if (flip) A.premultiply(MIRROR); m.setMatrixAt(i, A); });
+        list.forEach((o, i) => { o.at = [ms, i]; if (o.cut) { m.setMatrixAt(i, ZERO); return; } A.multiplyMatrices(inv, o.obj.matrixWorld); if (M) A.multiply(M); if (flip) A.premultiply(MIRROR); m.setMatrixAt(i, A); });
         m.instanceMatrix.needsUpdate = true;
         m.computeBoundingSphere();
       });
     }
+  }
+  /** Ẩn / hiện một vật (bụi cỏ bị chém) mà không phải xếp lại cả rừng. */
+  hide(o, off) {
+    o.cut = off;
+    if (!off || this.dirty || !o.at) { this.dirty = true; return; }
+    for (const m of o.at[0]) { m.setMatrixAt(o.at[1], ZERO); m.instanceMatrix.needsUpdate = true; }
   }
   drop(m) { this.group.remove(m); m.dispose(); }
 }
