@@ -218,7 +218,7 @@ export class Editor {
   pickTab(b) {
     this.info = h('div');
     b.append(this.info, h('h4', '', 'Máy quay'));
-    for (const t of ['W A S D: bay ngang', 'Q E: hạ xuống, bay lên', 'Giữ chuột phải: xoay nhìn', 'Con lăn: tiến, lùi', 'Shift: bay nhanh', 'Home: về góc nhìn như trong game']) b.appendChild(h('div', 'note', t));
+    for (const t of ['W A S D: bay ngang', 'Q: bay lên, E: hạ xuống', 'Giữ chuột phải: xoay nhìn', 'Con lăn: tiến, lùi', 'Shift: bay nhanh', 'Home: về góc nhìn như trong game']) b.appendChild(h('div', 'note', t));
     this.showSel();
   }
   showSel() {
@@ -372,7 +372,7 @@ export class Editor {
   lookAt() { return this.ground(new THREE.Vector2(0.15, 0)) ?? new THREE.Vector3(this.pos.x, 0, this.pos.z - 8); }
   fly(dt) {
     const k = this.keys, ax = (a, b) => (k.has(a) ? 1 : 0) - (k.has(b) ? 1 : 0);
-    const arrows = !this.nudging, x = ax('KeyD', 'KeyA') || (arrows && ax('ArrowRight', 'ArrowLeft')), z = ax('KeyS', 'KeyW') || (arrows && ax('ArrowDown', 'ArrowUp')), y = ax('KeyE', 'KeyQ');
+    const arrows = !this.nudging, x = ax('KeyD', 'KeyA') || (arrows && ax('ArrowRight', 'ArrowLeft')), z = ax('KeyS', 'KeyW') || (arrows && ax('ArrowDown', 'ArrowUp')), y = ax('KeyQ', 'KeyE');
     const v = Math.max(6, this.pos.y * 1.1) * (k.has('ShiftLeft') || k.has('ShiftRight') ? 3 : 1) * dt, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     if (!k.has('ControlLeft') && !k.has('ControlRight')) { this.pos.x += (x * c + z * s) * v; this.pos.z += (z * c - x * s) * v; this.pos.y += y * v; }
     this.pos.x = THREE.MathUtils.clamp(this.pos.x, LAND.x0, LAND.x1); this.pos.z = THREE.MathUtils.clamp(this.pos.z, LAND.z0, LAND.z1 + 20);
