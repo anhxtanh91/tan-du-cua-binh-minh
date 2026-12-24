@@ -41,6 +41,7 @@ export class Kit {
     if (g.index) g = g.toNonIndexed();
     const each = typeof tint === 'function' && g.clone();
     g.applyMatrix4(this.M);
+    if (this.pin !== undefined) { const p = g.attributes.position, a = this.pin; g.setAttribute('pin', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, () => (a ? [a[0], a[1], 1] : [0, 0, 0])).flat(), 3)); }
     const n = g.attributes.position.count, c = new Float32Array(n * 3), t = typeof tint === 'number' ? WHITE.clone().multiplyScalar(tint) : Array.isArray(tint) ? new THREE.Color(...tint) : each ? null : new THREE.Color(tint);
     const { position: P, normal: N } = each ? each.attributes : {};
     for (let i = 0; i < n; i++) c.set(each ? tint(P.getX(i), P.getY(i), P.getZ(i), N.getX(i), N.getY(i), N.getZ(i)) : [t.r, t.g, t.b], i * 3);
@@ -103,7 +104,7 @@ export class Kit {
   }
   build() {
     const meshes = [...this.parts].map(([name, list]) => {
-      const g = mergeGeometries(list.map((q) => { for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) q.deleteAttribute(k); return q; }));
+      const g = mergeGeometries(list.map((q) => { for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv', 'color', 'pin'].includes(k)) q.deleteAttribute(k); return q; }));
       return { g, m: material(name), flat: CUTOUT.has(name) };
     });
     const box = new THREE.Box3();
@@ -118,7 +119,7 @@ export class Kit {
       return grp;
     };
     for (const { q, M } of this.spins) box.union(q.box.clone().applyMatrix4(M));
-    return { make, sprite: false, span: this.span, bridge: this.bridge, float: this.float, lights: this.lights, cols: this.cols, box };
+    return { make, sprite: false, span: this.span, bridge: this.bridge, float: this.float, drape: this.drape, lights: this.lights, cols: this.cols, box };
   }
 
   // ------------------------------------------------------------ chi tiết nhà

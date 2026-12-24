@@ -44,6 +44,9 @@ Bờ biển phía nam và Chương 2.
 - Dời vật có sẵn: kéo chuột, nút "Dời" (G) hoặc phím mũi tên. Hàng rào, đồi cũ, thác trong rừng nằm rời từng mảnh trong bản nướng, `Prefabs.bundle()` gom lại để đi nguyên khối; cây trên đồi đi theo đồi (`ref~i,j` là các cây đã bỏ).
 - Nhà thị trấn, tường gỗ cao, cầu ngắn: `src/map/town.js` dựng bằng mã (mã vật `xây:tên`), ảnh vân vẽ bằng canvas trong `src/map/townTex.js`. Tường hít đầu như hàng rào; cầu (`bridge`) đặt trên nước thì nằm ngang mép bờ.
 - Bến cảng, thành đá, nông trại, chợ, quảng trường, phế tích, trại lính: `src/map/props.js` (lớp `Props` nối dài `Kit` của town.js). Thêm vật: viết một hàm, ghi tên vào `BUILD`, thêm dòng vào `src/editor/catalog.js`. `k.float` cho vật nổi theo mực nước, `k.spin` cho phần tự quay, `furled()` cho thuyền đậu cảng cuộn buồm.
+- Đất đá lở từ núi: `src/map/slides.js`. Hình dựng sẵn trên mặt phẳng, `drape()` uốn theo sườn mỗi khi đặt vật hay địa hình đổi; `k.pin` giữ từng tảng đá không bị méo.
+- Cửa sông: `src/map/mouth.js` khơi bãi cát chắn giữa sông và biển, dâng nước sông thấp lên ngang biển rồi hạ dần khi ngược dòng, pha màu hai loại nước. Chạy khi buông cọ "Sông, suối" hoặc "Biển có sóng", và một lần với bản lưu cũ (cờ `m` trong `terrain`).
+- Cọ "Hạ thấp núi": nét có `h` âm trong danh sách `peaks`.
 - `src/map/barriers.js`: vật chắn đường (đá tảng, sạt lở, hố sụp, cây đổ), nhập vào bảng `BUILD` của `props.js`. Khối va chạm cao 3 m để người chơi không trèo qua.
 - Cọ vẽ cây (tab "Vẽ cây"): `src/editor/treeBrush.js` rải cây thưa đều theo độ dày, chừa nước, vách, đường đã tô, nhà; xoá được cả cây có sẵn. Cây, đá đặt thêm vẽ gộp bằng InstancedMesh trong `src/map/grove.js`.
 - Chém bụi, cỏ: `src/map/mow.js` cắt cây quanh nhát kiếm và sóng kiếm Q rồi cho lá văng (hình lá vẽ tay trong `src/map/leafArt.js`). Cây mọc lại sau 3 phút khi Kael ở xa hơn 25 m; mở F2 thì hiện lại hết, không ghi vào bản đồ.

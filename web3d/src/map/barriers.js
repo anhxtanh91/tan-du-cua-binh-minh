@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-const PI = Math.PI, TALL = 3;         // khối va chạm cao hẳn, để không nhảy hay bước lên được
-const rnd = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+const PI = Math.PI;
+export const TALL = 3;         // khối va chạm cao hẳn, để không nhảy hay bước lên được
+export const rnd = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 const step = THREE.MathUtils.smoothstep;
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+export const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 /** Nhiễu mượt 0..1. */
-function noise(x, y) {
+export function noise(x, y) {
   const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), p = (m, n) => rnd((i + m) * 17.3 + (j + n) * 59.1);
   return (p(0, 0) * (1 - u) + p(1, 0) * u) * (1 - v) + (p(0, 1) * (1 - u) + p(1, 1) * u) * v;
 }
@@ -26,7 +27,7 @@ function project(g) {
 
 const GREY = [1, 0.98, 0.95], MOSS = [0.5, 0.86, 0.2], MUD = [0.62, 0.47, 0.34];
 /** Đá tảng: khối cầu bị nhiều mặt phẳng cắt vát, cạnh bo tròn; chân tối, đỉnh phủ rêu. o: {seed, moss: 0..1, mud: lấm đất tới độ cao này, n: độ mịn, ry, rz, turf: tảng đất cỏ thay cho đá} */
-function boulder(k, x, y, z, rx, ry, rz, o = {}) {
+export function boulder(k, x, y, z, rx, ry, rz, o = {}) {
   const seed = o.seed ?? 1, moss = o.moss ?? 0.5, mud = o.mud ?? 0.12;
   let g = new THREE.IcosahedronGeometry(1, o.n ?? (Math.max(rx, ry, rz) > 0.8 ? 10 : 5));
   g.deleteAttribute('uv'); g.deleteAttribute('normal');
@@ -55,7 +56,7 @@ function boulder(k, x, y, z, rx, ry, rz, o = {}) {
 /** Đá vụn rải quanh, trong khung w x d. */
 function rubble(k, n, w, d, seed = 1, s = 1) { for (let i = 0; i < n; i++) { const r = (0.07 + rnd(seed + i) ** 2 * 0.17) * s; boulder(k, (rnd(seed + i * 3) - 0.5) * w, r * 0.35, (rnd(seed + i * 5) - 0.5) * d, r * 1.2, r * 0.85, r, { seed: seed + i, moss: 0.2, n: 2, ry: i }); } }
 /** Bụi cỏ nhỏ mọc ở chân đá. */
-function tuft(k, x, z, s = 1, y = 0) { k.at(x, y, z, rnd(x * 9 + z) * PI, () => { for (const a of [0, PI / 2]) k.at(0, 0, 0, a, () => k.card('greens', 0, -0.03, 0, 0.6 * s, 0.26 * s)); }); }
+export function tuft(k, x, z, s = 1, y = 0) { k.at(x, y, z, rnd(x * 9 + z) * PI, () => { for (const a of [0, PI / 2]) k.at(0, 0, 0, a, () => k.card('greens', 0, -0.03, 0, 0.6 * s, 0.26 * s)); }); }
 
 const one = (moss) => (k) => {
   boulder(k, 0, 0.75, 0, 1.45, 1.35, 1.2, { seed: 4, moss });
@@ -84,7 +85,7 @@ function pile(k) {
 }
 
 /** Mặt đất gồ lên theo hàm cao(x, z); chỗ cao <= 0 thì bỏ. */
-function mound(k, w, d, high, tint, cell = 0.18) {
+export function mound(k, w, d, high, tint, cell = 0.18) {
   const nx = Math.ceil(w / cell), nz = Math.ceil(d / cell), pos = [], idx = [], H = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = (i / nx - 0.5) * w, z = (j / nz - 0.5) * d, h = high(x, z); H.push(h); pos.push(x, Math.max(h, -0.06), z); }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, e = c + 1; if (Math.max(H[a], H[b], H[c], H[e]) > 0) idx.push(a, c, b, b, c, e); }
@@ -93,7 +94,7 @@ function mound(k, w, d, high, tint, cell = 0.18) {
   k.add('soil', project(g.toNonIndexed()), tint);
 }
 /** Gốc, thân cây gãy vùi trong đất. */
-function snag(k, a, b, r) {
+export function snag(k, a, b, r) {
   k.bar('log', a, b, r, { top: r * 0.72, n: 9 }); const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), e = D.clone().normalize();
   k.bar('cloth', b, new THREE.Vector3(...b).addScaledVector(e, 0.02).toArray(), r * 0.66, { n: 9, t: '#c79a62' });
   for (let i = 0; i < 3; i++) { const p = A.clone().addScaledVector(D, 0.35 + i * 0.2), q = p.clone().add(new THREE.Vector3((rnd(i + r * 50) - 0.5) * 0.8, 0.45, (rnd(i + 9) - 0.5) * 0.8)); k.bar('log', p.toArray(), q.toArray(), r * 0.26, { top: 0.015, n: 5 }); }

@@ -7,6 +7,7 @@ import { colliderGeometry } from '../physics.js';
 import { Prefabs, TREE, TRUNK } from './prefabs.js';
 import { CELL, Terrain, WATER } from './terrain.js';
 import { fitFall } from './falls.js';
+import { drape, foot } from './slides.js';
 import { Grove } from './grove.js';
 import { Mow } from './mow.js';
 import { MAX_TIERS, TIER } from './mesa.js';
@@ -130,15 +131,16 @@ export class WorldMap {
       const M = m.userData.face, p = new THREE.Vector3().setFromMatrixPosition(M);
       m.matrix.makeRotationY(-o.obj.rotation.y).multiply(M).setPosition(p);
     }
+    if (o.pre.drape) drape(o, (x, z) => this.skyline(x, z, false));
     if (o.pre.inst) { this.grove.dirty = true; o.obj.updateMatrix(); }
     o.obj.updateMatrixWorld(true);
   }
-  /** Độ cao nhìn từ trên xuống: đỉnh đồi, núi (kể cả đồi đã dời), mặt nước nếu là sông hồ. */
-  skyline(x, z) {
+  /** Độ cao nhìn từ trên xuống: đỉnh đồi, núi (moved: kể cả đồi đã dời), mặt nước nếu là sông hồ. */
+  skyline(x, z, moved = true) {
     const T = this.terrain, s = T.sample(x, z), r = T.raw(x, z, 60);
     let y = r.w ?? r.y ?? 0;
     if (s && (s.hill || y < s.b + 0.6)) y = s.wet ? s.lev : s.y;
-    for (const o of this.objects) if (o.pre.hill && Math.hypot(o.x - x, o.z - z) < 14 * o.s) return Math.max(y, this.placedTop(x, z, y + 30) ?? y);
+    if (moved) for (const o of this.objects) if (o.pre.hill && Math.hypot(o.x - x, o.z - z) < 14 * o.s) return Math.max(y, this.placedTop(x, z, y + 30) ?? y);
     return y;
   }
   /**
@@ -164,6 +166,8 @@ export class WorldMap {
     }
     return { b, cells, box, trees: pre.kids.map((k) => { v.copy(k.at).applyMatrix4(M); return { p: k.ref, x: v.x, z: v.z, g: b, dy: 0, r: 0, s: o?.s ?? 1 }; }) };
   }
+  /** Chân sườn để đặt dòng đất đá lở. */
+  slope(x, z) { return foot((a, b) => this.skyline(a, b, false), x, z); }
   fall(x, z, w) { return fitFall((a, b) => this.skyline(a, b), x, z, w); }
   remove(o) {
     this.group.remove(o.obj);
@@ -186,8 +190,8 @@ export class WorldMap {
 
   /** Sau khi đổi địa hình: vật đứng trên đất nhấp nhô theo, cây cỏ gốc nằm giữa lòng nước thì ẩn. */
   settle(area) {
-    const inside = (x, z) => !area || (x > area.min.x && x < area.max.x && z > area.min.y && z < area.max.y);
-    for (const o of this.objects) if (inside(o.x, o.z)) this.place(o);
+    const inside = (x, z, r = 0) => !area || (x > area.min.x - r && x < area.max.x + r && z > area.min.y - r && z < area.max.y + r);
+    for (const o of this.objects) if (inside(o.x, o.z, o.pre.drape ? 24 * o.s : 0)) this.place(o);
     if (this.terrain.empty && !this.shifted?.size) return;
     this.shifted ??= new Map();
     const M = new THREE.Matrix4();
@@ -217,7 +221,7 @@ export class WorldMap {
     this.grove.dirty = true;
     this.world.lights = this.world.lights.filter((l) => !l.placed);
     for (const o of this.objects) {
-      for (const { n, M } of o.pre.cols) list.push({ n, M: M.clone().premultiply(o.obj.matrixWorld) });
+      for (const { n, M } of o.cols ?? o.pre.cols) list.push({ n, M: M.clone().premultiply(o.obj.matrixWorld) });
       for (const { n, p } of o.pre.lights) this.world.lights.push({ n, placed: true, pos: p.clone().applyMatrix4(o.obj.matrixWorld) });
     }
     const g = colliderGeometry(list, this.world.d.bin);

@@ -55,7 +55,7 @@ function rockMaterial() {
 export class Peaks {
   constructor(group) {
     this.group = group;
-    this.list = [];             // {x, z, r, h, b}; h = 0 là nét xoá
+    this.list = [];             // {x, z, r, h, b}; h = 0 là nét xoá, h < 0 là nét hạ thấp |h| mét
     this.v = new Map();         // key -> {h: độ cao trước khi gồ ghề, b: đất gốc}
     this.chunks = new Map();
     this.dirty = new Set();
@@ -63,6 +63,21 @@ export class Peaks {
   get empty() { return this.v.size === 0; }
 
   add(s) { this.list.push(s); this.raster(s); }
+  /** Hạ thêm n mét quanh nét hạ s; s là nét cuối cùng thì cộng dồn vào chính nó để danh sách không dài ra. Trả về nét vừa ghi. */
+  sink(s, n) {
+    const more = this.list.at(-1) === s, o = { ...s, h: Math.round(((more ? s.h : 0) - n) * 10) / 10 };
+    if (more) this.list.pop();
+    this.list.push(o);
+    this.raster({ ...o, h: -n });
+    return o;
+  }
+  /** Độ cao đã đắp tại (x, z), chưa tính gồ ghề: cùng thước đo với thanh "Núi cao". */
+  height(x, z) { return this.v.get(key(Math.round(x), Math.round(z)))?.h ?? 0; }
+  /** Có núi trong vòng tròn không. */
+  near(x, z, r) {
+    for (let iz = Math.ceil(z - r); iz <= z + r; iz++) for (let ix = Math.ceil(x - r); ix <= x + r; ix++) if (this.v.has(key(ix, iz)) && Math.hypot(ix - x, iz - z) < r) return true;
+    return false;
+  }
   /** Thay cả danh sách (hoàn tác, nạp bản đồ): chỉ dựng lại quanh những nét khác nhau. */
   replace(list) {
     const old = this.list;
@@ -82,9 +97,10 @@ export class Peaks {
       const d = Math.hypot(ix - x, iz - z) / r;
       if (d >= 1) continue;
       const k = key(ix, iz), e = this.v.get(k);
-      if (!h) {
+      if (h <= 0) {
         if (!e) continue;
-        const t = Math.max(0, d - 0.6) / 0.4, n = e.h * t;      // mép chỗ xoá thoải xuống
+        // xoá: mép thoải xuống; hạ: giữa cọ hạ nhiều, ra mép ít dần nên núi thấp đi mà vẫn tròn dáng
+        const n = h ? e.h + h * (0.5 + 0.5 * Math.cos(d * Math.PI)) : (e.h * Math.max(0, d - 0.6)) / 0.4;
         if (n < 0.3) this.v.delete(k); else this.v.set(k, { h: n, b: e.b });
         continue;
       }

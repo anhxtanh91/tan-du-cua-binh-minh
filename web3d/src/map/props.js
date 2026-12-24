@@ -2,6 +2,7 @@
 // Mã vật là "xây:tên". Mặt trước quay về +z, gốc toạ độ ở giữa chân, đơn vị mét. Ảnh vân: map/townTex.js.
 import * as THREE from 'three';
 import { BARRIERS } from './barriers.js';
+import { SLIDES } from './slides.js';
 import { GOLD, IRON, Kit, TOWN } from './town.js';
 
 const PI = Math.PI, HALF = PI / 2;
@@ -602,7 +603,7 @@ function cage(k) { k.box('plank', 0, 0.1, 0, 1.8, 0.12, 1.5, { grain: 1 }); k.bo
 function catapult(k) { for (const s of [-1, 1]) { k.box('beam', 0, 0.42, s * 0.6, 3.1, 0.2, 0.18, { grain: 1, t: 1.05 }); for (const x of [-1.15, 1.15]) k.wheel(x, 0.45, s * 0.82, 0.45); k.bar('beam', [-0.35, 0.55, s * 0.6], [0.25, 2, s * 0.6], 0.09, { n: 4 }); k.bar('beam', [1.15, 0.55, s * 0.6], [0.3, 1.95, s * 0.6], 0.08, { n: 4 }); } for (const x of [-1.4, 0, 1.4]) k.box('beam', x, 0.42, 0, 0.18, 0.18, 1.3, { grain: 1 }); k.bar('log', [0.27, 1.98, -0.75], [0.27, 1.98, 0.75], 0.1); k.bar('log', [-0.35, 0.72, -0.62], [-0.35, 0.72, 0.62], 0.13, { t: 0.8 }); k.rod('cloth', -0.35, 0.57, 0, 0.17, 0.3, { t: '#b59a66' }); k.bar('beam', [-0.35, 0.7, 0], [-1.75, 1.55, 0], 0.085, { n: 5 }); k.lathe('plank', -1.86, 1.55, 0, [[0.1, 0], [0.33, 0.14], [0.36, 0.26], [0.28, 0.2]], { n: 9 }); k.lump('rock', -1.86, 1.86, 0, 0.24, 0.24, 0.24, { rough: 0.25 }); for (let i = 0; i < 5; i++) k.lump('rock', 1.85 + (i % 2) * 0.35, 0.2 + (i > 3) * 0.3, -0.5 + i * 0.22, 0.22, 0.2, 0.22, { rough: 0.3, seed: i }); k.solid(0, 0, 0, 3.1, 1.6, 1.8); }
 
 const BUILD = {
-  ...BARRIERS,
+  ...BARRIERS, ...SLIDES,
   'thuyền chèo': rowboat, 'thuyền buồm': fishingBoat, 'tàu lớn': bigShip, 'thuyền rồng': longship, 'độc mộc': dugout('trơn'), 'độc mộc phao': dugout('phao'), 'độc mộc mui': dugout('mui'),
   'bè tre': raft({ bamboo: true, n: 11, r: 0.075, len: 3.4, pole: true }), 'bè gỗ': raft({ n: 7, r: 0.15, len: 3, pole: true }), 'bè buồm': raft({ n: 8, r: 0.15, len: 3.6, sail: true }), 'bè chòi': raft({ n: 9, r: 0.16, len: 4.4, hut: true }),
   'thuyền buồm cuộn': furled(fishingBoat), 'tàu lớn cuộn': furled(bigShip), 'thuyền rồng cuộn': furled(longship), 'cầu cảng 4': dock(4), 'cầu cảng 8': dock(8), 'sàn cảng': dock(4, 4), 'hải đăng': lighthouse, 'chòi câu': stiltHut, 'giá lưới': netRack, 'giá cá': fishRack, 'cần cẩu': crane, 'mỏ neo': anchor,

@@ -17,7 +17,7 @@ export const seaBed = (q) => (q <= 0 ? 0 : q < BEACH ? (SEA * q) / BEACH : Math.
 export function shapeSea(T, [x0, z0, x1, z1], cell, open, before) {
   const pad = Math.ceil(FAR / cell) + 2, ax = x0 - pad, az = z0 - pad, w = x1 - x0 + 2 * pad + 1, h = z1 - z0 + 2 * pad + 1, D = new Float32Array(w * h).fill(1e9), E = new Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) E[j * w + i] = T.get(ax + i, az + j);
-  const shore = (i, j) => { const e = E[j * w + i]; return !(e && (e.q !== undefined || e.w)) && !open(ax + i); };
+  const shore = (i, j) => { const e = E[j * w + i]; return !(e ? e.q !== undefined || e.w : T.origin(ax + i, az + j, 0).w !== null) && !open(ax + i); };      // suối có sẵn cũng là nước: biển thông vào, không đắp bãi cát chắn ngang
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const e = E[j * w + i];
     if (e?.q === undefined) continue;
@@ -44,7 +44,7 @@ export function shapeSea(T, [x0, z0, x1, z1], cell, open, before) {
   }
 }
 
-const WAVE = /* glsl */`
+export const WAVE = /* glsl */`
   uniform float uSwell;
   // x: mặt nước nhô lên (m), y: đỉnh sóng 0..1, z: pha. Đỉnh sóng chạy từ ngoài khơi vào bờ, tới bờ thì đẩy mép nước trườn lên bãi cát.
   vec3 sea_wave(vec2 p, float q) {
