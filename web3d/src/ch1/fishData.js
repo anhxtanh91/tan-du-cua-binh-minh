@@ -99,7 +99,7 @@ const ROWS = [
 ];
 const JUNK = [
   ['can', 'Vỏ lon thiếc', 'Hộp đồ ăn đã mở nắp, rỗng không.'], ['tin', 'Vỏ hộp cá mòi', 'Trong hộp chỉ còn chút nước mặn.'],
-  ['boot', 'Chiếc ủng cũ', 'Chỉ có một chiếc, mũi ủng đã thủng.'], ['paper', 'Giấy vụn', 'Mực nhoè hết, không đọc được chữ nào.'],
+  ['boot', 'Chiếc ủng cũ', 'Chỉ có một chiếc, đế bong há mõm.'], ['paper', 'Giấy vụn', 'Mực nhoè hết, không đọc được chữ nào.'],
 ];
 export const FISH = ROWS.map(([id, name, at, hours, rare, price, min, max, rain = 0], i) => ({ id, name, at, hours, rare, price, min, max, rain, i }));
 export const TRASH = JUNK.map(([id, name, note], k) => ({ id, name, note, rare: 0, price: 1, trash: true, i: ROWS.length + k }));
