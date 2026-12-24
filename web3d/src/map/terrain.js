@@ -2,9 +2,9 @@
 // Chỉ lưu các đỉnh đã sửa. Ô nào có đỉnh đã sửa thì mặt đất gốc ở đó bị ẩn (shared.uDig) và ô được vẽ lại ở đây.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { customLambert } from '../bake.js';
+import { ROAD_TEX, customLambert } from '../bake.js';
 import { colliderGeometry } from '../physics.js';
-import { shared, srgb, tex } from '../materials.js';
+import { shared, tex } from '../materials.js';
 import { LAND } from './frontier.js';
 import { Mesa } from './mesa.js';
 import { SEA, seaMaterial } from './sea.js';
@@ -46,9 +46,9 @@ function rep(path) {
   return t;
 }
 function groundMaterial() {
-  const u = { tGrass: rep('hd2d/octo/grass_top.png'), tCob: rep('hd2d/cobble.png'), tRoad: rep('hd2d/octo/gravel_path.png'), tRock: rep('hd2d/octo/cliff_roots.png') };
+  const u = { tGrass: rep('hd2d/octo/grass_top.png'), tCob: rep('hd2d/cobble.png'), tRoad: rep(ROAD_TEX), tRock: rep('hd2d/octo/cliff_roots.png') };
   ['tSand', 'tPebble', 'tMud', 'tLeaf', 'tSnow', 'tMoss'].forEach((k, i) => { u[k] = rep(SOIL_TEX[i]); });
-  const m = customLambert(Object.fromEntries(Object.entries(u).map(([k, v]) => [k, { value: v }]).concat([['tRoadTint', { value: srgb(0.96, 0.88, 0.76) }]])), /* glsl */`
+  const m = customLambert(Object.fromEntries(Object.entries(u).map(([k, v]) => [k, { value: v }])), /* glsl */`
     vec2 ws = vWpos.xz;
     vec2 g2 = vec2(ws.x, -ws.y);
     vec3 nw = normalize(vNw);
@@ -60,7 +60,7 @@ function groundMaterial() {
     vec3 c = texture2D(tGrass, g2 * 0.25).rgb;
     // cùng ảnh, cùng toạ độ với đường có sẵn (bake.js, road_path) nên nét tô chạm đường cũ là liền một mạch
     vec2 wq = floor(ws * 24.0) / 24.0;
-    vec3 road = texture2D(tRoad, vec2(wq.x, -wq.y) / 2.6).rgb * tRoadTint;
+    vec3 road = texture2D(tRoad, vec2(wq.x, -wq.y) / 2.6).rgb;
     // chất liệu phủ nhiều nhất thắng; top - next là khoảng cách tới mép
     float g = max(0.0, vOwn - dot(w + w2, vec4(1.0)) - vMoss), top = g, next = 0.0;
     vec4 k = w + vec4(j, -j, j * 0.5, -j * 0.5) * 2.0 * step(0.001, w);

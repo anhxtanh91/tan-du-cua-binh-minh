@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { tex, srgb, shared, BASE, DIG_PARS, digCut, digCutLow, digStream } from './materials.js';
 
 const DIR = './bake/';
+export const ROAD_TEX = 'hd2d/ground/dirt.png';     // mặt mọi con đường, cọ "Đường đất" (map/terrain.js) dùng chung
 
 /** Tải world.json và world.bin.gz (giải nén ngay trong trình duyệt). */
 /** Vật còn trong bản nướng nhưng phải bỏ: cụm đá, mảnh thác đầu suối phía tây làng (người chơi yêu cầu); cỏ trại cướp bị bản nướng dồn hết vào một điểm. */
@@ -19,6 +20,8 @@ export async function loadBake() {
     }),
   ]);
   j.nodes = j.nodes.filter((n) => !GONE.test(n.path));
+  // mặt đường lát sỏi xám: người chơi yêu cầu bỏ, đổi sang đất nâu, một màu cho cả làng lẫn rừng
+  for (const { params: p } of j.materials) if (p?.road_tex === 'hd2d/octo/gravel_path.png') { p.road_tex = ROAD_TEX; p.tint = [1, 1, 1, 1]; }
   // mặt các tầng đất trong làng lát ảnh cỏ rêu có vòng đá lặp lại: người chơi yêu cầu bỏ, thay bằng cỏ như nền thung lũng
   j.materials = j.materials.map((m) => (m.tex === 'hd2d/ground_moss.png' && m.uv1_scale[0] === 0.5 ? { cls: 'ShaderMaterial', shader: 'valley_floor.gdshader', render_priority: 0, params: { grass: 'hd2d/octo/grass_top.png', whole: true } } : m));
   return { ...j, bin };
