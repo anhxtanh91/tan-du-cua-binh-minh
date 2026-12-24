@@ -42,4 +42,5 @@ Bờ biển phía nam và Chương 2.
 - Đồi có sẵn sửa được bằng cọ "Đắp mảng đồi", "Bỏ một tầng": cọ chạm vào thì khối cũ được đọc thành lưới mảng đồi (`WorldMap.hillGrid()`, làm tròn theo tầng 1,4 m), cây trên đồi thành vật rời.
 - Thác nước: `src/map/falls.js`. Mã vật `thác:rộng|t,y;…` chứa luôn hình dòng nước, tính theo vách tại chỗ trỏ (đồi, núi, bờ sông cao); chân thác khô thì khơi thêm một vũng nước. "Đồi có thác" (`núi:ref`) là đồi có sẵn kèm thác từng tầng.
 - Dời vật có sẵn: kéo chuột, nút "Dời" (G) hoặc phím mũi tên. Hàng rào, đồi cũ, thác trong rừng nằm rời từng mảnh trong bản nướng, `Prefabs.bundle()` gom lại để đi nguyên khối; cây trên đồi đi theo đồi (`ref~i,j` là các cây đã bỏ).
+- Nhà thị trấn, tường gỗ cao, cầu ngắn: `src/map/town.js` dựng bằng mã (mã vật `xây:tên`), ảnh vân vẽ bằng canvas trong `src/map/townTex.js`. Tường hít đầu như hàng rào; cầu (`bridge`) đặt trên nước thì nằm ngang mép bờ.
 - Hàng rào ghép nhiều mảnh: mã vật `rào:ref+ref…`, đầu rào tự hít vào đầu rào khác. Xoay: thanh "Góc xoay", các nút xoay, hoặc phím R.

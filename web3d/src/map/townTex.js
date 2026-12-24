@@ -1,0 +1,132 @@
+// Ảnh pixel cho nhà phố, tường gỗ, cầu (map/town.js): vẽ bằng mã lên canvas, 32 điểm ảnh mỗi mét như nhà trong làng.
+import * as THREE from 'three';
+
+const rng = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+const hex = (h) => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+const css = (c, k = 1) => `rgb(${c.map((v) => Math.max(0, Math.min(255, Math.round(v * k)))).join(',')})`;
+
+function canvas(w, h, draw, seed = 7) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  // p(màu, x, y, rộng, cao, đậm nhạt): tô một hình chữ nhật điểm ảnh
+  const p = (col, x, y, a = 1, b = 1, k = 1) => { g.fillStyle = typeof col === 'string' ? css(hex(col), k) : css(col, k); g.fillRect(Math.round(x), Math.round(y), a, b); };
+  draw(p, rng(seed), g);
+  return c;
+}
+/** Khối xây so le: hàng cao rh, viên rộng bw±, mạch vữa tối, cạnh trên sáng, cạnh dưới tối. */
+const masonry = (cols, mortar, rh, bw, jit) => (p, r) => {
+  p(mortar, 0, 0, 64, 64);
+  for (let y = 0, k = 0; y < 64; y += rh, k++) {
+    let x = k % 2 ? -bw / 2 : 0;
+    const x0 = x, cuts = [];
+    while (x < x0 + 64 - bw * 0.6) { cuts.push(x); x += bw + Math.round((r() - 0.5) * jit); }
+    cuts.push(x0 + 64);
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const c = cols[Math.floor(r() * cols.length)], w = Math.round(cuts[i + 1]) - Math.round(cuts[i]) - 1, h = rh - 1, s = 0.9 + r() * 0.2, dots = [];
+      for (let q = 0; q < (w * h) / 14; q++) dots.push([Math.floor(r() * w), 1 + Math.floor(r() * Math.max(1, h - 2)), 0.86 + r() * 0.24]);
+      for (const o of [0, 64, -64]) {
+        const X = Math.round(cuts[i]) + o;
+        if (X > 63 || X + w < 0) continue;
+        p(c, X, y, w, h, s);
+        p(c, X, y, w, 1, s * 1.18); p(c, X, y, 1, h, s * 1.08);
+        p(c, X, y + h - 1, w, 1, s * 0.76); p(c, X + w - 1, y, 1, h, s * 0.84);
+        for (const [a, b, d] of dots) p(c, X + a, y + b, 1, 1, s * d);
+      }
+    }
+  }
+};
+const planks = (cols, n) => (p, r) => {
+  const w = 64 / n;
+  for (let i = 0; i < n; i++) {
+    const c = cols[i % cols.length], s = 0.9 + r() * 0.2;
+    p(c, i * w, 0, w, 64, s);
+    for (let q = 0; q < w * 1.6; q++) { const x = i * w + Math.floor(r() * w), y = Math.floor(r() * 64), l = 6 + Math.floor(r() * 26), k = s * (r() < 0.5 ? 0.82 : 1.12); for (const o of [0, -64]) p(c, x, y + o, 1, l, k); }
+    p(c, i * w, 0, 1, 64, s * 1.15); p(c, (i + 1) * w - 1, 0, 1, 64, s * 0.5);
+  }
+};
+const tiles = (cols, dark, tw, th) => (p, r) => {
+  p(dark, 0, 0, 64, 64);
+  for (let y = 0, k = 0; y < 64; y += th, k++) for (let i = 0; i <= 64 / tw; i++) {
+    const X = i * tw + (k % 2 ? -tw / 2 : 0), c = cols[Math.floor(r() * cols.length)], s = 0.88 + r() * 0.26;
+    if (i === 64 / tw && k % 2 === 0) continue;
+    const wrap = k % 2 && i === 64 / tw ? null : c;
+    if (!wrap) continue;
+    for (const o of k % 2 && i === 0 ? [0, 64] : [0]) {
+      p(c, X + o, y, tw - 1, th - 2, s); p(c, X + o + 1, y + th - 2, tw - 3, 1, s * 0.9);
+      p(c, X + o, y, tw - 1, 1, s * 0.62); p(c, X + o + 1, y + th - 4, tw - 3, 1, s * 1.25); p(c, X + o + tw - 2, y + 1, 1, th - 3, s * 0.78);
+    }
+  }
+};
+const mirror = (g, w, h) => { g.save(); g.translate(w, 0); g.scale(-1, 1); g.drawImage(g.canvas, 0, 0, w / 2, h, 0, 0, w / 2, h); g.restore(); };
+/** Cửa sơn xanh chạm hoa văn dây lá, nắm đồng. */
+const door = (base, line, deep) => (p, r, g) => {
+  p(base, 0, 0, 32, 64);
+  for (let y = 0; y < 64; y++) p(base, 0, y, 32, 1, 1.12 - y * 0.005);
+  p(deep, 0, 0, 2, 64); p(deep, 0, 62, 32, 2);
+  p(line, 3, 4, 1, 57, 0.8); p(line, 3, 60, 13, 1, 0.8); p(line, 3, 32, 13, 1, 0.8);
+  const curl = (x, y, s) => { for (const [a, b] of [[0, 0], [1, -1], [2, -2], [3, -2], [4, -1], [4, 0], [3, 1], [2, 1], [0, 1], [-1, 2], [-1, 3], [0, 4], [1, 5]]) { p(deep, x + a, y + b * s + 1, 1, 1); p(line, x + a, y + b * s, 1, 1); } };
+  curl(8, 12, 1); curl(8, 26, -1); curl(8, 40, 1); curl(8, 54, -1);
+  p(line, 14, 8, 2, 20, 0.95); p(line, 14, 36, 2, 22, 0.95); p(line, 12, 17, 4, 2); p(line, 12, 46, 4, 2); p(line, 10, 32, 6, 2, 1.1);
+  mirror(g, 32, 64);
+  p('e8bf5a', 26, 33, 2, 5); p('fff0b0', 26, 33, 1, 2);
+};
+const plankDoor = (p, r) => {
+  for (let i = 0; i < 5; i++) { p(['4a3426', '553c2b', '463124', '584030', '4c3627'][i], 1 + i * 6, 0, 6, 64); p('21160f', 1 + i * 6, 0, 1, 64); for (let q = 0; q < 6; q++) p('6a4d38', 3 + i * 6 + Math.floor(r() * 3), Math.floor(r() * 50), 1, 5 + r() * 9); }
+  p('21160f', 0, 0, 1, 64); p('21160f', 31, 0, 1, 64);
+  for (const y of [14, 46]) { p('2c2b2e', 1, y, 26, 4); p('5b5a60', 1, y, 26, 1); for (let x = 4; x < 26; x += 6) p('9a98a0', x, y + 1, 2, 2); }
+  p('c9a24e', 26, 31, 2, 4);
+};
+/** Kính cửa sổ: trời xanh hắt lên kính, nẹp chia ô, rèm hai bên. warm: trong nhà có đèn. */
+const pane = (cols, bar, nx, ny, curtain) => (p, r) => {
+  for (let y = 0; y < 40; y++) { const k = y / 39, a = hex(cols[0]), b = hex(cols[1]); p(a.map((v, i) => v + (b[i] - v) * k), 0, y, 28, 1); }
+  if (curtain) for (let y = 0; y < 40; y++) { const w = y < 24 ? 7 - Math.floor(y / 6) : 3 + Math.floor((y - 24) / 8); p(curtain, 1, y, w, 1, 0.92 + (y % 5) * 0.03); p(curtain, 27 - w, y, w, 1, 0.8 + (y % 5) * 0.03); }
+  for (let i = 0; i < 9; i++) { p(cols[2], 5 + i, 14 - i, 2, 1); p(cols[2], 16 + Math.floor(i * 0.7), 33 - i, 1, 1); }
+  for (let i = 0; i <= nx; i++) { const x = Math.min(26, Math.round((i * 26) / nx)); p(bar, x, 0, 2, 40); p(bar, x + 1, 0, 1, 40, 0.7); }
+  for (let i = 0; i <= ny; i++) { const y = Math.min(38, Math.round((i * 38) / ny)); p(bar, 0, y, 28, 1, 1.15); p(bar, 0, y + 1, 28, 1, 0.75); }
+};
+const glyphs = (p, r, col, x, y, n) => { for (let i = 0; i < n; i++) { const X = x + i * 4; p(col, X, y, 1, 4); if (r() < 0.6) p(col, X + 1, y, 2, 1); if (r() < 0.6) p(col, X + 2, y + 1, 1, 3); if (r() < 0.5) p(col, X + 1, y + 2, 1, 1); if (r() < 0.5) p(col, X + 1, y + 3, 2, 1); } };
+const leaf = (p, r, cols, n, w, h, dens) => { for (let i = 0; i < n; i++) { const x = r() * w, y = r() * h; if (!dens(x / w, y / h, r())) continue; const c = cols[Math.floor(r() * cols.length)]; p(c, x, y, 3, 2); p(c, x + 1, y - 1, 1, 1, 1.2); p(c, x + 1, y + 1, 2, 1, 0.6); } };
+
+const DRAW = {
+  stone: [64, 64, masonry(['9c8f74', 'a89a7c', '8f8269', 'b0a285', '968a72'], '5a5142', 16, 21, 6), 3],
+  pale: [64, 64, masonry(['d8caa4', 'cfc09a', 'dfd2b0', 'c6b790'], '9a8c6c', 16, 32, 0), 5],
+  brick: [64, 64, masonry(['6e4238', '7a4a3d', '64392f', '83513f', '5b3631'], '33231f', 8, 16, 0), 11],
+  slate: [64, 64, masonry(['4d5260', '555b6a', '474b58', '5e6472'], '2a2c35', 16, 24, 6), 13],
+  quoin: [64, 64, masonry(['a98a63', '9b7c58', 'b69670', '8e7050'], '54402e', 16, 32, 0), 17],
+  rock: [64, 64, masonry(['8b8a84', '98968e', '7d7c78', 'a3a096', '73726f'], '45443f', 13, 17, 8), 19],
+  plaster: [64, 64, (p, r) => { p('e6dcc4', 0, 0, 64, 64); for (let i = 0; i < 260; i++) p('e6dcc4', Math.floor(r() * 64), Math.floor(r() * 64), 1 + Math.floor(r() * 3), 1, 0.92 + r() * 0.13); for (let i = 0; i < 7; i++) p('d3c5a6', Math.floor(r() * 54), Math.floor(r() * 60), 6 + r() * 5, 2, 0.98); }, 23],
+  beam: [64, 64, planks(['5b3d2a', '65452f', '543827'], 4), 29],
+  plank: [64, 64, planks(['8a6440', '7b5838', '94703f', '80603f', '8d693f', '75543a'], 8), 31],
+  log: [64, 64, planks(['7a5a3c', '6d5036', '84633f', '725439'], 4), 37],
+  tile: [64, 64, tiles(['9a6238', 'a86f41', '8b5631', 'b57e4c', '94603c'], '3c2417', 8, 8), 41],
+  tilegrey: [64, 64, tiles(['7c6a5c', '8a7767', '6e5d51', '958272', '746152'], '332922', 8, 8), 43],
+  door: [32, 64, door('2f7f7c', '7fd0bd', '123f45')],
+  doorwood: [32, 64, plankDoor, 9],
+  blue: [28, 40, pane(['35506f', '8fb2c6', 'cfe4ea'], 'cdb98e', 2, 3, 'd9cbb4')],
+  warm: [28, 40, pane(['e39a45', 'ffdf96', 'fff3cc'], '5a3c28', 3, 4, null)],
+  shop: [40, 48, (p, r) => { p('14161c', 0, 0, 40, 48); for (let i = 0; i < 48; i++) p('23303a', 0, i, 40, 1, 1.2 - i * 0.012); for (let i = 0; i < 12; i++) p('4d6470', 6 + i, 20 - i, 3, 1); for (const [y, n] of [[12, 6], [22, 7], [28, 5], [36, 6]]) glyphs(p, r, 'd8b768', 20 - n * 2, y, n); p('b9975a', 0, 0, 40, 1); p('b9975a', 0, 0, 1, 48); p('6e5530', 39, 0, 1, 48); p('6e5530', 0, 47, 40, 1); }, 47],
+  sign: [56, 28, (p, r) => { p('6b4c1c', 0, 0, 56, 28); p('c79a42', 1, 1, 54, 26); p('f0cf7a', 1, 1, 54, 1); p('8a6526', 4, 4, 48, 20); p('d9ae54', 5, 5, 46, 18); glyphs(p, r, '4a3210', 11, 8, 9); glyphs(p, r, '4a3210', 9, 15, 10); }, 53],
+  crest: [24, 28, (p) => { p('d9b45a', 0, 0, 24, 24); p('d9b45a', 3, 24, 18, 2); p('d9b45a', 8, 26, 8, 2); p('27416f', 2, 2, 20, 20); p('27416f', 5, 22, 14, 2); p('4a6aa3', 2, 2, 20, 1); for (const [x, y, w, h] of [[11, 5, 2, 14], [8, 8, 8, 2], [6, 15, 3, 2], [15, 15, 3, 2], [8, 17, 8, 2], [10, 4, 4, 2]]) p('eef0e6', x, y, w, h); }],
+  awning: [32, 32, (p) => { for (let i = 0; i < 4; i++) { const c = i % 2 ? 'efe3bf' : '2f8a4f'; p(c, i * 8, 0, 8, 32); p(c, i * 8, 0, 1, 32, 1.15); p(c, i * 8 + 7, 0, 1, 32, 0.8); } }],
+  fringe: [32, 12, (p) => { for (let i = 0; i < 4; i++) { const c = i % 2 ? 'efe3bf' : '2f8a4f'; p(c, i * 8, 0, 8, 7, 0.9); p(c, i * 8 + 1, 7, 6, 2, 0.8); p(c, i * 8 + 2, 9, 4, 1, 0.65); } }],
+  flowers: [40, 16, (p, r) => { leaf(p, r, ['3f7a35', '558f3e', '2f5f2e'], 150, 38, 14, (x, y, k) => y > 0.35 || k < 0.35); for (let i = 0; i < 26; i++) { const x = r() * 36, y = 1 + r() * 9, c = ['ef5f94', 'f58ab0', 'd93f74', 'fbd0dc'][Math.floor(r() * 4)]; p(c, x, y, 3, 3); p(c, x, y + 2, 3, 1, 0.75); p('ffe48a', x + 1, y + 1); } }, 59],
+  ivy: [48, 96, (p, r) => leaf(p, r, ['2f5c32', '3f7440', '528a48', '274b2c'], 1500, 45, 93, (x, y, k) => Math.abs(x - 0.45 - 0.18 * Math.sin(y * 7)) < 0.12 + y * 0.3 - (k > 0.8 ? 0.1 : 0)), 61],
+  banner: [24, 96, (p, r, g) => { p('7c1f33', 0, 0, 24, 84); p('9a2c42', 2, 0, 3, 84); p('5d1426', 19, 0, 5, 84); for (let i = 0; i < 12; i++) p('7c1f33', i, 84 + 0, 1, 11 - i); mirrorTail(p); p('d9ae54', 0, 0, 24, 2); p('d9ae54', 1, 2, 1, 82, 0.9); p('d9ae54', 22, 2, 1, 82, 0.8); for (let y = 12; y < 78; y += 16) { p('d9ae54', 11, y, 2, 8); p('d9ae54', 9, y + 3, 6, 2); p('f0cf7a', 11, y + 3, 2, 2); } }],
+  swag: [64, 20, (p) => { for (let x = 0; x < 64; x++) { const u = Math.abs(((x % 32) - 15.5) / 15.5), h = Math.round(16 - u * u * 9); for (let y = 0; y < h; y++) p('a02a3e', x, y, 1, 1, 0.75 + 0.35 * Math.abs(Math.sin((y + u * 6) * 0.9)) - (y > h - 3 ? 0.2 : 0)); p('d9ae54', x, h, 1, 1); } }],
+  clock: [40, 40, (p, r, g) => { const d = (R, c, k = 1) => { for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) if (Math.hypot(x - 19.5, y - 19.5) < R) p(c, x, y, 1, 1, k * (1.15 - (x + y) * 0.007)); }; d(20, '8d8878'); d(17, '5e5b52'); d(15, 'a7a28e'); d(11, '6a665a'); d(9, '8f8a78'); for (let i = 0; i < 12; i++) p('3a3831', 19 + 13 * Math.cos(i * 0.5236), 19 + 13 * Math.sin(i * 0.5236), 2, 2); p('d9ae54', 19, 11, 2, 9); p('d9ae54', 19, 19, 7, 2); }],
+};
+function mirrorTail(p) { for (let i = 0; i < 12; i++) p('6b192c', 23 - i, 84, 1, 11 - i); }
+
+const cache = new Map();
+/** Kiểu lặp (vân tường, mái, ván) hoặc một hình trọn vẹn (cửa, biển, hoa). */
+export function townTex(name) {
+  if (cache.has(name)) return cache.get(name);
+  const [w, h, draw, seed] = DRAW[name], t = new THREE.CanvasTexture(canvas(w, h, draw, seed));
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestMipmapLinearFilter;
+  if (w === 64 && h === 64) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  cache.set(name, t);
+  return t;
+}
