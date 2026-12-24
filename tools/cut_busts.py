@@ -82,7 +82,31 @@ def dewhite(name, keep):
     finish(f.astype(np.uint8), a.astype(np.float32), name, (0.24, 0, 0.88, keep) if name == "malakor" else (0, 0, 1, keep))
 
 
-def finish(rgb, a, name, box=None, fade=True, sharpen=False):
+def pixel(rgb, a, cell=4, colors=56):
+    """Đưa tranh nét mềm về lối vẽ của Haldor, Orin: điểm ảnh vuông rõ, sáng gắt một bên, chấm caro giữa hai sắc độ."""
+    h, w = (v // cell * cell for v in a.shape)
+    f, a = rgb[:h, :w].astype(np.float32), a[:h, :w]
+    soft = cv2.GaussianBlur(f, (0, 0), 14)
+    f = soft * 1.0 + (f - soft) * 1.55                                    # nếp nhăn, sợi vải nổi hơn
+    f = 255 * np.clip(f / 255, 0, 1) ** 1.12                              # tối và đậm hơn
+    grey = f.mean(axis=2, keepdims=True)
+    f = grey + (f - grey) * 0.98
+    lit = np.linspace(1.08, 0.76, w)[None, ::-1, None]                    # sáng từ phía mặt đang nhìn
+    f = np.clip(f * lit * np.array([1.0, 0.98, 0.94]), 0, 255)
+    small = cv2.resize(f, (w // cell, h // cell), interpolation=cv2.INTER_AREA)
+    sa = cv2.resize(a, (w // cell, h // cell), interpolation=cv2.INTER_AREA)
+    small = np.clip(small + (small - cv2.GaussianBlur(small, (0, 0), 1.0)) * 0.9, 0, 255)
+    body = small[sa > 0.85].astype(np.float32)
+    _, _, pal = cv2.kmeans(body[:: max(1, len(body) // 9000)], colors, None, (3, 25, 0.5), 2, cv2.KMEANS_PP_CENTERS)
+    yy, xx = np.mgrid[: h // cell, : w // cell]
+    dither = (((xx + yy) % 2) - 0.5)[..., None] * 13
+    d = ((small + dither)[:, :, None, :] - pal[None, None]) ** 2
+    out = pal[d.sum(axis=3).argmin(axis=2)].astype(np.uint8)
+    up = lambda m: np.kron(m, np.ones((cell, cell), m.dtype))
+    return np.dstack([up(out[..., i]) for i in range(3)]), up((sa > 0.85).astype(np.float32))
+
+
+def finish(rgb, a, name, box=None, fade=True, sharpen=False, round_=70):
     """Cắt theo box (tỉ lệ), thu về cao 456, bo và làm mờ mép dưới."""
     h, w = a.shape
     if box:
@@ -99,7 +123,7 @@ def finish(rgb, a, name, box=None, fade=True, sharpen=False):
         rng = np.random.default_rng(7)
         jag = np.convolve(rng.normal(0, 1, W), np.ones(9) / 9, mode="same") * 9
         x = np.abs(np.linspace(-1, 1, W))
-        edge = H - 6 - 70 * np.clip((x - 0.45) / 0.55, 0, 1) ** 2 + jag - 6
+        edge = H - 6 - round_ * np.clip((x - 0.45) / 0.55, 0, 1) ** 2 + jag - 6
         y = np.arange(H)[:, None]
         p[..., 3] = (p[..., 3] * np.clip((edge[None] - y) / 16 + 0.5, 0, 1)).astype(np.uint8)
     Image.fromarray(p).save(os.path.join(OUT, name + ".png"))
@@ -124,9 +148,26 @@ if __name__ == "__main__":
             veil[:, int(a.shape[1] * 0.33): int(a.shape[1] * 0.69)] = 0
             a = a * (1 - veil * np.clip((26 - cv2.blur(d, (3, 3))) / 14, 0, 1) * 0.85)
         finish(rgb, a, name, box, fade=src.startswith("haldor"))
-    for name in ("eron", "mira", "refugee_woman", "village_boy", "clara"):
-        if os.path.exists(os.path.join(SRC, name + ".png")):
-            rgb = np.array(Image.open(os.path.join(SRC, name + ".png")).convert("RGB"))
-            finish(*key(rgb), name, sharpen=True)
+    for name in ("eron", "mira"):                               # nền than tối, vai chạm mép ảnh
+        rgb = load(name + ".png")
+        a = cut(rgb, 9, 40)
+        # khe hở giữa tóc và má: mảng phẳng đúng màu nền nằm lọt bên trong
+        lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+        hole = (cv2.blur(np.linalg.norm(lab - np.median(lab[:60, :60].reshape(-1, 3), axis=0), axis=2), (7, 7)) < 9).astype(np.uint8)
+        hole[int(len(hole) * 0.56):] = 0
+        n, lbl, st, mid = cv2.connectedComponentsWithStats(hole)
+        for i in range(1, n):                                   # vết nhọ trên má cũng gần màu nền: chỉ lấy khe lớn phía sau gáy
+            if st[i, cv2.CC_STAT_AREA] < 500 or mid[i][0] < 0.69 * rgb.shape[1]:
+                hole[lbl == i] = 0
+        a = a * (1 - cv2.GaussianBlur(cv2.dilate(hole, np.ones((5, 5))).astype(np.float32), (3, 3), 0))
+        finish(rgb, a, name, round_=175)
+    for name, box in (("refugee_woman", (0.12, 0.05, 0.88, 0.80)), ("village_boy", (0.12, 0.05, 0.88, 0.86))):
+        rgb = load(name + ".png")
+        rgb = rgb[14:-14, 14:-14]                                # viền trắng quanh ảnh gốc
+        h, w = rgb.shape[:2]
+        rgb, a = key(rgb)
+        y0, y1, x0, x1 = int(box[1] * h), int(box[3] * h), int(box[0] * w), int(box[2] * w)
+        finish(*pixel(rgb[y0:y1, x0:x1], a[y0:y1, x0:x1], cell=3), name, round_=150)
+    finish(*key(load("clara.png")), "clara")
     for name, keep in (("wraith", 0.72), ("malakor", 0.62), ("aelion", 0.74), ("lyra_dark", 0.72), ("thrain", 0.84)):
         dewhite(name, keep)

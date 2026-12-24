@@ -1,6 +1,6 @@
 // Thú nhỏ sống trong thế giới mở: chó, mèo trong làng; chim sẻ trên đường (bay đi khi có người tới);
 // sóc quanh gốc cây trong rừng (thấy người thì chạy tới thân cây và leo lên).
-// Sprite 2D pixel: assets/hd2d/animals/*.png, 3 hướng nhìn, và bảng khung hình animalSheets.json (tools/gen_animals.py).
+// Sprite 2D pixel: assets/hd2d/animals/*.png, 3 hướng nhìn (chó chỉ có góc ngang), và bảng khung hình animalSheets.json (tools/gen_animals.py).
 import * as THREE from 'three';
 import { SheetSprite } from './engine/sprite.js';
 import SHEETS from './animalSheets.json';
@@ -10,7 +10,7 @@ export const ANIMAL_SHEETS = [
   ...DOGS.map((c) => `hd2d/animals/dog_${c}.png`), 'hd2d/animals/cat_grey.png', 'hd2d/animals/cat_orange.png',
   'hd2d/animals/squirrel.png', 'hd2d/animals/sparrow.png',
 ];
-const PX = { dog: 0.035, cat: 0.035, squirrel: 0.03, sparrow: 0.028 }; // dân làng là 0.035
+const PX = { dog: 0.019, cat: 0.035, squirrel: 0.03, sparrow: 0.028 }; // dân làng là 0.035
 // hàng của sheet theo góc nhìn: S (mặt về người chơi), E, N; hướng tây lật ngang
 const DIR_E = 1;
 
@@ -23,6 +23,7 @@ class Critter {
     this.kind = kind;
     const { cols, rows, anims } = SHEETS[kind], px = PX[kind];
     this.anims = anims;
+    this.rows = rows;
     this.spr = new SheetSprite(sheet, { hf: cols, vf: rows, px, shaded: true, shadow: true });
     this.spr.mesh.position.set(0, this.spr.ch * 0.5 * px, 0);
     this.dir = DIR_E;
@@ -78,7 +79,7 @@ class Critter {
   draw(dt) {
     const [col, n, fps] = this.anims[this.anim] || Object.values(this.anims)[0];
     this.at += dt * fps;
-    this.spr.frame(col + (Math.floor(this.at) % n), this.dir);
+    this.spr.frame(col + (Math.floor(this.at) % n), Math.min(this.dir, this.rows - 1));
     this.spr.root.position.copy(this.pos);
   }
 }

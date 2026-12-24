@@ -15,7 +15,7 @@ import sys
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from dog_sprite import CELL as DOG_CELL, dog  # noqa: E402
+from dog_sprite import CELL as DOG_CELL, COATS as DOGS, frame as dog_frame  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "assets", "hd2d", "animals")
@@ -85,12 +85,6 @@ class Cel:
 
 # chữ: b lông chính, c lông trong bóng, a chỗ bắt nắng, d mảng sẫm (tai, lưng), e vằn/mép tối, p lông nhạt, q nhạt trong bóng,
 # w vòng cổ lông, k mắt mũi, g mống mắt, t lưỡi/tai trong
-DOGS = {
-    "dog_tan": dict(a=(214, 158, 98), b=(188, 130, 74), c=(150, 98, 54), d=(162, 90, 48), e=(104, 58, 38), p=(246, 230, 200), q=(206, 184, 152), w=(246, 230, 200)),
-
-    "dog_collie": dict(a=(98, 90, 98), b=(70, 62, 70), c=(48, 40, 48), d=(56, 48, 56), e=(38, 30, 38), p=(250, 246, 236), q=(196, 188, 184), w=(250, 246, 236), m=(200, 128, 74)),
-    "dog_grey": dict(a=(196, 198, 206), b=(160, 162, 174), c=(114, 116, 130), d=(96, 98, 114), e=(72, 72, 88), p=(248, 246, 240), q=(196, 194, 194), w=(248, 246, 240), m=(160, 162, 174)),
-}
 CATS = {
     "cat_grey": dict(a=(182, 178, 176), b=(150, 146, 146), c=(110, 104, 108), d=(92, 86, 92), e=(76, 68, 76), p=(246, 240, 228), q=(192, 184, 176), w=(246, 240, 228), g=(158, 214, 98)),
     "cat_orange": dict(a=(250, 190, 112), b=(234, 154, 74), c=(190, 108, 48), d=(196, 108, 44), e=(158, 78, 36), p=(254, 240, 212), q=(218, 184, 144), w=(254, 240, 212), g=(120, 178, 84)),
@@ -582,7 +576,7 @@ def sparrow(c, pose, t, d):
 
 
 ANIMS = {
-    "dog": dict(cell=DOG_CELL, make=dog, sheets=DOGS, poses=[("stand", 2, 1.5), ("walk", 6, 9), ("run", 4, 11), ("sit", 4, 7), ("sniff", 2, 4), ("sleep", 2, 0.8), ("bark", 2, 7), ("lie", 1, 1)]),
+    "dog": dict(cell=DOG_CELL, frame=dog_frame, sheets=DOGS, poses=[("stand", 2, 1.5), ("walk", 6, 9), ("run", 4, 11), ("sit", 4, 7), ("sniff", 2, 4), ("sleep", 2, 0.8), ("bark", 2, 7), ("lie", 1, 1)]),
     "cat": dict(cell=(28, 22), make=cat, sheets=CATS, poses=[("stand", 2, 1.2), ("walk", 6, 8), ("run", 4, 13), ("sit", 2, 1), ("groom", 2, 3), ("sleep", 2, 0.8), ("stretch", 1, 1)]),
     "squirrel": dict(cell=(22, 18), make=squirrel, sheets={"squirrel": SQUIRREL}, poses=[("sit", 2, 3), ("hop", 4, 11), ("climb", 2, 9), ("look", 2, 1.2)]),
     "sparrow": dict(cell=(16, 14), make=sparrow, sheets={"sparrow": SPARROW}, poses=[("idle", 1, 1), ("peck", 4, 6), ("fly", 2, 13), ("glide", 1, 1)]),
@@ -597,11 +591,15 @@ if __name__ == "__main__":
         for pose, cnt, fps in A["poses"]:
             anims[pose] = [n, cnt, fps]
             n += cnt
-        table[kind] = {"cols": n, "rows": 3, "anims": anims}
+        rows = 1 if "frame" in A else 3             # chó chỉ vẽ góc nhìn ngang
+        table[kind] = {"cols": n, "rows": rows, "anims": anims}
         for name, pal in A["sheets"].items():
-            img = Image.new("RGBA", (w * n, h * 3))
+            img = Image.new("RGBA", (w * n, h * rows))
             for pose, cnt, _ in A["poses"]:
                 for t in range(cnt):
+                    if "frame" in A:
+                        img.paste(A["frame"](pose, t, pal), ((anims[pose][0] + t) * w, 0))
+                        continue
                     for d in range(3):
                         cel = Cel(w, h, {**COMMON, **pal})
                         A["make"](cel, pose, t, d)

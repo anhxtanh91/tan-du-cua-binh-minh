@@ -1,360 +1,235 @@
-"""Chó: theo ảnh mẫu của chủ dự án: lưng nâu, tai cụp nâu đỏ, mặt, ngực và chân trắng, đuôi vểnh chót trắng.
+"""Chó: dựng từ chính ảnh mẫu của chủ dự án (assets/source/animals/dog_ref.png, đã tách nền).
 
-Nhìn ngang: thân là đa giác, chân là hai, ba đốt nối khớp, mỗi điểm ảnh lấy theo phần hình phủ quá nửa ô.
-Đầu và hai góc nhìn trước, sau là lưới chữ vẽ tay. Toạ độ: x từ trái, y từ mặt đất lên.
+Tách ảnh thành thân, đầu, đuôi, bốn chân rồi uốn từng phần theo khớp để ra dáng đi, chạy, ngồi, nằm.
+Mọi toạ độ là điểm ảnh của ảnh mẫu, y từ trên xuống; mặt đất ở GROUND. Chó chỉ có góc nhìn ngang như ảnh mẫu.
 """
 import math
+import os
+
+import cv2
+import numpy as np
 from PIL import Image, ImageDraw
 
-CELL = (42, 28)
-SS = 8
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "source", "animals", "dog_ref.png")
+W, H = 352, 320                 # khung làm việc; ảnh mẫu đặt lệch (OX, OY)
+OX, OY, GROUND = 0, 48, 274
+SCALE = 4
+CELL = (W // SCALE, 60)
+S = 4                           # khử răng cưa khi vẽ đa giác
+DARK, TAN, RUST, CREAM = (38, 22, 12), (178, 126, 70), (150, 92, 50), (238, 220, 190)
+
+_im = Image.open(SRC).convert("RGBA")
+_base = Image.new("RGBA", (W, H))
+_base.paste(_im, (OX, OY))
+BASE = np.array(_base).astype(np.float32)
+BASE[..., :3] *= BASE[..., 3:] / 255      # nhân sẵn alpha để uốn không viền trắng
 
 
-def grid(text):
-    return text.strip("\n").split("\n")
+def P(pts):
+    return [(x + OX, y + OY) for x, y in pts]
 
 
-# chữ màu: xem gen_animals.py (a sáng, b chính, c bóng, d mảng sẫm, e sẫm nhất, p trắng, q trắng trong bóng, k mắt mũi, t lưỡi)
-HEAD_E = grid("""
-...aaaaa....
-..baaaabp...
-.ddbbbbbpp..
-dddbbbbkpp..
-dddbbbbkpppk
-dddbbbpppppk
-ddddbppppppp
-.dddbpppppq.
-..ddppppq...
-""")
-HEAD_E_BARK = grid("""
-...aaaaa....
-..baaaabp.kk
-.ddbbbbkpppk
-dddbbbbkpppp
-dddbbbppppk.
-dddbbpppkt..
-ddddbpppttt.
-.dddbppppp..
-..ddpppqq...
-""")
-HEAD_E_SHUT = HEAD_E[:3] + grid("""
-dddbbbbbpp..
-dddbbbkkpppk
-""") + HEAD_E[5:]
-HEAD_S = grid("""
-...aapaa...
-..abbpbba..
-.dbbbpbbbd.
-ddbbbpbbbdd
-ddbkbpbkbdd
-ddbkpppkbdd
-ddbppkppbdd
-.d.ppkpp.d.
-...qpppq...
-""")
-HEAD_S_PANT = HEAD_S[:-2] + grid("""
-.d.pkkkp.d.
-...qpttq...
-....qtt....
-""")
-HEAD_S_SHUT = HEAD_S[:4] + grid("""
-ddbbbpbbbdd
-ddkkpppkkdd
-""") + HEAD_S[6:]
-HEAD_N = grid("""
-...aaaaa...
-..abbbbba..
-.dbbbbbbbd.
-ddbbbbbbbdd
-ddbbbbbbbdd
-ddbbbbbbbdd
-ddcbbbbbcdd
-.d.cbbbc.d.
-""")
-CHEST_S = grid("""
-..bpppppb..
-.bbpppppbb.
-.bppppppbc.
-.bbpppppbc.
-.bbpppppbc.
-..bqpppqc..
-""")
-BACK_N = grid("""
-...baaab...
-..bbbbbbb..
-.abbbbbbbc.
-.bbbbbbbbc.
-.bbbbbbbbc.
-.bbbcbcbbc.
-..pppcppq..
-""")
-SIT_S = grid("""
-...bbpppbb...
-..bbpppppbb..
-..bppppppbb..
-..bpppppppb..
-.bbpppppppbc.
-.bbppppqppbc.
-bbbppqqqppbcc
-bbcppqcqppcbc
-bbcppqcqppcbc
-bbcppqcqppcbc
-.ppppqcqpppp.
-""")
-SIT_N = grid("""
-....baaab....
-...bbbbbbb...
-..abbbbbbbc..
-..bbbbbbbbc..
-..bbbbbbbbc..
-.abbbbbbbbbc.
-.bbbbbbbbbbc.
-abbcbbbbbcbbc
-bbbcbbbbbcbbc
-bbbccbbbccbbc
-.pppcbbbcppq.
-""")
-DOWN_S = grid("""
-...bbbbbbb...
-..bbpppppbb..
-.abpppppppbc.
-bbbpppppppbcc
-bbcbpppppbcbc
-.pppqpppqppp.
-""")
+def mask(pts, soft=0.0):
+    im = Image.new("L", (W * 2, H * 2), 0)
+    ImageDraw.Draw(im).polygon([(x * 2, y * 2) for x, y in P(pts)], fill=255)
+    m = np.array(im.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
+    return cv2.GaussianBlur(m, (0, 0), soft) if soft else m
 
 
-def cells(draw):
-    """Tập ô mà hình phủ từ nửa ô trở lên."""
-    w, h = CELL
-    im = Image.new("L", (w * SS, h * SS))
-    draw(ImageDraw.Draw(im), lambda p: (p[0] * SS, (h - p[1]) * SS))
-    im = im.resize((w, h), Image.BOX)
-    px = im.load()
-    return {(x, h - 1 - y) for y in range(h) for x in range(w) if px[x, y] >= 128}
+def part(pts, soft=0.0):
+    return BASE * mask(pts, soft)[..., None]
 
 
-def poly(pts):
-    """Đa giác bo tròn (Catmull-Rom kín)."""
-    out, n = [], len(pts)
-    for i in range(n):
-        p0, p1, p2, p3 = (pts[(i + k - 1) % n] for k in range(4))
-        for s in range(6):
-            t = s / 6
-            out.append(tuple(0.5 * (2 * p1[j] + (p2[j] - p0[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t + (3 * p1[j] - p0[j] - 3 * p2[j] + p3[j]) * t ** 3) for j in (0, 1)))
-    return cells(lambda d, m: d.polygon([m(p) for p in out], fill=255))
+TORSO = part([(60, 60), (300, 60), (262, 122), (247, 130), (238, 146), (214, 160), (180, 166), (150, 159), (128, 146), (108, 158), (86, 160), (70, 156)])
+HEAD_PTS = [(196, 20), (310, 20), (310, 122), (254, 122), (238, 118), (224, 108), (206, 92), (198, 78)]
+TAIL_PTS = [(40, 20), (104, 20), (104, 78), (92, 96), (82, 112), (60, 106), (40, 90)]
+HEAD, TAIL = part(HEAD_PTS, 1.2), part(TAIL_PTS, 1.2)
+BODY = TORSO * (1 - np.maximum(mask([(197, 20), (310, 20), (310, 119), (250, 119), (234, 108), (212, 92), (197, 83)], 1.5),
+                               mask([(40, 20), (92, 20), (92, 76), (80, 90), (74, 100), (40, 98)], 1.5)))[..., None]
+HIND = part([(72, 118), (118, 112), (134, 138), (112, 162), (94, 180), (96, 222), (56, 222), (56, 170)], 0.6)
+HIND_FAR = part([(104, 160), (122, 148), (136, 150), (134, 176), (146, 192), (140, 212), (108, 212), (98, 180)], 0.6)
+FORE = part([(180, 128), (222, 122), (226, 150), (208, 166), (210, 196), (222, 206), (228, 230), (180, 230), (176, 160)], 0.6)
+FORE_FAR = part([(208, 166), (222, 154), (238, 148), (240, 176), (262, 196), (250, 218), (226, 214), (208, 198)], 0.6)
+
+YY, XX = np.mgrid[:H, :W].astype(np.float32)
 
 
-def limb(pts, widths):
-    """Các đốt chân thuôn dần qua các khớp."""
-    def f(d, m):
-        for (a, b, wa, wb) in zip(pts, pts[1:], widths, widths[1:]):
-            L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
-            nx, ny = -(b[1] - a[1]) / L / 2, (b[0] - a[0]) / L / 2
-            d.polygon([m((a[0] + nx * wa, a[1] + ny * wa)), m((b[0] + nx * wb, b[1] + ny * wb)), m((b[0] - nx * wb, b[1] - ny * wb)), m((a[0] - nx * wa, a[1] - ny * wa))], fill=255)
-        for p, w in zip(pts, widths):
-            x, y = m(p)
-            r = w / 2 * SS
-            d.ellipse([x - r, y - r, x + r, y + r], fill=255)
-    return cells(f)
+def bend(img, joints, shift=(0, 0)):
+    """joints: [(x, y, góc độ, độ dài chuyển)] từ gốc ra ngọn; góc dương là đưa phần dưới ra trước (sang phải)."""
+    x, y = XX - shift[0], YY - shift[1]
+    for px, py, ang, ramp in joints:
+        px, py = px + OX, py + OY
+        w = np.clip((y - py) / ramp + 0.3, 0, 1) if ramp > 0 else 1.0
+        a = np.radians(ang) * w
+        dx, dy = x - px, y - py
+        x, y = px + dx * np.cos(a) - dy * np.sin(a), py + dx * np.sin(a) + dy * np.cos(a)
+    return cv2.remap(img, x.astype(np.float32), y.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
 
 
-def joint(a, b, l1, l2, side):
-    """Khớp giữa của hai đốt dài l1, l2 nối a với b, gập về phía side (+1 trước, -1 sau)."""
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    L = min(math.hypot(dx, dy), l1 + l2 - 0.01) or 1
-    k = (l1 * l1 - l2 * l2 + L * L) / (2 * L)
-    h = math.sqrt(max(0, l1 * l1 - k * k))
-    ux, uy = dx / math.hypot(dx, dy), dy / math.hypot(dx, dy)
-    return (a[0] + ux * k - uy * h * side, a[1] + uy * k + ux * h * side)
+def over(dst, src):
+    return src + dst * (1 - src[..., 3:] / 255)
 
 
-def paint(c, area, tone, seam=None):
-    """Tô vùng; seam: viền ngăn trên những điểm đã vẽ nằm sát vùng này."""
-    if seam:
-        for (x, y) in area:
-            for q in ((x - 1, y), (x + 1, y)):
-                if q in c.px and q not in area:
-                    c.px[q] = c.pal[seam]
-    for (x, y) in area:
-        c.dot(x, y, tone(x, y))
+def blob(pts, fill, line=5):
+    """Mảng vẽ tay cùng màu và viền với ảnh mẫu; pts đi vòng, tự bo cong."""
+    p = np.array(P(pts), np.float32)
+    for _ in range(3):
+        q = np.roll(p, -1, axis=0)
+        p = np.stack([p * 0.75 + q * 0.25, p * 0.25 + q * 0.75], axis=1).reshape(-1, 2)
+    im = Image.new("RGBA", (W * S, H * S))
+    d = ImageDraw.Draw(im)
+    q = [(x * S, y * S) for x, y in p]
+    d.polygon(q, fill=fill + (255,))
+    if line:
+        d.line(q + q[:2], fill=DARK + (255,), width=line * S, joint="curve")
+    a = np.array(im.resize((W, H), Image.LANCZOS)).astype(np.float32)
+    a[..., :3] *= a[..., 3:] / 255
+    return a
 
 
-def foreleg(c, sh, paw, far):
-    wrist = (paw[0] - 0.3, paw[1] + 2.4)
-    el = joint(sh, wrist, 3.9, 3.7, -1)
-    leg(c, [sh, el, wrist, (paw[0], paw[1] + 1), (paw[0] + 1.2, paw[1] + 0.8)], [3.8, 3.0, 2.3, 2.1, 1.7], far, 99)
+def fur(a):
+    """Phủ vân lông lưng của ảnh mẫu lên mảng màu nâu vẽ tay."""
+    y0, x0 = 96 + OY, 108 + OX
+    tile = BASE[y0:y0 + 40, x0:x0 + 70, :3]
+    tile = np.concatenate([tile, tile[::-1]], axis=0)
+    tile = np.concatenate([tile, tile[:, ::-1]], axis=1)
+    tex = np.tile(tile, (H // 80 + 1, W // 140 + 1, 1))[:H, :W]
+    is_tan = (a[..., 0:1] > 120) & (a[..., 3:] > 250)
+    a[..., :3] = np.where(is_tan, tex, a[..., :3])
+    return a
 
 
-def hindleg(c, hip, paw, far):
-    hock = (paw[0] - 0.7, paw[1] + 4.2)
-    st = joint(hip, hock, 3.7, 3.5, 1)
-    leg(c, [hip, st, hock, (paw[0], paw[1] + 1), (paw[0] + 1.2, paw[1] + 0.8)], [5.4, 4.0, 2.3, 2.1, 1.7], far, hip[1] - 2.6)
+def haunch(pts, *lines):
+    """Đùi sau gập: mảng lông liền với thân, kẻ viền ở phía trước và sau mông."""
+    a = fur(blob(pts, TAN, 0))
+    im = Image.new("RGBA", (W * S, H * S))
+    for ln in lines:
+        ImageDraw.Draw(im).line([(x * S, y * S) for x, y in P(ln)], fill=DARK + (255,), width=5 * S, joint="curve")
+    ln = np.array(im.resize((W, H), Image.LANCZOS)).astype(np.float32)
+    ln[..., :3] *= ln[..., 3:] / 255
+    return over(a, ln)
 
 
-def leg(c, pts, widths, far, white):
-    """white: từ độ cao này trở xuống là lông trắng, mép chéo như viền lông thật."""
-    a = limb(pts, widths)
-
-    def tone(x, y):
-        if far:
-            return "q"
-        if y > white + (x - pts[0][0]) * 0.45:
-            return "b"
-        return "p"
-    if far:
-        c.far = getattr(c, "far", set()) | a
-    else:                      # nét sẫm tách chân gần khỏi chân xa
-        for (x, y) in a:
-            for q in ((x + 1, y), (x - 1, y)):
-                if q in getattr(c, "far", ()) and q not in a and y < 6.5:
-                    c.px[q] = (43, 20, 24)
-    paint(c, a, tone)
+def neck(b, h):
+    """Đoạn cổ nối thân (lệch b) với đầu (lệch h)."""
+    return fur(blob([(178 + b[0], 88 + b[1]), (206 + h[0], 58 + h[1]), (236 + h[0], 70 + h[1]), (246 + h[0], 112 + h[1]), (236 + b[0], 136 + b[1]), (196 + b[0], 140 + b[1])], TAN, 5))
 
 
-def tail(c, root, pts):
-    """Đuôi vểnh cong, nửa ngoài trắng."""
-    a = limb([root] + pts, [3.0, 3.0, 2.8, 1.8][:len(pts) + 1])
-    turn = pts[0]
-    paint(c, a, lambda x, y: "b" if math.dist((x, y), root) < math.dist(turn, root) + 0.6 else "p")
+def shut_eye(img):
+    e = blob([(255, 60), (272, 60), (272, 85), (255, 85)], (236, 206, 166), 0)
+    img = over(img, e * (img[..., 3:] / 255))
+    return over(img, blob([(255, 76), (262, 79), (270, 77), (262, 81)], DARK, 2))
 
 
-def torso(c, pts, white):
-    """white(x, y): mảng ngực trắng. Lưng bắt nắng, bụng trong bóng."""
-    a = poly(pts)
-    top, low = {}, {}
-    for (x, y) in a:
-        top[x], low[x] = max(top.get(x, -9), y), min(low.get(x, 99), y)
-
-    def tone(x, y):
-        if white(x, y):
-            return "p"
-        return "a" if y == top[x] else "c" if y - low[x] < 1.5 else "b"
-    paint(c, a, tone)
+def open_mouth(img):
+    return over(img, blob([(262, 104), (300, 92), (292, 116), (270, 116)], (150, 58, 50), 4))
 
 
-WALK = [(2.8, 0), (1.0, 0), (-1.0, 0), (-2.8, 0.3), (-1.2, 1.8), (1.6, 1.4)]
-RUN_HIND = [(6.0, 0.5), (1.5, 0), (-4.4, 0.8), (1.0, 2.8)]
-RUN_FORE = [(-2.6, 2.4), (5.4, 1.8), (2.4, 0), (-3.8, 0.4)]
-TAIL_UP = [(-4.0, 1.6), (-4.6, 5.0), (-2.4, 7.0)]
+def compose(legs, body=(0, 0), head=0.0, nod=(0, 0), tail=0.0, tilt=0.0, face=None, long_neck=False):
+    """legs: góc (hông, gối) cho sau gần, sau xa, trước gần, trước xa."""
+    hn, hf, fn, ff = legs
+    b = body
+    up = (b[0], b[1])
+    out = np.zeros((H, W, 4), np.float32)
+    out = over(out, bend(HIND_FAR, [(120, 178, hf[1], 14), (122, 150, hf[0], 22)][::-1], up))
+    out = over(out, bend(FORE_FAR, [(228, 156, ff[0], 22), (226, 184, ff[1], 14)], up))
+    t = [(130, 120, tilt, 0)]
+    out = over(out, bend(TAIL, t + [(88, 92, tail, 0)], up))
+    out = over(out, bend(BODY, t, up))
+    out = over(out, bend(HIND, [(100, 130, hn[0], 34), (76, 178, hn[1], 16)], up))
+    out = over(out, bend(FORE, [(204, 142, fn[0], 30), (198, 184, fn[1], 16)], up))
+    h = HEAD if face is None else face(HEAD)
+    if long_neck:
+        out = over(neck((up[0], up[1] + 2), (up[0] + nod[0] - 6, up[1] + nod[1] + 4)), out)
+    return over(out, bend(h, t + [(218, 96, head, 0)], (b[0] + nod[0], b[1] + nod[1])))
 
 
-def side(c, pose, t):
-    X = 2                      # lề trái
-
-    def at(pts, dx=0, dy=0):
-        return [(x + X + dx, y + dy) for x, y in pts]
-    if pose == "sit":
-        wag = (0, 1.2, 2.4, 1.2)[t % 4]
-        tail(c, (11 + X, 1.8), at([(7.5, 1.4), (4.8, 1.6 + wag * 0.6), (3.2, 3 + wag)]))
-        foreleg(c, (22.4 + X, 8.6), (23.4 + X, 0), True)
-        torso(c, at([(10, 1), (9, 4), (10.8, 8), (14.5, 11.5), (18, 15), (22.5, 15.5), (24.6, 12), (23.6, 8), (20.6, 5.2), (18, 1.5), (14, 0.2)]), lambda x, y: x - X > 18.4 + (y - 8) * 0.35 and y > 4)
-        foreleg(c, (21 + X, 8.8), (21 + X, 0), False)
-        paint(c, limb(at([(12.6, 4), (16, 4.2), (14.4, 1.1), (18, 1)]), [6.6, 4.6, 2.2, 1.9]), lambda x, y: "p" if y < 2 and x - X > 13 else "b", "c")
-        c.put(HEAD_E, 18 + X, 12 + (t % 4 == 2), "c")
-        return
-    if pose in ("sleep", "lie"):
-        asleep = pose == "sleep"
-        br = 0.7 if asleep and t % 2 else 0
-        tail(c, (8 + X, 2), at([(5.5, 1.2), (3.2, 1.2), (1.2, 1.8)]))
-        torso(c, at([(8, 0.2), (6.8, 3.5), (9, 6.8 + br), (14, 7.8 + br), (19, 7.6 + br), (23, 9 if not asleep else 7), (25.4, 6.5 if not asleep else 5), (24.6, 2), (20, 0.2)]), lambda x, y: x - X > 21)
-        paint(c, limb(at([(11, 3.6), (15, 3.4), (12.4, 1), (16.4, 0.9)]), [6.4, 4.2, 2.2, 1.9]), lambda x, y: "p" if y < 2 and x - X > 12 else "b", "c")
-        paint(c, limb(at([(21.6, 3), (21, 1.1), (28, 1)]), [3.4, 2.4, 2.0]), lambda x, y: "p", "c")
-        c.put(HEAD_E_SHUT if asleep else HEAD_E, (22 if asleep else 20) + X, 1 if asleep else 6, "c")
-        return
-    # chân: (lệch, nhấc) so với thế đứng của ảnh mẫu
-    hf, ho, ff, fo, oy, tilt, head, hx, hy, tl = (6.9, 0), (12.6, 0.8), (20.4, 0), (25.4, 1), 0, 0, HEAD_E, 0, 0, TAIL_UP
-    if pose == "stand":
-        hy = -(t % 2)
-        if t % 2:
-            tl = [(-4.2, 1.2), (-5.4, 4.4), (-3.8, 6.8)]
-    elif pose == "walk":
-        g = [WALK[(t + k) % 6] for k in (0, 3, 1, 4)]
-        hf, ho, ff, fo = (8.6 + g[0][0], g[0][1]), (9.6 + g[1][0], g[1][1] + 0.6), (21.4 + g[2][0], g[2][1]), (22.6 + g[3][0], g[3][1] + 0.6)
-        oy, hy = (0, 0.5, 0)[t % 3], (0, 0, -1)[t % 3]
-        if t % 2:
-            tl = [(-4.2, 1.2), (-5.4, 4.4), (-3.8, 6.8)]
-    elif pose == "run":
-        a, b = RUN_HIND[t], RUN_FORE[t]
-        hf, ho, ff, fo = (8 + a[0], a[1]), (9.6 + a[0], a[1] + 0.6), (21 + b[0], b[1]), (22.6 + b[0], b[1] + 0.6)
-        oy, tilt, hx, hy = (0.6, 1.6, 0.6, 0)[t], (-0.6, 0.6, 0.4, -0.4)[t], 1, -1
-        tl = [(-3.6, 1.0), (-6.0, 2.4 + (t % 2)), (-7.4, 4.4)]
-    elif pose == "sniff":
-        hx, hy = 3, -12 + t % 2
-        tl = [(-4.0, 1.6), (-4.8 + t % 2, 5.0), (-2.6 + t % 2, 7.0)]
-    elif pose == "bark":
-        head, hy = (HEAD_E_BARK if t % 2 else HEAD_E), t % 2
-    b, f, low = oy - tilt, oy + tilt, pose == "sniff"
-    root = (8.4 + X, 13.2 + b)
-    tail(c, root, [(root[0] + x, root[1] + y) for x, y in tl])
-    hindleg(c, (11 + X, 9.6 + b), (ho[0] + X, ho[1]), True)
-    foreleg(c, (22 + X, 8.8 + f), (fo[0] + X, fo[1]), True)
-    neck = [(26, 9 + f), (27, 5.5 + f), (24, 4.5 + f)] if low else [(22.4 + hx, 16.6 + f), (26.4 + hx, 13.6 + f), (25.2, 10.4 + f)]
-    torso(c, at([(8, 14.4 + b), (13, 14.8 + oy), (18.6, 14.6 + f)] + neck + [(22.8, 6.8 + f), (19.6, 6 + f), (15.6, 7.6 + oy), (12, 8.6 + b), (8.6, 8.2 + b), (7, 11.4 + b)]),
-          lambda x, y: x - X > 19 + (y - f - 7) * (0.0 if low else 0.55) and (y - f < 10 if low else True))
-    hindleg(c, (9.8 + X, 10.4 + b), (hf[0] + X, hf[1]), False)
-    foreleg(c, (20.9 + X, 9 + f), (ff[0] + X, ff[1]), False)
-    c.put(head, 21 + X + hx, round(13 + f) + hy, "c")
+def sit(t):
+    """Ngồi: thân ngả lên quanh hông, chân trước chống thẳng, đùi sau gập."""
+    wag = (-14, 0, 14, 0)[t % 4]
+    ang = 34
+    out = np.zeros((H, W, 4), np.float32)
+    drop = (6, 44)
+    out = over(out, bend(TAIL, [(88, 92, -14 + wag, 0)], (-8, 82)))
+    out = over(out, bend(FORE_FAR, [(228, 156, -12, 0)], (-22, 6)))
+    out = over(out, bend(BODY, [(98, 122, ang, 0)], drop))
+    out = over(out, bend(FORE, [(204, 142, -4, 0)], (-20, -2)))
+    out = over(out, haunch([(74, 178), (90, 152), (122, 150), (142, 176), (138, 210), (106, 220), (80, 216)], [(112, 156), (126, 164), (134, 180), (133, 196), (126, 206)], [(76, 172), (74, 186), (76, 206), (84, 218), (104, 222)]))
+    out = over(out, blob([(100, 212), (132, 206), (156, 209), (160, 221), (134, 225), (100, 225)], CREAM, 4))
+    out = over(neck((-14, -22), (-26, -24)), out)
+    return over(out, bend(HEAD, [(218, 96, 0, 0)], (-24, -26 + (t % 4 == 1))))
 
 
-def upright(c, pose, t, d):
-    """Nhìn từ trước (d = 0) hoặc từ sau (d = 2)."""
-    x = 15
-    if pose == "sit":
-        wag = (0, 1, 2, 1)[t % 4]
-        if d == 0:
-            c.line([(x + 11, 1), (x + 14, 1 + wag), (x + 16, 2 + 2 * wag)], "b", "p")
-            c.put(SIT_S, x - 1, 0)
-            c.put(HEAD_S_PANT, x, 8, "c")
-        else:
-            c.put(SIT_N, x - 1, 0)
-            c.put(HEAD_N, x, 9, "c")
-            c.line([(x + 5, 3), (x + 5 + wag * 2, 1), (x + 9 + wag * 3, 2 + wag)], "d", "p")
-        return
-    if pose in ("sleep", "lie"):
-        asleep = pose == "sleep"
-        if d == 0:
-            c.put(DOWN_S, x - 1, t % 2 if asleep else 0)
-            c.put(HEAD_S_SHUT if asleep else HEAD_S, x, 0 if asleep else 4, "c")
-        else:
-            c.put(HEAD_N, x, 4 if asleep else 6)
-            c.put(SIT_N[5:], x - 1, 1 if asleep and t % 2 else 0, "c")
-            c.line([(x + 5, 2), (x + 9, 0), (x + 13, 1)], "d", "p")
-        return
-    lift, oy, hy, swing = [0, 0, 0, 0], 0, 0, t % 2
-    if pose == "walk":
-        lift = [(0, 1, 2, 0, 0, 0)[(t + o) % 6] for o in (0, 3, 3, 0)]
-        oy = (0, 1, 0)[t % 3]
-    elif pose == "run":
-        lift, oy = [[0, 0, 2, 2], [2, 2, 3, 3], [2, 2, 0, 0], [1, 1, 0, 0]][t], (0, 1, 1, 0)[t]
-    elif pose == "sniff":
-        hy = -7 + t % 2
-    head = HEAD_S_PANT if pose == "run" or (pose == "bark" and t % 2) else HEAD_S
-
-    def post(lx, top, up, far=False):
-        for q in range(top, up - 1, -1):
-            for i in range(3):
-                c.dot(lx + i, q, "q" if far or (i == 2 and q > up) else "p")
-    if d == 0:
-        c.line([(x + 5, 12 + oy), (x + 5 + swing, 19 + oy), (x + 7 + swing, 21 + oy)], "b", "p")
-        for i in (0, 1):
-            post((x + 1, x + 7)[i], 5, lift[i] + 1, True)
-        for i in (0, 1):
-            post((x + 2, x + 6)[i], 6, lift[2 + i])
-        c.put(CHEST_S, x, 5 + oy)
-        c.put(head, x, 10 + oy + hy, "c")
-    else:
-        for i in (0, 1):
-            post((x + 2, x + 6)[i], 5, lift[2 + i] + 1, True)
-        c.put(HEAD_N, x, 11 + oy + max(hy, -6))
-        for i in (0, 1):
-            post((x + 1, x + 7)[i], 6, lift[i])
-        c.put(BACK_N, x, 5 + oy, "c")
-        c.line([(x + 5, 9 + oy), (x + 5, 12 + oy), (x + 4 + swing, 16 + oy), (x + 6 + swing, 18 + oy)], "d", "p")
+def lie(asleep, t=0):
+    out = np.zeros((H, W, 4), np.float32)
+    dy = 60 - (t % 2) * 2 * asleep
+    out = over(out, bend(TAIL, [(88, 92, -70, 0)], (0, 66)))
+    out = over(out, bend(FORE, [(204, 142, 84, 0)], (12, 50)))
+    out = over(out, bend(BODY, [], (0, dy)))
+    out = over(out, haunch([(76, 196), (90, 172), (122, 170), (140, 190), (136, 212), (104, 221), (80, 217)], [(112, 172), (126, 180), (133, 194), (130, 206)], [(78, 190), (74, 202), (78, 216), (90, 222), (106, 222)]))
+    out = over(out, blob([(100, 213), (134, 208), (156, 211), (158, 221), (134, 225), (100, 225)], CREAM, 4))
+    out = over(out, bend(FORE, [(204, 142, 82, 0)], (-4, 58)))
+    out = over(neck((0, dy), (0, 92) if asleep else (0, 50)), out)
+    if asleep:
+        return over(out, bend(shut_eye(HEAD), [(218, 96, -12, 0)], (6, 98)))
+    return over(out, bend(HEAD, [(218, 96, 0, 0)], (4, 48)))
 
 
-def dog(c, pose, t, d):
-    if d == 1:
-        side(c, pose, t)
-    else:
-        upright(c, pose, t, d)
+def pose(name, t):
+    if name == "stand":
+        return compose([(0, 0)] * 4, tail=(0, 10)[t % 2], nod=(0, t % 2 * 2))
+    if name == "walk":
+        c = lambda ph: math.sin((t / 6 + ph) * 2 * math.pi)
+        k = lambda ph: max(0.0, math.cos((t / 6 + ph) * 2 * math.pi))      # gập gối khi đưa chân lên trước
+        leg = lambda ph, a, off=0: (off + a * c(ph), -26 * k(ph))
+        return compose([leg(0, 20, 8), leg(0.5, 20, -4), leg(0.25, 20, 4), leg(0.75, 20, -8)], body=(0, -abs(c(0.12)) * 3), tail=c(0) * 8, nod=(0, c(0.2) * 2))
+    if name == "run":
+        A = [((-34, -8), (-22, -10), (38, -8), (24, 0), -14, -3), ((-6, -44), (4, -40), (6, -50), (-6, -46), -8, 0),
+             ((44, -14), (30, -10), (-30, -20), (-42, -10), -4, 4), ((16, -34), (6, -30), (8, -40), (18, -36), -10, 0)][t % 4]
+        return compose(A[:4], body=(0, A[4]), tail=(-22, -10, 4, -8)[t % 4], tilt=A[5], head=-A[5])
+    if name == "sit":
+        return sit(t)
+    if name == "sniff":
+        return compose([(4, 0), (0, 0), (8, 0), (0, 0)], head=-40, nod=(12 + t % 2 * 3, 40 + t % 2 * 4), tail=t % 2 * 12, long_neck=True)
+    if name == "bark":
+        return compose([(0, 0)] * 4, head=(4, 16)[t % 2], nod=(0, (0, -3)[t % 2]), tail=(0, 14)[t % 2], face=open_mouth if t % 2 else None)
+    return lie(name == "sleep", t)
+
+
+def frame(name, t, coat=None):
+    """Một khung hình RGBA cỡ CELL, chân chạm mép dưới. coat: hàm đổi màu lông trên mảng rgb 0..255."""
+    im = pose(name, t)
+    a = im[..., 3:]
+    rgb = np.where(a > 1, im[..., :3] * 255 / np.maximum(a, 1), 0)
+    if coat:
+        rgb = coat(rgb)
+    im = np.dstack([rgb * a / 255, a])
+    n, lbl, st, _ = cv2.connectedComponentsWithStats((a[..., 0] > 60).astype(np.uint8))
+    im *= (lbl == 1 + np.argmax(st[1:, cv2.CC_STAT_AREA]))[..., None]           # mảnh vụn do uốn
+    low = np.where(a[..., 0].max(axis=1) > 128)[0].max()
+    drop = H - 1 - (GROUND if name in ("run", "walk") else low)
+    im = np.concatenate([np.zeros_like(im[:drop]), im[:H - drop]])
+    im = cv2.resize(im[H - CELL[1] * SCALE:], CELL, interpolation=cv2.INTER_AREA)
+    a = im[..., 3:]
+    rgb = np.where(a > 1, im[..., :3] * 255 / np.maximum(a, 1), 0)
+    soft = cv2.GaussianBlur(rgb * (a / 255), (0, 0), 1.0) / np.maximum(cv2.GaussianBlur(a / 255, (0, 0), 1.0)[..., None], 0.05)
+    rgb = 255 * (np.clip(rgb + (rgb - soft) * 0.45, 0, 255) / 255) ** 1.22     # nắng trong game làm ảnh sáng lên
+    solid = (a > 118).astype(np.uint8) * 255                    # mép điểm ảnh sắc như dân làng
+    return Image.fromarray(np.dstack([(rgb // 6 * 6).astype(np.uint8) * (solid > 0), solid]))
+
+
+def coat(light):
+    """Đổi lông nâu sang màu light, giữ mảng trắng, viền và sáng tối của ảnh mẫu."""
+    light = np.array(light, np.float32)
+
+    def f(rgb):
+        lum = rgb @ np.array([0.3, 0.59, 0.11], np.float32)
+        t = np.clip((rgb[..., 0] - rgb[..., 2] - 52) / 34, 0, 1)[..., None]
+        plain = lum[..., None] * np.array([1.03, 1.0, 0.95], np.float32)      # chỗ trắng bớt ám vàng
+        warm = np.clip((lum[..., None] - 60) / 60, 0, 1)
+        return rgb * (1 - t) * (1 - warm) + plain * (1 - t) * warm + light * (lum[..., None] / 130) * t
+
+    return f
+
+
+COATS = {"dog_tan": None, "dog_collie": coat((74, 66, 74)), "dog_grey": coat((142, 146, 160))}
