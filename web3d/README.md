@@ -43,4 +43,10 @@ Bờ biển phía nam và Chương 2.
 - Thác nước: `src/map/falls.js`. Mã vật `thác:rộng|t,y;…` chứa luôn hình dòng nước, tính theo vách tại chỗ trỏ (đồi, núi, bờ sông cao); chân thác khô thì khơi thêm một vũng nước. "Đồi có thác" (`núi:ref`) là đồi có sẵn kèm thác từng tầng.
 - Dời vật có sẵn: kéo chuột, nút "Dời" (G) hoặc phím mũi tên. Hàng rào, đồi cũ, thác trong rừng nằm rời từng mảnh trong bản nướng, `Prefabs.bundle()` gom lại để đi nguyên khối; cây trên đồi đi theo đồi (`ref~i,j` là các cây đã bỏ).
 - Nhà thị trấn, tường gỗ cao, cầu ngắn: `src/map/town.js` dựng bằng mã (mã vật `xây:tên`), ảnh vân vẽ bằng canvas trong `src/map/townTex.js`. Tường hít đầu như hàng rào; cầu (`bridge`) đặt trên nước thì nằm ngang mép bờ.
+- Cọ vẽ cây (tab "Vẽ cây"): `src/editor/treeBrush.js` rải cây thưa đều theo độ dày, chừa nước, vách, đường đã tô, nhà; xoá được cả cây có sẵn. Cây, đá đặt thêm vẽ gộp bằng InstancedMesh trong `src/map/grove.js`.
+- Chém bụi, cỏ: `src/map/mow.js` cắt cây quanh nhát kiếm và sóng kiếm Q rồi cho lá văng (hình lá vẽ tay trong `src/map/leafArt.js`). Cây mọc lại sau 3 phút khi Kael ở xa hơn 25 m; mở F2 thì hiện lại hết, không ghi vào bản đồ.
+- Xương: `src/map/bones.js` thay hộp trắng của bản nướng (hang sói, hầm mộ tầng hai) bằng sọ, lồng ngực, đốt sống, hàm, xương ống; giữ nguyên tâm và đáy nên bản đồ đã lưu vẫn khớp.
+- Chất liệu tô mặt đất: `SOILS` trong `src/map/terrain.js` (cỏ, đường đất, đá lát, cát, đá núi, sỏi, bùn, lá rụng, tuyết), ảnh lát sinh từ `tools/gen_ground.py`. Thêm loại mới thì nối vào cuối, nhiều nhất 10.
+- Biển: `src/map/sea.js` lo bãi cát, đáy thoải và sóng cho biển phía tây lẫn cọ "Biển có sóng" của F2. Đỉnh lưới biển lưu thêm khoảng cách tới bờ `q` (hàng nghìn của cột mực nước trong JSON); vẽ biển chạm mép tây thì hai bên tự nối liền.
+- Thời tiết: `src/map/weather.js` tự đổi giữa trời quang, nhiều mây, mưa, giông khi chơi ngoài trời; ô "Thời tiết" trong F2 để xem thử (không lưu vào bản đồ). Tiếng mưa, sấm tạo bằng WebAudio trong `src/engine/audio.js`.
 - Hàng rào ghép nhiều mảnh: mã vật `rào:ref+ref…`, đầu rào tự hít vào đầu rào khác. Xoay: thanh "Góc xoay", các nút xoay, hoặc phím R.

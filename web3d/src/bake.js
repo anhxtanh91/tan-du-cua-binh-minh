@@ -1,14 +1,15 @@
 // Nạp thế giới Chương 1 đã "nướng" từ bản Godot (tests/bake_world.gd -> bake/world.json + world.bin.gz)
 // và dựng lại bằng three.js: lưới, vật liệu (kể cả các shader riêng của game), sprite, đèn, va chạm.
 import * as THREE from 'three';
+import { boneMesh } from './map/bones.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { tex, srgb, shared, BASE, DIG_PARS, digCut, digCutLow, digStream } from './materials.js';
 
 const DIR = './bake/';
 
 /** Tải world.json và world.bin.gz (giải nén ngay trong trình duyệt). */
-/** Vật còn trong bản nướng nhưng người chơi đã yêu cầu bỏ: cụm đá và mảnh thác ở đầu suối phía tây làng. */
-const GONE = /\/WestSpring\//;
+/** Vật còn trong bản nướng nhưng phải bỏ: cụm đá, mảnh thác đầu suối phía tây làng (người chơi yêu cầu); cỏ trại cướp bị bản nướng dồn hết vào một điểm. */
+const GONE = /\/WestSpring\/|\/@MultiMeshInstance3D@/;
 export async function loadBake() {
   const [j, bin] = await Promise.all([
     fetch(DIR + 'world.json').then((r) => r.json()),
@@ -61,6 +62,8 @@ function texOf(t, repeat = false) {
   return p ? tex(p, repeat) : null;
 }
 
+/** Khai báo uWet một lần dù hai lớp GLSL cùng cần. */
+const WET = '#ifndef WET_U\n#define WET_U\nuniform float uWet;\n#endif\n';
 const NOISE = /* glsl */`
 float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -68,13 +71,21 @@ float vnoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hsh(i), hsh(i + vec2(1, 0)), f.x), mix(hsh(i + vec2(0, 1)), hsh(i + vec2(1, 1)), f.x), f.y);
 }
-vec3 forest_shadow(vec2 world) {
+${WET}vec3 forest_shadow(vec2 world) {
   float woods = smoothstep(21.0,48.0,length(world));
   vec2 q = world*vec2(0.69,0.54);
   float gaps = sin(q.x+0.71*q.y) + 0.73*cos(q.y*1.9-q.x*0.42);
   gaps += 0.39*sin(q.x*3.1+q.y*2.3+0.18*sin(uTime*0.48));
   float shade = (1.0-smoothstep(-1.25,0.32,gaps))*woods;
-  return mix(vec3(1.0),vec3(0.64,0.72,0.85),shade);
+  vec3 lit = mix(vec3(1.0),vec3(0.64,0.72,0.85),shade);
+  if (uWet > 0.001) {   // đất ướt sẫm lại, chỗ trũng đọng vũng loang mép theo điểm ảnh
+    vec2 px = floor(world * 24.0) / 24.0;
+    float n = vnoise(px * 0.55 + 7.0) * 0.7 + vnoise(px * 1.9) * 0.3, pool = step(1.0 - uWet * 0.31, n), rim = step(1.0 - uWet * 0.335, n) - pool;
+    lit *= mix(vec3(1.0), vec3(0.74, 0.78, 0.84), uWet);
+    lit *= mix(vec3(1.0), vec3(0.78, 0.92, 1.12), pool) * (1.0 - rim * 0.22);
+    lit += pool * 0.35 * step(0.80, vnoise(vec2(px.x * 1.3, px.y * 7.0) + uTime * 0.35));
+  }
+  return lit;
 }`;
 
 const cut = (ground) => ({ low: digCutLow, stream: digStream })[ground] ?? digCut;
@@ -123,7 +134,7 @@ export function seeThrough(m, ground = false) {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey, own = Object.hasOwn(m, 'customProgramCacheKey');
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
-    Object.assign(s.uniforms, { uPlayerScr: shared.uPlayerScr, uPlayerPos: shared.uPlayerPos, uCutR: shared.uCutR, uDig: shared.uDig, uDigRect: shared.uDigRect });
+    Object.assign(s.uniforms, { uPlayerScr: shared.uPlayerScr, uPlayerPos: shared.uPlayerPos, uCutR: shared.uCutR, uDig: shared.uDig, uDigRect: shared.uDigRect, uWet: shared.uWet });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOccP;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         #ifdef USE_INSTANCING
@@ -133,7 +144,8 @@ export function seeThrough(m, ground = false) {
         #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       ${ground ? DIG_PARS : ''}
-      varying vec3 vOccP; uniform vec2 uPlayerScr; uniform vec3 uPlayerPos; uniform float uCutR;
+      varying vec3 vOccP;
+${WET}uniform vec2 uPlayerScr; uniform vec3 uPlayerPos; uniform float uCutR;
       float occBayer(vec2 p) {
         ivec2 q = ivec2(mod(floor(p), 4.0));
         float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
@@ -146,6 +158,7 @@ export function seeThrough(m, ground = false) {
         float occK = 1.0 - smoothstep(0.55, 1.0, length(gl_FragCoord.xy - uPlayerScr) / occR);
         if (occK > 0.0 && occBayer(gl_FragCoord.xy) < occK * 0.88) discard;
       }`);
+    if (ground) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.78, 0.84), uWet);');
   };
   m.customProgramCacheKey = () => (ground ? `occ${ground}|` : 'occ|') + (own ? key.call(m) : prev?.toString() ?? '');
   return m;
@@ -676,6 +689,13 @@ export class BakedWorld {
   buildMesh(n) {
     const md = this.d.meshes[n.mesh];
     if (!md) return null;
+    const mo = this.d.materials[n.mo >= 0 ? n.mo : md.surfs[0]?.mat];
+    if (mo && !mo.tex && /^(Box|Cylinder)Mesh$/.test(md.cls)) {
+      const g = this.geo(n.mesh, 0);
+      if (!g.boundingBox) g.computeBoundingBox();
+      const bone = boneMesh(n, mo, g.boundingBox);
+      if (bone) return bone;
+    }
     const grp = new THREE.Group();
     md.surfs.forEach((s, si) => {
       const g = this.geo(n.mesh, si);

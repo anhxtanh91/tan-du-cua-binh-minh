@@ -5,12 +5,13 @@ import {
 } from './gd.js';
 import { SaveManager } from './saveManager.js';
 import { GS } from './gameState.js';
+import { KaelDiagonal } from './kaelDiagonal.js';
 import { Skills } from './skills.js';
 import { lightAt } from '../daylight.js';
 import * as audio from '../engine/audio.js';
 import { LAND } from '../map/frontier.js';
 
-const outside = (p) => p.x < LAND.x0 || p.x > LAND.x1 || p.z < LAND.z0 || p.z > LAND.z1;
+const outside = (p) => p.x < LAND.x0 - 12 || p.x > LAND.x1 || p.z < LAND.z0 || p.z > LAND.z1;
 
 export const SFX = ['clang', 'hiss', 'horn', 'glitch'].map((k) => `audio/prologue_${k}.wav`);
 
@@ -178,11 +179,16 @@ export class Ch1Host extends Peacehaven {
     const cd = this._p_atk_cd;
     this._hits = 0;
     super._player_attack();
-    if (this._p_atk_cd > cd && !this._hits) {
-      const v = this._p_facing_vec;
+    if (this._p_atk_cd <= cd) return;
+    const v = this._p_facing_vec, axis = KaelDiagonal.input_axis(), { x, y, z } = this._player.position;
+    const cut = this.mow(x, y, z, this._p_combo === 3 ? 2.6 : 2.2, (axis.length() > 0 ? axis : v).normalized(), true);
+    if (!this._hits && !cut) {
       this.comic.miss($add(this._player.position, new Vector3(v.x * 1.2, 1.4, v.y * 1.2)), v.x < 0 ? -1 : 1);
     }
   }
+
+  /** Lưỡi kiếm phạt bụi cỏ (map/mow.js); chỉ có ở ngoài trời. */
+  mow(x, y, z, r, dir, front) { return this.OUTDOOR_ZONES.includes(this._cur_zone) ? this.map.mow.cut(x, y, z, r, dir, front) : 0; }
 
   _unhandled_input(e) {
     const free = !this._hud.is_busy() && !this._cinematic_lock && !this.get_tree().paused;

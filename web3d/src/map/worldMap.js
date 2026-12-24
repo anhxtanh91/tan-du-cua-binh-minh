@@ -4,9 +4,11 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Color, Dict, Rect2, Vector3 } from '../ch1/gd.js';
 import { colliderGeometry } from '../physics.js';
-import { Prefabs } from './prefabs.js';
+import { Prefabs, TREE, TRUNK } from './prefabs.js';
 import { CELL, Terrain, WATER } from './terrain.js';
 import { fitFall } from './falls.js';
+import { Grove } from './grove.js';
+import { Mow } from './mow.js';
 import { MAX_TIERS, TIER } from './mesa.js';
 
 const DRAFT = 'tdbm_map_ch1';
@@ -44,12 +46,14 @@ export class WorldMap {
     this.host = host;
     this.group = new THREE.Group();
     world.zoneGroup('').add(this.group);
+    this.grove = new Grove(this);
     this.terrain = new Terrain(this.group, physics.colliders, world, world.creekBed());
     this.prefabs = new Prefabs(world, physics);
     this.objects = [];
     this.spawns = [];
     this.removed = new Set();
     this.mobs = [];
+    this.mow = new Mow(this);
     this.ray = new THREE.Ray();
     this.down = new THREE.Vector3(0, -1, 0);
     physics.map = this;
@@ -58,6 +62,7 @@ export class WorldMap {
 
   // ------------------------------------------------------------ dữ liệu
   load(d = {}) {
+    this.mow.reset();
     for (const o of [...this.objects]) this.remove(o);
     for (const r of [...this.removed]) this.restore(r);
     for (const r of d.removed || []) this.erase(r);
@@ -94,19 +99,21 @@ export class WorldMap {
     if (!pre) { console.warn('không còn vật mẫu', o.p); return null; }
     o.dy ??= 0; o.r ??= 0; o.s ??= 1;
     o.pre = pre;
-    o.obj = pre.make();
+    o.obj = this.body(pre);
     o.made = o.p;
     this.group.add(o.obj);
     this.objects.push(o);
     this.place(o);
     return o;
   }
+  /** Hình của vật: cây đá thì chỉ là chỗ giữ vị trí, grove.js vẽ gộp. */
+  body(pre) { if (!pre.inst) return pre.make(); const g = new THREE.Group(); g.matrixAutoUpdate = false; return g; }
   place(o) {
     // thác đổi hình theo vách: mã vật đổi thì dựng lại
     if (o.made !== o.p) {
       o.obj.removeFromParent();
       o.pre = this.prefabs.get(o.p);
-      this.group.add(o.obj = o.pre.make());
+      this.group.add(o.obj = this.body(o.pre));
       o.made = o.p;
     }
     // cầu gác theo mặt bờ chứ không chìm xuống lòng sông
@@ -123,6 +130,7 @@ export class WorldMap {
       const M = m.userData.face, p = new THREE.Vector3().setFromMatrixPosition(M);
       m.matrix.makeRotationY(-o.obj.rotation.y).multiply(M).setPosition(p);
     }
+    if (o.pre.inst) { this.grove.dirty = true; o.obj.updateMatrix(); }
     o.obj.updateMatrixWorld(true);
   }
   /** Độ cao nhìn từ trên xuống: đỉnh đồi, núi (kể cả đồi đã dời), mặt nước nếu là sông hồ. */
@@ -160,6 +168,7 @@ export class WorldMap {
   remove(o) {
     this.group.remove(o.obj);
     this.objects.splice(this.objects.indexOf(o), 1);
+    this.grove.dirty = true;
   }
   erase(ref) {
     const e = this.prefabs.find(ref);
@@ -205,6 +214,7 @@ export class WorldMap {
   /** Dựng lại va chạm và đèn của các vật đặt thêm. */
   rebuild() {
     const list = [];
+    this.grove.dirty = true;
     this.world.lights = this.world.lights.filter((l) => !l.placed);
     for (const o of this.objects) {
       for (const { n, M } of o.pre.cols) list.push({ n, M: M.clone().premultiply(o.obj.matrixWorld) });
@@ -240,7 +250,25 @@ export class WorldMap {
     const s = this.terrain.sample(x, z), p = this.placedTop(x, z, y);
     return (p !== null && p > y - 1.9) || (!!s && !s.wet && s.y > s.b - 0.3);
   }
-  touches(sphere) { return !!this.bvh?.intersectsSphere(sphere); }
+  touches(sphere) { return !!this.bvh?.intersectsSphere(sphere) || this.trunk(sphere); }
+  /** Cây có sẵn mà bản nướng thiếu khối thân: chặn theo khoảng cách tới gốc. Ai đang đứng lọt trong thân (mở bản lưu cũ) thì vẫn bước ra được. */
+  trunk({ center: c, radius }) {
+    if (!this.trunks) {
+      this.trunks = new Map();
+      for (const e of this.prefabs.ents.values()) {
+        if (!e.sprite || e.colIx.length || !TREE.test(e.sprite.tex)) continue;
+        const k = `${Math.floor(e.at.x / 2)},${Math.floor(e.at.z / 2)}`;
+        if (!this.trunks.has(k)) this.trunks.set(k, []);
+        this.trunks.get(k).push(e);
+      }
+    }
+    const R = TRUNK + radius, cx = Math.floor(c.x / 2), cz = Math.floor(c.z / 2), me = this.host._player.position;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const e of this.trunks.get(`${cx + i},${cz + j}`) ?? []) {
+      const { x, y, z } = e.at;
+      if (Math.hypot(x - c.x, z - c.z) < R && c.y > y - 0.5 && c.y < y + 3 && !this.prefabs.gone(e) && Math.hypot(x - me.x, z - me.z) > R && !this.terrain.sample(x, z)?.wet) return true;
+    }
+    return false;
+  }
 
   // ------------------------------------------------------------ quái
   zoneOf(x, z) {
@@ -296,6 +324,7 @@ export class WorldMap {
       if (y !== null) e.position.y += y - g.y;
     }
     this.shiftNow = false;
+    this.mow.update(dt);
   }
 }
 export { WATER };

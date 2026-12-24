@@ -119,6 +119,7 @@ export class Skills {
         break;
       }
       if (wave) {
+        h.mow(p.x, p.y - 0.75, p.z, cfg.radius, s.aim, false);
         s.step += d;
         if (s.step > 1.3) { s.step = 0; s.fire ? this._ember(p) : this._glow(p); }
         for (const c of s.root.get_children()) if (c.get_child(0)) c.get_child(0).material_override.albedo_color.a = Math.min(1, s.left / 2.5);

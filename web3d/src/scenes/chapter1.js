@@ -18,8 +18,10 @@ import { GS } from '../ch1/gameState.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import { WitherView } from '../ch1/witherView.js';
 import { loadMapData, WorldMap } from '../map/worldMap.js';
-import { buildFrontier, extendData } from '../map/frontier.js';
-import { waterMaterial } from '../map/terrain.js';
+import { LAND, buildFrontier, extendData } from '../map/frontier.js';
+import { CELL, SOIL_TEX } from '../map/terrain.js';
+import { SeaSound } from '../map/sea.js';
+import { Weather } from '../map/weather.js';
 import { Editor } from '../editor/editor.js';
 
 const N_LIGHTS = 8;
@@ -27,7 +29,7 @@ const AMBIENT = 1.3 * 1.05 * Math.PI;
 const BOSS_ART = /^(boss_lyra|boss_guardian|boss_clara)\//;
 
 const texList = (data) => {
-  const paths = new Set(['anim8/kael.png', ...ANIMAL_SHEETS]);
+  const paths = new Set(['anim8/kael.png', ...ANIMAL_SHEETS, ...SOIL_TEX]);
   const add = (t) => { if (typeof t === 'string') paths.add(t.startsWith('gen/') ? '../bake/' + t : t); else if (t?.atlas) add(t.atlas); };
   for (const m of data.materials) { add(m.tex); add(m.emission_tex); add(m.normal_tex); for (const v of Object.values(m.params || {})) add(v); }
   for (const n of data.nodes) if (n.t === 'sprite') add(n.tex);
@@ -92,7 +94,9 @@ export class Chapter1 {
 
     this.map = host.map = new WorldMap(this.world, this.physics, host, this.mapData);
     host.water = new Water(this.world, this.map.terrain);
-    buildFrontier(this.world, waterMaterial());
+    this.coast = buildFrontier(this.world, CELL);
+    this.surf = new SeaSound(this.map.terrain, LAND.x0, CELL);
+    this.weather = new Weather(this);
     this.editor = new Editor(this);
 
     const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')
@@ -172,6 +176,7 @@ export class Chapter1 {
 
   // ------------------------------------------------------------ mỗi khung hình
   update(dt) {
+    this.coast(this.map.terrain);
     if (this.editor.on) { this.editor.update(dt); return; }
     const h = this.host, p = h._player;
     Input.keys = this.g.keys;
@@ -190,6 +195,8 @@ export class Chapter1 {
       this.physics.curY = pos.y;
     }
     if (!tree.paused) this.map.update(dt);
+    this.weather.update(tree.paused ? 0 : dt, pos, out);
+    this.surf.update(dt, pos, out);
     for (const [z, grp] of Object.entries(this.world.zones)) grp.visible = z === '' ? out : !!h._zone_roots[z]?.visible;
     const lights = syncTree(h, this.camera);
     this.light(out, pos, lights);
@@ -222,17 +229,18 @@ export class Chapter1 {
     shared.uLitCap.value = out ? 99 : 0.5;
     this.scene.fog = fog;
     if (out && h.light) {
-      const d = h.light, f = THREE.MathUtils.smoothstep(Math.hypot(pos.x, pos.z), 21, 48);
+      const d = this.weather.tint(h.light), clear = 1 - 0.9 * this.weather.dark, f = THREE.MathUtils.smoothstep(Math.hypot(pos.x, pos.z), 21, 48);
       applyLight(d, { sun, amb, hemi, fog, sky: this.skyMat, post: this.g.post, glow: this.glow, fogK: 0.8 });
       amb.intensity *= 1.3;
+      u.mote_intensity.value *= clear;
       this.sky.position.copy(this.camera.position);
       this.scene.background.setRGB(0, 0, 0);
       // nắng vàng ban ngày, trăng xanh rất nhạt ban đêm (cộng sáng trong không gian tuyến tính nên đêm phải giảm mạnh)
       for (const { hue, a, mist } of this.world.airs) {
         const k = a * THREE.MathUtils.lerp(0.09, mist ? 0.72 : 1, d.day);
-        hue.set(THREE.MathUtils.lerp(0.33, 1, d.day), THREE.MathUtils.lerp(0.58, 0.94, d.day), THREE.MathUtils.lerp(0.94, 0.78, d.day), k);
+        hue.set(THREE.MathUtils.lerp(0.33, 1, d.day), THREE.MathUtils.lerp(0.58, 0.94, d.day), THREE.MathUtils.lerp(0.94, 0.78, d.day), k * clear);
       }
-      for (const { m, a } of this.world.haze) m.opacity = a * THREE.MathUtils.lerp(0.07, 0.6, d.day);
+      for (const { m, a } of this.world.haze) m.opacity = a * THREE.MathUtils.lerp(0.07, 0.6, d.day) * clear;
       u.forest_depth.value = f;
       u.dof_strength.value = 0.92 + 0.28 * f;
       u.vignette_strength.value = 0.28 + 0.12 * f;
@@ -279,6 +287,8 @@ export class Chapter1 {
 
   dispose() {
     this.editor?.dispose();
+    this.weather?.dispose();
+    this.surf?.stop();
     SaveManager.frozen = false;
     removeEventListener('keydown', this.onKey);
     this.g.renderer.domElement.removeEventListener('mousedown', this.onMouse);
