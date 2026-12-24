@@ -784,13 +784,13 @@ export class Editor {
     if ((d.f = (d.f || 0) + 1) % 6 === 0) this.map.settle(d.box);
   }
 
-  /** Đắp núi cao h quanh (x, z), h = 0 là xoá. Kéo cọ thì cứ một quãng mới thêm một ngọn, để sống núi có chỗ nhô chỗ hạ. */
+  /** Đắp núi cao h quanh (x, z), h = 0 là xoá. Kéo cọ thì các ngọn nối sát nhau, cao thấp lượn dần nên sống núi liền mạch. */
   mount(x, z, h) {
     const P = this.map.terrain.peaks, r = Math.max(h ? 3 : 1, this.size), last = this.drag.rock;
-    if (last && Math.hypot(last.x - x, last.z - z) < r * 0.3) return;
+    if (last && Math.hypot(last.x - x, last.z - z) < r * 0.2) return;
     if (!h && !P.at(x, z) && ![0, 1, 2, 3, 4, 5, 6, 7].some((i) => P.at(x + Math.cos(i * 0.785) * r * 0.8, z + Math.sin(i * 0.785) * r * 0.8))) return;
     const b = this.map.terrain.land(x, z, this.drag.level + 0.6) ?? this.drag.level;
-    P.add(this.drag.rock = { x, z, r, h: h * (h ? 0.85 + 0.15 * Math.sin(x * 1.7 + z * 2.3) : 1), b });
+    P.add(this.drag.rock = { x, z, r, h: h * (h ? 0.9 + 0.1 * Math.sin(x * 0.16 + z * 0.21) : 1), b });
   }
   /** Các đỉnh nước đã vẽ trước nét này, để nét mới nối vào đúng mực nước. */
   wetSpots() {
