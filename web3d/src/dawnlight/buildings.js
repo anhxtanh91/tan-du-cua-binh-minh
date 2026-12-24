@@ -1,9 +1,11 @@
 // Mẫu nhà của trấn Dawnlight: lấy nhà phố, dinh thự, công trình của thành phố rồi phủ lớp tàn tạ (worn.js); thêm nhà buôn Elf, nhà buôn Dwarf,
 // đài tượng ba tộc ở quảng trường và đồ đường phố cũ hỏng. Hậu tố ' cũ' là còn người ở, ' hoang' là bỏ không.
+import { statue } from './statue.js';
 import { IRON } from '../map/town.js';
 import { HOMES, SHOPS, hip, rnd, sign } from '../city/homes.js';
 import { LANDMARKS, PROPS } from '../city/landmarks.js';
 import { GARDEN } from '../city/garden.js';
+import { DETAILS } from './detail.js';
 import { worn } from './worn.js';
 
 const PI = Math.PI, HALF = PI / 2;
@@ -51,20 +53,27 @@ function dwarfHall(k) {
 }
 Object.assign(TOWN, { 'nhà buôn elf': [11.6, 7.4, elfHouse, 'hoang'], 'nhà buôn dwarf': [11.6, 8, dwarfHall, 'hoang'] });
 
-/** Đài phun Ba Tộc: bể cạn đầy lá, ba tượng Người, Elf, Dwarf quay lưng vào nhau; tượng Dwarf mất đầu, tay Elf đã gãy. */
+/** Đài phun Ba Tộc: bể cạn đầy lá, trên bệ là ba người ký hiệp ước mở chợ (tools/statues); tay nâng đèn của tượng Elf đã gãy, chiếc đèn nằm dưới bể. */
 function fountain(k) {
-  const M = 'ashlar', R = 4.1;
+  const M = 'ashlar', R = 4.1, T = [0.56, 0.55, 0.52], D = 'đá tượng', V = [0.44, 0.43, 0.39], B = [0.4, 0.38, 0.24];
   k.lathe(M, 0, 0, 0, [[R + 0.7, 0], [R + 0.7, 0.18], [R + 0.25, 0.18], [R + 0.25, 0.7], [R + 0.4, 0.78], [R + 0.4, 0.92], [R - 0.2, 0.92], [R - 0.2, 0.3], [0, 0.3]], { n: 24 });
-  k.rod('soil', 0, 0.28, 0, R - 0.22, 0.05, { n: 24 }); for (let i = 0; i < 14; i++) { const a = i * 2.4, q = 1.9 + rnd(i) * 1.7; k.lump(['lawnedge', 'driftwood', 'rock'][i % 3], Math.sin(a) * q, 0.33, Math.cos(a) * q, 0.3 + rnd(i * 3) * 0.3, 0.06, 0.26, { rough: 0.5, seed: i }); }
-  k.lathe('white', 0, 0.3, 0, [[1.75, 0], [1.6, 0.3], [1.3, 0.45], [1.2, 1.5], [1.5, 1.7], [1.5, 1.95], [0, 1.95]], { n: 12, t: [0.76, 0.74, 0.68] });
-  for (let i = 0; i < 3; i++) k.at(0, 1.2, 0, (i / 3) * PI * 2 + 0.2, () => { k.lump(M, 0, 0, 1.28, 0.26, 0.3, 0.2); k.box('dark', 0, -0.1, 1.45, 0.16, 0.1, 0.06); });
-  const T = [0.72, 0.7, 0.64], body = (h, w) => { k.lathe('white', 0, 0, 0, [[w * 1.1, 0], [w * 0.85, h * 0.35], [w * 0.75, h * 0.5], [w, h * 0.74], [w * 0.5, h * 0.83], [0, h * 0.84]], { n: 9, t: T }); };
-  k.at(-0.72, 2.2, 0.42, -0.6, () => { body(3, 0.52); k.lump('white', 0, 2.75, 0.02, 0.25, 0.31, 0.27, { t: T }); k.bar('white', [0.42, 2.1, 0], [0.62, 1.2, 0.45], 0.13, { t: T }); k.bar('white', [0.62, 2.7, 0.5], [0.62, 0.1, 0.5], 0.06, { t: T }); k.box('white', 0.62, 2, 0.5, 0.5, 0.1, 0.12, { t: T }); k.bar('white', [-0.42, 2.1, 0], [-0.6, 1.3, 0.3], 0.13, { t: T }); });
-  k.at(0.74, 2.2, 0.36, 0.55, () => { body(3.3, 0.44); k.lump('white', 0, 3.02, 0.02, 0.22, 0.3, 0.24, { t: T }); for (const s of [-1, 1]) k.bar('white', [s * 0.2, 3.02, 0], [s * 0.46, 3.24, -0.05], 0.06, { top: 0.01, t: T }); k.bar('white', [0.36, 2.35, 0], [0.62, 2.1, 0.28], 0.11, { t: T }); k.lump('rock', 0.66, 2.07, 0.3, 0.13, 0.11, 0.12, { rough: 0.8 }); k.bar('white', [-0.36, 2.35, 0], [-0.55, 1.5, 0.35], 0.11, { t: T }); });
-  k.at(0, 2.2, -0.75, PI, () => { body(2.2, 0.68); k.bar('white', [0.55, 1.5, 0], [0.7, 0.8, 0.4], 0.17, { t: T }); k.bar('white', [0.7, 0, 0.42], [0.7, 1.8, 0.42], 0.07, { t: T }); k.box('white', 0.7, 1.55, 0.42, 0.7, 0.4, 0.4, { t: T }); k.lump('rock', 0, 1.88, 0, 0.26, 0.12, 0.24, { rough: 0.8 }); });
-  // đầu tượng Dwarf lăn xuống bể, mảng dây leo
-  k.at(2.6, 0.55, 1.7, 0.7, () => { k.lump('white', 0, 0, 0, 0.36, 0.38, 0.36, { t: T }); k.lathe('white', 0, -0.25, 0.22, [[0.05, -0.3], [0.32, 0.05], [0.3, 0.2]], { n: 8, t: T }); });
-  k.card('ivy', -0.5, 0.35, 1.5, 1.5, 1.9); k.card('ivy', 0.8, 0.3, 1.62, 1.1, 1.3, { t: 1.12 });
+  // thành bể: trụ con và ô lõm có hoa văn quanh vòng
+  for (let i = 0; i < 24; i++) k.at(0, 0, 0, ((i + 0.5) / 24) * PI * 2, () => { k.box(D, 0, 0.26, R + 0.235, 0.66, 0.4, 0.05, { t: V.map((v) => v * 0.8) }); if (i % 2) for (const q of [-0.2, 0, 0.2]) k.lathe(D, q, 0.3, R + 0.28, [[0.075, 0], [0.045, 0.1], [0.08, 0.2], [0.05, 0.32]], { n: 8, t: V }); else { k.box(D, 0, 0.35, R + 0.25, 0.24, 0.24, 0.05, { rz: PI / 4, t: V }); k.lump(D, 0, 0.47, R + 0.28, 0.07, 0.07, 0.04, { n: 2, t: B }); } });
+  for (let i = 0; i < 12; i++) k.at(0, 0, 0, (i / 12) * PI * 2, () => { k.box(D, 0, 0.18, R + 0.27, 0.26, 0.62, 0.16, { t: V }); k.box(D, 0, 0.92, R + 0.1, 0.34, 0.06, 0.66, { t: V }); });
+  k.rod('soil', 0, 0.28, 0, R - 0.22, 0.05, { n: 24 }); for (let i = 0; i < 26; i++) { const a = i * 2.4, q = 2.35 + rnd(i) * 1.35; k.lump(['lawnedge', 'driftwood', 'rock'][i % 3], Math.sin(a) * q, 0.33, Math.cos(a) * q, 0.14 + rnd(i * 3) * 0.22, 0.05, 0.16, { rough: 0.5, seed: i }); }
+  // bệ: chân tròn hai bậc, thân có cột ốp và ô lõm, vành đấu nhô ra
+  k.lathe(D, 0, 0.3, 0, [[2.15, 0], [2.15, 0.16], [1.95, 0.2], [1.95, 0.34], [1.82, 0.4], [1.7, 0.42], [1.62, 0.52], [1.62, 1.42], [1.72, 1.48], [1.78, 1.58], [1.96, 1.64], [1.96, 1.8], [1.84, 1.86], [1.84, 1.92], [0, 1.92]], { n: 36, t: V });
+  for (let i = 0; i < 36; i++) k.at(0, 0, 0, (i / 36) * PI * 2, () => k.box(D, 0, 1.79, 1.76, 0.13, 0.1, 0.14, { t: V.map((v) => v * (i % 2 ? 1.02 : 0.95)) }));
+  for (let i = 0; i < 6; i++) {
+    k.at(0, 0, 0, ((i + 0.5) / 6) * PI * 2, () => { k.box(D, 0, 0.74, 1.6, 0.34, 0.12, 0.2, { t: V }); for (const q of [-0.09, 0, 0.09]) k.rod(D, q, 0.84, 1.66, 0.042, 0.72, { n: 8, t: V }); k.box(D, 0, 1.56, 1.6, 0.36, 0.14, 0.22, { t: V }); });
+    k.at(0, 0, 0, (i / 6) * PI * 2, () => { k.box(D, 0, 0.8, 1.58, 0.86, 0.86, 0.06, { t: V.map((v) => v * 0.6) }); for (const s of [-1, 1]) { k.box(D, 0, s > 0 ? 1.6 : 0.8, 1.61, 0.94, 0.07, 0.08, { t: V }); k.box(D, s * 0.44, 0.8, 1.6, 0.07, 0.86, 0.08, { t: V }); }
+      if (i % 2) k.card('huy hiệu', 0, 0.94, 1.63, 0.52, 0.6); else k.at(0, 1.22, 1.6, 0, () => { statue(k, 'lion', T); k.rod('dark', 0, -0.14, 0.26, 0.03, 0.05, { n: 8 }); }); });
+  }
+  k.at(-0.82, 2.21, -0.42, -0.14, () => statue(k, 'human', T)); k.at(0.86, 2.21, -0.42, 0.14, () => statue(k, 'elf', T)); k.at(0, 2.21, 0.72, 0, () => statue(k, 'dwarf', T));
+  // cây đèn rơi cùng bàn tay gãy, mảnh vỡ
+  k.at(2.75, 0.5, 1.75, 0.7, () => k.turn(1.15, () => { k.lathe(D, 0, -0.35, 0, [[0.2, 0], [0.2, 0.06], [0.15, 0.09]], { n: 6, t: B }); for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; k.bar(D, [Math.sin(a) * 0.16, -0.28, Math.cos(a) * 0.16], [Math.sin(a) * 0.16, 0.1, Math.cos(a) * 0.16], 0.02, { t: B }); } k.lathe(D, 0, 0.1, 0, [[0.21, 0], [0.16, 0.1], [0.05, 0.2], [0.03, 0.26]], { n: 6, t: B }); k.lump('crystal', 0, -0.1, 0, 0.08, 0.13, 0.08, { t: 0.6 }); k.bar(D, [0, 0.36, 0], [0.05, 0.72, 0], 0.06, { t: V, n: 8 }); k.lump(D, 0, 0.36, 0, 0.08, 0.07, 0.07, { t: V, n: 2 }); }));
+  for (const [x, z, s] of [[2.2, 2.3, 0.14], [3.1, 1.2, 0.1], [-2.6, 1.9, 0.16], [-2.95, 1.5, 0.09]]) k.lump('rock', x, 0.36, z, s, s * 0.7, s * 0.9, { rough: 0.7, seed: x });
+  k.card('ivy', -1.12, 0.32, 1.72, 0.9, 1.5, { ry: -0.6 }); k.card('ivy', 1.3, 0.3, 1.6, 0.75, 1.2, { t: 1.12, ry: 0.7 });
 }
 /** Sạp chợ bỏ không: khung còn, mái vải rách, mặt quầy trống. */
 const bareStall = (rag, seed) => (k) => {
@@ -89,6 +98,7 @@ const forSale = (k) => { k.box('beam', 0, 0, 0, 0.1, 1.35, 0.1, { grain: 1 }); k
 const planks = (k) => { for (let i = 0; i < 7; i++) k.box(i % 2 ? 'greyplank' : 'driftwood', (rnd(i) - 0.5) * 0.4, 0.02 + i * 0.05, (rnd(i * 3) - 0.5) * 0.5, 1.7, 0.05, 0.2, { grain: 1, ry: (rnd(i * 7) - 0.5) * 0.7, t: 0.8 + rnd(i) * 0.4 }); };
 const pilings = (k) => { for (let i = 0; i < 6; i++) k.bar('log', [-1.7, 0.2 + (i > 2 ? 0.34 : 0), (i % 3) * 0.38 - 0.38 + (i > 2 ? 0.18 : 0)], [1.7, 0.2 + (i > 2 ? 0.34 : 0), (i % 3) * 0.38 - 0.38 + (i > 2 ? 0.18 : 0)], 0.19, { n: 7, t: 0.8 + rnd(i) * 0.3 }); };
 export const BITS = {
+  ...DETAILS,
   'đài ba tộc': fountain, 'sạp trống 0': bareStall('rách đỏ', 0), 'sạp trống 1': bareStall('rách xanh', 1), 'sạp trống 2': bareStall('rách nâu', 3), 'sạp sập': brokenStall, 'xe gãy': brokenWagon, 'đèn tắt': deadLamp,
   'thanh chắn': barrier, 'chòi lính': booth, 'bảng đón khách': welcome, 'bán nhà': forSale, 'ván mục': planks, 'gỗ cọc': pilings,
   'cột cờ': (k) => { k.box('ashlar', 0, 0, 0, 0.8, 0.5, 0.8); k.rod('log', 0, 0.4, 0, 0.09, 5.2, { top: 0.06 }); k.box('beam', 0.45, 5.2, 0, 1.1, 0.07, 0.07, { grain: 1 }); k.card('cờ phai', 0.5, 2.7, 0.02, 1, 2.4); },

@@ -5,7 +5,7 @@ import { A, B, DIRS } from './plan.js';
 export const TALK = {
   buôn: { who: 'Thương nhân', bark: ['Bớt nữa thì tôi lỗ mất.', 'Cả tuần mới có một đoàn xe…', 'Mua gì đi, giúp nhau với!'], say: ['Hồi trước chỗ này không chen nổi một bàn chân. Lụa Elf một bên, thép Dwarf một bên, vàng của người ở giữa. Giờ cậu nhìn xem, còn mấy sạp?', 'Khaz-Rûn khoá quặng, Sylvalen khép rừng. Trấn này sống bằng con đường, mà đường thì chẳng còn ai đi.'] },
   mua: { who: 'Người phụ nữ', bark: ['Bánh lại lên giá rồi.', 'Nhà bên cạnh cũng dọn đi rồi.', 'Về trước khi tối thôi.'], say: ['Dãy nhà này mười căn thì năm căn đóng ván. Ban đêm gió lùa qua nghe như có người thở dài.', 'Chồng tôi vẫn bảo sang năm đường lại thông. Năm nào anh ấy cũng nói thế.'] },
-  cụ: { who: 'Ông cụ', bark: ['Đài phun này từng phun cả rượu vang…', 'Ba ngả gặp nhau, nay còn một ngả.'], say: ['Ba bức tượng ngoài quảng trường là ba người đã ký hiệp ước mở chợ. Tượng ông Dwarf mất đầu từ cái đêm hai tộc trở mặt. Chẳng ai buồn gắn lại.', 'Nhà hát kia, ta từng thấy Elf với Dwarf ngồi chung một hàng ghế mà cười. Kể ra bọn trẻ không đứa nào tin.'] },
+  cụ: { who: 'Ông cụ', bark: ['Đài phun này từng phun cả rượu vang…', 'Ba ngả gặp nhau, nay còn một ngả.'], say: ['Ba bức tượng ngoài quảng trường là ba người đã ký hiệp ước mở chợ. Cánh tay nâng đèn của tượng Elf gãy từ cái đêm hai tộc trở mặt. Cây đèn vẫn nằm dưới bể, chẳng ai buồn gắn lại.', 'Nhà hát kia, ta từng thấy Elf với Dwarf ngồi chung một hàng ghế mà cười. Kể ra bọn trẻ không đứa nào tin.'] },
   cụbà: { who: 'Bà cụ', bark: ['Đan thêm cái nữa rồi nghỉ.', 'Trời lạnh, củi lại đắt.'], say: ['Dinh thự trên thềm bắc trống gần hết. Chủ nhà đi trong đêm, để lại cả chăn màn. Chúng ta chẳng ai dám vào lấy.'] },
   bé: { who: 'Cậu bé', bark: ['Đố dám vào nhà hoang!', 'Tớ thấy ma trong nhà hát!', 'Ai chạy tới rào trước nào!'], say: ['Em nhặt được đồng tiền vàng dưới đáy đài phun nhé! Mà mẹ bắt nộp mua bột mì rồi.'] },
   gái: { bark: ['Trốn trong xe gãy ấy!', 'Cho mình chơi với!', 'Hì hì!'] },
@@ -66,7 +66,7 @@ export function makePeople(plan, world, doorOf) {
   for (const [p, talk] of post) for (const night of [0, 1]) { const b = [hq, ...homes.filter((d) => d.h.n < 2)].reduce((m, q) => (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(m.x - p.x, m.z - p.z) ? q : m)); if (b.h) b.h.n++; add('guard', talk, T.nâu, { x: b.x, z: b.z, dir: 0 }, night ? [[0, 'idle', p], [6, 'nhà'], [18, 'idle', p]] : [[0, 'nhà'], [6, 'idle', p], [18, 'nhà']], { jit: 0.15, guard: 1 }); }
   const look = () => ({ talk: 'lính', tint: T.nâu }), loop = Array.from({ length: 36 }, (_, i) => { const a = (i / 36) * Math.PI * 2, k = 1 - 4.8 / 100; return [Math.cos(a) * A * k, Math.sin(a) * B * k]; });
   cast.patrol(loop, true, [{ f: 0.1 }, { f: 0.6, dir: -1 }, { f: 0.35, hours: [18, 6], torch: 1 }], look);
-  cast.patrol([[-100, 2], [-9.6, 2], [-6, -4], [6, -4], [9.6, 2], [100, 2]], false, [{ f: 0.3 }], look); cast.patrol([[2, -80], [2, -9]], false, [{ f: 0.5 }], look); cast.patrol([[2, 22], [2, 78]], false, [{ f: 0.4 }], look);
+  cast.patrol([[-100, 2], [-10.2, 2], [-6, -6.4], [6, -6.4], [10.2, 2], [100, 2]], false, [{ f: 0.3 }], look); cast.patrol([[2, -80], [2, -9]], false, [{ f: 0.5 }], look); cast.patrol([[2, 22], [2, 78]], false, [{ f: 0.4 }], look);
   plan.wallPaths.forEach(({ pts, y }) => cast.patrol(pts, true, Array.from({ length: 6 }, (_, i) => ({ f: (i + 0.3) / 6, dir: i % 2 ? 1 : -1, pair: 1, y })), look));
 
   // ---------------------------------------------------------------- mèo, chó, gà

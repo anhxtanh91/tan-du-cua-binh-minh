@@ -159,6 +159,17 @@ export function makePlan(seed = 23) {
   for (const [x, z] of [[-7.4, 1], [-7.4, 5.4], [7.4, 1], [7.4, 5.4]]) { put('ghế', x, z, {}, [0.8, 0.3]); spot('ghế', x, z + 0.5, { dir: 0 }); }
   for (const [x, z] of [[-9, -2], [9, 8], [-3, 11], [4, 12], [-14, 3], [14, 2], [0, -8], [-20, 2.6], [19, 3]]) spot('dạo', x, z);
 
+  // đồ quanh quảng trường: vòng đá khảm, cọc xích ôm đài, dây cờ hội chợ cũ, bàn cờ của các ông cụ
+  put('vòng khảm', 0, 3, {}, 0); put('cột chỉ đường', -6.4, -11, {}, 0.5);
+  for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * PI * 2; put(i === 2 || i === 5 ? 'cọc xích đứt' : 'cọc xích', Math.sin(a) * 8.3, 3 + Math.cos(a) * 8.3, { ry: a }, 0); for (const e of [-1, 1]) solid(Math.sin(a) * 8.3 + Math.cos(a) * 1.1 * e, 3 + Math.cos(a) * 8.3 - Math.sin(a) * 1.1 * e, 0.17, 0.17); }
+  for (const [x, z] of [[-16.4, -4.6], [16.4, -4.6], [-16.4, 13], [16.4, 13]]) { put('dây cờ', x, z, {}, 0); for (const e of [-1, 1]) solid(x + e * 4.3, z, 0.18, 0.18); }
+  for (const [x, z] of [[-12.6, 4.4], [12.4, -0.6]]) { put('bàn cờ đá', x, z, {}, [0.45, 0.45]); for (const e of [-1, 1]) spot('ghế', x + e * 0.85, z + 0.25, { dir: e > 0 ? 6 : 2 }); }
+  for (const [x, z, id] of [[-9.6, -7.4, 0], [9.6, -7.4, 1], [-9.4, 14.8, 1], [9.4, 14.8, 0], [-23.2, 4.3, 1], [23.2, 4.3, 0], [-4, 18.6, 0], [4, 18.6, 1]]) put(`thùng hoa ${id}`, x, z, {}, 0.45);
+  for (const [x, z] of [[-19, -4.9], [14, -9.6], [-14.2, 7.6], [19, 7.4], [-18.8, 18.6], [13.6, 18.4]]) put('đồ chợ bỏ', x, z, { ry: (rnd() - 0.5) * 0.8 }, [0.9, 0.4]);
+  put('xe đẩy', -18, 1.2, { ry: 0.3 }, [0.9, 0.5]); put('xe đẩy', 20.4, 13.2, { ry: -0.4 }, [0.9, 0.5]); put('giá vải', -9.2, 9.9, { ry: 0.08 }, [1.1, 0.3]); put('giá vải', 9.4, -4, { ry: -0.1 }, [1.1, 0.3]);
+  for (let i = 0; i < 34; i++) put(`lá rụng ${i % 2}`, (rnd() - 0.5) * 48, -13 + rnd() * 32, { ry: rnd() * 6, s: 0.7 + rnd() * 0.7 }, 0);
+  for (const [x, z] of [[-10.6, 0.4], [10.6, 6], [0.8, 16.6], [-20, -13.4], [20, -13.2]]) put('nắp cống', x, z, {}, 0);
+
   // ------------------------------------------------------------ khu kho bãi, phố thợ, xóm
   for (const [x, z, id, b] of [[-88, 21, 'xe gãy', [1.8, 1]], [-79, 25, 'xe mui', [1.7, 0.8]], [-70, 21, 'xe gãy', [1.8, 1]], [-61, 26, 'xe ngựa', [2.9, 0.75]], [-83, 28, 'xe bò', [1.6, 0.8]], [-57, 20.5, 'cỏ khô', 0.9], [-74, 28.4, 'chồng hòm', 0.8], [-92, 27, 'gỗ cọc', [1.8, 0.7]], [-66, 28.6, 'máng nước', [1, 0.4]]]) put(id, x, z, {}, b);
   for (const [x, z] of [[-79, 27.4], [-61, 24], [-66, 25], [-73, 23.4]]) spot('bãi', x, z, { dir: 4 });
@@ -214,6 +225,9 @@ function dress(P, { rnd: r, pick, put, paint, disc }) {
   scatter(['tâm', 'bắc', 'thềm', ...ALL], 0.9, 0.7, (x, z) => { put(r() < 0.85 ? 'khóm cỏ' : 'rác', x, z, { s: 0.5 + r() * 0.5 }); }, { gap: 0, far: 2.4 });
   // cỏ chui qua kẽ đá quảng trường
   for (let i = 0; i < 90; i++) { const x = (r() - 0.5) * 48, z = -14 + r() * 33; if (!P.solids.some((o) => Math.abs(o.x - x) < (o.r ?? o.hw) + 0.3 && Math.abs(o.z - z) < (o.r ?? o.hd) + 0.3)) put('khóm cỏ', x, z, { s: 0.35 + r() * 0.35 }); }
+  // ---- lòng đường: lá khô dồn thành đám, nắp cống, xe đẩy và thùng hoa sát mép
+  for (const z of ROWS) for (let x = -A + 6; x < A - 6; x += 5 + r() * 5) { const q = z + 2.3 + r() * 1.6; if (edge(x, q) > -6 || P.solids.some((o) => Math.abs(o.x - x) < (o.r ?? o.hw) + 0.8 && Math.abs(o.z - q) < (o.r ?? o.hd) + 0.8)) continue; const n = r(); put(n < 0.75 ? `lá rụng ${n < 0.4 ? 0 : 1}` : 'nắp cống', x, q, { ry: n < 0.75 ? r() * 6 : 0, s: 0.75 + r() * 0.5 }, 0); }
+  for (const e of [-1, 1]) for (let z = -76; z < 80; z += 6 + r() * 5) if (Math.abs(z) > 22) put(`lá rụng ${r() < 0.5 ? 0 : 1}`, e * (2.6 + r() * 1.2), z, { ry: r() * 6 }, 0);
   // ---- mặt nhà
   for (const h of P.houses) {
     const first = P.items.length, big = h.mark || h.manor;

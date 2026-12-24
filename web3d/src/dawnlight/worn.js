@@ -2,10 +2,13 @@
 // worn(hàm dựng, thông số) trả về một hàm dựng mới; nhờ vậy trấn Dawnlight dùng lại mọi mẫu của Aethelport mà không phải vẽ lại.
 import { defineTex } from '../map/townTex.js';
 import { rnd } from '../city/homes.js';
+import { facade } from './detail.js';
 
 const arch = (p, g, inner) => { for (let y = 0; y < 64; y++) for (let x = 0; x < 28; x++) { const dx = Math.abs(x - 13.5), top = 14 - Math.sqrt(Math.max(0, 196 - dx * dx)); if (y >= top) p(y < top + 2 || x < 1 || x > 26 || y > 62 || x === 9 || x === 18 || y % 9 === 3 ? '6a6255' : inner(x, y), x, y, 1, 1); } g.globalCompositeOperation = 'destination-in'; g.beginPath(); g.arc(14, 14, 14, Math.PI, 0); g.lineTo(28, 64); g.lineTo(0, 64); g.fill(); g.globalCompositeOperation = 'source-over'; };
 const DARK = ['2b3138', '323a42', '272c33', '3b444c'];
 defineTex({
+  // đá tạc tượng: hạt mịn, rỗ lấm tấm, không có mạch xây
+  'đá tượng': [64, 64, (p, r) => { for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) p('f2eee4', x, y, 1, 1, 0.93 + r() * 0.07); for (let i = 0; i < 70; i++) p(r() < 0.6 ? 'cfc8b8' : 'fffdf6', Math.floor(r() * 63), Math.floor(r() * 63), 1 + (i % 2), 1); }],
   // kính bám bụi, vài ô vỡ đen
   'kính vỡ': [28, 40, (p, r) => { for (let y = 0; y < 40; y += 10) for (let x = 0; x < 28; x += 9) { const hole = r() < 0.38; for (let b = 0; b < 10; b++) for (let a = 0; a < 9; a++) p(hole && Math.hypot(a - 4.5, b - 5) < 3 + r() * 1.6 ? '0e0f12' : a === b || a === b + 1 ? '66727a' : DARK[Math.floor(r() * 4)], x + a, y + b, 1, 1); } for (const x of [0, 9, 18, 27]) p('5f5547', x, 0, 1, 40); for (const y of [0, 10, 20, 30, 39]) p('5f5547', 0, y, 28, 1); }],
   'vòm tối': [28, 64, (p, r, g) => arch(p, g, (x, y) => (Math.hypot(x - 20, y - 34) < 6 ? '0e0f12' : DARK[Math.floor(r() * 4)]))],
@@ -25,6 +28,9 @@ export function worn(fn, { empty = false, seed = 1, text = null, size = [5, 5] }
     const r = () => rnd(seed * 17.3 + ++n * 3.1);
     const wrap = (name, f) => { own[name] = Object.hasOwn(k, name) ? k[name] : undefined; const base = k[name].bind(k); k[name] = (...a) => f(base, ...a); };
     const board = (x, y, z, w, q) => k.box(r() < 0.5 ? 'greyplank' : 'driftwood', x, y, z, w, 0.17, 0.05, { grain: 1, rz: q, t: 1 + r() * 0.35 });
+    // nhớ chỗ các cửa quay ra phố để gắn chi tiết vào khoảng tường trống
+    const windows = [], doors = [], front = () => { const e = k.M.elements; return e[0] > 0.99 ? [e[12], e[13], e[14]] : null; };
+    let eave = 9;
     // vôi, đá ố màu theo năm tháng
     const dirt = empty ? [0.84, 0.8, 0.72] : [0.95, 0.92, 0.86];
     wrap('add', (base, mat, g, t = 1) => base(empty && mat === 'gilt' ? 'rock' : mat, g, typeof t === 'number' && STONE.test(mat) ? dirt.map((v) => v * t) : t));
@@ -36,13 +42,14 @@ export function worn(fn, { empty = false, seed = 1, text = null, size = [5, 5] }
     });
     wrap('window', (base, x, y, z, o = {}) => {
       const w = o.w ?? 0.62, h = o.h ?? 0.9, q = r(), hang = o.shut && r() < (empty ? 0.6 : 0.2);
+      const O = front(); if (O) windows.push([x + O[0], y + O[1], z + O[2], w, h]);
       base(x, y, z, { ...o, box: o.box && !empty && q < 0.7, shut: hang ? null : o.shut });
       if (hang) k.box('plaster', x - w / 2 - 0.26, y - 0.12, z + 0.1, 0.36, h, 0.05, { t: o.shut, rz: 0.24 });
       if (empty ? q < 0.62 : q < 0.1) { const m = empty && q < 0.3 ? 3 : 2; for (let i = 0; i < m; i++) board(x, y + ((i + 0.5) / m) * h - 0.08, z + 0.17, w + 0.34, (r() - 0.5) * 0.4); }
     });
-    wrap('door', (base, x, z, o = {}) => { base(x, z, o); if (empty) { const w = (o.w ?? 1) + 0.5; for (const y of [0.55, 1.05, 1.5]) board(x, y, z + 0.2, w, (r() - 0.5) * 0.34); } });
+    wrap('door', (base, x, z, o = {}) => { const O = front(); if (O) doors.push([x + O[0], 0, z + O[2], o.w ?? 1, o.h ?? 1.8]); base(x, z, o); if (empty) { const w = (o.w ?? 1) + 0.5; for (const y of [0.55, 1.05, 1.5]) board(x, y, z + 0.2, w, (r() - 0.5) * 0.34); } });
     wrap('gable', (base, mat, x, y, z, w, len, h, o = {}) => {
-      base(mat, x, y, z, w, len, h, o);
+      base(mat, x, y, z, w, len, h, o); if (w >= 2.4 && len >= 2.4) eave = Math.min(eave, y + k.M.elements[13]);
       if (w < 2.4 || len < 2.4) return;
       const a = Math.atan2(h, w / 2);
       for (const s of [1, -1]) k.at(x, y, z, s > 0 ? 0 : Math.PI, () => {
@@ -65,6 +72,9 @@ export function worn(fn, { empty = false, seed = 1, text = null, size = [5, 5] }
     for (const q in own) if (own[q]) k[q] = own[q]; else delete k[q];
     const [w, d] = size, f = d / 2;
     if (empty) { k.card('ivy', -w / 2 + 0.7, 0, f + 0.14, 1.3, 2.9); k.card('ivy', w / 2 - 0.8, 0.1, f + 0.12, 1.1, 2, { t: 1.12 }); if (w > 8) k.card('ivy', w / 2 - 2.4, 0, f + 0.16, 1.8, 3.6, { t: 0.9 }); } else if (seed % 3 === 0) k.card('ivy', w / 2 - 0.5, 0, f + 0.1, 0.85, 1.9);
+    // chỉ lấy cửa nằm ở mặt tiền; mái không bao giờ thấp hơn cửa sổ dưới nó
+    const face = windows.filter((q) => q[2] > f - 0.5 && q[2] < f + 1 && Math.abs(q[0]) < w / 2), top = Math.min(eave, Math.max(2.6, ...face.map((q) => q[1] + q[4])) + 0.35);
+    facade(k, { w, f, empty, r, windows: face, doors: doors.filter((q) => Math.abs(q[2] - f) < 0.6), eave: top });
     // vệt ẩm và rêu chân tường
     for (let i = 0; i < Math.round(w / 1.2); i++) if (r() < (empty ? 0.8 : 0.4)) k.box('lawnedge', -w / 2 + (i + 0.5) * 1.2, 0, f + 0.05, 0.5 + r() * 0.6, 0.1 + r() * 0.16, 0.12, { t: 0.75 + r() * 0.3 });
   };

@@ -27,7 +27,7 @@ export class City {
   async load() {
     this.tex = new TexArray();
     this.crowd = new Crowd();
-    await Promise.all([preload(['anim8/kael.png']), this.tex.load(TREES), this.crowd.load(), document.fonts?.ready]);
+    await Promise.all([preload(['anim8/kael.png']), this.tex.load(TREES), this.crowd.load(), site.load?.(), document.fonts?.ready]);
     const P = this.plan = site.makePlan(), b = this.batch = new Batch(this.scene, this.tex);
     site.models(b, P);
     for (const it of P.items) b.add(it.id, it.x, it.z, it);
@@ -160,7 +160,9 @@ export class City {
     const el = this.g.renderer.domElement, s = this.project(p.pos.x, p.pos.y + 0.85, p.pos.z);
     shared.uPlayerScr.value.set((s.nx * 0.5 + 0.5) * el.width, (s.ny * 0.5 + 0.5) * el.height);
     shared.uPlayerZ.value = p.pos.z; shared.uPlayerPos.value.copy(p.pos);
-    u.forest_depth.value = 0; u.dof_strength.value = 0.75 / Z; u.vignette_strength.value = 0.26;
+    // đứng trước công trình đáng ngắm thì hậu cảnh bớt nhoè để thấy rõ nét tạc
+    const gaze = site.sight ? 1 - THREE.MathUtils.smoothstep(Math.hypot(p.pos.x - site.sight[0], p.pos.z - site.sight[1]), 13, 20) : 0;
+    u.forest_depth.value = 0; u.dof_strength.value = (0.75 / Z) * (1 - 0.88 * gaze); u.vignette_strength.value = 0.26;
     this.smokeMat.uniforms.view.value.set(look.x, look.z);
     this.surf?.set(site.sea.near(p.pos) * 0.8, 0.5 + 0.5 * Math.sin(this.g.time * 1.35));
   }
