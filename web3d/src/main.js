@@ -12,22 +12,34 @@ async function start() {
   game.scenes = SCENES;
   const name = Q.get('scene') || 'prologue';
   const load = document.getElementById('load');
-  let resume = Q.has('resume');
-  if (!Q.has('scene') && SaveManager.has_save()) {
+  let resume = Q.has('resume'), edit = Q.has('edit');
+  // F2 ở màn hình đầu, lúc đang tải hoặc trong Mở đầu: vào thẳng chế độ xây dựng (Chương 1 tự xử lý F2 của nó)
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'F2' || e.repeat || game.cur instanceof Chapter1) return;
+    e.preventDefault();
+    edit = true;
+    if (game.running) game.edit();
+    else if (game.ui.menu) { game.ui.menu.opened = 0; game.ui.pick(true); }
+  }, true);
+  if (!Q.has('scene') && !edit && SaveManager.has_save()) {
     load.style.display = 'none';
     game.ui.root.style.visibility = 'visible';
     game.ui.el.fade.style.opacity = 0;
     game.ui.setVisible(false);
-    resume = (await game.ui.choose('Tàn Dư Của Bình Minh', '', ['Tiếp tục hành trình', 'Chơi lại từ đầu'])) === 0;
+    resume = await game.ui.choose('Tàn Dư Của Bình Minh', '', ['Tiếp tục hành trình', 'Chơi lại từ đầu', 'Chế độ xây dựng (F2)']);
+    if (resume === 2) edit = true;
+    resume = resume === 0;
     game.ui.root.style.visibility = 'hidden';
     game.ui.el.fade.style.opacity = 1;
     game.ui.setVisible(true);
     load.style.display = '';
   }
-  resume &&= SaveManager.load_game();
-  await game.go(resume ? Chapter1 : SCENES[name] || Prologue, { resume });
+  resume = !edit && resume && SaveManager.load_game();
+  await game.go(resume || edit ? Chapter1 : SCENES[name] || Prologue, { resume, edit });
+  if (edit && !(game.cur instanceof Chapter1 && game.cur.args.edit)) await game.edit();
   load.style.opacity = 0;
   setTimeout(() => load.remove(), 700);
+  game.running = true;
   game.run();
 }
 

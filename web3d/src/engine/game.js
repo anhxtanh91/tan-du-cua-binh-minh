@@ -84,6 +84,17 @@ class Game {
     return p;
   }
 
+  /** F2 khi chưa ở trong làng: mở thẳng Chương 1 trong chế độ xây dựng. */
+  async edit() {
+    if (this.opening) return;
+    this.opening = true;
+    const el = document.createElement('div');
+    el.textContent = 'Đang mở chế độ xây dựng…';
+    el.style.cssText = 'position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#0b0d12;color:#efe6d0;font:20px Segoe UI,Noto Sans,sans-serif';
+    document.body.appendChild(el);
+    try { await this.go(this.scenes.chapter1, { edit: true }); } finally { this.opening = false; el.remove(); }
+  }
+
   async go(SceneClass, args = {}) {
     const ui = this.ui;
     if (this.cur) { this.cur.dispose?.(); }

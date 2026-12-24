@@ -65,8 +65,9 @@ func build(side):
 	_channel(village,path)
 	for i in range(1,path.size(),3):
 		var p=path[i]
-		var v=(path[i]-path[i-1]).normalized().orthogonal()*(1.38 if i%2 else -1.38)
-		B.add_prop_spr(village,"res://assets/env/"+("rock2.png" if i%5==0 else "stone.png"),Vector3(p.x+v.x,-.06,p.y+v.y),.028+.006*sin(i*2.3),true)
+		var v=(path[i]-path[i-1]).normalized().orthogonal()*(1.95 if i%2 else -1.95)
+		if W.dist_to_line(p+v,path)<1.8: continue
+		B.add_prop_spr(village,"res://assets/env/"+("rock2.png" if i%5==0 else "stone.png"),Vector3(p.x+v.x,-.02,p.y+v.y),.028+.006*sin(i*2.3),true)
 	# Spring emerging between mossy stones on the west bank.
 	var moss=B.make_mat("res://assets/hd2d/octo/terrace_side.png",Vector3.ONE,.95,Color("8d9b83"))
 	var spring=Node3D.new()
@@ -209,7 +210,7 @@ func talk():
 			if price>0:
 				if await side._choose(["Bán cả giỏ cá • %d vàng"%price,"Giữ cá"])==0: sell()
 			else:
-				await h._say([["Haldor","Thử bờ suối cạnh ta, khúc suối phía nam hoặc cầu tàu ngoài biển. Đợi phao chìm rồi hẵng giật nhé."]])
+				await h._say([["Haldor","Có nước là có cá. Suối làng, suối rừng, chỗ nào cũng thả câu được. Đợi phao chìm rồi hẵng giật nhé."]])
 	h._sync_hud()
 
 func reward(n):

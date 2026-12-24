@@ -287,7 +287,7 @@ export class SideQuests extends GdObject {
       return this.river.pieces[$int(id.slice(-1))].visible;
     }
     if (id.startsWith('sq_fish')) {
-      return SaveManager.has_item('steel_hook');
+      return true;
     }
     if (!id.startsWith('sq_')) {
       return true;
@@ -330,6 +330,10 @@ export class SideQuests extends GdObject {
       return;
     }
     if (id.startsWith('sq_fish')) {
+      if (!SaveManager.has_item('steel_hook')) {
+        this.h._toast('Chưa có lưỡi câu • Giúp lão ngư Haldor bên suối làng để nhận Lưỡi Câu Thép');
+        return;
+      }
       this.river.fishing.start($int(id.slice(-1)));
       return;
     }

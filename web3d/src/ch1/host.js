@@ -1,7 +1,7 @@
 // Cảnh Peacehaven chạy trên three.js: phần điều khiển riêng của bản web đặt lên logic chuyển từ Godot (peacehaven.js).
 import { Peacehaven } from './peacehaven.js';
 import {
-  Camera3D, CharacterBody3D, Color, Environment, GdNode, InputEventKey, InputEventMouseButton, KEY_E, KEY_Q, Node3D, OmniLight3D, Sprite3D, Vector2, Vector3, $add, smoothstep,
+  Camera3D, CharacterBody3D, Color, Environment, GdNode, InputEventKey, InputEventMouseButton, KEY_E, KEY_Q, Node3D, OmniLight3D, Sprite3D, Vector2, Vector3, $add, $sub, Dict, smoothstep,
 } from './gd.js';
 import { SaveManager } from './saveManager.js';
 import { GS } from './gameState.js';
@@ -53,6 +53,7 @@ export class Ch1Host extends Peacehaven {
   /** Gọi sau khi nạp ảnh chụp logic và giao diện. */
   begin(resume) {
     this._player_spr.texture = this._kael_walk_tex;
+    this._interactables = this._interactables.filter((o) => !o.id.startsWith('sq_fish')); // thay bằng câu ở mọi chỗ có nước
     SaveManager.s('kael_status/current_chapter', 1);
     if (SaveManager.g('kael_status/rot_corruption', 0) < 10) SaveManager.s('kael_status/rot_corruption', 10);
     if (['LOCKED', ''].includes(SaveManager.quest('MQ_01_ROTTING_PRAYER')) && !resume) {
@@ -133,6 +134,22 @@ export class Ch1Host extends Peacehaven {
     for (const n of v.barrier_nodes) n.visible = whole > 0.05;
     if (v.barrier_mats.length) v.barrier_mats[0].albedo_color.a = 0.085 * whole * (0.3 + 0.7 * this.light.day);
   }
+
+  // Đứng cạnh nước ở đâu cũng câu được; người và đồ vật gần đó vẫn được ưu tiên phím F.
+  _find_nearest_interaction() {
+    const near = super._find_nearest_interaction();
+    if (!near.is_empty() || !this.water || this._cinematic_lock || !this.OUTDOOR_ZONES.includes(this._cur_zone)) return near;
+    if (this._lyra_fight_on || this._side?.fight_on) return near;
+    const p = this._player.position, w = this.water.near(p);
+    if (!w) return near;
+    const south = w.zone === 'village' && p.z > 29, place = !w.zone ? 'Mặt nước' : w.zone !== 'village' ? 'Suối Rừng Dawnlight' : south ? 'Khúc Suối Nam' : 'Suối Peacehaven';
+    const site = w.zone === 'village' && !south ? 0 : 1;
+    this._side.river.fishing.place = place;
+    return new Dict({ zone: this._cur_zone, id: `sq_fish${site}`, label: `Câu cá • ${place}`, pos: $sub(p, this.ZONE_OFFSETS[this._cur_zone]), radius: 2 });
+  }
+
+  // Đất người chơi đào thấp xuống không phải là rơi khỏi thềm làng.
+  _snap_village_heights() { const p = this._player.position; if (!this.map?.terrain.sample(p.x, p.z)) super._snap_village_heights(); }
 
   // Nhà, cây, vách che Kael tự thủng một lỗ quanh cậu ngay trong shader (bake.js), nên không cần làm mờ từng khối.
   _update_house_occlusion() {}

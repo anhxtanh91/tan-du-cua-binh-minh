@@ -125,7 +125,7 @@ export class Haldor extends GdObject {
           this.sell();
         }
       } else {
-        await this.h._say([['Haldor', 'Thử bờ suối cạnh ta, khúc suối phía nam hoặc cầu tàu ngoài biển. Đợi phao chìm rồi hẵng giật nhé.']]);
+        await this.h._say([['Haldor', 'Có nước là có cá. Suối làng, suối rừng, chỗ nào cũng thả câu được. Đợi phao chìm rồi hẵng giật nhé.']]);
       }
     }
     this.h._sync_hud();

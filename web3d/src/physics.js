@@ -7,25 +7,35 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 const STEP = 0.3;
 
+/** Gộp các hình va chạm thành một lưới; ranges[i] là đoạn đỉnh của colliders[i]. */
+export function colliderGeometry(colliders, bin, ranges = []) {
+  const geos = [];
+  let at = 0;
+  for (const { n, M } of colliders) {
+    let g = null;
+    if (n.box) g = new THREE.BoxGeometry(n.box[0], n.box[1], n.box[2]);
+    else if (n.cyl) g = new THREE.CylinderGeometry(n.cyl[0], n.cyl[0], n.cyl[1], 12);
+    else if (n.sph) g = new THREE.SphereGeometry(n.sph, 10, 8);
+    else if (n.faces) {
+      const f = new Float32Array(bin, n.faces[0], n.faces[1] / 4);
+      g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(f.slice(), 3));
+    } else { ranges.push([0, 0]); continue; }
+    if (g.index) g = g.toNonIndexed();
+    for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k);
+    g.applyMatrix4(M);
+    ranges.push([at, g.attributes.position.count]);
+    at += g.attributes.position.count;
+    geos.push(g);
+  }
+  return geos.length ? mergeGeometries(geos, false) : null;
+}
+
 export class Physics {
   constructor(colliders, bin) {
-    const geos = [];
-    for (const { n, M } of colliders) {
-      let g = null;
-      if (n.box) g = new THREE.BoxGeometry(n.box[0], n.box[1], n.box[2]);
-      else if (n.cyl) g = new THREE.CylinderGeometry(n.cyl[0], n.cyl[0], n.cyl[1], 12);
-      else if (n.sph) g = new THREE.SphereGeometry(n.sph, 10, 8);
-      else if (n.faces) {
-        const f = new Float32Array(bin, n.faces[0], n.faces[1] / 4);
-        g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.BufferAttribute(f.slice(), 3));
-      } else continue;
-      if (g.index) g = g.toNonIndexed();
-      for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k);
-      g.applyMatrix4(M);
-      geos.push(g);
-    }
-    this.geo = mergeGeometries(geos, false);
+    this.colliders = colliders;
+    this.ranges = [];
+    this.geo = colliderGeometry(colliders, bin, this.ranges);
     this.bvh = new MeshBVH(this.geo);
     this.ray = new THREE.Ray();
     this.down = new THREE.Vector3(0, -1, 0);
@@ -34,6 +44,14 @@ export class Physics {
     this.side = THREE.DoubleSide;
     /** Hộp động: mảng {inv: ma trận nghịch đảo, half: nửa kích thước, m} do cảnh cập nhật mỗi khung hình. */
     this.boxes = [];
+    // khối chắn lòng suối để riêng: có cầu bắc qua hoặc đã lấp đất thì thôi chắn
+    const banks = colliders.map(({ n }, i) => (/\/(CreekBanks|stream_blockers)\//.test(n.path) && n.box ? i : -1)).filter((i) => i >= 0);
+    if (banks.length) {
+      this.water = new MeshBVH(colliderGeometry(banks.map((i) => colliders[i]), bin));
+      this.setRemoved(banks, true);
+    }
+    /** Bản đồ tự xây (map/worldMap.js): đất đắp, nước đào, vật đặt thêm. */
+    this.map = null;
     this.v = new THREE.Vector3();
     this.d = new THREE.Vector3();
   }
@@ -70,18 +88,33 @@ export class Physics {
     this.ray.direction.copy(this.down);
     const hit = this.bvh.raycastFirst(this.ray, this.side, 0, 40);
     const b = this.boxes.length ? this.boxTop(x, z, y + from) : null;
-    if (!hit) return b;
-    return b === null ? hit.point.y : Math.max(b, hit.point.y);
+    const g = !hit ? b : b === null ? hit.point.y : Math.max(b, hit.point.y);
+    return this.map ? this.map.groundAt(x, z, y + from, g) : g;
   }
 
   /** Có chắn ở (x,z) với độ cao hiện tại curY không (vách, hàng rào, bậc quá cao). */
   blocked(p) {
     const h = this.groundAt(p.x, p.y, this.curY);
-    if (h === null) return true;
+    if (h === null || this.map?.blocked(p.x, p.y, this.curY, h)) return true;
     this.sphere.center.set(p.x, this.curY + 0.75, p.y);
-    if (this.bvh.intersectsSphere(this.sphere) || this.hitsBox(this.sphere.center, this.sphere.radius)) return true;
+    if (this.touches(this.sphere)) return true;
     this.sphere.center.y = this.curY + 1.3;
-    return this.bvh.intersectsSphere(this.sphere) || this.hitsBox(this.sphere.center, this.sphere.radius);
+    return this.touches(this.sphere);
+  }
+  touches(s) {
+    return this.bvh.intersectsSphere(s) || (this.water?.intersectsSphere(s) && !this.map?.dry(s.center)) || this.hitsBox(s.center, s.radius) || !!this.map?.touches(s);
+  }
+
+  /** Bỏ va chạm của các collider thứ i (vật bị xoá trong chế độ xây dựng), hoặc trả lại. */
+  setRemoved(list, off) {
+    const a = this.geo.attributes.position;
+    this.full ??= a.array.slice();
+    for (const i of list) {
+      const [at, c] = this.ranges[i];
+      if (off) for (let k = at; k < at + c; k++) a.setXYZ(k, 0, -500, 0);
+      else a.array.set(this.full.subarray(at * 3, (at + c) * 3), at * 3);
+    }
+    if (list.length) this.bvh.refit();
   }
 
   /** Mặt đất để Kael đứng (có thể thấp hơn nhiều: rơi xuống). */

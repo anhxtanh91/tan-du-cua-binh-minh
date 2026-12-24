@@ -209,6 +209,7 @@ class SaveManagerClass {
   /** Bản lưu đang có (để menu hiện vùng, giờ, thời gian chơi), hoặc null. */
   peek() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { return null; } }
   save_game() {
+    if (this.frozen) return false; // phiên xây dựng / chơi thử không ghi đè bản lưu
     this.data.clock = new Dict({ minutes: GS.minutes, day: GS.day });
     this.data.legacy = new Dict({ items: { ...GS.items }, sword_level: GS.sword_level, wave_level: GS.wave_level, seal_level: GS.seal_level });
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); return true; } catch (e) { console.warn('không lưu được', e); return false; }

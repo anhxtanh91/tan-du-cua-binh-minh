@@ -13,7 +13,14 @@ export const shared = {
   uPlayerZ: { value: 0 },
   uCutR: { value: 120 },
   uPlayerPos: { value: new THREE.Vector3() },
+  // ô đất người chơi đã sửa trong chế độ xây dựng (map/terrain.js): mặt đất gốc ở các ô này không vẽ
+  uDig: { value: Object.assign(new THREE.DataTexture(new Float32Array(2), 1, 1, THREE.RGFormat, THREE.FloatType), { needsUpdate: true }) },
+  uDigRect: { value: new THREE.Vector4(0, 0, 1, 1) },
 };
+export const DIG_PARS = 'uniform sampler2D uDig; uniform vec4 uDigRect;';
+/** GLSL: bỏ điểm mặt đất gốc tại toạ độ thế giới `p` nếu ô đó đã được đắp / đào. */
+export const digCut = (p) => `{ vec2 dq = (${p}.xz - uDigRect.xy) / uDigRect.zw;
+  if (dq.x > 0.0 && dq.y > 0.0 && dq.x < 1.0 && dq.y < 1.0) { vec2 dg = texture2D(uDig, dq).rg; if (dg.r > 0.5 && abs(${p}.y - dg.g) < 0.6) discard; } }`;
 
 export function srgb(r, g, b) { return new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace); }
 

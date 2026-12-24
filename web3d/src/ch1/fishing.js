@@ -17,6 +17,7 @@ const WAVES = ['193541', '1c4350', '205260', '266474', '287484'];
 
 export class Fishing extends CanvasLayer {
   site = 0;
+  place = '';
   phase = WAIT;
   timer = 0;
   clock = 0;
@@ -48,7 +49,7 @@ export class Fishing extends CanvasLayer {
     if (this.phase === REEL) {
       this.rect(185, 5, 110, 207, 'd4ac65');
       this.rect(187, 7, 106, 203, '10222b');
-      this.caption(WATER[this.site], 21, 11, 'ffdc94');
+      this.caption(this.place || WATER[this.site], 21, 11, 'ffdc94');
       for (let i = 0; i < 9; i++) {
         this.rect(194, 26 + i * 20, 70, 20, DEPTHS[i]);
         this.rect(194, 26 + i * 20, 6, 1, 'bdc8ae');
@@ -73,7 +74,7 @@ export class Fishing extends CanvasLayer {
     }
     this.rect(60, 139, 360, 113, 'd9b477');
     this.rect(61, 140, 358, 111, '0d1b24');
-    this.caption(WATER[this.site], 157, 12, 'ffdf9b');
+    this.caption(this.place || WATER[this.site], 157, 12, 'ffdf9b');
     WAVES.forEach((c, i) => this.rect(69, 163 + i * 7, 342, 7, c));
     for (let i = 0; i < 36; i++) this.rect(72 + fposmod(i * 97 + t * 13, 318), 167 + ((i * 19) % 29), 5 + (i % 12), 1, '84d5c990');
     const x = 240 + 6 * Math.sin(t * 2), y = 182 + 2 * Math.sin(t * 4) + (this.phase === BITE ? 11 : 0);

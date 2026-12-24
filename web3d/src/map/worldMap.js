@@ -1,0 +1,234 @@
+// Bản đồ tự xây: vật đặt thêm, vật có sẵn bị xoá / dời, địa hình đắp đào, chỗ ra quái.
+// Dữ liệu là một JSON. Trò chơi nạp public/map/ch1.json; bản nháp của chế độ xây dựng (localStorage) được ưu tiên.
+import * as THREE from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+import { Color, Dict, Rect2, Vector3 } from '../ch1/gd.js';
+import { colliderGeometry } from '../physics.js';
+import { Prefabs } from './prefabs.js';
+import { Terrain, WATER } from './terrain.js';
+
+const DRAFT = 'tdbm_map_ch1';
+const RESPAWN = 90, FAR = 14;
+
+/** Loại quái đặt được. shift: 'day' chỉ ra ban ngày, 'night' chỉ ra ban đêm. */
+export const MOBS = {
+  wolf: { name: 'Sói Rừng', note: 'chỉ ra ban ngày', shift: 'day', sheet: 'wolf_grey', hp: 45, dmg: 8, speed: 3.1, aggro: 6, gold: 5, bar: [0.95, 0.24, 0.28] },
+  ghost: { name: 'Bóng Ma Không Mặt', note: 'chỉ ra ban đêm', shift: 'night', sheet: 'ghost', hp: 50, dmg: 9, speed: 2.4, aggro: 6.5, gold: 6, glow: true, tint: [0.62, 0.78, 1], bar: [0.55, 0.8, 1] },
+  bandit: { name: 'Tên cướp rừng', sheet: 'ranger', hp: 55, dmg: 9, speed: 2.7, aggro: 7.5, gold: 6, tint: [0.78, 0.7, 0.66], bar: [0.95, 0.24, 0.28] },
+  thrall: { name: 'Xác Sống', sheet: 'thrall', hp: 70, dmg: 10, speed: 2.4, aggro: 7, gold: 6, tint: [0.72, 0.66, 0.86], bar: [0.7, 0.35, 0.95] },
+  knight: { name: 'Kẻ Canh Mộ', note: 'khó', sheet: 'knight', hp: 170, dmg: 15, speed: 2.2, aggro: 8, gold: 25, tint: [0.62, 0.52, 0.78], bar: [0.85, 0.4, 1] },
+  alpha: { name: 'Sói Đầu Đàn', note: 'rất khó', sheet: 'wolf_silver', hp: 260, dmg: 16, speed: 3.4, aggro: 6.5, gold: 40, px: 0.056, bar: [0.8, 0.86, 1] },
+};
+
+export const readDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT)); } catch { return null; } };
+export async function loadMapData() {
+  const own = readDraft();
+  if (own) return own;
+  try { return await (await fetch('./map/ch1.json')).json(); } catch { return {}; }
+}
+
+export class WorldMap {
+  constructor(world, physics, host, data = {}) {
+    this.world = world;
+    this.physics = physics;
+    this.host = host;
+    this.group = new THREE.Group();
+    world.zoneGroup('').add(this.group);
+    this.terrain = new Terrain(this.group, physics.colliders, world.d.bin, world.creekBed());
+    this.prefabs = new Prefabs(world, physics);
+    this.objects = [];
+    this.spawns = [];
+    this.removed = new Set();
+    this.mobs = [];
+    this.ray = new THREE.Ray();
+    this.down = new THREE.Vector3(0, -1, 0);
+    physics.map = this;
+    this.load(data);
+  }
+
+  // ------------------------------------------------------------ dữ liệu
+  load(d = {}) {
+    for (const o of [...this.objects]) this.remove(o);
+    for (const r of [...this.removed]) this.restore(r);
+    this.terrain.load(d.terrain);
+    for (const r of d.removed || []) this.erase(r);
+    for (const o of d.objects || []) this.add({ ...o });
+    this.spawns = (d.spawns || []).filter((s) => MOBS[s.k]).map((s) => ({ ...s }));
+    this.settle();
+    this.rebuild();
+  }
+  toJSON() {
+    const r = (v) => Math.round(v * 1000) / 1000;
+    return {
+      version: 1,
+      objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s) })),
+      removed: [...this.removed],
+      spawns: this.spawns.map((s) => ({ k: s.k, x: r(s.x), y: r(s.y), z: r(s.z), n: s.n, r: s.r })),
+      terrain: this.terrain.toJSON(),
+    };
+  }
+  save() { try { localStorage.setItem(DRAFT, JSON.stringify(this)); return true; } catch { return false; } }
+  dropDraft() { try { localStorage.removeItem(DRAFT); } catch { /* trình duyệt chặn lưu */ } }
+
+  // ------------------------------------------------------------ vật thể
+  /** Mặt đất (kể cả chỗ đã đắp) ở bậc đất có độ cao gốc g. */
+  surface(x, z, g) { return this.terrain.sample(x, z)?.y ?? this.terrain.land(x, z, g + 0.6) ?? g; }
+
+  /** o: {p: mẫu, x, z, g: độ cao đất gốc, dy: nâng thêm, r: góc quay (độ), s: cỡ}. Trả về null nếu mẫu không còn. */
+  add(o) {
+    const pre = this.prefabs.get(o.p);
+    if (!pre) { console.warn('không còn vật mẫu', o.p); return null; }
+    o.dy ??= 0; o.r ??= 0; o.s ??= 1;
+    o.pre = pre;
+    o.obj = pre.make();
+    this.group.add(o.obj);
+    this.objects.push(o);
+    this.place(o);
+    return o;
+  }
+  place(o) {
+    o.y = this.surface(o.x, o.z, o.g) + o.dy;
+    o.obj.position.set(o.x, o.y, o.z);
+    // cây, đá là hình đứng quay về máy quay: xoay tức là lật ngang
+    const flip = o.pre.sprite && Math.round(o.r / 15) % 2 !== 0;
+    o.obj.rotation.y = o.pre.sprite ? 0 : THREE.MathUtils.degToRad(o.r);
+    o.obj.scale.set(flip ? -o.s : o.s, o.s, o.s);
+    o.obj.updateMatrixWorld(true);
+  }
+  remove(o) {
+    this.group.remove(o.obj);
+    this.objects.splice(this.objects.indexOf(o), 1);
+  }
+  erase(ref) {
+    const e = this.prefabs.find(ref);
+    if (!e) return null;
+    this.removed.add(ref);
+    this.prefabs.setHidden(e, true, this.physics);
+    return e;
+  }
+  restore(ref) {
+    this.removed.delete(ref);
+    const e = this.prefabs.find(ref);
+    if (e) this.prefabs.setHidden(e, false, this.physics);
+  }
+
+  /** Sau khi đổi địa hình: vật đứng trên đất nhấp nhô theo, cây cỏ gốc nằm giữa lòng nước thì ẩn. */
+  settle(area) {
+    const inside = (x, z) => !area || (x > area.min.x && x < area.max.x && z > area.min.y && z < area.max.y);
+    for (const o of this.objects) if (inside(o.x, o.z)) this.place(o);
+    if (this.terrain.empty && !this.shifted?.size) return;
+    this.shifted ??= new Map();
+    const M = new THREE.Matrix4();
+    for (const e of this.prefabs.ents.values()) {
+      if (!e.sprite || !inside(e.at.x, e.at.z)) continue;
+      const p = e.parts[0];
+      if (!p.im || e.off) continue;
+      const s = this.terrain.sample(e.at.x, e.at.z), on = s && Math.abs(e.at.y - s.b) < 0.6;
+      if (!on && !this.shifted.has(e)) continue;
+      const base = this.shifted.get(e) ?? (p.im.getMatrixAt(p.i, M), M.clone());
+      if (!on) { p.im.setMatrixAt(p.i, base); this.shifted.delete(e); } else {
+        this.shifted.set(e, base);
+        M.copy(base);
+        if (s.wet) M.makeScale(0, 0, 0); else M.elements[13] += s.y - s.b;
+        p.im.setMatrixAt(p.i, M);
+      }
+      p.im.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /** Dựng lại va chạm và đèn của các vật đặt thêm. */
+  rebuild() {
+    const list = [];
+    this.world.lights = this.world.lights.filter((l) => !l.placed);
+    for (const o of this.objects) {
+      for (const { n, M } of o.pre.cols) list.push({ n, M: M.clone().premultiply(o.obj.matrixWorld) });
+      for (const { n, p } of o.pre.lights) this.world.lights.push({ n, placed: true, pos: p.clone().applyMatrix4(o.obj.matrixWorld) });
+    }
+    const g = colliderGeometry(list, this.world.d.bin);
+    this.bvh = g && new MeshBVH(g);
+  }
+
+  // ------------------------------------------------------------ va chạm (physics.js hỏi)
+  placedTop(x, z, top) {
+    if (!this.bvh) return null;
+    this.ray.origin.set(x, top, z);
+    this.ray.direction.copy(this.down);
+    return this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, 40)?.point.y ?? null;
+  }
+  groundAt(x, z, top, base) {
+    const s = this.terrain.sample(x, z);
+    let y = base;
+    if (s && s.y <= top && (base === null || base < s.y || Math.abs(base - s.b) < 0.6)) y = s.y;
+    const p = this.placedTop(x, z, top);
+    return p !== null && (y === null || p > y) ? p : y;
+  }
+  blocked(x, z, y, h) {
+    const s = this.terrain.sample(x, z);
+    if (!s || h > s.y + 0.05 || y > s.y + 3) return false;       // đang đứng trên cầu, trên vật
+    if (s.wet) return true;
+    return s.y > y + 0.4 || (s.slope > 1.15 && s.y > y + 0.01);   // dốc đứng thì không leo được
+  }
+  /** Chỗ này của lòng suối cũ đã có cầu hoặc đã lấp đất chưa. */
+  dry({ x, y, z }) {
+    const s = this.terrain.sample(x, z), p = this.placedTop(x, z, y);
+    return (p !== null && p > y - 1.9) || (!!s && !s.wet && s.y > s.b - 0.3);
+  }
+  touches(sphere) { return !!this.bvh?.intersectsSphere(sphere); }
+
+  // ------------------------------------------------------------ quái
+  zoneOf(x, z) {
+    const h = this.host;
+    let best = 'village', bd = 1e9;
+    for (const id of h.OUTDOOR_ZONES) {
+      const o = h.ZONE_OFFSETS[id], c = h._area_center(id), e = h.EXTENTS[id];
+      const d = Math.max(Math.abs(x - o.x - c.x) - e.x, Math.abs(z - o.z - c.y) - e.y);
+      if (d < bd) { bd = d; best = id; }
+    }
+    return best;
+  }
+  clearMobs() {
+    const list = this.host._side._enemies;
+    for (const m of this.mobs) {
+      const i = list.findIndex((e) => e.node === m.node);
+      if (i >= 0) list.splice(i, 1);
+      m.node.queue_free();
+    }
+    this.mobs = [];
+  }
+  /** Thả quái theo các điểm đã đặt. */
+  spawnMobs() {
+    this.clearMobs();
+    const h = this.host;
+    for (const s of this.spawns) {
+      const k = MOBS[s.k], zone = this.zoneOf(s.x, s.z), o = h.ZONE_OFFSETS[zone];
+      for (let i = 0; i < s.n; i++) {
+        const a = (i / s.n) * Math.PI * 2 + s.x, d = s.n > 1 ? s.r * (0.45 + 0.4 * ((i * 0.618) % 1)) : 0, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d;
+        const cfg = new Dict({
+          display_name: k.name, sheet_path: `res://assets/anim8/${k.sheet}.png`, tint: new Color(...(k.tint ?? [1, 1, 1])), max_hp: k.hp, dmg: k.dmg, speed: k.speed,
+          aggro: k.aggro, gold_drop: k.gold, px: k.px ?? 0.035, glow: !!k.glow, bar_color: new Color(...k.bar), leash: s.r + 7,
+          bounds: new Rect2(s.x - o.x - s.r - 7, s.z - o.z - s.r - 7, 2 * s.r + 14, 2 * s.r + 14),
+        });
+        const node = h._side._spawn_enemy(zone, 'ed_' + s.k, cfg, new Vector3(x - o.x, s.y - o.y, z - o.z));
+        const rec = { node, dead: -1, shift: k.shift, y: s.y };
+        node.died.connect(() => { rec.dead = 0; });
+        this.mobs.push(rec);
+      }
+    }
+    this.shiftNow = true;
+  }
+  update(dt) {
+    const h = this.host, p = h._player.position, live = h._side.world;
+    for (const m of this.mobs) {
+      const e = m.node, g = e.global_position, on = !m.shift || (m.shift === 'night') === !!h._is_night;
+      const far = this.shiftNow || Math.hypot(g.x - p.x, g.z - p.z) > FAR;
+      if (e.dead) {
+        m.dead += dt;
+        if (on && m.dead > RESPAWN && far) live._revive(e);
+      } else if (e._dying <= 0 && e.visible !== on && far) { if (on) live._revive(e); else e.visible = false; }
+      const y = this.physics.groundAt(g.x, g.z, g.y, 1.2);
+      if (y !== null) e.position.y += y - g.y;
+    }
+    this.shiftNow = false;
+  }
+}
+export { WATER };

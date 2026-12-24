@@ -96,159 +96,166 @@ COMMON = dict(k=(34, 18, 22), t=(228, 128, 124), o=(255, 252, 244))
 
 # ------------------------------------------------------------------ chó
 DOG_HEAD_E = grid("""
-.d...dd...
-.dd..dde..
-.dabbbdeb.
-.aabbbbbb.
-abbbbbokb.
-bbbbbbkkppk
-bbbmmppppkk
-cbbmppppppq
-.cbbqqqqq.
+....aaaaa.....
+...abbbbbb....
+..ddabbbbbb...
+.ddddbbokbbb..
+.dddebbkkbbkk.
+.dddebbbbppkk.
+.dddebmpppppp.
+.eddebmpkkkkq.
+..eecbppppqq..
+...cbbqqqq....
 """)
 DOG_HEAD_E_BARK = grid("""
-.d...dd...k
-.dd..dde.pk
-.dabbbdbppp
-.aabbokppp.
-abbbbkkpq..
-bbbbbpptt..
-bbmmpptt...
-cbmppppp...
-.cbqqqq....
+....aaaaa.....
+...abbbbbb.kk.
+..ddabbbbbbkk.
+.ddddbbokbppp.
+.dddebbkkpppp.
+.dddebbppkkt..
+.dddebmpktt...
+.eddebmpptpp..
+..eecbpppppq..
+...cbbqqqq....
 """)
 DOG_HEAD_E_SHUT = grid("""
-.d...dd...
-.dd..dde..
-.dabbbdeb.
-.aabbbbbb.
-abbbbbbbb.
-bbbbbkkkppk
-bbbmmppppkk
-cbbmppppppq
-.cbbqqqqq.
+....aaaaa.....
+...abbbbbb....
+..ddabbbbbb...
+.ddddbbbbbbb..
+.dddebkkkbbkk.
+.dddebbbbppkk.
+.dddebmpppppp.
+.eddebmpkkkkq.
+..eecbppppqq..
+...cbbqqqq....
 """)
 DOG_BODY_E = grid("""
-.ddddddddddd.
-dddddddddddbw
-bddddddddbbww
-bbbbbbbbbbwww
-cbbbbbbbbbwww
-ccbbbbbbbbqwq
-.cccqqqqqccq.
+...aaaaaaaaabb...
+.ddddddddddddbbbw
+bdddddddddddddbww
+bbddddddddddbbwww
+bbbbbdddbbbbbbwww
+bbbbbbbbbbbbbbwww
+cbbbbbbbbbbbbbwwq
+.cbbbccqqbbbbcqq.
+......cqqqqqqqq..
 """)
 DOG_HEAD_S = grid("""
-.d.......d.
-.dd.....dd.
-.dtdbbbdtd.
-.dbbbpbbbd.
-.abbbpbbbc.
-.bokbpbokc.
-.bkkpppkkc.
-.bmppkppmc.
-..mpkkkpm..
-...pqkqp...
+....aapaa....
+..aabbpbbab..
+.dabbbpbbbbd.
+ddbbbbpbbbbdd
+ddbokbpbokbdd
+ddbkkbpbkkbdd
+edbbbpppbbbde
+edmmpkkkpmmde
+.e.pppkppp.e.
+...qpkkkpq...
+....qqqqq....
 """)
-DOG_HEAD_S_PANT = DOG_HEAD_S[:-1] + grid("""
-...pkkkp...
-....ttt....
+DOG_HEAD_S_PANT = DOG_HEAD_S[:-2] + grid("""
+...qpkkkpq...
+....qtttq....
+.....ttt.....
 """)
-DOG_HEAD_S_SHUT = grid("""
-.d.......d.
-.dd.....dd.
-.dtdbbbdtd.
-.dbbbpbbbd.
-.abbbpbbbc.
-.bbbbpbbbc.
-.bkkpppkkc.
-.bmppkppmc.
-..mpkkkpm..
-...pqkqp...
-""")
+DOG_HEAD_S_SHUT = DOG_HEAD_S[:4] + grid("""
+ddbbbbpbbbbdd
+ddbkkbpbkkbdd
+""") + DOG_HEAD_S[6:]
 DOG_HEAD_N = grid("""
-.d.......d.
-.dd.....dd.
-.dddbbbddd.
-.ddbbbbbdd.
-.abbdddbbc.
-.bbdddddbc.
-.bbdddddbc.
-.cbbdddbcc.
-..ccbbbcc..
+....aaaaa....
+..aabbbbbab..
+.dabbbbbbbbd.
+ddbbbbbbbbbdd
+ddbbbbbbbbbdd
+ddbbbbbbbbbdd
+edcbbbbbbbcde
+edccbbbbbccde
+.e.ccbbbcc.e.
+....ccccc....
 """)
 DOG_CHEST_S = grid("""
-.bwwwwwc.
-bbwwwwwcc
-bbwpppwcc
-bbwpppwcc
-bcqpppqcc
-.cqqqqqc.
+..bwwwwwc..
+.bbwwwwwcc.
+abbwwpwwbcc
+abbwpppwbcc
+bbbwpppwbcc
+bbbqpppqbcc
+.ccqqqqqcc.
 """)
 DOG_BACK_N = grid("""
-.bdddddc.
-bbdddddcc
-bbdddddcc
-bbbdddccc
-bbbbbbccc
-.ccqqqcc.
+..bdddddb..
+.bdddddddc.
+abdddddddcc
+abdddddddcc
+bbbdddddbcc
+bbbbdddbbcc
+.bbbbbbbcc.
+.cccqqqccc.
 """)
 DOG_SIT_E = grid("""
-......bbbbww.
-.....bbbbbwww
-....dbbbbbwww
-...ddbbbbbwww
-..dddbbbbbwwq
-..ddbbbbbbbwq
-.ddbbbccbbbq.
-.dbbbcbbbcbb.
-.bbbbcbbbcbb.
-.bbbbbbbbcpp.
-.cbbbbpppcppp
+.......bbbww...
+......bbbbwww..
+.....abbbbwww..
+....dabbbbwww..
+...ddabbbbwwq..
+..dddbbbbbwwq..
+.ddddbccbbbbq..
+.dddbcbbbcbbb..
+.ddbcbbbbcbbb..
+.bbbcbbbbcbbb..
+.bbbbbbbbcbbb..
+.cbbbbpppcpppp.
 """)
 DOG_SIT_S = grid("""
-...bwwwwwc...
-...bwwwwwc...
+...bwwwwwb...
+..bbwwwwwbc..
+..bbwwpwwbc..
 ..bbwpppwcc..
-..bbwpppwcc..
-.bbbbpppcccc.
-.bbbbpppcccc.
-bbabbpqpcbccc
-bbabbpqpcbccc
-bbbppp.pppccc
-cpppppkpppppc
+.abbbpppbbcc.
+.bbbbpqpbbcc.
+abbcbpqpbcbcc
+bbcbbbebbbcbc
+bbcbbbebbbcbc
+bbcbbbebbbcbc
+cppcppeppcppc
 """)
 DOG_SIT_N = grid("""
-...bdddddc...
-..bbdddddcc..
-..bbdddddcc..
-..bbdddddcc..
-.bbbdddddccc.
-.bbbdddddccc.
-.abbbdddbccc.
-bbbbbdddbcccc
-bbbbbbbbccccc
-cppbbbbbccqqc
+...bdddddb...
+..bbdddddbc..
+..bdddddddc..
+..bdddddddc..
+.abdddddddcc.
+.abdddddddcc.
+abbbdddddbbcc
+bbbbdddddbbcc
+bbbbbdddbbbcc
+bbbbbbbbbbccc
+cppcbbbbbcqqc
 """)
 DOG_DOWN_E = grid("""
-...ddddddddd....
-.ddddddddddbbw..
-dddddddddbbbwww.
-dbbbbbbbbbbbwww.
-bbbbbccbbbbbwww.
-bbbbcbbbcbbbbwq.
-cbbbbppppcbbppppp
-.cqqqqqqqqcqqppp.
+....aaaaaaaabb....
+..ddddddddddbbbw..
+.dddddddddddbbwww.
+dddddddddddbbbwww.
+bbbbbbbdddbbbbwww.
+bbbbccbbbbbbbbwwq.
+bbbcbbbbcbbbbbbbbb
+cbbcbbbppccbbbbpppp
+.ccccqqqqqqccccqqqq
 """)
 DOG_DOWN_S = grid("""
-..bdddddddc..
-.bbbdddddccc.
-bbabbwwwcbccc
-bbbbbwwwcbccc
-bbbppwwwppccc
-cpppppqpppppc
+...bdddddb...
+..bbdddddbc..
+.abbwwwwwbcc.
+abbbwwwwwbbcc
+bbcbbwwwbbcbc
+bbcbbbqbbbcbc
+cppcpppppcppc
 """)
 
-# ------------------------------------------------------------------ mèo
 CAT_HEAD_E = grid("""
 d....d..
 dd..dte.
@@ -614,40 +621,60 @@ def stride(t, o, n=6):
     return WALK[(t + round(o * n)) % n]
 
 
+def dog_leg(c, x, top, foot, lift=0, hind=False, far=False):
+    """Chân chó: đùi dày ở trên, cổ chân mảnh, bàn chân trắng chìa ra trước; chân sau có khuỷu gập về sau."""
+    a, b, s = ("c", "c", "q") if far else ("b", "c", "p")
+    n = max(1, top - lift)
+    for y in range(top, lift - 1, -1):
+        f = (top - y) / n
+        o = round(foot * f) - (1 if hind and 0.3 < f < 0.85 else 0)
+        wide = 4 if f < 0.25 and hind else 3
+        low = y - lift < 2
+        for i in range(wide):
+            c.dot(x + o + i, y, s if low else b if i == 0 else a)
+    c.dot(x + foot + 3, lift, s)
+
+
+def dog_tail(c, x, y, wag):
+    """Đuôi cong vểnh lên, chót trắng."""
+    pts = ([(x, y), (x - 3, y + 2), (x - 4, y + 5), (x - 2, y + 7)], [(x, y), (x - 3, y + 1), (x - 5, y + 4), (x - 4, y + 6)], [(x, y), (x - 4, y), (x - 7, y + 1)])[wag]
+    c.line(pts, "d", "p", wide=2)
+    c.line(pts[:2], "d", wide=3)
+
+
 def dog(c, pose, t, d):
     if pose == "sit":
         wag = (0, 1, 2, 1)[t % 4]
         if d == 1:
-            c.line([(6, 1), (3, 1 + wag), (1, 2 + 2 * wag)], "d", "p")
-            c.put(DOG_SIT_E, 5, 0)
-            c.put(DOG_HEAD_E, 10, 9 + (t % 4 == 2), "c")
+            c.line([(8, 1), (5, 1 + wag), (3, 2 + 2 * wag)], "d", "p")
+            c.put(DOG_SIT_E, 7, 0)
+            c.put(DOG_HEAD_E, 12, 10 + (t % 4 == 2), "c")
         elif d == 0:
-            c.line([(20, 1), (22, 1 + wag), (24, 2 + 2 * wag)], "d", "p")
-            c.put(DOG_SIT_S, 9, 0)
-            c.put(DOG_HEAD_S_PANT, 10, 8, "c")
+            c.line([(23, 1), (25, 1 + wag), (27, 2 + 2 * wag)], "d", "p")
+            c.put(DOG_SIT_S, 12, 0)
+            c.put(DOG_HEAD_S_PANT, 12, 8, "c")
         else:
-            c.put(DOG_SIT_N, 9, 0)
-            c.put(DOG_HEAD_N, 10, 8, "e")
-            c.line([(14, 2), (14 + wag * 2, 1), (17 + wag * 3, 2 + wag)], "d", "p")
+            c.put(DOG_SIT_N, 12, 0)
+            c.put(DOG_HEAD_N, 12, 9, "e")
+            c.line([(18, 3), (18 + wag * 2, 2), (21 + wag * 3, 3 + wag)], "e", "p")
         return
     if pose in ("sleep", "lie"):
-        br = t % 2
+        br, asleep = t % 2, pose == "sleep"
         if d == 1:
-            c.line([(5, 2), (3, 1), (2, 0)], "d", "p")
-            c.put(DOG_DOWN_E, 5, 0)
-            if br and pose == "sleep":
-                c.put(["ddddddd"], 9, 8)
-            c.put(DOG_HEAD_E_SHUT if pose == "sleep" else DOG_HEAD_E, 15, 1 if pose == "sleep" else 5, "c")
+            c.line([(8, 2), (6, 1), (4, 0)], "d", "p")
+            c.put(DOG_DOWN_E, 7, 0)
+            if br and asleep:
+                c.put(["aaaaaaa"], 12, 9)
+            c.put(DOG_HEAD_E_SHUT if asleep else DOG_HEAD_E, 19, 1 if asleep else 6, "c")
         elif d == 0:
-            c.put(DOG_DOWN_S, 9, 0 + 0)
-            if br and pose == "sleep":
-                c.put(["ddddd"], 13, 6)
-            c.put(DOG_HEAD_S_SHUT if pose == "sleep" else DOG_HEAD_S, 10, 0 if pose == "sleep" else 4, "c")
+            c.put(DOG_DOWN_S, 12, 0)
+            if br and asleep:
+                c.put(["ddddd"], 16, 7)
+            c.put(DOG_HEAD_S_SHUT if asleep else DOG_HEAD_S, 12, 0 if asleep else 4, "c")
         else:
-            c.put(DOG_HEAD_N, 10, 3 if pose == "sleep" else 5)
-            c.put(DOG_SIT_N[5:], 9, 0 + 0)
-            c.put(["dddddd", "ddddddd"], 12, 5 + (br and pose == "sleep"))
-            c.line([(15, 1), (19, 0), (22, 1)], "d", "p")
+            c.put(DOG_HEAD_N, 12, 3 if asleep else 6)
+            c.put(DOG_SIT_N[4:], 12, 0 + (br and asleep), "e")
+            c.line([(18, 2), (22, 0), (26, 1)], "e", "p")
         return
     feet, oy, hx, hy, tail = [(0, 0)] * 4, 0, 0, 0, 0       # chân: sau xa, sau gần, trước xa, trước gần
     head_e, head_s = DOG_HEAD_E, DOG_HEAD_S
@@ -662,41 +689,46 @@ def dog(c, pose, t, d):
         oy, hx, hy, tail = (0, 1, 2, 1)[t], 1, -1, 2
         head_s = DOG_HEAD_S_PANT
     elif pose == "sniff":
-        hx, hy, tail = 1, -8 + t % 2, t % 2
+        hx, hy, tail = 1, -9 + t % 2, t % 2
     elif pose == "bark":
         head_e = DOG_HEAD_E_BARK if t % 2 else DOG_HEAD_E
         head_s = DOG_HEAD_S_PANT if t % 2 else DOG_HEAD_S
         hy = t % 2
     if d == 1:
-        x, y = 6, 5 + oy
-        c.line([(x, y + 4), (x - 2, y + 6), (x - 3, y + 9 - 2 * (tail == 2))] if tail != 1 else [(x, y + 4), (x - 3, y + 6), (x - 5, y + 8)], "d", "p")
-        c.leg(x + 2, y + 1, feet[0][0], True, lift=feet[0][1])
-        c.leg(x + 10, y + 1, feet[2][0], True, lift=feet[2][1])
-        c.leg(x, y + 1, feet[1][0], lift=feet[1][1])
-        c.leg(x + 8, y + 1, feet[3][0], lift=feet[3][1])
+        x, y = 7, 5 + oy
+        dog_tail(c, x, y + 6, tail)
+        dog_leg(c, x + 3, y + 1, feet[0][0], feet[0][1], True, True)
+        dog_leg(c, x + 12, y + 1, feet[2][0], feet[2][1], False, True)
         c.put(DOG_BODY_E, x, y - 1)
-        c.put(head_e, x + 9 + hx, y + 4 + hy, "c")
+        dog_leg(c, x, y + 1, feet[1][0], feet[1][1], True)
+        dog_leg(c, x + 10, y + 1, feet[3][0], feet[3][1])
+        c.put(head_e, x + 11 + hx, y + 5 + hy, "c")
         return
     lift = [f[1] for f in feet]
     if pose == "walk":
         lift = [(0, 1, 2, 0, 0, 0)[(t + o) % 6] for o in (0, 3, 3, 0)]
-    x, y = 11, 4 + oy
+    x, y = 13, 4 + oy
+
+    def leg(lx, top, up, far=False):
+        for q in range(top, up - 1, -1):
+            for i in range(3):
+                c.dot(lx + i, q, ("q" if far else "p") if q - up < 2 else "c" if far or i == 2 else "b")
     if d == 0:
-        c.line([(x + 3, y + 5), (x + 3 + tail, y + 14)], "d", "p")
-        for i, lx in ((0, x + 1), (1, x + 6)):
-            c.leg(lx, 3, 0, True, lift=lift[i] + 1, toe=0)
-        for i, lx in ((2, x + 1), (3, x + 6)):
-            c.leg(lx, 4, 0, lift=lift[i], toe=0)
+        c.line([(x + 5, y + 6), (x + 5 + tail, y + 16)], "d", "p")
+        for i, lx in ((0, x), (1, x + 8)):
+            leg(lx, 3, lift[i] + 1, True)
+        for i, lx in ((2, x + 1), (3, x + 7)):
+            leg(lx, 4, lift[i])
         c.put(DOG_CHEST_S, x, y - 1)
-        c.put(head_s, x - 1, y + 3 + max(hy, -4), "c")
+        c.put(head_s, x - 1, y + 4 + max(hy, -4), "c")
     else:
-        for i, lx in ((2, x + 1), (3, x + 6)):
-            c.leg(lx, 4, 0, True, lift=lift[i] + 1, toe=0)
-        c.put(DOG_HEAD_N, x - 1, y + 4 + max(hy, -5))
-        for i, lx in ((0, x + 1), (1, x + 6)):
-            c.leg(lx, 4, 0, lift=lift[i], toe=0)
-        c.put(DOG_BACK_N, x, y - 1)
-        c.line([(x + 3, y + 3), (x + 3, y + 6), (x + 3 + (tail or -1), y + 10)], "e", "p")
+        for i, lx in ((2, x + 1), (3, x + 7)):
+            leg(lx, 4, lift[i] + 1, True)
+        c.put(DOG_HEAD_N, x - 1, y + 5 + max(hy, -5))
+        for i, lx in ((0, x + 1), (1, x + 7)):
+            leg(lx, 4, lift[i])
+        c.put(DOG_BACK_N, x, y - 1, "e")
+        c.line([(x + 5, y + 4), (x + 5, y + 7), (x + 5 + (tail or -1), y + 11)], "e", "p")
 
 
 def cat(c, pose, t, d):
@@ -816,7 +848,7 @@ def sparrow(c, pose, t, d):
 
 
 ANIMS = {
-    "dog": dict(cell=(34, 26), make=dog, sheets=DOGS, poses=[("stand", 2, 1.5), ("walk", 6, 9), ("run", 4, 11), ("sit", 4, 7), ("sniff", 2, 4), ("sleep", 2, 0.8), ("bark", 2, 7), ("lie", 1, 1)]),
+    "dog": dict(cell=(40, 28), make=dog, sheets=DOGS, poses=[("stand", 2, 1.5), ("walk", 6, 9), ("run", 4, 11), ("sit", 4, 7), ("sniff", 2, 4), ("sleep", 2, 0.8), ("bark", 2, 7), ("lie", 1, 1)]),
     "cat": dict(cell=(28, 22), make=cat, sheets=CATS, poses=[("stand", 2, 1.2), ("walk", 6, 8), ("run", 4, 13), ("sit", 2, 1), ("groom", 2, 3), ("sleep", 2, 0.8), ("stretch", 1, 1)]),
     "squirrel": dict(cell=(22, 18), make=squirrel, sheets={"squirrel": SQUIRREL}, poses=[("sit", 2, 3), ("hop", 4, 11), ("climb", 2, 9), ("look", 2, 1.2)]),
     "sparrow": dict(cell=(16, 14), make=sparrow, sheets={"sparrow": SPARROW}, poses=[("idle", 1, 1), ("peck", 4, 6), ("fly", 2, 13), ("glide", 1, 1)]),

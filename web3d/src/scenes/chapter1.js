@@ -10,12 +10,15 @@ import { Comic } from '../engine/comic.js';
 import { loadSounds } from '../engine/audio.js';
 import { Zoo, ANIMAL_SHEETS } from '../animals.js';
 import { CollisionShape3D, Input, InputEventKey, InputEventMouseButton, manifest, syncTree, tree } from '../ch1/gd.js';
+import { Water } from '../ch1/water.js';
 import { Ch1Host, SFX } from '../ch1/host.js';
 import { hydrate } from '../ch1/hydrate.js';
 import { Hud } from '../ch1/hud.js';
 import { GS } from '../ch1/gameState.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import { WitherView } from '../ch1/witherView.js';
+import { loadMapData, WorldMap } from '../map/worldMap.js';
+import { Editor } from '../editor/editor.js';
 
 const N_LIGHTS = 8;
 const AMBIENT = 1.3 * 1.05 * Math.PI;
@@ -34,7 +37,7 @@ const texList = (data) => {
 };
 
 export class Chapter1 {
-  /** args: {resume} — tiếp tục từ bản lưu vừa nạp vào SaveManager. */
+  /** args: {resume: tiếp tục từ bản lưu vừa nạp vào SaveManager, edit: vào thẳng chế độ xây dựng (không đụng bản lưu)}. */
   constructor(game, args = {}) {
     this.g = game;
     this.args = args;
@@ -45,7 +48,8 @@ export class Chapter1 {
   }
 
   async load() {
-    const [data, names] = await Promise.all([loadBake(), fetch(BASE + 'manifest.json').then((r) => r.json()), loadSounds(SFX)]);
+    const [data, names, map] = await Promise.all([loadBake(), fetch(BASE + 'manifest.json').then((r) => r.json()), loadMapData(), loadSounds(SFX)]);
+    this.mapData = map;
     this.data = data;
     names.forEach((n) => manifest.add(n));
     const missing = [];
@@ -83,6 +87,10 @@ export class Chapter1 {
     fishing.hide();
     host.add_child(fishing);
 
+    this.map = host.map = new WorldMap(this.world, this.physics, host, this.mapData);
+    host.water = new Water(this.world, this.map.terrain);
+    this.editor = new Editor(this);
+
     const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')
       .map((o) => { const v = new THREE.Vector3().setFromMatrixPosition(o.matrix); return { x: v.x, z: v.z }; });
     if (!Q.has('nozoo')) this.zoo = new Zoo(s, this.physics, trees, this.data.zone_offsets);
@@ -92,7 +100,9 @@ export class Chapter1 {
     g.renderer.domElement.addEventListener('mousedown', this.onMouse = (e) => this.input(new InputEventMouseButton(e.button)));
     window.__ch1 = this;
     this.save = SaveManager;
-    host.begin(!!this.args.resume);
+    SaveManager.frozen = !!this.args.edit;
+    host.begin(!!(this.args.resume || this.args.edit));
+    if (this.args.edit) this.editor.enter(); else this.map.spawnMobs();
     // ảnh boss khá nặng và chỉ cần về sau: tải ngầm khi đã vào game
     setTimeout(() => preload([...manifest].filter((n) => BOSS_ART.test(n))).catch(() => {}), 4000);
   }
@@ -126,13 +136,23 @@ export class Chapter1 {
 
   // ------------------------------------------------------------ đầu vào
   key(e) {
+    if (this.editor.on) { this.editor.key(e); return; }
+    if (e.code === 'F2') { e.preventDefault(); if (!e.repeat) this.openEditor(); return; }
     if (this.hud.menu.key(e)) { e.preventDefault(); return; }
     if (e.repeat) return;
     const h = this.host, free = !this.fishing.visible && !this.hud.is_busy() && !h._cinematic_lock && !tree.paused;
     if (free && (e.code === 'Escape' || e.code === 'KeyM')) { this.hud.open_game_menu('map'); return; }
     this.input(new InputEventKey(e.code));
   }
+  openEditor() {
+    const h = this.host, out = h.OUTDOOR_ZONES.includes(h._cur_zone);
+    if (out && !h._cinematic_lock && !this.hud.is_busy() && !this.fishing.visible && !tree.paused) { this.editor.enter(); return; }
+    // chưa vào truyện (đang xem mở đầu) thì mở thẳng làng để xây; đang chơi dở thì không bỏ ngang
+    if (SaveManager.quest('MQ_01_ROTTING_PRAYER') === 'LOCKED' && !out) { this.g.edit(); return; }
+    this.g.ui.toast(out ? 'Xong cảnh này rồi ấn F2 để vào chế độ xây dựng' : 'Ra ngoài trời rồi ấn F2 để vào chế độ xây dựng');
+  }
   input(ev) {
+    if (this.editor.on) return;
     tree.handled = false;
     if (this.fishing.visible) this.fishing._input(ev);
     if (!tree.handled) this.host._unhandled_input(ev);
@@ -148,6 +168,7 @@ export class Chapter1 {
 
   // ------------------------------------------------------------ mỗi khung hình
   update(dt) {
+    if (this.editor.on) { this.editor.update(dt); return; }
     const h = this.host, p = h._player;
     Input.keys = this.g.keys;
     Input.mouse = this.g.mouse;
@@ -164,6 +185,7 @@ export class Chapter1 {
       if (out && !tree.paused) this.zoo.update(dt, pos, h._minutes);
       this.physics.curY = pos.y;
     }
+    if (!tree.paused) this.map.update(dt);
     for (const [z, grp] of Object.entries(this.world.zones)) grp.visible = z === '' ? out : !!h._zone_roots[z]?.visible;
     const lights = syncTree(h, this.camera);
     this.light(out, pos, lights);
@@ -230,7 +252,7 @@ export class Chapter1 {
 
     const list = [];
     for (const l of this.world.lights) {
-      if (l.n.live !== undefined || !this.world.zones[l.n.zone]?.visible) continue;
+      if (l.off || l.n.live !== undefined || !(l.placed ? out : this.world.zones[l.n.zone]?.visible)) continue;
       list.push([l.pos.distanceToSquared(pos) - l.n.r * l.n.r, l.pos, l.n.col, l.n.e, l.n.r, l.n.att ?? 1]);
     }
     for (const o of dynamic) {
@@ -251,6 +273,8 @@ export class Chapter1 {
   }
 
   dispose() {
+    this.editor?.dispose();
+    SaveManager.frozen = false;
     removeEventListener('keydown', this.onKey);
     this.g.renderer.domElement.removeEventListener('mousedown', this.onMouse);
     this.hud?.dispose();
