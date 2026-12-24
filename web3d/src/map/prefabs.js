@@ -91,7 +91,7 @@ export class Prefabs {
     return out.filter((g) => g.of.length > 1).map((g, i) => {
       const box = new THREE.Box3(), all = (k) => g.of.flatMap((e) => e[k]);
       for (const e of g.of) if (e.parts.length) box.union(e.box);
-      return { key: `nhóm${i}`, zone: g.of[0].zone, of: g.of, hill: !!g.hill, kids: [], nodes: all('nodes'), cols: all('cols'), colIx: all('colIx'), parts: all('parts'), box };
+      return { key: `nhóm${i}`, zone: g.of[0].zone, of: g.of, y: g.y, hill: !!g.hill, kids: [], nodes: all('nodes'), cols: all('cols'), colIx: all('colIx'), parts: all('parts'), box };
     });
   }
 
@@ -203,7 +203,7 @@ export class Prefabs {
       }
       return grp;
     };
-    const p = { make, sprite, span, hill, lights, box, cols: cols.map((n) => ({ n, M: local(n) })) };
+    const p = { make, sprite, span, hill, kids: kids.map((k) => ({ ref: k.ref, at: k.at.clone().sub(at) })), lights, box, cols: cols.map((n) => ({ n, M: local(n) })) };
     this.cache.set(id, p);
     return p;
   }

@@ -5,8 +5,9 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { Color, Dict, Rect2, Vector3 } from '../ch1/gd.js';
 import { colliderGeometry } from '../physics.js';
 import { Prefabs } from './prefabs.js';
-import { Terrain, WATER } from './terrain.js';
+import { CELL, Terrain, WATER } from './terrain.js';
 import { fitFall } from './falls.js';
+import { MAX_TIERS, TIER } from './mesa.js';
 
 const DRAFT = 'tdbm_map_ch1';
 const RESPAWN = 90, FAR = 14;
@@ -131,6 +132,29 @@ export class WorldMap {
     if (s && (s.hill || y < s.b + 0.6)) y = s.wet ? s.lev : s.y;
     for (const o of this.objects) if (o.pre.hill && Math.hypot(o.x - x, o.z - z) < 14 * o.s) return Math.max(y, this.placedTop(x, z, y + 30) ?? y);
     return y;
+  }
+  /**
+   * Hình của quả đồi có sẵn (kể cả đã dời) đọc ra lưới mảng đồi, để cọ đồi sửa được nó: các đỉnh {ix, iz, n}, đất gốc b và cây trên đồi.
+   * s: {e} vật có sẵn hoặc {o} vật đã đặt.
+   */
+  hillGrid({ e, o }) {
+    const pre = o ? o.pre : this.prefabs.get(this.prefabs.idOf(e)), M = o ? o.obj.matrixWorld : new THREE.Matrix4().makeTranslation(e.at.x, e.at.y, e.at.z);
+    const pos = [], v = new THREE.Vector3(), box = new THREE.Box3();
+    for (const m of pre.make().children) {
+      if (!m.isMesh || m.userData.face) continue;
+      const p = m.geometry.attributes.position, ix = m.geometry.index;
+      for (let k = 0, n = ix ? ix.count : p.count; k < n; k++) { v.fromBufferAttribute(p, ix ? ix.getX(k) : k); if (!m.matrixAutoUpdate) v.applyMatrix4(m.matrix); v.applyMatrix4(M); box.expandByPoint(v); pos.push(v.x, v.y, v.z); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const bvh = new MeshBVH(geo), b = e ? e.y : o.g, cells = [];
+    for (let iz = Math.ceil(box.min.z / CELL); iz * CELL < box.max.z; iz++) for (let ix = Math.ceil(box.min.x / CELL); ix * CELL < box.max.x; ix++) {
+      this.ray.origin.set(ix * CELL, box.max.y + 1, iz * CELL);
+      this.ray.direction.copy(this.down);
+      const y = bvh.raycastFirst(this.ray, THREE.DoubleSide)?.point.y;
+      if (y > b + 0.6) cells.push({ ix, iz, n: THREE.MathUtils.clamp(Math.round((y - b) / TIER), 1, MAX_TIERS) });
+    }
+    return { b, cells, box, trees: pre.kids.map((k) => { v.copy(k.at).applyMatrix4(M); return { p: k.ref, x: v.x, z: v.z, g: b, dy: 0, r: 0, s: o?.s ?? 1 }; }) };
   }
   fall(x, z, w) { return fitFall((a, b) => this.skyline(a, b), x, z, w); }
   remove(o) {

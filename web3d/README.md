@@ -39,6 +39,7 @@ Bờ biển phía nam và Chương 2.
 - Tô mặt đất: mỗi đỉnh lưu độ phủ 0..1 của từng chất liệu theo khoảng cách tới mép cọ, nên mép cong mượt; ô chỉ tô thì phủ lên nền gốc. "Đường đất" dùng đúng ảnh và toạ độ của đường trong làng nên chạm nhau là liền.
 - Núi đá: `src/map/peaks.js`, lưu ở khoá `peaks` dưới dạng danh sách nét (x, z, bán kính, độ cao, đất gốc); nét có độ cao 0 là xoá.
 - Đất mở rộng: `src/map/frontier.js` (nền cỏ, cây, biển) theo bản đồ lục địa `assets/ui/atlas.webp`: Dãy Photonic ở bắc và đông bắc, sông đổ từ núi về suối làng, đường đông nam đi Trấn Dawnlight, đường tây nam đi Bến Cảng. Núi, sông, đường, cầu nằm trong `public/map/ch1.json` (`version: 2`). Bản nháp cũ (`version: 1`) được ghép thêm phần này khi mở.
+- Đồi có sẵn sửa được bằng cọ "Đắp mảng đồi", "Bỏ một tầng": cọ chạm vào thì khối cũ được đọc thành lưới mảng đồi (`WorldMap.hillGrid()`, làm tròn theo tầng 1,4 m), cây trên đồi thành vật rời.
 - Thác nước: `src/map/falls.js`. Mã vật `thác:rộng|t,y;…` chứa luôn hình dòng nước, tính theo vách tại chỗ trỏ (đồi, núi, bờ sông cao); chân thác khô thì khơi thêm một vũng nước. "Đồi có thác" (`núi:ref`) là đồi có sẵn kèm thác từng tầng.
 - Dời vật có sẵn: kéo chuột, nút "Dời" (G) hoặc phím mũi tên. Hàng rào, đồi cũ, thác trong rừng nằm rời từng mảnh trong bản nướng, `Prefabs.bundle()` gom lại để đi nguyên khối; cây trên đồi đi theo đồi (`ref~i,j` là các cây đã bỏ).
 - Hàng rào ghép nhiều mảnh: mã vật `rào:ref+ref…`, đầu rào tự hít vào đầu rào khác. Xoay: thanh "Góc xoay", các nút xoay, hoặc phím R.
