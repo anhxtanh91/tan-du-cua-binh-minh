@@ -156,7 +156,47 @@ Object.assign(DRAW, {
   portal: [64, 64, (p, r) => { for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const d = Math.hypot(x - 31.5, y - 31.5), a = Math.atan2(y - 31.5, x - 31.5), v = Math.sin(a * 3 + d * 0.32) + (r() - 0.5) * 0.35; p(d < 5 ? 'f3ecff' : v > 0.6 ? 'b9a2ff' : v > 0 ? '7a5be0' : v > -0.6 ? '4a34a8' : '2a1c70', x, y); } }, 107],
   crystal: [64, 64, (p, r) => { for (let y = 0; y < 64; y++) p('66b9ec', 0, y, 64, 1, 0.8 + 0.35 * Math.abs(Math.sin(y * 0.11))); for (let i = 0; i < 40; i++) { const x = Math.floor(r() * 60), y = Math.floor(r() * 56); for (let q = 0; q < 6; q++) p(i % 3 ? 'a6e2ff' : '3d86c9', x + q, y + q, 1, 2); } }, 109],
 });
+// ------------------------------------------------------------ làng chài nhà sàn (map/stilts.js)
+/** Ván cũ phơi nắng: vàng rơm, thớ dọc, đầu đinh và vết nứt sẫm. */
+const deckOld = (p, r) => {
+  for (let i = 0; i < 4; i++) {
+    const c = ['b98d4e', 'a87d42', 'c69b5a', 'b0854a'][i], x0 = i * 16;
+    p(c, x0, 0, 16, 64);
+    for (let q = 0; q < 42; q++) { const x = x0 + Math.floor(r() * 16), y = Math.floor(r() * 64), l = 5 + Math.floor(r() * 24), k = r() < 0.55 ? 0.76 + r() * 0.12 : 1.1 + r() * 0.12; for (const o of [0, -64]) p(c, x, y + o, 1, l, k); }
+    for (let q = 0; q < 2; q++) { const x = x0 + 3 + Math.floor(r() * 10), y = Math.floor(r() * 50); p('5b3d20', x, y, 1, 7 + Math.floor(r() * 8)); p('6b4926', x + 1, y + 2, 1, 4); }
+    p(c, x0, 0, 1, 64, 1.16); p(c, x0 + 15, 0, 1, 64, 0.7);
+  }
+};
+const rugArt = (base, deep, line) => (p) => {
+  p(base, 0, 0, 64, 40); p('efe0b4', 0, 0, 3, 40); p('efe0b4', 61, 0, 3, 40); for (let y = 1; y < 40; y += 2) { p(deep, 0, y, 3, 1); p(deep, 61, y, 3, 1); }
+  p(deep, 5, 2, 54, 36); p(base, 7, 4, 50, 32); p(line, 9, 6, 46, 1); p(line, 9, 33, 46, 1); p(line, 9, 6, 1, 28); p(line, 54, 6, 1, 28);
+  for (const cx of [18, 32, 46]) for (let q = 0; q < 8; q++) { p(q % 3 ? line : 'f3e6bd', cx - q, 12 + q, 1, 1); p(line, cx + q, 12 + q, 1, 1); p(line, cx - q, 27 - q, 1, 1); p(q % 3 ? line : 'f3e6bd', cx + q, 27 - q, 1, 1); if (q < 3) p('f3e6bd', cx - q, 17 + q, q * 2 + 1, 5 - q * 2 > 0 ? 5 - q * 2 : 1); }
+};
+Object.assign(DRAW, {
+  deckold: [64, 64, deckOld, 211],
+  straw: [64, 64, (p, r) => { p('8a693b', 0, 0, 64, 64); for (let i = 0; i < 900; i++) { const x = Math.floor(r() * 64), y = Math.floor(r() * 64), l = 5 + Math.floor(r() * 14), c = ['a5824a', '6d5029', 'bb9858', '58401f', '94733f', 'c9a868'][Math.floor(r() * 6)]; for (const o of [0, -64]) p(c, x, y + o, 1, l); } }, 213],
+  fringestraw: [32, 16, (p, r) => { for (let x = 0; x < 32; x++) { const l = 5 + Math.floor(r() * 11), c = ['a5824a', '7a5a2e', 'c2a05e', '8f6e3b'][Math.floor(r() * 4)]; p(c, x, 0, 1, l); p(c, x, l - 2, 1, 2, 1.25); } }, 215],
+  bamboo: [64, 64, (p, r) => { for (let x = 0; x < 64; x++) { const k = 0.8 + 0.34 * Math.sin(((x % 32) / 32) * Math.PI); p('bfa053', x, 0, 1, 64, k + (r() - 0.5) * 0.08); } for (let i = 0; i < 40; i++) p(['a98b41', 'd3b667', '94803c'][i % 3], Math.floor(r() * 64), Math.floor(r() * 56), 1, 4 + Math.floor(r() * 9)); for (const y of [6, 26, 47]) { p('5f4a22', 0, y, 64, 1); p('8a7034', 0, y + 1, 64, 1); p('dcc27a', 0, y - 1, 64, 1); } }, 217],
+  clap: [64, 64, (p, r) => { for (let i = 0; i < 6; i++) { const y = Math.round((i * 64) / 6), h = Math.round(((i + 1) * 64) / 6) - y, c = ['7a5230', '6c4729', '865c37', '734d2d', '805733', '68442a'][i]; p(c, 0, y, 64, h); for (let q = 0; q < 26; q++) { const x = Math.floor(r() * 64), l = 6 + Math.floor(r() * 22), k = r() < 0.5 ? 0.8 : 1.15, Y = y + 1 + Math.floor(r() * (h - 2)); for (const o of [0, -64]) p(c, x + o, Y, l, 1, k); } p(c, 0, y, 64, 1, 1.3); p('2c1b10', 0, y + h - 1, 64, 1); } }, 219],
+  carved: [64, 64, (p, r) => { for (let x = 0; x < 64; x += 2) p('b27a42', x, 0, 2, 64, 0.88 + r() * 0.26); for (let i = 0; i < 60; i++) p(['8f5d30', 'cf9857'][i % 2], Math.floor(r() * 64), Math.floor(r() * 58), 1, 5 + Math.floor(r() * 8)); for (let y = 8; y < 64; y += 16) for (let x = 0; x < 64; x += 8) { p('6e4522', x, y, 4, 1); p('6e4522', x + 4, y + 3, 4, 1); p('d9a765', x, y + 1, 4, 1); } }, 221],
+  wicker: [64, 64, (p) => { for (let y = 0; y < 64; y += 4) for (let x = 0; x < 64; x += 4) { const a = ((x + y) / 4) % 2; p(a ? 'c79a54' : 'a87b3e', x, y, 4, 3); p('7a5527', x, y + 3, 4, 1); if (a) p('dfb870', x, y, 3, 1); } }],
+  curtain: [32, 48, (p) => { for (let y = 0; y < 48; y++) { const open = y < 6 ? 0 : Math.min(5, Math.floor((y - 6) / 7)); for (let x = 0; x < 32; x++) { if (Math.abs(x - 15.5) < open) continue; const c = ['4e7d4a', 'e6d9ad', '4e7d4a', 'e6d9ad', 'b5492f', 'e6d9ad'][Math.floor(x / 3) % 6]; p(c, x, y, 1, 1, 0.78 + 0.3 * Math.abs(Math.sin(x * 0.55 + (y > 6 ? 0.25 : 0)))); } } p('7a3b26', 0, 0, 32, 3); p('d9ae54', 0, 3, 32, 1); for (const x of [1, 24]) p('d9ae54', x, 30, 7, 2); }],
+  sunwave: [48, 64, (p) => {
+    p('e2cfa4', 0, 0, 48, 64); p('8d3f56', 0, 0, 48, 4); p('8d3f56', 0, 60, 48, 4); p('8d3f56', 0, 0, 3, 64); p('8d3f56', 45, 0, 3, 64); p('2f7a80', 5, 6, 38, 1); p('2f7a80', 5, 57, 38, 1); p('2f7a80', 5, 6, 1, 52); p('2f7a80', 42, 6, 1, 52);
+    for (let y = 8; y < 40; y++) for (let x = 7; x < 41; x++) { const d = Math.hypot(x - 23.5, y - 24), a = Math.atan2(y - 24, x - 23.5); if (d < 7) p(d < 4 ? 'f0b84a' : 'd9853a', x, y); else if (d > 8.5 && d < 15 && Math.cos(a * 12) > (d - 8.5) * 0.14) p('b84a38', x, y); }
+    for (let x = 6; x < 42; x++) for (const [y0, c] of [[43, '2f7a80'], [47, '4b9aa0'], [51, '2f7a80']]) p(c, x, Math.round(y0 + 1.6 * Math.sin(x * 0.55 + y0)), 1, 2);
+  }],
+  rugred: [64, 40, rugArt('a3322f', '6d1d24', 'd9a04a')], ruggreen: [64, 40, rugArt('4f8a68', '285a4c', 'c9d28a')],
+  palmleaf: [64, 32, (p, r) => { for (let x = 1; x < 64; x++) { const u = x / 63, w = 15 * Math.min(1, u * 5 + 0.15) * (1 - u ** 3) + 1; if (x % 4 !== 3) for (let q = 1; q < w; q++) for (const s of [-1, 1]) { const X = x + Math.floor(q * 0.55), c = ['4c7a2c', '5f8f35', '3d6625', '76a544'][(x >> 2) % 4]; if (X < 64) p(c, X, 15.5 + s * q, 1, 1, 0.9 + q * 0.02 + (x % 4 === 0 ? 0.18 : 0)); } } p('a9b05a', 0, 15, 62, 2); }, 223],
+});
 function mirrorTail(p) { for (let i = 0; i < 12; i++) p('6b192c', 23 - i, 84, 1, 11 - i); }
+
+/** Thêm ảnh vân của nơi khác (city/cityTex.js), cùng dạng [rộng, cao, vẽ(p, r, g), hạt giống]. */
+export const defineTex = (list) => Object.assign(DRAW, list);
+export { masonry, planks, tiles, pane, leaf };
+/** Canvas gốc của một ảnh vân. */
+export const drawTex = (name) => { const [w, h, draw, seed] = DRAW[name]; return canvas(w, h, draw, seed); };
+export const hasTex = (name) => name in DRAW;
 
 const cache = new Map();
 /** Kiểu lặp (vân tường, mái, ván) hoặc một hình trọn vẹn (cửa, biển, hoa). */

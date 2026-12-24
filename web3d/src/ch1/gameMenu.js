@@ -3,7 +3,7 @@ import { BASE } from '../materials.js';
 import { setVolume } from '../engine/audio.js';
 import { GS, ITEMS } from './gameState.js';
 import { SaveManager, CODEX, ITEM_NAMES } from './saveManager.js';
-import { SHEET } from './fishing.js';
+import { SHEET, STAGE, drawFish } from './fishMotion.js';
 import { CATCH, FISH, RARITY, caught, cm, hoursText, inBag, placesText, record } from './fishData.js';
 
 const TABS = [
@@ -121,6 +121,7 @@ export class GameMenu {
   update(dt) {
     if (!this.visible) return;
     this.t += dt;
+    if (this.live?.c.isConnected) drawFish(this.live.cx, this.live.f, this.t - this.live.t);
     const bob = Math.sin(this.t * 6), hand = this.$('.hand'), rh = this.$('.rhand');
     hand.style.display = this.focus === 'tabs' ? '' : 'none';
     hand.style.transform = `translate(${4 + bob}px, ${30 + this.tab * 21}px)`;
@@ -248,9 +249,19 @@ export class GameMenu {
     this.$('.detail').classList.toggle('fish', !!(pane && r.fish));
     if (this.confirm) return set('Xác nhận', CONFIRM[this.confirm], 'F: Đồng ý   Esc: Huỷ');
     if (id === 'map') return set('Bạn đang ở: ' + this.host.menu_region(), null, this.zoom ? 'M • Toàn cảnh   Esc • Đóng' : 'M • Phóng to   Esc • Đóng');
-    if (pane && r.fish) { set(r.desc, r.detail, (grid ? 'WASD: Chọn   ' : '') + 'Esc: Quay lại'); this.$('.detail').insertAdjacentHTML('afterbegin', fishPic(r.fish, 160 / 3)); return; }
+    if (pane && r.fish) { set(r.desc, r.detail, (grid ? 'WASD: Chọn   ' : '') + 'Esc: Quay lại'); this.picture(r.fish); return; }
     if (pane) return set(r.desc || '', r.detail || '', (r.adjust ? 'A/D: Chỉnh   ' : '') + (r.cb ? 'F: Chọn   ' : '') + 'Esc: Quay lại');
     return set(TABS[this.tab][2], TABS[this.tab][2], 'W/S: Chọn   F: Mở   Esc: Đóng');
+  }
+
+  /** Hình lớn trong sổ cá: loài đã câu được thì quẫy theo kiểu của nó. */
+  picture(f) {
+    this.live = null;
+    if (!caught(f)) { this.$('.detail').insertAdjacentHTML('afterbegin', fishPic(f, 160 / 3)); return; }
+    const c = Object.assign(document.createElement('canvas'), { className: 'fishpic', width: STAGE.w, height: STAGE.h });
+    c.style.cssText = `background:none;width:${(STAGE.w * 2) / 3}px;height:${(STAGE.h * 2) / 3}px;left:${-((STAGE.w - SHEET.w) / 3)}px;top:${4 - (STAGE.h - SHEET.h) / 3}px`;
+    this.$('.detail').prepend(c);
+    this.live = { f, c, cx: c.getContext('2d'), t: this.t };
   }
 
   drawMap(on) {

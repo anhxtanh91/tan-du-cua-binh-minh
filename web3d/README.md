@@ -49,11 +49,20 @@ Bờ biển phía nam và Chương 2.
 - Cọ "Hạ thấp núi": nét có `h` âm trong danh sách `peaks`.
 - Đất phía nam: `src/map/south.js` (bờ vịnh, rừng Blackmist, tên vùng). Vịnh là đỉnh biển có sẵn (`Terrain.native`), không ghi vào bản đồ trừ chỗ đã sửa. Đường và Bến Cảng nằm trong `public/map/ch1.json` (version 3); bản nháp cũ được `widen()` ghép thêm phần này.
 - `src/map/barriers.js`: vật chắn đường (đá tảng, sạt lở, hố sụp, cây đổ), nhập vào bảng `BUILD` của `props.js`. Khối va chạm cao 3 m để người chơi không trèo qua.
+- `src/map/stilts.js`: làng chài nhà sàn (33 vật trong nhóm "Làng chài nhà sàn"). Sàn khai báo mặt đứng bằng `k.floor(x, z, w, d, y)`; đồ đặt trong F2 rơi đúng lên mặt đó và lên xuống theo sàn.
 - Cọ vẽ cây (tab "Vẽ cây"): `src/editor/treeBrush.js` rải cây thưa đều theo độ dày, chừa nước, vách, đường đã tô, nhà; xoá được cả cây có sẵn. Cây, đá đặt thêm vẽ gộp bằng InstancedMesh trong `src/map/grove.js`.
 - Chém bụi, cỏ: `src/map/mow.js` cắt cây quanh nhát kiếm và sóng kiếm Q rồi cho lá văng (hình lá vẽ tay trong `src/map/leafArt.js`). Cây mọc lại sau 3 phút khi Kael ở xa hơn 25 m; mở F2 thì hiện lại hết, không ghi vào bản đồ.
 - Xương: `src/map/bones.js` thay hộp trắng của bản nướng (hang sói, hầm mộ tầng hai) bằng sọ, lồng ngực, đốt sống, hàm, xương ống; giữ nguyên tâm và đáy nên bản đồ đã lưu vẫn khớp.
 - Chất liệu tô mặt đất: `SOILS` trong `src/map/terrain.js` (cỏ, đường đất, đá lát, cát, đá núi, sỏi, bùn, lá rụng, tuyết), ảnh lát sinh từ `tools/gen_ground.py`. Thêm loại mới thì nối vào cuối, nhiều nhất 10.
 - Biển: `src/map/sea.js` lo bãi cát, đáy thoải và sóng cho biển phía tây lẫn cọ "Biển có sóng" của F2. Đỉnh lưới biển lưu thêm khoảng cách tới bờ `q` (hàng nghìn của cột mực nước trong JSON); vẽ biển chạm mép tây thì hai bên tự nối liền.
-- Câu cá: `src/ch1/fishData.js` là bảng 80 loài và 4 món rác (chỗ câu, giờ, độ hiếm, giá, cỡ), hàm `odds()` tính tỉ lệ cắn câu; `Water.kind()` nhận ra sông, thượng nguồn, cửa sông, biển. Hình: `tools/gen_fish.py` (bút vẽ ở `tools/fish_pen.py`) vẽ ra `assets/hd2d/fish/fish.png`, thứ tự ô phải trùng thứ tự bảng. Sổ cá nằm trong menu game, số liệu lưu ở nhóm `ch01_side` (`bag_`, `all_`, `max_`).
+- Câu cá: `src/ch1/fishData.js` là bảng 80 loài và 4 món rác (chỗ câu, giờ, độ hiếm, giá, cỡ), hàm `odds()` tính tỉ lệ cắn câu; `Water.kind()` nhận ra sông, thượng nguồn, cửa sông, biển. Hình: `tools/gen_fish.py` (bút vẽ ở `tools/fish_pen.py`) vẽ ra `assets/hd2d/fish/fish.png`, thứ tự ô phải trùng thứ tự bảng. Sổ cá nằm trong menu game, số liệu lưu ở nhóm `ch01_side` (`bag_`, `all_`, `max_`). Kiểu quẫy riêng của từng loài: bảng `MOVES` trong `src/ch1/fishMotion.js`. Cảnh Kael cầm cần, giật cá lên rồi đỡ bằng hai tay: `src/ch1/catchScene.js`.
 - Thời tiết: `src/map/weather.js` tự đổi giữa trời quang, nhiều mây, mưa, giông khi chơi ngoài trời; ô "Thời tiết" trong F2 để xem thử (không lưu vào bản đồ). Tiếng mưa, sấm tạo bằng WebAudio trong `src/engine/audio.js`.
 - Hàng rào ghép nhiều mảnh: mã vật `rào:ref+ref…`, đầu rào tự hít vào đầu rào khác. Xoay: thanh "Góc xoay", các nút xoay, hoặc phím R.
+
+## Thành phố Cảng Aethelport (trang riêng)
+
+`city.html` là thành phố cảng ba lớp tường, chưa nối vào bản đồ lớn. Mã nằm ở `src/city/` và `src/scenes/city.js`:
+`plan.js` là mặt bằng (tường, cổng, nhà, cầu cảng, điểm sinh hoạt), `garden.js` trồng cây và xếp đồ lấp chỗ trống, `people.js` là lịch giờ của dân và lính, `nav.js` là tìm đường.
+Phím M mở bản đồ: bấm vào để tới chỗ đó, kéo thanh giờ để đổi giờ trong ngày. Tham số xem nhanh: `?at=port|market|slum|palace|bank|red|scholar…&h=20`.
+
+- Khu phố đan vào nhau theo `SEEDS` trong `plan.js`; thềm cao và bậc thang ở `TERRACES`; hàng hoá, người trên cầu đá ở `port.js`; nhà ổ chuột ở `slum.js`, đặt xô lệch bằng `slum()`.

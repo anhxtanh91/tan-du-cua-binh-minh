@@ -8,7 +8,7 @@ import { townTex } from './townTex.js';
 
 export const TOWN = 'xây:';
 const TILE = 2;                         // một ảnh vân phủ 2 m
-const CUTOUT = new Set(['flowers', 'ivy', 'banner', 'swag', 'fringe', 'crest', 'clock', 'net', 'fish', 'wheat', 'greens', 'fire', 'splash', 'bull', 'rune', 'runering', 'fringered', 'fringeblue']);
+const CUTOUT = new Set(['flowers', 'ivy', 'banner', 'swag', 'fringe', 'crest', 'clock', 'net', 'fish', 'wheat', 'greens', 'fire', 'splash', 'bull', 'rune', 'runering', 'fringered', 'fringeblue', 'fringestraw', 'palmleaf', 'curtain']);
 const THIN = new Set(['sail', 'sailmark', 'sailstripe', 'cloth', 'portal']);      // vải, buồm: nhìn thấy cả hai mặt
 const GLOW = { warm: 0.55, blue: 0.1, lamp: 1.2, fire: 1.6, crystal: 0.75, rune: 1.3, runering: 1.1, portal: 1.1, paper: 0.8 };
 const mats = new Map();
@@ -31,7 +31,9 @@ const WHITE = new THREE.Color(1, 1, 1);
 /** Bộ dựng: gom các khối theo vật liệu, có chồng ma trận để đặt từng cụm. */
 export class Kit {
   // float: true là nổi ngang mực nước, số lẻ là nổi cao hơn chừng đó mét
-  constructor() { this.parts = new Map(); this.M = new THREE.Matrix4(); this.cols = []; this.lights = []; this.span = 0; this.bridge = this.float = false; this.spins = []; }
+  constructor() { this.parts = new Map(); this.M = new THREE.Matrix4(); this.cols = []; this.lights = []; this.span = 0; this.bridge = this.float = false; this.spins = []; this.decks = []; }
+  /** Khai báo mặt sàn: đồ đặt trong F2 tự đứng lên trên (map/worldMap.js). */
+  floor(x, z, w, d, y) { this.decks.push({ inv: this.M.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)).invert(), M: this.M.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)), w: w / 2, d: d / 2 }); }
   at(x, y, z, ry, f) { const old = this.M.clone(); this.M.multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)); f(); this.M.copy(old); }
   /** Xoay cụm quanh trục z tại gốc hiện thời. */
   turn(a, f) { const old = this.M.clone(); this.M.multiply(new THREE.Matrix4().makeRotationZ(a)); f(); this.M.copy(old); }
@@ -120,7 +122,7 @@ export class Kit {
       return grp;
     };
     for (const { q, M } of this.spins) box.union(q.box.clone().applyMatrix4(M));
-    return { make, sprite: false, span: this.span, bridge: this.bridge, float: this.float, drape: this.drape, lights: this.lights, cols: this.cols, box };
+    return { make, sprite: false, span: this.span, bridge: this.bridge, float: this.float, drape: this.drape, decks: this.decks.length ? this.decks : null, lights: this.lights, cols: this.cols, box };
   }
 
   // ------------------------------------------------------------ chi tiết nhà
@@ -418,6 +420,7 @@ const BUILD = {
   'tường cọc': palisade(4), 'tường cọc ngắn': palisade(1.92), 'tường ván': plankWall, 'cổng gỗ': gate,
   'cầu gỗ 4': woodBridge(4.5), 'cầu gỗ 7': woodBridge(7), 'cầu đá 4': stoneBridge(4.8), 'cầu đá 7': stoneBridge(7.4),
 };
+export const townFn = (name) => BUILD[name];
 /** Mẫu cho prefabs.get(), hoặc null nếu không có tên này. */
 export function buildTown(id) {
   const f = BUILD[id.slice(TOWN.length)];

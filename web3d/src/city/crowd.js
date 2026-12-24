@@ -1,0 +1,234 @@
+// Dân thành phố: ai cũng theo lịch (people.js), đi bằng đường tìm trên lưới, vẽ một lượt bằng instancing. Người ở xa Kael chỉ tính giờ tới nơi, không dò đường.
+import * as THREE from 'three';
+import { BASE, shared } from '../materials.js';
+import { cutHeight } from './batch.js';
+import { height } from './plan.js';
+import { cargoArt } from './port.js';
+import { TALK, makePeople } from './people.js';
+
+const PX = 0.035, CELLP = 64, MAX = 560, NEAR = 58;
+const ACT_ROWS = ['hammer', 'sweep', 'water', 'hoe', 'pray', 'sit', 'eat', 'read', 'talk', 'hawk', 'stretch', 'knit', 'play', 'draw_water', 'lamp', 'lift', 'doze', 'stir', 'chop', 'wave'];
+const FPS = { hammer: 10, chop: 9, hoe: 8, sweep: 8, water: 7, pray: 4, sit: 4, eat: 6, read: 4, talk: 7, hawk: 8, stretch: 5, knit: 8, play: 12, draw_water: 7, lamp: 6, lift: 6, doze: 3, stir: 7, wave: 8 };
+/** Bộ hình: neck là hàng điểm ảnh dưới cằm (dưới đó mới nhuộm áo), gain: áo gốc tối thì nhuộm sáng lên chừng ấy, acts là các động tác lấy từ ext/. */
+const SHEETS = {
+  farmer: { neck: 41, acts: ['hammer', 'hoe', 'lift', 'chop', 'talk', 'sit', 'eat', 'doze', 'sweep', 'hawk', 'stir', 'lamp', 'draw_water', 'wave', 'stretch', 'read'] },
+  hanna: { neck: 41, acts: ['sweep', 'draw_water', 'talk', 'knit', 'sit', 'hawk', 'wave', 'eat', 'water', 'stir', 'pray', 'doze', 'stretch', 'lift', 'read', 'hoe'] },
+  bram: { neck: 42, gain: 1.7, acts: ['hawk', 'talk', 'sit', 'eat', 'read', 'wave', 'lift', 'doze'] },
+  garan: { neck: 42, gain: 1.2, acts: ['hammer', 'stir', 'talk', 'eat', 'chop', 'lift', 'stretch', 'sit'] },
+  maren: { neck: 46, gain: 1.3, acts: ['sit', 'doze', 'read', 'talk', 'pray', 'sweep', 'eat', 'wave'] },
+  elder_f: { neck: 42, acts: ['knit', 'sit', 'doze', 'sweep', 'hawk', 'talk', 'water', 'pray'] },
+  girl: { neck: 46, acts: ['play', 'wave', 'sit', 'talk'] }, boy1: { neck: 46, acts: ['play', 'wave', 'sit', 'talk'] },
+  guard: { neck: 43, acts: ['talk', 'lamp'] },
+  lord: { neck: 41, gain: 2.4 }, mage: { neck: 42, gain: 2.2 }, ranger: { neck: 42, gain: 1.7 }, aldous: { neck: 46, gain: 1.3 },
+  dog1: {}, cat: {}, gull1: {}, gull2: {}, chick_w: {}, chick_b: {},
+};
+const dir8 = (x, z) => [0, 7, 6, 5, 4, 3, 2, 1][((Math.round(Math.atan2(x, z) / (Math.PI / 4)) % 8) + 8) % 8];
+const D4 = [0, 1, 1, 1, 2, 3, 3, 3];
+const load = (p) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = BASE + p; });
+
+/** Gộp mọi bộ hình thành một mảng ảnh: mỗi lớp 12 x 16 ô; động tác lấy 6 trong 12 khung. */
+async function sheetArray() {
+  const W = 768, H = 1024, layers = [], put = (draw) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.translate(0, H); g.scale(1, -1); draw(g); layers.push(g.getImageData(0, 0, W, H).data); return layers.length - 1; };
+  const imgs = await Promise.all(Object.entries(SHEETS).map(async ([id, s]) => [id, s, await load(`anim8/${id}.png`), s.acts ? await load(`anim8/ext/${id}.png`) : null]));
+  for (const [, s, base, ext] of imgs) {
+    s.layer = put((g) => g.drawImage(base, 0, 0));
+    s.at = {};
+    for (let q = 0; q < (s.acts?.length ?? 0); q += 8) {
+      const part = s.acts.slice(q, q + 8), layer = put((g) => part.forEach((a, i) => { const row = (8 + ACT_ROWS.indexOf(a) * 4) * CELLP; for (let f = 0; f < 6; f++) g.drawImage(ext, f * 2 * CELLP, row, CELLP, 4 * CELLP, ((i & 1) * 6 + f) * CELLP, (i >> 1) * 4 * CELLP, CELLP, 4 * CELLP); }));
+      part.forEach((a, i) => { s.at[a] = [layer, (i & 1) * 6, (i >> 1) * 4]; });
+    }
+  }
+  const data = new Uint8Array(W * H * 4 * layers.length);
+  layers.forEach((d, i) => data.set(d, i * W * H * 4));
+  const t = new THREE.DataArrayTexture(data, W, H, layers.length);
+  t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  return t;
+}
+
+export class Crowd {
+  async load() { this.tex = await sheetArray(); return this; }
+  build(scene, plan, world, doorOf) {
+    this.world = world;
+    this.people = makePeople(plan, world, doorOf);
+    let seed = 5;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (const p of this.people) {
+      p.s = SHEETS[p.sheet]; p.c = new THREE.Color(p.tint).multiplyScalar((p.s.gain ?? 1) * (p.crown ? 1.5 : 1)); p.t = rnd() * 12; p.look = ['farmer', 'hanna', 'girl', 'boy1', 'bram'].includes(p.sheet) ? (p.stripe && rnd() < 0.7 ? 6 + Math.floor(rnd() * 2) : Math.floor(rnd() * 6)) * 100 : 0; p.dir = 0; p.hidden = false; p.i = -1; p.wait = 0; p.leg = 0; p.big = p.beast ? 1 : (['girl', 'boy1'].includes(p.sheet) ? 1 : 0.97 + rnd() * 0.07);
+      if (p.route) { p.x = p.route.pts[0].x; p.z = p.route.pts[0].z; p.y = p.route.pts[0].y; p.leg = 0; p.way = 1; p.hidden = true; }
+      p.sched = p.sched.filter(([, act, at]) => act === 'nhà' || at);
+      if (!p.route) { p.x = p.home?.x ?? 0; p.z = p.home?.z ?? 0; p.y = 0; }
+    }
+    const g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(64, 64).translate(0, 27, 0).scale(PX, PX, PX);
+    for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, pl.attributes[k]);
+    g.setIndex(pl.index);
+    this.buf = new THREE.InstancedInterleavedBuffer(new Float32Array(MAX * 12), 12);
+    [['iPos', 4, 0], ['iCell', 4, 4], ['iTint', 4, 8]].forEach(([n, c, o]) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(this.buf, c, o)));
+    const U = { tCrowd: { value: this.tex }, uPull: { value: new THREE.Vector3() }, uLitCap: shared.uLitCap }, vert = (pull) => (s) => {
+      Object.assign(s.uniforms, U);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iPos; attribute vec4 iCell; attribute vec4 iTint; uniform vec3 uPull; varying vec3 vCell; varying vec4 vTn; varying vec2 vC;')
+        .replace('#include <begin_vertex>', `vec3 transformed = position * iPos.w + iPos.xyz ${pull ? '+ uPull' : ''}; vCell = vec3((iCell.y + uv.x) / 12.0, 1.0 - (iCell.z + 1.0 - uv.y) / 16.0, iCell.x); vTn = iTint; vC = vec2(iCell.w, (1.0 - uv.y) * 64.0);`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray tCrowd; varying vec3 vCell; varying vec4 vTn; varying vec2 vC;')
+        .replace('#include <map_fragment>', `vec4 tx = texture(tCrowd, vec3(vCell.xy, floor(vCell.z + 0.5)));
+          if (tx.a < 0.5) discard;
+          vec3 sr = sqrt(tx.rgb); float gr = sr.g / max(sr.r, 0.01), l = dot(tx.rgb, vec3(0.3, 0.6, 0.1));
+          float skin = step(0.56, sr.r) * step(gr, 0.84) * step(0.48, gr) * step(sr.b, sr.g + 0.02);
+          float cell = floor(vC.x + 0.5), look = floor(cell / 100.0), neck = cell - look * 100.0;
+          float sea = step(1.5, vTn.a), cloth = step(neck, floor(vC.y)) * step(1.0, neck) * (1.0 - skin) * (vTn.a - 2.0 * sea);
+          // áo thuỷ thủ: thân kẻ ngang, quần sẫm
+          float rowY = floor(vC.y) - neck;
+          vec3 dye = mix(vTn.rgb, rowY > 10.0 ? vec3(0.05, 0.07, 0.13) : mod(rowY, 4.0) < 2.0 ? vec3(0.8, 0.77, 0.7) : vTn.rgb, sea);
+          diffuseColor.rgb = mix(tx.rgb, dye * (l * 2.1 + 0.012), cloth);
+          // màu tóc riêng từng người; 6, 7: khăn trùm đầu của dân biển
+          float hair = step(0.5, look) * step(floor(vC.y), neck - 1.0) * (1.0 - skin) * step(sr.b * 1.06, sr.r);
+          vec3 hue = look < 1.5 ? vec3(0.09, 0.075, 0.08) : look < 2.5 ? vec3(0.62, 0.4, 0.13) : look < 3.5 ? vec3(0.5, 0.17, 0.05) : look < 4.5 ? vec3(0.42, 0.4, 0.38) : look < 5.5 ? vec3(0.16, 0.08, 0.04) : rowY > -9.0 ? vec3(0.09, 0.06, 0.05) : look < 6.5 ? vec3(0.5, 0.05, 0.04) : vec3(0.06, 0.13, 0.3);
+          diffuseColor.rgb = mix(diffuseColor.rgb, hue * (l * 4.0 + 0.02), hair);`);
+    };
+    // ảnh đã lật dọc sẵn khi gộp nên hàng 0 nằm trên cùng
+    this.mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); this.mat.onBeforeCompile = vert(true); this.mat.customProgramCacheKey = () => 'dân';
+    const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); depth.onBeforeCompile = vert(false); depth.customProgramCacheKey = () => 'dân bóng';
+    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.customDepthMaterial = depth; this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.renderOrder = 3; this.U = U;
+    // bóng tròn dưới chân
+    const c = document.createElement('canvas'); c.width = c.height = 32; const q = c.getContext('2d'), gr = q.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(0,0,0,0.42)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = gr; q.fillRect(0, 0, 32, 32);
+    this.blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.85, 0.48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }), MAX);
+    this.blob.frustumCulled = false; this.m4 = new THREE.Matrix4();
+    const art = cargoArt();
+    this.packs = [0, 1, 2, 3, 4].map((i) => { const t = new THREE.CanvasTexture(art); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(0.2, 1); t.offset.set(i / 5, 0); const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.7, 0.63), new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide }), 60); m.frustumCulled = false; m.castShadow = true; m.renderOrder = 3; m.count = 0; return m; });
+    scene.add(this.mesh, this.blob, ...this.packs);
+    return this;
+  }
+
+  // ------------------------------------------------------------ lịch
+  slot(p, min) { let i = 0; for (let k = 0; k < p.sched.length; k++) if (min >= p.sched[k][0]) i = k; return i; }
+  /** Bắt đầu mục lịch thứ i. */
+  begin(p, i) { p.i = i; p.leg = 0; const [, act, at] = p.sched[i]; p.act = act; p.loop = act.startsWith('vòng:') ? (Array.isArray(at) ? at : [at]) : null; p.doing = p.loop ? act.slice(5) : act; this.go(p, act === 'nhà' ? p.home : p.loop ? p.loop[0] : at); }
+  go(p, goal) {
+    p.goal = goal; p.path = null; p.ask && (p.ask.off = true); p.ask = null; p.done = 0;
+    const d = Math.hypot(goal.x - p.x, goal.z - p.z);
+    if (d < 0.5) { this.arrive(p); return; }
+    p.hidden = false;
+    p.trip = { x: p.x, z: p.z, len: d * 1.25 };
+  }
+  arrive(p) { p.trip = p.path = null; p.x = p.goal.x; p.z = p.goal.z; p.dir = p.goal.dir ?? 0; p.moving = false; p.hidden = p.act === 'nhà'; p.wait = p.beast ? 1.5 + Math.random() * 6 : p.doing === 'play' ? 0.8 + Math.random() * 2.5 : p.doing === 'lamp' ? 1.6 : p.doing === 'lift' ? 1.8 + Math.random() : 5 + Math.random() * 9; }
+  /** Đặt cả thành vào đúng chỗ của giờ này (lúc vào cảnh, lúc chỉnh giờ). */
+  settle(min) {
+    for (const p of this.people) {
+      if (p.patrol) { p.on = this.duty(p, min); p.hidden = !p.on; this.beat(p, Math.random() * 40); continue; }
+      if (p.route) { p.hidden = !this.duty(p, min); const L = p.route.pts, k = Math.floor(Math.random() * L.length), q = L[k]; p.x = q.x; p.y = q.y; p.z = q.z; p.leg = k; p.way = k === L.length - 1 ? -1 : k ? (Math.random() < 0.5 ? 1 : -1) : 1; p.idle = Math.random() * 4; p.doing = q.act; p.moving = false; continue; }
+      const i = this.slot(p, min); p.i = i; const [, act, at] = p.sched[i];
+      p.act = act; p.loop = act.startsWith('vòng:') ? (Array.isArray(at) ? at : [at]) : null; p.doing = p.loop ? act.slice(5) : act;
+      p.leg = p.loop ? Math.floor(Math.random() * p.loop.length) : 0;
+      if (p.ask) p.ask.off = true;
+      p.ask = null; p.goal = act === 'nhà' ? p.home : p.loop ? p.loop[p.leg] : at; this.arrive(p); p.wait *= Math.random(); p.y = height(p.x, p.z);
+    }
+  }
+  duty(p, min) { const [a, b] = (p.patrol ?? p.route).hours, h = min / 60; return a < b ? h >= a && h < b : h >= a || h < b; }
+  /** Lính tuần đi dọc lộ trình vẽ sẵn. */
+  beat(p, dt) {
+    const w = p.patrol, { L, len, loop } = w.route;
+    if ((p.wait -= dt) > 0) { p.moving = false; return; }
+    p.moving = true;
+    w.s += dt * p.speed * w.dir;
+    if (loop) w.s = ((w.s % len) + len) % len; else if (w.s > len) { w.s = len; w.dir = -1; p.wait = 3; } else if (w.s < 0) { w.s = 0; w.dir = 1; p.wait = 3; }
+    let s = w.s - w.back * w.dir; if (loop) s = ((s % len) + len) % len; else s = Math.min(len, Math.max(0, s));
+    let e = L[0]; for (const q of L) if (s >= q[2]) e = q;
+    const [a, b, at, l] = e, t = (s - at) / l, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+    // hai người sóng đôi; tới góc thì chụm vào giữa cho khỏi nhảy chỗ
+    const side = w.side * Math.min(1, Math.min(s - at, at + l - s) / 1.5);
+    p.x = a[0] + (b[0] - a[0]) * t - uz * side; p.z = a[1] + (b[1] - a[1]) * t + ux * side;
+    p.dir = dir8(ux * w.dir, uz * w.dir);
+  }
+
+  /** Đi qua lại dọc đường gấp khúc có độ cao, dừng ở những điểm có việc. */
+  haul(p, dt) {
+    const L = p.route.pts;
+    if (p.idle > 0) { p.idle -= dt; p.moving = false; if (p.idle > 0) return; p.idle = 0; }
+    if (L.length < 2) { p.idle = 30; p.doing = L[0].act; return; }
+    let d = dt * p.speed;
+    p.moving = true;
+    while (d > 0) {
+      if (p.leg + p.way < 0 || p.leg + p.way >= L.length) p.way *= -1;
+      const q = L[p.leg + p.way], dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, l = Math.hypot(dx, dy, dz);
+      if (Math.hypot(dx, dz) > 0.05) p.dir = dir8(dx, dz);
+      if (l > d) { p.x += (dx / l) * d; p.y += (dy / l) * d; p.z += (dz / l) * d; return; }
+      p.x = q.x; p.y = q.y; p.z = q.z; p.leg += p.way; d -= l;
+      if (q.wait) { p.idle = q.wait * (0.7 + Math.random() * 0.6); p.doing = q.act; p.moving = false; if (p.leg === 0 || p.leg === L.length - 1) p.way = p.leg ? -1 : 1; if (L.length === 2) p.dir = [0, 1, 7, 6, 2][Math.floor(Math.random() * 5)]; return; }
+    }
+  }
+  /** Kiện hàng trên đầu người p. */
+  carry(kind, p) { const m = this.packs[kind]; if (m.count >= 60) return; const u = this.U.uPull.value; m.setMatrixAt(m.count++, this.m4.makeTranslation(p.x + u.x, p.y + 1.42 + u.y + (p.moving ? Math.abs(Math.sin(p.t * 1.1)) * 0.035 : 0), p.z + u.z + 0.05)); m.instanceMatrix.needsUpdate = true; }
+
+  update(dt, min, view, camera, kael) {
+    this.world.step(3000);
+    const A = this.buf.array;
+    this.U.uPull.value.subVectors(camera.position, view).normalize().multiplyScalar(0.45);
+    let n = 0;
+    for (const m of this.packs) m.count = 0;
+    for (const p of this.people) {
+      const dv = Math.hypot(p.x - view.x, p.z - view.z), close = dv < NEAR;
+      if (p.patrol) {
+        const on = this.duty(p, min);
+        if (p.on !== on && dv > 45) { p.on = on; p.hidden = !on; }
+        if (p.hidden) { if (dt && !close) this.beat(p, dt); continue; }
+        if (p !== this.talking) this.beat(p, dt);
+        p.y = p.patrol.y ?? height(p.x, p.z);
+      } else if (p.route) {
+        const on = this.duty(p, min);
+        if (on !== !p.hidden && (dv > 45 || !close || (p.idle && !p.leg))) p.hidden = !on;
+        if (p.hidden) continue;
+        if (p !== this.talking) this.haul(p, dt);
+      } else if (p !== this.talking) this.live(p, dt, min, view, close);
+      if (p.hidden || !close || n >= MAX) continue;
+      if (p.patrol?.y != null && p.z > kael.pos.z + 0.6 && p.y - kael.pos.y > cutHeight(p.z - kael.pos.z)) continue;      // đoạn tường đang hạ xuống thì lính trên đó cũng ẩn
+      if (p.patrol?.y == null && !p.route) { const y = height(p.x, p.z); p.y += (y - p.y) * Math.min(1, dt * 14 + (Math.abs(y - p.y) > 1.5 ? 1 : 0)); }
+      p.t += dt * (p.moving ? 7.2 * Math.max(1, p.speed * 0.55) : 6);
+      const act = !p.moving && p.s.at?.[p.doing], s = p.s;
+      let layer = s.layer, col = Math.floor(p.t) % 12, row = p.moving ? p.dir + 8 : p.dir;
+      if (act && p !== this.talking) { layer = act[0]; col = act[1] + (Math.floor((p.t / 6) * (FPS[p.doing] ?? 6) * 0.5) % 6); row = act[2] + D4[p.dir]; }
+      const o = n * 12;
+      A[o] = p.x; A[o + 1] = p.y; A[o + 2] = p.z; A[o + 3] = p.big; A[o + 4] = layer; A[o + 5] = col; A[o + 6] = row; A[o + 7] = (s.neck ?? 0) + p.look; A[o + 8] = p.c.r; A[o + 9] = p.c.g; A[o + 10] = p.c.b; A[o + 11] = p.k * (p.guard ? 0.45 : 0.86) + (p.stripe ? 2 : 0);
+      // hàng đang vác
+      if (p.load !== undefined && p.moving && p.leg !== p.from) this.carry(p.load, p); else if (p.route?.load !== undefined && p.way === p.route.way && !p.idle) this.carry(p.route.load, p);
+      this.blob.setMatrixAt(n, this.m4.makeTranslation(p.x, p.y + 0.03, p.z + 0.04));
+      n++;
+    }
+    this.count = n;
+    this.mesh.geometry.instanceCount = n; this.buf.needsUpdate = true; this.blob.count = n; this.blob.instanceMatrix.needsUpdate = true;
+    this.mesh.visible = this.blob.visible = n > 0;
+  }
+  live(p, dt, min, view, close) {
+    const i = this.slot(p, min);
+    if (i !== p.i) this.begin(p, i);
+    if (!p.trip) { if (p.loop && p.loop.length > 1 && (p.wait -= dt) <= 0) { p.leg = (p.leg + 1) % p.loop.length; this.go(p, p.loop[p.leg]); } return; }
+    if (p.path) { this.walk(p, dt * p.speed); return; }
+    const t = p.trip, g = p.goal;
+    if (p.ask) { p.moving = false; return; }
+    if (close || Math.hypot(g.x - view.x, g.z - view.z) < 24) {
+      // sắp lọt vào mắt Kael: xin đường thật, đứng đúng quãng đã đi
+      const f = p.done / t.len;
+      p.ask = this.world.ask(t.x, t.z, g.x, g.z, (pts) => {
+        p.ask = null;
+        if (!pts) { this.arrive(p); return; }
+        p.path = pts; p.seg = 0; p.x = pts[0][0]; p.z = pts[0][1];
+        if (f > 0) { let len = 0; for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); this.walk(p, len * f); }
+      });
+      return;
+    }
+    p.done += dt * p.speed * 4;
+    if (p.done >= t.len) { this.arrive(p); return; }
+    const f = p.done / t.len; p.x = t.x + (g.x - t.x) * f; p.z = t.z + (g.z - t.z) * f;
+  }
+  walk(p, d) {
+    p.moving = true;
+    while (d > 0) {
+      const q = p.path[p.seg + 1];
+      if (!q) { this.arrive(p); return; }
+      const dx = q[0] - p.x, dz = q[1] - p.z, l = Math.hypot(dx, dz);
+      if (l > 0.05) p.dir = dir8(dx, dz);
+      if (l <= d) { p.x = q[0]; p.z = q[1]; p.seg++; d -= l; } else { p.x += (dx / l) * d; p.z += (dz / l) * d; d = 0; }
+    }
+  }
+  /** Người gần nhất Kael bắt chuyện được. */
+  nearest(x, z, y, r = 1.7) { let b = null, bd = r; for (const p of this.people) if (!p.hidden && p.talk && Math.abs(p.y - y) < 1.2) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } } return b; }
+  dispose() { this.tex.dispose(); }
+}
+export { TALK, dir8 };

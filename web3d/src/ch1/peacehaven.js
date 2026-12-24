@@ -229,6 +229,9 @@ export class Peacehaven extends Node3D {
     }
   }
 
+  /** Đang đứng trên chỗ thấp hơn mặt đất gốc (bãi biển, sàn trên nước) chứ không phải rơi khỏi bản đồ: host.js trả lời. */
+  _on_low_ground() { return false; }
+
   _snap_village_heights() {
     if (this._cur_zone === 'village' && this._player != null) {
       let lp = $sub(this._player.position, ZONE_OFFSETS.village);
@@ -1925,7 +1928,7 @@ export class Peacehaven extends Node3D {
     if (this._safe_zone === this._cur_zone) {
       let origin = $c(ZONE_OFFSETS[this._cur_zone]);
       let local = $sub(this._player.position, origin);
-      let lost = local.y < -0.45;
+      let low = this._on_low_ground(), lost = !low && local.y < -0.45;
       if (OUTDOOR_ZONES.includes(this._cur_zone)) {
         let half = $c(EXTENTS[this._cur_zone]);
         lost = lost || this._off_land(local, half);
@@ -1934,10 +1937,10 @@ export class Peacehaven extends Node3D {
         this._player.position = $add(this._safe_floor, $mul(Vector3.UP, 0.05));
         this._player.velocity = Vector3.ZERO.copy();
         this._p_dash_t = 0;
-      } else if (OUTDOOR_ZONES.includes(this._cur_zone) && local.y < -0.005) {
+      } else if (!low && OUTDOOR_ZONES.includes(this._cur_zone) && local.y < -0.005) {
         this._player.position.y = origin.y + 0.015;
         this._player.velocity.y = 0;
-      } else if ($t(this._player.is_on_floor()) && local.y >= -0.02) {
+      } else if ($t(this._player.is_on_floor()) && (low || local.y >= -0.02)) {
         this._safe_floor = this._player.position.copy();
       }
     }

@@ -96,13 +96,17 @@ export class Physics {
   blocked(p) {
     const h = this.groundAt(p.x, p.y, this.curY);
     if (h === null || this.map?.blocked(p.x, p.y, this.curY, h)) return true;
+    // bãi biển, cầu cảng thấp hơn mặt đất cũ (y = 0) còn nằm trong lưới gốc: dò lưới gốc từ trên mặt đó
+    const lift = this.curY < -0.4 && this.map?.terrain.sample(p.x, p.y) ? -0.4 - this.curY : 0;
     this.sphere.center.set(p.x, this.curY + 0.75, p.y);
-    if (this.touches(this.sphere)) return true;
+    if (this.touches(this.sphere, lift)) return true;
     this.sphere.center.y = this.curY + 1.3;
-    return this.touches(this.sphere);
+    return this.touches(this.sphere, lift);
   }
-  touches(s) {
-    return this.bvh.intersectsSphere(s) || (this.water?.intersectsSphere(s) && !this.map?.dry(s.center)) || this.hitsBox(s.center, s.radius) || !!this.map?.touches(s);
+  /** Khối đứng yên của bản đồ gốc; lift: nâng chỗ dò lên chừng ấy. */
+  solidAt(s, lift) { s.center.y += lift; const hit = this.bvh.intersectsSphere(s); s.center.y -= lift; return hit; }
+  touches(s, lift = 0) {
+    return this.solidAt(s, lift) || (this.water?.intersectsSphere(s) && !this.map?.dry(s.center)) || this.hitsBox(s.center, s.radius) || !!this.map?.touches(s);
   }
 
   /** Bỏ va chạm của các collider thứ i (vật bị xoá trong chế độ xây dựng), hoặc trả lại. */

@@ -11,6 +11,7 @@ import { loadSounds } from '../engine/audio.js';
 import { Zoo, ANIMAL_SHEETS } from '../animals.js';
 import { CollisionShape3D, Input, InputEventKey, InputEventMouseButton, manifest, syncTree, tree } from '../ch1/gd.js';
 import { Water } from '../ch1/water.js';
+import { CatchScene } from '../ch1/catchScene.js';
 import { Ch1Host, SFX } from '../ch1/host.js';
 import { hydrate } from '../ch1/hydrate.js';
 import { Hud } from '../ch1/hud.js';
@@ -98,6 +99,7 @@ export class Chapter1 {
     this.surf = new SeaSound(this.map.terrain, LAND.x0, CELL);
     this.weather = new Weather(this);
     fishing.sky = () => this.weather.kind;
+    fishing.stage = new CatchScene(host);
     fishing.hour = () => (((host._minutes / 60) % 24) + 24) % 24;
     this.editor = new Editor(this);
 

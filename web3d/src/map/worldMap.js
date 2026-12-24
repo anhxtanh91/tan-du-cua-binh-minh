@@ -115,6 +115,23 @@ export class WorldMap {
   }
   /** Hình của vật: cây đá thì chỉ là chỗ giữ vị trí, grove.js vẽ gộp. */
   body(pre) { if (!pre.inst) return pre.make(); const g = new THREE.Group(); g.matrixAutoUpdate = false; return g; }
+  /** Mặt sàn (map/stilts.js) nằm dưới điểm (x, z): độ cao, hoặc null. */
+  deckAt(x, z) {
+    let best = null;
+    const v = new THREE.Vector3();
+    for (const o of this.objects) for (const d of o.pre.decks ?? []) {
+      const m = d.M.elements;
+      v.set(x, o.y, z); o.obj.worldToLocal(v);
+      v.y = m[13] - ((v.x - m[12]) * m[4] + (v.z - m[14]) * m[6]) / m[5];       // điểm trên mặt sàn (sàn có thể dốc)
+      const y = o.y + v.y * o.s;
+      v.applyMatrix4(d.inv);
+      if (Math.abs(v.x) > d.w || Math.abs(v.z) > d.d) continue;
+      if (best === null || y > best) best = y;
+    }
+    return best;
+  }
+  /** Đồ đạc thì đứng được trên sàn; thuyền, cầu, sàn, thác, đất lở thì không. */
+  stands(pre) { return !pre.float && !pre.bridge && !pre.fall && !pre.drape && !pre.hill && !pre.inst && !pre.decks; }
   place(o) {
     // thác đổi hình theo vách: mã vật đổi thì dựng lại
     if (o.made !== o.p) {
@@ -127,6 +144,9 @@ export class WorldMap {
     const s = this.terrain.sample(o.x, o.z);
     if (o.pre.fall) o.y = o.g + o.dy;
     else o.y = (s?.wet && o.pre.float ? s.lev + (+o.pre.float % 1) * o.s : s?.wet && (o.pre.bridge || o.dy < -3) ? s.b : this.surface(o.x, o.z, o.g)) + o.dy;
+    const deck = this.stands(o.pre) ? this.deckAt(o.x, o.z) : null;
+    if (deck !== null) o.y = deck + o.dy;
+    o.decked = deck;
     o.obj.position.set(o.x, o.y, o.z);
     // cây, đá là hình đứng quay về máy quay: xoay tức là lật ngang
     const flip = o.pre.sprite && Math.round(o.r / 15) % 2 !== 0;
@@ -140,7 +160,10 @@ export class WorldMap {
     if (o.pre.drape) drape(o, (x, z) => this.skyline(x, z, false));
     if (o.pre.inst) { this.grove.dirty = true; o.obj.updateMatrix(); }
     o.obj.updateMatrixWorld(true);
+    if (o.pre.decks && this.objects.includes(o)) this.restand();
   }
+  /** Sàn vừa đặt, dời hay gỡ: đồ đứng trên đó lên xuống theo. */
+  restand() { for (const o of this.objects) if (this.stands(o.pre) && this.deckAt(o.x, o.z) !== o.decked) this.place(o); }
   /** Độ cao nhìn từ trên xuống: đỉnh đồi, núi (moved: kể cả đồi đã dời), mặt nước nếu là sông hồ. */
   skyline(x, z, moved = true) {
     const T = this.terrain, s = T.sample(x, z), r = T.raw(x, z, 60);
@@ -179,6 +202,7 @@ export class WorldMap {
     this.group.remove(o.obj);
     this.objects.splice(this.objects.indexOf(o), 1);
     this.grove.dirty = true;
+    if (o.pre.decks) this.restand();
   }
   erase(ref) {
     const e = this.prefabs.find(ref);
@@ -251,8 +275,9 @@ export class WorldMap {
   }
   blocked(x, z, y, h) {
     const s = this.terrain.sample(x, z);
-    if (!s || h > s.y + 0.05 || y > s.y + 3) return false;       // đang đứng trên cầu, trên vật
-    if (s.wet) return true;
+    if (!s || h > s.y + 0.05) return false;       // đang đứng trên cầu, trên vật
+    if (s.wet) return true;                       // mép sàn cao cũng không bước hụt xuống nước
+    if (y > s.y + 3) return false;
     return s.y > y + 0.4 || (s.slope > 1.15 && s.y > y + 0.01);   // dốc đứng thì không leo được
   }
   /** Chỗ này của lòng suối cũ đã có cầu hoặc đã lấp đất chưa. */
