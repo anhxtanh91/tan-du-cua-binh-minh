@@ -1,6 +1,7 @@
 // Cây xanh, vườn tược và đồ đạc lấp các khoảng trống của thành phố. Chỗ nào còn trống thì xem trên lưới 0,5 m: lối đi, chân nhà,
 // chỗ đứng của dân được giữ lại trước, phần còn lại trồng cây, xếp luống rau, đặt ghế... tuỳ khu.
 import { propFn } from '../map/props.js';
+import { fillKit } from './kit.js';
 import { goodsAt } from './port.js';
 import { SHOPS } from './homes.js';
 
@@ -115,9 +116,7 @@ export function dress(P, t) {
   const { CX, WORLD, CELL, NX, NZ, G, ringDist, quarter, put, paint, disc, house, sizeOf, lanes, QUAY, PIERS, BASIN, TERRACES, MIX, WALLWASH, ROOFS, avenue, alley } = t;
   let s = 77;
   const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, pick = (l) => l[Math.floor(r() * l.length)];
-  const busy = new Uint8Array(NX * NZ), I = (x) => Math.floor((x - WORLD.x0) / CELL), J = (z) => Math.floor((z - WORLD.z0) / CELL);
-  const mark = (x0, z0, x1, z1) => { for (let j = Math.max(0, J(z0)); j <= Math.min(NZ - 1, J(z1)); j++) for (let i = Math.max(0, I(x0)); i <= Math.min(NX - 1, I(x1)); i++) busy[j * NX + i] = 1; };
-  const empty = (x, z, w, d) => { const i0 = I(x - w / 2), i1 = I(x + w / 2), j0 = J(z - d / 2), j1 = J(z + d / 2); if (i0 < 0 || j0 < 0 || i1 >= NX || j1 >= NZ || busy[j0 * NX + i0] || busy[j1 * NX + i1]) return false; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (busy[j * NX + i]) return false; return true; };
+  const { busy, mark, empty, reserve, scatter, load, I, J } = fillKit(P, { WORLD, NX, NZ, rnd: r });
 
   // ---- những chỗ phải chừa: tường, lối tuần tra, đường, cầu, trước cửa nhà, chỗ dân đứng
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
@@ -138,27 +137,10 @@ export function dress(P, t) {
     for (const b of q.steps) mark(b.x0 - (b.dir === 'S' ? 0.6 : 3), b.z0 - (b.dir === 'S' ? 3 : 0.6), b.x1 + (b.dir === 'S' ? 0.6 : 3), b.z1 + (b.dir === 'S' ? 3 : 0.6));
   }
   for (const g of P.gates) { const [ux, uz] = [g.nx, g.nz], reach = g.r ? 19 : 9; mark(Math.min(g.x - ux * 9, g.x + ux * reach) - Math.abs(uz) * 7, Math.min(g.z - uz * 9, g.z + uz * reach) - Math.abs(ux) * 7, Math.max(g.x - ux * 9, g.x + ux * reach) + Math.abs(uz) * 7, Math.max(g.z - uz * 9, g.z + uz * reach) + Math.abs(ux) * 7); }
-  for (const q of P.solids) { const w = q.r ?? Math.abs(q.hw * q.c) + Math.abs(q.hd * q.s), h = q.r ?? Math.abs(q.hw * q.s) + Math.abs(q.hd * q.c); if (!q.r && Math.abs(q.s * q.c) > 0.01) { if (q.hw < 5) for (let v = -q.hd; v <= q.hd; v += 0.4) for (let u = -q.hw; u <= q.hw; u += 0.4) { const x = q.x + u * q.c + v * q.s, z = q.z - u * q.s + v * q.c; mark(x - 0.2, z - 0.2, x + 0.2, z + 0.2); } continue; } mark(q.x - w - 0.3, q.z - h - 0.3, q.x + w + 0.3, q.z + h + 0.3); }
+  reserve();
   for (const h of P.houses) if (h.zone !== 'ổ' || h.mark) mark(h.x - h.w / 2 - 0.6, h.front, h.x + h.w / 2 + 0.6, h.front + (h.mark ? 4.4 : h.zone === 'đông' ? 3 : 4));
-  for (const q of P.clear) mark(...q);
-  for (const k in P.spots) for (const q of P.spots[k]) mark(q.x - 0.9, q.z - 0.9, q.x + 0.9, q.z + 0.9);
-  for (const it of P.items) if (it.id === 'dây phơi' || it.id === 'dây cờ') mark(it.x - 2.2, it.z - 0.6, it.x + 2.2, it.z + 0.6);
-
   const zoneAt = (x, z) => (ringDist(2, x, z) < 0 ? 'trong' : ringDist(1, x, z) < 0 ? 'giữa' : ringDist(0, x, z) < 0 ? quarter(x, z) : x < -160 && Math.abs(z) < QUAY.z ? 'bến' : '');
-  /** Rải f ở các điểm trống theo thứ tự ngẫu nhiên. gap: khoảng hở quanh cụm; most: tối đa bao nhiêu; far: cách cụm cùng loại. */
-  const cells = [];
-  for (let z = -210; z < 211; z++) for (let x = -209; x < 205; x++) if (!busy[J(z) * NX + I(x)] && zoneAt(x, z)) cells.push([x, z, zoneAt(x, z)]);
-  for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
-  const scatter = (zones, w, d, f, { gap = 0.6, far = 0, most = 1e9 } = {}) => {
-    const done = [];
-    for (const [x, z, k] of cells) {
-      if (done.length >= most) break;
-      if (!zones.includes(k) || busy[J(z) * NX + I(x)] || !empty(x, z, w + gap, d + gap) || (far && done.some((q) => Math.hypot(q[0] - x, q[1] - z) < far))) continue;
-      if (f(x, z, k) === false) continue;
-      mark(x - w / 2 - gap / 2, z - d / 2 - gap / 2, x + w / 2 + gap / 2, z + d / 2 + gap / 2); done.push([x, z]);
-    }
-    return done.length;
-  };
+  load(zoneAt, [-209, -210, 205, 211]);
   const lawn = (x, z, w, d) => paint(x - w / 2, z - d / 2, x + w / 2, z + d / 2, G.vườn, (a, b) => ((Math.abs(a - x) / (w / 2)) ** 4 + (Math.abs(b - z) / (d / 2)) ** 4) < 1.05);
   const tuft = (x, z, w, d, n) => { for (let i = 0; i < n; i++) put(pick(['khóm cỏ', 'khóm cỏ', 'bụi']), x + (r() - 0.5) * w, z + (r() - 0.5) * d, { s: 0.6 + r() * 0.4 }); };
 

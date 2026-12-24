@@ -96,7 +96,7 @@ function stable(k) {
   const w = 10, d = 5, f = d / 2, H = 2.7;
   k.box('plank', 0, 0, -f + 0.1, w, H, 0.2, { t: 0.9 }); for (const x of [-w / 2, w / 2]) k.box('plank', x, 0, 0, 0.2, H, d, { t: 0.85 });
   for (let i = 0; i <= 4; i++) { const x = -w / 2 + (i * w) / 4; k.box('beam', x, 0, f, 0.24, H, 0.24, { grain: 1 }); if (i < 4) { k.box('plank', x + w / 8, 0.05, f, w / 4 - 0.3, 1.1, 0.1, { t: 1.05 }); k.box('beam', x + w / 8, 1.12, f, w / 4 - 0.2, 0.12, 0.16, { grain: 1 }); k.box('dark', x + w / 8, 1.2, f - 0.9, w / 4 - 0.2, 1.5, 0.02); k.lump('thatch', x + w / 8, 0.8, f - 0.6, 0.6, 0.5, 0.4, { rough: 0.3, seed: i }); } }
-  k.gable('roof', 0, H, 0, d, w, 2.1, { over: 0.45, ends: 0.3 }); for (const s of [-1, 1]) k.at(s * (w / 2), H, 0, HALF, () => k.slab('clap', [[-f, 0], [f, 0], [0, 2.05]], -0.05, 0.1)); sign(k, 'Chuồng Ngựa', 0, 2.05, f + 0.3, 2.8, 0.85);
+  k.gable('roof', 0, H, 0, d, w, 2.1, { over: 0.45, ends: 0.3 }); for (const s of [-1, 1]) k.at(s * (w / 2), H, 0, HALF, () => k.slab('clap', [[-f, 0], [f, 0], [0, 2.05]], -0.05, 0.1)); sign(k, 'Chuồng Ngựa', 0, 1.62, f + 0.56, 2.8, 0.85);
 }
 
 // ------------------------------------------------------------------ vòng giữa

@@ -1,9 +1,8 @@
 // Dân thành phố: ai cũng theo lịch (people.js), đi bằng đường tìm trên lưới, vẽ một lượt bằng instancing. Người ở xa Kael chỉ tính giờ tới nơi, không dò đường.
 import * as THREE from 'three';
 import { BASE, shared } from '../materials.js';
-import { height } from './plan.js';
+import { height, site } from './site.js';
 import { cargoArt } from './port.js';
-import { TALK, makePeople } from './people.js';
 
 const PX = 0.035, CELLP = 64, MAX = 560, NEAR = 58;
 const ACT_ROWS = ['hammer', 'sweep', 'water', 'hoe', 'pray', 'sit', 'eat', 'read', 'talk', 'hawk', 'stretch', 'knit', 'play', 'draw_water', 'lamp', 'lift', 'doze', 'stir', 'chop', 'wave'];
@@ -48,7 +47,7 @@ export class Crowd {
   async load() { this.tex = await sheetArray(); return this; }
   build(scene, plan, world, doorOf) {
     this.world = world;
-    this.people = makePeople(plan, world, doorOf);
+    this.people = site.makePeople(plan, world, doorOf);
     let seed = 5;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     for (const p of this.people) {
@@ -230,4 +229,4 @@ export class Crowd {
   nearest(x, z, y, r = 1.7) { let b = null, bd = r; for (const p of this.people) if (!p.hidden && p.talk && Math.abs(p.y - y) < 1.2) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } } return b; }
   dispose() { this.tex.dispose(); }
 }
-export { TALK, dir8 };
+export { dir8 };

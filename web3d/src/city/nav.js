@@ -1,12 +1,14 @@
 // Va chạm và đường đi trong thành phố: khối chắn băm theo ô cho Kael, lưới 1 m có giá đi lại cho dân (A* chạy rải ra nhiều khung hình).
-import { CELL, G, NX, WORLD, height } from './plan.js';
+import { CELL, G } from './kit.js';
+import { NX, WORLD, height, site } from './site.js';
 
 const B = 8;                                 // cạnh ô băm khối chắn
-export const NW = WORLD.x1 - WORLD.x0, NH = WORLD.z1 - WORLD.z0;
+let NW = 0, NH = 0;                           // số ô 1 m của lưới đi lại
 const COST = [0, 1.5, 1.15, 1.2, 1, 1, 1, 1, 2.4, 1.3, 1.8, 1];
 
 export class CityWorld {
   constructor(plan) {
+    NW = WORLD.x1 - WORLD.x0; NH = WORLD.z1 - WORLD.z0;
     this.plan = plan;
     this.cells = new Map();
     for (const s of plan.solids) {
@@ -15,14 +17,14 @@ export class CityWorld {
     }
     this.cost = new Float32Array(NW * NH);
     for (let j = 0; j < NH; j++) for (let i = 0; i < NW; i++) { const x = WORLD.x0 + i + 0.5, z = WORLD.z0 + j + 0.5; this.cost[j * NW + i] = this.solid(x, z, 0.38) ? 0 : COST[this.kind(x, z)]; }
-    this.reach = this.flood(22.5, 40);
+    this.reach = this.flood(...site.heart);
     this.g = new Float64Array(NW * NH); this.from = new Int32Array(NW * NH); this.mark = new Uint32Array(NW * NH); this.run = 0;
     this.queue = [];
   }
   kind(x, z) { return this.plan.ground[Math.floor((z - WORLD.z0) / CELL) * NX + Math.floor((x - WORLD.x0) / CELL)] ?? 0; }
   /** Có khối chắn trong bán kính pad quanh điểm, hoặc là mặt nước. */
   solid(x, z, pad = 0) {
-    if (x < WORLD.x0 + 3 || x > WORLD.x1 - 8 || z < WORLD.z0 + 8 || z > WORLD.z1 - 8 || this.kind(x, z) === G.nước || (x < -160 && height(x, z) < -1.15)) return true;
+    if (x < WORLD.x0 + 3 || x > WORLD.x1 - 8 || z < WORLD.z0 + 8 || z > WORLD.z1 - 8 || this.kind(x, z) === G.nước || site.deep?.(x, z)) return true;
     for (const s of this.cells.get(Math.floor(x / B) * 4096 + Math.floor(z / B)) ?? []) {
       const dx = x - s.x, dz = z - s.z;
       if (s.r) { if (dx * dx + dz * dz < (s.r + pad) ** 2) return true; continue; }
