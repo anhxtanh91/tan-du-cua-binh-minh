@@ -85,13 +85,54 @@ function customLambert(uniforms, body, { side = THREE.FrontSide, transparent = f
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec2 vUv0; varying vec3 vWpos; varying vec4 vCol0; uniform float uTime;\n${decl}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvUv0 = vec2(uv.x, 1.0 - uv.y);\n${vcol ? 'vCol0 = vec4(color.rgb, 1.0);' : 'vCol0 = vec4(1.0);'}\n${vertex}`)
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvWpos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        #ifdef USE_INSTANCING
+          vWpos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+        #else
+          vWpos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        #endif`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec2 vUv0; varying vec3 vWpos; varying vec4 vCol0; uniform float uTime;\n${decl}\n${NOISE}`)
       .replace('#include <map_fragment>', `vec3 emis = vec3(0.0);\n${body}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;');
   };
   if (vcol) m.vertexColors = true;
+  // three gộp shader theo nội dung onBeforeCompile (giống hệt nhau ở đây), nên phải tự đặt khoá theo phần GLSL riêng
+  m.customProgramCacheKey = () => body + vertex;
+  return m;
+}
+
+/**
+ * Lỗ nhìn xuyên: phần nhà / cây / vách nằm giữa camera và Kael thưa dần quanh cậu (thay cho việc làm mờ cả khối
+ * như _update_house_occlusion... của bản Godot). Chỉ cắt phần cao hơn bàn chân Kael nên mặt đất không bao giờ thủng.
+ */
+function seeThrough(m) {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey, own = Object.hasOwn(m, 'customProgramCacheKey');
+  m.onBeforeCompile = (s, r) => {
+    prev?.call(m, s, r);
+    Object.assign(s.uniforms, { uPlayerScr: shared.uPlayerScr, uPlayerPos: shared.uPlayerPos, uCutR: shared.uCutR });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOccP;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        #ifdef USE_INSTANCING
+          vOccP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+        #else
+          vOccP = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        #endif`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vOccP; uniform vec2 uPlayerScr; uniform vec3 uPlayerPos; uniform float uCutR;
+      float occBayer(vec2 p) {
+        ivec2 q = ivec2(mod(floor(p), 4.0));
+        float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+        return (m[q.x + q.y * 4] + 0.5) / 16.0;
+      }`).replace('void main() {', `void main() {
+      if (vOccP.z > uPlayerPos.z + 0.35 && vOccP.y > uPlayerPos.y + 0.35) {
+        // mái và tầng trên của nhà khoét rộng hơn hẳn, để đi sau nhà vẫn thấy đường
+        float occR = uCutR * (1.0 + 1.5 * smoothstep(1.6, 2.4, vOccP.y - uPlayerPos.y));
+        float occK = 1.0 - smoothstep(0.55, 1.0, length(gl_FragCoord.xy - uPlayerScr) / occR);
+        if (occK > 0.0 && occBayer(gl_FragCoord.xy) < occK * 0.88) discard;
+      }`);
+  };
+  m.customProgramCacheKey = () => 'occ|' + (own ? key.call(m) : prev?.toString() ?? '');
   return m;
 }
 
@@ -332,6 +373,7 @@ function stdMaterial(d) {
     };
     m.customProgramCacheKey = () => 'vcsrgb' + (d.uv1_triplanar ? 't' : '');
   }
+  if (!d.unshaded && !m.transparent) seeThrough(m);
   if (d.billboard) m.userData.billboard = d.billboard;
   return m;
 }
@@ -359,6 +401,7 @@ function doorMaterial() {
       '#include <color_vertex>\n#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)\nvColor.rgb = mix(vColor.rgb / 12.92, pow((vColor.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, vColor.rgb));\n#endif');
   };
   doorMat.customProgramCacheKey = () => 'vcsrgb';
+  seeThrough(doorMat);
   return doorMat;
 }
 function boxPart(parts, cx, cy, cz, sx, sy, sz, col) {
@@ -417,6 +460,8 @@ export class BakedWorld {
     this.chars = [];
     this.occTrees = [];
     this.lanterns = [];
+    this.haze = [];
+    this.airs = []; // tia nắng, sương lơ lửng
   }
 
   mat(i) {
@@ -429,6 +474,9 @@ export class BakedWorld {
     if (m && d.render_priority) m.userData.prio = d.render_priority;
     this.mats[i] = m;
     if (m?.userData.lantern) this.lanterns.push(m.userData.lantern);
+    // màn hơi nước không chịu sáng trên suối: đêm phải mờ đi, nếu không sẽ trắng loá
+    if (m && d.unshaded && !d.blend && String(d.tex).startsWith('gen/')) this.haze.push({ m, a: m.opacity });
+    if (m?.userData.dayFx) this.airs.push({ hue: m.uniforms.hue.value, a: m.uniforms.hue.value.w, mist: m.uniforms.mist.value });
     return m;
   }
 
@@ -465,18 +513,20 @@ export class BakedWorld {
     return this.zones[z];
   }
 
-  build() {
+  /** live = true: các nút logic điều khiển (snap.live) do ch1/hydrate.js dựng, ở đây bỏ qua. */
+  build({ live = false } = {}) {
     const skipActor = new Set(['side_enemy.gd', 'bokeh_layer.gd', 'perch_birds.gd']);
     // nút cha của nhân vật (NPC): bỏ cả bong bóng thoại / bóng chân đi kèm
     const charParents = new Set();
-    for (const n of this.d.nodes) if (n.t === 'sprite' && typeof n.tex === 'string' && n.tex.startsWith('anim8/')) charParents.add(n.path.slice(0, n.path.lastIndexOf('/')));
+    if (!live) for (const n of this.d.nodes) if (n.t === 'sprite' && typeof n.tex === 'string' && n.tex.startsWith('anim8/')) charParents.add(n.path.slice(0, n.path.lastIndexOf('/')));
     for (const n of this.d.nodes) {
       if (n.actor && skipActor.has(n.actor)) continue;
       if (n.path.startsWith('Kael3D')) continue;
       if (n.hidden && n.t !== 'col') continue;
       const M = xfMatrix(n.xf);
+      if (live && n.live !== undefined) continue;
       if (n.t === 'col') { this.colliders.push({ n, M }); continue; }
-      if (n.t === 'sprite' && typeof n.tex === 'string' && n.tex.startsWith('anim8/')) { this.chars.push({ n, M }); continue; }
+      if (!live && n.t === 'sprite' && typeof n.tex === 'string' && n.tex.startsWith('anim8/')) { this.chars.push({ n, M }); continue; }
       if (charParents.has(n.path.slice(0, n.path.lastIndexOf('/')))) continue;
       const zg = this.zoneGroup(n.zone);
       let obj = null;
@@ -492,8 +542,54 @@ export class BakedWorld {
       if (n.groups?.includes('occluder_tree')) this.occTrees.push(obj);
       zg.add(obj);
     }
+    if (live) for (const g of Object.values(this.zones)) this.batch(g);
     return this;
   }
+
+  /**
+   * Gộp vật tĩnh để đỡ lệnh vẽ (làng có hơn 2000 khối rời): cùng vật liệu trong một ô 24 m thì ghép lưới,
+   * cây cỏ cùng ảnh thì vẽ bằng InstancedMesh. Mặt đất giữ rời vì rừng cần nhuộm màu riêng.
+   */
+  batch(zone) {
+    zone.updateMatrixWorld(true);
+    const groups = new Map(), drop = new Set();
+    for (const top of zone.children) {
+      if (top.name === 'ground' || top.userData.billboard || top.userData.node?.t === 'multi') continue;
+      top.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh || o.material.transparent || o.material.isShaderMaterial) return;
+        const e = o.matrixWorld.elements, n = top.userData.node, spr = n.t === 'sprite', cell = `${Math.floor(e[12] / 24)},${Math.floor(e[14] / 24)}`;
+        const key = spr ? `s|${this.spriteKey(n)}|${cell}` : `m|${o.material.uuid}|${o.castShadow}|${o.renderOrder}|${Object.keys(o.geometry.attributes).sort()}|${cell}`;
+        if (!groups.has(key)) groups.set(key, { spr, list: [] });
+        groups.get(key).list.push(o);
+        drop.add(top);
+      });
+    }
+    for (const { spr, list } of groups.values()) {
+      const a = list[0];
+      let m;
+      if (spr) {
+        m = new THREE.InstancedMesh(a.geometry, a.material, list.length);
+        list.forEach((o, i) => m.setMatrixAt(i, o.matrixWorld));
+        m.customDepthMaterial = a.customDepthMaterial;
+        m.userData.node = a.userData.node;
+      } else {
+        const geos = list.map((o) => {
+          const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+          if (o.matrixWorld.determinant() < 0) { const ix = g.index; for (let k = 0; k + 2 < ix.count; k += 3) { const t = ix.getX(k + 1); ix.setX(k + 1, ix.getX(k + 2)); ix.setX(k + 2, t); } }
+          return g;
+        });
+        m = new THREE.Mesh(geos.length > 1 ? mergeGeometries(geos) : geos[0], a.material);
+      }
+      m.castShadow = a.castShadow;
+      m.receiveShadow = a.receiveShadow;
+      m.renderOrder = a.renderOrder;
+      m.name = 'batch';
+      m.matrixAutoUpdate = false;
+      zone.add(m);
+    }
+    for (const o of drop) zone.remove(o);
+  }
+  spriteKey(n) { return JSON.stringify([n.tex, n.mod, n.mo >= 0 ? this.d.materials[n.mo].params ?? n.mo : -1, n.hf, n.vf, n.fr, n.rgn, n.px, n.off, n.flip, n.flipv, n.centered, n.shaded, n.alpha, n.ds, n.shadow, n.prio, n.nodepth]); }
 
   /** Kiểu sơn cửa chớp (0 xanh rêu, 1 nâu đỏ, 2 xanh xám) của nhà chứa node n: đọc từ khung cửa sổ cùng nhà. */
   doorStyle(n) {
@@ -590,6 +686,7 @@ export class BakedWorld {
       if (opts.transparent && n.alpha !== 0) opts.depthWrite = true;
       if (n.nodepth) opts.depthTest = false;
       m = n.shaded ? new THREE.MeshLambertMaterial(opts) : new THREE.MeshBasicMaterial(opts);
+      if (n.shaded && !opts.transparent) seeThrough(m);
     }
     const mesh = new THREE.Mesh(geo, m);
     mesh.castShadow = n.shadow !== 0 && n.shaded;
@@ -624,7 +721,11 @@ export class BakedWorld {
       diffuseColor = vec4(c.rgb * modc, 1.0);`, {
       side: THREE.DoubleSide,
       vertex: /* glsl */`
-        vec3 wpA = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        #ifdef USE_INSTANCING
+          vec3 wpA = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        #else
+          vec3 wpA = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        #endif
         vPhase = wpA.x * 0.37 + wpA.z * 0.23;
         if (sway > 0.0) {
           float hgt = max(transformed.y, 0.0);
@@ -640,7 +741,13 @@ export class BakedWorld {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPhase;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPhase;');
     };
-    return m;
+    // three chép map/alphaTest của vật liệu sang lượt vẽ bóng: thiếu thì bóng cây thành cả tấm chữ nhật
+    m.map = tx;
+    m.alphaTest = 0.5;
+    m.userData.mod = u.modc;
+    m.userData.map = u.stex;
+    m.customProgramCacheKey = () => 'sway';
+    return seeThrough(m);
   }
 }
 

@@ -10,6 +10,7 @@ import { Comic } from '../engine/comic.js';
 import { loadSounds, play, Loop } from '../engine/audio.js';
 import { buildKaelDiagonal } from '../engine/kaelDiag.js';
 import { Q } from '../engine/game.js';
+import { SaveManager } from '../ch1/saveManager.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -98,7 +99,7 @@ export class Prologue {
     ui.setName('???');
     ui.setVisible(false);
     this.camera.position.copy(this.camTarget).add(this.camOffset);
-    this.onDone = () => g.go(g.scenes.woods, { at: 'village_spawn' });
+    this.onDone = () => { SaveManager.reset(); return g.go(g.scenes.chapter1); };
     if (Q.has('stage')) this.debugStage(Number(Q.get('stage'))); else this.run().catch((e) => console.error('run', e.message, e.stack));
   }
 
@@ -1111,6 +1112,7 @@ export class Prologue {
     this.drone?.stop();
     this.heart?.stop();
     this.g.ui.prologue = false;
+    this.g.ui.el.paint.innerHTML = '';
     this.g.ui.clearFlash();
   }
 }

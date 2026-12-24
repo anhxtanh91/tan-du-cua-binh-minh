@@ -16,11 +16,11 @@ const css = /* css */`
 .bar .fill::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: #fff3; }
 .bar .tag { position: absolute; left: 4px; top: 50%; transform: translateY(-52%); font-size: 7px; color: #fff6dc; font-weight: 600; }
 .bar .val { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-52%); text-align: center; font-size: 7px; color: #fff6dc; }
-#ui-toast { position: absolute; left: 100px; top: 22px; width: 280px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+#ui-toast { position: absolute; left: 126px; top: 22px; width: 222px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
 #ui-toast div { font-size: 8px; color: #fff2c0; text-align: center; transition: opacity .5s; }
 #ui-region { position: absolute; left: 0; width: 480px; top: 206px; text-align: center; font-size: 12px; color: #ffe8a8;
   text-shadow: 0 0 2px #221d2e, 1px 1px 0 #221d2e, -1px -1px 0 #221d2e, 1px -1px 0 #221d2e, -1px 1px 0 #221d2e; opacity: 0; transition: opacity .8s; }
-#ui-obj { position: absolute; left: 224px; top: 56px; width: 248px; text-align: right; font-size: 6px; color: #e0e6ff; }
+#ui-obj { position: absolute; left: 352px; top: 66px; width: 122px; text-align: right; font-size: 6px; color: #e0e6ff; }
 #ui-boss { position: absolute; left: 140px; top: 24px; width: 200px; display: none; }
 #ui-boss .lbl { font-size: 8px; color: #c9b8ff; text-align: center; }
 #ui-boss .bg { margin-top: 1px; height: 5px; background: #000b; padding: 1px; }
@@ -61,6 +61,7 @@ const PORTRAITS = [
   ['Lính gác', 'guard'], ['Bram', 'merchant'], ['Toma', 'merchant'], ['Thương nhân', 'merchant'], ['Bóng Ma Non', 'wraith'],
   ['Malakor', 'malakor'], ['Tide', 'elder'], ['Hanna', 'lady'], ['Doran', 'lord'], ['Lena', 'noble', 'brightness(0.4)'],
   ['Aldous', 'mage'], ['Vex', 'ranger', 'brightness(0.65)'], ['Fenn', 'porter'], ['Rolf', 'guard'], ['Lính canh', 'guard'],
+  ['Người phụ nữ tị nạn', ''], ['Đứa trẻ tị nạn', ''], // chưa có chân dung: không hiện bán thân người khác
   ['khuân vác', 'porter'], ['Dân chài', 'porter'], ['tị nạn', 'ranger', 'brightness(0.75)'], ['Người bệnh', 'ranger', 'brightness(0.65)'],
 ];
 
@@ -204,7 +205,7 @@ export class UI {
     let hit = null;
     for (const e of PORTRAITS) if (speaker === e[0] || (e[0] !== 'Lyra' && speaker.includes(e[0]))) { hit = e; break; }
     const b = this.el.bust;
-    if (!hit) { b.style.display = 'none'; return; }
+    if (!hit?.[1]) { b.style.display = 'none'; return; }
     let id = hit[1];
     if (id === 'kael' && this.prologue) id = 'kael_prologue';
     const file = id.includes('.') ? id : id + '.png';

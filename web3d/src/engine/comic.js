@@ -55,7 +55,7 @@ export class Comic {
     el.innerHTML = html;
     el.style.fontSize = size + 'px';
     this.layer.appendChild(el);
-    this.items.push({ el, pos: pos.clone(), t: 0, life, rot, drift, cls });
+    this.items.push({ el, pos: new THREE.Vector3(pos.x, pos.y, pos.z), t: 0, life, rot, drift, cls });
   }
 
   /** chém trúng: combo 1..3 (3 là đòn mạnh), crit = chữ to hơn */

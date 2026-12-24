@@ -32,6 +32,36 @@ export class Physics {
     this.sphere = new THREE.Sphere(new THREE.Vector3(), 0.24);
     this.curY = 0;
     this.side = THREE.DoubleSide;
+    /** Hộp động: mảng {inv: ma trận nghịch đảo, half: nửa kích thước, m} do cảnh cập nhật mỗi khung hình. */
+    this.boxes = [];
+    this.v = new THREE.Vector3();
+    this.d = new THREE.Vector3();
+  }
+
+  /** Quả cầu chạm hộp động nào không. */
+  hitsBox(c, r) {
+    for (const b of this.boxes) {
+      const v = this.v.copy(c).applyMatrix4(b.inv), h = b.half;
+      const x = Math.max(0, Math.abs(v.x) - h.x), y = Math.max(0, Math.abs(v.y) - h.y), z = Math.max(0, Math.abs(v.z) - h.z);
+      if (x * x + y * y + z * z < r * r) return true;
+    }
+    return false;
+  }
+
+  /** Mặt trên cao nhất của hộp động dưới (x, z), tính từ độ cao y. */
+  boxTop(x, z, y) {
+    let best = null;
+    for (const b of this.boxes) {
+      const o = this.v.set(x, y, z).applyMatrix4(b.inv), d = this.d.set(0, -1, 0).transformDirection(b.inv), h = b.half;
+      let t0 = 0, t1 = 40;
+      for (const k of ['x', 'y', 'z']) {
+        if (Math.abs(d[k]) < 1e-6) { if (Math.abs(o[k]) > h[k]) t1 = -1; continue; }
+        const a = (-h[k] - o[k]) / d[k], c = (h[k] - o[k]) / d[k];
+        t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c));
+      }
+      if (t1 >= t0 && t0 > 0 && (best === null || y - t0 > best)) best = y - t0;
+    }
+    return best;
   }
 
   /** Độ cao mặt đất dưới (x,z) bắt đầu dò từ y + from. null nếu không có gì trong 40 m. */
@@ -39,7 +69,9 @@ export class Physics {
     this.ray.origin.set(x, y + from, z);
     this.ray.direction.copy(this.down);
     const hit = this.bvh.raycastFirst(this.ray, this.side, 0, 40);
-    return hit ? hit.point.y : null;
+    const b = this.boxes.length ? this.boxTop(x, z, y + from) : null;
+    if (!hit) return b;
+    return b === null ? hit.point.y : Math.max(b, hit.point.y);
   }
 
   /** Có chắn ở (x,z) với độ cao hiện tại curY không (vách, hàng rào, bậc quá cao). */
@@ -47,9 +79,9 @@ export class Physics {
     const h = this.groundAt(p.x, p.y, this.curY);
     if (h === null) return true;
     this.sphere.center.set(p.x, this.curY + 0.75, p.y);
-    if (this.bvh.intersectsSphere(this.sphere)) return true;
+    if (this.bvh.intersectsSphere(this.sphere) || this.hitsBox(this.sphere.center, this.sphere.radius)) return true;
     this.sphere.center.y = this.curY + 1.3;
-    return this.bvh.intersectsSphere(this.sphere);
+    return this.bvh.intersectsSphere(this.sphere) || this.hitsBox(this.sphere.center, this.sphere.radius);
   }
 
   /** Mặt đất để Kael đứng (có thể thấp hơn nhiều: rơi xuống). */

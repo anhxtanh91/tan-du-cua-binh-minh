@@ -14,6 +14,9 @@ addEventListener('touchstart', resume);
 
 const dbToGain = (db) => Math.pow(10, db / 20);
 
+/** Âm lượng chung 0..1. */
+export function setVolume(v) { master.gain.value = v; }
+
 export async function loadSounds(paths) {
   await Promise.all(paths.map(async (p) => {
     if (buffers.has(p)) return;

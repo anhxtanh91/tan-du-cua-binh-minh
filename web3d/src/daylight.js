@@ -6,15 +6,15 @@ import { srgb } from './materials.js';
 const C = (r, g, b) => [r, g, b];
 const PRESETS = [
   { sun_rot: [-34, -36], sun_col: C(1.0, 0.88, 0.68), sun_e: 1.05, amb_col: C(0.42, 0.40, 0.44), amb_e: 0.42, fog_col: C(0.78, 0.74, 0.64), fog_d: 0.008,
-    sky_top: C(0.24, 0.46, 0.76), sky_hor: C(0.86, 0.78, 0.64), warmth: 0.05, grade: C(1.03, 1.0, 0.94) },
+    sky_top: C(0.24, 0.46, 0.76), sky_hor: C(0.86, 0.78, 0.64), warmth: 0.05, grade: C(1.03, 1.0, 0.94), lamp: 0.35, win: 0.18 },
   { sun_rot: [-44, 32], sun_col: C(1.0, 0.96, 0.86), sun_e: 1.08, amb_col: C(0.46, 0.50, 0.54), amb_e: 0.46, fog_col: C(0.78, 0.84, 0.86), fog_d: 0.007,
-    sky_top: C(0.22, 0.52, 0.84), sky_hor: C(0.84, 0.88, 0.92), warmth: 0.02, grade: C(1.01, 1.01, 0.99) },
+    sky_top: C(0.22, 0.52, 0.84), sky_hor: C(0.84, 0.88, 0.92), warmth: 0.02, grade: C(1.01, 1.01, 0.99), lamp: 0.35, win: 0.18 },
   { sun_rot: [-18, -56], sun_col: C(1.0, 0.56, 0.30), sun_e: 0.92, amb_col: C(0.36, 0.26, 0.34), amb_e: 0.38, fog_col: C(0.76, 0.48, 0.38), fog_d: 0.011,
-    sky_top: C(0.20, 0.16, 0.38), sky_hor: C(0.88, 0.48, 0.32), warmth: 0.08, grade: C(1.05, 0.97, 0.92) },
+    sky_top: C(0.20, 0.16, 0.38), sky_hor: C(0.88, 0.48, 0.32), warmth: 0.08, grade: C(1.05, 0.97, 0.92), lamp: 1.6, win: 0.58 },
   { sun_rot: [-42, 24], sun_col: C(0.42, 0.54, 0.88), sun_e: 0.30, amb_col: C(0.14, 0.16, 0.28), amb_e: 0.34, fog_col: C(0.08, 0.10, 0.18), fog_d: 0.014,
-    sky_top: C(0.04, 0.06, 0.14), sky_hor: C(0.10, 0.13, 0.24), warmth: -0.04, grade: C(0.90, 0.92, 1.10) },
+    sky_top: C(0.04, 0.06, 0.14), sky_hor: C(0.10, 0.13, 0.24), warmth: -0.04, grade: C(0.90, 0.92, 1.10), lamp: 2.4, win: 0.25 },
   { sun_rot: [-62, 6], sun_col: C(1.0, 0.97, 0.90), sun_e: 1.12, amb_col: C(0.47, 0.50, 0.53), amb_e: 0.47, fog_col: C(0.80, 0.84, 0.86), fog_d: 0.006,
-    sky_top: C(0.20, 0.50, 0.86), sky_hor: C(0.82, 0.87, 0.92), warmth: 0.02, grade: C(1.01, 1.01, 0.99) },
+    sky_top: C(0.20, 0.50, 0.86), sky_hor: C(0.82, 0.87, 0.92), warmth: 0.02, grade: C(1.01, 1.01, 0.99), lamp: 0.2, win: 0.12 },
 ];
 // đêm -> bình minh -> trưa -> chiều -> hoàng hôn -> đêm
 const KEYS = [[0, 3], [300, 3], [390, 1], [720, 4], [930, 0], [1095, 2], [1290, 3], [1440, 3]];
