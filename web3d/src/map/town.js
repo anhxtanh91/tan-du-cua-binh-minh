@@ -9,7 +9,7 @@ import { townTex } from './townTex.js';
 export const TOWN = 'xây:';
 const TILE = 2;                         // một ảnh vân phủ 2 m
 const CUTOUT = new Set(['flowers', 'ivy', 'banner', 'swag', 'fringe', 'crest', 'clock', 'net', 'fish', 'wheat', 'greens', 'fire', 'splash', 'bull', 'rune', 'runering', 'fringered', 'fringeblue']);
-const THIN = new Set(['sail', 'sailmark', 'cloth', 'portal']);      // vải, buồm: nhìn thấy cả hai mặt
+const THIN = new Set(['sail', 'sailmark', 'sailstripe', 'cloth', 'portal']);      // vải, buồm: nhìn thấy cả hai mặt
 const GLOW = { warm: 0.55, blue: 0.1, lamp: 1.2, fire: 1.6, crystal: 0.75, rune: 1.3, runering: 1.1, portal: 1.1, paper: 0.8 };
 const mats = new Map();
 function material(name) {
@@ -30,12 +30,14 @@ const WHITE = new THREE.Color(1, 1, 1);
 
 /** Bộ dựng: gom các khối theo vật liệu, có chồng ma trận để đặt từng cụm. */
 export class Kit {
-  constructor() { this.parts = new Map(); this.M = new THREE.Matrix4(); this.cols = []; this.lights = []; this.span = 0; this.bridge = this.float = false; this.spins = []; }
+  constructor() { this.parts = new Map(); this.M = new THREE.Matrix4(); this.cols = []; this.lights = []; this.span = 0; this.bridge = this.float = false; this.spins = []; this.rigs = []; this.fold = null; }
   at(x, y, z, ry, f) { const old = this.M.clone(); this.M.multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)); f(); this.M.copy(old); }
   /** Xoay cụm quanh trục z tại gốc hiện thời. */
   turn(a, f) { const old = this.M.clone(); this.M.multiply(new THREE.Matrix4().makeRotationZ(a)); f(); this.M.copy(old); }
   /** Cụm quay đều quanh trục z đi qua (x, y, z): cánh cối xay, guồng nước. f nhận bộ dựng riêng của cụm. */
   spin(x, y, z, speed, f) { const q = new this.constructor(); f(q); this.spins.push({ q: q.build(), speed, M: this.M.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)) }); }
+  /** Phần kéo lên hạ xuống được (buồm): trong f, đặt q.fold(x, y, z) là chỗ của đỉnh lúc đã hạ trước mỗi khối; q.swap: khối co lại lúc kéo lên. */
+  rig(f) { const q = new this.constructor(); f(q); this.rigs.push(q.build()); }
   /** g đã có uv; tint nhân vào màu ảnh. */
   add(mat, g, tint = 1) {
     if (g.index) g = g.toNonIndexed();
@@ -43,6 +45,13 @@ export class Kit {
     const n = g.attributes.position.count, c = new Float32Array(n * 3), t = typeof tint === 'number' ? WHITE.clone().multiplyScalar(tint) : Array.isArray(tint) ? new THREE.Color(...tint) : new THREE.Color(tint);
     for (let i = 0; i < n; i++) c.set([t.r, t.g, t.b], i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    if (this.fold) {
+      const p = g.attributes.position, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) a.set(this.fold(p.getX(i), p.getY(i), p.getZ(i), i), i * 3);
+      const b = new THREE.BufferAttribute(a, 3);
+      g.morphAttributes.position = [this.swap ? p : b];
+      if (this.swap) g.setAttribute('position', b);
+    }
     if (!this.parts.has(mat)) this.parts.set(mat, []);
     this.parts.get(mat).push(g);
   }
@@ -113,10 +122,16 @@ export class Kit {
         rot.children[0].onBeforeRender = () => { rot.rotation.z = shared.uTime.value * speed; };
         grp.add(hub.add(rot));
       }
+      if (this.rigs.length) {
+        const down = this.furled ? 1 : 0, parts = this.rigs.flatMap((q) => q.make().children);
+        for (const m of parts) { m.morphTargetInfluences[0] = down; grp.add(m); }
+        grp.userData.rig = { parts, down, now: down };
+      }
       return grp;
     };
+    for (const q of this.rigs) box.union(q.box);
     for (const { q, M } of this.spins) box.union(q.box.clone().applyMatrix4(M));
-    return { make, sprite: false, span: this.span, bridge: this.bridge, float: this.float, lights: this.lights, cols: this.cols, box };
+    return { make, sprite: false, span: this.span, bridge: this.bridge, float: this.float, rig: this.rigs.length > 0, lights: this.lights, cols: this.cols, box };
   }
 
   // ------------------------------------------------------------ chi tiết nhà

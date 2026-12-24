@@ -102,22 +102,36 @@ function rowboat(k) {
   k.lathe('cloth', -1.25, 0.24, 0.05, [[0.2, 0], [0.24, 0.05], [0.18, 0.1], [0.1, 0.06]], { n: 9, t: '#b59a66' });
   k.solid(0, -0.2, 0, 3, 0.9, 1.1);
 }
-/** Cánh buồm phồng: lưới n x m giữa bốn góc, phình về phía out. */
+/**
+ * Cánh buồm phồng: lưới giữa bốn góc c (hai góc chân, hai góc đỉnh), phình về phía out. Hạ buồm thì vải gấp xuống dọc chân, thành cuộn.
+ * o: {t: màu, yard: [đầu, cuối, bán kính] của xà ngang đi theo đỉnh buồm, drop: xà hạ bao nhiêu, roll: cỡ cuộn vải}
+ */
 function sail(k, mat, c, out, o = {}) {
-  const [a, b, cc, d] = c.map((q) => new THREE.Vector3(...q)), N = 7, M = 7, O = new THREE.Vector3(...out), P = (i, j) => { const u = i / N, v = j / M; return a.clone().lerp(b, u).lerp(d.clone().lerp(cc, u), v).addScaledVector(O, Math.sin(u * PI) * Math.sin(Math.min(1, v * 0.85 + 0.12) * PI)); }, pos = [], uv = [];
-  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { pos.push(...P(i + x, j + y).toArray()); uv.push((i + x) / N, (j + y) / M); }
+  const [a, b, cc, d] = c.map((q) => new THREE.Vector3(...q)), N = 7, M = 7, O = new THREE.Vector3(...out), pos = [], uv = [], foot = [];
+  const P = (i, j) => { const u = i / N, v = j / M; return a.clone().lerp(b, u).lerp(d.clone().lerp(cc, u), v).addScaledVector(O, Math.sin(u * PI) * Math.sin(Math.min(1, v * 0.85 + 0.12) * PI)); };
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { const p = P(i + x, j + y); pos.push(...p.toArray()); uv.push((i + x) / N, (j + y) / M); foot.push(a.clone().lerp(b, (i + x) / N).lerp(p, 0.03).toArray()); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
-  k.add(mat, g, o.t);
+  const drop = o.drop ?? d.y - a.y - 0.22, r = o.roll ?? 0.13, along = b.clone().sub(a), L = along.lengthSq(), at = new THREE.Vector3();
+  k.rig((q) => {
+    q.fold = (x, y, z, i) => foot[i];
+    q.add(mat, g, o.t);
+    if (o.yard) { q.fold = (x, y, z) => [x, y - drop, z]; q.bar('log', o.yard[0], o.yard[1], o.yard[2]); }
+    // cuộn vải và dây buộc: lúc kéo buồm lên thì co hết vào chân buồm
+    const slim = (x, y, z) => { at.set(x, y, z).sub(a); return a.clone().addScaledVector(along, at.dot(along) / L).toArray(); }, n = 5;
+    q.fold = slim; q.swap = true;
+    for (let i = 0; i < n; i++) { const p = a.clone().lerp(b, i / n), e = a.clone().lerp(b, (i + 1) / n), m = p.clone().lerp(e, 0.5); q.bar(mat === 'sailmark' ? 'sail' : mat, p.toArray(), m.toArray(), r * 0.72, { top: r, t: 0.95 }); q.bar(mat === 'sailmark' ? 'sail' : mat, m.toArray(), e.toArray(), r, { top: r * 0.72, t: 0.9 }); if (i) q.bar('#6d5a3c', p.clone().lerp(m, -0.12).toArray(), p.clone().lerp(m, 0.12).toArray(), r * 0.86); }
+    q.swap = false;
+  });
 }
 function fishingBoat(k) {
   k.float = true;
   const sec = k.hull('plank', 5.6, 2, 1.05, 0.4, { t: '#8fb4b8', in: 0.7, rim: 0.07 });
   k.deck(sec, 0.12, 0);
-  k.rod('log', 0.35, 0.1, 0, 0.09, 4.6, { top: 0.06 }); k.bar('log', [0.3, 1.25, 0], [-2.3, 1.55, 0.35], 0.055); k.bar('log', [0.3, 4.35, 0], [-1.3, 4.05, 0.25], 0.045);
-  sail(k, 'sail', [[0.24, 1.35, 0.02], [-2.2, 1.62, 0.34], [-1.28, 4, 0.25], [0.24, 4.3, 0.02]], [0, 0, 0.42]);
-  sail(k, 'sail', [[2.75, 1.1, 0], [0.55, 1.3, 0.12], [0.42, 3.9, 0], [0.44, 3.95, 0]], [0, 0, 0.3], { t: 0.95 });
+  k.rod('log', 0.35, 0.1, 0, 0.09, 4.6, { top: 0.06 }); k.bar('log', [0.3, 1.25, 0], [-2.3, 1.55, 0.35], 0.055);
+  sail(k, 'sail', [[0.24, 1.35, 0.02], [-2.2, 1.62, 0.34], [-1.28, 4, 0.25], [0.24, 4.3, 0.02]], [0, 0, 0.42], { yard: [[0.3, 4.35, 0], [-1.3, 4.05, 0.25], 0.045], drop: 2.5 });
+  sail(k, 'sail', [[2.75, 1.1, 0], [0.55, 1.3, 0.12], [0.42, 3.9, 0], [0.44, 3.95, 0]], [0, 0, 0.3], { t: 0.95, roll: 0.09 });
   for (const s of [-1, 1]) k.bar('#6d5a3c', [0.35, 4.4, 0], [-0.1, 0.72, s * 0.95], 0.015, { n: 4 });
   k.bar('#6d5a3c', [0.35, 4.6, 0], [2.85, 1.05, 0], 0.015, { n: 4 });
   k.slab('cloth', [[0, 0], [0, 0.3], [-0.6, 0.15]], 0, 0.02, { x: 0.3, y: 4.38, t: '#b8433c' });
@@ -142,17 +156,46 @@ function bigShip(k) {
     k.rod('log', x, 0.9, 0, 0.17, h, { top: 0.09 });
     for (const [y0, y1, q] of [[2.6, 5, 1], [5.35, 7.3, 0.76]]) {
       const f = h / 8.4, Y0 = 0.9 + (y0 - 0.9) * f, Y1 = 0.9 + (y1 - 0.9) * f, z = (w / 2) * q;
-      k.bar('log', [x + 0.15, Y1, -z - 0.15], [x + 0.15, Y1, z + 0.15], 0.07);
-      sail(k, q === 1 ? 'sailmark' : 'sail', [[x + 0.22, Y0, z], [x + 0.22, Y0, -z], [x + 0.2, Y1, -z * 0.94], [x + 0.2, Y1, z * 0.94]], [0.6, 0, 0]);
+      sail(k, q === 1 ? 'sailmark' : 'sail', [[x + 0.22, Y0, z], [x + 0.22, Y0, -z], [x + 0.2, Y1, -z * 0.94], [x + 0.2, Y1, z * 0.94]], [0.6, 0, 0], { yard: [[x + 0.15, Y1, -z - 0.15], [x + 0.15, Y1, z + 0.15], 0.07], roll: 0.17 });
     }
     for (const s of [-1, 1]) for (const e of [-0.5, 0, 0.5]) k.bar('#5d4c33', [x, 0.9 + h * 0.8, 0], [x + e, 1.5, s * 1.65], 0.018, { n: 4 });
     k.slab('cloth', [[0, 0], [0, 0.4], [-1, 0.2]], 0, 0.02, { x, y: 0.45 + h, t: '#a8323a' });
   }
   k.bar('log', [4.9, 1.9, 0], [7.4, 2.9, 0], 0.1, { top: 0.05 });
-  sail(k, 'sail', [[7.2, 2.95, 0], [2.7, 2.2, 0.15], [2.4, 6.4, 0], [2.42, 6.45, 0]], [0, 0, 0.5], { t: 0.96 });
+  sail(k, 'sail', [[7.2, 2.95, 0], [2.7, 2.2, 0.15], [2.4, 6.4, 0], [2.42, 6.45, 0]], [0, 0, 0.5], { t: 0.96, roll: 0.13 });
   k.crate(0.6, 1.02, 0.8, 0.55, 0.2); k.crate(0.55, 1.02, -0.9, 0.5, -0.3); k.at(3.4, 1.02, 0.5, 0, () => k.barrel(0, 0, 0.8));
   k.solid(-0.2, -0.6, 0, 9.6, 3, 3.2);
 }
+/** Thuyền dài mũi rồng: một buồm vuông sọc đỏ, khiên treo dọc mạn, mái chèo. */
+function longship(k) {
+  k.float = true;
+  const L = 8.4, sec = k.hull('plank', L, 2, 1.05, 0.4, { t: 0.95, sharp: true, rim: 0.08 });
+  k.deck(sec, 0.14, 1);
+  for (const [s, n] of [[1, 7], [-1, 6]]) {
+    // sống mũi và sống đuôi cong vút lên
+    const x = s > 0 ? L / 2 - 0.12 : -L / 2 + 0.15, y0 = s > 0 ? 0.86 : 0.5, P = (t) => [x + s * (0.62 * Math.sin(t * 2.1)), y0 + t * (2.5 - y0), 0];
+    if (s > 0) k.bar('beam', [L / 2 - 1.02, -0.2, 0], [x, y0 + 0.03, 0], 0.1, { top: 0.12, t: 1.2 });
+    for (let i = 0; i < n; i++) k.bar('beam', P(i / 7), P((i + 1) / 7), 0.12 - i * 0.008, { top: 0.112 - i * 0.008, t: 1.2 });
+    const [hx, hy] = P(n / 7);
+    if (s > 0) {
+      k.box('beam', hx + 0.2, hy - 0.1, 0, 0.62, 0.2, 0.24, { t: 1.35, rz: -0.12 }); k.box('beam', hx + 0.17, hy - 0.27, 0, 0.45, 0.08, 0.2, { t: 1.1, rz: -0.35 }); k.lump('beam', hx - 0.02, hy + 0.04, 0, 0.2, 0.19, 0.16, { t: 1.3 });
+      for (const z of [-1, 1]) { k.lump(GOLD, hx + 0.12, hy + 0.1, z * 0.12, 0.045); k.bar('cloth', [hx - 0.08, hy + 0.16, z * 0.07], [hx - 0.36, hy + 0.42, z * 0.14], 0.05, { top: 0.01, t: '#e6d8b4' }); }
+      for (let i = 1; i < 6; i++) { const [px, py] = P(i / 7 + 0.05); k.box('cloth', px - 0.14, py - 0.05, 0, 0.12, 0.14, 0.03, { t: '#a8323a', rz: 0.7 }); }
+    } else k.lump('beam', hx, hy, 0, 0.17, 0.17, 0.09, { t: 1.3 });
+  }
+  const C = ['#b8433c', '#d9b04c', '#3f6f96'];
+  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const u = 2.7 + i * 0.97, j = Math.floor(u), A = sec(j)[3], B = sec(j + 1)[3], t = u - j, x = A[0] + (B[0] - A[0]) * t, y = A[1] + (B[1] - A[1]) * t, z = (A[2] + (B[2] - A[2]) * t) * s; k.at(x, y - 0.06, z + s * 0.07, s > 0 ? 0 : PI, () => { k.rod('cloth', 0, -0.03, 0, 0.29, 0.06, { rx: HALF, n: 12, t: C[i % 3] }); k.rod('beam', 0, -0.025, 0, 0.31, 0.03, { rx: HALF, n: 12, t: 0.9 }); k.lump(IRON, 0, 0, 0.04, 0.085, 0.085, 0.06, { t: 1.8 }); }); if (i % 2) k.bar('log', [x - 0.05, y + 0.02, z * 0.8], [x - 0.75, -0.1, z + s * 1.25], 0.035); }
+  for (const x of [-2.3, -1.2, 1.2, 2.2]) k.box('plank', x, 0.42, 0, 0.26, 0.06, 1.35, { grain: 1, t: 1.15 });
+  k.rod('log', 0.1, 0.1, 0, 0.13, 5.2, { top: 0.08 }); k.box('beam', 0.1, 0.12, 0, 0.6, 0.2, 0.5, { t: 1.1 });
+  sail(k, 'sailstripe', [[0.3, 1.5, 1.6], [0.3, 1.5, -1.6], [0.28, 4.75, -1.5], [0.28, 4.75, 1.5]], [0.62, 0, 0], { yard: [[0.22, 4.78, -1.75], [0.22, 4.78, 1.75], 0.07], roll: 0.18 });
+  for (const s of [-1, 1]) k.bar('#6d5a3c', [0.1, 5.1, 0], [-0.7, 0.75, s * 0.95], 0.016, { n: 4 });
+  k.bar('#6d5a3c', [0.1, 5.2, 0], [4.15, 1.3, 0], 0.016, { n: 4 }); k.bar('#6d5a3c', [0.1, 5.2, 0], [-4.05, 1.3, 0], 0.016, { n: 4 });
+  k.slab('cloth', [[0, 0], [0, 0.36], [-0.8, 0.18]], 0, 0.02, { x: 0.08, y: 5, t: '#d9b04c' });
+  k.crate(-0.6, 0.18, 0.35, 0.4, 0.3); k.at(0.8, 0.18, -0.35, 0, () => k.barrel(0, 0, 0.6));
+  k.solid(0, -0.3, 0, 7.6, 1.5, 1.7);
+}
+/** Cùng con thuyền, lúc đặt xuống buồm đang cuộn. */
+const furled = (f) => (k) => { k.furled = true; f(k); };
 function dock(len, W = 2) {
   return (k) => {
     k.bridge = true; k.span = len;
@@ -500,7 +543,7 @@ function cage(k) { k.box('plank', 0, 0.1, 0, 1.8, 0.12, 1.5, { grain: 1 }); k.bo
 function catapult(k) { for (const s of [-1, 1]) { k.box('beam', 0, 0.42, s * 0.6, 3.1, 0.2, 0.18, { grain: 1, t: 1.05 }); for (const x of [-1.15, 1.15]) k.wheel(x, 0.45, s * 0.82, 0.45); k.bar('beam', [-0.35, 0.55, s * 0.6], [0.25, 2, s * 0.6], 0.09, { n: 4 }); k.bar('beam', [1.15, 0.55, s * 0.6], [0.3, 1.95, s * 0.6], 0.08, { n: 4 }); } for (const x of [-1.4, 0, 1.4]) k.box('beam', x, 0.42, 0, 0.18, 0.18, 1.3, { grain: 1 }); k.bar('log', [0.27, 1.98, -0.75], [0.27, 1.98, 0.75], 0.1); k.bar('log', [-0.35, 0.72, -0.62], [-0.35, 0.72, 0.62], 0.13, { t: 0.8 }); k.rod('cloth', -0.35, 0.57, 0, 0.17, 0.3, { t: '#b59a66' }); k.bar('beam', [-0.35, 0.7, 0], [-1.75, 1.55, 0], 0.085, { n: 5 }); k.lathe('plank', -1.86, 1.55, 0, [[0.1, 0], [0.33, 0.14], [0.36, 0.26], [0.28, 0.2]], { n: 9 }); k.lump('rock', -1.86, 1.86, 0, 0.24, 0.24, 0.24, { rough: 0.25 }); for (let i = 0; i < 5; i++) k.lump('rock', 1.85 + (i % 2) * 0.35, 0.2 + (i > 3) * 0.3, -0.5 + i * 0.22, 0.22, 0.2, 0.22, { rough: 0.3, seed: i }); k.solid(0, 0, 0, 3.1, 1.6, 1.8); }
 
 const BUILD = {
-  'thuyền chèo': rowboat, 'thuyền buồm': fishingBoat, 'tàu lớn': bigShip, 'cầu cảng 4': dock(4), 'cầu cảng 8': dock(8), 'sàn cảng': dock(4, 4), 'hải đăng': lighthouse, 'chòi câu': stiltHut, 'giá lưới': netRack, 'giá cá': fishRack, 'cần cẩu': crane, 'mỏ neo': anchor,
+  'thuyền chèo': rowboat, 'thuyền buồm': fishingBoat, 'tàu lớn': bigShip, 'thuyền rồng': longship, 'thuyền buồm cuộn': furled(fishingBoat), 'tàu lớn cuộn': furled(bigShip), 'thuyền rồng cuộn': furled(longship), 'cầu cảng 4': dock(4), 'cầu cảng 8': dock(8), 'sàn cảng': dock(4, 4), 'hải đăng': lighthouse, 'chòi câu': stiltHut, 'giá lưới': netRack, 'giá cá': fishRack, 'cần cẩu': crane, 'mỏ neo': anchor,
   'tường thành': castleWall(false), 'tường thành đổ': castleWall(true), 'tháp thành': castleTower, 'cổng thành': castleGate, 'tháp canh': watchtower, 'tháp pháp sư': wizardTower,
   'cối xay gió': windmill, 'cối xay nước': waterMill, 'nhà kho': barn, 'nhà tranh': thatchHut, 'chuồng gà': coop, 'bù nhìn': scarecrow, 'ruộng lúa': field('wheat', 0.95), 'ruộng rau': field('greens', 0.36), 'giàn nho': vineyard, 'máng nước': trough, 'xe bò': oxCart, 'cỏ khô': (k) => { k.hay(-0.5, 0, 0, 1, 0.1); k.hay(0.68, 0, 0.1, 1, -0.15); k.hay(0.1, 0.6, 0.02, 1, 0.25); k.solid(0, 0, 0, 2.2, 1, 0.8); }, 'đống củi': (k) => k.woodpile(0, 0),
   'sạp rau': stall('stripered', 'fringered', veg), 'sạp cá': stall('stripeblue', 'fringeblue', fishes), 'sạp bánh': stall('awning', 'fringe', breads), 'sạp vải': stall('stripeblue', 'fringeblue', cloths), 'sạp vũ khí': stall('stripered', 'fringered', arms), 'lều bói': marketTent,

@@ -133,6 +133,7 @@ Object.assign(DRAW, {
   cloth: [64, 64, weave(0.97, 0.9), 83],
   paper: [64, 64, (p) => { for (let y = 0; y < 64; y++) p('fff2cf', 0, y, 64, 1, y % 6 ? 1.02 : 0.72); }],
   sail: [64, 64, sailCloth(false), 89], sailmark: [64, 64, sailCloth(true), 89],
+  sailstripe: [64, 64, (p, r) => { sailCloth(false)(p, r); for (let x = 0; x < 64; x += 16) for (let y = 0; y < 64; y++) p('b0383a', x, y, 8, 1, 0.92 + ((x + y * 7) % 5) * 0.035); for (let y = 8; y < 64; y += 18) p('8d7a55', 0, y, 64, 1); }, 89],
   stripered: [64, 64, stripes('b23a3a', 'f0e4c4')], stripeblue: [64, 64, stripes('2f6a94', 'f0e4c4')], fringered: [32, 12, fringe('b23a3a', 'f0e4c4')], fringeblue: [32, 12, fringe('2f6a94', 'f0e4c4')],
   net: [48, 48, (p) => { for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) if ((x + y) % 8 === 0 || (x - y + 48) % 8 === 0) p('9c8a5e', x, y, 1, 1, (x + y) % 16 ? 1 : 1.25); p('6d5a3c', 0, 0, 48, 2); }],
   fish: [12, 26, (p) => { [2, 4, 6, 7, 8, 8, 8, 8, 8, 7, 7, 6, 5, 4, 3, 2, 2, 4, 6, 8, 8].forEach((w, y) => { const x = 6 - w / 2; p('7f97a6', x, y + 2, w, 1); p('c9d6da', x, y + 2, Math.max(1, w / 3), 1); p('4c6272', x + w - Math.max(1, w / 4), y + 2, Math.max(1, w / 4), 1); }); p('14181c', 7, 5, 1, 1); p('6d5a3c', 5, 0, 1, 3); }],

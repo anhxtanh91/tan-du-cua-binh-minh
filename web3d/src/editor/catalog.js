@@ -22,7 +22,7 @@ export const CATALOG = [
     ['Cột đèn', 'village|22.1|1.4|0.3|2'], ['Ghế dài', 'village|-3.4|1.4|-2.1|11'], ['Dây phơi đồ', 'village|-2.2|1.4|-10.4|1'], ['Rương gỗ', 'village|-17.2|1.4|9.8|1'], ['Thùng ong', 'village|37|0|25.1|1'],
   ]],
   ['Bến cảng, biển', [
-    ['Thuyền chèo', 'xây:thuyền chèo'], ['Thuyền buồm câu cá', 'xây:thuyền buồm'], ['Tàu buồm lớn', 'xây:tàu lớn'], ['Cầu cảng', 'xây:cầu cảng 4'], ['Cầu cảng dài', 'xây:cầu cảng 8'], ['Sàn cảng rộng', 'xây:sàn cảng'], ['Hải đăng', 'xây:hải đăng'], ['Chòi câu trên nước', 'xây:chòi câu'], ['Giá phơi lưới', 'xây:giá lưới'], ['Giá phơi cá', 'xây:giá cá'], ['Cần cẩu gỗ', 'xây:cần cẩu'], ['Mỏ neo', 'xây:mỏ neo'],
+    ['Thuyền chèo', 'xây:thuyền chèo'], ['Thuyền buồm câu cá', 'xây:thuyền buồm'], ['Tàu buồm lớn', 'xây:tàu lớn'], ['Thuyền rồng buồm sọc', 'xây:thuyền rồng'], ['Thuyền buồm (đang hạ buồm)', 'xây:thuyền buồm cuộn'], ['Tàu lớn (đang hạ buồm)', 'xây:tàu lớn cuộn'], ['Thuyền rồng (đang hạ buồm)', 'xây:thuyền rồng cuộn'], ['Cầu cảng', 'xây:cầu cảng 4'], ['Cầu cảng dài', 'xây:cầu cảng 8'], ['Sàn cảng rộng', 'xây:sàn cảng'], ['Hải đăng', 'xây:hải đăng'], ['Chòi câu trên nước', 'xây:chòi câu'], ['Giá phơi lưới', 'xây:giá lưới'], ['Giá phơi cá', 'xây:giá cá'], ['Cần cẩu gỗ', 'xây:cần cẩu'], ['Mỏ neo', 'xây:mỏ neo'],
   ]],
   ['Thành đá, tháp', [
     ['Tường thành', 'xây:tường thành'], ['Tường thành đổ', 'xây:tường thành đổ'], ['Tháp thành', 'xây:tháp thành'], ['Cổng thành', 'xây:cổng thành'], ['Tháp canh gỗ', 'xây:tháp canh'], ['Tháp pháp sư', 'xây:tháp pháp sư'],

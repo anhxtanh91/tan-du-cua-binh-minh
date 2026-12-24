@@ -13,6 +13,7 @@ import { MAX_TIERS, TIER } from './mesa.js';
 
 const DRAFT = 'tdbm_map_ch1';
 const RESPAWN = 90, FAR = 14;
+const REACH_BOAT = 2.2;               // đứng cách mạn thuyền bao xa thì với tới dây buồm
 
 /** Loại quái đặt được. shift: 'day' chỉ ra ban ngày, 'night' chỉ ra ban đêm. */
 export const MOBS = {
@@ -57,6 +58,7 @@ export class WorldMap {
     this.ray = new THREE.Ray();
     this.down = new THREE.Vector3(0, -1, 0);
     physics.map = this;
+    this.hoisting = [];
     this.load(data);
   }
 
@@ -90,6 +92,31 @@ export class WorldMap {
   dropDraft() { try { localStorage.removeItem(DRAFT); } catch { /* trình duyệt chặn lưu */ } }
 
   // ------------------------------------------------------------ vật thể
+  // ------------------------------------------------------------ thuyền buồm
+  /** Thuyền có buồm trong tầm với của p, hoặc null. */
+  boat(p) {
+    let best = null, near = REACH_BOAT;
+    const v = this.tmpV ??= new THREE.Vector3(), M = this.tmpM ??= new THREE.Matrix4();
+    for (const o of this.objects) {
+      if (!o.pre.rig || Math.hypot(o.x - p.x, o.z - p.z) > 10 * o.s) continue;
+      const { n: { box }, M: at } = o.pre.cols[0];
+      v.set(p.x, p.y, p.z).applyMatrix4(M.copy(o.obj.matrixWorld).multiply(at).invert());
+      const d = Math.hypot(Math.max(0, Math.abs(v.x) - box[0] / 2), Math.max(0, Math.abs(v.z) - box[2] / 2)) * o.s;
+      if (d < near) { near = d; best = o; }
+    }
+    return best;
+  }
+  /** Kéo buồm lên hoặc hạ xuống; chỉ trong lúc chơi, không ghi vào bản đồ. */
+  hoist(o) { const r = o.obj.userData.rig; r.down = r.down ? 0 : 1; if (!this.hoisting.includes(r)) this.hoisting.push(r); }
+  moveSails(dt) {
+    this.hoisting = this.hoisting.filter((r) => {
+      r.now = r.down ? Math.min(1, r.now + dt / 1.8) : Math.max(0, r.now - dt / 2.6);
+      const v = THREE.MathUtils.smoothstep(r.now, 0, 1);
+      for (const m of r.parts) m.morphTargetInfluences[0] = v;
+      return r.now !== r.down;
+    });
+  }
+
   /** Mặt đất (kể cả chỗ đã đắp) ở bậc đất có độ cao gốc g. */
   surface(x, z, g) { return this.terrain.sample(x, z)?.y ?? this.terrain.land(x, z, g + 0.6) ?? g; }
 
@@ -325,6 +352,7 @@ export class WorldMap {
     }
     this.shiftNow = false;
     this.mow.update(dt);
+    this.moveSails(dt);
   }
 }
 export { WATER };
