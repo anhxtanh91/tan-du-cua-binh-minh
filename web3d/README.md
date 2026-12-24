@@ -49,6 +49,7 @@ Bờ biển phía nam và Chương 2.
 - Cọ "Hạ thấp núi": nét có `h` âm trong danh sách `peaks`.
 - Đất phía nam: `src/map/south.js` (bờ vịnh, rừng Blackmist, tên vùng). Vịnh là đỉnh biển có sẵn (`Terrain.native`), không ghi vào bản đồ trừ chỗ đã sửa. Đường và Bến Cảng nằm trong `public/map/ch1.json` (version 3); bản nháp cũ được `widen()` ghép thêm phần này.
 - `src/map/barriers.js`: vật chắn đường (đá tảng, sạt lở, hố sụp, cây đổ), nhập vào bảng `BUILD` của `props.js`. Khối va chạm cao 3 m để người chơi không trèo qua.
+- `src/map/stilts.js`: làng chài nhà sàn (33 vật trong nhóm "Làng chài nhà sàn"). Sàn khai báo mặt đứng bằng `k.floor(x, z, w, d, y)`; đồ đặt trong F2 rơi đúng lên mặt đó và lên xuống theo sàn.
 - Cọ vẽ cây (tab "Vẽ cây"): `src/editor/treeBrush.js` rải cây thưa đều theo độ dày, chừa nước, vách, đường đã tô, nhà; xoá được cả cây có sẵn. Cây, đá đặt thêm vẽ gộp bằng InstancedMesh trong `src/map/grove.js`.
 - Chém bụi, cỏ: `src/map/mow.js` cắt cây quanh nhát kiếm và sóng kiếm Q rồi cho lá văng (hình lá vẽ tay trong `src/map/leafArt.js`). Cây mọc lại sau 3 phút khi Kael ở xa hơn 25 m; mở F2 thì hiện lại hết, không ghi vào bản đồ.
 - Xương: `src/map/bones.js` thay hộp trắng của bản nướng (hang sói, hầm mộ tầng hai) bằng sọ, lồng ngực, đốt sống, hàm, xương ống; giữ nguyên tâm và đáy nên bản đồ đã lưu vẫn khớp.

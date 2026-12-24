@@ -436,6 +436,22 @@ export class Editor {
     }
     return hit?.point ?? null;
   }
+  /** Chỗ con trỏ chỉ vào khi đặt hay dời vật: mặt sàn (map/stilts.js) che mặt đất hoặc mặt nước phía sau nó. */
+  spot(m, pre) {
+    const g = this.ground(m);
+    if (!pre || !this.map.stands(pre)) return g;
+    const r = this.rc.ray, a = new THREE.Ray(), I = new THREE.Matrix4(), up = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), p = new THREE.Vector3();
+    let best = g, bd = g ? g.distanceTo(r.origin) : 300;
+    for (const o of this.map.objects) for (const d of o.pre.decks ?? []) {
+      I.multiplyMatrices(o.obj.matrixWorld, d.M);
+      a.copy(r).applyMatrix4(I.clone().invert());
+      if (a.direction.y >= 0 || !a.intersectPlane(up, p) || Math.abs(p.x) > d.w || Math.abs(p.z) > d.d) continue;
+      p.applyMatrix4(I);
+      const t = p.distanceTo(r.origin);
+      if (t < bd) { bd = t; best = p.clone(); }
+    }
+    return best;
+  }
   onPlane(y) {
     this.rc.setFromCamera(this.mouse, this.ch.camera);
     const p = this.rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), new THREE.Vector3());
@@ -452,7 +468,12 @@ export class Editor {
       if (d < bd) { bd = d; best = res(); }
     };
     const box = new THREE.Box3();
-    for (const o of this.map.objects) if (o.pre.hill) { const q = this.rc.intersectObjects(o.obj.children, true)[0]; if (q && q.distance < bd + 1.5) { bd = q.distance; best = { t: 'obj', o }; } } else { box.copy(o.pre.box).applyMatrix4(o.obj.matrixWorld); test(box, () => ({ t: 'obj', o })); }
+    for (const o of this.map.objects) if (o.pre.hill) { const q = this.rc.intersectObjects(o.obj.children, true)[0]; if (q && q.distance < bd + 1.5) { bd = q.distance; best = { t: 'obj', o }; } } else if (o.pre.decks) {
+      // sàn rộng: chỉ tính khi chạm đúng ván, nhà, để bấm được đồ đặt trên sàn
+      if (!r.intersectBox(box.copy(o.pre.box).applyMatrix4(o.obj.matrixWorld), v)) continue;
+      const q = this.rc.intersectObjects(o.obj.children, true)[0];
+      if (q && q.distance < bd) { bd = q.distance; best = { t: 'obj', o }; }
+    } else { box.copy(o.pre.box).applyMatrix4(o.obj.matrixWorld); test(box, () => ({ t: 'obj', o })); }
     // đồi: khung hộp trùm cả cây cỏ đứng trước nó, nên chỉ tính khi tia nhìn chạm đúng vách hoặc mặt đồi
     const slope = (b) => { if (g && g.y > b.min.y + 0.3 && box.copy(b).expandByScalar(0.15).containsPoint(g)) { const d = g.distanceTo(r.origin); if (d < bd) { bd = d; return true; } } return false; };
     for (const e of this.map.prefabs.ents.values()) if (!this.map.prefabs.gone(e)) { if (e.hill && e.colIx.length) { if (slope(e.box)) best = { t: 'ent', e }; } else {
@@ -476,7 +497,7 @@ export class Editor {
       return;
     }
     // đang tô thì giữ nguyên độ cao lúc bắt đầu, để cọ không nhảy khi mảng đồi nhô lên dưới con trỏ
-    const g = this.drag?.k === 'land' || this.drag?.k === 'trees' ? this.onPlane(this.drag.h) : this.ground(this.mouse);
+    const g = this.drag?.k === 'land' || this.drag?.k === 'trees' ? this.onPlane(this.drag.h) : this.spot(this.mouse, this.tab === 'place' ? this.ghost?.pre : this.drag ? this.sel?.o?.pre : null);
     if (!g) { if (this.ghost) this.ghost.obj.visible = false; return; }
     if (this.tab === 'place' && this.ghost) {
       this.ghost.obj.visible = true;
@@ -515,11 +536,12 @@ export class Editor {
     if (e.button === 2) { this.look = true; return; }
     if (e.button !== 0) return;
     if (this.drag?.carry) { this.endDrag(); return; }
-    const g = this.ground(this.mouse);
+    const g = this.spot(this.mouse, this.tab === 'place' ? this.ghost?.pre : null);
     if (this.tab === 'pick') {
       const u = this.under();
       this.select(u);
-      if (u && g) this.drag = { k: 'move', from: g.clone(), moved: false };
+      const from = u && this.spot(this.mouse, u.o?.pre);
+      if (from) this.drag = { k: 'move', from: from.clone(), moved: false };
     } else if (this.tab === 'place') { if (this.ghost && g) this.put(g); } else if (this.tab === 'land') {
       if (g) {
         this.landDrag(g);

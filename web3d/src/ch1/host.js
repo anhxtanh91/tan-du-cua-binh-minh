@@ -153,11 +153,19 @@ export class Ch1Host extends Peacehaven {
     return new Dict({ zone: this._cur_zone, id: `sq_fish_${spot}`, label: `Câu cá • ${place}`, pos: $sub(p, this.ZONE_OFFSETS[this._cur_zone]), radius: 2 });
   }
 
-  /** Đứng trên hoặc sát cầu cảng, sàn cảng, chòi câu. */
-  _on_quay(p) { return this.map.objects.some((o) => /^xây:(cầu cảng|sàn cảng|chòi câu)/.test(o.p) && Math.hypot(o.x - p.x, o.z - p.z) < 6.5 * o.s); }
+  /** Đứng trên hoặc sát cầu cảng, sàn cảng, chòi câu, sàn của làng chài. */
+  _on_quay(p) { return this.map.objects.some((o) => /^xây:(cầu cảng|sàn cảng|chòi câu|sàn tre|nhà sàn|lối ván|góc làng chài|làng chài)/.test(o.p) && Math.hypot(o.x - p.x, o.z - p.z) < (/làng chài/.test(o.p) ? 10 : 6.5) * o.s); }
 
   // Đất người chơi đào thấp xuống không phải là rơi khỏi thềm làng.
   _snap_village_heights() { const p = this._player.position; if (!this.map?.terrain.sample(p.x, p.z)) super._snap_village_heights(); }
+
+  /** Bãi biển dốc xuống, cầu cảng, sàn tre nằm thấp hơn mặt đất gốc: đứng đúng trên mặt đó, không nhấc lên. */
+  _on_low_ground() {
+    const p = this._player.position, m = this.map;
+    if (!m || p.y > 0.05) return false;
+    const s = m.terrain.sample(p.x, p.z), g = m.placedTop(p.x, p.z, p.y + 0.4) ?? -99;
+    return g > -2.5 && Math.abs(p.y - g) < 0.4 && !(s?.wet && g < s.lev) || !!s && !s.wet && Math.abs(p.y - s.y) < 0.4;
+  }
 
   // Nhà, cây, vách che Kael tự thủng một lỗ quanh cậu ngay trong shader (bake.js), nên không cần làm mờ từng khối.
   _update_house_occlusion() {}
