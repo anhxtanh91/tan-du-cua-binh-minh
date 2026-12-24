@@ -23,8 +23,16 @@ export const MOBS = {
 export const readDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT)); } catch { return null; } };
 export async function loadMapData() {
   const own = readDraft();
-  if (own) return own;
-  try { return await (await fetch('./map/ch1.json')).json(); } catch { return {}; }
+  try { base = await (await fetch('./map/ch1.json')).json(); } catch { base = {}; }
+  return own ? widen(own) : base;
+}
+let base = {};
+/** Bản đồ kèm theo game, để "xoá hết" trở về. */
+export const baseMap = () => JSON.parse(JSON.stringify(base));
+/** Bản nháp lưu trước khi nới đất (version 1) chưa có núi, sông, đường ở phần đất mới: ghép vào, giữ nguyên mọi thứ người chơi đã đặt. */
+export function widen(own) {
+  if (own.version >= 2) return own;
+  return { ...own, version: 2, wide: base.terrain, peaks: [...(base.peaks ?? []), ...(own.peaks ?? [])], objects: [...(base.objects ?? []), ...(own.objects ?? [])] };
 }
 
 export class WorldMap {
@@ -51,7 +59,8 @@ export class WorldMap {
     for (const o of [...this.objects]) this.remove(o);
     for (const r of [...this.removed]) this.restore(r);
     this.terrain.mesa.load(d.mesa);
-    this.terrain.load(d.terrain);
+    this.terrain.peaks.load(d.peaks);
+    this.terrain.load(d.terrain, d.wide);
     for (const r of d.removed || []) this.erase(r);
     for (const o of d.objects || []) this.add({ ...o });
     this.spawns = (d.spawns || []).filter((s) => MOBS[s.k]).map((s) => ({ ...s }));
@@ -61,12 +70,13 @@ export class WorldMap {
   toJSON() {
     const r = (v) => Math.round(v * 1000) / 1000;
     return {
-      version: 1,
+      version: 2,
       objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s) })),
       removed: [...this.removed],
       spawns: this.spawns.map((s) => ({ k: s.k, x: r(s.x), y: r(s.y), z: r(s.z), n: s.n, r: s.r })),
       terrain: this.terrain.toJSON(),
       mesa: this.terrain.mesa.toJSON(),
+      peaks: this.terrain.peaks.toJSON(),
     };
   }
   save() { try { localStorage.setItem(DRAFT, JSON.stringify(this)); return true; } catch { return false; } }
@@ -89,7 +99,9 @@ export class WorldMap {
     return o;
   }
   place(o) {
-    o.y = this.surface(o.x, o.z, o.g) + o.dy;
+    // cầu (chân dài hơn 3 m) gác theo mặt bờ chứ không chìm xuống lòng sông
+    const s = this.terrain.sample(o.x, o.z);
+    o.y = (s?.wet && o.dy < -3 ? s.b : this.surface(o.x, o.z, o.g)) + o.dy;
     o.obj.position.set(o.x, o.y, o.z);
     // cây, đá là hình đứng quay về máy quay: xoay tức là lật ngang
     const flip = o.pre.sprite && Math.round(o.r / 15) % 2 !== 0;

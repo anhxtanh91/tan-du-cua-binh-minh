@@ -1,0 +1,74 @@
+// Đất mở rộng quanh bản đồ nướng sẵn, theo bản đồ lục địa: phía bắc và đông bắc là Dãy Photonic, phía đông và nam
+// là đồng cỏ với các lùm rừng (đường đi Trấn Dawnlight, Bến Cảng), phía tây là biển.
+// Núi, sông và đường ở đây nằm trong public/map/ch1.json nên sửa được bằng F2; file này chỉ lo nền đất, cây và biển.
+import * as THREE from 'three';
+
+export const LAND = { x0: -189.5, x1: 200, z0: -170, z1: 170 };
+const OLD = { x0: -189.8, x1: 65.2, z0: -88, z1: 78 };       // nền đất nướng sẵn (PeacehavenValley/ground_body)
+const STRIPS = [[OLD.x1, LAND.z0, LAND.x1, LAND.z1], [LAND.x0, LAND.z0, OLD.x1, OLD.z0], [LAND.x0, OLD.z1, OLD.x1, LAND.z1]];
+
+/** Lùm rừng: tâm, bán kính, số cây (theo mảng rừng trên bản đồ lục địa). */
+const GROVES = [[92, -58, 17, 46], [88, 12, 12, 26], [150, 40, 20, 60], [84, 74, 15, 38], [168, -8, 14, 32], [-110, 112, 26, 90], [-52, 98, 16, 44], [-160, 100, 18, 50], [20, 128, 20, 58], [70, 140, 17, 44], [-20, 152, 14, 32], [-92, 152, 18, 46], [165, 128, 18, 48], [-168, 146, 14, 30]];
+/** Lối đi phải chừa trống: đường và sông trong ch1.json. */
+export const ROAD = [[43, 16], [50, 19], [60, 22], [78, 26], [94, 34], [103, 36], [112, 36], [121, 36], [130, 46], [140, 66], [148, 90], [154, 114], [162, 138], [172, 168]];
+export const HARBOUR = [[9, 44.5], [13, 58], [8, 76], [8, 88], [8, 98], [8, 108], [2, 119], [-24, 126], [-62, 124], [-108, 138], [-142, 134], [-187, 130]];
+export const RIVER = [[126, -108], [120, -92], [126, -76], [118, -60], [122, -42], [112, -24], [116, -4], [110, 14], [112, 26], [112, 46], [103, 60], [106, 76], [98, 92], [84, 106], [60, 112], [38, 104], [20, 98], [-2, 98], [-13, 90], [-14.3, 81], [-13.8, 75]];
+
+function away(x, z, line, d) {
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, az] = line[i], bx = line[i + 1][0] - ax, bz = line[i + 1][1] - az, t = Math.min(1, Math.max(0, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
+    if (Math.hypot(ax + bx * t - x, az + bz * t - z) < d) return false;
+  }
+  return true;
+}
+const rnd = (() => { let s = 20261224; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; });
+
+/** Thêm nút cây cỏ và va chạm nền vào dữ liệu nướng, trước khi dựng thế giới. */
+export function extendData(d) {
+  if (d.frontier) return;
+  d.frontier = true;
+  const r = rnd(), add = (n) => d.nodes.push({ zone: '', ...n }), I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  STRIPS.forEach(([x0, z0, x1, z1], i) => add({ t: 'col', body: 'StaticBody3D', layer: 1, name: 'col', path: `Frontier${i}/ground_body/col`, box: [x1 - x0, 2, z1 - z0], xf: [...I, (x0 + x1) / 2, -1, (z0 + z1) / 2] }));
+  const pick = (re) => { const m = new Map(); for (const n of d.nodes) if (n.t === 'sprite' && n.path.startsWith('PeacehavenValley/@') && re.test(n.tex) && !m.has(n.tex)) m.set(n.tex, n); return [...m.values()]; };
+  const pines = pick(/octo\/pine_\d\.png/), clumps = pick(/octo\/grass_clump\.png/);
+  let id = 0;
+  const free = (x, z, m) => x > LAND.x0 + 3 && x < LAND.x1 - 2 && z > LAND.z0 + 2 && z < LAND.z1 - 2 && !(x < OLD.x1 + 2 && z > OLD.z0 && z < OLD.z1 + 2) && away(x, z, ROAD, m) && away(x, z, HARBOUR, m) && away(x, z, RIVER, m + 2.5);
+  const put = (src, x, z, k, trunk) => {
+    const path = `Frontier/${trunk ? 'pine' : 'grass'}_${id++}`;
+    add({ ...src, zone: '', name: path.slice(9), path, xf: [k, 0, 0, 0, k, 0, 0, 0, k, x, 0, z] });
+    if (trunk) add({ t: 'col', body: 'StaticBody3D', layer: 1, name: 'col', path: `${path}/col`, cyl: [0.32, 3], xf: [...I, x, 1.5, z] });
+  };
+  for (const [cx, cz, R, n] of GROVES) {
+    const at = [];
+    for (let q = 0; q < n * 6 && at.length < n; q++) {
+      const a = r() * Math.PI * 2, e = R * Math.sqrt(r()), x = cx + Math.cos(a) * e * 1.25, z = cz + Math.sin(a) * e;
+      if (!free(x, z, 3.4) || at.some(([u, w]) => Math.hypot(u - x, w - z) < 2.5)) continue;
+      at.push([x, z]);
+      put(pines[Math.floor(r() * pines.length)], x, z, 0.9 + r() * 0.4, true);
+    }
+  }
+  // cây lẻ và bụi cỏ rải trên đồng
+  for (let q = 0; q < 1500; q++) {
+    const x = LAND.x0 + r() * (LAND.x1 - LAND.x0), z = LAND.z0 + 78 + r() * (LAND.z1 - LAND.z0 - 78), tree = q % 9 === 0;
+    if (free(x, z, tree ? 4 : 2.2)) put(tree ? pines[Math.floor(r() * pines.length)] : clumps[0], x, z, 0.9 + r() * 0.35, tree);
+  }
+}
+
+/** Mặt cỏ nối liền với nền cũ (cùng vật liệu, vân theo toạ độ thế giới) và mặt biển phía tây. */
+export function buildFrontier(world, sea) {
+  const zone = world.zoneGroup(''), n = world.d.nodes.find((q) => q.path === 'PeacehavenValley/ground'), mat = world.buildMesh(n).material;
+  const quad = (x0, z0, x1, z1, y, m) => {
+    const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2);
+    g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
+    g.setAttribute('deepness', new THREE.Float32BufferAttribute([1.2, 0, 1.2, 0], 1));   // phía đông là mép nước
+    const o = new THREE.Mesh(g, m);
+    o.receiveShadow = true;
+    zone.add(o);
+  };
+  const out = 60;      // mặt cỏ vẽ quá mép đi được, để nhìn ra không thấy khoảng trống
+  quad(OLD.x1, LAND.z0, LAND.x1 + out, LAND.z1 + out, 0, mat); quad(LAND.x0, LAND.z0, OLD.x1, OLD.z0, 0, mat); quad(LAND.x0, OLD.z1, OLD.x1, LAND.z1 + out, 0, mat);
+  quad(-201, -230, LAND.x0 + 0.1, 230, -0.3, sea);
+  const deep = new THREE.PlaneGeometry(140, 460).rotateX(-Math.PI / 2).translate(-271, -0.3, 0);
+  deep.setAttribute('deepness', new THREE.Float32BufferAttribute([1.2, 1.2, 1.2, 1.2], 1));
+  zone.add(new THREE.Mesh(deep, sea));
+}

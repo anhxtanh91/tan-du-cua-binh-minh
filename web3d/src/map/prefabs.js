@@ -80,16 +80,25 @@ export class Prefabs {
     physics.setRemoved(e.colIx, off);
   }
 
-  /** Mẫu để đặt: {make() -> Object3D, cols: [{n, M}], lights, box, sprite}. id: "spr:ảnh" hoặc ref của vật có sẵn. */
+  /** Mẫu để đặt: {make() -> Object3D, cols: [{n, M}], lights, box, sprite}. id: "spr:ảnh", "rào:ref+ref…" hoặc ref của vật có sẵn. */
   get(id) {
     if (this.cache.has(id)) return this.cache.get(id);
-    let nodes, cols, at, sprite = false;
+    let nodes, cols, at, sprite = false, span = 0;
     if (id.startsWith('spr:')) {
       const s = this.sprites.get(id.slice(4));
       if (!s) { this.cache.set(id, null); return null; }
       const owner = s.list.map((n) => this.ents.get(entKey(n))).find((e) => e?.sprite && e.colIx.length);
       const n = owner?.sprite ?? s.node;
       nodes = [n]; cols = owner?.cols ?? []; at = new THREE.Vector3(...n.xf.slice(9)); sprite = true;
+    } else if (id.startsWith('rào:')) {
+      const list = id.slice(4).split('+').map((q) => this.find(q));
+      if (list.some((e) => !e)) { this.cache.set(id, null); return null; }
+      const b = new THREE.Box3();
+      for (const e of list) b.union(e.box);
+      nodes = list.flatMap((e) => e.nodes);
+      at = b.getCenter(new THREE.Vector3()).setY(b.min.y + 0.02);
+      span = b.max.x - b.min.x - 0.11;            // từ tim cọc đầu tới tim cọc cuối
+      cols = [{ box: [span, 1.2, 0.16], xf: [1, 0, 0, 0, 1, 0, 0, 0, 1, at.x, at.y + 0.6, at.z] }];
     } else {
       const e = this.find(id);
       if (!e) { this.cache.set(id, null); return null; }
@@ -127,7 +136,7 @@ export class Prefabs {
       }
       return grp;
     };
-    const p = { make, sprite, lights, box, cols: cols.map((n) => ({ n, M: local(n) })) };
+    const p = { make, sprite, span, lights, box, cols: cols.map((n) => ({ n, M: local(n) })) };
     this.cache.set(id, p);
     return p;
   }

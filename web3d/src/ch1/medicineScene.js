@@ -107,7 +107,7 @@ export class MedicineScene extends GdNode {
       const half = img.duplicate();
       half.flip_x();
       img.fill_rect(new Rect2i(33, 41, 15, 16), Color.TRANSPARENT);
-      img.blit_rect(half, new Rect2i(33, 41, 15, 16), new Vector2i(33, 41));
+      img.blit_rect(half, new Rect2i(31, 41, 15, 16), new Vector2i(33, 41));   // trục thân ở x = 32,5
       return;
     }
     if (dir === 0) {

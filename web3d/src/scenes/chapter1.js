@@ -18,6 +18,8 @@ import { GS } from '../ch1/gameState.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import { WitherView } from '../ch1/witherView.js';
 import { loadMapData, WorldMap } from '../map/worldMap.js';
+import { buildFrontier, extendData } from '../map/frontier.js';
+import { waterMaterial } from '../map/terrain.js';
 import { Editor } from '../editor/editor.js';
 
 const N_LIGHTS = 8;
@@ -62,6 +64,7 @@ export class Chapter1 {
     g.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     g.renderer.toneMappingExposure = 1.9;
     this.buildLights();
+    extendData(this.data);
     this.world = new BakedWorld(this.data).build({ live: true });
     s.add(this.world.group);
     this.physics = new Physics(this.world.colliders.filter(({ n }) => n.body === 'StaticBody3D'), this.data.bin);
@@ -89,6 +92,7 @@ export class Chapter1 {
 
     this.map = host.map = new WorldMap(this.world, this.physics, host, this.mapData);
     host.water = new Water(this.world, this.map.terrain);
+    buildFrontier(this.world, waterMaterial());
     this.editor = new Editor(this);
 
     const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')

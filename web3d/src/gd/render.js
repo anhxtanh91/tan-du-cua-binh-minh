@@ -139,7 +139,12 @@ export class MeshInstance3D extends Node3D {
         if (this._m0 === undefined) this._m0 = mat; // vật liệu gốc đã có sẵn trong lưới nướng
         else if (this._cur && mat && this._m0 !== mat) this._cur.traverse((o) => { if (o.isMesh) o.material = mat; });
       } else if (geo && mat) { this._cur = new THREE.Mesh(geo, mat); this._cur.castShadow = !!this.cast_shadow && !mat.transparent; this._cur.receiveShadow = mo?.shading_mode !== 0; }
-      if (this._cur) { this._cur.renderOrder = mo?.render_priority || 0; this._o3.add(this._cur); }
+      if (this._cur) {
+        this._cur.renderOrder = mo?.render_priority || 0;
+        // vòm kết giới trùm cả làng: vẽ trước mặt nước, kẻo nước mới đào bị bạc màu
+        const g = this._cur.geometry;
+        if (mat?.transparent && g) { if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius * Math.max(this.scale.x, this.scale.y, this.scale.z) > 20) this._cur.renderOrder = -2; }
+        this._o3.add(this._cur); }
     }
     if (this._cur && mo?.billboard_mode) faceCam(this._cur, this);
   }

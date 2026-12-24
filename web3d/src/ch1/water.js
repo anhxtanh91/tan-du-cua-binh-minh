@@ -38,14 +38,14 @@ export class Water {
       const d = Math.hypot(c.x - p.x, c.z - p.z);
       if (d > REACH || !ok(c.y) || (best && d >= best.d)) continue;
       const e = this.terrain.sample(c.x, c.z);
-      if (e && e.y > c.y) continue; // khúc suối này đã bị lấp
+      if (e && !e.wet) continue; // khúc suối này đã bị lấp
       best = { d, zone };
     }
     for (const r of RINGS) {
       if (best && best.d <= r) break;
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2, e = this.terrain.sample(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r);
-        if (e?.wet && ok(e.b)) { best = { d: r, zone: '' }; break; }
+        if (e?.wet && ok(e.lev)) { best = { d: r, zone: '' }; break; }
       }
     }
     return this.hit = best;
