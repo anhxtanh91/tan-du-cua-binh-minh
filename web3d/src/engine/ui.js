@@ -5,7 +5,7 @@ import { BASE } from '../materials.js';
 
 const css = /* css */`
 #ui { position: fixed; left: 0; top: 0; width: 480px; height: 270px; transform-origin: 0 0; pointer-events: none;
-  font-family: 'Segoe UI', 'Noto Sans', Tahoma, sans-serif; color: #fff; overflow: hidden; z-index: 5; }
+  font-family: 'Segoe UI', 'Noto Sans', Tahoma, sans-serif; color: #fff; z-index: 5; }
 #ui * { box-sizing: border-box; }
 .ol { text-shadow: 0 0 1px #000, 0.6px 0.6px 0 #000, -0.6px -0.6px 0 #000, 0.6px -0.6px 0 #000, -0.6px 0.6px 0 #000; }
 #ui-vitals { position: absolute; left: 2px; top: 2px; transform: scale(0.68); transform-origin: 0 0; }
@@ -43,15 +43,17 @@ const css = /* css */`
   background: rgba(26,26,31,0.86); border: 1px solid rgba(217,184,102,0.75); border-radius: 3px; font-size: 7px; font-weight: 600; white-space: nowrap; }
 #ui-head .k { width: 11px; height: 11px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #ffe69a;
   border-radius: 2px; color: #ffe69a; background: rgba(46,41,31,0.9); font-size: 7px; }
-.fxl { position: absolute; left: 0; top: 0; width: 480px; height: 270px; }
-#ui-bar-top, #ui-bar-bot { position: absolute; left: 0; width: 480px; height: 26px; background: #050208; transition: transform .35s; }
-#ui-bar-top { top: -26px; } #ui-bar-bot { top: 270px; }
+/* --ox, --oy: phần cửa sổ thừa ra ngoài khung 480x270 (fit()), để lớp phủ và dải đen ôm sát mép màn hình */
+.fxl { position: absolute; left: calc(-1 * var(--ox)); top: calc(-1 * var(--oy)); right: calc(-1 * var(--ox)); bottom: calc(-1 * var(--oy)); overflow: hidden; }
+#ui.cine #ui-vitals, #ui.cine #ui-obj { visibility: hidden !important; }
+#ui-bar-top, #ui-bar-bot { position: absolute; left: calc(-1 * var(--ox)); right: calc(-1 * var(--ox)); height: 26px; z-index: -1; background: #050208; transition: transform .35s; }
+#ui-bar-top { top: calc(-26px - var(--oy)); } #ui-bar-bot { bottom: calc(-26px - var(--oy)); }
 #ui-fade { background: #050208; opacity: 1; }
 #ui-flash { background: #fff; opacity: 0; }
 `;
 
 const PORTRAITS = [
-  ['Haldor', 'haldor.webp'], ['Orin', 'orin_bees.webp'],
+  ['Haldor', 'haldor'], ['Orin', 'orin_bees'], ['Eron', 'eron'], ['Mira', 'mira'],
   ['Kael', 'kael'], ['???', 'kael'],
   ['Vệ Thần', 'guardian'], ['Clara', 'clara'], ['Julian', 'noble'], ['Soren', 'mage'], ['Mort', 'elder', 'brightness(0.82)'],
   ['Người Đàn Ông Tị Nạn', 'porter', 'brightness(0.8)'],
@@ -61,9 +63,20 @@ const PORTRAITS = [
   ['Lính gác', 'guard'], ['Bram', 'merchant'], ['Toma', 'merchant'], ['Thương nhân', 'merchant'], ['Bóng Ma Non', 'wraith'],
   ['Malakor', 'malakor'], ['Tide', 'elder'], ['Hanna', 'lady'], ['Doran', 'lord'], ['Lena', 'noble', 'brightness(0.4)'],
   ['Aldous', 'mage'], ['Vex', 'ranger', 'brightness(0.65)'], ['Fenn', 'porter'], ['Rolf', 'guard'], ['Lính canh', 'guard'],
-  ['Người phụ nữ tị nạn', ''], ['Đứa trẻ tị nạn', ''], // chưa có chân dung: không hiện bán thân người khác
+  ['Người phụ nữ tị nạn', 'refugee_woman'], ['Đứa trẻ', 'village_boy'],
   ['khuân vác', 'porter'], ['Dân chài', 'porter'], ['tị nạn', 'ranger', 'brightness(0.75)'], ['Người bệnh', 'ranger', 'brightness(0.65)'],
 ];
+
+/** Vị trí mặt trong ảnh bán thân (theo chiều cao 456): [y mắt, khoảng mắt tới miệng, x giữa mặt]. Nhờ đó mọi nhân vật hiện mặt to bằng nhau. */
+const FACES = {
+  haldor: [145, 80, 292], aelion: [80, 44, 200], clara: [147, 60, 225], elder: [110, 58, 272], elder_f: [142, 65, 155],
+  eron: [137, 68, 290], garan: [87, 51, 225], guard: [133, 54, 202], kael: [121, 55, 307], kael_prologue: [123, 56, 325],
+  lady: [139, 68, 242], lord: [143, 68, 170], lyra: [108, 51, 285], lyra_dark: [80, 42, 307], mage: [121, 59, 145],
+  malakor: [73, 44, 377], merchant: [145, 67, 270], mira: [129, 66, 280], noble: [105, 61, 255], orin_bees: [164, 70, 230],
+  porter: [112, 59, 267], ranger: [125, 59, 270], refugee_woman: [179, 69, 295], thrain: [151, 47, 287], village_boy: [180, 76, 220],
+  wraith: [100, 58, 260], guardian: [162, 50, 294],
+};
+const FACE = 19;          // khoảng mắt tới miệng trên khung hình 480x270
 
 /** Bỏ mọi đoạn trong ( ) (ghi chú kịch bản cho người làm game) và dọn khoảng trắng thừa. */
 export function stripNotes(t) {
@@ -121,6 +134,9 @@ export class UI {
   fit() {
     const k = Math.min(innerWidth / 480, innerHeight / 270);
     this.scale = k;
+    // dư 0.5 đơn vị để làm tròn điểm ảnh không hở mép
+    this.root.style.setProperty('--ox', `${(innerWidth / k - 480) / 2 + 0.5}px`);
+    this.root.style.setProperty('--oy', `${(innerHeight / k - 270) / 2 + 0.5}px`);
     this.root.style.transform = `translate(${(innerWidth - 480 * k) / 2}px, ${(innerHeight - 270 * k) / 2}px) scale(${k})`;
   }
 
@@ -205,23 +221,24 @@ export class UI {
     let hit = null;
     for (const e of PORTRAITS) if (speaker === e[0] || (e[0] !== 'Lyra' && speaker.includes(e[0]))) { hit = e; break; }
     const b = this.el.bust;
-    if (!hit?.[1]) { b.style.display = 'none'; return; }
+    if (!hit) { b.style.display = 'none'; return; }
     let id = hit[1];
     if (id === 'kael' && this.prologue) id = 'kael_prologue';
-    const file = id.includes('.') ? id : id + '.png';
-    b.onload = () => {
-      const hd = b.naturalHeight > 220;
-      const bh = hd ? 152 : b.naturalHeight;
-      const bw = hd ? Math.round((bh * b.naturalWidth) / b.naturalHeight) : b.naturalWidth;
-      b.style.height = bh + 'px';
-      b.style.width = bw + 'px';
-      b.style.left = '46px';
-      b.style.top = `${196 + 20 - bh}px`;
+        b.onload = () => {
+      const hd = b.naturalHeight > 220, f = hd && FACES[id], k = f ? FACE / f[1] : hd ? 152 / 456 : 1;
+      const bh = (hd ? 456 : b.naturalHeight) * k, bw = (bh * b.naturalWidth) / b.naturalHeight;
+      // chân ảnh khuất sau khung thoại; ảnh dài thì chỉ hiện tới ngực, bụng cho mắt mọi người gần ngang nhau
+      const top = f ? Math.max(196 + 12 - bh, 196 - 88 - f[0] * k) : 196 + 20 - bh;
+      b.style.height = `${bh}px`;
+      b.style.width = `${bw}px`;
+      b.style.left = `${f ? Math.max(8, 135 - f[2] * k) : 46}px`;
+      b.style.top = `${top}px`;
+      b.style.clipPath = `inset(0 0 ${Math.max(0, top + bh - 212)}px 0)`;
       b.style.imageRendering = hd ? 'auto' : 'pixelated';
       b.style.display = 'block';
     };
     b.style.filter = hit[2] || '';
-    b.src = `${BASE}portraits/${file}`;
+    b.src = `${BASE}portraits/${id}.png`;
   }
   advance() {
     const d = this.dialog;
@@ -291,6 +308,7 @@ export class UI {
 
   // ------------------------------------------------------------ hiệu ứng màn hình
   cinemaBars(on, dur = 0.35) {
+    this.root.classList.toggle('cine', on);
     for (const [el, dy] of [[this.el.barTop, 26], [this.el.barBot, -26]]) {
       el.style.transition = `transform ${dur}s`;
       el.style.transform = on ? `translateY(${dy}px)` : 'none';

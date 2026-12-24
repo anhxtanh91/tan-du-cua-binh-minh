@@ -1,357 +1,611 @@
-"""Sprite thú nhỏ cho thế giới three.js: chó, mèo (2 màu lông), sóc.
+"""Sprite thú 2D pixel của bản three.js: chó (3 bộ lông), mèo (2 màu), sóc, chim sẻ.
 
-Vẽ pixel-art nhìn ngang (quay sang phải; game lật ngang khi đi sang trái) từ các khối hình
-(thân, đầu, chân, đuôi), rồi tô sáng mép trên, tối mép dưới và viền sẫm 1 px như sprite dân làng.
+Vẽ tay từng điểm ảnh bằng lưới chữ, cùng cỡ điểm ảnh (0,035 m), viền sẫm và cách tô mảng màu như dân làng.
+Mỗi khung ghép từ các mảnh: đuôi, chân sau xa, thân, chân gần, đầu; viền ngoài thêm sau cùng.
 
-Mỗi sheet là một hàng ngang các ô, chân chạm đáy ô (dòng cuối là mặt đất).
-  dog.png      32x24 x 18: 0-1 đứng thở, 2-5 đi, 6-9 chạy, 10-11 ngồi vẫy đuôi, 12-13 đánh hơi,
-                            14-15 nằm ngủ, 16 sủa, 17 nằm thức
-  cat_*.png    32x24 x 17: 0-1 đứng, 2-5 đi, 6-9 chạy, 10-11 ngồi vẫy đuôi, 12-13 liếm chân,
-                            14-15 cuộn tròn ngủ, 16 vươn vai
-  squirrel.png 24x24 x 9 : 0-1 ngồi gặm hạt, 2-5 nhảy, 6-7 leo (đầu hướng lên), 8 ngồi ngó nghiêng
+Sheet: mỗi cột là một khung hình, mỗi hàng là một hướng nhìn: 0 S (mặt về người chơi), 1 E (sang phải), 2 N (quay lưng).
+Hướng tây do game lật ngang. Bảng cột được ghi ra web3d/src/animalSheets.json để game đọc.
 
 Chạy: python3 tools/gen_animals.py  ->  assets/hd2d/animals/
 """
-import math
+import json
 import os
+import sys
 
-import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
-OUT = os.path.join(os.path.dirname(__file__), "..", "assets", "hd2d", "animals")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from dog_sprite import CELL as DOG_CELL, COATS as DOGS, frame as dog_frame  # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+OUT = os.path.join(ROOT, "assets", "hd2d", "animals")
+TABLE = os.path.join(ROOT, "web3d", "src", "animalSheets.json")
+INK = (43, 20, 24)      # viền của dân làng
 
 
-class Canvas:
-    def __init__(self, w, h):
-        self.w, self.h = w, h
-        self.img = np.zeros((h, w, 4), np.uint8)
-        self.mask = np.zeros((h, w), bool)    # vùng thân để tô sáng/tối
-        self.flat = np.zeros((h, w), bool)    # chi tiết không bị tô lại (mắt, mũi)
+def grid(text):
+    return [r for r in text.strip("\n").split("\n")]
 
-    def _put(self, m, col, body=True):
-        self.img[m] = (*col, 255)
-        if body:
-            self.mask |= m
-            self.flat &= ~m
-        else:
-            self.flat |= m
 
-    def ellipse(self, cx, cy, rx, ry, col, body=True):
-        yy, xx = np.mgrid[0:self.h, 0:self.w]
-        m = ((xx + 0.5 - cx) / rx) ** 2 + ((yy + 0.5 - cy) / ry) ** 2 <= 1.0
-        self._put(m, col, body)
+class Cel:
+    """Một khung hình: toạ độ x từ trái, y tính từ mặt đất lên (0 = hàng chân)."""
 
-    def poly(self, pts, col, body=True):
-        im = Image.new("L", (self.w, self.h), 0)
-        ImageDraw.Draw(im).polygon([(x, y) for x, y in pts], fill=255)
-        self._put(np.array(im) > 0, col, body)
+    def __init__(self, w, h, pal):
+        self.w, self.h, self.pal, self.px = w, h, pal, {}
 
-    def line(self, pts, width, col, body=True):
-        """Đường gấp khúc dày `width` px (chân, đuôi)."""
-        yy, xx = np.mgrid[0:self.h, 0:self.w]
-        m = np.zeros((self.h, self.w), bool)
-        r = width / 2.0
-        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-            dx, dy = x1 - x0, y1 - y0
-            L2 = dx * dx + dy * dy or 1e-6
-            t = np.clip(((xx + 0.5 - x0) * dx + (yy + 0.5 - y0) * dy) / L2, 0, 1)
-            px, py = x0 + t * dx, y0 + t * dy
-            m |= (xx + 0.5 - px) ** 2 + (yy + 0.5 - py) ** 2 <= r * r
-        self._put(m, col, body)
-
-    def pixel(self, x, y, col):
-        x, y = int(round(x)), int(round(y))
+    def dot(self, x, y, k):
         if 0 <= x < self.w and 0 <= y < self.h:
-            self.img[y, x] = (*col, 255)
-            self.flat[y, x] = True
+            self.px[(x, y)] = self.pal[k]
 
-    def finish(self, light, dark, outline):
-        a = self.img[:, :, 3] > 0
-        body = self.mask & a & ~self.flat
-        up = np.zeros_like(a)
-        up[1:] = a[:-1]
-        down = np.zeros_like(a)
-        down[:-1] = a[1:]
-        top_edge = body & ~up
-        bot_edge = body & ~down
-        # sáng ở mép trên, tối ở mép dưới: pha màu chứ không thay hẳn để giữ màu từng phần
-        for m, tgt, k in ((top_edge, light, 0.55), (bot_edge, dark, 0.6)):
-            c = self.img[m][:, :3].astype(float)
-            self.img[m, :3] = (c * (1 - k) + np.array(tgt) * k).astype(np.uint8)
-        # viền 1 px quanh hình
-        nb = np.zeros_like(a)
-        nb[1:] |= a[:-1]
-        nb[:-1] |= a[1:]
-        nb[:, 1:] |= a[:, :-1]
-        nb[:, :-1] |= a[:, 1:]
-        ring = nb & ~a
-        self.img[ring] = (*outline, 255)
-        return self.img
+    def put(self, rows, x, y, seam=None):
+        """Đặt mảnh có góc dưới bên trái ở (x, y); seam: màu đường ngăn khi mảnh đè lên phần đã vẽ."""
+        cells = {(x + i, y + len(rows) - 1 - j): c for j, r in enumerate(rows) for i, c in enumerate(r) if c not in ". "}
+        if seam:
+            for (cx, cy) in cells:
+                for q in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1)):
+                    if q in self.px and q not in cells:
+                        self.px[q] = self.pal[seam]
+        for (cx, cy), c in cells.items():
+            self.dot(cx, cy, c)
 
+    def line(self, pts, k, tip=None, wide=2):
+        """Nét dày `wide` điểm theo chiều ngang qua các điểm pts."""
+        path = []
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            n = max(abs(x1 - x0), abs(y1 - y0), 1)
+            path += [(round(x0 + (x1 - x0) * i / n), round(y0 + (y1 - y0) * i / n)) for i in range(n + 1)]
+        for i, (x, y) in enumerate(path):
+            c = tip if tip and i >= len(path) - 3 else k
+            for o in range(wide):
+                self.dot(x + o, y, c)
 
-def sheet(frames):
-    h, w = frames[0].shape[:2]
-    out = np.zeros((h, w * len(frames), 4), np.uint8)
-    for i, f in enumerate(frames):
-        out[:, i * w:(i + 1) * w] = f
-    return Image.fromarray(out, "RGBA")
+    def leg(self, x, top, foot, far=False, sock=2, lift=0, toe=1):
+        """Chân dày 2 điểm từ (x, top) xuống đất, bàn chân lệch `foot`, nhấc `lift`."""
+        a, b, s = ("c", "c", "q") if far else ("b", "c", "p")
+        n = max(1, top - lift)
+        for y in range(top, lift - 1, -1):
+            o = round(foot * (top - y) / n)
+            low = y - lift < sock
+            self.dot(x + o, y, s if low else a)
+            self.dot(x + o + 1, y, s if low else b)
+        if toe:
+            self.dot(x + foot + 2 * toe if toe > 0 else x + foot - 1, lift, s)
 
-
-# ---------------------------------------------------------------- CHÓ
-DOG = dict(base=(176, 122, 66), light=(222, 176, 112), dark=(112, 72, 38), out=(48, 30, 20),
-           cream=(232, 206, 158), ear=(118, 74, 40), nose=(28, 18, 14), tongue=(214, 96, 96))
-
-
-def dog_frame(pose, t):
-    P = DOG
-    c = Canvas(32, 24)
-    G = 23  # mặt đất
-    if pose in ("stand", "walk", "run", "sniff", "bark"):
-        bob = 0
-        legs = [0, 0, 0, 0]  # dịch bàn chân: sau-xa, trước-xa, sau-gần, trước-gần
-        tail = 0.6
-        hx, hy = 0, 0
-        rx = 8
-        if pose == "stand":
-            bob = t % 2 * 0.4
-            tail = 0.55 + 0.1 * (t % 2)
-        if pose == "walk":
-            s = [2, 0, -2, 0][t]
-            legs = [s, -s, -s, s]
-            bob = [0, 0.6, 0, 0.6][t]
-            tail = 0.5 + 0.2 * (t % 2)
-        if pose == "run":
-            s = [3, 1, -3, -1][t]
-            legs = [s + 1, s - 1, s + 2, s]
-            legs = [-3, 3, -2, 4] if t in (0, 1) else [2, -2, 3, -1]
-            bob = [0, -1, 0, -1][t]
-            rx = 9
-            tail = 0.15
-        if pose == "sniff":
-            hx, hy = 1.5, 6 + 0.5 * (t % 2)
-            tail = 0.4 + 0.5 * (t % 2)
-        if pose == "bark":
-            hy = -1
-            tail = 0.8
-        y0 = 16 + bob
-        # chân phía xa (tối hơn) vẽ trước
-        for (x, d) in ((11, legs[0]), (21, legs[1])):
-            c.line([(x, y0 - 1), (x + d, G - 1)], 2.2, P["dark"])
-        c.line([(8.5, 12 + bob), (8.5 - 6 * math.cos(tail), 12 + bob - 6 * math.sin(tail))], 2.2, P["base"])
-        c.ellipse(15.5, 13.5 + bob, rx, 4, P["base"])
-        c.ellipse(16, 16 + bob, 5, 1.6, P["cream"])
-        c.ellipse(21, 13.5 + bob, 3.5, 3.6, P["base"])
-        c.line([(22, 12 + bob), (23 + hx * 0.6, 9 + bob + hy * 0.7)], 4.5, P["base"])
-        c.ellipse(24.5 + hx, 8.5 + bob + hy, 3.6, 3.1, P["base"])
-        c.ellipse(27.8 + hx, 10 + bob + hy, 2.3, 1.6, P["cream"])
-        c.ellipse(22.6 + hx, 8.6 + bob + hy, 1.4, 2.6, P["ear"])
-        for (x, d) in ((9, legs[2]), (19, legs[3])):
-            c.line([(x, y0 - 1), (x + d, G - 1)], 2.2, P["base"])
-            c.pixel(x + d, G - 1, P["cream"])
-        c.pixel(29.6 + hx, 9.2 + bob + hy, P["nose"])
-        c.pixel(25.2 + hx, 7.4 + bob + hy, P["nose"])
-        if pose == "bark":
-            c.pixel(28.5, 11.4 + bob + hy, P["nose"])
-            c.pixel(27.5, 11.4 + bob + hy, P["tongue"])
-    elif pose == "sit":
-        wag = [1, -1][t % 2]
-        c.line([(9, 21.5), (4, 21.5 + wag)], 2.2, P["base"])
-        c.ellipse(12.5, 18.5, 5, 4.5, P["base"])          # mông
-        c.ellipse(15, 14.5, 4.2, 5.5, P["base"])          # thân dựng
-        c.ellipse(16.5, 16, 2.2, 4, P["cream"])
-        c.line([(17, 11), (19, 7.5)], 4.5, P["base"])
-        c.ellipse(20, 6.5, 3.6, 3.1, P["base"])
-        c.ellipse(23.3, 8, 2.3, 1.6, P["cream"])
-        c.ellipse(18.1, 6.6, 1.4, 2.6, P["ear"])
-        c.line([(18, 15), (18.5, G - 1)], 2.2, P["base"])
-        c.line([(16, 15), (16, G - 1)], 2.2, P["dark"])
-        c.ellipse(11, 21.5, 3, 1.6, P["base"])            # chân sau gập
-        c.pixel(25.1, 7.2, P["nose"])
-        c.pixel(20.7, 5.4, P["nose"])
-        c.pixel(23.5, 9.4, P["tongue"])
-    elif pose in ("sleep", "lie"):
-        br = 0.35 * (t % 2) if pose == "sleep" else 0
-        c.line([(8, 21.5), (3, 22)], 2.2, P["base"])
-        c.ellipse(15, 19.5 - br / 2, 8.5, 3.3 + br, P["base"])
-        c.ellipse(15.5, 21.5, 5.5, 1.2, P["cream"])
-        c.ellipse(26.5, 21.6, 2.8, 1.2, P["base"])        # chân trước duỗi
-        hy = 17.6 if pose == "sleep" else 15.8
-        c.ellipse(23.6, hy, 3.5, 3, P["base"])
-        c.ellipse(26.8, hy + 1.4, 2.2, 1.5, P["cream"])
-        c.ellipse(21.8, hy + 0.2, 1.4, 2.5, P["ear"])
-        c.pixel(28.6, hy + 0.7, P["nose"])
-        if pose == "sleep":
-            c.pixel(24, hy - 0.6, P["dark"])
-            c.pixel(25, hy - 0.6, P["dark"])
-        else:
-            c.pixel(24.4, hy - 1.1, P["nose"])
-    return c.finish(P["light"], P["dark"], P["out"])
+    def image(self):
+        im = Image.new("RGBA", (self.w, self.h))
+        for (x, y) in list(self.px):
+            for q in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                if q not in self.px and 0 <= q[0] < self.w and -1 <= q[1] < self.h - 1:
+                    im.putpixel((q[0], self.h - 2 - q[1]), INK + (255,))
+        for (x, y), c in self.px.items():
+            if y < self.h - 1:
+                im.putpixel((x, self.h - 2 - y), tuple(c) + (255,))
+        return im
 
 
-def gen_dog():
-    fr = [dog_frame("stand", 0), dog_frame("stand", 1)]
-    fr += [dog_frame("walk", i) for i in range(4)]
-    fr += [dog_frame("run", i) for i in range(4)]
-    fr += [dog_frame("sit", 0), dog_frame("sit", 1)]
-    fr += [dog_frame("sniff", 0), dog_frame("sniff", 1)]
-    fr += [dog_frame("sleep", 0), dog_frame("sleep", 1)]
-    fr += [dog_frame("bark", 0), dog_frame("lie", 0)]
-    return sheet(fr)
-
-
-# ---------------------------------------------------------------- MÈO
+# chữ: b lông chính, c lông trong bóng, a chỗ bắt nắng, d mảng sẫm (tai, lưng), e vằn/mép tối, p lông nhạt, q nhạt trong bóng,
+# w vòng cổ lông, k mắt mũi, g mống mắt, t lưỡi/tai trong
 CATS = {
-    "cat_grey": dict(base=(146, 142, 138), light=(196, 192, 184), dark=(92, 88, 86), out=(38, 36, 40),
-                     stripe=(98, 94, 94), cream=(222, 216, 204), eye=(126, 196, 92), nose=(196, 120, 120)),
-    "cat_orange": dict(base=(214, 136, 64), light=(242, 186, 112), dark=(140, 80, 36), out=(56, 32, 20),
-                       stripe=(170, 96, 42), cream=(240, 222, 190), eye=(120, 180, 80), nose=(206, 120, 110)),
+    "cat_grey": dict(a=(182, 178, 176), b=(150, 146, 146), c=(110, 104, 108), d=(92, 86, 92), e=(76, 68, 76), p=(246, 240, 228), q=(192, 184, 176), w=(246, 240, 228), g=(158, 214, 98)),
+    "cat_orange": dict(a=(250, 190, 112), b=(234, 154, 74), c=(190, 108, 48), d=(196, 108, 44), e=(158, 78, 36), p=(254, 240, 212), q=(218, 184, 144), w=(254, 240, 212), g=(120, 178, 84)),
 }
+SQUIRREL = dict(a=(236, 150, 82), b=(206, 108, 52), c=(154, 72, 38), d=(134, 60, 34), e=(110, 48, 30), p=(252, 236, 206), q=(208, 176, 142), n=(150, 100, 52), u=(244, 178, 110))
+SPARROW = dict(a=(190, 128, 78), b=(160, 102, 60), c=(116, 72, 46), d=(78, 50, 40), e=(60, 40, 36), p=(244, 236, 220), q=(204, 190, 170), h=(142, 74, 42), y=(226, 170, 78), l=(206, 142, 96))
+COMMON = dict(k=(34, 18, 22), t=(228, 128, 124), o=(255, 252, 244))
+
+# ------------------------------------------------------------------ chó
+CAT_HEAD_E = grid("""
+d....d..
+dd..dte.
+abeebeb.
+abbbbbbb
+bebbbgkb
+bbbbbgkp
+cebbpppt
+.cbqppq.
+""")
+CAT_HEAD_E_SHUT = [r.replace("gk", "bb") for r in CAT_HEAD_E[:5]] + grid("""
+bbbbbkkp
+cebbpppt
+.cbqppq.
+""")
+CAT_BODY_E = grid("""
+.bebbebbeb.
+bbebbebbebb
+abebbebbbbw
+bbbbbbbbbww
+cbbbbbbbbwq
+.cqqqqqqqq.
+""")
+CAT_HEAD_S = grid("""
+d.....d
+dd...dd
+dtdedtd
+abebebc
+bbebebc
+bgkbgkc
+bgkpgkc
+eppteqe
+.cpkpc.
+""")
+CAT_HEAD_S_SHUT = CAT_HEAD_S[:5] + grid("""
+bbbbbbc
+bkkpkkc
+eppteqe
+.cpkpc.
+""")
+CAT_HEAD_N = grid("""
+d.....d
+dd...dd
+ddbebdd
+abbebbc
+bbeeebc
+bbbebbc
+bbeeebc
+.cbebc.
+""")
+CAT_CHEST_S = grid("""
+bbwwwcc
+ebwwwce
+bbwpwcc
+ebqpqce
+.cqqqc.
+""")
+CAT_BACK_N = grid("""
+bbeeecc
+bbbebcc
+beeeeec
+bbbebcc
+.ccecc.
+""")
+CAT_SIT_E = grid("""
+....bbbww
+...ebbbww
+..bebbbww
+.ebbebbww
+.bbbebbwq
+bebbccbbq
+bbbcbbcb.
+bbbcbbcpp
+cbbbppcppp
+""")
+CAT_SIT_S = grid("""
+..bwwwc..
+.bbwwwcc.
+.ebwpwce.
+.bbwpwcc.
+bebwpwcec
+bbbbpbccc
+bebpqpcec
+cppppppqc
+""")
+CAT_SIT_N = grid("""
+..beeec..
+.bbbebcc.
+.beeeeec.
+.bbbebcc.
+bbeeeeecc
+bbbbebccc
+bbeeeeecc
+cbbbbbccc
+""")
+CAT_CURL = grid("""
+....ebbebbe....
+..bbebbebbebb..
+.bbebbebbebbbc.
+bbbbbbbbbbbbbcc
+bebbbbbbbbbbbce
+bbeebeebeebeecc
+.cbbebbebbebcc.
+""")
+
+# ------------------------------------------------------------------ sóc
+SQ_TAIL_UP = grid("""
+...uuu...
+.uuaaau..
+uaabbbau.
+uabbbbbu.
+uac.cbbau
+.u..cbbau
+....cbbau
+...cbbbau
+..cbbbau.
+..cbbbau.
+..ccbbb..
+...ccbb..
+""")
+SQ_SIT_E = grid("""
+.d.d....
+.dbdb...
+.abbbb..
+.bbbkbb.
+.bbbkbpk
+.cbbppp.
+..bbbp..
+.abbpnn.
+.bbbcnn.
+abbbppp.
+bbccbpp.
+bcbbbpq.
+cbbbbppp
+""")
+SQ_SIT_S = grid("""
+.d....d..
+.db..bd..
+.abbbbb..
+.bkbbkb..
+.bkppkb..
+.cpkkpc..
+..bppb...
+.abnnbc..
+.bbnnbc..
+abpppppc.
+bbpppppc.
+bcbpppbcc
+cppbbbppc
+""")
+SQ_SIT_N = grid("""
+.d....d..
+.db..bd..
+.abbbbc..
+.bbbbbc..
+.bbbbbc..
+.cbbbcc..
+..abbc...
+.abbbbc..
+.bbbbbc..
+abbbbbcc.
+bbbbbbcc.
+bbbbbbccc
+cppbbbppc
+""")
+SQ_HOP_1 = grid("""
+.uuu..........d.d..
+uaaabuu......dbdb..
+ubbbbbbuu.bbbabbbb.
+.cbbbbbbbbabbbbbkbb
+...cccbbbbbbbbbbkpk
+......cbbbbbbbcppp.
+......cbbcqqqbb....
+.....pp.......pp...
+""")
+SQ_HOP_2 = grid("""
+...uuu........d.d..
+.uuaaabu.bbb.dbdb..
+uabbbbbbbabbbabbbb.
+ubbbbbbbabbbbbbbkbb
+.ccccbbbbbbbbbbbkpk
+.....cbbbcbbbbcppp.
+......bbbbqcbb.....
+.......ppp.ppp.....
+""")
+SQ_HOP_S = grid("""
+..uuau...
+.uabbau..
+.d.bbd...
+.db..bd..
+.abbbbb..
+.bkbbkb..
+.bkppkb..
+.cpkkpc..
+.bpppbc..
+.bbppbc..
+.p....p..
+""")
+SQ_HOP_N = grid("""
+.d....d..
+.dbbbbd..
+.abbbbc..
+.bbuuac..
+.buaabuc.
+.uabbbau.
+.uabbbau.
+.uabbbau.
+..cbbbc..
+.p.ccc.p.
+""")
+SQ_CLIMB = [grid("""
+...d...d...
+...dbbbd...
+...abbbc...
+.p.bbbbc...
+.bbbbbbb...
+...abbbcbb.
+...abbbc.p.
+...abbbc...
+...bbbbcbb.
+.bbbbbbb.p.
+.p.uuau....
+..uabbau...
+..uabbau...
+..uabbau...
+..uabbau...
+...cbbc....
+"""), grid("""
+...d...d...
+...dbbbd...
+...abbbc...
+...bbbbc.p.
+...bbbbbbb.
+.bbabbbc...
+.p.abbbc...
+...abbbc...
+.bbbbbbc...
+.p.bbbbbbb.
+...uuau..p.
+..uabbau...
+..uabbau...
+..uabbau...
+..uabbau...
+...cbbc....
+""")]
+
+# ------------------------------------------------------------------ chim sẻ
+SP_IDLE_E = grid("""
+.....hhh..
+....hhhkh.
+....hppkyy
+.cbbbppp..
+dbbdbbpp..
+.dddbpppq.
+d..qppqq..
+....l.l...
+""")
+SP_PECK_E = [grid("""
+d.........
+ddbbbb....
+.dbdbbbhh.
+..dddbhhkh
+...qpphpky
+...qppp.py
+....l.l...
+"""), grid("""
+dd........
+.dbbbb....
+.ddbdbbhh.
+...ddbhhhh
+...qpphpkh
+...qppppky
+....l.l..y
+""")]
+SP_IDLE_S = grid("""
+..hhhh..
+.hhhhhh.
+.pkyykp.
+.pppppp.
+bbpddpcc
+bbppppcc
+.cppppc.
+..qppq..
+..l..l..
+""")
+SP_IDLE_N = grid("""
+..hhhh..
+.hhhhhh.
+.hhhhhh.
+.bbbbbc.
+bbdbdbcc
+bdbdbdcc
+.cddddc.
+...dd...
+..ldd.l.
+""")
+SP_FLY_E = [grid("""
+...dcb......
+...dcbb.....
+...dccbbhh..
+dd..dcbbhkh.
+.ddbbbbppkyy
+...cqppppp..
+.....qqq....
+............
+............
+"""), grid("""
+............
+............
+.........hh.
+dd..bbbbbhkh
+.ddcbdbbpkyy
+..dcdbbppp..
+...ddcbqq...
+...dccb.....
+...dcb......
+""")]
+SP_FLY_S = [grid("""
+db..........cd
+dbb..hhhh..bcd
+.dbbhhhhhhbcd.
+..dbpkyykpcd..
+....pppppp....
+....qppppq....
+.....qppq.....
+..............
+"""), grid("""
+..............
+.....hhhh.....
+....hhhhhh....
+..bbpkyykpcc..
+.dbbppppppccd.
+dbb.qppppq.ccd
+db...qppq...cd
+d............d
+""")]
+SP_FLY_N = [grid("""
+db..........cd
+dbb..hhhh..bcd
+.dbbhhhhhhbcd.
+..dbbbbbbccd..
+....bdbdbc....
+....cddddc....
+.....dddd.....
+.....d..d.....
+"""), grid("""
+..............
+.....hhhh.....
+....hhhhhh....
+..bbbbbbbbcc..
+.dbbbdbdbcccd.
+dbb.cddddc.ccd
+db...dddd...cd
+d....d..d....d
+""")]
 
 
-def cat_frame(P, pose, t):
-    c = Canvas(32, 24)
-    G = 23
+# ------------------------------------------------------------------ dựng khung
+WALK = [(3, 0), (1, 0), (-1, 0), (-3, 0), (-1, 2), (2, 1)]        # (lệch, nhấc) của một bàn chân qua sáu nhịp
 
-    def head(x, y, look=1):
-        c.poly([(x - 2.6, y - 1.2), (x - 2.2, y - 4.4), (x - 0.4, y - 2.4)], P["base"])
-        c.poly([(x + 0.6, y - 2.4), (x + 2.2, y - 4.4), (x + 2.8, y - 1.0)], P["base"])
-        c.ellipse(x, y, 3.1, 2.7, P["base"])
-        c.ellipse(x + 1.6, y + 1.2, 1.6, 1.1, P["cream"])
-        c.pixel(x + 1.0, y - 0.4, P["eye"])
-        c.pixel(x + 2.9, y + 0.6, P["nose"])
 
-    if pose in ("stand", "walk", "run"):
-        legs = [0, 0, 0, 0]
-        bob = 0
-        rx = 7
-        tail = [(8, 13), (5.5, 10), (5, 6.5), (6.5, 4.5)]
-        if pose == "stand":
-            bob = 0.4 * (t % 2)
-            tail[-1] = (6.5 + t % 2, 4.5)
-        if pose == "walk":
-            s = [2, 0, -2, 0][t]
-            legs = [s, -s, -s, s]
-            bob = [0, 0.5, 0, 0.5][t]
-        if pose == "run":
-            legs = [-3, 3, -2, 4] if t in (0, 1) else [2, -2, 3, -1]
-            bob = [0, -1, 0, -1][t]
-            rx = 8.2
-            tail = [(8, 13), (4, 12), (1.5, 11.5)]
-        y0 = 15.5 + bob
-        for (x, d) in ((11, legs[0]), (21, legs[1])):
-            c.line([(x, y0), (x + d, G - 1)], 1.7, P["dark"])
-        c.line([(x, y + bob) for x, y in tail], 2.0, P["base"])
-        c.ellipse(15.5, 14 + bob, rx, 3.2, P["base"])
-        for sx in (12, 15, 18):
-            c.line([(sx, 11.2 + bob), (sx - 0.6, 13 + bob)], 1.0, P["stripe"])
-        c.ellipse(16, 16.2 + bob, 4.5, 1.2, P["cream"])
-        head(23.5, 10.5 + bob)
-        for (x, d) in ((9.5, legs[2]), (19.5, legs[3])):
-            c.line([(x, y0), (x + d, G - 1)], 1.7, P["base"])
-    elif pose in ("sit", "groom"):
-        flick = t % 2
-        c.line([(10, 21.8), (5, 21.5), (3.5 - flick, 19.5 - flick)], 2.0, P["base"])
-        c.ellipse(13, 18.8, 4.6, 4.2, P["base"])
-        c.ellipse(15.6, 15, 3.4, 5, P["base"])
-        c.ellipse(16.8, 16.5, 1.6, 3.4, P["cream"])
-        c.line([(16, 16), (16, G - 1)], 1.7, P["dark"])
-        if pose == "sit":
-            c.line([(18, 16), (18, G - 1)], 1.7, P["base"])
-            head(18.5, 8.5)
+def stride(t, o, n=6):
+    return WALK[(t + round(o * n)) % n]
+
+
+def cat(c, pose, t, d):
+    if pose in ("sit", "groom"):
+        fl = t % 2
+        nod = -1 - fl if pose == "groom" else 0
+        if d == 1:
+            c.put(CAT_SIT_E, 6, 0)
+            c.line([(6, 0), (3, 0), (1, 1 + fl)], "b", "e", 1)
+            c.line([(6, 1), (3, 1), (1, 2 + fl)], "e", None, 1)
+            c.put(CAT_HEAD_E_SHUT if pose == "groom" else CAT_HEAD_E, 9 + (pose == "groom"), 8 + nod, "c")
+            if pose == "groom":
+                c.put(["pp", "bp", "bb"], 16, 5 + fl, "c")
+        elif d == 0:
+            c.put(CAT_SIT_S, 6, 0)
+            c.line([(15, 0), (17, 0), (18, 1 + fl)], "e", None, 1)
+            c.put(CAT_HEAD_S_SHUT if pose == "groom" else CAT_HEAD_S, 7, 7 + nod, "c")
+            if pose == "groom":
+                c.put(["pp", "bp", "bb"], 12, 5 + fl, "c")
         else:
-            c.line([(18, 16), (20.5, 12.5 + flick)], 1.8, P["base"])   # chân giơ lên
-            head(19.5, 11.2 + flick)
-    elif pose == "sleep":
-        br = 0.3 * (t % 2)
-        c.ellipse(16, 19.5 - br / 2, 7, 3.4 + br, P["base"])
-        for sx in (13, 16):
-            c.line([(sx, 16.5), (sx - 0.5, 18)], 1.0, P["stripe"])
-        c.line([(9.5, 21.8), (15, 22.6), (21, 22)], 2.0, P["base"])     # đuôi quấn trước
-        c.ellipse(21, 19.6, 3.1, 2.6, P["base"])
-        c.poly([(19.6, 18), (20.2, 15.6), (21.6, 17.4)], P["base"])
-        c.poly([(22, 17.4), (23.4, 15.8), (23.8, 18.4)], P["base"])
-        c.pixel(21.8, 19.4, P["dark"])
-        c.pixel(22.6, 19.4, P["dark"])
+            c.put(CAT_SIT_N, 6, 0)
+            c.line([(14, 0), (17, 0), (18, 1 + fl)], "e", None, 1)
+            c.put(CAT_HEAD_N, 7, 7 + nod, "e")
+        return
+    if pose == "sleep":
+        c.put(CAT_CURL, 3, t % 2 * 0)
+        if t % 2:
+            c.put(["ebbebbe"], 7, 7)
+        if d != 2:
+            c.put(CAT_HEAD_S_SHUT, 11, 0, "c")
+        return
+    feet, oy, hx, hy = [(0, 0)] * 4, 0, 0, 0
+    if pose == "walk":
+        feet = [stride(t, o) for o in (0, 0.5, 0.25, 0.75)]
+        feet = [(round(f * 0.7), min(l, 1)) for f, l in feet]
+        oy = 0
+        hy = (0, 0, -1)[t % 3]
+    elif pose == "run":
+        feet = [[(4, 0), (1, 0), (-3, 1), (-4, 2)][(t + o) % 4] for o in (0, 0, 2, 2)]
+        oy, hx, hy = (0, 1, 1, 0)[t], 1, -2
     elif pose == "stretch":
-        c.line([(8, 11), (5, 7), (5.5, 4)], 2.0, P["base"])
-        c.poly([(8, 9), (12, 8.5), (22, 15), (21, 18.5), (9, 15)], P["base"])
-        c.line([(10, 14), (10, G - 1)], 1.7, P["base"])
-        c.line([(11.5, 14), (12, G - 1)], 1.7, P["dark"])
-        c.line([(21, 18), (27, 21.8)], 1.7, P["base"])
-        c.line([(20, 18), (26, 22.2)], 1.7, P["dark"])
-        head(24, 16.2)
-    return c.finish(P["light"], P["dark"], P["out"])
+        hx, hy = 2, -4
+    x, y = 6, 3 + oy
+    if d == 1:
+        if pose == "run":
+            c.line([(x, y + 4), (x - 5, y + 5)], "e", None, 2)
+        else:
+            c.line([(x, y + 4), (x - 2, y + 5), (x - 3, y + 8), (x - 2, y + 11 + t % 2)], "b", "e")
+            c.line([(x - 3, y + 7), (x - 3, y + 7)], "e")
+        if pose == "stretch":       # mông nhổm cao, hai chân trước duỗi dài
+            c.leg(x + 2, 5, 0, True, 1)
+            c.leg(x, 5, 0, False, 1)
+            for i, r in enumerate(CAT_BODY_E):
+                for j, k in enumerate(r):
+                    if k != ".":
+                        c.dot(x + j, y + 5 - i + (1 if j < 5 else -((j - 5) // 2)), k)
+            c.put(["bbbbppp", "cccqqqp"], x + 9, 0)
+            c.put(CAT_HEAD_E_SHUT, x + 10, 2, "c")
+            return
+        c.leg(x + 2, y + 1, feet[0][0], True, 1, feet[0][1])
+        c.leg(x + 8, y + 1, feet[2][0], True, 1, feet[2][1])
+        c.leg(x, y + 1, feet[1][0], False, 1, feet[1][1])
+        c.leg(x + 7, y + 1, feet[3][0], False, 1, feet[3][1])
+        c.put(CAT_BODY_E, x, y - 1 + 0)
+        c.put(CAT_HEAD_E, x + 8 + hx, y + 3 + hy, "c")
+        return
+    lift = [(0, 1, 1, 0, 0, 0)[(t + o) % 6] if pose == "walk" else feet[i][1] for i, o in enumerate((0, 3, 3, 0))]
+    x, y = 7, 2 + oy
+    if d == 0:
+        c.line([(x + 3, y + 5), (x + 4, y + 12), (x + 5, y + 13 + t % 2)], "b", "e")
+        for i, lx in ((2, x), (3, x + 5)):
+            c.leg(lx, 3, 0, False, 1, lift[i], 0)
+        c.put(CAT_CHEST_S, x, y)
+        c.put(CAT_HEAD_S_SHUT if pose == "stretch" else CAT_HEAD_S, x, y + 3 + max(hy, -2), "c")
+    else:
+        c.put(CAT_HEAD_N, x, y + 4 + max(hy, -2))
+        for i, lx in ((0, x), (1, x + 5)):
+            c.leg(lx, 3, 0, False, 1, lift[i], 0)
+        c.put(CAT_BACK_N, x, y, "e")
+        c.line([(x + 3, y + 3), (x + 3, y + 8), (x + 4, y + 11 + t % 2)], "b", "e")
 
 
-def gen_cat(P):
-    fr = [cat_frame(P, "stand", 0), cat_frame(P, "stand", 1)]
-    fr += [cat_frame(P, "walk", i) for i in range(4)]
-    fr += [cat_frame(P, "run", i) for i in range(4)]
-    fr += [cat_frame(P, "sit", 0), cat_frame(P, "sit", 1)]
-    fr += [cat_frame(P, "groom", 0), cat_frame(P, "groom", 1)]
-    fr += [cat_frame(P, "sleep", 0), cat_frame(P, "sleep", 1)]
-    fr += [cat_frame(P, "stretch", 0)]
-    return sheet(fr)
-
-
-# ---------------------------------------------------------------- SÓC
-SQ = dict(base=(176, 92, 42), light=(222, 140, 76), dark=(118, 58, 26), out=(50, 26, 14),
-          tail=(196, 112, 56), cream=(236, 212, 170), eye=(24, 14, 10), nut=(120, 84, 44))
-
-
-def squirrel_frame(pose, t):
-    P = SQ
-    c = Canvas(24, 24)
-    G = 23
-    if pose in ("sit", "look"):
-        sway = (t % 2) * 0.6 if pose == "sit" else 0
-        tail = [(8.5, 21), (5, 18), (4, 13), (5.5, 9), (8.5, 7.5)]
-        for i, (x, y) in enumerate(tail):
-            c.ellipse(x - sway * (i / 4), y, 2.6 + i * 0.25, 2.6 + i * 0.2, P["tail"])
-        c.ellipse(11.5, 20, 4.2, 3, P["base"])
-        c.ellipse(12.5, 16.5, 3.2, 4.2, P["base"])
-        c.ellipse(13.4, 17.2, 1.6, 3, P["cream"])
-        hx = 14 if pose == "sit" else 13.2
-        c.ellipse(hx, 11.4, 2.8, 2.5, P["base"])
-        c.poly([(hx - 1.6, 9.6), (hx - 1.0, 7.0), (hx + 0.2, 9.2)], P["base"])
-        c.ellipse(hx + 1.6, 12.4, 1.3, 1, P["cream"])
-        c.line([(13.5, 18), (15.8, 14.4 + sway)], 1.4, P["dark"])     # tay ôm hạt
-        c.ellipse(16.3, 13.9 + sway, 1.1, 1.1, P["nut"])
-        c.line([(11, 22.4), (15, 22.4)], 1.5, P["dark"])
-        c.pixel(hx + (1.2 if pose == "sit" else 0.2), 10.8, P["eye"])
-    elif pose in ("hop", "climb"):
-        ph = t % 4
-        stretch = [0, 1.2, 0.5, -0.6][ph]
-        lift = [0, -2.2, -1.4, 0][ph]
-        y = 18 + lift
-        tail = [(8, y), (4.5, y - 2), (3, y - 5.5), (4.5, y - 8.5)]
-        for i, (x, yy) in enumerate(tail):
-            c.ellipse(x, yy, 2.4 + i * 0.25, 2.3 + i * 0.2, P["tail"])
-        c.line([(9.5, y + 1.5), (8 - stretch, min(G - 1, y + 4.5))], 1.6, P["dark"])
-        c.ellipse(12.5 + stretch / 2, y, 4.4 + stretch / 2, 2.8, P["base"])
-        c.ellipse(13, y + 1.6, 3, 1, P["cream"])
-        c.ellipse(17.2 + stretch, y - 1.6, 2.6, 2.3, P["base"])
-        c.poly([(15.6 + stretch, y - 3.2), (16 + stretch, y - 5.6), (17.2 + stretch, y - 3.4)], P["base"])
-        c.line([(15.5 + stretch, y + 1.5), (17.5 + stretch * 1.6, min(G - 1, y + 4.5))], 1.5, P["base"])
-        c.pixel(18 + stretch, y - 2.2, P["eye"])
-    img = c.finish(P["light"], P["dark"], P["out"])
+def squirrel(c, pose, t, d):
     if pose == "climb":
-        img = np.rot90(img, 1).copy()  # đầu hướng lên trên thân cây
-    return img
+        c.put(SQ_CLIMB[t % 2], 5, 0)
+    elif pose == "hop":
+        up = (0, 2, 3, 1)[t]
+        g = SQ_HOP_1 if t in (1, 2) else SQ_HOP_2
+        c.put(g if d == 1 else SQ_HOP_S if d == 0 else SQ_HOP_N, 1 if d == 1 else 6, up)
+    else:
+        sw = t % 2
+        if d == 1:
+            c.put(SQ_TAIL_UP, 1, 0 + sw)
+            body = SQ_SIT_E if pose == "sit" else [r.replace("n", "p") for r in SQ_SIT_E]
+            c.put(body, 9, 0, "c")
+        elif d == 0:
+            c.put([r[::-1] for r in SQ_TAIL_UP], 9, 2 + sw)
+            c.put(SQ_SIT_S if pose == "sit" else [r.replace("n", "p") for r in SQ_SIT_S], 5, 0, "c")
+        else:
+            c.put(SQ_SIT_N, 6, 0)
+            c.put([r[1:] for r in SQ_TAIL_UP], 7, sw, "e")
 
 
-def gen_squirrel():
-    fr = [squirrel_frame("sit", 0), squirrel_frame("sit", 1)]
-    fr += [squirrel_frame("hop", i) for i in range(4)]
-    fr += [squirrel_frame("climb", 0), squirrel_frame("climb", 2)]
-    fr += [squirrel_frame("look", 0)]
-    return sheet(fr)
+def sparrow(c, pose, t, d):
+    if pose in ("fly", "glide"):
+        k = 1 if pose == "glide" else t % 2
+        c.put((SP_FLY_S, SP_FLY_E, SP_FLY_N)[d][k], 2 if d == 1 else 1, 1)
+    elif d == 1:
+        c.put(SP_IDLE_E if pose == "idle" or t == 0 else SP_PECK_E[t % 2], 3, 0)
+    elif d == 0:
+        g = SP_IDLE_S
+        if pose == "peck" and t:       # cúi mổ: đầu thấp xuống trước ngực
+            g = SP_IDLE_N[:1] + SP_IDLE_N[4:6] + SP_IDLE_S[:3] + (SP_IDLE_S[6:] if t % 2 else SP_IDLE_S[7:])
+        c.put(g, 4, 0)
+    else:
+        c.put(SP_IDLE_N if not (pose == "peck" and t) else SP_IDLE_N[2 + t % 2:], 4, 0)
 
+
+ANIMS = {
+    "dog": dict(cell=DOG_CELL, frame=dog_frame, sheets=DOGS, poses=[("stand", 2, 1.5), ("walk", 6, 9), ("run", 4, 11), ("sit", 4, 7), ("sniff", 2, 4), ("sleep", 2, 0.8), ("bark", 2, 7), ("lie", 1, 1)]),
+    "cat": dict(cell=(28, 22), make=cat, sheets=CATS, poses=[("stand", 2, 1.2), ("walk", 6, 8), ("run", 4, 13), ("sit", 2, 1), ("groom", 2, 3), ("sleep", 2, 0.8), ("stretch", 1, 1)]),
+    "squirrel": dict(cell=(22, 18), make=squirrel, sheets={"squirrel": SQUIRREL}, poses=[("sit", 2, 3), ("hop", 4, 11), ("climb", 2, 9), ("look", 2, 1.2)]),
+    "sparrow": dict(cell=(16, 14), make=sparrow, sheets={"sparrow": SPARROW}, poses=[("idle", 1, 1), ("peck", 4, 6), ("fly", 2, 13), ("glide", 1, 1)]),
+}
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    gen_dog().save(os.path.join(OUT, "dog.png"))
-    for k, P in CATS.items():
-        gen_cat(P).save(os.path.join(OUT, k + ".png"))
-    gen_squirrel().save(os.path.join(OUT, "squirrel.png"))
-    print("ok", OUT)
+    table = {}
+    for kind, A in ANIMS.items():
+        w, h = A["cell"]
+        n, anims = 0, {}
+        for pose, cnt, fps in A["poses"]:
+            anims[pose] = [n, cnt, fps]
+            n += cnt
+        rows = 1 if "frame" in A else 3             # chó chỉ vẽ góc nhìn ngang
+        table[kind] = {"cols": n, "rows": rows, "anims": anims}
+        for name, pal in A["sheets"].items():
+            img = Image.new("RGBA", (w * n, h * rows))
+            for pose, cnt, _ in A["poses"]:
+                for t in range(cnt):
+                    if "frame" in A:
+                        img.paste(A["frame"](pose, t, pal), ((anims[pose][0] + t) * w, 0))
+                        continue
+                    for d in range(3):
+                        cel = Cel(w, h, {**COMMON, **pal})
+                        A["make"](cel, pose, t, d)
+                        img.paste(cel.image(), ((anims[pose][0] + t) * w, d * h))
+            img.save(os.path.join(OUT, name + ".png"))
+            print(name, img.size)
+    with open(TABLE, "w") as f:
+        json.dump(table, f, indent=1)
+        f.write("\n")

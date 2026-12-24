@@ -498,7 +498,7 @@ func _side_detail(side: Object, k: String) -> String:
 			1: return "Nhặt ba mảnh giáp có huy hiệu lạ dọc bờ suối phía tây Haldor."
 			2: return "Hạ Sinh Vật Rìa Suối ở mảnh giáp cuối."
 			3: return "Quay lại chỗ Haldor gần ao phía tây nam."
-		return ("Men bờ suối trước cổng trấn về tây nam, qua cầu tới cảng. Hải đăng phía tây. " if side.call("sq",k)=="SHARE" else "")+"Câu cá ở ao, hồ và biển. Bán cá cho Haldor."
+		return ("Men bờ suối trước cổng trấn về tây nam, qua cầu tới cảng. Hải đăng phía tây. " if side.call("sq",k)=="SHARE" else "")+"Câu cá ở suối và biển. Bán cá cho Haldor."
 	if k=="sq05":
 		match int(side.call("st",k)):
 			1: return "Qua cầu trong Rừng Dawnlight, đi tiếp về phía tây theo lối Rừng Thiêng. Theo đàn ong rẽ lên phía bắc để tìm gốc sồi mục và hạ Ong Chúa."

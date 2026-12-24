@@ -30,6 +30,14 @@ ACT_DIRS = G.ACT_DIRS
 NONHUMAN = G.QUAD | G.HOP | G.BLOB | G.FLOAT
 SKIRT = {"maren", "lyra", "hanna", "elder_f", "girl", "grandma", "lady", "oldwoman", "lena", "sage", "mage",
          "lyra_dark", "noble"}
+# hạ khớp cổ xuống dưới cằm: mặc định 34% chiều cao cắt ngang mặt, khi cúi/ngửa đầu sẽ hiện vạch đen ngang đầu
+NECK = {i: n for n, ids in {
+    2: "bard lyra mage ranger vex",
+    3: "boy boy1 boy2 girl kid lena farmer porter walker doran lord noble",
+    4: "aldous elder_m maren oldman oldman1 oldman2 orin sage tide elder_f grandma oldwoman hanna lady "
+       "garan smith bram merchant shopper toma",
+    5: "guard guard1 guard2 hq_g1 hq_g2 knight pg1 pg2 traitor",
+}.items() for i in ids.split()}
 # tay đang cầm sẵn đồ trong hình gốc (đồ đó đi theo cẳng tay)
 HOLDS = {"garan": "R", "guard": "L", "maren": "R", "elder_f": "L", "lyra": "L"}
 
@@ -408,7 +416,8 @@ def build_human(id_):
     views = load_src(id_)
     ol = G.outline_color(views["S"])
     G.CUR_OL[0] = ol
-    M = V.Model(views, ol, skirt=id_ in SKIRT, arms_override=ARMS.get(id_, {"items": []}), side_arms=SIDE.get(id_))
+    M = V.Model(views, ol, skirt=id_ in SKIRT, arms_override=ARMS.get(id_, {"items": []}), side_arms=SIDE.get(id_),
+                neck_add=NECK.get(id_, 0))
     sk = id_ in SKIRT
     sheet_p = os.path.join(A8, id_ + ".png")
     sheet = np.array(Image.open(sheet_p).convert("RGBA"))

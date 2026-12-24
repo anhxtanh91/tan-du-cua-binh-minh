@@ -1,6 +1,6 @@
 extends CanvasLayer
 
-const WATER=["Ao Peacehaven","Hồ Anh Đào","Biển Tây Nam"]
+const WATER=["Suối Peacehaven","Khúc Suối Nam","Biển Tây Nam"]
 const FISH=["Cá diếc","Cá chép vàng","Cá trắm","Cá hồi bạc","Cá thu","Cá ngừ vây xanh"]
 const VALUE=[3,6,6,10,9,16]
 enum {WAIT,BITE,REEL,END}

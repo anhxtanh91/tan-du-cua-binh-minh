@@ -1,0 +1,680 @@
+// Chế độ xây dựng (F2): máy quay bay tự do, đặt / dời / xoay / xoá vật, đắp đào địa hình, đặt chỗ ra quái, lưu bản đồ.
+import * as THREE from 'three';
+import { shared } from '../materials.js';
+import { syncTree } from '../ch1/gd.js';
+import { MOBS } from '../map/worldMap.js';
+import { CELL, SOILS, WATER, key, unkey } from '../map/terrain.js';
+import { MAX_TIERS } from '../map/mesa.js';
+import { BASE } from '../materials.js';
+import { CATALOG, SINK } from './catalog.js';
+import { dropThumbs, thumb } from './thumbs.js';
+
+const CSS = `
+.ed { position: fixed; inset: 0; z-index: 40; pointer-events: none; font: 14px/1.4 'Segoe UI','Noto Sans',Tahoma,sans-serif; color: #efe6d0; user-select: none; }
+.ed button, .ed input, .ed select { font: inherit; color: inherit; }
+.ed .side { position: absolute; left: 0; top: 0; bottom: 0; width: 292px; background: #17120ef2; border-right: 2px solid #6d5330; pointer-events: auto; display: flex; flex-direction: column; }
+.ed .tabs { display: grid; grid-template-columns: repeat(4, 1fr); }
+.ed .tabs button { background: #221a13; border: 0; border-bottom: 2px solid #6d5330; padding: 10px 2px; cursor: pointer; }
+.ed .tabs button.on { background: #4a3620; border-bottom-color: #e8b860; color: #ffe2a0; }
+.ed .body { flex: 1; overflow-y: auto; padding: 10px 12px; scrollbar-color: #6d5330 #17120e; }
+.ed h4 { margin: 12px 0 6px; font-size: 14px; color: #e8b860; font-weight: 600; }
+.ed h4:first-child { margin-top: 0; }
+.ed .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ed .card { background: #2a2018; border: 2px solid #3d2f20; border-radius: 4px; padding: 3px 2px 4px; cursor: pointer; text-align: center; font-size: 12px; line-height: 1.2; }
+.ed .card img { width: 74px; height: 74px; object-fit: contain; display: block; margin: 0 auto 2px; image-rendering: pixelated; }
+.ed .card.on, .ed .row button.on { border-color: #e8b860; background: #4a3620; }
+.ed .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.ed .row button { flex: 1 1 45%; background: #2a2018; border: 2px solid #3d2f20; border-radius: 4px; padding: 7px 6px; cursor: pointer; }
+.ed button:hover { filter: brightness(1.25); }
+.ed button:focus-visible, .ed input:focus-visible { outline: 2px solid #ffe2a0; }
+.ed button:disabled { opacity: .4; cursor: default; filter: none; }
+.ed label.sl { display: grid; grid-template-columns: 84px 1fr 44px; align-items: center; gap: 6px; margin: 6px 0; }
+.ed input[type=range] { width: 100%; accent-color: #e8b860; }
+.ed .foot { padding: 8px 12px 10px; border-top: 2px solid #6d5330; }
+.ed .note { color: #b9ab8d; font-size: 13px; margin: 4px 0; }
+.ed .bar { position: absolute; left: 304px; right: 12px; bottom: 10px; text-align: center; }
+.ed .bar span { display: inline-block; background: #17120ee0; border-radius: 4px; padding: 6px 12px; }
+.ed .msg { position: absolute; left: 304px; right: 12px; top: 14px; text-align: center; transition: opacity .4s; opacity: 0; }
+.ed .msg span { display: inline-block; background: #4a3620f2; border: 2px solid #e8b860; border-radius: 4px; padding: 7px 14px; }
+`;
+const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const BRUSHES = [
+  ['mesa', 'Đắp mảng đồi'], ['cut', 'Bỏ một tầng'], ['river', 'Suối'], ['lake', 'Hồ sâu'], ['reset', 'Trả đất cũ'],
+];
+const HINT = {
+  pick: 'Bấm vào vật để chọn, giữ và kéo để dời. R xoay, + − đổi cỡ, PageUp / PageDown nâng hạ, Delete xoá, Ctrl+D nhân đôi',
+  place: 'Bấm để đặt, đặt được nhiều lần. R xoay, + − đổi cỡ, Esc thôi đặt',
+  land: 'Giữ chuột trái và kéo để tô mảng đồi. Bắt đầu tô từ trên mặt đồi thì chồng thêm một tầng. [ ] đổi cỡ cọ',
+  mobs: 'Bấm xuống đất để đặt chỗ ra quái. Bấm vào chỗ đã đặt để chọn, Delete để xoá',
+};
+
+export class Editor {
+  constructor(ch) {
+    this.ch = ch;
+    this.map = ch.map;
+    this.on = false;
+    this.tab = 'pick';
+    this.brush = 'mesa'; this.soil = 1; this.size = 3;
+    this.mob = 'wolf'; this.count = 2; this.range = 4;
+    this.yaw = 0; this.pitch = 0.72;
+    this.pos = new THREE.Vector3();
+    this.mouse = new THREE.Vector2();
+    this.undoList = []; this.redoList = [];
+    this.keys = new Set();
+    this.rc = new THREE.Raycaster();
+    this.spin = 0; this.scale = 1; this.vary = true;
+  }
+
+  // ------------------------------------------------------------ vào / ra
+  enter() {
+    if (this.on) return;
+    const { ch } = this, c = ch.camera, H = ch.host, p = H._player.position;
+    this.on = true;
+    if (!this.el) this.buildUi();
+    this.el.style.display = '';
+    ch.g.ui.root.style.display = 'none';
+    this.old = { fov: c.fov, far: c.far };
+    if (!this.seen) { this.seen = true; this.pos.set(p.x, p.y + 11, p.z + 11); }
+    c.fov = 45; c.updateProjectionMatrix();
+    this.map.clearMobs();
+    this.gizmos ??= this.buildGizmos();
+    ch.scene.add(this.gizmos);
+    this.syncMarks();
+    this.setTab(this.tab);
+    const cv = ch.g.renderer.domElement;
+    this.off = [];
+    const listen = (t, ev, f, o) => { t.addEventListener(ev, f, o); this.off.push(() => t.removeEventListener(ev, f, o)); };
+    listen(cv, 'mousedown', (e) => this.down(e));
+    listen(window, 'mousemove', (e) => this.move(e));
+    listen(window, 'mouseup', (e) => this.up(e));
+    listen(cv, 'wheel', (e) => { e.preventDefault(); this.dolly(-e.deltaY * 0.012); }, { passive: false });
+    listen(cv, 'mouseleave', () => { this.over = false; });
+    listen(window, 'keyup', (e) => this.keys.delete(e.code));
+    listen(window, 'blur', () => this.keys.clear());
+    this.clock = H._minutes;
+    this.setTime(this.clock);
+    this.time.value = this.clock;
+  }
+
+  /** here = true: Kael đứng ngay chỗ đang nhìn để chơi thử. */
+  exit(here = false) {
+    if (!this.on) return;
+    const { ch, map } = this, H = ch.host, c = ch.camera;
+    this.endDrag();
+    this.on = false;
+    this.off.forEach((f) => f());
+    this.keys.clear();
+    this.select(null);
+    this.setGhost(null);
+    ch.scene.remove(this.gizmos);
+    this.el.style.display = 'none';
+    ch.g.ui.root.style.display = '';
+    Object.assign(c, this.old); c.updateProjectionMatrix();
+    ch.g.keys.clear();
+    map.rebuild();
+    H._set_clock(this.clock);
+    const P = H._player.position;
+    let x = P.x, y = P.y, z = P.z;
+    if (here) { const g = this.lookAt(); x = g.x; y = g.y; z = g.z; }
+    const free = this.freeSpot(x, y, z);
+    if (here) {
+      const zone = map.zoneOf(free.x, free.z), o = H.ZONE_OFFSETS[zone];
+      H._enter_zone(zone, new P.constructor(free.x - o.x, Math.max(free.y - o.y, 0.05), free.z - o.z), false);
+    }
+    P.x = free.x; P.y = free.y + 0.05; P.z = free.z;
+    H._player.velocity = new P.constructor(0, 0, 0);
+    map.spawnMobs();
+    dropThumbs();
+  }
+  /** Chỗ trống gần nhất để Kael đứng (không kẹt trong vật vừa đặt hay dưới nước). */
+  freeSpot(x, y, z) {
+    const ph = this.ch.physics;
+    for (let r = 0; r < 14; r += 0.4) for (let k = 0; k < (r ? 12 : 1); k++) {
+      const a = (k / 12) * Math.PI * 2, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r, g = ph.groundAt(X, Z, y, 3);
+      if (g === null || Math.abs(g - y) > 3) continue;
+      ph.curY = g;
+      if (![[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([i, j]) => ph.blocked({ x: X + i, y: Z + j }))) return { x: X, y: g, z: Z };
+    }
+    return { x, y, z };
+  }
+  dispose() { if (this.on) { this.off.forEach((f) => f()); this.on = false; } this.el?.remove(); dropThumbs(); }
+
+  // ------------------------------------------------------------ giao diện
+  buildUi() {
+    if (!document.getElementById('ed-css')) { const s = h('style'); s.id = 'ed-css'; s.textContent = CSS; document.head.appendChild(s); }
+    const el = this.el = h('div', 'ed'), side = h('div', 'side'), tabs = h('div', 'tabs');
+    this.tabEl = {};
+    for (const [id, name] of [['pick', 'Chọn'], ['place', 'Đặt vật'], ['land', 'Địa hình'], ['mobs', 'Quái']]) {
+      const b = this.tabEl[id] = h('button', '', name);
+      b.onclick = () => this.setTab(id);
+      tabs.appendChild(b);
+    }
+    this.body = h('div', 'body');
+    const foot = h('div', 'foot'), r1 = h('div', 'row'), r2 = h('div', 'row');
+    const time = h('label', 'sl'); time.append('Giờ');
+    this.time = h('input'); Object.assign(this.time, { type: 'range', min: 0, max: 1439, step: 10 });
+    this.timeTxt = h('span'); time.append(this.time, this.timeTxt);
+    this.time.oninput = () => this.setTime(+this.time.value);
+    const btn = (row, txt, f) => { const b = h('button', '', txt); b.onclick = () => { f(b); b.blur(); }; row.appendChild(b); return b; };
+    this.bUndo = btn(r1, 'Quay lại', () => this.undo());
+    this.bUndo.title = 'Bỏ thao tác vừa làm, bấm nhiều lần để lùi tiếp (Ctrl+Z)';
+    this.bRedo = btn(r1, 'Làm lại', () => this.redo());
+    this.bRedo.title = 'Làm lại thao tác vừa bỏ (Ctrl+Y)';
+    btn(r1, 'Chơi thử ở đây', () => this.exit(true));
+    btn(r1, 'Thoát (F2)', () => this.exit());
+    btn(r2, 'Tải bản đồ về', () => this.download());
+    btn(r2, 'Mở file bản đồ', () => this.file.click());
+    btn(r2, 'Xoá hết thay đổi', (b) => {
+      if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Xoá hết thay đổi'; this.clearAll(); return; }
+      b.dataset.sure = '1'; b.textContent = 'Bấm lần nữa để xoá';
+      setTimeout(() => { delete b.dataset.sure; b.textContent = 'Xoá hết thay đổi'; }, 3000);
+    });
+    this.file = h('input'); this.file.type = 'file'; this.file.accept = '.json'; this.file.style.display = 'none';
+    this.file.onchange = async () => {
+      const f = this.file.files[0]; this.file.value = '';
+      if (!f) return;
+      try { const d = JSON.parse(await f.text()); if (d.version !== 1) throw 0; this.swap(d); this.say('Đã mở bản đồ ' + f.name); } catch { this.say('File này không phải bản đồ của game'); }
+    };
+    foot.append(time, r1, r2, this.file, h('div', 'note', 'Tự lưu trong trình duyệt này sau mỗi thay đổi.'));
+    side.append(tabs, this.body, foot);
+    const bar = h('div', 'bar'); this.hint = h('span'); bar.appendChild(this.hint);
+    this.msg = h('div', 'msg'); this.msg.appendChild(h('span'));
+    el.append(side, bar, this.msg);
+    document.body.appendChild(el);
+    this.buttons();
+  }
+  say(t) { this.msg.firstChild.textContent = t; this.msg.style.opacity = 1; clearTimeout(this.sayT); this.sayT = setTimeout(() => { this.msg.style.opacity = 0; }, 2600); }
+  buttons() { const n = this.undoList.length; this.bUndo.textContent = n ? `Quay lại (${n})` : 'Quay lại'; this.bUndo.disabled = !this.undoList.length; this.bRedo.disabled = !this.redoList.length; }
+
+  setTab(id) {
+    this.tab = id;
+    for (const [k, b] of Object.entries(this.tabEl)) b.classList.toggle('on', k === id);
+    if (id !== 'pick' && this.sel?.t !== 'mob') this.select(null);
+    if (id !== 'place') this.setGhost(null);
+    const b = this.body;
+    b.replaceChildren();
+    b.scrollTop = 0;
+    if (id === 'pick') this.pickTab(b); else if (id === 'place') this.placeTab(b); else if (id === 'land') this.landTab(b); else this.mobTab(b);
+    this.hint.textContent = HINT[id];
+  }
+  slider(host, name, min, max, step, get, set, unit = '') {
+    const l = h('label', 'sl', name), i = h('input'), v = h('span');
+    Object.assign(i, { type: 'range', min, max, step });
+    i.value = get();
+    const show = () => { v.textContent = String(Math.round(get() * 100) / 100).replace('.', ',') + unit; };
+    i.oninput = () => { set(+i.value); show(); };
+    show();
+    l.append(i, v); host.appendChild(l);
+    return () => { i.value = get(); show(); };
+  }
+  pickTab(b) {
+    this.info = h('div');
+    b.append(this.info, h('h4', '', 'Máy quay'));
+    for (const t of ['W A S D: bay ngang', 'Q E: hạ xuống, bay lên', 'Giữ chuột phải: xoay nhìn', 'Con lăn: tiến, lùi', 'Shift: bay nhanh', 'Home: về góc nhìn như trong game']) b.appendChild(h('div', 'note', t));
+    this.showSel();
+  }
+  showSel() {
+    if (!this.info || this.tab !== 'pick') return;
+    this.info.replaceChildren();
+    if (!this.sel) { this.info.append(h('h4', '', 'Chưa chọn vật nào'), h('div', 'note', 'Bấm vào nhà, cây, đá, đồ vật bất kỳ, kể cả đồ có sẵn trong làng.')); return; }
+    const row = h('div', 'row'), btn = (t, f) => { const x = h('button', '', t); x.onclick = () => { f(); x.blur(); }; row.appendChild(x); };
+    this.info.append(h('h4', '', 'Đang chọn: ' + this.nameOf(this.sel)), row);
+    btn('Xoay', () => this.turn(1)); btn('Nhân đôi', () => this.duplicate());
+    btn('To hơn', () => this.grow(1)); btn('Nhỏ hơn', () => this.grow(-1));
+    btn('Nâng lên', () => this.lift(1)); btn('Hạ xuống', () => this.lift(-1));
+    btn('Xoá', () => this.del()); btn('Bỏ chọn', () => this.select(null));
+  }
+  nameOf(s) {
+    const id = s.t === 'obj' ? s.o.p : s.e.sprite ? 'spr:' + s.e.sprite.tex : s.e.ref;
+    for (const [, list] of CATALOG) for (const [n, p] of list) if (p === id || (!id.startsWith('spr:') && !p.startsWith('spr:') && this.map.prefabs.find(p) === this.map.prefabs.find(id))) return n;
+    return 'vật có sẵn';
+  }
+  placeTab(b) {
+    this.cards = [];
+    const v = h('div', 'row'), t = h('button', this.vary ? 'on' : '', 'Cây đá to nhỏ ngẫu nhiên');
+    t.onclick = () => { this.vary = !this.vary; t.classList.toggle('on', this.vary); };
+    v.appendChild(t); b.appendChild(v);
+    const jobs = [];
+    for (const [group, list] of CATALOG) {
+      b.appendChild(h('h4', '', group));
+      const g = h('div', 'grid');
+      for (const [name, id] of list) {
+        const c = h('div', 'card'), im = h('img');
+        im.alt = '';
+        c.append(im, name);
+        c.onclick = () => this.choose(id);
+        this.cards.push([id, c]);
+        g.appendChild(c);
+        jobs.push(() => {
+          const url = this.thumbUrl(id);
+          if (url) im.src = url; else c.remove();
+        });
+      }
+      b.appendChild(g);
+    }
+    const step = () => { for (let i = 0; i < 3 && jobs.length; i++) jobs.shift()(); if (jobs.length && this.tab === 'place' && this.on) setTimeout(step, 0); };
+    step();
+  }
+  thumbUrl(id) {
+    this.shots ??= new Map();
+    if (!this.shots.has(id)) { const pre = this.map.prefabs.get(id); this.shots.set(id, pre && thumb(pre)); }
+    return this.shots.get(id);
+  }
+  choose(id) {
+    for (const [k, c] of this.cards) c.classList.toggle('on', k === id);
+    this.spin = 0; this.scale = 1;
+    this.setGhost(id);
+  }
+  landTab(b) {
+    const mk = (title, items, isOn, pick) => {
+      b.appendChild(h('h4', '', title));
+      const r = h('div', 'row'), all = [];
+      for (const [id, name] of items) { const x = h('button', '', name); x.onclick = () => { pick(id); this.paintLand(); x.blur(); }; all.push([id, x]); r.appendChild(x); }
+      b.appendChild(r);
+      return () => all.forEach(([id, x]) => x.classList.toggle('on', isOn(id)));
+    };
+    const a = mk('Đồi và nước', BRUSHES, (i) => this.brush === i, (i) => { this.brush = i; });
+    const c = mk('Tô mặt đất', SOILS.map((n, i) => [i, n]), (i) => this.brush === 'paint' && this.soil === i, (i) => { this.brush = 'paint'; this.soil = i; });
+    this.paintLand = () => { a(); c(); };
+    this.paintLand();
+    b.appendChild(h('h4', '', 'Cọ'));
+    this.sizeUi = this.slider(b, 'Cỡ cọ', 0.5, 14, 0.5, () => this.size, (v) => { this.size = v; }, ' m');
+    b.appendChild(h('div', 'note', 'Mỗi mảng đồi cao bằng một bậc thềm làng, vách đứng nên Kael không leo thẳng lên được: hãy đặt "Bậc thang gỗ" sát vách. Muốn qua suối thì đặt cầu.'));
+  }
+  mobTab(b) {
+    b.appendChild(h('h4', '', 'Loại quái'));
+    const r = h('div', 'grid'), all = [];
+    for (const [id, k] of Object.entries(MOBS)) {
+      const c = h('div', 'card' + (this.mob === id ? ' on' : '')), im = h('div');
+      im.style.cssText = `width:74px;height:74px;margin:0 auto;image-rendering:pixelated;background:url(${BASE}anim8/${k.sheet}.png) 0 0 / ${74 * 12}px ${74 * 16}px`;
+      c.append(im, k.name);
+      if (k.note) c.appendChild(h('div', 'note', k.note));
+      c.onclick = () => { this.mob = id; all.forEach((x) => x.classList.toggle('on', x === c)); if (this.sel?.t === 'mob') this.editMob({ k: id }); };
+      all.push(c); r.appendChild(c);
+    }
+    b.appendChild(r);
+    b.appendChild(h('h4', '', 'Số lượng'));
+    this.slider(b, 'Số con', 1, 8, 1, () => (this.sel?.t === 'mob' ? this.sel.s.n : this.count), (v) => { this.count = v; if (this.sel?.t === 'mob') this.editMob({ n: v }); });
+    this.slider(b, 'Vùng đi lại', 1, 12, 0.5, () => (this.sel?.t === 'mob' ? this.sel.s.r : this.range), (v) => { this.range = v; if (this.sel?.t === 'mob') this.editMob({ r: v }); }, ' m');
+    b.appendChild(h('div', 'note', 'Quái chết sẽ sống lại sau 90 giây, khi Kael đã đi xa. Quái chỉ xuất hiện khi chơi, không hiện trong lúc xây.'));
+  }
+  setTime(m) {
+    this.clock = m;
+    this.timeTxt.textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60 | 0).padStart(2, '0')}`;
+    const H = this.ch.host;
+    H._apply_outdoor_light(m);
+    H.light = { ...H._target_light.now };
+    H._street_light();
+  }
+
+  // ------------------------------------------------------------ hình phụ trong cảnh
+  buildGizmos() {
+    const g = new THREE.Group();
+    const line = (c) => new THREE.LineBasicMaterial({ color: c, depthTest: false, transparent: true, toneMapped: false });
+    this.hoverBox = new THREE.Box3Helper(new THREE.Box3(), 0xffffff); this.hoverBox.material = line(0xffffff); this.hoverBox.material.opacity = 0.5;
+    this.selBox = new THREE.Box3Helper(new THREE.Box3(), 0xffc850); this.selBox.material = line(0xffc850);
+    const ring = new THREE.BufferGeometry(); ring.setAttribute('position', new THREE.BufferAttribute(new Float32Array(65 * 3), 3));
+    this.ring = new THREE.Line(ring, line(0xffe2a0)); this.ring.frustumCulled = false;
+    this.marks = new THREE.Group();
+    g.add(this.hoverBox, this.selBox, this.ring, this.marks);
+    for (const o of [this.hoverBox, this.selBox, this.ring]) { o.renderOrder = 999; o.visible = false; }
+    return g;
+  }
+  drawRing(line, x, y, z, r) {
+    const a = line.geometry.attributes.position;
+    for (let i = 0; i <= 64; i++) { const t = (i / 64) * Math.PI * 2, X = x + Math.cos(t) * r, Z = z + Math.sin(t) * r; a.setXYZ(i, X, this.map.surface(X, Z, y) + 0.06, Z); }
+    a.needsUpdate = true;
+    line.visible = true;
+  }
+  syncMarks() {
+    for (const m of this.marks.children) { m.children.forEach((c) => { c.geometry?.dispose(); c.material.map?.dispose(); c.material.dispose(); }); }
+    this.marks.clear();
+    for (const s of this.map.spawns) {
+      const g = new THREE.Group(), cv = document.createElement('canvas'), x = cv.getContext('2d');
+      cv.width = 256; cv.height = 64;
+      x.font = '600 26px Segoe UI, sans-serif'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = '#1a0806'; x.fillStyle = this.sel?.s === s ? '#ffe28a' : '#ff9a86';
+      const txt = `${MOBS[s.k].name} ×${s.n}`;
+      x.strokeText(txt, 128, 40); x.fillText(txt, 128, 40);
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+      const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, toneMapped: false, fog: false }));
+      lab.scale.set(4, 1, 1); lab.position.set(s.x, s.y + 1.6, s.z); lab.renderOrder = 1000;
+      const ring = new THREE.Line(this.ring.geometry.clone(), new THREE.LineBasicMaterial({ color: this.sel?.s === s ? 0xffe28a : 0xff5a45, depthTest: false, toneMapped: false }));
+      ring.frustumCulled = false; ring.renderOrder = 998;
+      this.drawRing(ring, s.x, s.y, s.z, s.r);
+      g.add(lab, ring); g.userData.s = s;
+      this.marks.add(g);
+    }
+  }
+
+  // ------------------------------------------------------------ máy quay
+  dolly(d) { const c = this.ch.camera; this.pos.addScaledVector(c.getWorldDirection(new THREE.Vector3()), d * Math.max(0.6, this.pos.y / 12)); }
+  /** Điểm trên mặt đất ở giữa màn hình. */
+  lookAt() { return this.ground(new THREE.Vector2(0.15, 0)) ?? new THREE.Vector3(this.pos.x, 0, this.pos.z - 8); }
+  fly(dt) {
+    const k = this.keys, ax = (a, b) => (k.has(a) ? 1 : 0) - (k.has(b) ? 1 : 0);
+    const x = ax('KeyD', 'KeyA') || ax('ArrowRight', 'ArrowLeft'), z = ax('KeyS', 'KeyW') || ax('ArrowDown', 'ArrowUp'), y = ax('KeyE', 'KeyQ');
+    const v = Math.max(6, this.pos.y * 1.1) * (k.has('ShiftLeft') || k.has('ShiftRight') ? 3 : 1) * dt, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    if (!k.has('ControlLeft') && !k.has('ControlRight')) { this.pos.x += (x * c + z * s) * v; this.pos.z += (z * c - x * s) * v; this.pos.y += y * v; }
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -190, 75); this.pos.z = THREE.MathUtils.clamp(this.pos.z, -95, 95);
+    const g = this.map.terrain.sample(this.pos.x, this.pos.z)?.y ?? 0;
+    this.pos.y = THREE.MathUtils.clamp(this.pos.y, g + 0.8, 90);
+    const cam = this.ch.camera;
+    cam.position.copy(this.pos);
+    cam.rotation.set(-this.pitch, this.yaw, 0, 'YXZ');
+    cam.updateMatrixWorld();
+  }
+  update(dt) {
+    const { ch } = this, H = ch.host, w = ch.world;
+    this.fly(dt);
+    for (const z of H.OUTDOOR_ZONES) H._zone_roots[z].visible = true;
+    for (const [z, grp] of Object.entries(w.zones)) grp.visible = z === '' || H.OUTDOOR_ZONES.includes(z);
+    if (ch.zoo) ch.zoo.group.visible = false;
+    H._player.visible = false;
+    const lights = syncTree(H, ch.camera);
+    H._player.visible = true;
+    const mid = this.mid ??= new THREE.Vector3();
+    const f = ch.camera.getWorldDirection(this.dir ??= new THREE.Vector3()), t = Math.min(28, f.y < -0.05 ? this.pos.y / -f.y : 28);
+    mid.copy(this.pos).addScaledVector(f, t); mid.y = 0;
+    ch.light(true, mid, lights);
+    ch.fog.density *= 0.35;
+    const u = ch.g.post.uniforms;
+    u.dof_strength.value = 0; u.vignette_strength.value = 0;
+    shared.uPlayerScr.value.set(-1e5, -1e5);
+    shared.uPlayerPos.value.set(0, 0, 1e5);
+    this.hover(dt);
+  }
+
+  // ------------------------------------------------------------ chuột
+  aim(e) { this.mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); }
+  /** Điểm chạm mặt đất của tia nhìn qua toạ độ màn hình m. */
+  ground(m) {
+    this.rc.setFromCamera(m, this.ch.camera);
+    const T = this.map.terrain, r = this.rc.ray, hit = T.bvh.raycastFirst(r, THREE.DoubleSide, 0, 400);
+    if (T.empty) return hit?.point ?? null;
+    const p = new THREE.Vector3(), end = (hit?.distance ?? 200) + 20;
+    for (let t = 0; t < end; t += 0.2) {
+      const past = hit && t >= hit.distance;
+      if (past) { const s = T.sample(hit.point.x, hit.point.z); if (!s || Math.abs(hit.point.y - s.b) > 0.6) return hit.point; }
+      r.at(t, p);
+      const s = T.sample(p.x, p.z);
+      if (s && p.y <= s.y && p.y > s.y - 1.5) { p.y = s.y; return p; }
+    }
+    return hit?.point ?? null;
+  }
+  onPlane(y) {
+    this.rc.setFromCamera(this.mouse, this.ch.camera);
+    const p = this.rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), new THREE.Vector3());
+    return p && p.distanceTo(this.rc.ray.origin) < 200 ? p : null;
+  }
+  /** Vật dưới con trỏ: vật đặt thêm hoặc vật có sẵn. */
+  under() {
+    this.rc.setFromCamera(this.mouse, this.ch.camera);
+    const r = this.rc.ray, v = new THREE.Vector3(), g = this.ground(this.mouse), max = g ? g.distanceTo(r.origin) + 1.5 : 300;
+    let best = null, bd = max;
+    const test = (box, res) => {
+      if (!r.intersectBox(box, v)) return;
+      const d = v.distanceTo(r.origin);
+      if (d < bd) { bd = d; best = res(); }
+    };
+    const box = new THREE.Box3();
+    for (const o of this.map.objects) { box.copy(o.pre.box).applyMatrix4(o.obj.matrixWorld); test(box, () => ({ t: 'obj', o })); }
+    for (const e of this.map.prefabs.ents.values()) if (!e.off) test(e.box, () => ({ t: 'ent', e }));
+    return best;
+  }
+  boxOf(s) { return s.t === 'obj' ? s.o.pre.box.clone().applyMatrix4(s.o.obj.matrixWorld) : s.e.box; }
+  same(a, b) { return a && b && a.o === b.o && a.e === b.e && a.s === b.s; }
+
+  hover(dt) {
+    this.hoverBox.visible = this.ring.visible = false;
+    if (!this.over && !this.drag) { if (this.ghost) this.ghost.obj.visible = false; return; }
+    if (this.look) return;
+    if (this.tab === 'pick' && !this.drag) {
+      if ((this.tick = (this.tick || 0) + 1) % 2 === 0) this.hot = this.under();
+      if (this.hot && !this.same(this.hot, this.sel)) { this.hoverBox.box.copy(this.boxOf(this.hot)); this.hoverBox.visible = true; }
+      return;
+    }
+    // đang tô thì giữ nguyên độ cao lúc bắt đầu, để cọ không nhảy khi mảng đồi nhô lên dưới con trỏ
+    const g = this.drag?.k === 'land' ? this.onPlane(this.drag.h) : this.ground(this.mouse);
+    if (!g) { if (this.ghost) this.ghost.obj.visible = false; return; }
+    if (this.tab === 'place' && this.ghost) {
+      this.ghost.obj.visible = true;
+      Object.assign(this.ghost, { x: g.x, z: g.z, g: this.level(g), r: this.spin * 15, s: this.scale });
+      this.map.place(this.ghost);
+    } else if (this.tab === 'land') {
+      if (this.drag?.k === 'land') this.stroke(g, dt);
+      this.drawRing(this.ring, g.x, this.level(g), g.z, this.size);
+    } else if (this.tab === 'mobs') this.drawRing(this.ring, g.x, this.level(g), g.z, this.range);
+    if (this.drag?.k === 'move') this.dragTo(g);
+  }
+  /** Độ cao đất gốc tại điểm trên mặt đất đã sửa. */
+  level(p) {
+    const T = this.map.terrain;
+    return T.sample(p.x, p.z)?.b ?? T.land(p.x, p.z, p.y + 0.6) ?? p.y;
+  }
+
+  down(e) {
+    this.aim(e); this.over = true;
+    document.activeElement?.blur?.();
+    if (e.button === 2) { this.look = true; return; }
+    if (e.button !== 0) return;
+    const g = this.ground(this.mouse);
+    if (this.tab === 'pick') {
+      const u = this.under();
+      this.select(u);
+      if (u && g) this.drag = { k: 'move', from: g.clone(), moved: false };
+    } else if (this.tab === 'place') { if (this.ghost && g) this.put(g); } else if (this.tab === 'land') {
+      if (g) {
+        const M = this.map.terrain.mesa, level = this.level(g), n = M.at(g.x, g.z)?.n ?? 0;
+        this.drag = { k: 'land', before: new Map(), hills: new Map(), level: M.near(g.x, g.z, this.size + 1, level), h: g.y, n, last: g.clone(), box: new THREE.Box2() };
+      }
+    } else if (g) {
+      const near = this.map.spawns.find((s) => Math.hypot(s.x - g.x, s.z - g.z) < 1.3);
+      if (near) { this.select({ t: 'mob', s: near }); this.setTab('mobs'); } else {
+        const s = { k: this.mob, x: g.x, y: g.y, z: g.z, n: this.count, r: this.range };
+        this.run({ do: () => { this.map.spawns.push(s); this.syncMarks(); }, undo: () => { this.map.spawns.splice(this.map.spawns.indexOf(s), 1); if (this.sel?.s === s) this.select(null); this.syncMarks(); } });
+      }
+    }
+  }
+  move(e) {
+    this.aim(e);
+    this.over = e.target === this.ch.g.renderer.domElement;
+    if (this.look) { this.yaw -= e.movementX * 0.0035; this.pitch = THREE.MathUtils.clamp(this.pitch + e.movementY * 0.0035, -0.5, 1.55); }
+  }
+  up(e) { if (e.button === 2) this.look = false; if (e.button === 0) this.endDrag(); }
+  endDrag() {
+    const d = this.drag;
+    this.drag = null;
+    if (!d) return;
+    if (d.k === 'land' && (d.before.size || d.hills.size)) {
+      const T = this.map.terrain, after = new Map([...d.before.keys()].map((k) => [k, T.v.get(k) ?? null])), before = d.before, box = d.box.expandByScalar(1);
+      const hillsBefore = d.hills, hillsAfter = new Map([...d.hills.keys()].map((k) => [k, T.mesa.v.get(k) ?? null]));
+      const put = (m, hills) => { for (const [k, v] of m) T.set(...unkey(k), v); for (const [k, v] of hills) T.mesa.set(...unkey(k), v); T.flush(); this.map.settle(box); this.map.rebuild(); this.syncMarks(); this.selBoxSync(); };
+      this.run({ do: () => put(after, hillsAfter), undo: () => put(before, hillsBefore) }, true);
+      T.flush(); this.map.settle(box); this.map.rebuild(); this.syncMarks();
+    } else if (d.k === 'move' && d.moved) {
+      const o = this.sel.o, a = d.start, b = { x: o.x, z: o.z, g: o.g }, put = (v) => { Object.assign(o, v); this.map.place(o); this.map.rebuild(); this.selBoxSync(); };
+      if (d.op) { const op = d.op; this.run({ do: () => { op.do(); put(b); }, undo: () => op.undo() }, true); } else this.run({ do: () => put(b), undo: () => put(a) }, true);
+      this.map.rebuild();
+    }
+  }
+
+  // ------------------------------------------------------------ vật thể
+  setGhost(id) {
+    if (this.ghost) { this.map.group.remove(this.ghost.obj); this.ghost = null; }
+    if (!id) return;
+    const pre = this.map.prefabs.get(id);
+    if (!pre) return;
+    this.ghost = { p: id, pre, obj: pre.make(), dy: SINK[id] ?? 0, x: 0, z: 0, g: 0, r: 0, s: 1 };
+    this.ghost.obj.visible = false;
+    this.map.group.add(this.ghost.obj);
+  }
+  put(g) {
+    const q = this.ghost, o = { p: q.p, x: g.x, z: g.z, g: this.level(g), dy: q.dy, r: this.spin * 15, s: this.scale };
+    this.addOp(o);
+    if (this.vary && q.pre.sprite) { this.scale = Math.round((0.8 + Math.random() * 0.45) * 100) / 100; this.spin = Math.random() < 0.5 ? 0 : 1; }
+  }
+  addOp(o) {
+    let live = null;
+    this.run({ do: () => { if (live) { this.map.objects.push(live); this.map.group.add(live.obj); this.map.place(live); } else live = this.map.add({ ...o }); this.map.rebuild(); }, undo: () => { if (this.sel?.o === live) this.select(null); this.map.remove(live); this.map.rebuild(); } });
+    return live;
+  }
+  select(s) {
+    this.sel = s;
+    this.selBoxSync();
+    this.showSel();
+    if (this.marks) this.syncMarks();
+  }
+  selBoxSync() {
+    if (!this.selBox) return;
+    const s = this.sel;
+    this.selBox.visible = !!s && s.t !== 'mob';
+    if (this.selBox.visible) this.selBox.box.copy(this.boxOf(s));
+  }
+  /** Vật có sẵn: xoá bản gốc rồi đặt bản sao cùng chỗ để dời, xoay được. Trả về thao tác để hoàn tác. */
+  detach(e) {
+    const g = this.map.terrain.sample(e.at.x, e.at.z)?.b ?? this.map.terrain.land(e.at.x, e.at.z, e.at.y + 0.6) ?? e.at.y;
+    const o = { p: e.ref, x: e.at.x, z: e.at.z, g, dy: e.at.y - g, r: 0, s: 1 };
+    let live = null;
+    const op = {
+      do: () => { this.map.erase(e.ref); if (live) { this.map.objects.push(live); this.map.group.add(live.obj); } else live = this.map.add(o); this.map.rebuild(); this.select({ t: 'obj', o: live }); },
+      undo: () => { this.map.remove(live); this.map.restore(e.ref); this.map.settle(); this.map.rebuild(); this.select(null); },
+    };
+    op.do();
+    return op;
+  }
+  dragTo(g) {
+    const d = this.drag;
+    if (!d.moved) {
+      if (g.distanceTo(d.from) < 0.25) return;
+      if (this.sel.t === 'ent') d.op = this.detach(this.sel.e);
+      const o = this.sel.o;
+      d.moved = true; d.start = { x: o.x, z: o.z, g: o.g };
+    }
+    const o = this.sel.o;
+    o.x = d.start.x + g.x - d.from.x; o.z = d.start.z + g.z - d.from.z; o.g = this.level(g);
+    this.map.place(o);
+    this.selBoxSync();
+  }
+  /** Đổi thuộc tính của vật đang chọn (hoặc của vật sắp đặt). */
+  tweak(f) {
+    if (!this.sel || this.sel.t === 'mob') return;
+    const op = this.sel.t === 'ent' ? this.detach(this.sel.e) : null, o = this.sel.o, a = { r: o.r, s: o.s, dy: o.dy }, b = { ...a, ...f(o) };
+    const put = (v) => { Object.assign(o, v); this.map.place(o); this.map.rebuild(); this.selBoxSync(); };
+    put(b);
+    this.run(op ? { do: () => { op.do(); put(b); }, undo: () => { op.undo(); Object.assign(o, a); } } : { do: () => put(b), undo: () => put(a) }, true);
+  }
+  turn(k) { if (this.ghost) this.spin += k; else this.tweak((o) => ({ r: (o.r + k * 15 + 360) % 360 })); }
+  grow(k) { const f = (v) => THREE.MathUtils.clamp(Math.round(v * (k > 0 ? 1.1 : 1 / 1.1) * 1000) / 1000, 0.2, 5); if (this.ghost) this.scale = f(this.scale); else this.tweak((o) => ({ s: f(o.s) })); }
+  lift(k) { this.tweak((o) => ({ dy: Math.round((o.dy + k * 0.1) * 100) / 100 })); }
+  duplicate() {
+    const s = this.sel;
+    if (!s || s.t === 'mob') return;
+    const src = s.t === 'obj' ? s.o : { p: s.e.ref, x: s.e.at.x, z: s.e.at.z, g: this.map.terrain.land(s.e.at.x, s.e.at.z, s.e.at.y + 0.6) ?? s.e.at.y, r: 0, s: 1, dy: 0 };
+    const w = this.boxOf(s).getSize(new THREE.Vector3()).x;
+    const o = this.addOp({ p: src.p, x: src.x + w + 0.3, z: src.z, g: src.g, dy: src.dy, r: src.r, s: src.s });
+    if (o) this.select({ t: 'obj', o });
+  }
+  del() {
+    const s = this.sel;
+    if (!s) return;
+    this.select(null);
+    const m = this.map;
+    if (s.t === 'mob') this.run({ do: () => { m.spawns.splice(m.spawns.indexOf(s.s), 1); this.syncMarks(); }, undo: () => { m.spawns.push(s.s); this.syncMarks(); } });
+    else if (s.t === 'ent') this.run({ do: () => m.erase(s.e.ref), undo: () => { m.restore(s.e.ref); m.settle(); } });
+    else this.run({ do: () => { m.remove(s.o); m.rebuild(); }, undo: () => { m.objects.push(s.o); m.group.add(s.o.obj); m.rebuild(); } });
+  }
+  editMob(v) {
+    const s = this.sel.s, a = { ...s }, put = (x) => { Object.assign(s, x); this.syncMarks(); };
+    this.run({ do: () => put(v), undo: () => put(a) });
+  }
+
+  // ------------------------------------------------------------ địa hình
+  stroke(g, dt) {
+    const T = this.map.terrain, d = this.drag, R = this.size, b = this.brush, near = [];
+    d.box.expandByPoint(new THREE.Vector2(g.x - R, g.z - R)); d.box.expandByPoint(new THREE.Vector2(g.x + R, g.z + R));
+    // kéo nhanh: rải thêm nét giữa hai khung hình để suối, đường không bị đứt
+    const from = d.last ?? g, n = Math.min(24, Math.ceil(from.distanceTo(g) / Math.max(0.4, R * 0.4))) || 1;
+    d.last = g.clone();
+    for (let q = 1; q <= n; q++) {
+      const X = from.x + ((g.x - from.x) * q) / n, Z = from.z + ((g.z - from.z) * q) / n;
+      near.length = 0;
+      for (const v of T.around(X, Z, R, d.level)) near.push(v);
+      if (b === 'mesa') T.mesa.paint(near, d.level, { up: Math.min(MAX_TIERS, d.n + 1) }, d.hills);
+      else if (b === 'cut') T.mesa.paint(near, d.level, { down: Math.max(0, d.n - 1) }, d.hills);
+      else if (b === 'reset') T.mesa.paint(near, d.level, { down: 0 }, d.hills);
+      if (b === 'mesa' || b === 'cut') continue;
+      for (const v of near) {
+        const k = key(v.ix, v.iz), e = v.e ?? { d: v.d0, b: v.b, m: 0, w: false }, t = 1 - v.d / R, f = t * t * (3 - 2 * t), o = { ...e };
+        if (b === 'river' || b === 'lake') {
+          const deep = b === 'lake' ? 1.3 : 0.75, edge = THREE.MathUtils.smoothstep(t, 0, b === 'lake' ? Math.min(0.6, 1.4 / R) : 0.55);
+          o.d = Math.min(e.d, -deep * edge); o.w = o.w || o.d < -0.02;
+          if (o.d < -0.3) o.m = 3;
+        } else if (b === 'paint') { if (v.d > R * 0.92) continue; o.m = this.soil; }
+        if (!d.before.has(k)) d.before.set(k, v.e ?? null);
+        if (b === 'reset') { if (t > 0.05) T.set(v.ix, v.iz, null); continue; }
+        if (o.w && o.d > -WATER) o.w = false;
+        if (o.w && o.d === 0) o.w = false;
+        if (Math.abs(o.d - v.d0) < 0.004 && !o.m && !v.e) { d.before.delete(k); continue; }
+        T.set(v.ix, v.iz, o);
+      }
+    }
+    T.flush();
+    if ((d.f = (d.f || 0) + 1) % 6 === 0) this.map.settle(d.box);
+  }
+
+  // ------------------------------------------------------------ hoàn tác, lưu
+  /** Chạy một thao tác và ghi vào danh sách hoàn tác. done = true: đã làm rồi, chỉ ghi. */
+  run(op, done = false) {
+    if (!done) op.do();
+    this.undoList.push(op);
+    if (this.undoList.length > 200) this.undoList.shift();
+    this.redoList.length = 0;
+    this.changed();
+  }
+  undo() { if (this.drag) return; const o = this.undoList.pop(); if (!o) return; o.undo(); this.redoList.push(o); this.changed(); this.selBoxSync(); }
+  redo() { if (this.drag) return; const o = this.redoList.pop(); if (!o) return; o.do(); this.undoList.push(o); this.changed(); this.selBoxSync(); }
+  changed() {
+    this.buttons();
+    clearTimeout(this.saveT);
+    this.saveT = setTimeout(() => this.store(), 300);
+  }
+  store() { clearTimeout(this.saveT); if (!this.map.save()) this.say('Trình duyệt không cho lưu. Hãy bấm "Tải bản đồ về" để giữ lại'); }
+  swap(data) {
+    const old = JSON.parse(JSON.stringify(this.map)), set = (d) => { this.select(null); this.map.load(d); this.syncMarks(); };
+    this.run({ do: () => set(data), undo: () => set(old) });
+    // các thao tác cũ trỏ tới vật đã bị thay: chỉ giữ lại bước vừa rồi
+    this.undoList = this.undoList.slice(-1); this.buttons();
+  }
+  clearAll() { this.swap({ version: 1 }); this.say('Đã trả bản đồ về như ban đầu'); }
+  download() {
+    const a = h('a'), url = URL.createObjectURL(new Blob([JSON.stringify(this.map)], { type: 'application/json' }));
+    a.href = url; a.download = 'ban_do_chuong_1.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.say('Đã tải ban_do_chuong_1.json');
+  }
+
+  // ------------------------------------------------------------ phím
+  key(e) {
+    const c = e.code, ctrl = e.ctrlKey || e.metaKey;
+    if (c === 'F2') { e.preventDefault(); if (!e.repeat) this.exit(); return; }
+    if (ctrl) {
+      if (c === 'KeyZ') { e.preventDefault(); if (e.shiftKey) this.redo(); else this.undo(); } else if (c === 'KeyY') { e.preventDefault(); this.redo(); } else if (c === 'KeyD') { e.preventDefault(); this.duplicate(); } else if (c === 'KeyS') { e.preventDefault(); this.store(); this.say('Đã lưu'); }
+      return;
+    }
+    this.keys.add(c);
+    const k = e.shiftKey ? -1 : 1;
+    if (c === 'KeyR') this.turn(k);
+    else if (c === 'Equal' || c === 'NumpadAdd') this.grow(1);
+    else if (c === 'Minus' || c === 'NumpadSubtract') this.grow(-1);
+    else if (c === 'PageUp') this.lift(1);
+    else if (c === 'PageDown') this.lift(-1);
+    else if (c === 'Delete' || c === 'Backspace') this.del();
+    else if (c === 'BracketLeft' || c === 'BracketRight') { this.size = THREE.MathUtils.clamp(this.size + (c === 'BracketLeft' ? -0.5 : 0.5), 0.5, 14); if (this.tab === 'land') this.sizeUi(); }
+    else if (c === 'Home') { this.yaw = 0; this.pitch = 0.72; }
+    else if (c === 'Escape') { if (this.ghost) { this.setGhost(null); this.cards.forEach(([, x]) => x.classList.remove('on')); } else this.select(null); }
+    else if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(c)) this.setTab(['pick', 'place', 'land', 'mobs'][+c[5] - 1]);
+    else return;
+    e.preventDefault();
+  }
+}
+export { CELL };

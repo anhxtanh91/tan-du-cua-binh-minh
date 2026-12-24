@@ -774,7 +774,8 @@ func _show_line() -> void:
 ## Người nói -> [id chân dung, màu nhuộm]. Thứ tự quan trọng (tên dài trước).
 const PORTRAITS := [
 	["Haldor","haldor",Color.WHITE],
-	["Orin", "orin_bees", Color.WHITE],
+	["Orin", "orin_bees", Color.WHITE], ["Eron", "eron", Color.WHITE], ["Mira", "mira", Color.WHITE],
+	["Người phụ nữ tị nạn", "refugee_woman", Color.WHITE], ["Đứa trẻ", "village_boy", Color.WHITE],
 	["Kael", "kael", Color.WHITE], ["???", "kael", Color.WHITE],
 	["Vệ Thần", "guardian", Color.WHITE], ["Clara", "clara", Color.WHITE], ["Julian", "noble", Color.WHITE],
 	["Soren", "mage", Color.WHITE], ["Mort", "elder", Color(0.82, 0.80, 0.76)], ["Người Đàn Ông Tị Nạn", "porter", Color(0.80, 0.78, 0.74)],
@@ -798,10 +799,20 @@ var _portrait_cache := {}
 func _portrait_tex(id: String) -> Texture2D:
 	if not _portrait_cache.has(id):
 		var p := "res://assets/portraits/%s.png" % id
-		if id=="haldor": p="res://assets/portraits/haldor.webp"
-		if id=="orin_bees": p="res://assets/portraits/orin_bees.webp"
 		_portrait_cache[id] = load(p) if ResourceLoader.exists(p) else null
 	return _portrait_cache[id]
+
+
+## Vị trí mặt trong ảnh bán thân (theo chiều cao 456): y mắt, khoảng mắt tới miệng, x giữa mặt. Giống web3d/src/engine/ui.js.
+const FACES := {
+	"haldor": [145, 80, 292], "aelion": [80, 44, 200], "clara": [147, 60, 225], "elder": [110, 58, 272], "elder_f": [142, 65, 155],
+	"eron": [137, 68, 290], "garan": [87, 51, 225], "guard": [133, 54, 202], "kael": [121, 55, 307], "kael_prologue": [123, 56, 325],
+	"lady": [139, 68, 242], "lord": [143, 68, 170], "lyra": [108, 51, 285], "lyra_dark": [80, 42, 307], "mage": [121, 59, 145],
+	"malakor": [73, 44, 377], "merchant": [145, 67, 270], "mira": [129, 66, 280], "noble": [105, 61, 255], "orin_bees": [164, 70, 230],
+	"porter": [112, 59, 267], "ranger": [125, 59, 270], "refugee_woman": [179, 69, 295], "thrain": [151, 47, 287], "village_boy": [180, 76, 220],
+	"wraith": [100, 58, 260], "guardian": [162, 50, 294],
+}
+const FACE := 19.0   # khoảng mắt tới miệng trên màn hình, để mọi mặt to bằng nhau
 
 
 func _set_portrait(speaker: String) -> void:
@@ -827,6 +838,20 @@ func _set_portrait(speaker: String) -> void:
 		dialog_bust.modulate = tint
 		# đứng bên trái, phần thân dưới khuất sau khung thoại
 		dialog_bust.position = Vector2(46, dialog_panel.position.y + 20 - bh)
+		if hd_bust and FACES.has(bust_id):
+			var f: Array = FACES[bust_id]
+			var k: float = FACE / float(f[1])
+			var full: float = 456.0 * k
+			var py: float = dialog_panel.position.y
+			var top: float = maxf(py + 12.0 - full, py - 88.0 - float(f[0]) * k)
+			# phần thân dưới mép khung thoại cắt bỏ
+			var shown: float = minf(full, py + 16.0 - top)
+			var cut := AtlasTexture.new()
+			cut.atlas = bust
+			cut.region = Rect2(0, 0, bust.get_width(), float(bust.get_height()) * shown / full)
+			dialog_bust.texture = cut
+			dialog_bust.size = Vector2(full * float(bust.get_width()) / float(bust.get_height()), shown)
+			dialog_bust.position = Vector2(maxf(8.0, 135.0 - float(f[2]) * k), top)
 	if face:
 		dialog_face.texture = face
 		dialog_face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if face.get_height() > 64 else CanvasItem.TEXTURE_FILTER_NEAREST

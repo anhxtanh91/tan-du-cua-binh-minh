@@ -1,34 +1,32 @@
 // Thú nhỏ sống trong thế giới mở: chó, mèo trong làng; chim sẻ trên đường (bay đi khi có người tới);
 // sóc quanh gốc cây trong rừng (thấy người thì chạy tới thân cây và leo lên).
-// Sprite: assets/hd2d/animals/*.png (tools/gen_animals.py) và chim sẻ hd2d/notice/sparrow.png.
+// Sprite 2D pixel: assets/hd2d/animals/*.png, 3 hướng nhìn (chó chỉ có góc ngang), và bảng khung hình animalSheets.json (tools/gen_animals.py).
 import * as THREE from 'three';
 import { SheetSprite } from './engine/sprite.js';
+import SHEETS from './animalSheets.json';
 
+const DOGS = ['tan', 'collie', 'grey'];
 export const ANIMAL_SHEETS = [
-  'hd2d/animals/dog.png', 'hd2d/animals/cat_grey.png', 'hd2d/animals/cat_orange.png',
-  'hd2d/animals/squirrel.png', 'hd2d/notice/sparrow.png',
+  ...DOGS.map((c) => `hd2d/animals/dog_${c}.png`), 'hd2d/animals/cat_grey.png', 'hd2d/animals/cat_orange.png',
+  'hd2d/animals/squirrel.png', 'hd2d/animals/sparrow.png',
 ];
-
-// khung hình (chỉ số ô trong sheet) và tốc độ phát
-const ANIM = {
-  dog: { stand: [[0, 1], 2], walk: [[2, 3, 4, 5], 8], run: [[6, 7, 8, 9], 14], sit: [[10, 11], 4], sniff: [[12, 13], 3],
-    sleep: [[14, 15], 1], bark: [[16], 1], lie: [[17], 1] },
-  cat: { stand: [[0, 1], 2], walk: [[2, 3, 4, 5], 7], run: [[6, 7, 8, 9], 14], sit: [[10, 11], 1.5], groom: [[12, 13], 3],
-    sleep: [[14, 15], 0.8], stretch: [[16], 1] },
-  squirrel: { sit: [[0, 1], 3], hop: [[2, 3, 4, 5], 12], climb: [[6, 7], 8], cling: [[6], 1], look: [[8], 1] },
-  bird: { peck: [[0, 1, 2, 1], 6], idle: [[0], 1], fly: [[3, 4, 5, 4], 14], glide: [[6], 1] },
-};
+const PX = { dog: 0.019, cat: 0.035, squirrel: 0.03, sparrow: 0.028 }; // dân làng là 0.035
+// hàng của sheet theo góc nhìn: S (mặt về người chơi), E, N; hướng tây lật ngang
+const DIR_E = 1;
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 class Critter {
-  constructor(zoo, kind, sheet, frames, px, x, z) {
+  constructor(zoo, kind, sheet, x, z) {
     this.zoo = zoo;
     this.kind = kind;
-    this.spr = new SheetSprite(sheet, { hf: frames, vf: 1, px, shaded: true, shadow: true });
-    // chân chạm đáy ô
-    this.spr.mesh.position.y = this.spr.ch * 0.5 * px;
+    const { cols, rows, anims } = SHEETS[kind], px = PX[kind];
+    this.anims = anims;
+    this.rows = rows;
+    this.spr = new SheetSprite(sheet, { hf: cols, vf: rows, px, shaded: true, shadow: true });
+    this.spr.mesh.position.set(0, this.spr.ch * 0.5 * px, 0);
+    this.dir = DIR_E;
     zoo.group.add(this.spr.root);
     this.pos = new THREE.Vector3(x, 0, z);
     this.home = new THREE.Vector2(x, z);
@@ -45,6 +43,14 @@ class Critter {
     if (this.anim !== name) { this.anim = name; this.at = 0; }
   }
 
+  /** Quay theo véc-tơ (x sang phải, z về phía người xem); có trễ để không nhấp nháy ở ranh giới hai hướng. */
+  face(x, z) {
+    if (Math.hypot(x, z) < 1e-3) return;
+    const a = Math.atan2(z, Math.abs(x)), lim = this.dir === DIR_E ? 1.0 : 0.75; // góc lệch khỏi phương ngang
+    this.dir = a > lim ? 0 : a < -lim ? 2 : DIR_E;
+    if (Math.abs(x) > 0.02 * Math.hypot(x, z)) this.spr.setFlip(x < 0);
+  }
+
   set(state, t) { this.state = state; this.t = t; }
 
   /** đi về phía target, trả về true khi tới */
@@ -58,7 +64,7 @@ class Critter {
     // không trèo bậc cao, không rơi xuống vực: đổi hướng
     if (h === null || Math.abs(h - this.pos.y) > 0.45) { this.target = null; return true; }
     this.pos.set(nx, h, nz);
-    if (Math.abs(dx) > 0.02) this.spr.setFlip(dx < 0);
+    this.face(dx, dz);
     return false;
   }
 
@@ -68,19 +74,19 @@ class Critter {
   }
 
   distKael() { const k = this.zoo.kael; return Math.hypot(k.x - this.pos.x, k.z - this.pos.z); }
-  faceKael() { this.spr.setFlip(this.zoo.kael.x < this.pos.x); }
+  faceKael() { this.face(this.zoo.kael.x - this.pos.x, this.zoo.kael.z - this.pos.z); }
 
   draw(dt) {
-    const [fr, fps] = ANIM[this.kind][this.anim] || ANIM[this.kind][Object.keys(ANIM[this.kind])[0]];
+    const [col, n, fps] = this.anims[this.anim] || Object.values(this.anims)[0];
     this.at += dt * fps;
-    this.spr.setFrameIndex(fr[Math.floor(this.at) % fr.length]);
+    this.spr.frame(col + (Math.floor(this.at) % n), Math.min(this.dir, this.rows - 1));
     this.spr.root.position.copy(this.pos);
   }
 }
 
 /** Chó: lang thang quanh nhà, đánh hơi, ngồi vẫy đuôi; thấy Kael thì chạy lại ngồi vẫy đuôi, thỉnh thoảng sủa; đêm nằm ngủ. */
 class Dog extends Critter {
-  constructor(zoo, x, z) { super(zoo, 'dog', 'hd2d/animals/dog.png', 18, 0.026, x, z); this.set('idle', rnd(1, 3)); }
+  constructor(zoo, x, z, coat) { super(zoo, 'dog', `hd2d/animals/dog_${coat}.png`, x, z); this.set('idle', rnd(1, 3)); }
   update(dt) {
     this.t -= dt;
     const night = this.zoo.night, dk = this.distKael();
@@ -127,7 +133,7 @@ class Dog extends Critter {
 
 /** Mèo: đi chậm, ngồi liếm chân, ngủ cả ban ngày; Kael lại gần thì vọt chạy ra xa rồi ngồi lại. */
 class Cat extends Critter {
-  constructor(zoo, x, z, color) { super(zoo, 'cat', `hd2d/animals/cat_${color}.png`, 17, 0.022, x, z); this.set('sit', rnd(2, 5)); }
+  constructor(zoo, x, z, color) { super(zoo, 'cat', `hd2d/animals/cat_${color}.png`, x, z); this.set('sit', rnd(2, 5)); }
   update(dt) {
     this.t -= dt;
     const dk = this.distKael();
@@ -167,7 +173,7 @@ class Cat extends Critter {
 class Squirrel extends Critter {
   constructor(zoo, tree) {
     const a = Math.random() * Math.PI * 2;
-    super(zoo, 'squirrel', 'hd2d/animals/squirrel.png', 9, 0.017, tree.x + Math.cos(a) * 1.6, tree.z + Math.sin(a) * 1.6 + 0.6);
+    super(zoo, 'squirrel', 'hd2d/animals/squirrel.png', tree.x + Math.cos(a) * 1.6, tree.z + Math.sin(a) * 1.6 + 0.6);
     this.tree = tree;
     // leo ở mặt thân cây quay về camera
     this.trunk = new THREE.Vector2(tree.x, tree.z + 0.22);
@@ -192,7 +198,7 @@ class Squirrel extends Critter {
         if (this.climbH >= this.topH) this.set('cling', 4);
         break;
       case 'cling':
-        this.play('cling');
+        this.play('climb'); this.at = 0;
         this.pos.y = base + this.climbH;
         if (dk < 7) this.t = Math.max(this.t, 3);
         if (this.t < 0) this.set('down', 0);
@@ -226,13 +232,12 @@ class Flock {
     this.c = new THREE.Vector2(x, z);
     this.birds = [];
     for (let i = 0; i < n; i++) {
-      const b = new Critter(zoo, 'bird', 'hd2d/notice/sparrow.png', 7, 0.011, x + rnd(-0.9, 0.9), z + rnd(-0.6, 0.6));
-      b.spr.mesh.position.y = 0.11;
+      const b = new Critter(zoo, 'sparrow', 'hd2d/animals/sparrow.png', x + rnd(-0.9, 0.9), z + rnd(-0.6, 0.6));
       b.spot = new THREE.Vector3().copy(b.pos);
       b.vel = new THREE.Vector3();
       b.set('peck', rnd(0.5, 3));
       b.delay = 0;
-      b.spr.setFlip(Math.random() < 0.5);
+      b.face(rnd(-1, 1), rnd(-1, 1));
       this.birds.push(b);
     }
     this.away = 0;
@@ -255,7 +260,7 @@ class Flock {
         b.vel.set((ax / l) * rnd(2.5, 4) + rnd(-1, 1), rnd(2.6, 3.6), (az / l) * rnd(1.5, 3) + rnd(-1, 1));
         b.delay = rnd(0, 0.25);
         b.set('fly', 0);
-        b.spr.setFlip(b.vel.x < 0);
+        b.face(b.vel.x, b.vel.z);
       }
     }
     if (this.gone) {
@@ -266,7 +271,7 @@ class Flock {
         for (const b of this.birds) {
           b.pos.set(b.spot.x + rnd(-4, 4), b.spot.y + rnd(5, 7), b.spot.z + rnd(-3, 1));
           b.set('land', 0);
-          b.spr.setFlip(b.spot.x < b.pos.x);
+          b.face(b.spot.x - b.pos.x, b.spot.z - b.pos.z);
         }
       }
     }
@@ -304,7 +309,7 @@ class Flock {
               const h = this.zoo.ground(nx, nz, b.pos.y);
               if (h !== null && Math.abs(h - b.pos.y) < 0.2) {
                 b.from = b.pos.clone(); b.to = new THREE.Vector3(nx, h, nz); b.hopT = 0;
-                b.spr.setFlip(nx < b.pos.x);
+                b.face(nx - b.pos.x, nz - b.pos.z);
                 b.set('hop', 1);
               } else b.set('peck', rnd(0.5, 2));
             } else b.set(Math.random() < 0.6 ? 'peck' : 'look', rnd(0.6, 2.5));
@@ -334,7 +339,7 @@ export class Zoo {
     this.people = [];
     this.night = false;
     this.all = [];
-    for (const [x, z] of VILLAGE_DOGS) this.all.push(new Dog(this, x, z));
+    VILLAGE_DOGS.forEach(([x, z], i) => this.all.push(new Dog(this, x, z, DOGS[i % DOGS.length])));
     for (const [x, z, c] of VILLAGE_CATS) this.all.push(new Cat(this, x, z, c));
     for (const [x, z] of VILLAGE_FLOCKS) this.all.push(new Flock(this, x, z, 4 + Math.floor(Math.random() * 3)));
     // rừng: chim trên đường mòn, sóc ở các gốc cây (mỗi cây thứ 6 một con)

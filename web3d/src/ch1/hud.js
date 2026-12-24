@@ -117,7 +117,15 @@ export class Hud {
   set_vitals(on) { for (const k of ['hp', 'st']) this.ui.el[k].style.display = on ? '' : 'none'; }
   show_rot(on) { this.ui.el.rot.style.display = on ? '' : 'none'; }
   blink_rot(t = 2.4) { this.show_rot(true); this.blink = t; }
-  set_head_prompt_3d(pt, label) { this.head = [pt, label]; this.head_prompt.visible = true; }
+  /** Nhãn [F]: bám theo `node` (NPC đang đi) hoặc đứng ở điểm cố định `at`. */
+  set_head_prompt_3d(node, at, label) { this.head = { node, at, label }; this.head_prompt.visible = true; }
+  _head() {
+    const h = this.head_prompt.visible ? this.head : null;
+    if (!h) { this.ui.setHeadPrompt(null); return; }
+    let p = h.at;
+    if (h.node) { const g = h.node.global_position; p = { x: g.x, y: g.y + 2.35, z: g.z }; }
+    this.ui.setHeadPrompt(this.host._cam.unproject_position(p), h.label);
+  }
 
   /** Vàng và số vật phẩm (phím 1: bình máu, 2: thuốc mỡ, 3: mật đen, 4: bình máu vừa). */
   _refresh_objectives() {
@@ -135,7 +143,7 @@ export class Hud {
     if (this.blink > 0) { this.blink -= dt; ui.el.rot.style.filter = this.blink > 0 && Math.sin(this.t * 14) > 0 ? 'brightness(1.9)' : ''; }
     const b = this.boss_root.visible ? `${this.boss_label.text}|${this.boss_bar.size.x.toFixed(1)}` : '';
     if (b !== this._boss) { this._boss = b; if (b) ui.setBoss(this.boss_label.text, this.boss_bar.size.x, 198); else ui.setBoss(null); }
-    ui.setHeadPrompt(this.head_prompt.visible && this.head ? this.head[0] : null, this.head?.[1]);
+    this._head();
     const s = this.host.skills, set = (k, v, max) => { const o = this.skills[k]; o.cd.style.height = `${(Math.max(0, v) / max) * 18}px`; o.n.text = v > 0.95 ? String(Math.ceil(v)) : ''; };
     set(0, s.q_cd, Q_COOLDOWN); set(1, s.e_cd, E_COOLDOWN); set(2, this.host._p_dash_cd, 0.5); set(3, 0, 1);
     const talk = !!this.ui.dialog;

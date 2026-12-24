@@ -31,7 +31,7 @@ export function mapCoord(host) {
 }
 
 const css = /* css */`
-#gm { position: absolute; inset: 0; background: #0d0905; display: none; pointer-events: auto; }
+#gm { position: absolute; inset: 0; background: #0d0905; box-shadow: 0 0 0 600px #0d0905; display: none; pointer-events: auto; }
 #gm .r { position: absolute; }
 #gm canvas { position: absolute; }
 #gm img { position: absolute; image-rendering: pixelated; }
@@ -159,7 +159,7 @@ export class GameMenu {
   sideDetail(k) {
     const side = this.host._side, s = side.st(k), q = side.sq(k);
     if (k === 'sq06') return ['', 'Nhặt ba mảnh giáp có huy hiệu lạ dọc bờ suối phía tây Haldor.', 'Hạ Sinh Vật Rìa Suối ở mảnh giáp cuối.', 'Quay lại chỗ Haldor gần ao phía tây nam.'][s]
-      || (q === 'SHARE' ? 'Men bờ suối trước cổng trấn về tây nam, qua cầu tới cảng. Hải đăng phía tây. ' : '') + 'Câu cá ở ao, hồ và biển. Bán cá cho Haldor.';
+      || (q === 'SHARE' ? 'Men bờ suối trước cổng trấn về tây nam, qua cầu tới cảng. Hải đăng phía tây. ' : '') + 'Câu cá ở suối và biển. Bán cá cho Haldor.';
     if (k === 'sq05') return ['', 'Qua cầu trong Rừng Dawnlight, đi tiếp về phía tây theo lối Rừng Thiêng. Theo đàn ong rẽ lên phía bắc để tìm gốc sồi mục và hạ Ong Chúa.', 'Mang mật đen và sáp sạch về chòi Orin ở vườn ong phía đông nam.'][s]
       || { BURN: 'Đã đốt tổ ong. Kháng Độc +5% vĩnh viễn.', KEEP: 'Đã giữ mật đen. Mục rữa +1.', MOVE: 'Orin đã chuyển về gần quảng trường.' }[q] || '';
     return side.objective?.() || 'Ghé lại người giao nhiệm vụ để biết thêm.';

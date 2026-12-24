@@ -30,7 +30,7 @@ const CODEX := {
 }
 
 const ITEM_NAMES := {
-	"steel_hook":"Lưỡi Câu Thép (câu cá tại ao, hồ và biển)",
+	"steel_hook":"Lưỡi Câu Thép (câu cá ở suối và biển)",
 	"survival":"Bí Kíp Sinh Tồn (+15 máu tối đa vĩnh viễn)",
 	"black_scale":"Mảnh Vảy Đen (bán cho Bram hoặc giao cho Soren)",
 	"rust0":"Giáp sắt cũ I (huy hiệu lạ)",

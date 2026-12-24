@@ -19,6 +19,7 @@ func _ready() -> void:
 	gd.source_code = "extends \"res://scripts/hd2d/peacehaven_3d.gd\"\nfunc _start_chapter1_opening() -> void:\n\tpass\n"
 	gd.reload()
 	SaveManager.reset()
+	load("res://scripts/hd2d/haldor.gd").creek_end = 76.0
 	host = Node3D.new()
 	host.set_script(gd)
 	add_child(host)

@@ -15,7 +15,7 @@ func _ready():
 	SaveManager.set_quest("MQ_02_BLIND_LIGHTHOUSE","ACTIVE")
 	SaveManager.set_flag("hd2d_resume",true)
 	SaveManager.s("hd2d/zone","village")
-	SaveManager.s("hd2d/pos",[-7,.05,19.8])
+	SaveManager.s("hd2d/pos",[-5.2,.05,27.8])
 	var game=load("res://scenes/HD2D_Peacehaven.tscn").instantiate()
 	add_child(game)
 	await get_tree().physics_frame
@@ -36,6 +36,7 @@ func _ready():
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert(side.st("sq06")==1)
+	game._player.position=game._zone_roots.village.position+Vector3(-7,.05,19.8)
 	key(KEY_A,true)
 	for i in 3:
 		for frame in 100:

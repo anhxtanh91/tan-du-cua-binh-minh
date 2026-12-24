@@ -2,7 +2,7 @@
 // và dựng lại bằng three.js: lưới, vật liệu (kể cả các shader riêng của game), sprite, đèn, va chạm.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { tex, srgb, shared, BASE } from './materials.js';
+import { tex, srgb, shared, BASE, DIG_PARS, digCut } from './materials.js';
 
 const DIR = './bake/';
 
@@ -73,7 +73,7 @@ vec3 forest_shadow(vec2 world) {
  * Vật liệu Lambert với đoạn GLSL thay cho phần lấy màu (diffuseColor) — cách chuyển các shader spatial của Godot.
  * body: GLSL đặt `diffuseColor` (và có thể discard / cộng `emis`). Có sẵn vUv, vWpos, vCol, uTime và uniform riêng.
  */
-function customLambert(uniforms, body, { side = THREE.FrontSide, transparent = false, vcol = false, emissive = false, vertex = '' } = {}) {
+export function customLambert(uniforms, body, { side = THREE.FrontSide, transparent = false, vcol = false, vertex = '', ground = false } = {}) {
   const m = new THREE.MeshLambertMaterial({ side, transparent });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, uniforms);
@@ -92,13 +92,13 @@ function customLambert(uniforms, body, { side = THREE.FrontSide, transparent = f
           vWpos = (modelMatrix * vec4(transformed, 1.0)).xyz;
         #endif`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vUv0; varying vec3 vWpos; varying vec4 vCol0; uniform float uTime;\n${decl}\n${NOISE}`)
-      .replace('#include <map_fragment>', `vec3 emis = vec3(0.0);\n${body}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vUv0; varying vec3 vWpos; varying vec4 vCol0; uniform float uTime;\n${decl}\n${ground ? DIG_PARS : ''}\n${NOISE}`)
+      .replace('#include <map_fragment>', `vec3 emis = vec3(0.0);\n${ground ? digCut('vWpos') : ''}\n${body}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;');
   };
   if (vcol) m.vertexColors = true;
   // three gộp shader theo nội dung onBeforeCompile (giống hệt nhau ở đây), nên phải tự đặt khoá theo phần GLSL riêng
-  m.customProgramCacheKey = () => body + vertex;
+  m.customProgramCacheKey = () => body + vertex + ground;
   return m;
 }
 
@@ -106,11 +106,12 @@ function customLambert(uniforms, body, { side = THREE.FrontSide, transparent = f
  * Lỗ nhìn xuyên: phần nhà / cây / vách nằm giữa camera và Kael thưa dần quanh cậu (thay cho việc làm mờ cả khối
  * như _update_house_occlusion... của bản Godot). Chỉ cắt phần cao hơn bàn chân Kael nên mặt đất không bao giờ thủng.
  */
-function seeThrough(m) {
+const GROUND_TEX = /octo\/(grass_top|gravel_path)|hd2d\/(cobble|road_dirt|dirt_path|ground_moss|soil_garden)/;
+function seeThrough(m, ground = false) {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey, own = Object.hasOwn(m, 'customProgramCacheKey');
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
-    Object.assign(s.uniforms, { uPlayerScr: shared.uPlayerScr, uPlayerPos: shared.uPlayerPos, uCutR: shared.uCutR });
+    Object.assign(s.uniforms, { uPlayerScr: shared.uPlayerScr, uPlayerPos: shared.uPlayerPos, uCutR: shared.uCutR, uDig: shared.uDig, uDigRect: shared.uDigRect });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOccP;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         #ifdef USE_INSTANCING
@@ -119,12 +120,14 @@ function seeThrough(m) {
           vOccP = (modelMatrix * vec4(transformed, 1.0)).xyz;
         #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      ${ground ? DIG_PARS : ''}
       varying vec3 vOccP; uniform vec2 uPlayerScr; uniform vec3 uPlayerPos; uniform float uCutR;
       float occBayer(vec2 p) {
         ivec2 q = ivec2(mod(floor(p), 4.0));
         float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
         return (m[q.x + q.y * 4] + 0.5) / 16.0;
       }`).replace('void main() {', `void main() {
+      ${ground ? digCut('vOccP') : ''}
       if (vOccP.z > uPlayerPos.z + 0.35 && vOccP.y > uPlayerPos.y + 0.35) {
         // mái và tầng trên của nhà khoét rộng hơn hẳn, để đi sau nhà vẫn thấy đường
         float occR = uCutR * (1.0 + 1.5 * smoothstep(1.6, 2.4, vOccP.y - uPlayerPos.y));
@@ -132,7 +135,7 @@ function seeThrough(m) {
         if (occK > 0.0 && occBayer(gl_FragCoord.xy) < occK * 0.88) discard;
       }`);
   };
-  m.customProgramCacheKey = () => 'occ|' + (own ? key.call(m) : prev?.toString() ?? '');
+  m.customProgramCacheKey = () => (ground ? 'occg|' : 'occ|') + (own ? key.call(m) : prev?.toString() ?? '');
   return m;
 }
 
@@ -188,17 +191,17 @@ function shaderMaterial(d) {
         c = mix(c,vec3(0.62,0.54,0.39)*vec3(0.62,0.54,0.39),0.35*step(0.972,hsh(floor(wq*12.0))));
         ${edge}
         diffuseColor.rgb = c * forest_shadow(vWpos.xz);`;
-      const m = customLambert(u, body, { side: THREE.DoubleSide, });
+      const m = customLambert(u, body, { side: THREE.DoubleSide, ground: true });
       m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2;
       return m;
     }
     case 'valley_floor.gdshader': {
       const u = { grass: { value: texNR(p.grass, true) }, channel: { value: !!p.channel }, coast_open: { value: !!p.coast_open }, drought: { value: P(p, 'drought', 0) }, grove_loss: { value: P(p, 'grove_loss', 0) } };
       return customLambert(u, /* glsl */`
-        if (!channel && vWpos.x > -32. && vWpos.x < -2. && vWpos.z > 18. && vWpos.z < 43.25) discard;
+        if (!channel && vWpos.x > -32. && vWpos.x < -2. && vWpos.z > 18. && vWpos.z < 76.) discard;
         if (coast_open && vWpos.z > 43.25 && vWpos.x > -28.0) discard;
         diffuseColor.rgb = texture2D(grass, vec2(vWpos.x, -vWpos.z) * 0.25).rgb * forest_shadow(vWpos.xz);
-        if (channel) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19,.12,.064)*vec3(.19,.12,.064)*(.86+.4*diffuseColor.r), 1.-smoothstep(.46,.99,vCol0.g));`, { vcol: true });
+        if (channel) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19,.12,.064)*vec3(.19,.12,.064)*(.86+.4*diffuseColor.r), 1.-smoothstep(.46,.99,vCol0.g));`, { vcol: true, ground: true });
     }
     case 'stream_water.gdshader': {
       const u = {
@@ -373,7 +376,7 @@ function stdMaterial(d) {
     };
     m.customProgramCacheKey = () => 'vcsrgb' + (d.uv1_triplanar ? 't' : '');
   }
-  if (!d.unshaded && !m.transparent) seeThrough(m);
+  if (!d.unshaded && !m.transparent) seeThrough(m, GROUND_TEX.test(d.tex));
   if (d.billboard) m.userData.billboard = d.billboard;
   return m;
 }
@@ -384,6 +387,7 @@ function stdMaterial(d) {
  * nẹp sắt, đinh và vòng nắm bằng đồng. Phủ kín chỗ cửa vẽ trên texture (đo theo pixel 256x256).
  */
 const DOOR_PAINT = ['4e6044', '745040', '465660'];
+const CASEMENT_TOP = 0.597; // đỉnh nẹp trên trong _casement_mesh
 const DOOR_RECT = { x0: 20, x1: 113, y0: 98, y1: 252 };
 function lin(hex, k = 0) {
   const c = new THREE.Color('#' + hex);
@@ -413,14 +417,15 @@ function boxPart(parts, cx, cy, cz, sx, sy, sz, col) {
   g.deleteAttribute('uv');
   parts.push(g);
 }
-function addDoorRelief(mesh, g, style) {
+function addDoorRelief(mesh, g, style, top) {
   g.computeBoundingBox();
   const b = g.boundingBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y;
   if (w <= 0 || h <= 0) return;
   // kích thước cục bộ của quad; nhà được phóng to bằng ma trận cha, nên đổi bề dày theo mét thật bằng tỉ lệ
   const lx = (px) => b.min.x + (px / 256) * w, ly = (py) => b.max.y - (py / 256) * h;
-  const L = lx(DOOR_RECT.x0), R = lx(DOOR_RECT.x1), T = ly(DOOR_RECT.y0), B = ly(DOOR_RECT.y1);
-  const W = R - L, H = T - B, cx = (L + R) / 2, z0 = b.max.z;
+  const L = lx(DOOR_RECT.x0), R = lx(DOOR_RECT.x1), B = ly(DOOR_RECT.y1), W = R - L;
+  // nẹp trên của cửa thẳng hàng với nẹp trên cửa sổ tầng trệt; không hạ thấp hơn cửa vẽ để khỏi lộ nó ra
+  const T = Math.max(ly(DOOR_RECT.y0), top - W * 0.11 * 0.36), H = T - B, cx = (L + R) / 2, z0 = b.max.z;
   const oak = lin('493225'), trim = lin('926543'), iron = lin('332e2b'), brass = lin('c39b63'), paint = DOOR_PAINT[style % 3];
   const P = [];
   boxPart(P, cx, (T + B) / 2, z0 + 0.015, W, H, 0.03, oak);                         // lòng cửa
@@ -448,6 +453,16 @@ function addDoorRelief(mesh, g, style) {
   mesh.add(knob);
 }
 
+/** Tên của vật chứa node: hai cấp đầu của đường dẫn (ví dụ cả căn nhà, hoặc một cái cây). */
+export const entKey = (n) => n.path.split('/', 2).join('/');
+
+/** Bản sao lưới của o đã nhân ma trận thế giới; lật chiều tam giác nếu ma trận đảo gương. */
+export function bakeGeo(o) {
+  const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+  if (o.matrixWorld.determinant() < 0) { const ix = g.index; for (let k = 0; k + 2 < ix.count; k += 3) { const t = ix.getX(k + 1); ix.setX(k + 1, ix.getX(k + 2)); ix.setX(k + 2, t); } }
+  return g;
+}
+
 export class BakedWorld {
   constructor(data) {
     this.d = data;
@@ -461,6 +476,7 @@ export class BakedWorld {
     this.occTrees = [];
     this.lanterns = [];
     this.haze = [];
+    this.parts = new Map(); // vật -> các phần của nó trong lưới gộp
     this.airs = []; // tia nắng, sương lơ lửng
   }
 
@@ -508,6 +524,18 @@ export class BakedWorld {
     return g;
   }
 
+  /** Các lưới của một nút, đã đặt theo toạ độ thế giới. */
+  worldGeos(n) {
+    const matrixWorld = xfMatrix(n.xf);
+    return this.d.meshes[n.mesh].surfs.map((_, si) => bakeGeo({ geometry: this.geo(n.mesh, si), matrixWorld }));
+  }
+
+  /** Lưới lòng suối trong làng (đất khoét xuống dưới làn nước). */
+  creekBed() {
+    const n = this.d.nodes.find((q) => q.t === 'mesh' && [q.mo, ...(q.so || []), ...this.d.meshes[q.mesh].surfs.map((s) => s.mat)].some((i) => this.d.materials[i]?.params?.channel === true));
+    return n ? this.worldGeos(n)[0] : null;
+  }
+
   zoneGroup(z) {
     if (!this.zones[z]) { const g = new THREE.Group(); g.name = z || 'land'; this.zones[z] = g; this.group.add(g); }
     return this.zones[z];
@@ -542,7 +570,7 @@ export class BakedWorld {
       if (n.groups?.includes('occluder_tree')) this.occTrees.push(obj);
       zg.add(obj);
     }
-    if (live) for (const g of Object.values(this.zones)) this.batch(g);
+    if (live) { for (const g of Object.values(this.zones)) this.batch(g); this.indexParts(); }
     return this;
   }
 
@@ -560,6 +588,7 @@ export class BakedWorld {
         const e = o.matrixWorld.elements, n = top.userData.node, spr = n.t === 'sprite', cell = `${Math.floor(e[12] / 24)},${Math.floor(e[14] / 24)}`;
         const key = spr ? `s|${this.spriteKey(n)}|${cell}` : `m|${o.material.uuid}|${o.castShadow}|${o.renderOrder}|${Object.keys(o.geometry.attributes).sort()}|${cell}`;
         if (!groups.has(key)) groups.set(key, { spr, list: [] });
+        o.userData.ent = entKey(n);
         groups.get(key).list.push(o);
         drop.add(top);
       });
@@ -569,16 +598,14 @@ export class BakedWorld {
       let m;
       if (spr) {
         m = new THREE.InstancedMesh(a.geometry, a.material, list.length);
-        list.forEach((o, i) => m.setMatrixAt(i, o.matrixWorld));
+        list.forEach((o, i) => { m.setMatrixAt(i, o.matrixWorld); this.part(o, { im: m, i }); });
         m.customDepthMaterial = a.customDepthMaterial;
         m.userData.node = a.userData.node;
       } else {
-        const geos = list.map((o) => {
-          const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
-          if (o.matrixWorld.determinant() < 0) { const ix = g.index; for (let k = 0; k + 2 < ix.count; k += 3) { const t = ix.getX(k + 1); ix.setX(k + 1, ix.getX(k + 2)); ix.setX(k + 2, t); } }
-          return g;
-        });
+        const geos = list.map(bakeGeo);
         m = new THREE.Mesh(geos.length > 1 ? mergeGeometries(geos) : geos[0], a.material);
+        let at = 0;
+        list.forEach((o, i) => { const c = geos[i].attributes.position.count; this.part(o, { m, at, c }); at += c; });
       }
       m.castShadow = a.castShadow;
       m.receiveShadow = a.receiveShadow;
@@ -588,6 +615,23 @@ export class BakedWorld {
       zone.add(m);
     }
     for (const o of drop) zone.remove(o);
+  }
+  /** Ghi lại phần của từng vật trong lưới gộp, để chế độ xây dựng xoá / dời được đồ có sẵn (map/prefabs.js). */
+  part(o, ref) {
+    const g = o.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    ref.box = g.boundingBox.clone().applyMatrix4(o.matrixWorld);
+    const list = this.parts.get(o.userData.ent);
+    if (list) list.push(ref); else this.parts.set(o.userData.ent, [ref]);
+  }
+  indexParts() {
+    for (const zone of Object.values(this.zones)) for (const top of zone.children) {
+      if (!top.userData.node || top.name === 'batch') continue;
+      zone.updateMatrixWorld(true);
+      const n = top.userData.node, box = new THREE.Box3().setFromObject(top), key = entKey(n), ref = { obj: top, box };
+      const list = this.parts.get(key);
+      if (list) list.push(ref); else this.parts.set(key, [ref]);
+    }
   }
   spriteKey(n) { return JSON.stringify([n.tex, n.mod, n.mo >= 0 ? this.d.materials[n.mo].params ?? n.mo : -1, n.hf, n.vf, n.fr, n.rgn, n.px, n.off, n.flip, n.flipv, n.centered, n.shaded, n.alpha, n.ds, n.shadow, n.prio, n.nodepth]); }
 
@@ -609,6 +653,14 @@ export class BakedWorld {
     return best;
   }
 
+  /** Mép trên (nẹp gỗ) của cửa sổ tầng trệt cùng nhà, theo toạ độ y cục bộ của node n. */
+  windowTop(n) {
+    const parent = n.path.slice(0, n.path.lastIndexOf('/'));
+    const tops = this.d.nodes.filter((o) => o.path.startsWith(parent + '/Casement') && o.name.startsWith('Casement'))
+      .map((o) => CASEMENT_TOP * o.xf[4] + o.xf[10]);
+    return tops.length ? (Math.min(...tops) - n.xf[10]) / n.xf[4] : -Infinity;
+  }
+
   buildMesh(n) {
     const md = this.d.meshes[n.mesh];
     if (!md) return null;
@@ -625,7 +677,7 @@ export class BakedWorld {
       mesh.receiveShadow = true;
       if (m.userData.prio) mesh.renderOrder = m.userData.prio;
       if (m.userData.dayFx) mesh.userData.dayFx = true;
-      if (this.d.materials[n.so?.[si] >= 0 ? n.so[si] : n.mo]?.tex === 'hd2d/wall_octo_front.png') addDoorRelief(mesh, g, this.doorStyle(n));
+      if (this.d.materials[n.so?.[si] >= 0 ? n.so[si] : n.mo]?.tex === 'hd2d/wall_octo_front.png') addDoorRelief(mesh, g, this.doorStyle(n), this.windowTop(n));
       grp.add(mesh);
     });
     return grp.children.length === 1 ? (() => { const c = grp.children[0]; grp.remove(c); return c; })() : grp;
