@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Color, Dict, Rect2, Vector3 } from '../ch1/gd.js';
 import { colliderGeometry } from '../physics.js';
-import { Prefabs } from './prefabs.js';
+import { Prefabs, TREE, TRUNK } from './prefabs.js';
 import { CELL, Terrain, WATER } from './terrain.js';
 import { fitFall } from './falls.js';
 import { Grove } from './grove.js';
@@ -247,7 +247,25 @@ export class WorldMap {
     const s = this.terrain.sample(x, z), p = this.placedTop(x, z, y);
     return (p !== null && p > y - 1.9) || (!!s && !s.wet && s.y > s.b - 0.3);
   }
-  touches(sphere) { return !!this.bvh?.intersectsSphere(sphere); }
+  touches(sphere) { return !!this.bvh?.intersectsSphere(sphere) || this.trunk(sphere); }
+  /** Cây có sẵn mà bản nướng thiếu khối thân: chặn theo khoảng cách tới gốc. Ai đang đứng lọt trong thân (mở bản lưu cũ) thì vẫn bước ra được. */
+  trunk({ center: c, radius }) {
+    if (!this.trunks) {
+      this.trunks = new Map();
+      for (const e of this.prefabs.ents.values()) {
+        if (!e.sprite || e.colIx.length || !TREE.test(e.sprite.tex)) continue;
+        const k = `${Math.floor(e.at.x / 2)},${Math.floor(e.at.z / 2)}`;
+        if (!this.trunks.has(k)) this.trunks.set(k, []);
+        this.trunks.get(k).push(e);
+      }
+    }
+    const R = TRUNK + radius, cx = Math.floor(c.x / 2), cz = Math.floor(c.z / 2), me = this.host._player.position;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const e of this.trunks.get(`${cx + i},${cz + j}`) ?? []) {
+      const { x, y, z } = e.at;
+      if (Math.hypot(x - c.x, z - c.z) < R && c.y > y - 0.5 && c.y < y + 3 && !this.prefabs.gone(e) && Math.hypot(x - me.x, z - me.z) > R && !this.terrain.sample(x, z)?.wet) return true;
+    }
+    return false;
+  }
 
   // ------------------------------------------------------------ quái
   zoneOf(x, z) {

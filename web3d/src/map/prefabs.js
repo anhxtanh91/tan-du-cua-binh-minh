@@ -7,6 +7,8 @@ import { TOWN, buildTown } from './town.js';
 import { bakeGeo, entKey, xfMatrix } from '../bake.js';
 
 // nền đất, bậc thang, suối… không phải vật rời
+/** Ảnh cây thân gỗ (có thân chặn người) và bán kính thân. */
+export const TREE = /pine|tree|cherry/, TRUNK = 0.32;
 const FIXED = /^(ground|shelf|stairs|CreekBanks|HaldorStream|WestSpring|stream|ground_body)/;
 const OUTDOOR = new Set(['', 'village', 'woods', 'grove', 'well', 'camp', 'wagon', 'cliff', 'den']);
 
@@ -153,7 +155,7 @@ export class Prefabs {
       if (!s) { this.cache.set(id, null); return null; }
       const owner = s.list.map((n) => this.ents.get(entKey(n))).find((e) => e?.sprite && e.colIx.length);
       const n = owner?.sprite ?? s.node;
-      nodes = [n]; cols = owner?.cols ?? []; at = new THREE.Vector3(...n.xf.slice(9)); sprite = true;
+      nodes = [n]; cols = owner?.cols ?? (TREE.test(id) ? [{ cyl: [TRUNK, 3], xf: [1, 0, 0, 0, 1, 0, 0, 0, 1, n.xf[9], n.xf[10] + 1.5, n.xf[11]] }] : []); at = new THREE.Vector3(...n.xf.slice(9)); sprite = true;
     } else if (id.startsWith('rào:')) {
       const list = id.slice(4).split('+').map((q) => this.find(q));
       if (list.some((e) => !e)) { this.cache.set(id, null); return null; }
