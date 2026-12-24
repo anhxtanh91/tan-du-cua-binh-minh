@@ -8,7 +8,7 @@ import { joinSea } from '../map/mouth.js';
 import { MAX_PEAK } from '../map/peaks.js';
 import { BEACH, FAR, SEA, shapeSea } from '../map/sea.js';
 import { SKIES } from '../map/weather.js';
-import { BARE, CELL, REACH, SOILS, WATER, coat, cover, key, unkey } from '../map/terrain.js';
+import { BARE, CELL, EDGE, REACH, SOILS, WATER, coat, cover, key, unkey } from '../map/terrain.js';
 import { MAX_TIERS } from '../map/mesa.js';
 import { BASE } from '../materials.js';
 import { FALL_W, fallReach, fallWidth, isFall, widen as widenFall } from '../map/falls.js';
@@ -196,7 +196,7 @@ export class Editor {
     };
     const r0 = h('div', 'row');
     btn(r0, 'Lưu (Ctrl+S)', () => this.saveNow()).classList.add('on');
-    this.saved = h('div', 'note', 'Tự lưu trong trình duyệt này sau mỗi thay đổi.');
+    this.saved = h('div', 'note', 'Tự lưu sau mỗi thay đổi, nhưng chỉ trên máy và trình duyệt này. Sang máy khác: bấm "Tải bản đồ về", chép file sang rồi bấm "Mở file bản đồ".');
     foot.append(time, sky, r0, r1, r2, this.file, this.saved);
     side.append(tabs, this.body, foot);
     const bar = h('div', 'bar'); this.hint = h('span'); bar.appendChild(this.hint);
@@ -554,7 +554,7 @@ export class Editor {
     if (!d) return;
     if (d.k === 'trees') this.trees.end(d);
     if (d.k === 'land' && (this.brush === 'river' || this.brush === 'sea') && d.before.size) {
-      joinSea(this.map.terrain, CELL, (ix, iz, e) => { const k = key(ix, iz); if (!d.before.has(k)) d.before.set(k, e); d.box.expandByPoint(new THREE.Vector2(ix * CELL, iz * CELL)); });
+      joinSea(this.map.terrain, CELL, EDGE, (ix, iz, e) => { const k = key(ix, iz); if (!d.before.has(k)) d.before.set(k, e); d.box.expandByPoint(new THREE.Vector2(ix * CELL, iz * CELL)); });
     }
     if (d.k === 'land' && (d.before.size || d.hills.size || d.peaks.length !== this.map.terrain.peaks.list.length)) {
       const T = this.map.terrain, after = new Map([...d.before.keys()].map((k) => [k, T.v.get(k) ?? null])), before = d.before, box = d.box.expandByScalar(1);
@@ -849,7 +849,7 @@ export class Editor {
       d.shore = null;
       d.box.expandByScalar(0.01);
     }
-    T.flush();
+    T.flush(true);
     if ((d.f = (d.f || 0) + 1) % 6 === 0) this.map.settle(d.box);
   }
 
@@ -953,11 +953,11 @@ export class Editor {
   store() {
     clearTimeout(this.saveT);
     const ok = this.map.save();
-    if (ok) this.saved.textContent = `Đã lưu trong trình duyệt này lúc ${new Date().toTimeString().slice(0, 8)}. Mỗi thay đổi đều tự lưu.`;
+    if (ok) this.saved.textContent = `Đã lưu lúc ${new Date().toTimeString().slice(0, 8)}, chỉ trên máy này. Sang máy khác: "Tải bản đồ về" rồi "Mở file bản đồ" ở máy đó.`;
     else { this.saved.textContent = 'Chưa lưu được'; this.say('Trình duyệt không cho lưu. Hãy bấm "Tải bản đồ về" để giữ lại'); }
     return ok;
   }
-  saveNow() { if (this.store()) this.say('Đã lưu bản đồ. Lần sau mở game vẫn còn'); }
+  saveNow() { if (this.store()) this.say('Đã lưu bản đồ trên máy này. Lần sau mở game vẫn còn'); }
   swap(data) {
     const old = JSON.parse(JSON.stringify(this.map)), set = (d) => { this.select(null); this.map.load(d); this.syncMarks(); };
     this.run({ do: () => set(data), undo: () => set(old) });

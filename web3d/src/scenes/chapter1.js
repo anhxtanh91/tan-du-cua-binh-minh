@@ -97,6 +97,8 @@ export class Chapter1 {
     this.coast = buildFrontier(this.world, CELL);
     this.surf = new SeaSound(this.map.terrain, LAND.x0, CELL);
     this.weather = new Weather(this);
+    fishing.sky = () => this.weather.kind;
+    fishing.hour = () => (((host._minutes / 60) % 24) + 24) % 24;
     this.editor = new Editor(this);
 
     const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')

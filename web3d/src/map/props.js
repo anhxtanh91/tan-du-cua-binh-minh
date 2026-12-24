@@ -267,7 +267,7 @@ function raft(o) {
 const furled = (f) => (k) => { k.furled = true; f(k); };
 function dock(len, W = 2) {
   return (k) => {
-    k.bridge = true; k.span = len;
+    k.bridge = true; k.span = len; k.float = 0.3;      // sàn cao hơn mặt nước 0,3 m, đầu trong gác lên bãi cát
     const n = Math.round(len / 0.25), s = len / n;
     for (let i = 0; i < n; i++) k.box('plank', -len / 2 + (i + 0.5) * s, 0.04, (rnd(i) - 0.5) * 0.08, s - 0.025, 0.09, W + rnd(i + 40) * 0.12, { grain: 1, t: 0.8 + rnd(i + 9) * 0.32 });
     for (const z of [-1, 1]) k.box('beam', 0, -0.16, z * (W / 2 - 0.25), len, 0.2, 0.18, { grain: 1, t: 0.85 });

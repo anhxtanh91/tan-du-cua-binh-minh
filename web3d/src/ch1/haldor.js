@@ -2,6 +2,7 @@ import {
   $add, $consts, $fmt, $len, $mul, BaseMaterial3D, Color, Dict, GdObject, Image, ImageTexture, Rect2, 
   StandardMaterial3D, TAU, Tween, Vector2, Vector3,
 } from './gd.js';
+import { bagPrice, emptyBag } from './fishData.js';
 import { Fishing } from './fishing.js';
 import { SaveManager } from './saveManager.js';
 
@@ -159,18 +160,12 @@ export class Haldor extends GdObject {
   }
 
   fish_price() {
-    let total = 0;
-    for (let i = 0; i < Fishing.FISH.size(); i++) {
-      total += $mul(this.q.get_ref().st($fmt('fish%d', i)), Fishing.VALUE[i]);
-    }
-    return total;
+    return bagPrice();
   }
 
   sell() {
     let total = this.fish_price();
-    for (let i = 0; i < Fishing.FISH.size(); i++) {
-      this.q.get_ref().set_st($fmt('fish%d', i), 0);
-    }
+    emptyBag();
     SaveManager.add_gold(total);
     this.h._toast($fmt('Bán cá • +%d vàng', total));
   }

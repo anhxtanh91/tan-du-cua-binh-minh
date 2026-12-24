@@ -334,7 +334,7 @@ export class SideQuests extends GdObject {
         this.h._toast('Chưa có lưỡi câu • Giúp lão ngư Haldor bên suối làng để nhận Lưỡi Câu Thép');
         return;
       }
-      this.river.fishing.start($int(id.slice(-1)));
+      this.river.fishing.start(id.slice(-1));
       return;
     }
     if (this.world != null && this.world.handles(id)) {
