@@ -363,17 +363,32 @@ export class Prologue {
   async paintings() {
     const g = this.g, ui = g.ui;
     const host = ui.el.paint;
+    // Tranh phủ kín cả cửa sổ (cắt bớt cạnh thừa, ưu tiên giữ phần trên vì đáy tranh nằm dưới chữ); chữ nằm trong khung 480x270 ở giữa
     host.innerHTML = `
-      <canvas class="pc" width="960" height="540" style="position:absolute;left:0;top:0;width:480px;height:270px"></canvas>
-      <canvas class="pm" width="960" height="540" style="position:absolute;left:0;top:0;width:480px;height:270px"></canvas>
-      <div style="position:absolute;left:0;top:150px;width:480px;height:120px;background:linear-gradient(#09061000,#090610ec 78%)"></div>
-      <div class="cap ol" style="position:absolute;left:30px;top:183px;width:420px;height:67px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;color:#fff1d4;opacity:0;transition:opacity .3s"></div>
-      <div style="position:absolute;left:415px;top:252px;font-size:7px;color:#dec799">Space  ·  Tiếp</div>`;
+      <canvas class="pc" style="position:absolute"></canvas>
+      <canvas class="pm" style="position:absolute"></canvas>
+      <div style="position:absolute;left:0;right:0;bottom:0;height:calc(120px + var(--oy));background:linear-gradient(#09061000,#090610ec 78%)"></div>
+      <div style="position:absolute;left:var(--ox);top:var(--oy);width:480px;height:270px">
+        <div class="cap ol" style="position:absolute;left:30px;top:183px;width:420px;height:67px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;color:#fff1d4;opacity:0;transition:opacity .3s"></div>
+        <div style="position:absolute;left:415px;top:252px;font-size:7px;color:#dec799">Space  ·  Tiếp</div>
+      </div>`;
     host.style.opacity = 0;
     host.style.transition = 'opacity .6s';
     const pc = host.querySelector('.pc'), pm = host.querySelector('.pm'), cap = host.querySelector('.cap');
     // Ánh sáng động trên tranh (opening_light.gdshader) chạy bằng một renderer WebGL nhỏ riêng
     const lit = new PaintingLight(pc);
+    const fit = () => {
+      const cover = Math.max(innerWidth / 480, innerHeight / 270), w = 480 * cover, h = 270 * cover;
+      for (const cv of [pc, pm]) {
+        Object.assign(cv.style, { width: `${w / ui.scale}px`, height: `${h / ui.scale}px`, left: `calc(50% - ${w / ui.scale / 2}px)`, top: `${((innerHeight - h) * 0.15) / ui.scale}px` });
+      }
+      // vẽ đúng số điểm ảnh thật của màn hình, tối đa 4K
+      const px = Math.min(3840, Math.round(w * devicePixelRatio));
+      lit.resize(px, Math.round((px * 9) / 16));
+      pm.width = px; pm.height = Math.round((px * 9) / 16);
+    };
+    fit();
+    addEventListener('resize', fit);
     let next = false;
     const onKey = (e) => { if (e.code === 'Space') { next = true; e.preventDefault(); } };
     addEventListener('keydown', onKey);
@@ -419,6 +434,7 @@ export class Prologue {
     }
     alive = false;
     removeEventListener('keydown', onKey);
+    removeEventListener('resize', fit);
     ui.el.fade.style.transition = 'none';
     ui.el.fade.style.opacity = 1;
     host.innerHTML = '';
@@ -1131,7 +1147,8 @@ export function dir8(x, z) {
 /** Bụi lửa bay theo luồng khí nóng trên tranh (OpeningMotion của bản Godot). */
 function drawMotes(cv, shot, elapsed, mag) {
   const c = cv.getContext('2d');
-  c.setTransform(2, 0, 0, 2, 0, 0);
+  const k = cv.width / 480;
+  c.setTransform(k, 0, 0, k, 0, 0);
   c.clearRect(0, 0, 480, 270);
   c.translate(240 * (1 - mag), 135 * (1 - mag));
   c.scale(mag, mag);
@@ -1157,12 +1174,13 @@ function drawMotes(cv, shot, elapsed, mag) {
 class PaintingLight {
   constructor(canvas) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false });
-    this.r.setSize(960, 540, false);
     this.r.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene();
     this.cam = new THREE.OrthographicCamera(0, 480, 270, 0, -1, 1);
     this.tex = new THREE.Texture();
     this.tex.colorSpace = THREE.SRGBColorSpace;
+    this.tex.generateMipmaps = false;
+    this.tex.minFilter = THREE.LinearFilter;
     this.mat = new THREE.ShaderMaterial({
       uniforms: { tex: { value: this.tex }, shot: { value: 0 }, mag: { value: 1 }, t: { value: 0 } },
       vertexShader: /* glsl */`
@@ -1170,10 +1188,23 @@ class PaintingLight {
         void main(){ vUv = uv; vec2 c = vec2(240.0,135.0); vec2 p = c + (position.xy - c) * mag; gl_Position = projectionMatrix * vec4(p, 0.0, 1.0); }`,
       fragmentShader: /* glsl */`
         uniform sampler2D tex; uniform int shot; uniform float t; varying vec2 vUv;
+        // phóng tranh 1280x720 lên màn hình lớn bằng Catmull-Rom (nét hơn lọc tuyến tính), rồi làm sắc nhẹ
+        vec3 painting(vec2 uv){
+          vec2 sz = vec2(textureSize(tex, 0)), p = uv * sz, c = floor(p - 0.5) + 0.5, f = p - c;
+          vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+          vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
+          vec2 a = (c - 1.0) / sz, b = (c + w2 / w12) / sz, d = (c + 2.0) / sz;
+          vec3 r = texture2D(tex, vec2(b.x, a.y)).rgb * w12.x * w0.y + texture2D(tex, vec2(a.x, b.y)).rgb * w0.x * w12.y
+            + texture2D(tex, b).rgb * w12.x * w12.y + texture2D(tex, vec2(d.x, b.y)).rgb * w3.x * w12.y + texture2D(tex, vec2(b.x, d.y)).rgb * w12.x * w3.y;
+          r /= w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+          vec2 o = 1.0 / sz;
+          vec3 soft = (texture2D(tex, uv + vec2(o.x, 0.0)).rgb + texture2D(tex, uv - vec2(o.x, 0.0)).rgb + texture2D(tex, uv + vec2(0.0, o.y)).rgb + texture2D(tex, uv - vec2(0.0, o.y)).rgb) * 0.25;
+          return max(r + (r - soft) * 0.55, 0.0);
+        }
         float falloff(vec2 p){ return 1.0 - smoothstep(0.0, 1.0, dot(p,p)); }
         void main(){
           vec2 p = vec2(vUv.x, 1.0 - vUv.y) * vec2(480.0, 270.0);
-          vec3 c = texture2D(tex, vUv).rgb;
+          vec3 c = painting(vUv);
           vec3 s = pow(c, vec3(1.0/2.2));
           float violet = smoothstep(0.05,0.31,s.b-s.g);
           float gold = smoothstep(0.11,0.52,s.r-s.b)*smoothstep(0.18,0.62,s.g);
@@ -1223,6 +1254,7 @@ class PaintingLight {
     const geo = new THREE.PlaneGeometry(480, 270).translate(240, 135, 0);
     this.scene.add(new THREE.Mesh(geo, this.mat));
   }
+  resize(w, h) { this.r.setSize(w, h, false); }
   setImage(img) { this.tex.image = img; this.tex.needsUpdate = true; }
   render(shot, mag, t) {
     this.mat.uniforms.shot.value = shot;

@@ -5,7 +5,7 @@ import { BASE } from '../materials.js';
 
 const css = /* css */`
 #ui { position: fixed; left: 0; top: 0; width: 480px; height: 270px; transform-origin: 0 0; pointer-events: none;
-  font-family: 'Segoe UI', 'Noto Sans', Tahoma, sans-serif; color: #fff; overflow: hidden; z-index: 5; }
+  font-family: 'Segoe UI', 'Noto Sans', Tahoma, sans-serif; color: #fff; z-index: 5; }
 #ui * { box-sizing: border-box; }
 .ol { text-shadow: 0 0 1px #000, 0.6px 0.6px 0 #000, -0.6px -0.6px 0 #000, 0.6px -0.6px 0 #000, -0.6px 0.6px 0 #000; }
 #ui-vitals { position: absolute; left: 2px; top: 2px; transform: scale(0.68); transform-origin: 0 0; }
@@ -43,9 +43,11 @@ const css = /* css */`
   background: rgba(26,26,31,0.86); border: 1px solid rgba(217,184,102,0.75); border-radius: 3px; font-size: 7px; font-weight: 600; white-space: nowrap; }
 #ui-head .k { width: 11px; height: 11px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #ffe69a;
   border-radius: 2px; color: #ffe69a; background: rgba(46,41,31,0.9); font-size: 7px; }
-.fxl { position: absolute; left: 0; top: 0; width: 480px; height: 270px; }
-#ui-bar-top, #ui-bar-bot { position: absolute; left: 0; width: 480px; height: 26px; background: #050208; transition: transform .35s; }
-#ui-bar-top { top: -26px; } #ui-bar-bot { top: 270px; }
+/* --ox, --oy: phần cửa sổ thừa ra ngoài khung 480x270 (fit()), để lớp phủ và dải đen ôm sát mép màn hình */
+.fxl { position: absolute; left: calc(-1 * var(--ox)); top: calc(-1 * var(--oy)); right: calc(-1 * var(--ox)); bottom: calc(-1 * var(--oy)); overflow: hidden; }
+#ui.cine #ui-vitals, #ui.cine #ui-obj { visibility: hidden !important; }
+#ui-bar-top, #ui-bar-bot { position: absolute; left: calc(-1 * var(--ox)); right: calc(-1 * var(--ox)); height: 26px; z-index: -1; background: #050208; transition: transform .35s; }
+#ui-bar-top { top: calc(-26px - var(--oy)); } #ui-bar-bot { bottom: calc(-26px - var(--oy)); }
 #ui-fade { background: #050208; opacity: 1; }
 #ui-flash { background: #fff; opacity: 0; }
 `;
@@ -121,6 +123,9 @@ export class UI {
   fit() {
     const k = Math.min(innerWidth / 480, innerHeight / 270);
     this.scale = k;
+    // dư 0.5 đơn vị để làm tròn điểm ảnh không hở mép
+    this.root.style.setProperty('--ox', `${(innerWidth / k - 480) / 2 + 0.5}px`);
+    this.root.style.setProperty('--oy', `${(innerHeight / k - 270) / 2 + 0.5}px`);
     this.root.style.transform = `translate(${(innerWidth - 480 * k) / 2}px, ${(innerHeight - 270 * k) / 2}px) scale(${k})`;
   }
 
@@ -291,6 +296,7 @@ export class UI {
 
   // ------------------------------------------------------------ hiệu ứng màn hình
   cinemaBars(on, dur = 0.35) {
+    this.root.classList.toggle('cine', on);
     for (const [el, dy] of [[this.el.barTop, 26], [this.el.barBot, -26]]) {
       el.style.transition = `transform ${dur}s`;
       el.style.transform = on ? `translateY(${dy}px)` : 'none';

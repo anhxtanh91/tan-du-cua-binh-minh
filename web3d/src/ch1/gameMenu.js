@@ -31,7 +31,7 @@ export function mapCoord(host) {
 }
 
 const css = /* css */`
-#gm { position: absolute; inset: 0; background: #0d0905; display: none; pointer-events: auto; }
+#gm { position: absolute; inset: 0; background: #0d0905; box-shadow: 0 0 0 600px #0d0905; display: none; pointer-events: auto; }
 #gm .r { position: absolute; }
 #gm canvas { position: absolute; }
 #gm img { position: absolute; image-rendering: pixelated; }
