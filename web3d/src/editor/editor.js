@@ -8,6 +8,7 @@ import { MAX_PEAK } from '../map/peaks.js';
 import { BARE, CELL, REACH, SOILS, WATER, coat, cover, key, unkey } from '../map/terrain.js';
 import { MAX_TIERS } from '../map/mesa.js';
 import { BASE } from '../materials.js';
+import { FALL_W, fallReach, fallWidth, isFall, widen as widenFall } from '../map/falls.js';
 import { CATALOG, SINK } from './catalog.js';
 import { dropThumbs, thumb } from './thumbs.js';
 
@@ -41,10 +42,12 @@ const CSS = `
 `;
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const BRUSHES = [
-  ['mesa', 'Đắp mảng đồi'], ['cut', 'Bỏ một tầng'], ['river', 'Suối'], ['lake', 'Hồ sâu'], ['tide', 'Nâng hạ mực nước'], ['mount', 'Núi đá'], ['reset', 'Trả đất cũ'],
+  ['mesa', 'Đắp mảng đồi'], ['cut', 'Bỏ một tầng'], ['river', 'Sông, suối'], ['lake', 'Hồ sâu'], ['tide', 'Nâng hạ mực nước'], ['fill', 'Xoá sông'], ['mount', 'Núi đá'], ['reset', 'Trả đất cũ'],
 ];
 const HINT = {
-  pick: 'Bấm vào vật để chọn, giữ và kéo để dời. R xoay, + − đổi cỡ, PageUp / PageDown nâng hạ, Delete xoá, Ctrl+D nhân đôi',
+  fall: 'Trỏ vào vách đồi, vách núi hoặc bờ sông cao: thác tự ôm theo vách. Bấm để đặt, + − đổi bề rộng, Esc thôi đặt',
+  carry: 'Đang dời: rê chuột tới chỗ mới rồi bấm để thả, Esc để trả về chỗ cũ',
+  pick: 'Bấm vào vật để chọn, giữ và kéo để dời (hoặc bấm nút Dời, phím mũi tên để nhích). R xoay, + − đổi cỡ, PageUp / PageDown nâng hạ, Delete xoá, Ctrl+D nhân đôi',
   place: 'Bấm để đặt, đặt được nhiều lần. R xoay, + − đổi cỡ, Esc thôi đặt',
   land: 'Giữ chuột trái và kéo để tô đồi, núi, suối, đường. Chọn số tầng ở bảng bên, tô lên đồi có sẵn thì đồi đổi về đúng số tầng đó. [ ] đổi cỡ cọ',
   mobs: 'Bấm xuống đất để đặt chỗ ra quái. Bấm vào chỗ đã đặt để chọn, Delete để xoá',
@@ -226,6 +229,7 @@ export class Editor {
     this.info.append(h('h4', '', 'Đang chọn: ' + this.nameOf(this.sel)));
     if (this.sel.t !== 'mob') this.angleBox(this.info);
     this.info.append(row);
+    if (this.sel.t !== 'mob') btn('Dời (G)', () => this.carry());
     btn('Nhân đôi', () => this.duplicate());
     btn('To hơn', () => this.grow(1)); btn('Nhỏ hơn', () => this.grow(-1));
     btn('Nâng lên', () => this.lift(1)); btn('Hạ xuống', () => this.lift(-1));
@@ -273,6 +277,7 @@ export class Editor {
     for (const [k, c] of this.cards) c.classList.toggle('on', k === id);
     this.spin = 0; this.scale = 1;
     this.setGhost(id);
+    this.hint.textContent = HINT[isFall(id) ? 'fall' : 'place'];
     this.angleUi?.();
   }
   landTab(b) {
@@ -292,7 +297,7 @@ export class Editor {
     this.paintLand();
     b.appendChild(h('h4', '', 'Cọ'));
     this.sizeUi = this.slider(b, 'Cỡ cọ', 0.5, 30, 0.5, () => this.size, (v) => { this.size = v; }, ' m');
-    b.appendChild(h('div', 'note', 'Mỗi tầng đồi cao bằng một bậc thềm làng, vách đứng nên Kael không leo thẳng lên được: hãy đặt "Bậc thang gỗ" sát vách. Núi đá: chọn cỡ cọ to rồi kéo thành dãy, "Trả đất cũ" để gọt bỏ. Muốn qua suối thì đặt cầu. Suối mới vẽ chạm suối có sẵn thì nước tự dốc dần cho liền nhau. Muốn đổi mực nước chỗ đã có nước: chọn "Nâng hạ mực nước", chỉnh thanh "Nước thấp hơn bờ" rồi tô lên suối.'));
+    b.appendChild(h('div', 'note', 'Mỗi tầng đồi cao bằng một bậc thềm làng, vách đứng nên Kael không leo thẳng lên được: hãy đặt "Bậc thang gỗ" sát vách. Núi đá: chọn cỡ cọ to rồi kéo thành dãy, "Trả đất cũ" để gọt bỏ. Muốn qua suối thì đặt cầu. Thác nước nằm ở tab Đặt vật. Suối mới vẽ chạm suối có sẵn thì nước tự dốc dần cho liền nhau. Muốn bỏ sông: chọn "Xoá sông" rồi tô dọc theo sông. Muốn đổi mực nước chỗ đã có nước: chọn "Nâng hạ mực nước", chỉnh thanh "Nước thấp hơn bờ" rồi tô lên suối.'));
   }
   mobTab(b) {
     b.appendChild(h('h4', '', 'Loại quái'));
@@ -365,7 +370,7 @@ export class Editor {
   lookAt() { return this.ground(new THREE.Vector2(0.15, 0)) ?? new THREE.Vector3(this.pos.x, 0, this.pos.z - 8); }
   fly(dt) {
     const k = this.keys, ax = (a, b) => (k.has(a) ? 1 : 0) - (k.has(b) ? 1 : 0);
-    const x = ax('KeyD', 'KeyA') || ax('ArrowRight', 'ArrowLeft'), z = ax('KeyS', 'KeyW') || ax('ArrowDown', 'ArrowUp'), y = ax('KeyE', 'KeyQ');
+    const arrows = !this.nudging, x = ax('KeyD', 'KeyA') || (arrows && ax('ArrowRight', 'ArrowLeft')), z = ax('KeyS', 'KeyW') || (arrows && ax('ArrowDown', 'ArrowUp')), y = ax('KeyE', 'KeyQ');
     const v = Math.max(6, this.pos.y * 1.1) * (k.has('ShiftLeft') || k.has('ShiftRight') ? 3 : 1) * dt, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     if (!k.has('ControlLeft') && !k.has('ControlRight')) { this.pos.x += (x * c + z * s) * v; this.pos.z += (z * c - x * s) * v; this.pos.y += y * v; }
     this.pos.x = THREE.MathUtils.clamp(this.pos.x, LAND.x0, LAND.x1); this.pos.z = THREE.MathUtils.clamp(this.pos.z, LAND.z0, LAND.z1 + 20);
@@ -430,8 +435,10 @@ export class Editor {
       if (d < bd) { bd = d; best = res(); }
     };
     const box = new THREE.Box3();
-    for (const o of this.map.objects) { box.copy(o.pre.box).applyMatrix4(o.obj.matrixWorld); test(box, () => ({ t: 'obj', o })); }
-    for (const e of this.map.prefabs.ents.values()) if (!e.off) test(e.box, () => ({ t: 'ent', e }));
+    for (const o of this.map.objects) if (o.pre.hill) { const q = this.rc.intersectObjects(o.obj.children, true)[0]; if (q && q.distance < bd + 1.5) { bd = q.distance; best = { t: 'obj', o }; } } else { box.copy(o.pre.box).applyMatrix4(o.obj.matrixWorld); test(box, () => ({ t: 'obj', o })); }
+    // đồi: khung hộp trùm cả cây cỏ đứng trước nó, nên chỉ tính khi tia nhìn chạm đúng vách hoặc mặt đồi
+    const slope = (b) => { if (g && g.y > b.min.y + 0.3 && box.copy(b).expandByScalar(0.15).containsPoint(g)) { const d = g.distanceTo(r.origin); if (d < bd) { bd = d; return true; } } return false; };
+    for (const e of this.map.prefabs.ents.values()) if (!this.map.prefabs.gone(e)) { if (e.hill && e.colIx.length) { if (slope(e.box)) best = { t: 'ent', e }; } else test(e.box, () => ({ t: 'ent', e })); }
     return best;
   }
   boxOf(s) { return s.t === 'obj' ? s.o.pre.box.clone().applyMatrix4(s.o.obj.matrixWorld) : s.e.box; }
@@ -451,6 +458,12 @@ export class Editor {
     if (!g) { if (this.ghost) this.ghost.obj.visible = false; return; }
     if (this.tab === 'place' && this.ghost) {
       this.ghost.obj.visible = true;
+      if (this.ghost.pre.fall) {
+        const f = this.map.fall(g.x, g.z, FALL_W * this.scale);
+        if (f) { Object.assign(this.ghost, f, { aim: g }); this.map.place(this.ghost); }
+        this.ghost.fits = this.ghost.obj.visible = !!f;
+        return;
+      }
       Object.assign(this.ghost, this.snap(g), { g: this.level(g), r: this.spin, s: this.scale });
       this.map.place(this.ghost);
     } else if (this.tab === 'land') {
@@ -470,6 +483,7 @@ export class Editor {
     document.activeElement?.blur?.();
     if (e.button === 2) { this.look = true; return; }
     if (e.button !== 0) return;
+    if (this.drag?.carry) { this.endDrag(); return; }
     const g = this.ground(this.mouse);
     if (this.tab === 'pick') {
       const u = this.under();
@@ -477,8 +491,7 @@ export class Editor {
       if (u && g) this.drag = { k: 'move', from: g.clone(), moved: false };
     } else if (this.tab === 'place') { if (this.ghost && g) this.put(g); } else if (this.tab === 'land') {
       if (g) {
-        const M = this.map.terrain.mesa, level = this.level(g), n = M.at(g.x, g.z)?.n ?? 0;
-        this.drag = { k: 'land', before: new Map(), hills: new Map(), level: M.near(g.x, g.z, this.size + 1, level), h: g.y, n, wet: this.wetSpots(), peaks: this.map.terrain.peaks.list.slice(), last: g.clone(), box: new THREE.Box2() };
+        this.landDrag(g);
       }
     } else if (g) {
       const near = this.map.spawns.find((s) => Math.hypot(s.x - g.x, s.z - g.z) < 1.3);
@@ -493,10 +506,20 @@ export class Editor {
     this.over = e.target === this.ch.g.renderer.domElement;
     if (this.look) { this.yaw -= e.movementX * 0.0035; this.pitch = THREE.MathUtils.clamp(this.pitch + e.movementY * 0.0035, -0.5, 1.55); }
   }
-  up(e) { if (e.button === 2) this.look = false; if (e.button === 0) this.endDrag(); }
+  up(e) { if (e.button === 2) this.look = false; if (e.button === 0 && !this.drag?.carry) this.endDrag(); }
+  /** Nhấc vật đang chọn theo con trỏ, bấm lần nữa để thả. */
+  carry() {
+    const s = this.sel;
+    if (!s || s.t === 'mob' || this.drag) return;
+    const o = s.o ?? s.e.at;
+    this.drag = { k: 'move', carry: true, from: new THREE.Vector3(o.x, 1e3, o.z), moved: false };
+    this.hint.textContent = HINT.carry;
+  }
+  dropCarry() { const d = this.drag; this.endDrag(); if (d.moved) { this.undo(); this.redoList.pop(); this.buttons(); } }
   endDrag() {
     const d = this.drag;
     this.drag = null;
+    if (d?.carry) this.hint.textContent = HINT[this.tab];
     if (!d) return;
     if (d.k === 'land' && (d.before.size || d.hills.size || d.peaks.length !== this.map.terrain.peaks.list.length)) {
       const T = this.map.terrain, after = new Map([...d.before.keys()].map((k) => [k, T.v.get(k) ?? null])), before = d.before, box = d.box.expandByScalar(1);
@@ -506,7 +529,7 @@ export class Editor {
       this.run({ do: () => put(after, hillsAfter, rockAfter), undo: () => put(before, hillsBefore, rockBefore) }, true);
       T.flush(); this.map.settle(box); this.map.rebuild(); this.syncMarks();
     } else if (d.k === 'move' && d.moved) {
-      const o = this.sel.o, a = d.start, b = { x: o.x, z: o.z, g: o.g }, put = (v) => { Object.assign(o, v); this.map.place(o); this.map.rebuild(); this.selBoxSync(); };
+      const o = this.sel.o, a = d.start, b = { p: o.p, x: o.x, z: o.z, g: o.g, r: o.r }, put = (v) => { Object.assign(o, v); this.map.place(o); this.map.rebuild(); this.selBoxSync(); };
       if (d.op) { const op = d.op; this.run({ do: () => { op.do(); put(b); }, undo: () => op.undo() }, true); } else this.run({ do: () => put(b), undo: () => put(a) }, true);
       this.map.rebuild();
     }
@@ -523,9 +546,27 @@ export class Editor {
     this.map.group.add(this.ghost.obj);
   }
   put(g) {
+    if (this.ghost.pre.fall) return void this.putFall();
     const q = this.ghost, o = { p: q.p, ...this.snap(g), g: this.level(g), dy: q.dy, r: this.spin, s: this.scale };
     this.addOp(o);
     if (this.vary && q.pre.sprite) { this.scale = Math.round((0.8 + Math.random() * 0.45) * 100) / 100; this.spin = Math.random() < 0.5 ? 0 : 15; }
+  }
+  /** Đặt thác; chân thác đang là đất bằng thì khơi luôn một vũng nước để nối sông vào. Cả hai là một bước hoàn tác. */
+  putFall() {
+    const q = this.ghost, T = this.map.terrain, w = FALL_W * this.scale;
+    if (!q.fits) { this.say('Thác cần một vách đồi, vách núi hoặc bờ sông cao. Hãy trỏ vào sát vách'); return; }
+    let f = { p: q.p, x: q.x, z: q.z, g: q.g, r: q.r };
+    const a = THREE.MathUtils.degToRad(q.r), d = fallReach(q.p) + w * 0.4, at = new THREE.Vector3(q.x + Math.sin(a) * d, q.g, q.z + Math.cos(a) * d), s = T.sample(at.x, at.z), old = T.raw(at.x, at.z, 60), n = this.undoList.length;
+    if (!s?.wet && !s?.hill && old.w === null && Math.abs((old.y ?? 0) - q.g) < 0.5) {
+      const keep = [this.brush, this.size, this.water];
+      [this.brush, this.size, this.water] = ['lake', w * 0.8, WATER];
+      this.landDrag(at); this.stroke(at, 0); this.endDrag();
+      [this.brush, this.size, this.water] = keep;
+      f = this.map.fall(q.aim.x, q.aim.z, w) ?? f;
+    }
+    this.addOp({ ...f, dy: 0, s: 1 });
+    const ops = this.undoList.splice(n);
+    if (ops.length) { this.undoList.push({ do: () => ops.forEach((o) => o.do()), undo: () => [...ops].reverse().forEach((o) => o.undo()) }); this.buttons(); }
   }
   /** Hai đầu của một nhịp rào. */
   ends(o) { const a = THREE.MathUtils.degToRad(o.r), l = (o.pre.span * o.s) / 2, x = Math.cos(a) * l, z = -Math.sin(a) * l; return [[o.x - x, o.z - z], [o.x + x, o.z + z]]; }
@@ -558,7 +599,7 @@ export class Editor {
   /** Vật có sẵn: xoá bản gốc rồi đặt bản sao cùng chỗ để dời, xoay được. Trả về thao tác để hoàn tác. */
   detach(e) {
     const g = this.map.terrain.sample(e.at.x, e.at.z)?.b ?? this.map.terrain.land(e.at.x, e.at.z, e.at.y + 0.6) ?? e.at.y;
-    const o = { p: e.ref, x: e.at.x, z: e.at.z, g, dy: e.at.y - g, r: 0, s: 1 };
+    const o = { p: this.map.prefabs.idOf(e), x: e.at.x, z: e.at.z, g, dy: e.at.y - g, r: 0, s: 1 };
     let live = null;
     const op = {
       do: () => { this.map.erase(e.ref); if (live) { this.map.objects.push(live); this.map.group.add(live.obj); } else live = this.map.add(o); this.map.rebuild(); this.select({ t: 'obj', o: live }); },
@@ -573,9 +614,14 @@ export class Editor {
       if (g.distanceTo(d.from) < 0.25) return;
       if (this.sel.t === 'ent') d.op = this.detach(this.sel.e);
       const o = this.sel.o;
-      d.moved = true; d.start = { x: o.x, z: o.z, g: o.g };
+      d.moved = true; d.start = { p: o.p, x: o.x, z: o.z, g: o.g, r: o.r };
     }
     const o = this.sel.o;
+    if (o.pre.fall) {      // thác bám sang vách mới; chỗ không có vách thì đứng yên
+      const f = this.map.fall(g.x, g.z, fallWidth(o.p));
+      if (f) { Object.assign(o, f); this.map.place(o); this.selBoxSync(); }
+      return;
+    }
     o.x = d.start.x + g.x - d.from.x; o.z = d.start.z + g.z - d.from.z; o.g = this.level(g);
     this.map.place(o);
     this.selBoxSync();
@@ -583,7 +629,7 @@ export class Editor {
   /** Đổi thuộc tính của vật đang chọn (hoặc của vật sắp đặt). */
   tweak(f) {
     if (!this.sel || this.sel.t === 'mob') return;
-    const op = this.sel.t === 'ent' ? this.detach(this.sel.e) : null, o = this.sel.o, a = { r: o.r, s: o.s, dy: o.dy }, b = { ...a, ...f(o) };
+    const op = this.sel.t === 'ent' ? this.detach(this.sel.e) : null, o = this.sel.o, a = { p: o.p, x: o.x, z: o.z, g: o.g, r: o.r, s: o.s, dy: o.dy }, b = { ...a, ...f(o) };
     const put = (v) => { Object.assign(o, v); this.map.place(o); this.map.rebuild(); this.selBoxSync(); };
     put(b);
     this.run(op ? { do: () => { op.do(); put(b); }, undo: () => { op.undo(); Object.assign(o, a); } } : { do: () => put(b), undo: () => put(a) }, true);
@@ -614,12 +660,18 @@ export class Editor {
     this.angleUi = show;
     show();
   }
-  grow(k) { const f = (v) => THREE.MathUtils.clamp(Math.round(v * (k > 0 ? 1.1 : 1 / 1.1) * 1000) / 1000, 0.2, 5); if (this.ghost) this.scale = f(this.scale); else this.tweak((o) => ({ s: f(o.s) })); }
+  grow(k) { const f = (v) => THREE.MathUtils.clamp(Math.round(v * (k > 0 ? 1.1 : 1 / 1.1) * 1000) / 1000, 0.2, 5); if (this.ghost) this.scale = f(this.scale); else this.tweak((o) => (o.pre.fall ? { p: widenFall(o.p, THREE.MathUtils.clamp(fallWidth(o.p) * (k > 0 ? 1.1 : 1 / 1.1), 0.8, 12)) } : { s: f(o.s) })); }
+  /** Đang chọn vật thì phím mũi tên nhích vật chứ không bay máy quay. */
+  get nudging() { return this.tab === 'pick' && !!this.sel && this.sel.t !== 'mob' && !this.drag; }
+  nudge(i, j, d) {
+    const q = Math.round(this.yaw / (Math.PI / 2)) * (Math.PI / 2), c = Math.round(Math.cos(q)), s = Math.round(Math.sin(q)), dx = (i * c + j * s) * d, dz = (j * c - i * s) * d;
+    this.tweak((o) => { const x = o.x + dx, z = o.z + dz; return { x, z, g: o.pre.fall ? o.g : this.level({ x, z, y: o.g }) }; });
+  }
   lift(k) { this.tweak((o) => ({ dy: Math.round((o.dy + k * 0.1) * 100) / 100 })); }
   duplicate() {
     const s = this.sel;
     if (!s || s.t === 'mob') return;
-    const src = s.t === 'obj' ? s.o : { p: s.e.ref, x: s.e.at.x, z: s.e.at.z, g: this.map.terrain.land(s.e.at.x, s.e.at.z, s.e.at.y + 0.6) ?? s.e.at.y, r: 0, s: 1, dy: 0 };
+    const src = s.t === 'obj' ? s.o : { p: this.map.prefabs.idOf(s.e), x: s.e.at.x, z: s.e.at.z, g: this.map.terrain.land(s.e.at.x, s.e.at.z, s.e.at.y + 0.6) ?? s.e.at.y, r: 0, s: 1, dy: 0 };
     // nhịp rào thì nối tiếp theo hướng đang xoay, vật khác thì đặt sang bên cạnh
     const w = this.boxOf(s).getSize(new THREE.Vector3()).x, span = (src.pre?.span ?? 0) * src.s, a = THREE.MathUtils.degToRad(src.r);
     const o = this.addOp({ p: src.p, x: src.x + (span ? Math.cos(a) * span : w + 0.3), z: src.z - (span ? Math.sin(a) * span : 0), g: src.g, dy: src.dy, r: src.r, s: src.s });
@@ -640,6 +692,11 @@ export class Editor {
   }
 
   // ------------------------------------------------------------ địa hình
+  /** Bắt đầu một nét địa hình tại g. */
+  landDrag(g) {
+    const M = this.map.terrain.mesa, level = this.level(g), n = M.at(g.x, g.z)?.n ?? 0;
+    this.drag = { k: 'land', before: new Map(), hills: new Map(), level: M.near(g.x, g.z, this.size + 1, level), h: g.y, n, wet: this.wetSpots(), peaks: this.map.terrain.peaks.list.slice(), last: g.clone(), box: new THREE.Box2() };
+  }
   stroke(g, dt) {
     const T = this.map.terrain, d = this.drag, R = this.size, b = this.brush, near = [];
     d.box.expandByPoint(new THREE.Vector2(g.x - R, g.z - R)); d.box.expandByPoint(new THREE.Vector2(g.x + R, g.z + R));
@@ -650,7 +707,7 @@ export class Editor {
       const X = from.x + ((g.x - from.x) * q) / n, Z = from.z + ((g.z - from.z) * q) / n;
       near.length = 0;
       const soft = b === 'paint' || b === 'reset' || b === 'river' || b === 'lake';
-      for (const v of T.around(X, Z, soft ? R + REACH : R, d.level)) near.push(v);
+      for (const v of T.around(X, Z, b === 'fill' ? R + 2.5 : soft ? R + REACH : R, d.level)) near.push(v);
       if (b === 'mesa') T.mesa.paint(near, d.level, { to: this.tiers, r: R }, d.hills);
       else if (b === 'cut') T.mesa.paint(near, d.level, { down: Math.max(0, d.n - 1) }, d.hills);
       else if (b === 'reset') T.mesa.paint(near.filter((v) => v.d <= R), d.level, { down: 0 }, d.hills);
@@ -661,6 +718,7 @@ export class Editor {
         const k = key(v.ix, v.iz), e = v.e ?? { d: v.d0, b: v.b, w: v.w0, s: v.s0, p: BARE }, t = Math.max(0, 1 - v.d / R), o = { ...e };
         if (b === 'river' || b === 'lake') this.dig(v, o, b === 'lake', pools);
         else if (b === 'tide') this.tide(v, o, t);
+        else if (b === 'fill') { if (!this.fill(v, o, X, Z)) continue; }
         else if (b === 'paint') o.p = coat(e.p, this.soil, cover(v.d, R));
         else if (b === 'reset') {
           // trong cọ thì về đất gốc; ngoài rìa chỉ gọt bớt lớp tô để mép còn lại vẫn cong
@@ -672,7 +730,7 @@ export class Editor {
         if (o.w && o.d > -o.s) o.w = false;
         if (!d.before.has(k)) d.before.set(k, v.e ?? null);
         const same = !o.p.some((x) => x > 0.02) && Math.abs(o.d - v.d0) < 0.004 && o.w === v.w0 && (!o.w || Math.abs(o.s - v.s0) < 0.004);
-        if (b === 'reset' ? v.d < R && o.p.every((x) => x < 0.02) : same && !v.e) { T.set(v.ix, v.iz, null); if (!v.e) d.before.delete(k); continue; }
+        if (b === 'reset' ? v.d < R && o.p.every((x) => x < 0.02) : b === 'fill' ? o.gone : same && !v.e) { T.set(v.ix, v.iz, null); if (!v.e) d.before.delete(k); continue; }
         T.set(v.ix, v.iz, o);
       }
     }
@@ -706,6 +764,24 @@ export class Editor {
     if (o.w) return void (o.d = Math.min(o.d, bed));      // đã là nước thì giữ mực nước, chỉ khơi sâu thêm
     o.d = Math.min(o.d, bed); o.s = s; o.w = o.d < -s;
     o.p = coat(o.p, 3, THREE.MathUtils.clamp((-o.d - s) * 2 + 0.6, 0, 1));
+  }
+  /** Lấp sông, hồ (vẽ thêm lẫn có sẵn) bằng đất phẳng ngang bờ; ngoài cọ chừa lại bờ dốc đều để mép nước còn lại cong mượt. */
+  fill(v, o, X, Z) {
+    const w = this.map.terrain.origin(v.ix, v.iz, v.b), flat = w.sunk || Math.abs(w.y - v.b) > 0.6 ? 0 : w.y - v.b;
+    if (!(o.d < flat - 0.02)) return false;
+    const x = v.d - this.size + 0.35, rim = 0.61, s = o.w ? o.s : Math.max(WATER, -o.d);
+    const top = x <= 0 || this.sliver(v, X, Z) ? flat : x < rim ? flat - (s * x) / rim : flat - s - (x - rim) * THREE.MathUtils.clamp(s / rim, 0.36, 0.9);
+    if (top <= o.d) return false;
+    o.d = top;
+    if (x < rim) o.p = o.p.map((c, i) => (i === 3 ? 0 : c));      // cát lòng sông
+    o.gone = x <= 0 && !w.sunk && o.p.every((c) => c < 0.02);
+    return true;
+  }
+  /** Ngoài cọ mà lòng sông chỉ còn một dải hẹp tới bờ bên kia: lấp nốt, kẻo sót vũng nước vụn. */
+  sliver(v, X, Z) {
+    const T = this.map.terrain, i = (v.ix * CELL - X) / v.d, j = (v.iz * CELL - Z) / v.d;
+    for (let r = v.d + CELL; r < this.size + 2; r += 0.25) { const ix = Math.round((X + i * r) / CELL), iz = Math.round((Z + j * r) / CELL); if (T.corner(ix, iz, v.b) > v.b - 0.05) return true; }
+    return false;
   }
   /** Nâng hạ mặt nước có sẵn (cũ lẫn mới) tới mực đang chọn; nước dâng thì tràn sang đỉnh thấp kề bên. */
   tide(v, o, t) {
@@ -769,8 +845,10 @@ export class Editor {
       return;
     }
     this.keys.add(c);
-    const k = e.shiftKey ? -1 : 1;
+    const k = e.shiftKey ? -1 : 1, arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[c];
+    if (arrow && this.nudging) { e.preventDefault(); this.nudge(...arrow, e.shiftKey ? 1 : 0.25); return; }
     if (c === 'KeyR') this.turn(k);
+    else if (c === 'KeyG' && this.tab === 'pick') this.carry();
     else if (c === 'Equal' || c === 'NumpadAdd') this.grow(1);
     else if (c === 'Minus' || c === 'NumpadSubtract') this.grow(-1);
     else if (c === 'PageUp') this.lift(1);
@@ -778,7 +856,7 @@ export class Editor {
     else if (c === 'Delete' || c === 'Backspace') this.del();
     else if (c === 'BracketLeft' || c === 'BracketRight') { this.size = THREE.MathUtils.clamp(this.size + (c === 'BracketLeft' ? -0.5 : 0.5), 0.5, 30); if (this.tab === 'land') this.sizeUi(); }
     else if (c === 'Home') { this.yaw = 0; this.pitch = 0.72; }
-    else if (c === 'Escape') { if (this.ghost) { this.setGhost(null); this.cards.forEach(([, x]) => x.classList.remove('on')); } else this.select(null); }
+    else if (c === 'Escape') { if (this.drag?.carry) this.dropCarry(); else if (this.ghost) { this.setGhost(null); this.cards.forEach(([, x]) => x.classList.remove('on')); } else this.select(null); }
     else if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(c)) this.setTab(['pick', 'place', 'land', 'mobs'][+c[5] - 1]);
     else return;
     e.preventDefault();

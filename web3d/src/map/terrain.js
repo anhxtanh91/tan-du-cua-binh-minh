@@ -115,9 +115,11 @@ export class Terrain {
   get empty() { return this.v.size === 0 && this.mesa.empty && this.peaks.empty; }
 
   get bvh() {
-    if (!this._bvh) this._bvh = new MeshBVH(colliderGeometry(this.src[0].filter(isGround), this.src[1]));
+    if (!this._bvh) this._bvh = new MeshBVH(colliderGeometry(this.src[0].filter((c) => !c.off && isGround(c)), this.src[1]));
     return this._bvh;
   }
+  /** Đồi có sẵn vừa bị dời, xoá hoặc trả lại: dò lại mặt đất gốc. */
+  reland() { this._bvh = null; this.cache.clear(); }
   /** Mặt đất gốc (chưa sửa) dưới điểm (x, z), dò từ độ cao top xuống; ngang qua suối trong làng thì tính bằng mặt bờ. */
   land(x, z, top) {
     this.ray.origin.set(x, top, z);
@@ -164,7 +166,7 @@ export class Terrain {
     const y = this.land(x, z, top);
     if (y === null) return { y, w: null, sunk: false };
     const S = this.streams, w = this.drop(S.water, x, z, y + 0.1, 4.2), b = this.drop(S.bed, x, z, y + 0.05, 4.2) ?? (w === null ? null : w - 0.55);
-    if (b === null || b > y - 0.25) return { y, w: null, sunk: false };
+    if (b === null || b > y - 0.03) return { y, w: null, sunk: false };
     return { y: b, w: w !== null && w > b + 0.02 ? w : null, sunk: true };
   }
   /** Mặt nước gần (x, z) nhất trong tầm r: {d, y}. extra: các đỉnh nước vẽ thêm [x, z, y]. */
@@ -306,6 +308,14 @@ export class Terrain {
       const a = at(0, 0), c = at(1, 0), d = at(0, 1), f = at(1, 1);
       idx.push(a, d, c, c, d, f);
       if (flat) continue;
+      // cạnh giáp đất gốc: thả một diềm ngắn xuống dưới, để chỗ đất gốc hơi trũng không hở thành khe sáng
+      for (const [i2, j2, p, q] of [[-1, 0, a, d], [1, 0, c, f], [0, -1, a, c], [0, 1, d, f]]) {
+        const r = this.cellRef(ix + i2, iz + j2);
+        if (r !== null && !this.plain(ix + i2, iz + j2, r)) continue;
+        const n = pos.length / 3;
+        for (const v of [p, q]) { pos.push(pos[v * 3], pos[v * 3 + 1] - 0.3, pos[v * 3 + 2]); nrm.push(...nrm.slice(v * 3, v * 3 + 3)); soil.push(...soil.slice(v * 4, v * 4 + 4)); wet.push(wet[v]); own.push(1); }
+        idx.push(p, n, q, q, n, n + 1, p, q, n, q, n + 1, n);
+      }
       // mặt nước: mọi ô có đỉnh nước thấp hơn mực nước; bờ đất cao hơn tự che mép
       const lv = QUAD.map(([p, q]) => this.surf(ix + p, iz + q, b)), h = QUAD.map(([p, q]) => this.corner(ix + p, iz + q, b));
       if (lv.some((l, t) => l !== null && l > h[t])) {

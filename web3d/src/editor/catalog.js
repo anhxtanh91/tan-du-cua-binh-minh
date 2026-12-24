@@ -1,6 +1,7 @@
 // Danh mục vật đặt được. "spr:" là ảnh (cây, đá, đồ vật đứng), còn lại là vật 3D có sẵn trong thế giới,
 // gọi bằng vị trí của nó (map/prefabs.js) nên không phụ thuộc tên nút lúc nướng. "rào:a+b+…" ghép nhiều mảnh thành một nhịp rào.
 export const CATALOG = [
+  ['Thác nước', [['Thác đổ theo vách', 'thác'], ['Đồi có thác', 'núi:woods|-117.9|-0.5|-24.2|32']]],
   ['Nhà', [
     ['Nhà mái đỏ', 'village|16.2|1.4|0.7|10'], ['Nhà mái đỏ rộng', 'village|29.2|0|5.9|12'], ['Nhà mái đỏ có cửa trời', 'village|27.8|2.3|-20.1|14'], ['Nhà mái đỏ có hiên', 'village|-6|1.4|-10.2|17'], ['Nhà mái đỏ lớn', 'village|6.8|0|11.8|21'],
     ['Nhà mái xanh', 'village|-19|1.4|7.5|10'], ['Nhà mái xanh 2', 'village|16.5|0|11.6|10'], ['Nhà mái xanh lớn', 'village|5|1.4|-9.4|24'], ['Nhà Thờ', 'village|-14.5|2.1|-14.6|163'], ['Lò rèn', 'village|-8.7|1.2|7.3|60'],

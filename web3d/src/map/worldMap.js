@@ -6,6 +6,7 @@ import { Color, Dict, Rect2, Vector3 } from '../ch1/gd.js';
 import { colliderGeometry } from '../physics.js';
 import { Prefabs } from './prefabs.js';
 import { Terrain, WATER } from './terrain.js';
+import { fitFall } from './falls.js';
 
 const DRAFT = 'tdbm_map_ch1';
 const RESPAWN = 90, FAR = 14;
@@ -58,10 +59,10 @@ export class WorldMap {
   load(d = {}) {
     for (const o of [...this.objects]) this.remove(o);
     for (const r of [...this.removed]) this.restore(r);
+    for (const r of d.removed || []) this.erase(r);
     this.terrain.mesa.load(d.mesa);
     this.terrain.peaks.load(d.peaks);
     this.terrain.load(d.terrain, d.wide);
-    for (const r of d.removed || []) this.erase(r);
     for (const o of d.objects || []) this.add({ ...o });
     this.spawns = (d.spawns || []).filter((s) => MOBS[s.k]).map((s) => ({ ...s }));
     this.settle();
@@ -93,22 +94,45 @@ export class WorldMap {
     o.dy ??= 0; o.r ??= 0; o.s ??= 1;
     o.pre = pre;
     o.obj = pre.make();
+    o.made = o.p;
     this.group.add(o.obj);
     this.objects.push(o);
     this.place(o);
     return o;
   }
   place(o) {
+    // thác đổi hình theo vách: mã vật đổi thì dựng lại
+    if (o.made !== o.p) {
+      o.obj.removeFromParent();
+      o.pre = this.prefabs.get(o.p);
+      this.group.add(o.obj = o.pre.make());
+      o.made = o.p;
+    }
     // cầu (chân dài hơn 3 m) gác theo mặt bờ chứ không chìm xuống lòng sông
     const s = this.terrain.sample(o.x, o.z);
-    o.y = (s?.wet && o.dy < -3 ? s.b : this.surface(o.x, o.z, o.g)) + o.dy;
+    if (o.pre.fall) o.y = o.g + o.dy;
+    else o.y = (s?.wet && o.dy < -3 ? s.b : this.surface(o.x, o.z, o.g)) + o.dy;
     o.obj.position.set(o.x, o.y, o.z);
     // cây, đá là hình đứng quay về máy quay: xoay tức là lật ngang
     const flip = o.pre.sprite && Math.round(o.r / 15) % 2 !== 0;
     o.obj.rotation.y = o.pre.sprite ? 0 : THREE.MathUtils.degToRad(o.r);
     o.obj.scale.set(flip ? -o.s : o.s, o.s, o.s);
+    // cây trên đồi vẫn quay mặt về máy quay khi đồi xoay
+    if (o.pre.hill) for (const m of o.obj.children) if (m.userData.face) {
+      const M = m.userData.face, p = new THREE.Vector3().setFromMatrixPosition(M);
+      m.matrix.makeRotationY(-o.obj.rotation.y).multiply(M).setPosition(p);
+    }
     o.obj.updateMatrixWorld(true);
   }
+  /** Độ cao nhìn từ trên xuống: đỉnh đồi, núi (kể cả đồi đã dời), mặt nước nếu là sông hồ. */
+  skyline(x, z) {
+    const T = this.terrain, s = T.sample(x, z), r = T.raw(x, z, 60);
+    let y = r.w ?? r.y ?? 0;
+    if (s && (s.hill || y < s.b + 0.6)) y = s.wet ? s.lev : s.y;
+    for (const o of this.objects) if (o.pre.hill && Math.hypot(o.x - x, o.z - z) < 14 * o.s) return Math.max(y, this.placedTop(x, z, y + 30) ?? y);
+    return y;
+  }
+  fall(x, z, w) { return fitFall((a, b) => this.skyline(a, b), x, z, w); }
   remove(o) {
     this.group.remove(o.obj);
     this.objects.splice(this.objects.indexOf(o), 1);
@@ -118,12 +142,13 @@ export class WorldMap {
     if (!e) return null;
     this.removed.add(ref);
     this.prefabs.setHidden(e, true, this.physics);
+    if (e.hill) this.terrain.reland();
     return e;
   }
   restore(ref) {
     this.removed.delete(ref);
     const e = this.prefabs.find(ref);
-    if (e) this.prefabs.setHidden(e, false, this.physics);
+    if (e) { this.prefabs.setHidden(e, false, this.physics); if (e.hill) this.terrain.reland(); }
   }
 
   /** Sau khi đổi địa hình: vật đứng trên đất nhấp nhô theo, cây cỏ gốc nằm giữa lòng nước thì ẩn. */
@@ -136,7 +161,7 @@ export class WorldMap {
     for (const e of this.prefabs.ents.values()) {
       if (!e.sprite || !inside(e.at.x, e.at.z)) continue;
       const p = e.parts[0];
-      if (!p.im || e.off) continue;
+      if (!p.im || this.prefabs.gone(e)) continue;
       const s = this.terrain.sample(e.at.x, e.at.z), on = s && Math.abs(e.at.y - s.b) < 0.6;
       // gốc cây sát chân vách: nhích ra trước để vách không che mất thân
       const back = this.terrain.mesa.at(e.at.x, e.at.z - 0.4), foot = !!back && Math.abs(e.at.y - back.b) < 0.6 && back.y > (s?.y ?? back.b) + 0.5;
