@@ -297,7 +297,7 @@ export class Editor {
     this.paintLand();
     b.appendChild(h('h4', '', 'Cọ'));
     this.sizeUi = this.slider(b, 'Cỡ cọ', 0.5, 30, 0.5, () => this.size, (v) => { this.size = v; }, ' m');
-    b.appendChild(h('div', 'note', 'Mỗi tầng đồi cao bằng một bậc thềm làng, vách đứng nên Kael không leo thẳng lên được: hãy đặt "Bậc thang gỗ" sát vách. Núi đá: chọn cỡ cọ to rồi kéo thành dãy, "Trả đất cũ" để gọt bỏ. Muốn qua suối thì đặt cầu. Thác nước nằm ở tab Đặt vật. Suối mới vẽ chạm suối có sẵn thì nước tự dốc dần cho liền nhau. Muốn bỏ sông: chọn "Xoá sông" rồi tô dọc theo sông. Muốn đổi mực nước chỗ đã có nước: chọn "Nâng hạ mực nước", chỉnh thanh "Nước thấp hơn bờ" rồi tô lên suối.'));
+    b.appendChild(h('div', 'note', 'Mỗi tầng đồi cao bằng một bậc thềm làng, vách đứng nên Kael không leo thẳng lên được: hãy đặt "Bậc thang gỗ" sát vách. Núi đá: chọn cỡ cọ to rồi kéo thành dãy, "Trả đất cũ" để gọt bỏ. Đồi có sẵn cũng tô được: "Đắp mảng đồi" để đổi số tầng, "Bỏ một tầng" để hạ thấp hoặc san phẳng. Muốn qua suối thì đặt cầu. Thác nước nằm ở tab Đặt vật. Suối mới vẽ chạm suối có sẵn thì nước tự dốc dần cho liền nhau. Muốn bỏ sông: chọn "Xoá sông" rồi tô dọc theo sông. Muốn đổi mực nước chỗ đã có nước: chọn "Nâng hạ mực nước", chỉnh thanh "Nước thấp hơn bờ" rồi tô lên suối.'));
   }
   mobTab(b) {
     b.appendChild(h('h4', '', 'Loại quái'));
@@ -438,7 +438,12 @@ export class Editor {
     for (const o of this.map.objects) if (o.pre.hill) { const q = this.rc.intersectObjects(o.obj.children, true)[0]; if (q && q.distance < bd + 1.5) { bd = q.distance; best = { t: 'obj', o }; } } else { box.copy(o.pre.box).applyMatrix4(o.obj.matrixWorld); test(box, () => ({ t: 'obj', o })); }
     // đồi: khung hộp trùm cả cây cỏ đứng trước nó, nên chỉ tính khi tia nhìn chạm đúng vách hoặc mặt đồi
     const slope = (b) => { if (g && g.y > b.min.y + 0.3 && box.copy(b).expandByScalar(0.15).containsPoint(g)) { const d = g.distanceTo(r.origin); if (d < bd) { bd = d; return true; } } return false; };
-    for (const e of this.map.prefabs.ents.values()) if (!this.map.prefabs.gone(e)) { if (e.hill && e.colIx.length) { if (slope(e.box)) best = { t: 'ent', e }; } else test(e.box, () => ({ t: 'ent', e })); }
+    for (const e of this.map.prefabs.ents.values()) if (!this.map.prefabs.gone(e)) { if (e.hill && e.colIx.length) { if (slope(e.box)) best = { t: 'ent', e }; } else {
+      // ảnh cây cỏ có nhiều khoảng trống quanh thân: chỉ tính phần giữa, để bấm được vật phía sau
+      box.copy(e.box);
+      if (e.sprite) { const w = (box.max.x - box.min.x) * 0.2; box.min.x += w; box.max.x -= w; box.max.y -= (box.max.y - box.min.y) * 0.2; }
+      test(box, () => ({ t: 'ent', e }));
+    } }
     return best;
   }
   boxOf(s) { return s.t === 'obj' ? s.o.pre.box.clone().applyMatrix4(s.o.obj.matrixWorld) : s.e.box; }
@@ -526,7 +531,7 @@ export class Editor {
       const hillsBefore = d.hills, hillsAfter = new Map([...d.hills.keys()].map((k) => [k, T.mesa.v.get(k) ?? null]));
       const rockBefore = d.peaks, rockAfter = T.peaks.list.slice();
       const put = (m, hills, rock) => { T.peaks.replace(rock); for (const [k, v] of m) T.set(...unkey(k), v); for (const [k, v] of hills) T.mesa.set(...unkey(k), v); T.flush(); this.map.settle(box); this.map.rebuild(); this.syncMarks(); this.selBoxSync(); };
-      this.run({ do: () => put(after, hillsAfter, rockAfter), undo: () => put(before, hillsBefore, rockBefore) }, true);
+      this.run({ do: () => { for (const o of d.thaw) o.do(); put(after, hillsAfter, rockAfter); }, undo: () => { for (const o of d.thaw) o.undo(); put(before, hillsBefore, rockBefore); } }, true);
       T.flush(); this.map.settle(box); this.map.rebuild(); this.syncMarks();
     } else if (d.k === 'move' && d.moved) {
       const o = this.sel.o, a = d.start, b = { p: o.p, x: o.x, z: o.z, g: o.g, r: o.r }, put = (v) => { Object.assign(o, v); this.map.place(o); this.map.rebuild(); this.selBoxSync(); };
@@ -694,8 +699,46 @@ export class Editor {
   // ------------------------------------------------------------ địa hình
   /** Bắt đầu một nét địa hình tại g. */
   landDrag(g) {
+    const thaw = this.melt(g.x, g.z, 0.3);
+    if (thaw.length) g = new THREE.Vector3(g.x, this.map.surface(g.x, g.z, thaw[0].b), g.z);
     const M = this.map.terrain.mesa, level = this.level(g), n = M.at(g.x, g.z)?.n ?? 0;
-    this.drag = { k: 'land', before: new Map(), hills: new Map(), level: M.near(g.x, g.z, this.size + 1, level), h: g.y, n, wet: this.wetSpots(), peaks: this.map.terrain.peaks.list.slice(), last: g.clone(), box: new THREE.Box2() };
+    this.drag = { k: 'land', thaw: [], before: new Map(), hills: new Map(), level: M.near(g.x, g.z, this.size + 1, level), h: g.y, n, wet: this.wetSpots(), peaks: this.map.terrain.peaks.list.slice(), last: g.clone(), box: new THREE.Box2() };
+    this.pour(thaw);
+  }
+  /** Đồi có sẵn chạm vào cọ đồi: gỡ khối cũ, trả về hình của nó để dựng lại thành mảng đồi sửa được. */
+  melt(x, z, r) {
+    if (this.brush !== 'mesa' && this.brush !== 'cut') return [];
+    const m = this.map, out = [], hit = (b) => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r;
+    const list = [...m.prefabs.ents.values()].filter((e) => e.hill && !m.prefabs.gone(e) && hit(e.box)).map((e) => ({ e })).concat(m.objects.filter((o) => o.pre.hill && hit(this.boxOf({ t: 'obj', o }))).map((o) => ({ o })));
+    for (const s of list) {
+      const h = m.hillGrid(s);
+      if (!h.cells.some((c) => Math.hypot(c.ix * CELL - x, c.iz * CELL - z) <= r + CELL)) continue;
+      let trees = null;
+      h.op = {
+        do: () => {
+          if (s.e) m.erase(s.e.ref); else m.remove(s.o);
+          if (trees) for (const o of trees) { m.objects.push(o); m.group.add(o.obj); } else trees = h.trees.map((t) => m.add(t)).filter(Boolean);
+        },
+        undo: () => { for (const o of trees) m.remove(o); if (s.e) m.restore(s.e.ref); else { m.objects.push(s.o); m.group.add(s.o.obj); } },
+      };
+      h.op.do();
+      out.push(h);
+    }
+    return out;
+  }
+  pour(list) {
+    const d = this.drag, M = this.map.terrain.mesa;
+    for (const { b, cells, box, op } of list) {
+      for (const { ix, iz, n } of cells) {
+        const k = key(ix, iz), e = M.v.get(k);
+        if (e && e.n >= n) continue;
+        if (!d.hills.has(k)) d.hills.set(k, e ?? null);
+        M.set(ix, iz, { n, b });
+      }
+      d.box.expandByPoint(new THREE.Vector2(box.min.x, box.min.z)); d.box.expandByPoint(new THREE.Vector2(box.max.x, box.max.z));
+      d.thaw.push(op);
+      d.n = M.at(d.last.x, d.last.z)?.n ?? d.n;
+    }
   }
   stroke(g, dt) {
     const T = this.map.terrain, d = this.drag, R = this.size, b = this.brush, near = [];
@@ -706,6 +749,7 @@ export class Editor {
     for (let q = 1; q <= n; q++) {
       const X = from.x + ((g.x - from.x) * q) / n, Z = from.z + ((g.z - from.z) * q) / n;
       near.length = 0;
+      this.pour(this.melt(X, Z, R));
       const soft = b === 'paint' || b === 'reset' || b === 'river' || b === 'lake';
       for (const v of T.around(X, Z, b === 'fill' ? R + 2.5 : soft ? R + REACH : R, d.level)) near.push(v);
       if (b === 'mesa') T.mesa.paint(near, d.level, { to: this.tiers, r: R }, d.hills);
