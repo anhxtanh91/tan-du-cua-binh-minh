@@ -1,0 +1,184 @@
+// Cảnh Peacehaven chạy trên three.js: phần điều khiển riêng của bản web đặt lên logic chuyển từ Godot (peacehaven.js).
+import { Peacehaven } from './peacehaven.js';
+import {
+  Camera3D, CharacterBody3D, Color, Environment, GdNode, InputEventKey, InputEventMouseButton, KEY_E, KEY_Q, Node3D, OmniLight3D, Sprite3D, Vector2, Vector3, $add, smoothstep,
+} from './gd.js';
+import { SaveManager } from './saveManager.js';
+import { GS } from './gameState.js';
+import { Skills } from './skills.js';
+import { lightAt } from '../daylight.js';
+import * as audio from '../engine/audio.js';
+
+export const SFX = ['clang', 'hiss', 'horn', 'glitch'].map((k) => `audio/prologue_${k}.wav`);
+
+/** Hình chữ nhật màu phủ màn hình (màn đen chuyển cảnh, chớp sáng). */
+class Overlay extends GdNode {
+  _c = new Color(0, 0, 0, 0); _css = '';
+  constructor(el) { super(); this.el = el; el.style.transition = 'none'; el.style.opacity = 1; }
+  get color() { return this._c; } set color(c) { this._c.set(c); }
+  sync() { const s = this._c.css(); if (s !== this._css) { this._css = s; this.el.style.background = s; } }
+}
+
+export class Ch1Host extends Peacehaven {
+  constructor({ camera, post, physics, ui, comic }) {
+    super();
+    this.comic = comic;
+    this.skills = new Skills(this);
+    this.light = null; // ánh sáng ngoài trời đang hiển thị (daylight.js)
+    this._view = new Vector2(1e9, 1e9);
+    this._hits = 0;
+    const env = new Environment();
+    this._world_env = { environment: env };
+    this._sun = Object.assign(new Node3D(), { light_color: new Color(1, 1, 1), light_energy: 1, shadow_opacity: 1, shadow_blur: 1 });
+    this._cam = new Camera3D(camera);
+    this._dof_mat = { set_shader_parameter: (k, v) => { const u = post.uniforms[k]; if (u) v instanceof Vector3 ? u.value.set(v.x, v.y, v.z) : (u.value = v); } };
+    this._fade_rect = new Overlay(ui.el.fade);
+    this._flash_rect = new Overlay(ui.el.flash);
+    this._fade_rect.color = new Color('050208');
+    this.add_child(this._fade_rect);
+    this.add_child(this._flash_rect);
+    const p = this._player = new CharacterBody3D();
+    p.name = 'Kael3D';
+    p.physics = physics;
+    const s = this._player_spr = new Sprite3D();
+    Object.assign(s, { hframes: 12, vframes: 16, pixel_size: 0.035, offset: new Vector2(0, 27), shaded: true, alpha_cut: 1 });
+    p.add_child(s);
+    const g = this._night_glow = new OmniLight3D();
+    Object.assign(g, { position: new Vector3(0, 1.7, 1.7), omni_range: 5, omni_attenuation: 1.55, light_energy: 0 });
+    g.light_color = new Color('ffda9c');
+    p.add_child(g);
+    this.add_child(p);
+  }
+
+  /** Gọi sau khi nạp ảnh chụp logic và giao diện. */
+  begin(resume) {
+    this._player_spr.texture = this._kael_walk_tex;
+    SaveManager.s('kael_status/current_chapter', 1);
+    if (SaveManager.g('kael_status/rot_corruption', 0) < 10) SaveManager.s('kael_status/rot_corruption', 10);
+    if (['LOCKED', ''].includes(SaveManager.quest('MQ_01_ROTTING_PRAYER')) && !resume) {
+      SaveManager.s('kael_status/assumed_name', '???');
+      return this._start_chapter1_opening();
+    }
+    this._sword_picked = this._lyra_intro_done = this._woke_moved = true;
+    this._maren_intro_done = SaveManager.quest('MQ_01_ROTTING_PRAYER') !== 'LOCKED';
+    this._set_kael_in_bed(false);
+    this._restore_world();
+    this._hud.set_vitals(true);
+    const zone = SaveManager.g('hd2d/zone', ''), pos = SaveManager.g('hd2d/pos', null);
+    if (this.ZONE_OFFSETS.has(zone) && pos?.length === 3) {
+      this._set_clock(SaveManager.g('hd2d/minutes', this._minutes));
+      GS.day = SaveManager.g('hd2d/day', GS.day);
+      this._herbs_collected = Math.min(3, SaveManager.g('herbs', 0));
+      this._diary_read = SaveManager.has_item('item_lyra_diary');
+      this._p_hp = Math.min(this._p_max_hp, Math.max(1, SaveManager.g('hd2d/hp', this._p_max_hp)));
+      this._enter_zone(zone, this._restore_trail(zone, new Vector3(...pos)), false);
+    } else this._enter_zone('village', new Vector3(0, 0.05, 10.4), false);
+    this._refresh_story_entities();
+    this._sync_hud();
+    this.create_tween().tween_property(this._fade_rect, 'color:a', 0, 0.6);
+  }
+
+  // Thế giới được nướng ở trạng thái mới chơi: đặt lại những thứ đã đổi theo bản lưu.
+  _restore_world() {
+    const kill = (e) => { e.dead = true; e.visible = false; };
+    this._side.restore_state(kill);
+    this._main.restore_state(kill);
+    const herbs = this._zone_refs.woods.herbs, n = SaveManager.g('herbs', 0);
+    this._relic_watchtower_picked = SaveManager.has_codex('RELIC_OLD_WATCHTOWER');
+    this._crypt_cutscene_seen = SaveManager.flag('mq01_outcome') !== 'NONE' || SaveManager.has_item('item_lyra_diary');
+    this._ch2_bridge_seen = SaveManager.quest('MQ_02_BLIND_LIGHTHOUSE') !== 'LOCKED';
+    if (SaveManager.g('ch01_main/herb_noon', false) || n >= 3) for (const h of herbs) { h.collected = true; h.node.visible = false; }
+  }
+
+  // ------------------------------------------------------------ âm thanh, khung nhìn, ánh sáng
+  _play_sfx(k, db = -5, pitch = 1) { audio.play(`audio/prologue_${k}.wav`, db, pitch); }
+
+  _update_view(force = false) {
+    const p = this._player.position;
+    if (!force && Math.hypot(p.x - this._view.x, p.z - this._view.y) < 2) return;
+    this._view = new Vector2(p.x, p.z);
+    const out = this.OUTDOOR_ZONES.includes(this._cur_zone);
+    for (const z of this.OUTDOOR_ZONES) {
+      const o = this.ZONE_OFFSETS[z], c = this._area_center(z), half = this.EXTENTS[z], root = this._zone_roots[z], m = root.visible ? 23 : 20;
+      root.visible = out && (z === this._cur_zone || (Math.abs(p.x - o.x - c.x) < half.x + m && Math.abs(p.z - o.z - c.y) < half.y + m));
+    }
+  }
+
+  _apply_outdoor_light(m) {
+    const p = this._player.position, r = Math.hypot(p.x, p.z), forest = smoothstep(21, 48, r);
+    const d = lightAt(m, forest), rot = this._side.wither_level(), g = this.ZONE_OFFSETS.grove;
+    const gold = this._side.sq('sq01') === 'TOOK_STONE' ? 0 : 1 - smoothstep(3, 19, Math.hypot(p.x - g.x, p.z - g.z));
+    d.sun_e *= 1 - forest * 0.18 * rot;
+    d.fog_d += forest * 0.003 * rot;
+    d.grade = d.grade.map((v, i) => v + [0.05, 0.02, -0.05][i] * gold + [-0.04, -0.08, 0.04][i] * forest * rot);
+    this._target_light.now = d;
+    if (this._shown_light.is_empty()) { this._shown_light.now = d; this.light = { ...d }; }
+  }
+  _blend_light(delta) {
+    const to = this._target_light.get('now');
+    if (!to || !this.light) return;
+    const w = 1 - Math.exp(-Math.min(delta, 0.05) / 1.65), mix = (a, b) => (Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * w) : typeof a === 'number' ? a + (b - a) * w : b);
+    for (const k of Object.keys(to)) this.light[k] = mix(this.light[k], to[k]);
+    this._street_light();
+  }
+  // Đèn đường, cửa sổ sáng đèn và vòm kết giới của làng theo giờ (_apply_light_dict).
+  _street_light() {
+    const burn = smoothstep(0.36, 2.4, this.light.lamp), v = this._zone_refs.village;
+    for (const l of this.get_tree().get_nodes_in_group('outdoor_lanterns')) {
+      l.light_energy = 2.4 * burn * l.get_meta('power', 1);
+      l.get_meta('glass')?.set_shader_parameter('burn', burn);
+    }
+    for (const m of v.window_mats) { m.emission_energy_multiplier = this.light.win; m._sync(); }
+    const whole = SaveManager.g('peacehaven_state/barrier_integrity', 1);
+    for (const n of v.barrier_nodes) n.visible = whole > 0.05;
+    if (v.barrier_mats.length) v.barrier_mats[0].albedo_color.a = 0.085 * whole * (0.3 + 0.7 * this.light.day);
+  }
+
+  // Nhà, cây, vách che Kael tự thủng một lỗ quanh cậu ngay trong shader (bake.js), nên không cần làm mờ từng khối.
+  _update_house_occlusion() {}
+  _update_tree_occlusion() {}
+  _update_terrain_occlusion() {}
+
+  wither(day) { this.view.apply(day); }
+  leaf_fall(day) { this.view.leafFall(day); }
+
+  /** Bờ biển phía nam thuộc Chương 2, bản three.js chưa có. */
+  _connect_south() {}
+
+  // ------------------------------------------------------------ chiến đấu
+  /** side_enemy.js / boss.js gọi khi một đòn của Kael trúng đích. */
+  _on_hit(pos, amount) {
+    this._hits++;
+    this.comic.hit($add(pos, new Vector3(0, 1.5, 0)), Math.max(1, this._p_combo), amount >= 40);
+  }
+  _player_attack() {
+    const cd = this._p_atk_cd;
+    this._hits = 0;
+    super._player_attack();
+    if (this._p_atk_cd > cd && !this._hits) {
+      const v = this._p_facing_vec;
+      this.comic.miss($add(this._player.position, new Vector3(v.x * 1.2, 1.4, v.y * 1.2)), v.x < 0 ? -1 : 1);
+    }
+  }
+
+  _unhandled_input(e) {
+    const free = !this._hud.is_busy() && !this._cinematic_lock && !this.get_tree().paused;
+    if (free && e instanceof InputEventKey && e.keycode === KEY_Q) this.skills.cast_q();
+    else if (free && e instanceof InputEventKey && e.keycode === KEY_E) this.skills.cast_e();
+    else if (free && e instanceof InputEventMouseButton && e.button_index === 2) this._p_parry_t = 0.28;
+    else super._unhandled_input(e);
+  }
+
+  /** Mỗi khung hình: logic (khi không tạm dừng) rồi đồng bộ camera và lớp phủ. */
+  frame(dt) {
+    if (!this.get_tree().paused) {
+      this._player.dt = dt;
+      this._physics_process(dt);
+      this.skills.tick(dt);
+      SaveManager.data.play_time = (SaveManager.data.play_time || 0) + dt;
+    }
+    this._cam._apply();
+    this._fade_rect.sync();
+    this._flash_rect.sync();
+  }
+}

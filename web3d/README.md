@@ -1,19 +1,30 @@
-# Bản three.js (đang chuyển dần từ bản Godot)
+# Bản three.js
 
-Đợt 1: Rừng Dawnlight chạy trên web bằng three.js, dùng chung ảnh trong `../assets/`.
+Khúc dạo đầu và Chương 1 chạy trên web bằng three.js, dùng chung ảnh và âm thanh trong `../assets/`.
 
 - Chạy thử: `npm install` rồi `npm run dev`, mở địa chỉ Vite in ra.
 - Dựng bản web: `npm run build` (ra `dist/`). Khi gộp vào main, GitHub Pages đưa bản này lên `/three/`, cạnh bản Godot.
-- Điều khiển: WASD hoặc phím mũi tên để đi, giữ Shift để chạy, T để tua đồng hồ thêm 1 giờ.
-- Tham số URL khi thử: `?at=hub` (hoặc `village_spawn`, `well_spawn`…), `?x=..&z=..`, `?t=1380` (phút trong ngày), `?dpr=1`.
+- Xem thử `dist/`: dùng một máy chủ tĩnh đơn giản, ví dụ `python3 -m http.server` trong `dist/`. `vite preview` tự giải nén `world.bin.gz` nên game không đọc được.
+- Tham số URL khi thử: `?scene=prologue|chapter1|woods`, `?dpr=1`, `?resume` (tiếp tục bản lưu).
 
-## Đã chuyển
-- `src/woods.js` ← `scripts/hd2d/woods_big.gd`: đường mòn, khe suối 3 tầng vách, nước, cầu gỗ, thác, đồi cỏ, rừng thông, khung đồi quanh bản đồ.
-- `src/terrain.js` ← `octo_terrain.gd` (blob, terrace).
-- `src/materials.js` ← `trail_path`, `stream_water`, `sway_sprite` (gdshader).
-- `src/post.js` ← `hd2d_3d_dof.gdshader` (tilt-shift, bloom, bụi nắng, vignette).
-- `src/daylight.js` ← `_tod_preset` / `_apply_outdoor_light` (ngày và đêm).
-- `src/player.js`: Kael đi 8 hướng bằng sheet `assets/anim8/kael.png`.
+## Phím
+WASD đi, Shift chạy, F tương tác, J hoặc chuột trái chém, Q kiếm khí, E bùa trói, Space né, L hoặc chuột phải đỡ, 1–4 dùng đồ, N tới đêm, T tới mốc giờ kế tiếp, Esc/M/C mở menu.
+
+## Cấu trúc
+- `src/scenes/prologue.js`: Khúc dạo đầu. `src/scenes/chapter1.js`: khung cảnh, ánh sáng và phím của Chương 1.
+- `src/ch1/`: logic Chương 1, chuyển từ `scripts/hd2d/*.gd` và giữ nguyên tên hàm, tên biến để đối chiếu với bản Godot.
+  - `host.js` nối logic với three.js; `skills.js` là Q/E; `hud.js`, `gameMenu.js` là giao diện; `witherView.js` là rừng héo dần.
+- `src/gd/`: lớp nền nhỏ mô phỏng Godot (Node, Signal, Tween, Vector3, Sprite3D…) để logic trên chạy được.
+- `src/bake.js`, `src/physics.js`: đọc thế giới đã "nướng" từ Godot và va chạm.
+
+## Thế giới nướng từ Godot
+`public/bake/` do `tests/bake_world.gd` sinh ra: hình khối, vật liệu, đèn, va chạm và ảnh chụp trạng thái logic lúc mới chơi. Đổi bản đồ bên Godot thì chạy lại:
+
+    godot --headless --path . res://tests/bake_world.tscn -- --out=/tmp/bake
+    rm -rf web3d/public/bake/gen && cp -r /tmp/bake/gen /tmp/bake/world.json web3d/public/bake/
+    gzip -9nc /tmp/bake/world.bin > web3d/public/bake/world.bin.gz
+
+Bản đang có được nướng kèm hai sửa đổi của PR 16 (`village_levels.gd`, `woods_big.gd`): nhảy xuống được từ mép tầng làng, vá lỗ thủng lộ nước suối.
 
 ## Chưa chuyển
-Làng, nhà thờ, các khu nhiệm vụ, NPC, hội thoại, chiến đấu, quái, bản lưu, menu.
+Bờ biển phía nam và Chương 2.

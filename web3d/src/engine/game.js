@@ -1,0 +1,151 @@
+// Lõi game: renderer, hậu kỳ Octopath, vòng lặp, đồng hồ game (chờ / tween), chuyển cảnh.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { OctoShader } from '../post.js';
+import { shared } from '../materials.js';
+import { UI } from './ui.js';
+
+export const Q = new URLSearchParams(location.search);
+
+const EASE = {
+  linear: (t) => t,
+  sine: (t) => 0.5 - 0.5 * Math.cos(Math.PI * t),
+  out: (t) => 1 - Math.pow(1 - t, 2.4),
+  in: (t) => t * t * t,
+};
+
+class Game {
+  init() {
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: Q.has('shot') });
+    this.dpr = Number(Q.get('dpr')) || Math.min(devicePixelRatio, 1.5);
+    renderer.setPixelRatio(this.dpr);
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.body.appendChild(renderer.domElement);
+    renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.renderer = renderer;
+    this.composer = new EffectComposer(renderer);
+    this.renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
+    this.composer.addPass(this.renderPass);
+    this.composer.addPass(new OutputPass());
+    this.post = new ShaderPass(OctoShader);
+    this.composer.addPass(this.post);
+    this.ui = new UI();
+    this.ui.sleep = (s) => this.wait(s);
+    this.time = 0;        // giây trong game (chạy cả khi đang hội thoại)
+    this.waits = [];
+    this.tweens = [];
+    this.keys = new Set();
+    this.pressed = new Set(); // phím vừa nhấn trong khung hình này
+    this.mouse = { left: false, right: false };
+    addEventListener('keydown', (e) => {
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (!e.repeat) this.pressed.add(e.code);
+      this.keys.add(e.code);
+    });
+    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('blur', () => { this.keys.clear(); this.mouse.left = this.mouse.right = false; });
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (e.button === 0) { this.mouse.left = true; this.pressed.add('Mouse0'); }
+      if (e.button === 2) { this.mouse.right = true; this.pressed.add('Mouse2'); }
+    });
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse.left = false; if (e.button === 2) this.mouse.right = false; });
+    addEventListener('resize', () => this.resize());
+    this.resize();
+  }
+
+  resize() {
+    this.renderer.setSize(innerWidth, innerHeight);
+    this.composer.setSize(innerWidth, innerHeight);
+    this.post.uniforms.px.value.set(1 / innerWidth, 1 / innerHeight);
+    shared.uCutR.value = 95 * this.dpr * (innerHeight / 720);
+    if (this.cur?.camera) { this.cur.camera.aspect = innerWidth / innerHeight; this.cur.camera.updateProjectionMatrix(); }
+  }
+
+  /** Chờ `s` giây đồng hồ game. */
+  wait(s) { return new Promise((res) => this.waits.push({ at: this.time + s, res })); }
+
+  /** Tween một thuộc tính số / Vector3 / Color của obj. Trả về Promise. */
+  tween(obj, key, to, dur, ease = 'sine') {
+    const from = obj[key]?.clone ? obj[key].clone() : obj[key];
+    return new Promise((res) => this.tweens.push({ obj, key, from, to, dur: Math.max(1e-4, dur), t: 0, ease: EASE[ease] || EASE.sine, res }));
+  }
+  /** Gọi fn(v) với v chạy từ a tới b trong dur giây. */
+  tweenFn(fn, a, b, dur, ease = 'sine') {
+    const o = { v: a };
+    const p = this.tween(o, 'v', b, dur, ease);
+    o.__fn = fn;
+    this.tweens[this.tweens.length - 1].fn = fn;
+    return p;
+  }
+
+  async go(SceneClass, args = {}) {
+    const ui = this.ui;
+    if (this.cur) { this.cur.dispose?.(); }
+    this.waits = [];
+    this.tweens = [];
+    const s = new SceneClass(this, args);
+    await s.load?.();
+    this.cur = s;
+    this.renderPass.scene = s.scene;
+    this.renderPass.camera = s.camera;
+    this.resize();
+    s.start?.();
+    ui.root.style.visibility = 'visible';
+  }
+
+  step(dt, draw = true) {
+    this.time += dt;
+    shared.uTime.value = this.time;
+    this.post.uniforms.uTime.value = this.time;
+    for (let i = this.waits.length - 1; i >= 0; i--) if (this.time >= this.waits[i].at) { const w = this.waits.splice(i, 1)[0]; w.res(); }
+    const paused = this.ui.busy;
+    if (!paused) {
+      for (let i = this.tweens.length - 1; i >= 0; i--) {
+        const tw = this.tweens[i];
+        tw.t += dt;
+        const k = tw.ease(Math.min(1, tw.t / tw.dur));
+        if (tw.from?.clone) {
+          tw.obj[tw.key].copy(tw.from).lerp(tw.to, k);
+        } else tw.obj[tw.key] = tw.from + (tw.to - tw.from) * k;
+        if (tw.fn) tw.fn(tw.obj[tw.key]);
+        if (tw.t >= tw.dur) { this.tweens.splice(i, 1); tw.res(); }
+      }
+    }
+    if (this.cur) {
+      this.cur.update(dt, paused);
+      if (draw) this.composer.render(dt);
+    }
+    this.pressed.clear();
+  }
+
+  run() {
+    if (Q.has('shot')) { window.__ready = true; return; }
+    let last = performance.now();
+    const loop = (now) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      this.step(dt);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  // ------------------------------------------------------------ tiện ích nhập liệu
+  down(...codes) { return codes.some((c) => this.keys.has(c)); }
+  hit(...codes) { return codes.some((c) => this.pressed.has(c)); }
+  axis() {
+    return {
+      x: (this.down('KeyD', 'ArrowRight') ? 1 : 0) - (this.down('KeyA', 'ArrowLeft') ? 1 : 0),
+      z: (this.down('KeyS', 'ArrowDown') ? 1 : 0) - (this.down('KeyW', 'ArrowUp') ? 1 : 0),
+    };
+  }
+}
+
+export const game = new Game();
+window.__game = game;

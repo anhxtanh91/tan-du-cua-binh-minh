@@ -1,0 +1,271 @@
+// Chương 1 — Peacehaven. Thế giới tĩnh dựng từ dữ liệu nướng của bản Godot (bake.js); dân làng, quái, nhiệm vụ,
+// hội thoại do logic trong src/ch1 điều khiển (chuyển từ peacehaven_3d.gd và các file nhiệm vụ).
+import * as THREE from 'three';
+import { BASE, preload, shared, srgb } from '../materials.js';
+import { loadBake, BakedWorld } from '../bake.js';
+import { Physics } from '../physics.js';
+import { applyLight } from '../daylight.js';
+import { Q } from '../engine/game.js';
+import { Comic } from '../engine/comic.js';
+import { loadSounds } from '../engine/audio.js';
+import { Zoo, ANIMAL_SHEETS } from '../animals.js';
+import { CollisionShape3D, Input, InputEventKey, InputEventMouseButton, manifest, syncTree, tree } from '../ch1/gd.js';
+import { Ch1Host, SFX } from '../ch1/host.js';
+import { hydrate } from '../ch1/hydrate.js';
+import { Hud } from '../ch1/hud.js';
+import { GS } from '../ch1/gameState.js';
+import { SaveManager } from '../ch1/saveManager.js';
+import { WitherView } from '../ch1/witherView.js';
+
+const N_LIGHTS = 8;
+const AMBIENT = 1.3 * 1.05 * Math.PI;
+const BOSS_ART = /^(boss_lyra|boss_guardian|boss_clara)\//;
+
+const texList = (data) => {
+  const paths = new Set(['anim8/kael.png', ...ANIMAL_SHEETS]);
+  const add = (t) => { if (typeof t === 'string') paths.add(t.startsWith('gen/') ? '../bake/' + t : t); else if (t?.atlas) add(t.atlas); };
+  for (const m of data.materials) { add(m.tex); add(m.emission_tex); add(m.normal_tex); for (const v of Object.values(m.params || {})) add(v); }
+  for (const n of data.nodes) if (n.t === 'sprite') add(n.tex);
+  for (const n of data.snap.live) if (n.s) add(n.s.tex);
+  const walk = (v) => { if (v && typeof v === 'object') { if ('$t' in v) add(v.$t); else Object.values(v).forEach(walk); } };
+  walk(data.snap.refs);
+  data.snap.objects.forEach((o) => walk(o.vars));
+  return [...paths];
+};
+
+export class Chapter1 {
+  /** args: {resume} — tiếp tục từ bản lưu vừa nạp vào SaveManager. */
+  constructor(game, args = {}) {
+    this.g = game;
+    this.args = args;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.3, 500);
+    tree.reset();
+    GS.reset();
+  }
+
+  async load() {
+    const [data, names] = await Promise.all([loadBake(), fetch(BASE + 'manifest.json').then((r) => r.json()), loadSounds(SFX)]);
+    this.data = data;
+    names.forEach((n) => manifest.add(n));
+    const missing = [];
+    await Promise.all(texList(data).map((p) => preload([p]).catch(() => missing.push(p))));
+    if (missing.length) console.warn('thiếu ảnh', missing);
+  }
+
+  start() {
+    const g = this.g, s = this.scene, ui = g.ui;
+    g.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    g.renderer.toneMappingExposure = 1.9;
+    this.buildLights();
+    this.world = new BakedWorld(this.data).build({ live: true });
+    s.add(this.world.group);
+    this.physics = new Physics(this.world.colliders.filter(({ n }) => n.body === 'StaticBody3D'), this.data.bin);
+    this.comic = new Comic(this.camera);
+
+    ui.prologue = false;
+    document.getElementById('ver')?.remove();
+    ui.setFlashback(false);
+    ui.setVisible(true);
+    ui.setObjective('');
+    ui.cinemaBars(false, 0.01);
+    ui.el.toast.innerHTML = '';
+
+    const host = this.host = new Ch1Host({ camera: this.camera, post: g.post, physics: this.physics, ui, comic: this.comic });
+    tree.root = host;
+    const { colliders } = hydrate(host, this.data, this.world);
+    for (const { node } of colliders) node.static_world = true;
+    s.add(host._o3);
+    host._hud = this.hud = new Hud(ui, host, { load: () => this.restart(), title: () => this.toTitle() });
+    host.view = new WitherView(this.world, host);
+    const fishing = this.fishing = host._side.river.fishing;
+    fishing._el = fishing.panel.attach(ui.root);
+    fishing.hide();
+    host.add_child(fishing);
+
+    const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')
+      .map((o) => { const v = new THREE.Vector3().setFromMatrixPosition(o.matrix); return { x: v.x, z: v.z }; });
+    if (!Q.has('nozoo')) this.zoo = new Zoo(s, this.physics, trees, this.data.zone_offsets);
+
+    this.tmp = new THREE.Vector3();
+    addEventListener('keydown', this.onKey = (e) => this.key(e));
+    g.renderer.domElement.addEventListener('mousedown', this.onMouse = (e) => this.input(new InputEventMouseButton(e.button)));
+    window.__ch1 = this;
+    this.save = SaveManager;
+    host.begin(!!this.args.resume);
+    // ảnh boss khá nặng và chỉ cần về sau: tải ngầm khi đã vào game
+    setTimeout(() => preload([...manifest].filter((n) => BOSS_ART.test(n))).catch(() => {}), 4000);
+  }
+
+  buildLights() {
+    const s = this.scene;
+    this.fog = new THREE.FogExp2(0x888888, 0.01);
+    s.fog = this.fog;
+    s.background = new THREE.Color(0);
+    this.skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'uniform vec3 top, hor; varying vec3 vP; void main(){ float h = clamp(normalize(vP).y * 2.2, 0.0, 1.0); gl_FragColor = vec4(mix(hor, top, h), 1.0); }',
+    });
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), this.skyMat);
+    const sun = this.sun = new THREE.DirectionalLight(0xffffff, 3);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 100 });
+    sun.shadow.bias = -0.0008;
+    sun.shadow.normalBias = 0.02;
+    sun.userData.dir = new THREE.Vector3(0, -1, 0);
+    this.amb = new THREE.AmbientLight(0xffffff, 1);
+    this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x3a4a2a, 0.5);
+    this.glow = { intensity: 0 };
+    // bể đèn cố định: three biên dịch lại shader mỗi khi số đèn đổi
+    this.pool = Array.from({ length: N_LIGHTS }, () => new THREE.PointLight(0xffffff, 0, 6, 1.4));
+    s.add(this.sky, sun, sun.target, this.amb, this.hemi, ...this.pool);
+  }
+
+  // ------------------------------------------------------------ đầu vào
+  key(e) {
+    if (this.hud.menu.key(e)) { e.preventDefault(); return; }
+    if (e.repeat) return;
+    const h = this.host, free = !this.fishing.visible && !this.hud.is_busy() && !h._cinematic_lock && !tree.paused;
+    if (free && (e.code === 'Escape' || e.code === 'KeyM')) { this.hud.open_game_menu('map'); return; }
+    this.input(new InputEventKey(e.code));
+  }
+  input(ev) {
+    tree.handled = false;
+    if (this.fishing.visible) this.fishing._input(ev);
+    if (!tree.handled) this.host._unhandled_input(ev);
+  }
+
+  restart() {
+    if (SaveManager.load_game()) this.g.go(Chapter1, { resume: true });
+  }
+  toTitle() {
+    SaveManager.reset();
+    this.g.go(this.g.scenes.prologue);
+  }
+
+  // ------------------------------------------------------------ mỗi khung hình
+  update(dt) {
+    const h = this.host, p = h._player;
+    Input.keys = this.g.keys;
+    Input.mouse = this.g.mouse;
+    this.syncBoxes();
+    h.frame(dt);
+    tree.step(dt);
+    tree.sweep();
+    h._cam._apply();
+    const out = h.OUTDOOR_ZONES.includes(h._cur_zone), pos = this.pos ??= new THREE.Vector3();
+    pos.set(p.position.x, p.position.y, p.position.z);
+    this.focus(pos);
+    if (this.zoo) {
+      this.zoo.group.visible = out;
+      if (out && !tree.paused) this.zoo.update(dt, pos, h._minutes);
+      this.physics.curY = pos.y;
+    }
+    for (const [z, grp] of Object.entries(this.world.zones)) grp.visible = z === '' ? out : !!h._zone_roots[z]?.visible;
+    const lights = syncTree(h, this.camera);
+    this.light(out, pos, lights);
+    h.view.update(dt, pos);
+    this.comic.update(dt);
+    this.hud.update(dt);
+  }
+
+  /** Khối va chạm bật/tắt được: cập nhật ma trận mỗi khung vì chúng có thể đang nghiêng / dịch chuyển. */
+  syncBoxes() {
+    const list = this.physics.boxes;
+    list.length = 0;
+    for (const c of CollisionShape3D.all) {
+      if (c.disabled || !c.shape?.size) continue;
+      const s = c.shape.size;
+      list.push({ inv: c._world().invert(), half: { x: s.x / 2, y: s.y / 2, z: s.z / 2 } });
+    }
+  }
+
+  focus(pos) {
+    const v = this.tmp.set(pos.x, pos.y + 0.85, pos.z).project(this.camera), el = this.g.renderer.domElement;
+    shared.uPlayerScr.value.set((v.x * 0.5 + 0.5) * el.width, (v.y * 0.5 + 0.5) * el.height);
+    shared.uPlayerZ.value = pos.z;
+    shared.uPlayerPos.value.copy(pos);
+  }
+
+  light(out, pos, dynamic) {
+    const h = this.host, u = this.g.post.uniforms, { sun, amb, hemi, fog } = this;
+    this.sky.visible = out;
+    this.scene.fog = fog;
+    if (out && h.light) {
+      const d = h.light, f = THREE.MathUtils.smoothstep(Math.hypot(pos.x, pos.z), 21, 48);
+      applyLight(d, { sun, amb, hemi, fog, sky: this.skyMat, post: this.g.post, glow: this.glow, fogK: 0.8 });
+      amb.intensity *= 1.3;
+      this.sky.position.copy(this.camera.position);
+      this.scene.background.setRGB(0, 0, 0);
+      // nắng vàng ban ngày, trăng xanh rất nhạt ban đêm (cộng sáng trong không gian tuyến tính nên đêm phải giảm mạnh)
+      for (const { hue, a, mist } of this.world.airs) {
+        const k = a * THREE.MathUtils.lerp(0.09, mist ? 0.72 : 1, d.day);
+        hue.set(THREE.MathUtils.lerp(0.33, 1, d.day), THREE.MathUtils.lerp(0.58, 0.94, d.day), THREE.MathUtils.lerp(0.94, 0.78, d.day), k);
+      }
+      for (const { m, a } of this.world.haze) m.opacity = a * THREE.MathUtils.lerp(0.07, 0.6, d.day);
+      u.forest_depth.value = f;
+      u.dof_strength.value = 0.92 + 0.28 * f;
+      u.vignette_strength.value = 0.28 + 0.12 * f;
+    } else {
+      const env = h._world_env.environment, s = h._sun, c = env.ambient_light_color, r = s.rotation;
+      sun.userData.dir.set(0, 0, -1).applyEuler(new THREE.Euler(r.x, r.y, r.z, 'YXZ'));
+      sun.color.copy(srgb(s.light_color.r, s.light_color.g, s.light_color.b));
+      sun.intensity = s.light_energy * Math.PI * 0.95;
+      amb.color.copy(srgb(c.r, c.g, c.b));
+      amb.intensity = env.ambient_light_energy * AMBIENT;
+      hemi.intensity = 0;
+      const k = env.fog_light_color;
+      fog.color.copy(srgb(k.r, k.g, k.b));
+      fog.density = env.fog_enabled ? env.fog_density * 0.8 : 0;
+      u.forest_depth.value = 0;
+      u.dof_strength.value = 0.3; // phòng nhỏ: Kael hay đứng sát mép dưới khung hình, đừng làm nhoè cậu
+      u.vignette_strength.value = 0.2;
+      this.scene.background.setRGB(0, 0, 0); // trong nhà: ngoài phòng đen tuyền
+    }
+    sun.target.position.copy(pos);
+    sun.position.copy(pos).addScaledVector(sun.userData.dir, -50);
+
+    const list = [];
+    for (const l of this.world.lights) {
+      if (l.n.live !== undefined || !this.world.zones[l.n.zone]?.visible) continue;
+      list.push([l.pos.distanceToSquared(pos) - l.n.r * l.n.r, l.pos, l.n.col, l.n.e, l.n.r, l.n.att ?? 1]);
+    }
+    for (const o of dynamic) {
+      const g = o.global_position, c = o.light_color, q = this.tmp.set(g.x, g.y, g.z);
+      list.push([q.distanceToSquared(pos) - o.omni_range ** 2, q.clone(), [c.r, c.g, c.b], o.light_energy, o.omni_range, o.omni_attenuation]);
+    }
+    list.sort((a, b) => a[0] - b[0]);
+    this.pool.forEach((pl, i) => {
+      const it = list[i];
+      if (!it) { pl.intensity = 0; return; }
+      const [, at, c, e, r, att] = it;
+      pl.position.copy(at);
+      pl.color.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
+      pl.distance = r;
+      pl.decay = Math.max(1, att * 1.3);
+      pl.intensity = e * Math.PI;
+    });
+  }
+
+  dispose() {
+    removeEventListener('keydown', this.onKey);
+    this.g.renderer.domElement.removeEventListener('mousedown', this.onMouse);
+    this.hud?.dispose();
+    this.fishing?._el?.remove();
+    this.comic?.clear();
+    this.comic?.layer.remove();
+    const ui = this.g.ui;
+    for (const k of ['hp', 'st']) ui.el[k].style.display = '';
+    ui.el.region.style.opacity = 0;
+    ui.el.toast.innerHTML = '';
+    ui.el.fade.style.opacity = 1;
+    ui.el.fade.style.background = '#050208';
+    ui.el.flash.style.opacity = 0;
+    tree.reset();
+    this.scene.traverse((o) => { o.geometry?.dispose(); });
+    this.g.renderer.renderLists.dispose();
+  }
+}
