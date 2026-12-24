@@ -7,6 +7,8 @@ import { tex, srgb, shared, BASE, DIG_PARS, digCut, digCutLow, digStream } from 
 const DIR = './bake/';
 
 /** Tải world.json và world.bin.gz (giải nén ngay trong trình duyệt). */
+/** Vật còn trong bản nướng nhưng người chơi đã yêu cầu bỏ: cụm đá và mảnh thác ở đầu suối phía tây làng. */
+const GONE = /\/WestSpring\//;
 export async function loadBake() {
   const [j, bin] = await Promise.all([
     fetch(DIR + 'world.json').then((r) => r.json()),
@@ -15,6 +17,7 @@ export async function loadBake() {
       return new Response(ds).arrayBuffer();
     }),
   ]);
+  j.nodes = j.nodes.filter((n) => !GONE.test(n.path));
   return { ...j, bin };
 }
 
