@@ -110,11 +110,11 @@ class Pen:
         ImageDraw.Draw(m).polygon(px(pts), fill=255)
         return np.asarray(m, np.float32) / 255
 
-    def paint(self, m, col, edge=.45, line=None, vol=1.0, r=1.6):
+    def paint(self, m, col, edge=.45, line=None, vol=1.0, r=1.6, keep=None):
         """Tô một khối: col là màu hoặc mảng màu; vol: độ phồng; edge: bề dày nét viền trong."""
         if edge:
             big = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(edge * S * .8)), np.float32) / 255
-            a = np.clip(big * 9 - .35, 0, 1)
+            a = np.clip(big * 9 - .35, 0, 1) * (1 if keep is None else keep)
             lc = line or self.line or INK
             self.im.alpha_composite(Image.fromarray(np.dstack([np.broadcast_to(np.array(rgb(lc), np.float32), m.shape + (3,)), a * 255]).astype(np.uint8)))
         c = np.broadcast_to(np.array(rgb(col), np.float32), m.shape + (3,)) if isinstance(col, (str, tuple)) else col
@@ -157,7 +157,7 @@ class Pen:
         self.path, self.width = q, w
         return np.asarray(m, np.float32) / 255
 
-    def eye(self, x, y, r, iris='f2f0ea', pupil='15131f', look=(.12, .02)):
+    def eye(self, x, y, r, iris='e6eaec', pupil='161a34', look=(.12, .02)):
         self.top.append((x, y, r, rgb(iris), rgb(pupil), look))
 
     def dot_eyes(self, a, at, f):
@@ -181,7 +181,7 @@ class Pen:
         a = np.asarray(self.im, np.float32)
         al = a[..., 3] / 255
         # viền ngoài: màu tối cùng sắc với phần kề bên
-        near = blur(al, .5)
+        near = blur(al, .4)
         out = np.clip((near - .03) * 14, 0, 1)
         wide = np.maximum(blur(al, .9), 1e-3)
         col = np.dstack([blur(a[..., i] * al / 255, .9) / wide * 255 for i in range(3)])
@@ -208,17 +208,18 @@ class Pen:
 
 # ------------------------------------------------------------ cá
 PROF = {   # (t, nửa trên, nửa dưới): 0 là mõm, 1 là gốc đuôi
-    'carp': [(0, .3, .34), (.14, .66, .6), (.38, 1, .92), (.7, .66, .72), (1, .3, .3)],
-    'trout': [(0, .4, .42), (.16, .78, .72), (.42, 1, 1), (.75, .7, .72), (1, .38, .38)],
-    'deep': [(0, .2, .26), (.14, .62, .56), (.42, 1, 1), (.76, .66, .72), (1, .26, .26)],
-    'tuna': [(0, .22, .26), (.18, .78, .76), (.42, 1, 1), (.76, .5, .5), (1, .13, .13)],
-    'long': [(0, .5, .5), (.14, .86, .84), (.38, 1, 1), (.78, .8, .8), (1, .5, .5)],
-    'round': [(0, .42, .42), (.16, .86, .84), (.46, 1, 1), (.8, .7, .7), (1, .32, .32)],
-    'snap': [(0, .3, .45), (.16, .92, .78), (.36, 1, .84), (.72, .6, .58), (1, .26, .26)],
-    'head': [(0, .62, .6), (.14, 1, .9), (.34, 1, 1), (.7, .6, .62), (1, .34, .34)],
-    'shark': [(0, .16, .16), (.2, .74, .62), (.42, 1, .86), (.76, .44, .4), (1, .17, .17)],
+    'carp': [(0, .1, .24), (.12, .5, .56), (.36, 1, .9), (.7, .62, .66), (1, .22, .24)],
+    'trout': [(0, .14, .26), (.14, .6, .66), (.4, 1, .98), (.74, .62, .64), (1, .27, .27)],
+    'deep': [(0, .1, .2), (.13, .54, .54), (.4, 1, 1), (.76, .6, .66), (1, .2, .2)],
+    'tuna': [(0, .1, .2), (.17, .66, .72), (.4, 1, 1), (.76, .44, .46), (1, .1, .1)],
+    'long': [(0, .2, .34), (.12, .68, .74), (.36, 1, 1), (.78, .72, .74), (1, .38, .38)],
+    'round': [(0, .24, .34), (.14, .74, .78), (.44, 1, 1), (.8, .66, .68), (1, .28, .28)],
+    'snap': [(0, .06, .3), (.15, .66, .66), (.34, 1, .84), (.72, .54, .54), (1, .2, .2)],
+    'head': [(0, .5, .54), (.13, .94, .86), (.33, 1, 1), (.7, .56, .58), (1, .3, .3)],
+    'shark': [(0, .1, .06), (.2, .7, .56), (.42, 1, .84), (.76, .4, .36), (1, .14, .14)],
 }
-FINS = {   # (dọc gốc 0..1, cao, ngả về sau); phần tử thứ tư: góc nhọn
+FINS = {
+    'crest': [(0, 0, 0), (.05, .62, -.04), (.16, 1, 0), (.36, .86, .1), (.66, .56, .14), (.92, .34, .2), (1, .06, .1)],   # (dọc gốc 0..1, cao, ngả về sau); phần tử thứ tư: góc nhọn
     'tri': [(0, 0, 0), (.12, .62, .1), (.34, 1, .42, 1), (.62, .5, .3), (1, .1, .14)],
     'long': [(0, 0, 0), (.08, .72, .06), (.28, 1, .16), (.66, .84, .2), (.94, .74, .46), (1, .1, .16)],
     'round': [(0, 0, 0), (.1, .6, .02), (.38, 1, .12), (.74, .92, .3), (1, .36, .3)],
@@ -239,7 +240,7 @@ TAILS = {
 
 class Fish(Pen):
     def __init__(self, L=24, h=13, prof='carp', back='4a5a48', side='8a9a78', belly='f0ead2', fin=None, tip=None, tail='fork', tl=7, th=None, tailc=None,
-                 dors=((.3, .62, 4.4, 'tri'),), anal=((.66, .84, 3, 'tri'),), pelv=(.44, 3), pec=(.3, .3, 4), eye=(.15, -.16, 1.7), iris='f2f0ea', mouth=.12, my=.12,
+                 dors=((.3, .62, 4.4, 'tri'),), anal=((.66, .84, 3, 'tri'),), pelv=(.44, 3), pec=(.3, .3, 4), eye=(.15, -.16, 1.7), iris='e6eaec', mouth=.12, my=.12,
                  lip=None, gill=.27, scale=0, scalec=None, pat=None, behind=None, front=None, line=None, x1=None, cy=14.0, nose=.1, k=(.34, .3), rays=True, finpat=None):
         super().__init__(line or dark(back, .62))
         self.L, self.h, self.cy = L, h, cy
@@ -251,13 +252,14 @@ class Fish(Pen):
         self.ts, self.up, self.dn = ts, PchipInterpolator(p[:, 0], p[:, 1])(ts) * blunt * h / 2, PchipInterpolator(p[:, 0], p[:, 2])(ts) * blunt * h / 2
         fin = fin or mix(back, side, .4)
         tip = tip or light(fin, .3)
+        tl, eye = tl * .9, eye and (eye[0], eye[1], eye[2] * 1.16)     # đuôi gọn, mắt to
         self.fin, self.tip, self.rays = fin, tip, rays
         self.finpat = finpat
         if behind:
             behind(self)
         t0, t1 = (tailc if isinstance(tailc, (tuple, list)) and isinstance(tailc[0], str) else (tailc or fin, light(tailc, .3) if tailc else tip))
         if tail:
-            self.tail(tail, tl, th or h * .9, t0, t1)
+            self.tail(tail, tl, (th or h * .9) * .92, t0, t1)
         for f in dors:
             self.edgefin(-1, *f)
         for f in anal:
@@ -277,7 +279,7 @@ class Fish(Pen):
         g = np.clip((v - k[1] + .25) / .5, 0, 1)[..., None]
         a, g = a * a * (3 - 2 * a), g * g * (3 - 2 * g)
         self.body = (b * (1 - a) + s * a) * (1 - g) + w * g
-        self.paint(m, self.body, r=h * .13, vol=1.15)
+        self.paint(m, self.body, r=h * .13, vol=1.15, keep=np.clip((XX - self.X(1) - 1.2) / 1.6, 0, 1))      # gốc đuôi liền với thân, không kẻ vạch
         if scale:
             self.scales(scale * 1.3, scalec or dark(mix(back, side, .4), .3))
         if pat:
