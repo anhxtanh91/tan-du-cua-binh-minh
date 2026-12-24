@@ -144,20 +144,12 @@ export class Ch1Host extends Peacehaven {
     const near = super._find_nearest_interaction();
     if (!near.is_empty() || !this.water || this._cinematic_lock || !this.OUTDOOR_ZONES.includes(this._cur_zone)) return near;
     if (this._lyra_fight_on || this._side?.fight_on) return near;
-    const boat = this.map?.boat(this._player.position);
-    if (boat) return new Dict({ zone: this._cur_zone, id: 'buom', boat, label: boat.obj.userData.rig.down ? 'Kéo buồm lên' : 'Hạ buồm xuống', pos: $sub(this._player.position, this.ZONE_OFFSETS[this._cur_zone]), radius: 2 });
     const p = this._player.position, w = this.water.near(p);
     if (!w) return near;
     const south = w.zone === 'village' && p.z > 29, place = !w.zone ? 'Mặt nước' : w.zone !== 'village' ? 'Suối Rừng Dawnlight' : south ? 'Khúc Suối Nam' : 'Suối Peacehaven';
     const site = w.zone === 'village' && !south ? 0 : 1;
     this._side.river.fishing.place = place;
     return new Dict({ zone: this._cur_zone, id: `sq_fish${site}`, label: `Câu cá • ${place}`, pos: $sub(p, this.ZONE_OFFSETS[this._cur_zone]), radius: 2 });
-  }
-
-  _interact_with(target) {
-    if (target.id !== 'buom') return super._interact_with(target);
-    this.map.hoist(target.boat);
-    this._play_sfx('hiss', -14, 0.5);
   }
 
   // Đất người chơi đào thấp xuống không phải là rơi khỏi thềm làng.
