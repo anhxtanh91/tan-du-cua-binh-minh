@@ -53,7 +53,7 @@ const css = /* css */`
 `;
 
 const PORTRAITS = [
-  ['Haldor', 'haldor.webp'], ['Orin', 'orin_bees.webp'],
+  ['Haldor', 'haldor'], ['Orin', 'orin_bees'], ['Eron', 'eron'], ['Mira', 'mira'],
   ['Kael', 'kael'], ['???', 'kael'],
   ['Vệ Thần', 'guardian'], ['Clara', 'clara'], ['Julian', 'noble'], ['Soren', 'mage'], ['Mort', 'elder', 'brightness(0.82)'],
   ['Người Đàn Ông Tị Nạn', 'porter', 'brightness(0.8)'],
@@ -63,7 +63,7 @@ const PORTRAITS = [
   ['Lính gác', 'guard'], ['Bram', 'merchant'], ['Toma', 'merchant'], ['Thương nhân', 'merchant'], ['Bóng Ma Non', 'wraith'],
   ['Malakor', 'malakor'], ['Tide', 'elder'], ['Hanna', 'lady'], ['Doran', 'lord'], ['Lena', 'noble', 'brightness(0.4)'],
   ['Aldous', 'mage'], ['Vex', 'ranger', 'brightness(0.65)'], ['Fenn', 'porter'], ['Rolf', 'guard'], ['Lính canh', 'guard'],
-  ['Người phụ nữ tị nạn', ''], ['Đứa trẻ tị nạn', ''], // chưa có chân dung: không hiện bán thân người khác
+  ['Người phụ nữ tị nạn', 'refugee_woman'], ['Đứa trẻ', 'village_boy'],
   ['khuân vác', 'porter'], ['Dân chài', 'porter'], ['tị nạn', 'ranger', 'brightness(0.75)'], ['Người bệnh', 'ranger', 'brightness(0.65)'],
 ];
 
@@ -210,11 +210,10 @@ export class UI {
     let hit = null;
     for (const e of PORTRAITS) if (speaker === e[0] || (e[0] !== 'Lyra' && speaker.includes(e[0]))) { hit = e; break; }
     const b = this.el.bust;
-    if (!hit?.[1]) { b.style.display = 'none'; return; }
+    if (!hit) { b.style.display = 'none'; return; }
     let id = hit[1];
     if (id === 'kael' && this.prologue) id = 'kael_prologue';
-    const file = id.includes('.') ? id : id + '.png';
-    b.onload = () => {
+        b.onload = () => {
       const hd = b.naturalHeight > 220;
       const bh = hd ? 152 : b.naturalHeight;
       const bw = hd ? Math.round((bh * b.naturalWidth) / b.naturalHeight) : b.naturalWidth;
@@ -226,7 +225,7 @@ export class UI {
       b.style.display = 'block';
     };
     b.style.filter = hit[2] || '';
-    b.src = `${BASE}portraits/${file}`;
+    b.src = `${BASE}portraits/${id}.png`;
   }
   advance() {
     const d = this.dialog;

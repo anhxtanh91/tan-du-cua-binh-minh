@@ -34,3 +34,4 @@ Bờ biển phía nam và Chương 2.
 - Mở bằng F2 khi đang ở ngoài trời, F2 ở màn hình đầu, hoặc `?scene=chapter1&edit`. Mã ở `src/editor/` (giao diện) và `src/map/` (vật thể, địa hình, quái, lưu).
 - Bản đồ là JSON: bản nháp nằm trong localStorage `tdbm_map_ch1`, bản đi kèm game là `public/map/ch1.json`. File người dùng tải về chép đè vào đó là thành bản đồ chung.
 - Vật có sẵn được gọi bằng vị trí (`vùng|x|y|z|số mảnh`), không theo tên nút, vì tên đổi mỗi lần nướng lại. Danh mục đặt được: `src/editor/catalog.js`.
+- Đồi là từng mảng cỏ phẳng, vách đứng, cao 1,4 m mỗi tầng (bằng một thềm làng), tối đa 6 tầng: `src/map/mesa.js`, lưu ở khoá `mesa`. Bắt đầu tô từ mặt đồi thì chồng thêm tầng. Suối, hồ và chất liệu mặt đất nằm ở `src/map/terrain.js`.

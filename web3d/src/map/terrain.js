@@ -5,6 +5,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { customLambert } from '../bake.js';
 import { colliderGeometry } from '../physics.js';
 import { shared, tex } from '../materials.js';
+import { Mesa } from './mesa.js';
 
 export const CELL = 0.5;
 const CHUNK = 16;                                   // ô mỗi cạnh của một mảng lưới
@@ -14,8 +15,8 @@ export const WATER = 0.22;                          // mặt nước thấp hơn
 /** Chất liệu mặt đất; 0 là cỏ. */
 export const SOILS = ['Cỏ', 'Đường đất', 'Đá lát', 'Cát', 'Đá núi'];
 
-const key = (ix, iz) => (iz + 1000) * 4096 + ix + 2048;
-const unkey = (k) => [(k % 4096) - 2048, Math.floor(k / 4096) - 1000];
+export const key = (ix, iz) => (iz + 1000) * 4096 + ix + 2048;
+export const unkey = (k) => [(k % 4096) - 2048, Math.floor(k / 4096) - 1000];
 const isGround = ({ n }) => !/RockSpur/.test(n.path) && (!!n.faces || /ground_body/.test(n.path) || (n.box && n.box[1] <= 0.21 && Math.min(n.box[0], n.box[2]) >= 2.5));
 
 function rep(path) {
@@ -73,19 +74,20 @@ function waterMaterial() {
 }
 
 export class Terrain {
-  /** group: nơi gắn lưới; colliders, bin: va chạm gốc để dò mặt đất nguyên thuỷ; bed: lưới lòng suối trong làng. */
-  constructor(group, colliders, bin, bed) {
+  /** group: nơi gắn lưới; colliders: va chạm gốc để dò mặt đất nguyên thuỷ; world: thế giới đã nướng; bed: lưới lòng suối trong làng. */
+  constructor(group, colliders, world, bed) {
     this.group = group;
+    this.mesa = new Mesa(group, world);   // đồi từng mảng, phủ lên trên lưới
     this.v = new Map();     // key -> {d: đắp (+) / đào (-), b: độ cao gốc, m: chất liệu, w: có nước}
     this.chunks = new Map();
-    this.src = [colliders, bin];
+    this.src = [colliders, world.d.bin];
     this.cache = new Map();
     this.ray = new THREE.Ray();
     this.down = new THREE.Vector3(0, -1, 0);
     this.data = null;
     this.bed = bed && new MeshBVH(bed);
   }
-  get empty() { return this.v.size === 0; }
+  get empty() { return this.v.size === 0 && this.mesa.empty; }
 
   get bvh() {
     if (!this._bvh) this._bvh = new MeshBVH(colliderGeometry(this.src[0].filter(isGround), this.src[1]));
@@ -126,6 +128,8 @@ export class Terrain {
 
   /** Mặt đất đã sửa tại (x, z): {y, b, wet, slope} hoặc null nếu ô này còn nguyên. */
   sample(x, z) {
+    const hill = this.mesa.at(x, z);
+    if (hill) return { y: hill.y, b: hill.b, slope: 0, wet: false, hill: true };
     if (!this.v.size) return null;
     const fx = x / CELL, fz = z / CELL, ix = Math.floor(fx), iz = Math.floor(fz), b = this.cellRef(ix, iz);
     if (b === null) return null;
@@ -159,6 +163,7 @@ export class Terrain {
   }
   /** Dựng lại các mảng lưới có đỉnh vừa đổi. */
   flush() {
+    if (this.mesa.dirty) { this.mesa.flush(); this.version = (this.version ?? 0) + 1; }
     if (!this.dirty) return;
     this.version = (this.version ?? 0) + 1;
     for (const c of this.dirty) { const [cx, cz] = c.split(',').map(Number); this.build(cx, cz, c); }

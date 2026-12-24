@@ -34,7 +34,7 @@ export class WorldMap {
     this.host = host;
     this.group = new THREE.Group();
     world.zoneGroup('').add(this.group);
-    this.terrain = new Terrain(this.group, physics.colliders, world.d.bin, world.creekBed());
+    this.terrain = new Terrain(this.group, physics.colliders, world, world.creekBed());
     this.prefabs = new Prefabs(world, physics);
     this.objects = [];
     this.spawns = [];
@@ -50,6 +50,7 @@ export class WorldMap {
   load(d = {}) {
     for (const o of [...this.objects]) this.remove(o);
     for (const r of [...this.removed]) this.restore(r);
+    this.terrain.mesa.load(d.mesa);
     this.terrain.load(d.terrain);
     for (const r of d.removed || []) this.erase(r);
     for (const o of d.objects || []) this.add({ ...o });
@@ -65,6 +66,7 @@ export class WorldMap {
       removed: [...this.removed],
       spawns: this.spawns.map((s) => ({ k: s.k, x: r(s.x), y: r(s.y), z: r(s.z), n: s.n, r: s.r })),
       terrain: this.terrain.toJSON(),
+      mesa: this.terrain.mesa.toJSON(),
     };
   }
   save() { try { localStorage.setItem(DRAFT, JSON.stringify(this)); return true; } catch { return false; } }
@@ -124,12 +126,15 @@ export class WorldMap {
       const p = e.parts[0];
       if (!p.im || e.off) continue;
       const s = this.terrain.sample(e.at.x, e.at.z), on = s && Math.abs(e.at.y - s.b) < 0.6;
-      if (!on && !this.shifted.has(e)) continue;
+      // gốc cây sát chân vách: nhích ra trước để vách không che mất thân
+      const back = this.terrain.mesa.at(e.at.x, e.at.z - 0.4), foot = !!back && Math.abs(e.at.y - back.b) < 0.6 && back.y > (s?.y ?? back.b) + 0.5;
+      if (!on && !foot && !this.shifted.has(e)) continue;
       const base = this.shifted.get(e) ?? (p.im.getMatrixAt(p.i, M), M.clone());
-      if (!on) { p.im.setMatrixAt(p.i, base); this.shifted.delete(e); } else {
+      if (!on && !foot) { p.im.setMatrixAt(p.i, base); this.shifted.delete(e); } else {
         this.shifted.set(e, base);
         M.copy(base);
-        if (s.wet) M.makeScale(0, 0, 0); else M.elements[13] += s.y - s.b;
+        if (foot) M.elements[14] += 0.55;
+        if (on && s.wet) M.makeScale(0, 0, 0); else if (on) M.elements[13] += s.y - s.b;
         p.im.setMatrixAt(p.i, M);
       }
       p.im.instanceMatrix.needsUpdate = true;
@@ -158,7 +163,8 @@ export class WorldMap {
   groundAt(x, z, top, base) {
     const s = this.terrain.sample(x, z);
     let y = base;
-    if (s && s.y <= top && (base === null || base < s.y || Math.abs(base - s.b) < 0.6)) y = s.y;
+    // dưới khối đồi không có gì để đứng: ai lọt vào thì đưa lên mặt đồi
+    if (s && (s.hill || s.y <= top) && (base === null || base < s.y || Math.abs(base - s.b) < 0.6)) y = s.y;
     const p = this.placedTop(x, z, top);
     return p !== null && (y === null || p > y) ? p : y;
   }
