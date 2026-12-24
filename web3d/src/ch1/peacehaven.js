@@ -598,7 +598,7 @@ export class Peacehaven extends Node3D {
     bubble.visible = false;
     let medicine = new MedicineScene();
     this._zone_roots.backroom.add_child(medicine);
-    medicine.setup(this._lyra_backroom, this._player, this._player_spr);
+    medicine.setup(this._lyra_backroom, this._player, this._player_spr, this._npc_dict('lyra_backroom'));
     let k_local = $sub(this._player.position, ZONE_OFFSETS.backroom);
     let side = k_local.x >= -0.7 ? 1 : -1;
     let stand_p = new Vector3(k_local.x - side * 0.91, 0, k_local.z);

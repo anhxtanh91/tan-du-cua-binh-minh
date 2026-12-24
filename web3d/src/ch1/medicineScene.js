@@ -17,12 +17,8 @@ const SIDE_BODY = ['__..', '___k', '___k', '__k.', '__k.', '__k.', '__k.', '__k.
 const ARM_REACH = ['__k..', '_kww.', '_kwwW', '_kWWW', '__kkkk', '____k'];
 const ARM_HALF = ['__k..', '_kww.', '_kswW', '_kSsWk', '__kkk.', '____k'];
 const ARM_REST = ['__k..', '__kwW', '__kwW', '__kss', '__kSs', '___kk'];
-// Chính diện: gỡ đèn bên trái (x=14) và tay buông bên phải (x=37), rồi hai tay đối xứng qua x=33.
-const FRONT_LEFT = ['____________..', '____________..', '____________..', '____________..', '____________..', '____________..', '____________..', '____________..', '____________.k', '_____________k', '_____________k', '_____________k', '_____________k', '____________k.', '____________k.'];
-const FRONT_RIGHT = ['....___', '...____', '...____', '...____', '...____', '...____', '...____', '...____', '..k____', 'bBk____', 'bBk____', 'bBk____', 'MDk____', 'MDk____'];
-const FRONT_ARM = ['..kkk...', '.kMLM...', 'kMLLMk..', 'kMLMDk..', 'kMLMDk..', 'kMLMMk..', 'kDMLMcc.', '.kDMMcC.', '..kkkkk.'];
-// Quay lưng, từ x=34, y=40.
-const BACK = ['.........____', '...gggk______', '..ggggGk_____', '..gggGGk_____', '..gggGGk_____', '..ggGGhk_____', '..ggGGhk_____', '..kGGhk______', '...kkk_______', '...k_________', '..hk_________', '..hk_________', '..hk_________', '..hk_________', '..hk_________', '...k_________'];
+// Bàn tay giữ thành bát ở chính diện, từ x=36.
+const HAND = ['.wk', 'sSw', 'Sskk'];
 
 export class MedicineScene extends GdNode {
   _giver = null;
@@ -35,8 +31,11 @@ export class MedicineScene extends GdNode {
   _open = null;
   _rest = null;
   _half = null;
+  _npc = null;
 
-  setup(giver, receiver, actor) {
+  /** npc: mục của Lyra trong danh sách NPC; quay mặt nói chuyện sẽ trả hình về npc.base_tex nên phải đổi cả hai. */
+  setup(giver, receiver, actor, npc = null) {
+    this._npc = npc;
     this._actor = actor;
     this._giver = giver;
     this._receiver = receiver;
@@ -52,12 +51,17 @@ export class MedicineScene extends GdNode {
     this._open = this._carry_sheet(src, 2);
     this._rest = this._carry_sheet(src, 3);
     this._half = this._carry_sheet(src, 4);
-    this._lyra.texture = this._full;
+    this._wear(this._full);
     this._lyra.frame_coords = new Vector2i(0, 14);
   }
 
+  _wear(t) {
+    this._lyra.texture = t;
+    if (this._npc !== null) this._npc.base_tex = t;
+  }
+
   finish() {
-    this._lyra.texture = this._original;
+    this._wear(this._original);
   }
 
   _carry_sheet(src, mode) {
@@ -99,18 +103,21 @@ export class MedicineScene extends GdNode {
   _carry_pose(img, dir, mode, col, bob) {
     const y = 45 + bob;
     if (dir === 4) {
-      // Đi quay lưng: thân che bát, chỉ thấy khuỷu tay gập ra trước.
-      this._stamp(img, BACK, 34, 40);
+      // Đi quay lưng: bát ở trước bụng nên không thấy. Nửa áo choàng bên xách đèn lấy đối xứng từ nửa bên kia.
+      const half = img.duplicate();
+      half.flip_x();
+      img.fill_rect(new Rect2i(33, 41, 15, 16), Color.TRANSPARENT);
+      img.blit_rect(half, new Rect2i(33, 41, 15, 16), new Vector2i(33, 41));
       return;
     }
     if (dir === 0) {
-      this._stamp(img, FRONT_LEFT, 14, 41);
-      this._stamp(img, FRONT_RIGHT, 37, 41);
-      this._stamp(img, FRONT_ARM, 25, 41 + bob);
-      this._stamp(img, FRONT_ARM, 25, 41 + bob, 66);
-      this._draw_bowl(img, [0, 0, 0, 0, 33, y, 0, mode], col % 3);
-      this._stamp(img, ['Ss', 'kk'], 30, y + 3);
-      this._stamp(img, ['Ss', 'kk'], 30, y + 3, 66);
+      // Chính diện: cánh tay không xách đèn vốn đã gập trước bụng, lấy đối xứng cho tay kia rồi đặt bát giữa hai bàn tay.
+      const other = img.duplicate();
+      other.flip_x();
+      img.fill_rect(new Rect2i(14, 41, 13, 23), Color.TRANSPARENT);
+      img.blit_rect(other, new Rect2i(20, 41, 6, 16), new Vector2i(24, 41));
+      this._draw_bowl(img, [0, 0, 0, 0, 34, y, 0, mode], col % 3);
+      for (const m of [null, 67]) this._stamp(img, HAND, 36, y + 1, m);
       return;
     }
     this._stamp(img, SIDE_BODY, 24, 41);
@@ -128,7 +135,7 @@ export class MedicineScene extends GdNode {
 
   _transfer_frame(action, i) {
     action.frame = i;
-    this._lyra.texture = i <= 4 || i >= 19 ? this._open : i === 5 || i === 18 ? this._half : this._rest;
+    this._wear(i <= 4 || i >= 19 ? this._open : i === 5 || i === 18 ? this._half : this._rest);
   }
 
   _stroke(img, a, b, width, col) {
@@ -229,7 +236,7 @@ export class MedicineScene extends GdNode {
       tw.tween_interval(POSES[i][8]);
     }
     await tw.finished;
-    this._lyra.texture = this._empty;
+    this._wear(this._empty);
     action.hide();
     action.queue_free();
     actor.show();
