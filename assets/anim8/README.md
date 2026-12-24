@@ -54,3 +54,4 @@ Các sheet hiện tại được dựng bằng code: `python3 tools/build_anim8.
 - Ghi đè hàng 0-15 sheet gốc (thở + đi 8 hướng thật) và toàn bộ sheet ext (chạy + 20 hoạt động).
 - Lyra nhìn từ sau: `python3 tools/gen_lyra_back.py` (vẽ lại ô N trong src/lyra.png).
 - Chạy lại: `python3 tools/gen_motion_v3.py [id...]` rồi `godot --headless --import --path .`
+- `NECK` trong gen_motion_v3.py: số hàng hạ khớp cổ cho nhân vật đầu to. Thiếu dòng này thì khớp cổ cắt ngang mặt và hiện vạch đen ngang đầu khi cúi/ngửa.

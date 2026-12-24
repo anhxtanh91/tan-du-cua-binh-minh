@@ -244,7 +244,8 @@ def clean_side(W, arm, items):
 
 
 class Model:
-    def __init__(self, views, ol, skirt=False, seg_img=None, arms_override=None, side_arms=None):
+    def __init__(self, views, ol, skirt=False, seg_img=None, arms_override=None, side_arms=None, neck_add=0):
+        self.neck_add = neck_add   # số hàng hạ cổ xuống cho nhân vật đầu to (cằm thấp hơn 34% chiều cao)
         """views: dict S/W/N/E -> ảnh RGBA 64x64 (frame đứng yên gốc)."""
         self.ol = tuple(int(c) for c in ol[:3])
         self.skirt = skirt
@@ -328,6 +329,11 @@ class Model:
         self.col[:, 3] = fill["E"][Y, np.clip(K + 12, 0, FW - 1)]   # -x
         self.col[:, 4] = fill["S"][Y, X]                       # -y (đỉnh)
         self.col[:, 5] = fill["S"][Y, X]                       # +y (đáy)
+        if neck_add:
+            # nửa lưng: mặt trên/dưới lấy màu hình sau, để cúi đầu không lộ vệt màu da ngang gáy
+            back = K < KC
+            self.col[back, 4] = self.col[back, 1]
+            self.col[back, 5] = self.col[back, 1]
         self.exp = np.stack([exp["+z"][Y, X, K], exp["-z"][Y, X, K], exp["+x"][Y, X, K],
                              exp["-x"][Y, X, K], exp["-y"][Y, X, K], exp["+y"][Y, X, K]], 1)
         self.normals = np.array([[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, -1, 0], [0, 1, 0]], np.float32)
@@ -342,7 +348,7 @@ class Model:
         y0, y1 = int(ys.min()), int(ys.max())
         H = y1 - y0 + 1
         self.y0, self.y1, self.H = y0, y1, H
-        neck = y0 + int(round(H * 0.34))
+        neck = y0 + int(round(H * 0.34)) + self.neck_add
         hip = y1 - max(4, int(round(H * 0.30)))
         self.neck, self.hip = neck, hip
         lum = luma(a[..., :3].astype(np.float32))
@@ -655,7 +661,14 @@ class Model:
                 better = d > best_dot[sel]
                 idx = np.where(sel)[0][better]
                 best_dot[idx] = d[better]
-                best_col[idx] = self.col[idx, f] if prefer is None else self.col[idx, prefer]
+                if prefer is None:
+                    best_col[idx] = self.col[idx, f]
+                    continue
+                c = self.col[idx, prefer]
+                if self.neck_add and pi == HEAD and f in (2, 3):
+                    # hướng chéo: nửa sau bên đầu lấy màu hình ngang, không kéo dài mép tối của hình thẳng thành sọc
+                    c = np.where((self.vk[idx] < KC + 2)[:, None], self.col[idx, f], c)
+                best_col[idx] = c
         # rải 8 điểm con/voxel
         offs = np.array([[a, b, c] for a in (-0.25, 0.25) for b in (-0.25, 0.25) for c in (-0.25, 0.25)], np.float32)
         img = np.zeros((FW, FW, 4), np.uint8)
