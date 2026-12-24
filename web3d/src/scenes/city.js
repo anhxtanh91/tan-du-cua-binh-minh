@@ -7,6 +7,7 @@ import { Q } from '../engine/game.js';
 import { SurfSound } from '../engine/audio.js';
 import { TexArray } from '../city/cityTex.js';
 import { Batch, night } from '../city/batch.js';
+import { GARDEN } from '../city/garden.js';
 import { HOMES, SHOPS } from '../city/homes.js';
 import { LANDMARKS, PROPS } from '../city/landmarks.js';
 import { WALLS, gate } from '../city/walls.js';
@@ -41,7 +42,7 @@ export class City {
     await Promise.all([preload(['anim8/kael.png']), this.tex.load(TREES), this.crowd.load(), document.fonts?.ready]);
     const P = this.plan = makePlan(), b = this.batch = new Batch(this.scene, this.tex);
     for (const T of [HOMES, SHOPS, LANDMARKS]) for (const k in T) b.define(k, T[k][2]);
-    for (const T of [PROPS, WALLS]) for (const k in T) b.define(k, T[k]);
+    for (const T of [PROPS, WALLS, GARDEN]) for (const k in T) b.define(k, T[k]);
     for (const q of P.gates) b.define(`cổng ${q.r}${q.g}`, gate(q.kind, q.text));
     for (const it of P.items) b.add(it.id, it.x, it.z, it);
     b.build();

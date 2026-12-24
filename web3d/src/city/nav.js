@@ -86,7 +86,7 @@ export class CityWorld {
     if (!this.hk.length) this.finish(false);
     return budget;
   }
-  clear(x0, z0, x1, z1) { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.5), c = this.cost[this.idx(x0, z0)]; for (let i = 1; i < n; i++) { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n, q = this.cost[this.idx(x, z)]; if (!q || q > c * 1.3 + 0.01 || !this.cost[this.idx(x + 0.35, z)] || !this.cost[this.idx(x - 0.35, z)] || !this.cost[this.idx(x, z + 0.35)] || !this.cost[this.idx(x, z - 0.35)]) return false; } return true; }
+  clear(x0, z0, x1, z1) { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.5), c = this.cost[this.idx(x0, z0)]; for (let i = 1; i < n; i++) { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n, q = this.cost[this.idx(x, z)]; if (!q || q > c * 1.3 + 0.01 || !this.cost[this.idx(x + 0.35, z)] || !this.cost[this.idx(x - 0.35, z)] || !this.cost[this.idx(x, z + 0.35)] || !this.cost[this.idx(x, z - 0.35)]) return false; } for (let i = 1; i < n; i++) if (this.solid(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n, 0.42)) return false; return true; }
   finish(ok) {
     const r = this.cur;
     this.cur = null;

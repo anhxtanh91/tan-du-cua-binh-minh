@@ -64,6 +64,22 @@ defineTex({
   notice: [48, 32, (p, r) => { p('6b4c30', 0, 0, 48, 32); for (let i = 0; i < 9; i++) { const x = 2 + (i % 5) * 9, y = 3 + Math.floor(i / 5) * 14; p('eadfbe', x, y, 7, 10, 0.92 + r() * 0.12); for (let q = 2; q < 9; q += 2) p('8a7a5c', x + 1, y + q, 3 + r() * 3, 1); p('b8393c', x + 3, y, 1, 1); } }],
   lawnedge: [32, 32, (p, r) => leaf(p, r, ['3f7a3a', '55933f', '6fae4c', '2f6433'], 260, 30, 30, () => true), 167],
   bark: [64, 64, planks(['6a5140', '5c4636', '755b48'], 4), 169],
+  // ngựa kéo xe nhìn ngang, đầu quay sang phải, đã thắng yên
+  ngựa: [80, 67, (p) => {
+    const M = new Map(), set = (x, y, c) => { if (x >= 0 && y >= 0 && x < 80 && y < 67) M.set(Math.round(y) * 80 + Math.round(x), c); }, W = { b: ['a8683a', '8f5630', '744425'], m: ['3a261c', '2c1c15', '221510'] };
+    const blob = (x0, y0, r0, x1, y1, r1, w, k = 1) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)) + 1; for (let i = 0; i <= n; i++) { const t = i / n, X = x0 + (x1 - x0) * t, Y = y0 + (y1 - y0) * t, R = r0 + (r1 - r0) * t; for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) if (x * x + y * y <= R * R) { const q = (y + x * -0.25) / R; set(X + x, Y + y, W[w][k === 0 ? 2 : q < -0.35 ? 0 : q < 0.45 ? 1 : 2]); } } };
+    for (const [x, a] of [[21, -2], [51, 2]]) { blob(x, 38, 5, x + a, 50, 2.6, 'b', 0); blob(x + a, 50, 2.4, x + a - 1, 61, 1.8, 'b', 0); blob(x + a - 1, 62, 2, x + a, 64, 2.2, 'm', 0); }
+    blob(14, 27, 3, 7, 34, 3, 'm'); blob(7, 34, 3, 6, 50, 1.6, 'm');
+    blob(20, 31, 10.5, 36, 32, 9.5, 'b'); blob(36, 32, 9.5, 51, 31, 10, 'b');
+    blob(54, 27, 8, 63, 13, 4.6, 'b'); blob(64, 11, 4.6, 73, 19, 3, 'b');
+    for (const [x, a] of [[17, -1], [54, 1]]) { blob(x, 38, 5.6, x + a, 50, 2.8, 'b'); blob(x + a, 50, 2.6, x + a, 61, 1.9, 'b'); blob(x + a, 62, 2.1, x + a + 1, 64, 2.3, 'm'); }
+    blob(60, 6, 2.4, 48, 21, 3, 'm'); blob(62, 6, 1.8, 66, 10, 1.4, 'm'); blob(61, 5, 1.6, 60, 2, 0.9, 'b');
+    set(67, 11, '1a1210'); set(68, 11, 'f4ead8'); for (const [x, y] of [[74, 19], [73, 22]]) set(x, y, '3a261c'); for (let i = 0; i < 4; i++) set(70 + i, 14 + i, 'e8dcc4');
+    for (let y = 21; y < 42; y++) { set(46 + (y - 21) * 0.1, y, '4a2f20'); set(47 + (y - 21) * 0.1, y, '7a5236'); } for (let y = 13; y < 40; y++) { const x = 57 - Math.abs(y - 26) * 0.18; for (const d of [0, 1, 2]) set(x + d, y, d === 1 ? 'c79a42' : '4a2f20'); }
+    for (let x = 14; x < 56; x++) set(x, 31, '4a2f20'); for (let i = 0; i < 9; i++) set(62 + i * 0.4, 10 + i, '4a2f20');
+    for (const [k, c] of M) p(c, k % 80, Math.floor(k / 80), 1, 1);
+    for (const k of M.keys()) for (const d of [1, -1, 80, -80]) if (!M.has(k + d)) p('241610', (k + d) % 80, Math.floor((k + d) / 80), 1, 1);
+  }],
   ropecoil: [32, 32, (p) => { for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const d = Math.hypot(x - 15.5, y - 15.5); if (d < 15.5) p(Math.floor(d / 2.2) % 2 ? 'b59a66' : '8d7648', x, y); } }],
 });
 
