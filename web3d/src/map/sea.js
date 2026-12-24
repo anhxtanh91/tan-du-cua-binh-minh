@@ -98,8 +98,9 @@ function sandMaterial(x0, ground) {
     float inland = max(0.0, vWpos.x - uCoast) + j * step(uCoast, vWpos.x);
     if (inland > 5.2) discard;
     vec3 c = texture2D(tSand, vec2(ws.x, -ws.y) * 0.25).rgb * mix(0.74, 1.0, 1.0 - smoothstep(4.6, 5.2, inland) * 0.9);
-    c *= mix(vec3(1.0), vec3(0.62, 0.60, 0.58), smoothstep(0.10, 0.22, -vWpos.y));        // cát ướt trong tầm sóng
-    diffuseColor.rgb = mix(c, c * vec3(0.18, 0.36, 0.40), smoothstep(0.35, 1.3, -vWpos.y));`, { ground });
+    // ẩm và sẫm dần theo độ sâu, cùng công thức với terrain.js (wet) để chỗ nối không lộ vệt
+    float wet = clamp((-0.3 - vWpos.y) * 0.8 + 0.16 * smoothstep(0.05, 0.12, -vWpos.y), 0.0, 0.85);
+    diffuseColor.rgb = mix(c, c * vec3(0.12, 0.26, 0.28), wet) * forest_shadow(ws);`, { ground });
 }
 
 /**
