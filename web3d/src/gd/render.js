@@ -173,6 +173,7 @@ export class Sprite3D extends Node3D {
   texture = null; hframes = 1; vframes = 1; frame = 0; pixel_size = 0.01; offset = new Vector2(); flip_h = false; centered = true;
   billboard = 0; shaded = false; alpha_cut = 0; transparent = true; no_depth_test = false; render_priority = 0; cast_shadow = 1; texture_filter = 3; double_sided = true;
   region = null; material_override = null;
+  actor = false;                   // nhân vật vẽ bằng khung riêng: vẫn kéo về phía camera và có bóng tiếp đất
   _md = new Color(1, 1, 1); _msh = null; _gk = ''; _mk = '';
   get modulate() { return this._md; } set modulate(c) { this._md.set(c); }
   get frame_coords() { return new Vector2(this.frame % this.hframes, Math.floor(this.frame / this.hframes)); }
@@ -230,7 +231,7 @@ export class Sprite3D extends Node3D {
       msh.geometry.computeBoundingSphere();
     }
     if (this.billboard) faceCam(msh, this);
-    else if (this.vframes >= 3) { // nhân vật
+    else if (this.actor || this.vframes >= 3) { // nhân vật
       const g = this.global_position;
       msh.position.set(camPos.x - g.x, camPos.y - g.y, camPos.z - g.z).normalize().multiplyScalar(DEPTH_PULL);
       msh.position.y /= this._sc.y || 1;

@@ -39,7 +39,7 @@ export class Water {
     return salt > 0.02 ? 'c' : z < SPRING ? 'n' : 's';
   }
 
-  /** Mặt nước gần nhất trong tầm câu: {d, zone, x, z} (zone rỗng nếu là nước vẽ thêm) hoặc null. */
+  /** Mặt nước gần nhất trong tầm câu: {d, zone, x, y, z} (zone rỗng nếu là nước vẽ thêm) hoặc null. */
   near(p) {
     if (this.at.distanceToSquared(p) < 1e-4 && this.version === this.terrain.version) return this.hit;
     this.at.set(p.x, p.y, p.z);
@@ -54,13 +54,13 @@ export class Water {
       if (d > REACH || !ok(c.y) || (best && d >= best.d)) continue;
       const e = this.terrain.sample(c.x, c.z);
       if (e && !e.wet) continue; // khúc suối này đã bị lấp
-      best = { d, zone, x: c.x, z: c.z };
+      best = { d, zone, x: c.x, y: c.y, z: c.z };
     }
     for (const r of RINGS) {
       if (best && best.d <= r) break;
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, e = this.terrain.sample(x, z);
-        if (e?.wet && ok(e.lev)) { best = { d: r, zone: '', x, z }; break; }
+        if (e?.wet && ok(e.lev)) { best = { d: r, zone: '', x, y: e.lev, z }; break; }
       }
     }
     return this.hit = best;

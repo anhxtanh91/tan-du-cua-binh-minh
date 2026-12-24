@@ -120,7 +120,7 @@ export class Hud {
   /** Nhãn [F]: bám theo `node` (NPC đang đi) hoặc đứng ở điểm cố định `at`. */
   set_head_prompt_3d(node, at, label) { this.head = { node, at, label }; this.head_prompt.visible = true; }
   _head() {
-    const h = this.head_prompt.visible ? this.head : null;
+    const h = this.head_prompt.visible && !this.host._side?.river?.fishing?.visible ? this.head : null;
     if (!h) { this.ui.setHeadPrompt(null); return; }
     let p = h.at;
     if (h.node) { const g = h.node.global_position; p = { x: g.x, y: g.y + 2.35, z: g.z }; }
