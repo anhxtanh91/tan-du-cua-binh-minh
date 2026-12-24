@@ -384,6 +384,7 @@ function stdMaterial(d) {
  * nẹp sắt, đinh và vòng nắm bằng đồng. Phủ kín chỗ cửa vẽ trên texture (đo theo pixel 256x256).
  */
 const DOOR_PAINT = ['4e6044', '745040', '465660'];
+const CASEMENT_TOP = 0.597; // đỉnh nẹp trên trong _casement_mesh
 const DOOR_RECT = { x0: 20, x1: 113, y0: 98, y1: 252 };
 function lin(hex, k = 0) {
   const c = new THREE.Color('#' + hex);
@@ -413,14 +414,15 @@ function boxPart(parts, cx, cy, cz, sx, sy, sz, col) {
   g.deleteAttribute('uv');
   parts.push(g);
 }
-function addDoorRelief(mesh, g, style) {
+function addDoorRelief(mesh, g, style, top) {
   g.computeBoundingBox();
   const b = g.boundingBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y;
   if (w <= 0 || h <= 0) return;
   // kích thước cục bộ của quad; nhà được phóng to bằng ma trận cha, nên đổi bề dày theo mét thật bằng tỉ lệ
   const lx = (px) => b.min.x + (px / 256) * w, ly = (py) => b.max.y - (py / 256) * h;
-  const L = lx(DOOR_RECT.x0), R = lx(DOOR_RECT.x1), T = ly(DOOR_RECT.y0), B = ly(DOOR_RECT.y1);
-  const W = R - L, H = T - B, cx = (L + R) / 2, z0 = b.max.z;
+  const L = lx(DOOR_RECT.x0), R = lx(DOOR_RECT.x1), B = ly(DOOR_RECT.y1), W = R - L;
+  // nẹp trên của cửa thẳng hàng với nẹp trên cửa sổ tầng trệt; không hạ thấp hơn cửa vẽ để khỏi lộ nó ra
+  const T = Math.max(ly(DOOR_RECT.y0), top - W * 0.11 * 0.36), H = T - B, cx = (L + R) / 2, z0 = b.max.z;
   const oak = lin('493225'), trim = lin('926543'), iron = lin('332e2b'), brass = lin('c39b63'), paint = DOOR_PAINT[style % 3];
   const P = [];
   boxPart(P, cx, (T + B) / 2, z0 + 0.015, W, H, 0.03, oak);                         // lòng cửa
@@ -609,6 +611,14 @@ export class BakedWorld {
     return best;
   }
 
+  /** Mép trên (nẹp gỗ) của cửa sổ tầng trệt cùng nhà, theo toạ độ y cục bộ của node n. */
+  windowTop(n) {
+    const parent = n.path.slice(0, n.path.lastIndexOf('/'));
+    const tops = this.d.nodes.filter((o) => o.path.startsWith(parent + '/Casement') && o.name.startsWith('Casement'))
+      .map((o) => CASEMENT_TOP * o.xf[4] + o.xf[10]);
+    return tops.length ? (Math.min(...tops) - n.xf[10]) / n.xf[4] : -Infinity;
+  }
+
   buildMesh(n) {
     const md = this.d.meshes[n.mesh];
     if (!md) return null;
@@ -625,7 +635,7 @@ export class BakedWorld {
       mesh.receiveShadow = true;
       if (m.userData.prio) mesh.renderOrder = m.userData.prio;
       if (m.userData.dayFx) mesh.userData.dayFx = true;
-      if (this.d.materials[n.so?.[si] >= 0 ? n.so[si] : n.mo]?.tex === 'hd2d/wall_octo_front.png') addDoorRelief(mesh, g, this.doorStyle(n));
+      if (this.d.materials[n.so?.[si] >= 0 ? n.so[si] : n.mo]?.tex === 'hd2d/wall_octo_front.png') addDoorRelief(mesh, g, this.doorStyle(n), this.windowTop(n));
       grp.add(mesh);
     });
     return grp.children.length === 1 ? (() => { const c = grp.children[0]; grp.remove(c); return c; })() : grp;
