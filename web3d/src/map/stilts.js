@@ -70,8 +70,8 @@ function hut(k, kind, y = 0, o = {}) {
     crown(k, Y + 2.46, 0.24);
   } else {
     const T = [[0, 2.62, 0.62, 1.86], [0.42, 2.1, 1.02, 1.3], [0.86, 1.5, 1.5, 0.72], [1.34, 0.9, 1.9, 0.2]];
-    T.forEach(([a, r0, b, r1], i) => straw(k, Y + a, r0, Y + b, r1, { seed: i + 13, bulge: 0.08, t: 0.94 + i * 0.03 }));
-    crown(k, Y + 1.88);
+    T.slice(0, kind === 'xoè' ? 3 : 4).forEach(([a, r0, b, r1], i) => straw(k, Y + a, r0, Y + b, r1, { seed: i + 13, bulge: 0.08, t: 0.94 + i * 0.03 }));
+    if (kind !== 'xoè') crown(k, Y + 1.88);
   }
   for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2 + 0.2, r = tall ? 1.95 : 2.42; bam(k, [Math.sin(a) * (R - 0.05), Y + 0.26, Math.cos(a) * (R - 0.05)], [Math.sin(a) * r, Y - 0.03, Math.cos(a) * r], 0.035); }
   k.solidRod(0, y, 0, R + 0.08, 3.2);
@@ -133,6 +133,8 @@ function steps(k, x, z, y0, y1, w = 1.5, ry = 0, rails = true) {
     k.solid(0, (y0 + y1) / 2 - 0.2 / Math.cos(a), -run / 2, w, 0.2, L, { rx: a });
   });
 }
+/** Cầu thang lên tới mép trước (z = edge) của sàn cao y1. */
+const climb = (k, x, edge, y0, y1, w, rails) => steps(k, x, edge + 0.09 + (y1 - y0) * 1.3, y0, y1, w, 0, rails);
 /** Lối ván ghép ngang, tấm nào tấm nấy lệch nhau. Chạy theo z, dài len. */
 function planks(k, x, z, len, w, y, seed = 3) {
   k.at(x, 0, z, 0, () => {
@@ -314,10 +316,119 @@ function village(k) {
   put(5, 4.2, 0.12, fruitBoat(true)); put(4.4, 5.6, -0.1, fruitBoat(true)); put(-5.4, 4.1, 0.25, fruitBoat(false)); put(-3.2, 4.4, 0, islet, -0.3);
 }
 
+// ------------------------------------------------------------------ theo ảnh mẫu 4: góc xóm chài lúc chiều
+/** Nhà hai tầng mái: thân như nhà mái xoè, giữa mái nhô lên một chòi ván nhỏ đội mái thứ hai. */
+function twinHut(k, y = 0, o = {}) {
+  hut(k, 'xoè', y, o);
+  const Y = y + 1.68 + 1.18;
+  k.lathe('clap', 0, Y - 0.15, 0, [[1.06, 0], [1.0, 1.4]], { n: 14, t: [1.5, 1.4, 1.2] });
+  for (let i = 0; i < 10; i++) { const a = ((i + 0.5) / 10) * PI * 2; k.bar('carved', [Math.sin(a) * 1.05, Y, Math.cos(a) * 1.05], [Math.sin(a) * 1.03, Y + 1.24, Math.cos(a) * 1.03], 0.06); }
+  for (let i = 0; i < 10; i += 2) { const a = (i / 10) * PI * 2; k.at(Math.sin(a) * 1.03, Y + 0.42, Math.cos(a) * 1.03, a, () => { k.box(DARK, 0, 0, -0.02, 0.4, 0.5, 0.08); k.card('warm', 0, 0.02, 0.03, 0.36, 0.46, { t: 0.8 }); k.box('carved', 0, -0.05, 0.04, 0.5, 0.06, 0.08, { grain: 1 }); }); }
+  for (const [h, r] of [[0.3, 1.14], [1.16, 1.12]]) k.lathe('carved', 0, Y + h, 0, [[r - 0.06, 0], [r, 0.03], [r, 0.08], [r - 0.06, 0.11]], { n: 14 });
+  [[1.3, 1.55, 1.68, 1.05], [1.54, 1.18, 1.98, 0.64], [1.84, 0.78, 2.32, 0.16]].forEach(([a, r0, b, r1], i) => straw(k, Y + a, r0, Y + b, r1, { seed: i + 61, bulge: 0.08, t: 0.98 + i * 0.03 }));
+  crown(k, Y + 2.3, 0.2);
+}
+/** Dây leo có lá bám trên mái, rủ xuống. */
+function vine(k, x, y, z, ry, w = 1.1, h = 1.3) { k.at(x, y, z, ry, () => { for (let i = 0; i < 9; i++) { const u = rnd(i + 3) - 0.5, v = rnd(i + 21), r = 0.5 - Math.abs(u); k.card('ivy', u * w, (v - 0.35) * h, 0.34 - (v - 0.35) * 0.95 + rnd(i + 40) * 0.12, 0.5 + r * 0.7, 0.5 + r * 0.6, { rx: -0.75 + rnd(i) * 0.5, ry: u * 0.9, t: [1.1 + rnd(i) * 0.5, 1.15 + rnd(i) * 0.5, 0.7] }); } }); }
+/** Cờ đuôi nheo đỏ treo trên cần tre chìa ra khỏi vách. */
+function pennant(k, x, y, z) { bam(k, [x, y, z], [x, y + 0.08, z + 0.75], 0.03); k.at(x, y - 1, z + 0.42, HALF, () => { k.slab('cloth', [[-0.24, 1], [-0.24, 0.18], [0, 0], [0.24, 0.18], [0.24, 1]], -0.012, 0.024, { t: '#9c2f2c' }); for (const s of [-1, 1]) { k.box('cloth', 0, 0.52, s * 0.018, 0.2, 0.2, 0.012, { t: '#e6d2a0', rz: PI / 4 }); k.box('cloth', 0, 0.86, s * 0.018, 0.48, 0.05, 0.012, { t: '#d9ae54' }); } }); }
+/** Thang tre dựng gần đứng: leo từ y0 lên y1, dốc 4 đứng 3 ngang để vẫn bước được. */
+function ladder(k, x, z, y0, y1, w = 0.8, ry = 0) {
+  k.at(x, 0, z, ry, () => {
+    const H = y1 - y0, run = H * 0.75, n = Math.round(H / 0.27);
+    for (const s of [-1, 1]) bam(k, [s * w / 2, y0 - 0.35, 0.25], [s * w / 2, y1 + 0.55, -run - 0.41], 0.062);
+    for (let i = 0; i <= n; i++) { const t = (i + 0.3) / (n + 0.6); bam(k, [-w / 2 - 0.14, y0 + H * t, -run * t], [w / 2 + 0.14, y0 + H * t, -run * t], 0.045); for (const s of [-1, 1]) knot(k, s * w / 2, y0 + H * t, -run * t, 0.075); }
+    // khối bước lên thoải hơn thang để Kael leo được, rộng hơn thang một chút để không kẹt ở khe hở hai bên
+    const far = H * 1.45, b = Math.atan2(H, far);
+    k.solid(0, (y0 + y1) / 2 - 0.1 / Math.cos(b), far / 2 - run, w + 0.6, 0.2, Math.hypot(H, far), { rx: b });
+  });
+}
+/** Đèn lồng đồng kính xanh treo dưới cọc tre. */
+function seaLamp(k, x, y, z) {
+  k.bar(ROPE, [x, y + 1.05, z], [x, y + 0.6, z], 0.014, { n: 4 });
+  k.lathe('#c79a42', x, y, z, [[0, 0], [0.05, 0.03], [0.13, 0.09], [0.15, 0.13]], { n: 9 }); k.lathe('#8fe0c8', x, y + 0.13, z, [[0.13, 0], [0.17, 0.13], [0.14, 0.27]], { n: 9, t: 1.3 }); k.lathe('#c79a42', x, y + 0.4, z, [[0.18, 0], [0.12, 0.08], [0.05, 0.16], [0, 0.2]], { n: 9 });
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; k.bar('#c79a42', [x + Math.sin(a) * 0.14, y + 0.12, z + Math.cos(a) * 0.14], [x + Math.sin(a) * 0.15, y + 0.42, z + Math.cos(a) * 0.15], 0.014, { n: 4 }); }
+  for (let i = 0; i < 3; i++) k.bar('cloth', [x + (i - 1) * 0.04, y, z], [x + (i - 1) * 0.06, y - 0.22 - (i === 1) * 0.06, z], 0.012, { n: 4, t: '#c04a34' });
+  k.light(x, y + 0.25, z + 0.35, 5, 1.2, [0.6, 1, 0.85, 1]);
+}
+/** Rương gỗ bịt sắt. */
+function chest(k, x, y, z, ry = 0, s = 1, t = [1.35, 1, 0.72]) {
+  k.at(x, y, z, ry, () => {
+    const w = 0.85 * s, d = 0.52 * s, h = 0.36 * s, lid = new THREE.Shape();
+    k.box('plank', 0, 0, 0, w, h, d, { grain: 1, t }); lid.moveTo(-d / 2, 0); lid.absellipse(0, 0, d / 2, 0.24 * s, PI, 0, true); lid.closePath();
+    k.at(0, 0, 0, HALF, () => { k.slab('plank', lid, -w / 2, w, { y: h, t }); for (const q of [-0.36, 0, 0.36]) { const b = new THREE.Shape(); b.moveTo(-d / 2 - 0.02, -h); b.lineTo(-d / 2 - 0.02, 0); b.absellipse(0, 0, d / 2 + 0.02, 0.26 * s, PI, 0, true); b.lineTo(d / 2 + 0.02, -h); b.closePath(); k.slab('#4a4742', b, q * w - 0.035 * s, 0.07 * s, { y: h }); } });
+    k.box('#c79a42', 0, h - 0.08 * s, d / 2 + 0.02, 0.15 * s, 0.17 * s, 0.05 * s); k.box('#1d1712', 0, h - 0.03 * s, d / 2 + 0.05, 0.03 * s, 0.06 * s, 0.01);
+    k.solid(0, 0, 0, w, h + 0.2 * s, d);
+  });
+}
+/** Bình sứ trắng vẽ men xanh. */
+function vase(k, x, y, z, s = 1) { k.lathe('cloth', x, y, z, [[0.1 * s, 0], [0.13 * s, 0.03 * s], [0.21 * s, 0.24 * s], [0.18 * s, 0.4 * s], [0.08 * s, 0.52 * s], [0.08 * s, 0.6 * s], [0.13 * s, 0.68 * s], [0, 0.6 * s]], { n: 12, t: '#e9eef0' }); for (const [h, r] of [[0.14, 0.186], [0.3, 0.212], [0.5, 0.098]]) k.lathe('cloth', x, y + h * s, z, [[r * s, 0], [(r + 0.006) * s, 0.02 * s], [r * s, 0.045 * s]], { n: 12, t: '#3a6f9c' }); }
+/** Ghế nằm khung tre phủ nệm trắng. */
+function lounger(k, y = 0) {
+  for (const s of [-1, 1]) { bam(k, [-0.75, y + 0.34, s * 0.28], [0.7, y + 0.34, s * 0.28], 0.04); for (const q of [-0.6, 0.6]) bam(k, [q, y, s * 0.28], [q, y + 0.36, s * 0.28], 0.04); bam(k, [0.35, y + 0.34, s * 0.28], [0.92, y + 0.86, s * 0.28], 0.035); }
+  k.box('cloth', -0.2, y + 0.37, 0, 1.15, 0.1, 0.54, { t: '#efe9da' }); k.box('cloth', 0.62, y + 0.5, 0, 0.68, 0.09, 0.54, { rz: 0.74, t: '#efe9da' }); k.box('cloth', -0.45, y + 0.475, 0, 0.3, 0.012, 0.56, { t: '#5c86a0' });
+  k.solid(0, y, 0, 1.5, 0.5, 0.6);
+}
+/** Đống hàng: hòm, rương, bao, giỏ xếp chồng. */
+function cargo(k, y = 0) {
+  k.at(0, y, 0, 0, () => {
+    k.crate(-0.75, 0, -0.1, 0.72, 0.12); k.crate(0.05, 0, -0.25, 0.68, -0.1, 0.92); k.crate(-0.4, 0.71, -0.2, 0.58, 0.35, 1.08); chest(k, 0.15, 0.68, -0.22, -0.2, 0.75, [1.4, 0.72, 0.6]); chest(k, 0.85, 0, -0.05, 0.15, 0.9);
+    basket(k, -0.55, 0, 0.6, 0.27); heap(k, -0.55, 0.2, 0.6, 0.23, 'cam', 9, 0.09); k.sack(0.2, 0, 0.55, 0.95); k.sack(0.62, 0, 0.62, 0.8, '#b79f72'); pot(k, -1.05, 0, 0.55, 1); k.solid(-0.15, 0, 0, 2, 1.1, 0.95);
+  });
+}
+/** Cọc tre lẻ đứng dưới nước, buộc dây neo. */
+function moorings(k) {
+  k.float = 0.3;
+  [[-0.55, 0, 1.5], [0, 0.18, 2.1], [0.5, -0.15, 1.1]].forEach(([x, z, h], i) => { bam(k, [x, DEEP, z], [x + (i - 1) * 0.08, h, z], 0.1, 0.9); knot(k, x + (i - 1) * 0.05, h * 0.62, z, 0.13); k.solidRod(x, 0, z, 0.12, h); });
+  bam(k, [-0.75, 0.5, 0.05], [0.7, 0.62, 0.05], 0.05); k.bar(ROPE, [0, 1.1, 0.28], [0.5, 0.45, 0], 0.018, { n: 4 });
+}
+/** Ván bắc ngang giữa hai sàn: hai tấm dài ghép lệch, chạy theo x. */
+function gangplank(k, len = 3.6, y = LOW) {
+  [[-0.3, 0.1], [0.27, -0.12]].forEach(([z, dx], i) => k.box('deckold', dx, y - 0.02 + i * 0.012, z, len, 0.08, 0.52, { grain: 1, t: 1.05 - i * 0.12 }));
+  for (const q of [-1, 1]) bam(k, [q * len * 0.3, y - 0.06, -0.62], [q * len * 0.3, y - 0.06, 0.62], 0.045);
+  k.solid(0, y - 0.14, 0, len, 0.2, 1.1); k.floor(0, 0, len, 1.1, y + 0.06);
+}
+/** Chòi sàn tre nhiều tầng: sàn trên cùng, chiếu nghỉ thấp hơn ở phía trước, tầng dưới để đồ, thang tre dựng ở mặt trước. */
+function tower(k, base = LOW, mid = 1.2, top = 2.3) {
+  deck(k, 0, -1.2, 4, 2.8, top, { seed: 31, rails: [[1.95, -1.3, 1.95, 1.3], [-1.95, -1.3, -1.95, -0.75]] });
+  deck(k, 0.15, 1.75, 3.4, 1.7, mid, { seed: 37, rails: [[1.65, -0.75, 1.65, 0.75], [-1.65, -0.75, -1.65, 0.75]] });
+  climb(k, -0.1, 0.2, mid, top, 2.2, false);
+  deck(k, 0.15, 3.9, 3.4, 2.1, base, { seed: 43 });
+  ladder(k, 0.75, 2.69 + (mid - base) * 0.75, base, mid, 0.85);
+  k.at(-0.75, 0, 3.6, 0, () => chest(k, 0, base, 0, 0, 1.05, [1, 1.05, 1.02]));
+  for (const s of [-1, 1]) for (const [y0, y1] of [[mid - 0.95, mid - 0.25], [0.5, 1.3]]) bam(k, [s * 1.9, y0, -0.1], [-s * 0.4, y1, -0.1], 0.05, 0.85);
+  k.at(0.35, mid + 0.02, 1.95, 0, () => rug(k, 0, 0, 0, 1.3, 0.85)); vase(k, 1.3, mid, 2.2, 0.95);
+}
+/** Góc xóm chài lúc chiều (ảnh mẫu 4): sàn trái thấp có nhà hai tầng mái, nhà vòm phủ dây leo ở sàn cao, ván bắc qua chòi tre nhiều tầng, bến nhỏ. */
+function hamlet(k) {
+  k.float = 0.3;
+  deck(k, -7, -0.6, 6.6, 5.6, MID, { seed: 51, rails: [[-3.2, -2.7, -3.2, 2.7]] });
+  k.at(-7.2, 0, -1.3, 0, () => twinHut(k, MID, { rug: false })); rug(k, -7, MID + 0.012, 1.05, 3, 0.95, 'ruggreen');
+  k.at(-9.2, 0, 1.2, 0, () => cargo(k, MID));
+  climb(k, -7.2, 2.2, LOW - 0.1, MID, 2.6, false); deck(k, -7.2, 4.35, 4.4, 2.4, LOW - 0.1, { seed: 53 });
+  deck(k, -1.7, -1.75, 5.8, 4, TOP, { seed: 57, rails: [[-2.8, -1.9, 2.8, -1.9]] });
+  k.at(-1.9, 0, -2.1, 0, () => { hut(k, 'vòm', TOP); vine(k, 0.5, TOP + 2.35, 1.42, 0.35); pennant(k, -1.62, TOP + 1.5, 1.5); });
+  k.at(0.35, 0, -0.35, 0.1, () => lounger(k, TOP));
+  climb(k, -4.2, 0.25, MID, TOP, 1, true);
+  k.at(2.35, TOP - LOW, -0.35, 0, () => gangplank(k, 2.7));
+  k.at(5.2, 0, 0.6, 0, () => tower(k, LOW - 0.1, 1, TOP));
+  k.at(3.2, 0, 1.3, 0, () => { bam(k, [0, DEEP, 0], [0, TOP - 0.15, 0], 0.09); });
+  bam(k, [-2.4, TOP - 0.2, 0.2], [-2.4, TOP - 0.1, 1.3], 0.045); seaLamp(k, -2.4, TOP - 1.2, 1.2);
+  deck(k, 10.2, -3.2, 3.8, 2.6, MID, { seed: 59 }); chest(k, 10.4, MID, -3.6, 0.1); chest(k, 11.4, MID, -3.4, -0.3, 0.8, [1.4, 0.72, 0.6]); k.at(9.2, 0, -3.6, 0, () => k.at(0, MID, 0, 0, () => k.crate(0, 0, 0, 0.55, 0.3)));
+  k.at(11.9, 0, -2.1, 0, () => lampPost(k, MID)); climb(k, 9.5, -1.9, LOW - 0.1, MID, 1.5); deck(k, 9.6, 0, 2.2, 1.7, LOW - 0.1, { seed: 63 });
+  k.at(7.75, MID - LOW, -2.6, 0, () => gangplank(k, 1.6));
+  const f = k.float; k.at(8.8, 0, 3.6, 0, () => moorings(k)); k.float = f;
+}
+
 /** Vật nhỏ: đứng trên đất hoặc trên sàn. */
 const solo = (f, solid) => (k) => { f(k); if (solid) k.solidRod(0, 0, 0, solid, 0.9); };
+const bare = (f) => (k) => { k.float = 0.3; f(k); };
 const pad = (w, d, y, rails) => (k) => { k.float = 0.3; k.span = w; deck(k, 0, 0, w, d, y, { seed: w + d, rails }); };
 export const STILTS = {
+  'xóm chài chiều': hamlet, 'nhà hai tầng mái': (k) => twinHut(k), 'nhà vòm dây leo': (k) => { hut(k, 'vòm'); vine(k, 0.5, 2.35, 1.42, 0.35); pennant(k, -1.62, 1.5, 1.5); }, 'chòi tre tầng': bare((k) => tower(k)),
+  'thang tre dựng': bare((k) => ladder(k, 0, 0.5, LOW, HIGH)), 'ván bắc': bare((k) => gangplank(k)), 'cọc neo': moorings,
+  'đèn kính xanh': (k) => { bam(k, [0, -0.1, 0], [0, 2.3, 0], 0.07); bam(k, [-0.12, 2.15, 0], [0.62, 2.22, 0], 0.04); knot(k, 0, 2.16, 0, 0.09); seaLamp(k, 0.5, 1.15, 0); k.solidRod(0, 0, 0, 0.12, 2); },
+  'rương gỗ': (k) => chest(k, 0, 0, 0), 'đống hàng': (k) => cargo(k), 'ghế nằm': (k) => lounger(k), 'bình sứ': solo((k) => { vase(k, -0.15, 0, 0, 1.1); vase(k, 0.25, 0, 0.12, 0.8); }, 0.3), 'cờ đuôi nheo': (k) => { bam(k, [0, -0.1, 0], [0, 2.2, 0], 0.06); k.at(0, 0, 0, HALF, () => pennant(k, 0, 1.95, 0)); k.solidRod(0, 0, 0, 0.1, 2); },
   'làng chài': village, 'góc làng chài': corner,
   'nhà sàn rộng': stiltHouse('rộng', LOW), 'nhà sàn vòm': stiltHouse('vòm', LOW), 'nhà sàn rộng cao': stiltHouse('rộng', HIGH), 'nhà sàn vòm cao': stiltHouse('vòm', HIGH),
   'nhà rơm rộng': (k) => hut(k, 'rộng'), 'nhà rơm vòm': (k) => hut(k, 'vòm', 0, { rug: 'ruggreen' }),

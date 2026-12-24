@@ -26,7 +26,9 @@ export const CATALOG = [
     ['Đất đá lở từ núi', 'xây:lở núi'], ['Đất đá lở từ núi, rộng', 'xây:lở núi rộng'], ['Đất đá sạt lở', 'xây:sạt lở 5'], ['Đất đá sạt lở rộng', 'xây:sạt lở 9'], ['Hố sụp', 'xây:hố sụp'], ['Đường sụp', 'xây:đường sụp'], ['Cây to đổ ngang', 'xây:cây đổ'],
   ]],
   ['Làng chài nhà sàn', [
-    ['Cả xóm chài (dựng sẵn)', 'xây:làng chài'], ['Góc làng chài (dựng sẵn)', 'xây:góc làng chài'],
+    ['Cả xóm chài (dựng sẵn)', 'xây:làng chài'], ['Góc làng chài (dựng sẵn)', 'xây:góc làng chài'], ['Xóm chài lúc chiều (dựng sẵn)', 'xây:xóm chài chiều'],
+    ['Nhà hai tầng mái', 'xây:nhà hai tầng mái'], ['Nhà mái vòm dây leo, cờ đỏ', 'xây:nhà vòm dây leo'], ['Chòi tre nhiều tầng', 'xây:chòi tre tầng'], ['Thang tre dựng', 'xây:thang tre dựng'], ['Ván bắc ngang', 'xây:ván bắc'], ['Cọc neo', 'xây:cọc neo'],
+    ['Đèn kính xanh', 'xây:đèn kính xanh'], ['Rương gỗ', 'xây:rương gỗ'], ['Đống hàng', 'xây:đống hàng'], ['Ghế nằm', 'xây:ghế nằm'], ['Bình sứ', 'xây:bình sứ'], ['Cờ đuôi nheo', 'xây:cờ đuôi nheo'],
     ['Nhà sàn mái xoè', 'xây:nhà sàn rộng'], ['Nhà sàn mái vòm', 'xây:nhà sàn vòm'], ['Nhà sàn cao mái xoè', 'xây:nhà sàn rộng cao'], ['Nhà sàn cao mái vòm', 'xây:nhà sàn vòm cao'], ['Nhà tròn mái rơm xoè', 'xây:nhà rơm rộng'], ['Nhà tròn mái rơm vòm', 'xây:nhà rơm vòm'],
     ['Sàn tre 4 m', 'xây:sàn tre 4'], ['Sàn tre 8 m', 'xây:sàn tre 8'], ['Sàn tre cao 4 m', 'xây:sàn tre cao 4'], ['Sàn tre cao 8 m', 'xây:sàn tre cao 8'], ['Lối ván', 'xây:lối ván'], ['Cầu thang tre', 'xây:thang tre'], ['Lan can tre', 'xây:lan can tre'],
     ['Dù rơm', 'xây:dù rơm'], ['Quầy trái cây', 'xây:quầy trái cây'], ['Quầy trái cây có dù', 'xây:quầy dù rơm'], ['Thuyền trái cây', 'xây:thuyền trái cây'], ['Xuồng con', 'xây:xuồng con'], ['Dây phơi quần áo', 'xây:dây phơi'], ['Giá phơi vải', 'xây:giá phơi vải'], ['Dây cá khô', 'xây:dây cá khô'], ['Cờ làng chài', 'xây:cờ làng chài'], ['Cột đèn tre', 'xây:cột đèn tre'],

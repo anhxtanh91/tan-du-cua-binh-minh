@@ -154,7 +154,7 @@ export class Ch1Host extends Peacehaven {
   }
 
   /** Đứng trên hoặc sát cầu cảng, sàn cảng, chòi câu, sàn của làng chài. */
-  _on_quay(p) { return this.map.objects.some((o) => /^xây:(cầu cảng|sàn cảng|chòi câu|sàn tre|nhà sàn|lối ván|góc làng chài|làng chài)/.test(o.p) && Math.hypot(o.x - p.x, o.z - p.z) < (/làng chài/.test(o.p) ? 10 : 6.5) * o.s); }
+  _on_quay(p) { return this.map.objects.some((o) => /^xây:(cầu cảng|sàn cảng|chòi câu|sàn tre|nhà sàn|lối ván|góc làng chài|làng chài|xóm chài|chòi tre|ván bắc)/.test(o.p) && Math.hypot(o.x - p.x, o.z - p.z) < (/làng chài|xóm chài/.test(o.p) ? 10 : 6.5) * o.s); }
 
   // Đất người chơi đào thấp xuống không phải là rơi khỏi thềm làng.
   _snap_village_heights() { const p = this._player.position; if (!this.map?.terrain.sample(p.x, p.z)) super._snap_village_heights(); }
@@ -162,8 +162,10 @@ export class Ch1Host extends Peacehaven {
   /** Bãi biển dốc xuống, cầu cảng, sàn tre nằm thấp hơn mặt đất gốc: đứng đúng trên mặt đó, không nhấc lên. */
   _on_low_ground() {
     const p = this._player.position, m = this.map;
-    if (!m || p.y > 0.05) return false;
-    const s = m.terrain.sample(p.x, p.z), g = m.placedTop(p.x, p.z, p.y + 0.4) ?? -99;
+    if (!m) return false;
+    const s = m.terrain.sample(p.x, p.z);
+    if (p.y > (s?.wet ? 0.6 : 0.05)) return false;      // sàn trên nước cao hơn mặt đất gốc một chút cũng là chỗ đứng được
+    const g = m.placedTop(p.x, p.z, p.y + 0.4) ?? -99;
     return g > -2.5 && Math.abs(p.y - g) < 0.4 && !(s?.wet && g < s.lev) || !!s && !s.wet && Math.abs(p.y - s.y) < 0.4;
   }
 
