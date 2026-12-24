@@ -214,13 +214,13 @@ export function makePlan(seed = 11) {
       ring.push(p);
       const run = (t0, t1) => {
         const n = Math.max(1, Math.round((t1 - t0) / SEG)), l = (t1 - t0) / n;
-        for (let k = 0; k < n; k++) { const t = t0 + (k + 0.5) * l; P.items.push({ id: `tường ${kind} ${k % 4 === 2 ? 1 : (k * 7 + i) % 5 === 1 ? 2 : 0}`, x: p[0] + ux * t, z: p[1] + uz * t, y, ry, sx: l / SEG, wall: r }); }
+        for (let k = 0; k < n; k++) { const t = t0 + (k + 0.5) * l; P.items.push({ id: `tường ${kind} ${k % 4 === 2 ? 1 : (k * 7 + i) % 5 === 1 ? 2 : 0}`, x: p[0] + ux * t, z: p[1] + uz * t, y, ry, sx: l / SEG, wall: r, block: { wall: 1, wide: 1, stay: Math.abs(nx) > 0.9, hw: (Math.abs(ux) * l + Math.abs(nx) * (K.T + 0.7)) / 2, hd: (Math.abs(uz) * l + Math.abs(nz) * (K.T + 0.7)) / 2, low: 0.75 - y } }); }
         solid(p[0] + ux * (t0 + t1) / 2, p[1] + uz * (t0 + t1) / 2, (t1 - t0) / 2 + 0.2, K.T / 2 + 0.45, ry, K.H);
         const m = Math.round((t1 - t0) / 34); for (let k = 1; k < m; k++) tow(p[0] + ux * (t0 + ((t1 - t0) * k) / m), p[1] + uz * (t0 + ((t1 - t0) * k) / m));
       };
-      if (has) { run(0, L / 2 - GATE.half); run(L / 2 + GATE.half, L); const [gx, gz] = gatePos(r, g); P.items.push({ id: `cổng ${r}${g}`, x: gx, z: gz, y: R.high, ry, wall: r }); P.gates ??= []; P.gates.push({ r, g, x: gx, z: gz, name: R.gates[g], text: R.gates[g], nx, nz, kind }); for (const e of [-1, 1]) { const m = (GATE.pass + GATE.half) / 2; solid(gx + ux * e * m, gz + uz * e * m, (GATE.half - GATE.pass) / 2, GATE.deep / 2 + 0.2, ry, 10); for (const f of [-1, 1]) round(gx + ux * e * 6.1 + nx * f * 2.8, gz + uz * e * 6.1 + nz * f * 2.8, 3); } } else run(0, L);
+      if (has) { run(0, L / 2 - GATE.half); run(L / 2 + GATE.half, L); const [gx, gz] = gatePos(r, g); P.items.push({ id: `cổng ${r}${g}`, x: gx, z: gz, y: R.high, ry, wall: r, block: { wall: 1, hw: dx ? GATE.half : 6, hd: dx ? 6 : GATE.half, low: 0.7 } }); P.gates ??= []; P.gates.push({ r, g, x: gx, z: gz, name: R.gates[g], text: R.gates[g], nx, nz, kind }); for (const e of [-1, 1]) { const m = (GATE.pass + GATE.half) / 2; solid(gx + ux * e * m, gz + uz * e * m, (GATE.half - GATE.pass) / 2, GATE.deep / 2 + 0.2, ry, 10); for (const f of [-1, 1]) round(gx + ux * e * 6.1 + nx * f * 2.8, gz + uz * e * 6.1 + nz * f * 2.8, 3); } } else run(0, L);
     });
-    function tow(x, z) { P.items.push({ id: `tháp ${kind}`, x, z, y, ry: 0, roof: SLATE, wall: r }); round(x, z, K.R + 0.5); }
+    function tow(x, z) { P.items.push({ id: `tháp ${kind}`, x, z, y, ry: 0, roof: SLATE, wall: r, block: { wall: 1, hw: K.R + 0.9, hd: K.R + 0.9, low: 0.75 - y } }); round(x, z, K.R + 0.5); }
     V.forEach(([x, z]) => tow(x, z));
     P.wallPaths.push({ pts: ring, y: y + K.H + 0.12 });
     // dốc lên cổng của hai vòng trong
@@ -264,7 +264,7 @@ export function makePlan(seed = 11) {
 
   // ------------------------------------------------------------ công trình
   const house = (id, x, front, o) => {
-    const [w, d] = o.size ?? SIZE(id), z = front - d / 2, ry = o.ry ?? 0, it = put(id, x, z, { tint: o.tint, roof: o.roof, seed: rnd(), ry, s: o.s ?? 1 }), open = SIZE(id)[3] === 'mở';
+    const [w, d] = o.size ?? SIZE(id), z = front - d / 2, ry = o.ry ?? 0, soft = /^(lều rách|nhà sập)/.test(id), it = put(id, x, z, { block: SIZE(id)[3] === 'mở' ? undefined : { hw: Math.abs(w / 2 * Math.cos(ry)) + Math.abs(d / 2 * Math.sin(ry)), hd: Math.abs(w / 2 * Math.sin(ry)) + Math.abs(d / 2 * Math.cos(ry)), low: soft ? -9 : 0.32, wide: 1 }, tint: o.tint, roof: o.roof, seed: rnd(), ry, s: o.s ?? 1 }), open = SIZE(id)[3] === 'mở';
     if (!open) solid(x, z, w / 2 - 0.1, d / 2 - 0.1, ry, 5);
     const h = { id, it, x, z, w, d, front, zone: o.zone, ring: ringDist(2, x, z) < 0 ? 2 : ringDist(1, x, z) < 0 ? 1 : 0, mark: !!o.mark, ry, empty: SIZE(id)[3] === 'hoang', n: 0 };
     P.houses.push(h);
@@ -390,7 +390,7 @@ export function makePlan(seed = 11) {
       const L = runs.find((q) => q[1] < l && q[1] > l - 3.2), R = runs.find((q) => q[0] > l && q[0] < l + 3.2);
       if (!L || !R || !free(l - 2, z - 4.5, l + 2, z + 1)) continue;
       const w = R[0] - L[1], x = (R[0] + L[1]) / 2;
-      if (rnd() < 0.42) { P.items.push({ id: 'nhà vòm', x, z: z - 2.2, y: height(x, z), ry: 0, sx: w / 4, tint: pick(WALLWASH[zone]), roof: pick(ROOFS[zone]) }); for (const e of [-1, 1]) solid(x + e * (w / 2 - 0.17), z - 2.2, 0.17, 1.7, 0, 5); arches.push([l, z]); } else if (rnd() < 0.6) P.items.push({ id: 'cờ ngang', x, z: z - 0.4, y: height(x, z), ry: 0, sx: w / 4 });
+      if (rnd() < 0.42) { P.items.push({ id: 'nhà vòm', block: { hw: w / 2, hd: 2, low: -9, wide: 1 }, x, z: z - 2.2, y: height(x, z), ry: 0, sx: w / 4, tint: pick(WALLWASH[zone]), roof: pick(ROOFS[zone]) }); for (const e of [-1, 1]) solid(x + e * (w / 2 - 0.17), z - 2.2, 0.17, 1.7, 0, 5); arches.push([l, z]); } else if (rnd() < 0.6) P.items.push({ id: 'cờ ngang', x, z: z - 0.4, y: height(x, z), ry: 0, sx: w / 4 });
     }
   }
   /** Sân sau và đồ trước cửa của một căn. */
@@ -417,7 +417,7 @@ export function makePlan(seed = 11) {
   for (const e of [-1, 1]) for (const z of [90, 98]) { put('ghế', CX + e * 6.8, z, {}, [0.8, 0.3]); spot('ghế', CX + e * 6.8, z + 0.5, { dir: 0 }); put('bồn hoa', CX + e * 8.6, z, {}, [0.9, 0.35]); }
   for (const [dx, dz] of [[-4, 98.5], [4, 98.5], [-5, 93], [5.4, 95], [-8, 102], [8, 102], [-3, 88], [3.4, 87.5]]) spot('dạo giữa', CX + dx, dz);
   // sân hoàng cung và vườn thượng uyển
-  put('tượng vua', CX, 14, {}, 3.2); for (const e of [-1, 1]) { put('đài phun', CX + e * 13, -12, {}, 2); for (const z of [-18, -13, -4, 1]) { put('cây cảnh', CX + e * 6.4, z, {}, 0.5); P.lamps.push([CX + e * 21.5, z, 8.4, 4]); put('đèn đường', CX + e * 21.5, z, {}, 0.2); } for (const z of [26, 34, 42, 50]) { put('anh đào', CX + e * 10.5, z, {}, 0.6); put('giậu', CX + e * 8, z + 4, { ry: Math.PI / 2 }, 0) ; } for (let i = 0; i < 4; i++) { put('giậu', CX + e * (27 + i * 3.1), 25.5, {}, [1.5, 0.3]); put('giậu', CX + e * (27 + i * 3.1), 45.5, {}, [1.5, 0.3]); } put('tượng hiệp sĩ', CX + e * 9, 22, {}, 0.7); put('chòi nghỉ', CX + e * 40, -30, {}, 0); }
+  put('tượng vua', CX, 14, { block: { stay: 1, hw: 2, hd: 2, low: 0 } }, 3.2); for (const e of [-1, 1]) { put('đài phun', CX + e * 13, -12, {}, 2); for (const z of [-18, -13, -4, 1]) { put('cây cảnh', CX + e * 6.4, z, {}, 0.5); P.lamps.push([CX + e * 21.5, z, 8.4, 4]); put('đèn đường', CX + e * 21.5, z, {}, 0.2); } for (const z of [26, 34, 42, 50]) { put('anh đào', CX + e * 10.5, z, {}, 0.6); put('giậu', CX + e * 8, z + 4, { ry: Math.PI / 2 }, 0) ; } for (let i = 0; i < 4; i++) { put('giậu', CX + e * (27 + i * 3.1), 25.5, {}, [1.5, 0.3]); put('giậu', CX + e * (27 + i * 3.1), 45.5, {}, [1.5, 0.3]); } put('tượng hiệp sĩ', CX + e * 9, 22, {}, 0.7); put('chòi nghỉ', CX + e * 40, -30, {}, 0); }
   for (let i = 0; i < 26; i++) { const x = CX + (rnd() - 0.5) * 104, z = -56 + rnd() * 12; if (ringDist(2, x, z) < -8 && z < -53) put(pick(['anh đào', 'cây cảnh', 'liễu tím', 'cây quả', 'bụi', 'bồn hoa']), x, z, {}, 0.4); }
   for (const [dx, dz] of [[-9, 6], [9, 6], [-6, 20], [6, 20], [-16, -6], [16, -6], [0, 4], [-36, -28], [36, -28], [-22, -46], [22, -48], [0, 30], [-3, 40], [3, 48]]) spot('dạo trong', CX + dx, dz);
   // bến cảng: tàu đậu hai bên bến đá, cần cẩu, hàng hoá
@@ -430,7 +430,7 @@ export function makePlan(seed = 11) {
   });
   for (let z = -QUAY.z + 4; z < QUAY.z; z += 8) if (!PIERS.some(([p]) => Math.abs(p - z) < 4)) { P.items.push({ id: 'mép cảng', x: QUAY.x + 0.4, z, y: 0, ry: 0 }); } else P.items.push({ id: 'mép cảng', x: QUAY.x + 0.4, z, y: -0.012, ry: 0 });
   for (let z = -140; z <= 140; z += 20) { lamp(-206, z); if (Math.abs(z) > 12) lamp(-167, z); }
-  P.items.push({ id: 'hải đăng', x: QUAY.x - 78, z: -148, y: 0, ry: 0, s: 1.6 }); for (let k = 0; k < 5; k++) P.items.push({ id: 'bến đá', x: QUAY.x - 8 - k * 16, z: -148, y: 0, ry: 0 });
+  P.items.push({ id: 'hải đăng', block: { stay: 1, hw: 4, hd: 4, low: 0 }, x: QUAY.x - 78, z: -148, y: 0, ry: 0, s: 1.6 }); for (let k = 0; k < 5; k++) P.items.push({ id: 'bến đá', x: QUAY.x - 8 - k * 16, z: -148, y: 0, ry: 0 });
   for (let k = 0; k < 6; k++) P.items.push({ id: 'bến đá', x: QUAY.x - 8 - k * 16, z: 147, y: 0, ry: 0 });
   P.lamps.push([QUAY.x - 78, -148, 12, 16]);
   [['tàu ra khơi', -300, -108, 0.3], ['tàu ra khơi', -318, 30, 2.8], ['tàu lớn', -306, 80, 0.2], ['thuyền buồm', -296, -20, 3], ['thuyền buồm', -290, 118, 0.4], ['thuyền chèo', -222, 28, 1.2], ['thuyền chèo', -224, -62, 0.4], ['thuyền chèo', -221, 76, 1.9], ['bè gỗ', -223, -108, 0.8], ['thuyền chèo', -226, 122, 2.5]].forEach(([id, x, z, ry]) => P.items.push({ id, x, z, y: -SEA, ry, bob: 1, s: id === 'tàu lớn' ? 1.3 : 1, ship: 1 }));

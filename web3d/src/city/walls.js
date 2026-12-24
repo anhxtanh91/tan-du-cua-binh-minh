@@ -13,9 +13,12 @@ export const KIND = {
 export const GATE = { half: 9.4, pass: 3.1, deep: 7 };
 
 const teeth = (k, x0, x1, y, z, d, m, trim) => { const n = Math.max(2, Math.round((x1 - x0) / 1.25)), s = (x1 - x0) / n; for (let i = 0; i < n; i++) { k.box(m, x0 + (i + 0.5) * s, y, z, s * 0.58, 0.95, d); k.box(trim, x0 + (i + 0.5) * s, y + 0.95, z, s * 0.66, 0.12, d + 0.12, { t: 0.92 }); } };
+/** Nắp đá đậy mặt cắt khi tường hạ xuống (batch.js nâng hạ theo mặt cắt); y: mức cao nhất, vẫn khuất trong lòng khối. */
+export const lid = (k, x, y, z, w, d) => { const g = new THREE.PlaneGeometry(w, d, Math.ceil(w * 2), Math.ceil(d * 2)).rotateX(-HALF), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + x) / 2, (p.getZ(i) + z) / 2); k.add('nắp', g.translate(x, y, z)); };
+const roundLid = (k, x, y, z, r) => { const g = new THREE.CircleGeometry(r, 18).rotateX(-HALF), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + x) / 2, (p.getZ(i) + z) / 2); k.add('nắp', g.translate(x, y, z)); };
 const segment = (q, v) => (k) => {
   const { H, T, wall, trim, flag } = KIND[q], f = T / 2;
-  k.box(wall, 0, -1.5, 0, SEG, H + 1.5, T);
+  k.box(wall, 0, -1.5, 0, SEG, H + 1.5, T); lid(k, 0, H - 0.1, 0, SEG, T + 0.66);
   // chân tường choãi ra, gờ đá, đường đi trên mặt tường
   k.box(trim, 0, -1.5, 0, SEG, 2.3, T + 0.7, { t: 0.82 }); k.box(trim, 0, 0.8, 0, SEG, 0.18, T + 0.9, { t: 0.95 });
   k.box(trim, 0, H * 0.62, 0, SEG, 0.2, T + 0.24, { t: 0.92 }); k.box(trim, 0, H - 0.22, 0, SEG, 0.34, T + 0.7, { t: 0.96 });
@@ -32,7 +35,7 @@ const segment = (q, v) => (k) => {
 const tower = (q) => (k) => {
   const { H, R, wall, trim, roof } = KIND[q], h = H + 3.2, n = 18;
   k.lathe(trim, 0, -1.5, 0, [[R + 0.9, 0], [R + 0.55, 2.4], [R + 0.3, 2.6]], { n, t: 0.82 });
-  k.lathe(wall, 0, 0, 0, [[R + 0.25, 0], [R, h - 1.4], [R + 0.6, h - 0.5], [R + 0.6, h], [0, h]], { n });
+  k.lathe(wall, 0, 0, 0, [[R + 0.25, 0], [R, h - 1.4], [R + 0.6, h - 0.5], [R + 0.6, h], [0, h]], { n }); roundLid(k, 0, h - 0.1, 0, R + 0.6);
   k.lathe(trim, 0, H * 0.62, 0, [[R + 0.16, 0], [R + 0.24, 0.1], [R + 0.16, 0.22]], { n }); k.lathe(trim, 0, h - 0.55, 0, [[R + 0.62, 0], [R + 0.72, 0.12], [R + 0.62, 0.26]], { n });
   const m = Math.round(R * 4);
   for (let i = 0; i < m; i++) { const a = (i / m) * PI * 2; k.at(Math.sin(a) * (R + 0.38), h, Math.cos(a) * (R + 0.38), a, () => { k.box(wall, 0, 0, 0, ((R + 0.38) * PI * 2) / m * 0.6, 1, 0.42); k.box(trim, 0, 1, 0, ((R + 0.38) * PI * 2) / m * 0.68, 0.12, 0.54, { t: 0.92 }); }); }
@@ -42,7 +45,7 @@ const tower = (q) => (k) => {
 /** Cổng thành: hai tháp tròn kẹp lối vòm, lưới sắt kéo lên, cánh cửa mở áp vào vách, cờ và đuốc. text: tên cổng khắc trên biển. */
 export const gate = (q, text) => (k) => {
   const { H, wall, trim, roof, flag } = KIND[q], P = GATE.pass, D = GATE.deep, W = GATE.half, h = H + 1.6, y0 = 3.1, L = P + 0.4;
-  for (const s of [-1, 1]) k.box(wall, s * ((P + W) / 2), -1.5, 0, W - P, h + 1.5, D);
+  for (const s of [-1, 1]) { k.box(wall, s * ((P + W) / 2), -1.5, 0, W - P, h + 1.5, D); lid(k, s * ((P + W) / 2), h - 0.1, 0, W - P, D); }
   const v = new THREE.Shape(); v.moveTo(-P, 0); v.lineTo(-P, h - y0); v.lineTo(P, h - y0); v.lineTo(P, 0); v.absellipse(0, 0, P, 2.5, 0, PI, false); v.closePath();
   k.slab(wall, v, -D / 2, D, { y: y0 });
   k.box(trim, 0, h - 0.2, 0, W * 2, 0.34, D + 0.6, { t: 0.95 });
@@ -55,7 +58,7 @@ export const gate = (q, text) => (k) => {
     // tháp tròn hai bên
     for (const e of [-1, 1]) k.at(e * (P + 3), 0, f - 0.7, 0, () => {
       const R = 2.7, t = h + 2.4;
-      k.lathe(trim, 0, -1.5, 0, [[R + 0.8, 0], [R + 0.45, 2.4], [R + 0.2, 2.6]], { n: 16, t: 0.82 }); k.lathe(wall, 0, 0, 0, [[R + 0.15, 0], [R, t - 1.2], [R + 0.5, t - 0.4], [R + 0.5, t], [0, t]], { n: 16 }); k.lathe(trim, 0, t - 0.5, 0, [[R + 0.5, 0], [R + 0.62, 0.12], [R + 0.5, 0.26]], { n: 16 });
+      k.lathe(trim, 0, -1.5, 0, [[R + 0.8, 0], [R + 0.45, 2.4], [R + 0.2, 2.6]], { n: 16, t: 0.82 }); k.lathe(wall, 0, 0, 0, [[R + 0.15, 0], [R, t - 1.2], [R + 0.5, t - 0.4], [R + 0.5, t], [0, t]], { n: 16 }); roundLid(k, 0, t - 0.1, 0, R + 0.45); k.lathe(trim, 0, t - 0.5, 0, [[R + 0.5, 0], [R + 0.62, 0.12], [R + 0.5, 0.26]], { n: 16 });
       for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2; k.at(Math.sin(a) * (R + 0.3), t, Math.cos(a) * (R + 0.3), a, () => { k.box(wall, 0, 0, 0, 1.12, 0.95, 0.4); k.box(trim, 0, 0.95, 0, 1.24, 0.12, 0.5); k.rod('beam', 0, 0, -0.9, 0.09, 1.6, { n: 6 }); }); }
       k.lathe(roof, 0, t + 1.5, 0, [[R + 0.35, 0], [R + 0.2, 0.2], [R * 0.4, 2.6], [0.1, 4.8], [0, 4.8]], { n: 16 }); k.rod('log', 0, t + 6.2, 0, 0.06, 1.8); k.slab('cloth', [[0, 0], [0, 0.8], [1.6, 0.4]], 0, 0.03, { x: 0.05, y: t + 7.1, t: q === 'trong' ? '#8a2c4c' : '#24508a' });
       for (const y of [4.4, h - 0.6]) k.window(0, y, R + 0.03, { frame: trim, glass: 'warm', w: 0.46, h: 1.05 }); k.box('dark', 0, 2, R + 0.12, 0.2, 1.3, 0.06);

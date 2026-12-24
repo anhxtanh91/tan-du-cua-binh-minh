@@ -11,14 +11,15 @@ import { PORT } from '../city/port.js';
 import { GARDEN } from '../city/garden.js';
 import { HOMES, SHOPS } from '../city/homes.js';
 import { LANDMARKS, PROPS } from '../city/landmarks.js';
-import { WALLS, gate } from '../city/walls.js';
+import { WALLS, gate, lid } from '../city/walls.js';
 import { CX, QUAY, WORLD, height, makePlan } from '../city/plan.js';
 import { buildGround } from '../city/ground.js';
 import { CityWorld } from '../city/nav.js';
 import { Crowd, TALK, dir8 } from '../city/crowd.js';
 import { CityHud, NAMES } from '../city/cityHud.js';
 
-const CLOCK = 2, N_LIGHTS = 8, UP = 9.2, BACK = 14;       // máy quay so với Kael, nhân với mức gần xa
+const CLOCK = 2, N_LIGHTS = 8, UP = 7.2, BACK = 13.8, LOOK = [1.1, -1.5];       // máy quay so với Kael giống hệt cảnh ngoài trời của Chương 1 (peacehaven.js), nhân với mức gần xa
+const SEE = 70;                              // nhìn xa bao nhiêu mét về phía bắc; xa hơn thì chìm trong sương
 const TREES = ['env/tree_oak.png', 'env/tree_birch.png', 'env/tree_fruit.png', 'env/bush.png', 'env/tree_willow.png', 'hd2d/octo/pine_0.png', 'hd2d/octo/pine_2.png', 'hd2d/octo/dawn_cherry.png', 'hd2d/octo/grass_clump.png'];
 /** Một câu giới thiệu khi Kael bấm F trước cửa công trình. */
 const ABOUT = {
@@ -35,14 +36,14 @@ export class City {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.5, 600);
     this.minutes = (Number(Q.get('h')) || 9.5) * 60;
-    this.zoom = this.zoomTo = Number(Q.get('zoom')) || 1.3;
+    this.zoom = this.zoomTo = Number(Q.get('zoom')) || 1;
   }
   async load() {
     this.tex = new TexArray();
     this.crowd = new Crowd();
     await Promise.all([preload(['anim8/kael.png']), this.tex.load(TREES), this.crowd.load(), document.fonts?.ready]);
     const P = this.plan = makePlan(), b = this.batch = new Batch(this.scene, this.tex);
-    for (const T of [HOMES, SHOPS, LANDMARKS]) for (const k in T) b.define(k, T[k][2]);
+    for (const T of [HOMES, SHOPS, LANDMARKS]) for (const k in T) b.define(k, (p) => { T[k][2](p); if (!/^(lều rách|nhà sập)/.test(k) && T[k][3] !== 'mở') lid(p, 0, 0.3, 0, T[k][0] - 0.1, T[k][1] - 0.1); });
     for (const T of [PROPS, WALLS, GARDEN, PORT]) for (const k in T) b.define(k, T[k]);
     for (const q of P.gates) b.define(`cổng ${q.r}${q.g}`, gate(q.kind, q.text));
     for (const it of P.items) b.add(it.id, it.x, it.z, it);
@@ -58,11 +59,14 @@ export class City {
     g.renderer.toneMappingExposure = 1.62;
     this.buildLights();
     this.crowd.build(s, P, this.world, (h) => this.doorOf(h));
-    this.crowd.settle(this.minutes);
+    this.crowd.settle(this.minutes); this.crowd.sunk = (x, z) => this.batch.sunk(x, z); this.jump = true;
     this.doors = P.marks.filter((h) => ABOUT[h.id]).map((h) => ({ ...this.doorOf(h), id: h.id }));
     const at = SPOTS[Q.get('at')] ?? SPOTS.port, k = this.world.near(Number(Q.get('x') ?? at[0]), Number(Q.get('z') ?? at[1])), [x, z] = this.world.at(k);
     this.player = new Player(s, this.world, x, z, g.keys);
     this.player.pos.y = height(x, z);
+    // chỗ Kael bị thân tàu hay đồ vật che thì hiện bóng cậu, không khoét vật ra
+    const m = this.player.mesh, ghost = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ map: m.material.map, alphaTest: 0.5, color: 0x86b4ff, transparent: true, opacity: 0.75, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    ghost.renderOrder = 6; m.add(ghost);
     this.focus = new THREE.Vector3(x, height(x, z), z);
     this.v = new THREE.Vector3();
     this.surf = new SurfSound();
@@ -82,7 +86,7 @@ export class City {
     const k = this.world.near(x, z);
     if (k < 0) { this.g.ui.toast('Chỗ này không đi vào được'); return false; }
     const [a, b] = this.world.at(k);
-    this.player.pos.set(a, height(a, b), b); this.focus.copy(this.player.pos); this.seen = null;
+    this.player.pos.set(a, height(a, b), b); this.focus.copy(this.player.pos); this.seen = null; this.jump = true;
     return true;
   }
   key(e) {
@@ -135,10 +139,10 @@ export class City {
     const N = 6, geo = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1), at = new Float32Array(src.length * N * 4), ph = new Float32Array(src.length * N * 2);
     src.forEach(([x, y, z, k], i) => { for (let n = 0; n < N; n++) { at.set([x, y, z, n / N], (i * N + n) * 4); ph.set([(i * 0.37) % 1, k], (i * N + n) * 2); } });
     geo.setIndex(pl.index); geo.setAttribute('position', pl.attributes.position); geo.setAttribute('uv', pl.attributes.uv); geo.setAttribute('iAt', new THREE.InstancedBufferAttribute(at, 4)); geo.setAttribute('iPh', new THREE.InstancedBufferAttribute(ph, 2)); geo.instanceCount = src.length * N;
-    this.smokeMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: shared.uTime, tone: { value: new THREE.Color() }, map: { value: tex }, view: { value: new THREE.Vector2() } },
-      vertexShader: `attribute vec4 iAt; attribute vec2 iPh; uniform float uTime; uniform vec2 view; varying vec2 vUv; varying float vA;
+    this.smokeMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: shared.uTime, tone: { value: new THREE.Color() }, map: { value: tex }, view: { value: new THREE.Vector2() }, kael: shared.uPlayerPos },
+      vertexShader: `attribute vec4 iAt; attribute vec2 iPh; uniform float uTime; uniform vec2 view; uniform vec3 kael; varying vec2 vUv; varying float vA;
         void main() { float t = fract(uTime * 0.13 + iAt.w + iPh.x), big = 1.0 + iPh.y; vec3 p = iAt.xyz + vec3(sin(uTime * 0.5 + iPh.x * 30.0 + t * 3.0) * 0.25 * t + t * 1.1, t * 3.2, 0.0);
-          vA = step(max(abs(iAt.x - view.x) - 14.0, abs(iAt.z - view.y)), 60.0) * smoothstep(0.0, 0.12, t) * (1.0 - t) * 0.42; vUv = uv;
+          vA = step(max(abs(iAt.x - view.x) - 14.0, abs(iAt.z - view.y)), 60.0) * step(iAt.z, kael.z + 1.0) * smoothstep(0.0, 0.12, t) * (1.0 - t) * 0.42; vUv = uv;
           gl_Position = projectionMatrix * (viewMatrix * vec4(p, 1.0) + vec4(position.xy * (0.45 + t * 1.5) * big, 0.0, 0.0)); if (vA <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
       fragmentShader: 'uniform sampler2D map; uniform vec3 tone; varying vec2 vUv; varying float vA; void main() { vec2 q = floor(vUv * 14.0) / 14.0 + 0.035; float a = floor(texture2D(map, q).r * texture2D(map, q).a * 5.0 + 0.5) / 5.0; gl_FragColor = vec4(tone, a * vA); if (gl_FragColor.a < 0.01) discard; }' });
     this.smoke = new THREE.Mesh(geo, this.smokeMat); this.smoke.frustumCulled = false; this.smoke.renderOrder = 5;
@@ -152,18 +156,20 @@ export class City {
     if (!frozen) p.update(dt, camera);
     const Z = this.zoom, w = Math.min(1, dt * 9 + (focus.distanceTo(p.pos) > 12 ? 1 : 0));
     focus.x += (p.pos.x - focus.x) * w; focus.z += (p.pos.z - focus.z) * w; focus.y += (p.pos.y - focus.y) * w;
-    const look = v.set(THREE.MathUtils.clamp(focus.x, WORLD.x0 + 14, WORLD.x1 - 16), focus.y + 1, THREE.MathUtils.clamp(focus.z, WORLD.z0 + 34, WORLD.z1 - 14) - 0.6);
+    const look = v.set(THREE.MathUtils.clamp(focus.x, WORLD.x0 + 14, WORLD.x1 - 16), focus.y + 0.85, THREE.MathUtils.clamp(focus.z, WORLD.z0 + 34, WORLD.z1 - 14));
     camera.position.set(look.x, look.y + UP * Z, look.z + BACK * Z);
-    camera.lookAt(look);
+    camera.lookAt(look.x, look.y + LOOK[0], look.z + LOOK[1]);
     camera.updateMatrixWorld();
     this.light(look);
     // chỉ nạp lại vật khi máy quay đã dời đủ xa
     const cz = camera.position.z, half = Math.tan(THREE.MathUtils.degToRad(18)) * Math.max(1.2, camera.aspect), key = this.seen;
     if (!key || Math.hypot(key[0] - look.x, key[1] - look.z) > 1.2 || Math.abs(key[2] - Z) > 0.03) {
       this.seen = [look.x, look.z, Z];
-      const far = look.z - 24 * Z - 8, near = cz - 1.5;
-      this.shown = this.batch.show(look.x, near, far, 7 * Z * half * 1.9 + 6, 40 * Z * half + 8);
+      const far = look.z - SEE * Z, near = cz - 1.5;
+      this.shown = this.batch.show(look.x, near, far, 7 * Z * half * 1.9 + 6, (SEE + BACK) * Z * half + 8);
     }
+    const slope = (camera.position.y - p.pos.y) / (camera.position.z - p.pos.z), half2 = Math.tan(THREE.MathUtils.degToRad(18)) * camera.aspect * 1.1;
+    this.batch.cutaway(frozen ? 0 : dt, p.pos, slope, (d) => (BACK * Z - d) * half2, this.jump); this.jump = false;
     this.crowd.update(frozen ? 0 : dt, this.minutes, look, camera, p);
     this.talk(frozen ? 0 : dt, frozen);
     this.hud.update(this.minutes, p.pos);

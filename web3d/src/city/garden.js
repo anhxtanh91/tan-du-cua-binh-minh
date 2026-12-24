@@ -249,7 +249,7 @@ export function dress(P, t) {
   // ---- mặt nhà: dây leo góc tường, chậu cây trước cửa
   for (const h of P.houses) {
     if (h.ry) continue;
-    const poor = h.zone === 'ổ', big = h.mark || h.ring === 2;
+    const poor = h.zone === 'ổ', big = h.mark || h.ring === 2, first = P.items.length;
     if (r() < (poor ? 0.12 : 0.45)) put(`leo tường ${r() < 0.5 ? 0 : 1}`, h.x + (r() < 0.5 ? -1 : 1) * (h.w / 2 - 0.55), h.front - (big ? -0.05 : 0.02), {});
     for (const e of [-1, 1]) if (r() < (poor ? 0.1 : 0.42)) put(`chậu cây ${Math.floor(r() * 3)}`, h.x + e * (h.w / 2 - 0.7), h.front + 0.35, {});
     if (!big && r() < 0.24) { const x = h.x + (r() < 0.5 ? -1 : 1) * (h.w / 2 - 0.4); put(`thùng góc ${r() < 0.5 ? 0 : 1}`, x, h.front + 0.4, {}); }
@@ -260,6 +260,7 @@ export function dress(P, t) {
     else if (!big && r() < 0.22) put(r() < 0.6 ? 'ống máng' : 'đồ dựa tường', h.x + side * (h.w / 2 - (r() < 0.6 ? 0.3 : 0.6)), h.front + 0.02, {});
     if ((h.zone === 'giữa' || h.zone === 'cảng') && h.ring < 2 && r() < 0.16) put('cọc xích', h.x, h.front + 1.6, {});
     if (!poor && h.ring < 2) for (let i = 0; i < 2; i++) if (r() < 0.4) put('khóm cỏ', h.x + (r() - 0.5) * h.w, h.front + 0.12 + r() * 0.1, { s: 0.35 + r() * 0.2 });
+    for (const it of P.items.slice(first)) if (/^(leo tường|biển treo|giá hàng|ống máng|đồ dựa)/.test(it.id)) it.on = h.it;      // đồ gắn trên nhà hạ cùng nhà
   }
   // ---- chân tường kè: cỏ, bụi, chậu hoa
   for (const q of TERRACES) for (let x = q.x0 + 1.5; x < q.x1 - 1; x += 1.6 + r() * 2.4) if (!q.steps.some((b) => b.dir === 'S' && x > b.x0 - 1.4 && x < b.x1 + 1.4)) put(pick(['khóm bụi', 'khóm cỏ', 'khóm bụi', 'bụi', 'chậu cây 1']), x, q.z1 + 0.55, { s: 0.6 + r() * 0.35 });

@@ -218,8 +218,21 @@ function cargoStack(k) { for (const [x, y, z, s, r] of [[-0.9, 0, 0, 0.95, 0.05]
 function planterBox(k) { propFn('bồn hoa')(k); }
 /** Bờ hào: tường đá dựng xuống nước, mặt +z quay ra nước. */
 const moatBank = (k) => { k.box('bigblock', 0, -4, -0.4, 8.1, 3.95, 0.8); k.box('ashlar', 0, -0.08, -0.4, 8.1, 0.26, 1.1); };
+/** Thân bến xây vòm cuốn: cứ 4 m một nhịp, nước luồn suốt qua gầm; mặt vòm viền đá xếp hình quạt, chân trụ có mũi rẽ nước. */
+function vaults(k, len, W) {
+  const R = 1.55, foot = -1.3, rise = 0.9, s = new THREE.Shape();
+  s.moveTo(-len / 2, -0.14); s.lineTo(-len / 2, -4);
+  for (let x = -len / 2 + 2; x < len / 2; x += 4) { s.lineTo(x - R, -4); s.lineTo(x - R, foot); s.absellipse(x, foot, R, rise, Math.PI, 0, true); s.lineTo(x + R, -4); }
+  s.lineTo(len / 2, -4); s.lineTo(len / 2, -0.14);
+  k.slab('bigblock', s, -W / 2, W, { t: 0.9 });
+  for (const e of [-1, 1]) for (let x = -len / 2 + 2; x < len / 2; x += 4) {
+    const n = 11;
+    for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI, c = Math.cos(a), q = Math.sin(a), key = i === (n - 1) / 2; k.box('pale', x + c * (R + 0.13), foot + q * (rise + 0.13) - 0.22, e * (W / 2 + (key ? 0.07 : 0.03)), 0.27, 0.44, 0.2, { rz: Math.atan2(q / rise, c / R), t: key ? 1.05 : 0.8 + (i % 2) * 0.12 }); }
+    k.rod('bigblock', x + 2, -4, e * (W / 2), 0.4, 3.1, { n: 8 }); k.lathe('ashlar', x + 2, -0.9, e * (W / 2), [[0.46, 0], [0.46, 0.1], [0, 0.42]], { n: 8 });
+  }
+}
 /** Bến đá nhô ra biển: mặt lát đá, mép gờ, thang, cọc buộc. len dọc theo x. */
-const pier = (len, W = 6) => (k) => { k.box('bigblock', 0, -4, 0, len, 3.86, W); k.box('ashlar', 0, -0.16, 0, len + 0.1, 0.18, W + 0.3); for (const s of [-1, 1]) { k.box('rock', 0, 0, s * (W / 2), len, 0.16, 0.34, { t: 0.95 }); for (let x = -len / 2 + 2; x < len / 2; x += 4) { k.lathe(IRON, x, 0.1, s * (W / 2 - 0.55), [[0.22, 0], [0.15, 0.12], [0.14, 0.42], [0.22, 0.52], [0, 0.62]], { n: 8 }); k.rod('log', x + 2, -3, s * (W / 2 + 0.2), 0.16, 3.5); } } };
+const pier = (len, W = 6) => (k) => { vaults(k, len, W); k.box('ashlar', 0, -0.16, 0, len + 0.1, 0.18, W + 0.3); for (const s of [-1, 1]) { k.box('rock', 0, 0, s * (W / 2), len, 0.16, 0.34, { t: 0.95 }); for (let x = -len / 2 + 2; x < len / 2; x += 4) { k.lathe(IRON, x, 0.1, s * (W / 2 - 0.55), [[0.22, 0], [0.15, 0.12], [0.14, 0.42], [0.22, 0.52], [0, 0.62]], { n: 8 }); k.rod('log', x + 2, -3, s * (W / 2 + 0.2), 0.16, 3.5); } } };
 const quay = (k) => { k.box('bigblock', 0, -4, 0, 1.2, 3.9, 8); k.box('ashlar', 0.1, -0.1, 0, 1.5, 0.22, 8); for (const z of [-2, 2]) k.rod('log', -0.72, -3, z, 0.17, 3.5); };
 const bridgeStone = (k) => { const L = 14, W = 7.4; k.box('bigblock', 0, -0.9, 0, W, 0.86, L); for (const s of [-1, 1]) { k.box('ashlar', s * (W / 2 - 0.25), -0.1, 0, 0.5, 1, L); k.box('pale', s * (W / 2 - 0.25), 0.9, 0, 0.66, 0.16, L + 0.1); for (const z of [-L / 2, 0, L / 2]) { k.box('ashlar', s * (W / 2 - 0.25), 0, z, 0.8, 1.5, 0.8); k.box('pale', s * (W / 2 - 0.25), 1.5, z, 0.95, 0.14, 0.95); } } for (const z of [-2.2, 2.2]) k.box('bigblock', 0, -4, z, W, 3.2, 1.3); };
 /** Tường chắn hai bên dốc lên cổng trong. h: độ chênh, len: dài. */

@@ -1,7 +1,6 @@
 // Dân thành phố: ai cũng theo lịch (people.js), đi bằng đường tìm trên lưới, vẽ một lượt bằng instancing. Người ở xa Kael chỉ tính giờ tới nơi, không dò đường.
 import * as THREE from 'three';
 import { BASE, shared } from '../materials.js';
-import { cutHeight } from './batch.js';
 import { height } from './plan.js';
 import { cargoArt } from './port.js';
 import { TALK, makePeople } from './people.js';
@@ -178,7 +177,7 @@ export class Crowd {
         if (p !== this.talking) this.haul(p, dt);
       } else if (p !== this.talking) this.live(p, dt, min, view, close);
       if (p.hidden || !close || n >= MAX) continue;
-      if (p.patrol?.y != null && p.z > kael.pos.z + 0.6 && p.y - kael.pos.y > cutHeight(p.z - kael.pos.z)) continue;      // đoạn tường đang hạ xuống thì lính trên đó cũng ẩn
+      if (p.patrol?.y != null && this.sunk?.(p.x, p.z)) continue;      // đoạn tường đang hạ xuống thì lính trên đó cũng ẩn
       if (p.patrol?.y == null && !p.route) { const y = height(p.x, p.z); p.y += (y - p.y) * Math.min(1, dt * 14 + (Math.abs(y - p.y) > 1.5 ? 1 : 0)); }
       p.t += dt * (p.moving ? 7.2 * Math.max(1, p.speed * 0.55) : 6);
       const act = !p.moving && p.s.at?.[p.doing], s = p.s;
