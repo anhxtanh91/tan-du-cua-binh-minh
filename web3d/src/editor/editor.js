@@ -10,14 +10,15 @@ import { MAX_TIERS } from '../map/mesa.js';
 import { BASE } from '../materials.js';
 import { FALL_W, fallReach, fallWidth, isFall, widen as widenFall } from '../map/falls.js';
 import { CATALOG, SINK } from './catalog.js';
+import { TreeBrush } from './treeBrush.js';
 import { dropThumbs, thumb } from './thumbs.js';
 
 const CSS = `
 .ed { position: fixed; inset: 0; z-index: 40; pointer-events: none; font: 14px/1.4 'Segoe UI','Noto Sans',Tahoma,sans-serif; color: #efe6d0; user-select: none; }
 .ed button, .ed input, .ed select { font: inherit; color: inherit; }
 .ed .side { position: absolute; left: 0; top: 0; bottom: 0; width: 292px; background: #17120ef2; border-right: 2px solid #6d5330; pointer-events: auto; display: flex; flex-direction: column; }
-.ed .tabs { display: grid; grid-template-columns: repeat(4, 1fr); }
-.ed .tabs button { background: #221a13; border: 0; border-bottom: 2px solid #6d5330; padding: 10px 2px; cursor: pointer; }
+.ed .tabs { display: grid; grid-template-columns: repeat(5, auto); }
+.ed .tabs button { background: #221a13; border: 0; border-bottom: 2px solid #6d5330; padding: 10px 1px; cursor: pointer; white-space: nowrap; font-size: 13px; }
 .ed .tabs button.on { background: #4a3620; border-bottom-color: #e8b860; color: #ffe2a0; }
 .ed .body { flex: 1; overflow-y: auto; padding: 10px 12px; scrollbar-color: #6d5330 #17120e; }
 .ed h4 { margin: 12px 0 6px; font-size: 14px; color: #e8b860; font-weight: 600; }
@@ -50,6 +51,7 @@ const HINT = {
   pick: 'Bấm vào vật để chọn, giữ và kéo để dời (hoặc bấm nút Dời, phím mũi tên để nhích). R xoay, + − đổi cỡ, PageUp / PageDown nâng hạ, Delete xoá, Ctrl+D nhân đôi',
   place: 'Bấm để đặt, đặt được nhiều lần. R xoay, + − đổi cỡ, Esc thôi đặt',
   land: 'Giữ chuột trái và kéo để tô đồi, núi, suối, đường. Chọn số tầng ở bảng bên, tô lên đồi có sẵn thì đồi đổi về đúng số tầng đó. [ ] đổi cỡ cọ',
+  trees: 'Giữ chuột trái và kéo để rải cây, cả nét là một bước quay lại. [ ] đổi cỡ cọ',
   mobs: 'Bấm xuống đất để đặt chỗ ra quái. Bấm vào chỗ đã đặt để chọn, Delete để xoá',
 };
 
@@ -68,6 +70,7 @@ export class Editor {
     this.keys = new Set();
     this.rc = new THREE.Raycaster();
     this.spin = 0; this.scale = 1; this.vary = true;
+    this.trees = new TreeBrush(this);
   }
 
   // ------------------------------------------------------------ vào / ra
@@ -149,7 +152,7 @@ export class Editor {
     if (!document.getElementById('ed-css')) { const s = h('style'); s.id = 'ed-css'; s.textContent = CSS; document.head.appendChild(s); }
     const el = this.el = h('div', 'ed'), side = h('div', 'side'), tabs = h('div', 'tabs');
     this.tabEl = {};
-    for (const [id, name] of [['pick', 'Chọn'], ['place', 'Đặt vật'], ['land', 'Địa hình'], ['mobs', 'Quái']]) {
+    for (const [id, name] of [['pick', 'Chọn'], ['place', 'Đặt vật'], ['land', 'Địa hình'], ['trees', 'Vẽ cây'], ['mobs', 'Quái']]) {
       const b = this.tabEl[id] = h('button', '', name);
       b.onclick = () => this.setTab(id);
       tabs.appendChild(b);
@@ -202,7 +205,7 @@ export class Editor {
     const b = this.body;
     b.replaceChildren();
     b.scrollTop = 0;
-    if (id === 'pick') this.pickTab(b); else if (id === 'place') this.placeTab(b); else if (id === 'land') this.landTab(b); else this.mobTab(b);
+    if (id === 'pick') this.pickTab(b); else if (id === 'place') this.placeTab(b); else if (id === 'land') this.landTab(b); else if (id === 'trees') this.trees.tab(b); else this.mobTab(b);
     this.hint.textContent = HINT[id];
   }
   slider(host, name, min, max, step, get, set, unit = '') {
@@ -461,7 +464,7 @@ export class Editor {
       return;
     }
     // đang tô thì giữ nguyên độ cao lúc bắt đầu, để cọ không nhảy khi mảng đồi nhô lên dưới con trỏ
-    const g = this.drag?.k === 'land' ? this.onPlane(this.drag.h) : this.ground(this.mouse);
+    const g = this.drag?.k === 'land' || this.drag?.k === 'trees' ? this.onPlane(this.drag.h) : this.ground(this.mouse);
     if (!g) { if (this.ghost) this.ghost.obj.visible = false; return; }
     if (this.tab === 'place' && this.ghost) {
       this.ghost.obj.visible = true;
@@ -476,9 +479,13 @@ export class Editor {
     } else if (this.tab === 'land') {
       if (this.drag?.k === 'land') this.stroke(g, dt);
       this.drawRing(this.ring, g.x, this.level(g), g.z, this.size);
+    } else if (this.tab === 'trees') {
+      if (this.drag?.k === 'trees') this.trees.stroke(g);
+      this.drawRing(this.ring, g.x, this.level(g), g.z, this.trees.size);
     } else if (this.tab === 'mobs') this.drawRing(this.ring, g.x, this.level(g), g.z, this.range);
     if (this.drag?.k === 'move') this.dragTo(g);
   }
+  cornerKey(x, z) { return key(Math.round(x / CELL), Math.round(z / CELL)); }
   /** Độ cao đất gốc tại điểm trên mặt đất đã sửa. */
   level(p) {
     const T = this.map.terrain;
@@ -500,7 +507,7 @@ export class Editor {
       if (g) {
         this.landDrag(g);
       }
-    } else if (g) {
+    } else if (this.tab === 'trees') { if (g) this.trees.start(g); } else if (g) {
       const near = this.map.spawns.find((s) => Math.hypot(s.x - g.x, s.z - g.z) < 1.3);
       if (near) { this.select({ t: 'mob', s: near }); this.setTab('mobs'); } else {
         const s = { k: this.mob, x: g.x, y: g.y, z: g.z, n: this.count, r: this.range };
@@ -528,6 +535,7 @@ export class Editor {
     this.drag = null;
     if (d?.carry) this.hint.textContent = HINT[this.tab];
     if (!d) return;
+    if (d.k === 'trees') this.trees.end(d);
     if (d.k === 'land' && (d.before.size || d.hills.size || d.peaks.length !== this.map.terrain.peaks.list.length)) {
       const T = this.map.terrain, after = new Map([...d.before.keys()].map((k) => [k, T.v.get(k) ?? null])), before = d.before, box = d.box.expandByScalar(1);
       const hillsBefore = d.hills, hillsAfter = new Map([...d.hills.keys()].map((k) => [k, T.mesa.v.get(k) ?? null]));
@@ -900,10 +908,10 @@ export class Editor {
     else if (c === 'PageUp') this.lift(1);
     else if (c === 'PageDown') this.lift(-1);
     else if (c === 'Delete' || c === 'Backspace') this.del();
-    else if (c === 'BracketLeft' || c === 'BracketRight') { this.size = THREE.MathUtils.clamp(this.size + (c === 'BracketLeft' ? -0.5 : 0.5), 0.5, 30); if (this.tab === 'land') this.sizeUi(); }
+    else if (c === 'BracketLeft' || c === 'BracketRight') { const b = this.tab === 'trees' ? this.trees : this; b.size = THREE.MathUtils.clamp(b.size + (c === 'BracketLeft' ? -0.5 : 0.5), b === this ? 0.5 : 1, 30); if (b !== this || this.tab === 'land') b.sizeUi(); }
     else if (c === 'Home') { this.yaw = 0; this.pitch = 0.72; }
     else if (c === 'Escape') { if (this.drag?.carry) this.dropCarry(); else if (this.ghost) { this.setGhost(null); this.cards.forEach(([, x]) => x.classList.remove('on')); } else this.select(null); }
-    else if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(c)) this.setTab(['pick', 'place', 'land', 'mobs'][+c[5] - 1]);
+    else if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(c)) this.setTab(['pick', 'place', 'land', 'trees', 'mobs'][+c[5] - 1]);
     else return;
     e.preventDefault();
   }

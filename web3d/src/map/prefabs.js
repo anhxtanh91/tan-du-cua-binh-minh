@@ -205,7 +205,7 @@ export class Prefabs {
       }
       return grp;
     };
-    const p = { make, sprite, span, hill, kids: kids.map((k) => ({ ref: k.ref, at: k.at.clone().sub(at) })), lights, box, cols: cols.map((n) => ({ n, M: local(n) })) };
+    const p = { make, sprite, span, hill, kids: kids.map((k) => ({ ref: k.ref, at: k.at.clone().sub(at) })), lights, box, cols: cols.map((n) => ({ n, M: local(n) })), inst: sprite && meshes.every((q) => !q.src.userData.billboard) ? meshes : null };
     this.cache.set(id, p);
     return p;
   }

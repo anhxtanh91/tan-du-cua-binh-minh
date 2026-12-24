@@ -7,6 +7,7 @@ import { colliderGeometry } from '../physics.js';
 import { Prefabs } from './prefabs.js';
 import { CELL, Terrain, WATER } from './terrain.js';
 import { fitFall } from './falls.js';
+import { Grove } from './grove.js';
 import { MAX_TIERS, TIER } from './mesa.js';
 
 const DRAFT = 'tdbm_map_ch1';
@@ -44,6 +45,7 @@ export class WorldMap {
     this.host = host;
     this.group = new THREE.Group();
     world.zoneGroup('').add(this.group);
+    this.grove = new Grove(this);
     this.terrain = new Terrain(this.group, physics.colliders, world, world.creekBed());
     this.prefabs = new Prefabs(world, physics);
     this.objects = [];
@@ -94,19 +96,21 @@ export class WorldMap {
     if (!pre) { console.warn('không còn vật mẫu', o.p); return null; }
     o.dy ??= 0; o.r ??= 0; o.s ??= 1;
     o.pre = pre;
-    o.obj = pre.make();
+    o.obj = this.body(pre);
     o.made = o.p;
     this.group.add(o.obj);
     this.objects.push(o);
     this.place(o);
     return o;
   }
+  /** Hình của vật: cây đá thì chỉ là chỗ giữ vị trí, grove.js vẽ gộp. */
+  body(pre) { if (!pre.inst) return pre.make(); const g = new THREE.Group(); g.matrixAutoUpdate = false; return g; }
   place(o) {
     // thác đổi hình theo vách: mã vật đổi thì dựng lại
     if (o.made !== o.p) {
       o.obj.removeFromParent();
       o.pre = this.prefabs.get(o.p);
-      this.group.add(o.obj = o.pre.make());
+      this.group.add(o.obj = this.body(o.pre));
       o.made = o.p;
     }
     // cầu gác theo mặt bờ chứ không chìm xuống lòng sông
@@ -123,6 +127,7 @@ export class WorldMap {
       const M = m.userData.face, p = new THREE.Vector3().setFromMatrixPosition(M);
       m.matrix.makeRotationY(-o.obj.rotation.y).multiply(M).setPosition(p);
     }
+    if (o.pre.inst) { this.grove.dirty = true; o.obj.updateMatrix(); }
     o.obj.updateMatrixWorld(true);
   }
   /** Độ cao nhìn từ trên xuống: đỉnh đồi, núi (kể cả đồi đã dời), mặt nước nếu là sông hồ. */
@@ -160,6 +165,7 @@ export class WorldMap {
   remove(o) {
     this.group.remove(o.obj);
     this.objects.splice(this.objects.indexOf(o), 1);
+    this.grove.dirty = true;
   }
   erase(ref) {
     const e = this.prefabs.find(ref);
@@ -205,6 +211,7 @@ export class WorldMap {
   /** Dựng lại va chạm và đèn của các vật đặt thêm. */
   rebuild() {
     const list = [];
+    this.grove.dirty = true;
     this.world.lights = this.world.lights.filter((l) => !l.placed);
     for (const o of this.objects) {
       for (const { n, M } of o.pre.cols) list.push({ n, M: M.clone().premultiply(o.obj.matrixWorld) });
