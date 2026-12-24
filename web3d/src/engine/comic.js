@@ -1,5 +1,5 @@
-// Chữ hiệu ứng kiểu truyện tranh: chém trúng bật chữ to (CHÁT! XOẸT! RẦM!) trên nền nổ răng cưa,
-// chém trượt thì "VÈO!" mảnh, nghiêng, kèm vệt gió. Font Bangers (có dấu tiếng Việt).
+// Chữ hiệu ứng kiểu truyện tranh: chém trúng bật chữ (CHÁT! XOẸT! RẦM!), chém trượt thì "VÈO!" nghiêng kèm vệt gió.
+// Chữ trơn, nhỏ, không khung nền (người chơi yêu cầu). Font Bangers (có dấu tiếng Việt).
 import '@fontsource/bangers/latin-400.css';
 import '@fontsource/bangers/vietnamese-400.css';
 import * as THREE from 'three';
@@ -24,17 +24,6 @@ function addStyle() {
   .comic svg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: visible; }
   `;
   document.head.appendChild(st);
-}
-
-/** Hình nổ răng cưa (bong bóng "POW") làm nền cho chữ trúng đòn. */
-function burstSvg(w, h, fill) {
-  const n = 14, pts = [];
-  for (let i = 0; i < n * 2; i++) {
-    const a = (i / (n * 2)) * Math.PI * 2;
-    const r = i % 2 ? 0.62 + Math.random() * 0.08 : 0.95 + Math.random() * 0.22;
-    pts.push(`${(Math.cos(a) * r * w / 2).toFixed(1)},${(Math.sin(a) * r * h / 2).toFixed(1)}`);
-  }
-  return `<svg width="${w}" height="${h}" viewBox="${-w / 2} ${-h / 2} ${w} ${h}"><polygon points="${pts.join(' ')}" fill="${fill}" stroke="#1a0f0a" stroke-width="3" stroke-linejoin="round"/></svg>`;
 }
 
 /** Vệt gió cho chữ chém trượt. */
@@ -73,16 +62,15 @@ export class Comic {
   hit(pos, combo = 1, crit = false) {
     const big = combo >= 3 || crit;
     const word = crit ? 'CHÍ MẠNG!' : pick(HIT_WORDS[Math.min(2, combo - 1)]);
-    const size = big ? 46 : 34;
-    const w = size * (word.length * 0.62 + 1.2), h = size * 2.1;
-    const html = burstSvg(w, h, big ? '#ff7a2a' : '#ffffff') + `<b>${word}</b>`;
+    const size = big ? 28 : 22;
+    const html = `<b>${word}</b>`;
     this._add(pos, html, 'hit' + (big ? ' big' : ''), size, big ? 0.9 : 0.7, (Math.random() - 0.5) * 24, (Math.random() - 0.5) * 30);
   }
 
   /** chém trượt: dir = hướng chém trên màn hình (-1 trái, 1 phải) */
   miss(pos, dir = 1) {
     const word = pick(MISS_WORDS);
-    const size = 36;
+    const size = 20;
     this._add(pos, windSvg(size * 3, dir) + `<b>${word}</b>`, 'miss', size, 0.55, -dir * 10 + (Math.random() - 0.5) * 8, dir * 70);
   }
 
