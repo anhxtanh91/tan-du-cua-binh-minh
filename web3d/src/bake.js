@@ -1,6 +1,7 @@
 // Nạp thế giới Chương 1 đã "nướng" từ bản Godot (tests/bake_world.gd -> bake/world.json + world.bin.gz)
 // và dựng lại bằng three.js: lưới, vật liệu (kể cả các shader riêng của game), sprite, đèn, va chạm.
 import * as THREE from 'three';
+import { boneMesh } from './map/bones.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { tex, srgb, shared, BASE, DIG_PARS, digCut, digCutLow, digStream } from './materials.js';
 
@@ -676,6 +677,13 @@ export class BakedWorld {
   buildMesh(n) {
     const md = this.d.meshes[n.mesh];
     if (!md) return null;
+    const mo = this.d.materials[n.mo >= 0 ? n.mo : md.surfs[0]?.mat];
+    if (mo && !mo.tex && /^(Box|Cylinder)Mesh$/.test(md.cls)) {
+      const g = this.geo(n.mesh, 0);
+      if (!g.boundingBox) g.computeBoundingBox();
+      const bone = boneMesh(n, mo, g.boundingBox);
+      if (bone) return bone;
+    }
     const grp = new THREE.Group();
     md.surfs.forEach((s, si) => {
       const g = this.geo(n.mesh, si);

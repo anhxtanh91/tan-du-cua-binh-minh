@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CELL, KINDS, kindOf, leafAtlas } from './leafArt.js';
 import { rustle } from '../engine/audio.js';
 
-const MAX = 1000, PX = 0.031;            // số mảnh nhiều nhất cùng lúc, cỡ một điểm ảnh (m) như ảnh bụi cỏ
+const MAX = 1000, PX = 0.017;            // số mảnh nhiều nhất cùng lúc, cỡ một điểm ảnh của lá (m), nhỏ hơn ảnh bụi để lá không to quá
 const REGROW = 180, FAR = 25;           // mọc lại sau 3 phút, khi Kael đã đi xa
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const HEAVY = new Set(['canh', 'gai', 'nhanh', 'hoa']);
