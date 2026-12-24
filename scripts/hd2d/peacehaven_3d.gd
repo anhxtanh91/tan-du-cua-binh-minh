@@ -3077,6 +3077,9 @@ func _compute_cam_desired() -> Vector3:
 	return zoff + Vector3(clampf(lp.x * 0.45, -3.5, 3.5), 0.85, clampf(lp.z * 0.45, -3.0, 3.0))
 
 
+const SPRITE_DEPTH_PULL := 0.45
+
+
 func _update_camera(delta: float) -> void:
 	if not _cinematic_lock:
 		_cam_target = _cam_target.lerp(_compute_cam_desired(), clampf(delta * 5.2, 0.0, 1.0))
@@ -3088,6 +3091,10 @@ func _update_camera(delta: float) -> void:
 			_shake_amp = 0.0
 	_cam.position = _cam.position.lerp(_cam_target + _cam_offset, clampf(delta * 5.5, 0.0, 1.0)) + sv
 	_cam.look_at(_cam.position - _cam_offset + _cam_look_add - sv, Vector3.UP)
+	# v1.04j: đẩy hình Kael về phía camera dọc tia nhìn (trên màn hình không đổi chỗ) để bậc thang,
+	# mép tầng hay ván cầu ngay dưới chân không vẽ đè lên nửa người khi đi lên dốc
+	if _player_spr != null:
+		_player_spr.position = _cam.global_transform.basis.z * SPRITE_DEPTH_PULL
 
 
 ## Người dùng: chưa nhận nhiệm vụ (Lyra chưa nhờ hái) thì không hiện đếm "x/3".

@@ -38,6 +38,9 @@ var _leaf_fall: CPUParticles3D = null
 var _wither_mats: Dictionary = {}   # vật liệu cỏ dùng chung -> bản riêng của rừng Dawnlight để nhuộm khô
 var _soren_grave: Node3D
 var _clara_spirit: Sprite3D
+var _refugee_foe: Node3D = null      # SQ_03 nhánh A: người đàn ông tị nạn liều mạng đánh Kael
+var _refugee_corpse: Node3D = null
+var _curse_i: int = 0
 var world = null  # ch1_world.gd: rương, sói rừng, trùm tự do (không cần nhận nhiệm vụ)
 
 
@@ -463,13 +466,7 @@ func refresh() -> void:
 		if str(c.name).begins_with("jar"):
 			(c as Node3D).visible = bool(SaveManager.flag("apothecary_shop_open"))
 
-	# Nhóm tị nạn: nhánh A bị đẩy vào rừng sâu
-	for n in h._npcs:
-		if str(n["zone"]) == "wagon":
-			(n["node"] as Node3D).visible = sq("sq03") != "SEIZED_GRAIN"
-	var sacks: Array = h._zone_refs["wagon"]["sacks"]
-	for sk in sacks:
-		(sk as Node3D).visible = sq("sq03") != "SEIZED_GRAIN"
+	_refresh_refugees()
 	# Bóng Ma Tinh Nhuệ (nhánh B của SQ_04) chỉ tuần tra ban đêm
 	if sq("sq04") == "COVERED_SOREN" and st("sq04") >= 3:
 		_spawn_elite_ghost()
@@ -527,7 +524,7 @@ func interactable_ok(id: String) -> bool:
 		"sq_camp_chest":
 			return bool(SaveManager.flag("bandit_camp_cleared")) and not SaveManager.has_item("item_clara_silver_ring") and sq("sq02") == "NOT_STARTED"
 		"sq_wagon_sacks":
-			return st("sq03") <= 1
+			return st("sq03") <= 1 and sq("sq03") != "SEIZED_GRAIN"
 	return true
 
 
@@ -716,7 +713,9 @@ func talk(id: String) -> bool:
 		"bram":
 			return await _sq03_bram()
 		"refugee_man", "refugee_woman", "refugee_kid1", "refugee_kid2":
-			if st("sq03") <= 1:
+			if sq("sq03") == "SEIZED_GRAIN":
+				await _refugee_curse(id)
+			elif st("sq03") <= 1:
 				await _sq03_wagon()
 			elif sq("sq03") == "SPARED_REFUGEES":
 				await h._say([["Người Đàn Ông Tị Nạn", "Cảm ơn anh... cả nhà tôi sẽ sống sót qua mùa đông này."]])
@@ -1134,7 +1133,7 @@ func _sq03_bram() -> bool:
 
 
 func _sq03_wagon() -> void:
-	if st("sq03") > 1:
+	if st("sq03") > 1 or sq("sq03") == "SEIZED_GRAIN":
 		return
 	if st("sq03") == 0:
 		SaveManager.s("ch01_side/sq03_early", true)
@@ -1146,18 +1145,20 @@ func _sq03_wagon() -> void:
 	])
 	var k: int = await _choose(["Giao số lúa này ra.", "Cứ giữ lấy mà sống."])
 	if k == 0:
-		await h._say([["Kael", "Giao số lúa này ra."]])
+		# v1.04j (người dùng): ông ấy chống cự, hét lên rồi lao vào đánh Kael
+		await h._say([
+			["Kael", "Giao số lúa này ra."],
+			["Người Đàn Ông Tị Nạn", "Giao ra thì cả nhà ta cũng chết đói, chết cóng ngoài rừng... Đằng nào cũng chết, ta liều mạng với mi!"],
+		])
 		set_sq("sq03", "SEIZED_GRAIN")
 		SaveManager.add_axis("human_sacrifice", 2)
-		SaveManager.give_item("item_vance_grain_sacks")
-		for n in h._npcs:
-			if str(n["zone"]) == "wagon":
-				var node: Node3D = n["node"]
-				var tw: Tween = h.create_tween()
-				tw.tween_property(node, "position", node.position + Vector3(-3.0, 0.0, -6.0), 1.6)
-		await h.get_tree().create_timer(1.7).timeout
+		set_st("sq03_fight", 1)
 		refresh()
-		h._toast("Mang 3 bao hạt giống về cho Bramwell.")
+		h._play_sfx("clang", -10.0, 0.8)
+		h._toast("Người đàn ông tị nạn vớ lấy cây gậy, lao vào Kael!")
+		h._cinematic_lock = false
+		h._sync_hud()
+		return
 	else:
 		await h._say([
 			["Kael", "Cứ giữ lấy mà sống."],
@@ -1170,6 +1171,147 @@ func _sq03_wagon() -> void:
 	set_st("sq03", 2)
 	h._cinematic_lock = false
 	h._sync_hud()
+
+
+## SQ_03 nhánh A: trận đánh với người đàn ông tị nạn, xác ông, vợ con ôm xác khóc.
+## ch01_side/sq03_fight: 0 chưa đánh (hoặc bản lưu cũ), 1 đang đánh, 2 ông đã chết.
+const REFUGEE_HOME := Vector3(0.7, 0.0, 2.3)
+const MOURN_OFFS := {"refugee_woman": Vector3(-0.75, 0.0, 0.35), "refugee_kid1": Vector3(0.8, 0.0, 0.3), "refugee_kid2": Vector3(0.1, 0.0, -0.55)}
+
+
+func _refresh_refugees() -> void:
+	var seized: bool = sq("sq03") == "SEIZED_GRAIN"
+	var fight: int = st("sq03_fight")
+	var cpos: Vector3 = Vector3(float(SaveManager.g("ch01_side/refugee_cx", REFUGEE_HOME.x)), 0.0, float(SaveManager.g("ch01_side/refugee_cz", REFUGEE_HOME.z)))
+	for n in h._npcs:
+		if str(n["zone"]) != "wagon":
+			continue
+		var node: Node3D = n["node"]
+		var id: String = str(n["id"])
+		if not seized:
+			node.visible = true
+		elif fight == 0:
+			node.visible = false            # bản lưu cũ: cả nhà đã bị đuổi vào rừng sâu
+		elif id == "refugee_man":
+			node.visible = false            # ông thành kẻ địch (đang đánh) hoặc đã nằm xuống
+		else:
+			node.visible = true
+			if fight == 2 and MOURN_OFFS.has(id):
+				node.position = cpos + MOURN_OFFS[id]
+				_face_to(n, cpos)
+	var sacks: Array = h._zone_refs["wagon"]["sacks"]
+	for sk in sacks:
+		(sk as Node3D).visible = not seized or fight == 1
+	if seized and fight == 1 and (_refugee_foe == null or not is_instance_valid(_refugee_foe)):
+		_spawn_refugee_foe()
+	if seized and fight == 2 and _refugee_corpse == null:
+		_refugee_corpse = _build_refugee_corpse(cpos)
+
+
+func _face_to(n: Dictionary, target: Vector3) -> void:
+	var node: Node3D = n["node"]
+	var v: Vector2 = Vector2(target.x - node.position.x, target.z - node.position.z)
+	if v.length() < 0.05:
+		return
+	n["dir"] = h._vec_to_dir8(v)
+	n["moving"] = false
+	(n["spr"] as Sprite3D).frame_coords = Vector2i(0, int(n["dir"]))
+
+
+func _spawn_refugee_foe() -> void:
+	var cfg: Dictionary = {"display_name": "Người Đàn Ông Tị Nạn", "sheet_path": "res://assets/anim8/porter.png",
+		"max_hp": 70.0, "dmg": 7.0, "speed": 3.0, "aggro": 16.0, "leash": 30.0, "windup_t": 0.5, "cd_base": 1.4,
+		"gold_drop": 0, "bar_color": Color(0.90, 0.62, 0.30), "bounds": Rect2(-11.0, -8.5, 22.0, 17.0)}
+	_refugee_foe = _spawn_enemy("wagon", "refugee", cfg, REFUGEE_HOME)
+	_refugee_foe.died.connect(_on_refugee_died)
+
+
+func _build_refugee_corpse(pos: Vector3) -> Node3D:
+	var root: Node3D = Node3D.new()
+	root.name = "refugee_corpse"
+	root.position = pos
+	h._zone_roots["wagon"].add_child(root)
+	# vũng máu dưới thân
+	var pool: MeshInstance3D = MeshInstance3D.new()
+	var pm: PlaneMesh = PlaneMesh.new()
+	pm.size = Vector2(1.5, 0.8)
+	pool.mesh = pm
+	var bm: StandardMaterial3D = StandardMaterial3D.new()
+	bm.albedo_color = Color(0.32, 0.05, 0.05, 0.85)
+	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pool.material_override = bm
+	pool.position = Vector3(0.05, 0.015, 0.05)
+	root.add_child(pool)
+	# thân người nằm nghiêng (khung đứng xoay ngang như Kael nằm giường), mắt nhắm, sắc tái
+	var spr: Sprite3D = Sprite3D.new()
+	spr.texture = load("res://assets/anim8/porter.png")
+	spr.hframes = 12
+	spr.vframes = 16
+	spr.frame_coords = Vector2i(0, 2)
+	spr.pixel_size = 0.035
+	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	spr.shaded = true
+	spr.modulate = Color(0.80, 0.76, 0.76)
+	spr.rotation_degrees = Vector3(-55.0, 0.0, 90.0)
+	spr.position = Vector3(0.0, 0.22, 0.0)
+	root.add_child(spr)
+	return root
+
+
+func _on_refugee_died() -> void:
+	var pos: Vector3 = _refugee_foe.position if is_instance_valid(_refugee_foe) else REFUGEE_HOME
+	pos.y = 0.0
+	SaveManager.s("ch01_side/refugee_cx", pos.x)
+	SaveManager.s("ch01_side/refugee_cz", pos.z)
+	set_st("sq03_fight", 2)
+	h._cinematic_lock = true
+	_refugee_corpse = _build_refugee_corpse(pos)
+	# vợ con lao tới ôm xác ông
+	var tw: Tween = h.create_tween().set_parallel(true)
+	for n in h._npcs:
+		var id: String = str(n["id"])
+		if str(n["zone"]) == "wagon" and MOURN_OFFS.has(id):
+			n["moving"] = true
+			_face_to(n, pos)
+			n["moving"] = true
+			tw.tween_property(n["node"], "position", pos + MOURN_OFFS[id], 0.9)
+	await tw.finished
+	for n in h._npcs:
+		if str(n["zone"]) == "wagon" and MOURN_OFFS.has(str(n["id"])):
+			_face_to(n, pos)
+	await h._say([
+		["Người phụ nữ tị nạn", "Không... KHÔNG! Anh ơi! Anh mở mắt ra đi anh... đừng bỏ mẹ con em lại giữa rừng thế này!"],
+		["Đứa trẻ tị nạn", "Cha ơi! Cha dậy đi cha... con không kêu đói nữa đâu, cha dậy đi mà!"],
+		["", "Ba mẹ con ôm chặt lấy thân người đã lạnh dần, tiếng khóc vọng khắp khu rừng."],
+	])
+	SaveManager.give_item("item_vance_grain_sacks")
+	set_st("sq03", 2)
+	refresh()
+	h._cinematic_lock = false
+	h._toast("Lấy được 3 bao hạt giống. Mang về cho Bramwell.")
+	h._sync_hud()
+
+
+## Nói chuyện với vợ con người đàn ông sau khi ông chết: họ chửi Kael.
+func _refugee_curse(id: String) -> void:
+	if st("sq03_fight") != 2:
+		await h._say([["Người phụ nữ tị nạn", "Đừng! Xin anh đừng giết chồng tôi!"]])
+		return
+	var woman: Array = [
+		"Đồ sát nhân! Mi giết chồng ta chỉ vì mấy bao lúa mục... Cầu cho thứ lúa đó nghẹn chết mi!",
+		"Cút đi! Đừng có lại gần con ta, đồ quỷ đội lốt người!",
+		"Mi đeo kiếm để bảo vệ ai hả? Bảo vệ kho thóc của bọn nhà giàu à? Đồ chó săn!",
+	]
+	var kid: Array = [
+		"Trả cha cho cháu! Đồ ác nhân!",
+		"Mẹ bảo chú là quái vật... Quái vật cút đi!",
+		"Cháu ghét chú! Cháu sẽ lớn lên rồi báo thù cho cha!",
+	]
+	var lines: Array = woman if id == "refugee_woman" else kid
+	var who: String = "Người phụ nữ tị nạn" if id == "refugee_woman" else "Đứa trẻ tị nạn"
+	await h._say([[who, lines[_curse_i % lines.size()]]])
+	_curse_i += 1
 
 
 # ------------------------------------------------------------------------------ SQ_04

@@ -387,7 +387,44 @@ static func _free_spot(p: Vector2, lines: Dictionary, stream: PackedVector2Array
 
 
 ## Mặt đất lưới cao độ: phẳng ở y=0, lòng suối lõm sâu ~1 m với bờ dốc, đất bùn sẫm màu gần nước.
+## Pháp tuyến suối lấy trung bình ±9 điểm (dùng chung cho vách khe và mặt đất).
+static func _stream_normals(stream: PackedVector2Array) -> PackedVector2Array:
+	var n: int = stream.size()
+	var nrms: PackedVector2Array = PackedVector2Array()
+	nrms.resize(n)
+	for i in range(n):
+		var a: Vector2 = stream[maxi(i - 9, 0)]
+		var b: Vector2 = stream[mini(i + 9, n - 1)]
+		var d: Vector2 = (b - a).normalized()
+		nrms[i] = Vector2(-d.y, d.x)
+	return nrms
+
+
+## Đa giác miệng khe: mép trong mặt cỏ của vách trên cùng, hai bờ nối thành vòng kín.
+static func _ravine_rim(stream: PackedVector2Array) -> PackedVector2Array:
+	var nrms: PackedVector2Array = _stream_normals(stream)
+	var n: int = stream.size()
+	var top_t: int = RAVINE_TIERS.size() - 1
+	var left: PackedVector2Array = PackedVector2Array()
+	var right: PackedVector2Array = PackedVector2Array()
+	var acc: float = 0.0
+	for i in range(n):
+		if i > 0:
+			acc += stream[i].distance_to(stream[i - 1])
+		for side in [1.0, -1.0]:
+			var r: float = float(RAVINE_TIERS[top_t][0]) + _wob(acc, side, top_t) - 0.18
+			var q: Vector2 = stream[i] + nrms[i] * side * r
+			if side > 0.0:
+				left.append(q)
+			else:
+				right.append(q)
+	right.reverse()
+	left.append_array(right)
+	return left
+
+
 static func _build_ground(parent: Node3D, stream: PackedVector2Array) -> void:
+	var rim: PackedVector2Array = _ravine_rim(stream)
 	var x0: float = RECT.position.x - 14.0
 	var x1: float = RECT.end.x + 14.0
 	var z0: float = RECT.position.y - 22.0
@@ -413,7 +450,13 @@ static func _build_ground(parent: Node3D, stream: PackedVector2Array) -> void:
 				var index := iz*(nx+1)+ix
 				var v := Vector2(x0+ix,z0+iz)-a
 				var d := (v-ab*clampf(v.dot(ab)*inv,0.0,1.0)).length()
-				hts[index] = minf(hts[index],-4.3*(1.0-smoothstep(4.0,RAVINE_R-0.05,d)))
+				var depth := 1.0-smoothstep(4.0,RAVINE_R-0.05,d)
+				# v1.04j (người dùng: "thủng lỗ", lộ nước suối qua mặt cỏ): ở khúc cua mép vách dựng theo pháp
+				# tuyến trung bình nên lệch khỏi khoảng cách thật tới suối; ngoài mép vách thật chỉ hạ 3 cm
+				# (ngay dưới vành cỏ mép khe) thay vì hạ sâu.
+				if depth > 0.0 and not Geometry2D.is_point_in_polygon(Vector2(x0+ix,z0+iz),rim):
+					depth = 0.007
+				hts[index] = minf(hts[index],-4.3*depth)
 	# A single indexed heightfield with coarser outer cells. The outermost
 	# cells meet the detailed river mesh at exactly the same vertex indices.
 	var st := SurfaceTool.new()
@@ -780,13 +823,10 @@ static func _build_ravine(parent: Node3D, stream: PackedVector2Array) -> void:
 		if i > 0:
 			acc += stream[i].distance_to(stream[i - 1])
 		arc[i] = acc
-		# pháp tuyến lấy trung bình trên ~7 m dọc suối: ở khúc cua gắt, pháp tuyến tức thời làm các vòng vách
-		# (bán kính tới 6.5 m) gập ngược lên nhau và mép cỏ lòi ra ngoài đất (người dùng: "rễ cỏ mọc ra ngoài
-		# đất bay trên trời"). Cửa sổ ±9 điểm (0.8 m/điểm) làm hết chỗ gập.
-		var a: Vector2 = stream[maxi(i - 9, 0)]
-		var b: Vector2 = stream[mini(i + 9, n - 1)]
-		var d: Vector2 = (b - a).normalized()
-		nrms[i] = Vector2(-d.y, d.x)
+	# pháp tuyến lấy trung bình trên ~7 m dọc suối: ở khúc cua gắt, pháp tuyến tức thời làm các vòng vách
+	# (bán kính tới 6.5 m) gập ngược lên nhau và mép cỏ lòi ra ngoài đất (người dùng: "rễ cỏ mọc ra ngoài
+	# đất bay trên trời"). Cửa sổ ±9 điểm (0.8 m/điểm) làm hết chỗ gập.
+	nrms = _stream_normals(stream)
 	var walls: SurfaceTool = SurfaceTool.new()
 	walls.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var tops: SurfaceTool = SurfaceTool.new()

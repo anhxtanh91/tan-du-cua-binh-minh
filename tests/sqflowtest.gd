@@ -84,6 +84,27 @@ func idle() -> void:
 		await wait(0.2)
 
 
+## SQ_03 nhánh A: người đàn ông tị nạn liều mạng đánh Kael; hạ ông rồi chờ cảnh vợ con ôm xác
+func kill_refugee() -> void:
+	var s = sc._side
+	await wait(1.2)
+	await shot("11b_ti_nan_lao_vao")
+	var f: Node3D = s._refugee_foe
+	f.hp = 5.0
+	sc._player.position = f.global_position + Vector3(0.0, 0.05, 1.2)
+	f.take_hit(10.0)
+	shoot_dialog = "11c_vo_con_om_xac"
+	await wait(1.0)
+	await idle()
+	sc._player.position = f.global_position + Vector3(0.6, 0.05, 2.6)
+	await wait(0.8)
+	await shot("11d_sau_tran")
+	picks = [0]
+	shoot_dialog = "11e_vo_chui"
+	await npc("refugee_woman")
+	await idle()
+
+
 func kill_boss() -> void:
 	var s = sc._side
 	var t: float = 0.0
@@ -171,6 +192,8 @@ func _run() -> void:
 	picks = [pk]
 	shoot_dialog = "11_lua_chon_ti_nan"
 	await obj("sq_wagon_sacks")
+	if pk == 0:
+		await kill_refugee()
 	await goto("village", Vector3(8.0, 0.05, 2.0))
 	await npc("bram")
 	print("SQ03 ", SaveManager.g("ch01_side_quests"), " bram_trade=", SaveManager.g("ch01_side/bram_trade"))

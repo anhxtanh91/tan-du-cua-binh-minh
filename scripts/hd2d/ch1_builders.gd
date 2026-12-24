@@ -1312,6 +1312,9 @@ static func build_stone_well(parent: Node3D, pos: Vector3, mat_stone: Material, 
 		w.scale = Vector3.ONE * 0.82
 	w.position = pos
 	parent.add_child(w)
+	# v1.04j: mái giếng che Kael khi Kael đi lên bậc thang phía sau giếng -> mờ đi như nhà
+	w.add_to_group("occluder_house")
+	w.set_meta("fade_width", 2.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242
 	var shaft_m := _well_tex("shaft")
