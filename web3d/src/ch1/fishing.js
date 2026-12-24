@@ -13,6 +13,7 @@ const WAIT = 0, BITE = 1, REEL = 2, END = 3, HAUL = 4;
 // All heights measured from the bottom of a 178px water column.
 const HEIGHT = 178;
 
+const SHIFT = 136;                  // khung kéo cá cũng vậy
 const CARD = 92;                    // thẻ khoe cá lệch sang phải, chừa chỗ cho Kael đang đỡ cá
 
 const DEPTHS = ['387780', '2c646e', '285860', '214952', '1d424e', '1c3d4b', '183743', '142f3a', '112a36'];
@@ -54,21 +55,21 @@ export class Fishing extends CanvasLayer {
   paint() {
     const t = this.clock;
     if (this.phase === REEL) {
-      this.rect(185, 5, 110, 207, 'd4ac65');
-      this.rect(187, 7, 106, 203, '10222b');
-      this.caption(this.place, 21, 11, 'ffdc94');
+      this.rect(185 + SHIFT, 5, 110, 207, 'd4ac65');
+      this.rect(187 + SHIFT, 7, 106, 203, '10222b');
+      this.text(this.place, 240 + SHIFT, 21, 11, 'ffdc94');
       for (let i = 0; i < 9; i++) {
-        this.rect(194, 26 + i * 20, 70, 20, DEPTHS[i]);
-        this.rect(194, 26 + i * 20, 6, 1, 'bdc8ae');
-        this.rect(204 + fposmod(i * 23, 52), 203 - fposmod(i * 37 + t * 21, 172), 2, 2, '86bbc6');
+        this.rect(194 + SHIFT, 26 + i * 20, 70, 20, DEPTHS[i]);
+        this.rect(194 + SHIFT, 26 + i * 20, 6, 1, 'bdc8ae');
+        this.rect(204 + SHIFT + fposmod(i * 23, 52), 203 - fposmod(i * 37 + t * 21, 172), 2, 2, '86bbc6');
       }
       const r = this.radius(), top = 204 - this.marker - r, inside = Math.abs(this.marker - this.target) <= r;
-      this.rect(196, top, 66, 2 * r, inside ? '67db9c99' : '65bf8d55');
-      for (const y of [top, top + 2 * r - 2]) this.rect(196, y, 66, 2, 'aaf5b7');
-      const y = 204 - this.target, x = 228 + Math.sin(t * 6) * 4, tone = TONE[this.prey.rare];
+      this.rect(196 + SHIFT, top, 66, 2 * r, inside ? '67db9c99' : '65bf8d55');
+      for (const y of [top, top + 2 * r - 2]) this.rect(196 + SHIFT, y, 66, 2, 'aaf5b7');
+      const y = 204 - this.target, x = 228 + SHIFT + Math.sin(t * 6) * 4, tone = TONE[this.prey.rare];
       this.fish(this.prey, x, y, 0.5, t, { tone: [0, 2, 4].map((i) => parseInt(tone.slice(i, i + 2), 16)), k: inside ? 0.6 : 1 });
-      this.rect(271, 26, 14, 178, '071218');
-      this.rect(273, 204 - 178 * this.progress, 10, 178 * this.progress, inside ? 'ffcc65' : 'df8164');
+      this.rect(271 + SHIFT, 26, 14, 178, '071218');
+      this.rect(273 + SHIFT, 204 - 178 * this.progress, 10, 178 * this.progress, inside ? 'ffcc65' : 'df8164');
       this.rect(62, 215, 356, 46, '0c1b25f5');
       this.caption('Giữ F để nâng  •  Thả để hạ  •  X để rời', 233, 12, 'fcdaa1');
       this.caption($fmt('Giữ cá trong vùng xanh   ·   %d%%', $int(this.progress * 100)), 251, 11, 'a8e1cc');
@@ -76,18 +77,20 @@ export class Fishing extends CanvasLayer {
     }
     if (this.phase === HAUL) return;
     if (this.phase === END && this.got) { this.paintCatch(); return; }
-    this.rect(60, 139, 360, 113, 'd9b477');
-    this.rect(61, 140, 358, 111, '0d1b24');
-    this.caption(this.place, 157, 12, 'ffdf9b');
-    WAVES.forEach((c, i) => this.rect(69, 163 + i * 7, 342, 7, c));
-    for (let i = 0; i < 36; i++) this.rect(72 + fposmod(i * 97 + t * 13, 318), 167 + ((i * 19) % 29), 5 + (i % 12), 1, '84d5c990');
-    const x = 240 + 6 * Math.sin(t * 2), y = 182 + 2 * Math.sin(t * 4) + (this.phase === BITE ? 11 : 0);
-    this.panel.draw_line(new Vector2(80, 164), new Vector2(x, y), new Color('f9efc5'), 1);
-    for (let i = 0; i < 3; i++) this.panel.draw_arc(new Vector2(x, 188), 3 + fposmod(t * 10 + 5 * i, 15), 0, Math.PI * 2, 20, new Color('a1edd788'));
+    // khung chờ nằm bên phải, chừa chỗ cho Kael đang cầm cần
+    const mid = 366, L = 262;
+    this.rect(L, 100, 208, 113, 'd9b477');
+    this.rect(L + 1, 101, 206, 111, '0d1b24');
+    this.text(this.place, mid, 118, 12, 'ffdf9b');
+    WAVES.forEach((c, i) => this.rect(L + 9, 124 + i * 7, 190, 7, c));
+    for (let i = 0; i < 22; i++) this.rect(L + 11 + fposmod(i * 97 + t * 13, 172), 128 + ((i * 19) % 29), 5 + (i % 10), 1, '84d5c990');
+    const x = mid + 6 * Math.sin(t * 2), y = 143 + 2 * Math.sin(t * 4) + (this.phase === BITE ? 11 : 0);
+    this.panel.draw_line(new Vector2(L + 12, 125), new Vector2(x, y), new Color('f9efc5'), 1);
+    for (let i = 0; i < 3; i++) this.panel.draw_arc(new Vector2(x, 149), 3 + fposmod(t * 10 + 5 * i, 15), 0, Math.PI * 2, 20, new Color('a1edd788'));
     this.rect(x - 3, y - 7, 6, 7, 'f95f40');
     this.rect(x - 3, y, 6, 5, 'fff6cb');
-    this.caption(this.message, 216, 13, this.phase === BITE ? 'ffcd73' : 'fff2d4');
-    this.caption((this.phase === WAIT ? 'F khi phao chìm' : this.phase === BITE ? 'F  •  Giật cần' : 'F  •  Thả lại') + '       X  •  Rời đi', 238, 11, '93d8cb');
+    this.text(this.message, mid, 178, 12, this.phase === BITE ? 'ffcd73' : 'fff2d4');
+    this.text((this.phase === WAIT ? 'F khi phao chìm' : this.phase === BITE ? 'F  •  Giật cần' : 'F  •  Thả lại') + '       X  •  Rời đi', mid, 200, 10, '93d8cb');
   }
 
   /** Con cá đang quẫy, tâm ở (x, y), mỗi điểm ảnh rộng s. */
@@ -124,6 +127,7 @@ export class Fishing extends CanvasLayer {
     }
     this.spot = where;
     this.show();
+    this.stage?.open();
     this.get_tree().paused = true;
     this.set_process(true);
     this.cast();
@@ -132,7 +136,7 @@ export class Fishing extends CanvasLayer {
   cast() {
     this.phase = WAIT;
     this.got = null;
-    this.stage?.end();
+    this.stage?.cast();
     this.prey = bite(this.spot, this.hour(), this.sky(), this.rng.randf());
     this.timer = randf_range(1.3, 3.4);
     this.progress = 0.3;
@@ -238,7 +242,7 @@ export class Fishing extends CanvasLayer {
   _process(dt) {
     this.clock += dt;
     this.timer -= dt;
-    this.stage?.update(dt);
+    this.stage?.update(dt, this.phase, (this.target - HEIGHT / 2) / (HEIGHT / 2));
     if (this.phase === HAUL) {
       if (this.stage.done) this.finish('');
     } else if (this.phase === REEL) {

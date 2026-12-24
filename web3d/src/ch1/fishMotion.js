@@ -135,7 +135,7 @@ const MOVES = {
 };
 export const HAS_MOVE = Object.keys(MOVES);
 /** Những con vẽ đầu hướng lên trên thay vì quay sang trái. */
-const UPRIGHT = new Set(['crawfish', 'softshell', 'snapping', 'frog', 'mitten_crab', 'sea_angel', 'seahorse', 'squid', 'ray']);
+export const UPRIGHT = new Set(['crawfish', 'softshell', 'snapping', 'frog', 'mitten_crab', 'sea_angel', 'seahorse', 'squid', 'ray']);
 
 const cells = new Map();
 /** Đọc điểm ảnh của một ô hình và khuôn khổ con cá trong đó. */
