@@ -18,8 +18,9 @@ import { GS } from '../ch1/gameState.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import { WitherView } from '../ch1/witherView.js';
 import { loadMapData, WorldMap } from '../map/worldMap.js';
-import { buildFrontier, extendData } from '../map/frontier.js';
-import { SOIL_TEX, waterMaterial } from '../map/terrain.js';
+import { LAND, buildFrontier, extendData } from '../map/frontier.js';
+import { CELL, SOIL_TEX } from '../map/terrain.js';
+import { SeaSound } from '../map/sea.js';
 import { Weather } from '../map/weather.js';
 import { Editor } from '../editor/editor.js';
 
@@ -93,7 +94,8 @@ export class Chapter1 {
 
     this.map = host.map = new WorldMap(this.world, this.physics, host, this.mapData);
     host.water = new Water(this.world, this.map.terrain);
-    buildFrontier(this.world, waterMaterial());
+    this.coast = buildFrontier(this.world, CELL);
+    this.surf = new SeaSound(this.map.terrain, LAND.x0, CELL);
     this.weather = new Weather(this);
     this.editor = new Editor(this);
 
@@ -174,6 +176,7 @@ export class Chapter1 {
 
   // ------------------------------------------------------------ mỗi khung hình
   update(dt) {
+    this.coast(this.map.terrain);
     if (this.editor.on) { this.editor.update(dt); return; }
     const h = this.host, p = h._player;
     Input.keys = this.g.keys;
@@ -193,6 +196,7 @@ export class Chapter1 {
     }
     if (!tree.paused) this.map.update(dt);
     this.weather.update(tree.paused ? 0 : dt, pos, out);
+    this.surf.update(dt, pos, out);
     for (const [z, grp] of Object.entries(this.world.zones)) grp.visible = z === '' ? out : !!h._zone_roots[z]?.visible;
     const lights = syncTree(h, this.camera);
     this.light(out, pos, lights);
@@ -284,6 +288,7 @@ export class Chapter1 {
   dispose() {
     this.editor?.dispose();
     this.weather?.dispose();
+    this.surf?.stop();
     SaveManager.frozen = false;
     removeEventListener('keydown', this.onKey);
     this.g.renderer.domElement.removeEventListener('mousedown', this.onMouse);

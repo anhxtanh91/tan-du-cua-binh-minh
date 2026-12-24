@@ -107,6 +107,30 @@ export class RainSound {
   stop() { if (this.src) { this.src.stop(); this.src.disconnect(); this.gain.disconnect(); this.src = null; this.quiet = 0; } }
 }
 
+/** Tiếng sóng biển: tiếng ồn trầm phập phồng theo nhịp sóng (beat 0..1). */
+export class SurfSound {
+  set(k, beat) {
+    if (ctx.state !== 'running') return;
+    if (!this.src) {
+      if (k < 0.01) return;
+      const n = ctx.sampleRate * 4, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+      let low = 0;
+      for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; low += (w - low) * 0.08; d[i] = low * 2.2 + w * 0.16; }
+      for (let i = 0, m = ctx.sampleRate / 4; i < m; i++) d[i] = d[i] * (i / m) + d[n - 1 - i] * (1 - i / m);
+      this.src = ctx.createBufferSource(); this.src.buffer = b; this.src.loop = true;
+      this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 900;
+      this.gain = ctx.createGain(); this.gain.gain.value = 0;
+      this.src.connect(this.lp).connect(this.gain).connect(master);
+      this.src.start();
+    }
+    if (k < 0.01) { this.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.3); if ((this.quiet = (this.quiet ?? 0) + 1) > 240) this.stop(); return; }
+    this.quiet = 0;
+    this.gain.gain.setTargetAtTime(k * k * (0.10 + 0.24 * beat), ctx.currentTime, 0.25);
+    this.lp.frequency.setTargetAtTime(600 + 2600 * beat * beat, ctx.currentTime, 0.25);
+  }
+  stop() { if (this.src) { this.src.stop(); this.src.disconnect(); this.gain.disconnect(); this.src = null; this.quiet = 0; } }
+}
+
 /** Sấm: near 1 là nổ ngay cạnh (tiếng rách rồi rền), 0 là ầm ì từ xa. */
 export function thunder(near = 0, vol = 1) {
   if (ctx.state !== 'running') return;

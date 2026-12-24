@@ -11,7 +11,7 @@ import { lightAt } from '../daylight.js';
 import * as audio from '../engine/audio.js';
 import { LAND } from '../map/frontier.js';
 
-const outside = (p) => p.x < LAND.x0 || p.x > LAND.x1 || p.z < LAND.z0 || p.z > LAND.z1;
+const outside = (p) => p.x < LAND.x0 - 12 || p.x > LAND.x1 || p.z < LAND.z0 || p.z > LAND.z1;
 
 export const SFX = ['clang', 'hiss', 'horn', 'glitch'].map((k) => `audio/prologue_${k}.wav`);
 

@@ -13,6 +13,7 @@ export const shared = {
   uPlayerZ: { value: 0 },
   uCutR: { value: 120 },
   uWet: { value: 0 },       // mặt đất ngoài trời ướt mưa tới đâu (map/weather.js)
+  uSwell: { value: 1 },     // sóng biển to nhỏ theo gió
   uLitCap: { value: 99 },   // trong nhà: chặn đèn gần làm cháy trắng nhân vật
   uPlayerPos: { value: new THREE.Vector3() },
   // ô đất người chơi đã sửa trong chế độ xây dựng (map/terrain.js): mặt đất gốc ở các ô này không vẽ

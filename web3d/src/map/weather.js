@@ -62,6 +62,7 @@ export class Weather {
     this.wind += (K.wind - this.wind) * w;
     this.wet = Math.min(1, Math.max(0, this.wet + dt * (this.rain > 0.1 ? this.rain / (preview ? 2 : 14) : preview ? -0.5 : -1 / 45)));      // mưa một lúc mới ướt, tạnh rồi khô dần
     shared.uWet.value = out ? this.wet : 0;
+    shared.uSwell.value = 0.85 + this.wind * 0.2;
     this.t += dt;
     this.sound.set(this.rain, !out);
     if (this.rain && !this.mesh) this.build();

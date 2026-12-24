@@ -2,6 +2,7 @@
 // là đồng cỏ với các lùm rừng (đường đi Trấn Dawnlight, Bến Cảng), phía tây là biển.
 // Núi, sông và đường ở đây nằm trong public/map/ch1.json nên sửa được bằng F2; file này chỉ lo nền đất, cây và biển.
 import * as THREE from 'three';
+import { buildCoast } from './sea.js';
 
 export const LAND = { x0: -189.5, x1: 200, z0: -170, z1: 170 };
 const OLD = { x0: -189.8, x1: 65.2, z0: -88, z1: 78 };       // nền đất nướng sẵn (PeacehavenValley/ground_body)
@@ -55,20 +56,16 @@ export function extendData(d) {
 }
 
 /** Mặt cỏ nối liền với nền cũ (cùng vật liệu, vân theo toạ độ thế giới) và mặt biển phía tây. */
-export function buildFrontier(world, sea) {
+export function buildFrontier(world, cell) {
   const zone = world.zoneGroup(''), n = world.d.nodes.find((q) => q.path === 'PeacehavenValley/ground'), mat = world.buildMesh(n).material;
   const quad = (x0, z0, x1, z1, y, m) => {
     const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2);
     g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
-    g.setAttribute('deepness', new THREE.Float32BufferAttribute([1.2, 0, 1.2, 0], 1));   // phía đông là mép nước
     const o = new THREE.Mesh(g, m);
     o.receiveShadow = true;
     zone.add(o);
   };
   const out = 60;      // mặt cỏ vẽ quá mép đi được, để nhìn ra không thấy khoảng trống
   quad(OLD.x1, LAND.z0, LAND.x1 + out, LAND.z1 + out, 0, mat); quad(LAND.x0, LAND.z0, OLD.x1, OLD.z0, 0, mat); quad(LAND.x0, OLD.z1, OLD.x1, LAND.z1 + out, 0, mat);
-  quad(-201, -230, LAND.x0 + 0.1, 230, -0.3, sea);
-  const deep = new THREE.PlaneGeometry(140, 460).rotateX(-Math.PI / 2).translate(-271, -0.3, 0);
-  deep.setAttribute('deepness', new THREE.Float32BufferAttribute([1.2, 1.2, 1.2, 1.2], 1));
-  zone.add(new THREE.Mesh(deep, sea));
+  return buildCoast(zone, LAND.x0, cell);
 }
