@@ -364,16 +364,19 @@ export class Prologue {
     const g = this.g, ui = g.ui;
     const host = ui.el.paint;
     // Tranh phủ kín cả cửa sổ (cắt bớt cạnh thừa, ưu tiên giữ phần trên vì đáy tranh nằm dưới chữ); chữ nằm trong khung 480x270 ở giữa
-    host.innerHTML = `
+    host.innerHTML = `<div class="pw" style="position:absolute;inset:0;opacity:0;transition:opacity .6s">
       <canvas class="pc" style="position:absolute"></canvas>
       <canvas class="pm" style="position:absolute"></canvas>
       <div style="position:absolute;left:0;right:0;bottom:0;height:calc(120px + var(--oy));background:linear-gradient(#09061000,#090610ec 78%)"></div>
       <div style="position:absolute;left:var(--ox);top:var(--oy);width:480px;height:270px">
         <div class="cap ol" style="position:absolute;left:30px;top:183px;width:420px;height:67px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;color:#fff1d4;opacity:0;transition:opacity .3s"></div>
         <div style="position:absolute;left:415px;top:252px;font-size:7px;color:#dec799">Space  ·  Tiếp</div>
-      </div>`;
-    host.style.opacity = 0;
-    host.style.transition = 'opacity .6s';
+      </div></div>`;
+    // Nền đen đứng yên phía sau, chỉ lớp tranh mờ đi: lúc đổi tranh không được lộ sân đánh boss bên dưới
+    host.style.transition = 'none';
+    host.style.opacity = 1;
+    host.style.background = '#050208';
+    const wrap = host.querySelector('.pw');
     const pc = host.querySelector('.pc'), pm = host.querySelector('.pm'), cap = host.querySelector('.cap');
     // Ánh sáng động trên tranh (opening_light.gdshader) chạy bằng một renderer WebGL nhỏ riêng
     const lit = new PaintingLight(pc);
@@ -416,7 +419,7 @@ export class Prologue {
       const pull = { v: 1.09 };
       const startT = performance.now();
       const zoom = setInterval(() => { const k = Math.min(1, (performance.now() - startT) / 1000 / secs); mag = 1.09 - 0.09 * (0.5 - 0.5 * Math.cos(Math.PI * k)); pull.v = mag; }, 16);
-      host.style.opacity = 1;
+      wrap.style.opacity = 1;
       await sleep(0.6);
       for (const line of OPENING_TEXT[i]) {
         cap.textContent = line;
@@ -428,8 +431,8 @@ export class Prologue {
         cap.style.opacity = 0;
         await sleep(0.26);
       }
-      host.style.opacity = 0;
-      await sleep(0.55);
+      wrap.style.opacity = 0;
+      await sleep(0.62);
       clearInterval(zoom);
     }
     alive = false;
@@ -438,7 +441,7 @@ export class Prologue {
     ui.el.fade.style.transition = 'none';
     ui.el.fade.style.opacity = 1;
     host.innerHTML = '';
-    host.style.opacity = 1;
+    host.style.background = '';
     lit.dispose();
   }
 
