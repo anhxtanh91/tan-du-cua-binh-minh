@@ -3,8 +3,9 @@
 import { CELL } from './kit.js';
 
 /**
- * site: { WORLD: khung đất, height(x, z), district(x, z), makePlan(), makePeople(plan, world, doorOf), TALK, TERRACES, models(batch, plan),
- *   heart: [x, z] điểm chắc chắn đi được, deep(x, z): nước sâu, sea: biển hoặc null, SPOTS, start, ABOUT, NAMES, LABELS, wallColor, hint, F2 }
+ * site: { WORLD: khung đất, height(x, z): chỗ đặt chân, level(x, z)?: mặt đất nếu khác chỗ đặt chân, district(x, z), makePlan(), makePeople(plan, world, doorOf), TALK, TERRACES, models(batch, plan),
+ *   heart: [x, z] điểm chắc chắn đi được, deep(x, z): nước sâu, sea: biển hoặc null, SPOTS, start, ABOUT, NAMES, LABELS, wallColor, hint, F2,
+ *   forest: có nền rừng, đá rêu và hình người Elf, air(scene): hạt bay trong không khí, trả về hàm (điểm nhìn, độ tối) gọi mỗi khung hình }
  */
 export let site = null, WORLD = null, NX = 0, NZ = 0, height = null;
 export function open(s) { site = s; WORLD = s.WORLD; NX = (WORLD.x1 - WORLD.x0) / CELL; NZ = (WORLD.z1 - WORLD.z0) / CELL; height = s.height; }

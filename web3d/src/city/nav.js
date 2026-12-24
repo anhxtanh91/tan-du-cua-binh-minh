@@ -4,7 +4,7 @@ import { NX, WORLD, height, site } from './site.js';
 
 const B = 8;                                 // cạnh ô băm khối chắn
 let NW = 0, NH = 0;                           // số ô 1 m của lưới đi lại
-const COST = [0, 1.5, 1.15, 1.2, 1, 1, 1, 1, 2.4, 1.3, 1.8, 1];
+const COST = [0, 1.5, 1.15, 1.2, 1, 1, 1, 1, 2.4, 1.3, 1.8, 1, 1, 1.6];
 
 export class CityWorld {
   constructor(plan) {

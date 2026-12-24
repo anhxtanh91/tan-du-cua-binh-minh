@@ -131,6 +131,7 @@ export class City {
       fragmentShader: 'uniform sampler2D map; uniform vec3 tone; varying vec2 vUv; varying float vA; void main() { vec2 q = floor(vUv * 14.0) / 14.0 + 0.035; float a = floor(texture2D(map, q).r * texture2D(map, q).a * 5.0 + 0.5) / 5.0; gl_FragColor = vec4(tone, a * vA); if (gl_FragColor.a < 0.01) discard; }' });
     this.smoke = new THREE.Mesh(geo, this.smokeMat); this.smoke.frustumCulled = false; this.smoke.renderOrder = 5;
     this.scene.add(this.pools, this.halo, this.smoke);
+    this.air = site.air?.(this.scene);
   }
 
   update(dt, paused) {
@@ -164,6 +165,7 @@ export class City {
     const gaze = site.sight ? 1 - THREE.MathUtils.smoothstep(Math.hypot(p.pos.x - site.sight[0], p.pos.z - site.sight[1]), 13, 20) : 0;
     u.forest_depth.value = 0; u.dof_strength.value = (0.75 / Z) * (1 - 0.88 * gaze); u.vignette_strength.value = 0.26;
     this.smokeMat.uniforms.view.value.set(look.x, look.z);
+    this.air?.(look, this.pools.visible ? this.pools.material.opacity / 0.17 : 0);
     this.surf?.set(site.sea.near(p.pos) * 0.8, 0.5 + 0.5 * Math.sin(this.g.time * 1.35));
   }
   /** Toạ độ màn hình của một điểm: theo khung giao diện 480 x 270 và theo khung hình chuẩn hoá. */
@@ -176,7 +178,7 @@ export class City {
     let n = null;
     if (!frozen) {
       const who = this.crowd.nearest(p.x, p.z, p.y), door = this.doors.find((d) => Math.hypot(d.x - p.x, d.z - p.z) < 1.5);
-      if (who) n = { who, x: who.x, y: who.y + (['girl', 'boy1'].includes(who.sheet) ? 1.5 : 1.95), z: who.z, text: 'Nói chuyện' }; else if (door) n = { door, x: door.x, y: height(door.x, door.z) + 2, z: door.z, text: site.NAMES[door.id] };
+      if (who) n = { who, x: who.x, y: who.y + (/girl|boy/.test(who.sheet) ? 1.5 : 1.95), z: who.z, text: 'Nói chuyện' }; else if (door) n = { door, x: door.x, y: height(door.x, door.z) + 2, z: door.z, text: site.NAMES[door.id] };
       if ((this.chat -= dt) <= 0) {
         // thỉnh thoảng một người gần đấy cất tiếng
         this.chat = 2.2 + Math.random() * 3;

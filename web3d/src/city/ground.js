@@ -65,7 +65,8 @@ export async function groundTiles() {
     cobble(17, ['9c968a', 'aaa294', '8f8a80', 'a59a86', '98948b'], '625e57', { n: 6, m: 9, jit: 0.5, round: 0.55, moss: ['727a52', 0.14] }),                                                         // đá lát: đại lộ, quảng trường
     slabs(23, ['bfb7a6', 'cac3b4', 'b4ac9b'], '8e8676', 4, 32, 32, { bevel: 0.05, diamond: '6f7f98' }),                                // đá trắng: hoàng thành
     lawn, sand, field,
-    slabs(31, ['76777a', '828282', '6c6e72', '88857d'], '45484b', 5, 24, 44, { bevel: 0.12 })];                                        // phiến lớn của cầu cảng
+    slabs(31, ['76777a', '828282', '6c6e72', '88857d'], '45484b', 5, 24, 44, { bevel: 0.12 }),                                        // phiến lớn của cầu cảng
+    ...(site.forest ? [cobble(41, ['a2a58e', 'b0b299', '959a83', 'aaa88c', '9fa892'], '55633e', { n: 6, m: 9, jit: 0.55, round: 0.55, moss: ['6f8c46', 0.55] }), await image('hd2d/octo/grass_top.png', [0.74, 0.9, 0.78])] : [])];      // đá phủ rêu, nền rừng
   const data = new Uint8Array(S * S * 4 * list.length);
   list.forEach((d, i) => data.set(d, i * S * S * 4));
   const t = new THREE.DataArrayTexture(data, S, S, list.length);
@@ -87,7 +88,7 @@ function groundMaterial(tiles, plan) {
       float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
       float kind(vec2 c) { return floor(texelFetch(tKind, ivec2(clamp(c, vec2(0.0), vec2(${NX - 1}.0, ${NZ - 1}.0))), 0).r * 255.0 + 0.5); }
       vec3 tile(float k, vec2 p, vec2 dx, vec2 dy) {
-        if (k > 3.5 && k < 8.0 || k > 10.5) return textureGrad(tTiles, vec3(p * 0.25, k), dx * 0.25, dy * 0.25).rgb;
+        if (k > 3.5 && k < 8.0 || k > 10.5 && k < 12.5) return textureGrad(tTiles, vec3(p * 0.25, k), dx * 0.25, dy * 0.25).rgb;
         // đất, cỏ: hai lớp lệch hướng đan nhau theo mảng nên không thấy gạch lặp
         vec3 a = textureGrad(tTiles, vec3(p * 0.25, k), dx * 0.25, dy * 0.25).rgb, b = textureGrad(tTiles, vec3(vec2(-p.y, p.x) * 0.25 + 0.37, k), vec2(-dx.y, dx.x) * 0.25, vec2(-dy.y, dy.x) * 0.25).rgb;
         return mix(a, b, smoothstep(0.35, 0.65, vn(p * 0.31 + 11.0)));
@@ -106,7 +107,7 @@ function groundMaterial(tiles, plan) {
       // bùn: nền đất sẫm, chỗ trũng đọng vũng
       if (k0 == 3.0) c = mix(c, tile(0.0, w, dx, dy) * vec3(0.78, 0.95, 1.2), smoothstep(0.55, 0.62, vn(pix * 0.42 + 3.0)) * 0.85);
       // sáng tối loang rộng để không lộ gạch lặp, chân nhà sẫm
-      c *= (0.72 + 0.16 * vn(w * 0.13)) * (k0 == 1.0 || k0 == 8.0 ? 1.12 : 1.0);
+      c *= (0.72 + 0.16 * vn(w * 0.13)) * (k0 == 1.0 || k0 == 8.0 || k0 == 13.0 ? 1.12 : 1.0);
       c = mix(c, c * vec3(0.82, 0.9, 0.72), smoothstep(0.62, 0.85, vn(w * 0.35 + 7.0)) * step(k0, 5.5) * 0.7);
       c *= 1.0 - 0.34 * texture2D(tShade, (w - uSize.xy) / uSize.zw).r;
       float cloud = smoothstep(0.45, 0.72, vn(floor(w * 6.0) / 6.0 * 0.05 + vec2(uTime * 0.012, uTime * 0.006)));
@@ -125,7 +126,7 @@ export async function buildGround(scene, plan) {
     const cuts = (a, keys) => { const l = []; for (let i = 0; i <= CHUNK; i++) l.push(a + i); for (const t of site.TERRACES) for (const q of [t, ...t.steps]) for (const k of keys) for (const e of [-0.01, 0.01]) if (q[k] + e > a && q[k] + e < a + CHUNK) l.push(q[k] + e); return l.sort((p, q) => p - q); };
     let xs = cuts(x0, ['x0', 'x1']), zs = cuts(z0, ['z0', 'z1']), flat = true, wet = true;
     const pos = [], ix = [], hs = [];
-    for (const z of zs) for (const x of xs) { const h = height(x, z); hs.push(h); if (h !== hs[0]) flat = false; if (wet && plan.ground[Math.min(NZ - 1, Math.max(0, Math.floor((z - WORLD.z0) / CELL))) * NX + Math.min(NX - 1, Math.max(0, Math.floor((x - WORLD.x0) / CELL)))] !== G.nước) wet = false; }
+    for (const z of zs) for (const x of xs) { const h = (site.level ?? height)(x, z); hs.push(h); if (h !== hs[0]) flat = false; if (wet && plan.ground[Math.min(NZ - 1, Math.max(0, Math.floor((z - WORLD.z0) / CELL))) * NX + Math.min(NX - 1, Math.max(0, Math.floor((x - WORLD.x0) / CELL)))] !== G.nước) wet = false; }
     if (wet) continue;
     if (flat) { xs = [x0, x0 + CHUNK]; zs = [z0, z0 + CHUNK]; }
     const n = xs.length;

@@ -1,7 +1,7 @@
 // Bộ đồ nghề lập mặt bằng, dùng chung cho cảng Aethelport (plan.js) và trấn Dawnlight (../dawnlight/plan.js):
 // đặt vật, vật cản, tô loại đất trên lưới 0,5 m, thềm phố có tường kè, dựng nhà.
 /** Loại mặt đất, dùng chung cho hình vẽ, giá đi lại của dân và bản đồ. */
-export const G = { nước: 0, cỏ: 1, đất: 2, bùn: 3, cuộiCũ: 4, cuội: 5, đáLát: 6, đáTrắng: 7, vườn: 8, cát: 9, ruộng: 10, lát: 11 };
+export const G = { nước: 0, cỏ: 1, đất: 2, bùn: 3, cuộiCũ: 4, cuội: 5, đáLát: 6, đáTrắng: 7, vườn: 8, cát: 9, ruộng: 10, lát: 11, đáRêu: 12, rừng: 13 };
 export const CELL = 0.5;
 const HALF = Math.PI / 2;
 

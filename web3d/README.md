@@ -66,6 +66,14 @@ Bờ biển phía nam và Chương 2.
 `dawnlight.html` là trấn ngã ba thương lộ, rộng gấp 4 Peacehaven, rào gỗ cao và bốn cổng gỗ, từng giàu nay vắng khách; chưa nối vào bản đồ lớn. Mã nằm ở `src/dawnlight/`:
 `plan.js` là mặt bằng, `palisade.js` là rào, tháp canh và cổng, `worn.js` phủ lớp xuống cấp lên mẫu nhà của Aethelport (đuôi ` cũ` là còn người ở, ` hoang` là bỏ không), `buildings.js` là công trình riêng của trấn, `people.js` là dân và lịch giờ, `detail.js` gắn chi tiết nhỏ lên mặt nhà và giữ đồ vật quanh quảng trường. Tượng ở quảng trường tạc bằng mã trong `tools/statues/`; sửa xong chạy `node tools/bake-statues.mjs` để sinh lại `public/map/statues.bin`. Phím M và tham số `?h=` dùng như thành phố cảng.
 
+## Sylvalen, thành phố Elf (trang riêng)
+
+`sylvalen.html` là thành phố của người Elf giữa rừng: nhà khoét trong thân cổ thụ, nhà treo trên cành, cầu dây, tường thành bằng cây sống; chưa nối vào bản đồ lớn. Mã nằm ở `src/sylvalen/`:
+
+- `plan.js`: quy hoạch (khu, đường, thềm, bốn cổng, rừng ngoài thành); `sylvalen.js`: tên, lời giới thiệu, chỗ nhảy tới.
+- `wood.js` thân, cành, tán, mái lá; `homes.js` nhà ở và tiệm; `great.js` Đại Thụ Mẹ, cung, đền, thư viện; `hedge.js` tường cây và cổng; `bits.js` cầu treo, đèn hoa, sạp; `leafTex.js` vân gỗ và lá.
+- `people.js`: lịch sinh hoạt và lời thoại; hình người Elf được vẽ thêm tai nhọn, tóc dài từ hình có sẵn (`elven()` trong `src/city/crowd.js`). `air.js`: lá rơi ban ngày, đom đóm ban đêm.
+
 ## Thành phố Cảng Aethelport (trang riêng)
 
 Hai trang dùng chung bộ khung: `src/city/site.js` giữ nơi đang mở (kích thước, độ cao, tên), `kit.js` là đồ nghề xếp nhà, lấp chỗ trống, `cast.js` xếp lịch cho dân, `enter.js` mở trang.
