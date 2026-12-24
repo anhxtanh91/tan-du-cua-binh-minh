@@ -47,7 +47,7 @@ const CSS = `
 `;
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const BRUSHES = [
-  ['mesa', 'Đắp mảng đồi'], ['cut', 'Bỏ một tầng'], ['river', 'Sông, suối'], ['lake', 'Hồ sâu'], ['sea', 'Biển có sóng'], ['tide', 'Nâng hạ mực nước'], ['fill', 'Xoá sông'], ['mount', 'Núi đá'], ['sink', 'Hạ thấp núi'], ['reset', 'Trả đất cũ'],
+  ['mesa', 'Đắp mảng đồi'], ['cut', 'Bỏ một tầng'], ['river', 'Sông, suối'], ['lake', 'Hồ sâu'], ['sea', 'Biển có sóng'], ['tide', 'Nâng hạ mực nước'], ['fill', 'Xoá sông'], ['dry', 'Xoá biển'], ['mount', 'Núi đá'], ['sink', 'Hạ thấp núi'], ['reset', 'Trả đất cũ'],
 ];
 const HINT = {
   fall: 'Trỏ vào vách đồi, vách núi hoặc bờ sông cao: thác tự ôm theo vách. Bấm để đặt, + − đổi bề rộng, Esc thôi đặt',
@@ -304,7 +304,7 @@ export class Editor {
       b.appendChild(r);
       return () => all.forEach(([id, x]) => x.classList.toggle('on', isOn(id)));
     };
-    const a = mk('Đồi và nước', BRUSHES, (i) => this.brush === i, (i) => { this.brush = i; if (i === 'sea' && this.size < 8) { this.size = 8; this.sizeUi(); } });
+    const a = mk('Đồi và nước', BRUSHES, (i) => this.brush === i, (i) => { this.brush = i; if ((i === 'sea' || i === 'dry') && this.size < 8) { this.size = 8; this.sizeUi(); } });
     this.slider(b, 'Đồi cao', 1, MAX_TIERS, 1, () => this.tiers, (v) => { this.tiers = v; this.brush = 'mesa'; this.paintLand(); }, ' tầng');
     this.slider(b, 'Núi cao', 4, MAX_PEAK, 1, () => this.peak, (v) => { this.peak = v; this.brush = 'mount'; this.paintLand(); }, ' m');
     this.slider(b, 'Nước thấp hơn bờ', 0.1, 3.5, 0.1, () => this.water, (v) => { this.water = v; if (!['river', 'lake', 'tide'].includes(this.brush)) this.brush = 'tide'; this.paintLand(); }, ' m');
@@ -575,6 +575,7 @@ export class Editor {
     if (d?.carry) this.hint.textContent = HINT[this.tab];
     if (!d) return;
     if (d.k === 'trees') this.trees.end(d);
+    if (d.k === 'land' && this.brush === 'dry' && (d.rim ? !d.salt : !d.before.size)) this.say(d.rim ? 'Biển ngoài mép tây bản đồ là biển cố định, không xoá được' : 'Chỗ này không có biển. Sông suối thì dùng "Xoá sông"');
     if (d.k === 'land' && (this.brush === 'river' || this.brush === 'sea') && d.before.size) {
       joinSea(this.map.terrain, CELL, EDGE, (ix, iz, e) => { const k = key(ix, iz); if (!d.before.has(k)) d.before.set(k, e); d.box.expandByPoint(new THREE.Vector2(ix * CELL, iz * CELL)); });
     }
@@ -828,7 +829,7 @@ export class Editor {
       near.length = 0;
       this.pour(this.melt(X, Z, R));
       const soft = b === 'paint' || b === 'reset' || b === 'river' || b === 'lake';
-      for (const v of T.around(X, Z, b === 'fill' ? R + 2.5 : b === 'sea' ? R + BEACH + 2.2 : soft ? R + REACH : R, d.level)) near.push(v);
+      for (const v of T.around(X, Z, b === 'fill' || b === 'dry' ? R + 2.5 : b === 'sea' ? R + BEACH + 2.2 : soft ? R + REACH : R, d.level)) near.push(v);
       if (b === 'mesa') T.mesa.paint(near, d.level, { to: this.tiers, r: R }, d.hills);
       else if (b === 'cut') T.mesa.paint(near, d.level, { down: Math.max(0, d.n - 1) }, d.hills);
       else if (b === 'reset') T.mesa.paint(near.filter((v) => v.d <= R), d.level, { down: 0 }, d.hills);
@@ -837,6 +838,7 @@ export class Editor {
       const salt = near.some((v) => v.e?.q !== undefined);
       if (salt && b === 'river') this.shore(d, X, Z, R);
       if (b === 'sea') { this.surf(near, d, X, Z); continue; }
+      if (b === 'dry') { this.dry(near, d, X, Z); continue; }
       const pools = b === 'river' || b === 'lake' ? d.wet.filter(([x, z, y]) => Math.abs(d.level - this.water - y) > 0.03 && Math.hypot(x - X, z - Z) < R + 9) : [];
       for (const v of near) {
         const k = key(v.ix, v.iz), e = v.e ?? { d: v.d0, b: v.b, w: v.w0, s: v.s0, p: BARE }, t = Math.max(0, 1 - v.d / R), o = { ...e };
@@ -889,6 +891,23 @@ export class Editor {
       T.set(v.ix, v.iz, o);
     }
     this.shore(d, X, Z, edge);
+  }
+  /** Xoá biển: chỉ lấp biển và trả bãi cát về cỏ, sông hồ trong cọ giữ nguyên. Biển ngoài cọ có bờ mới ở mép cọ; bãi cát còn sót thì tô thêm lần nữa. */
+  dry(near, d, X, Z) {
+    const T = this.map.terrain, R = this.size;
+    if (X - R < LAND.x0) d.rim = true;
+    for (const v of near) {
+      const e = v.e, k = key(v.ix, v.iz);
+      if (!e || (e.q === undefined && (e.w || e.d < -0.02 || !(e.p[3] > 0)))) continue;
+      const c = cover(v.d, R), o = { ...e, p: e.p.map((x, i) => (i === 3 ? Math.min(x, 1 - c) : x)) };
+      if (v.d < R) {
+        if (e.q !== undefined) { Object.assign(o, { d: 0, w: false, s: WATER }); delete o.q; d.salt = true; }
+      } else if (e.q !== undefined) o.q = Math.min(e.q, v.d - R);
+      if (!d.before.has(k)) d.before.set(k, e);
+      const clean = !T.native.has(k) && o.q === undefined && Math.abs(v.d0) < 0.004 && Math.abs(o.d) < 0.004 && o.p.every((c) => c < 0.02);
+      T.set(v.ix, v.iz, clean ? null : o);
+    }
+    this.shore(d, X, Z, R + 2.5);
   }
   /** Ghi vùng biển cần nặn lại (chỉ số đỉnh). */
   shore(d, X, Z, r) {
