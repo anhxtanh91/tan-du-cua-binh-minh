@@ -28,3 +28,9 @@ Bản đang có được nướng kèm hai sửa đổi của PR 16 (`village_le
 
 ## Chưa chuyển
 Bờ biển phía nam và Chương 2.
+
+## Chế độ xây dựng (F2)
+
+- Mở bằng F2 khi đang ở ngoài trời, F2 ở màn hình đầu, hoặc `?scene=chapter1&edit`. Mã ở `src/editor/` (giao diện) và `src/map/` (vật thể, địa hình, quái, lưu).
+- Bản đồ là JSON: bản nháp nằm trong localStorage `tdbm_map_ch1`, bản đi kèm game là `public/map/ch1.json`. File người dùng tải về chép đè vào đó là thành bản đồ chung.
+- Vật có sẵn được gọi bằng vị trí (`vùng|x|y|z|số mảnh`), không theo tên nút, vì tên đổi mỗi lần nướng lại. Danh mục đặt được: `src/editor/catalog.js`.
