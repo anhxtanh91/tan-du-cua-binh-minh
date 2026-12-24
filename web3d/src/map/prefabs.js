@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildFall, fitFall, isFall } from './falls.js';
+import { buildProp } from './props.js';
 import { TOWN, buildTown } from './town.js';
 import { bakeGeo, entKey, xfMatrix } from '../bake.js';
 
@@ -147,7 +148,7 @@ export class Prefabs {
   get(id) {
     if (this.cache.has(id)) return this.cache.get(id);
     if (isFall(id)) return buildFall(id);
-    if (id.startsWith(TOWN)) { const m = buildTown(id); this.cache.set(id, m); return m; }
+    if (id.startsWith(TOWN)) { const m = buildTown(id) ?? buildProp(id); this.cache.set(id, m); return m; }
     if (id.startsWith('núi:')) { const m = this.withFall(id.slice(4)); this.cache.set(id, m); return m; }
     let nodes, cols, at, sprite = false, span = 0, hill = false, kids = [];
     if (id.startsWith('spr:')) {
