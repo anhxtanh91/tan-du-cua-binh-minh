@@ -116,6 +116,37 @@ const DRAW = {
   swag: [64, 20, (p) => { for (let x = 0; x < 64; x++) { const u = Math.abs(((x % 32) - 15.5) / 15.5), h = Math.round(16 - u * u * 9); for (let y = 0; y < h; y++) p('a02a3e', x, y, 1, 1, 0.75 + 0.35 * Math.abs(Math.sin((y + u * 6) * 0.9)) - (y > h - 3 ? 0.2 : 0)); p('d9ae54', x, h, 1, 1); } }],
   clock: [40, 40, (p, r, g) => { const d = (R, c, k = 1) => { for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) if (Math.hypot(x - 19.5, y - 19.5) < R) p(c, x, y, 1, 1, k * (1.15 - (x + y) * 0.007)); }; d(20, '8d8878'); d(17, '5e5b52'); d(15, 'a7a28e'); d(11, '6a665a'); d(9, '8f8a78'); for (let i = 0; i < 12; i++) p('3a3831', 19 + 13 * Math.cos(i * 0.5236), 19 + 13 * Math.sin(i * 0.5236), 2, 2); p('d9ae54', 19, 11, 2, 9); p('d9ae54', 19, 19, 7, 2); }],
 };
+/** Nền dệt sáng màu, nhân với màu tint lúc dựng. */
+const weave = (k0, k1) => (p, r) => { for (let y = 0; y < 64; y += 2) for (let x = 0; x < 64; x += 2) p('f4efe4', x, y, 2, 2, ((x + y) / 2) % 2 ? k0 + r() * 0.05 : k1 + r() * 0.05); for (let i = 0; i < 9; i++) { const x = Math.floor(r() * 64); p('f4efe4', x, 0, 1, 64, 0.84); } };
+const stripes = (a, b) => (p) => { for (let i = 0; i < 4; i++) { const c = i % 2 ? b : a; p(c, i * 16, 0, 16, 64); p(c, i * 16, 0, 1, 64, 1.14); p(c, i * 16 + 15, 0, 1, 64, 0.8); for (let y = 0; y < 64; y += 5) p(c, i * 16 + ((y * 7) % 13), y, 3, 1, 0.92); } };
+const fringe = (a, b) => (p) => { for (let i = 0; i < 4; i++) { const c = i % 2 ? b : a; p(c, i * 8, 0, 8, 7, 0.9); p(c, i * 8 + 1, 7, 6, 2, 0.8); p(c, i * 8 + 2, 9, 4, 1, 0.65); } };
+const sailCloth = (mark) => (p, r) => {
+  p('ece2c8', 0, 0, 64, 64); for (let i = 0; i < 90; i++) p('ece2c8', Math.floor(r() * 60), Math.floor(r() * 64), 4, 1, 0.9 + r() * 0.12);
+  for (let x = 0; x < 64; x += 11) { p('c9bb98', x, 0, 1, 64); p('f8f1dd', x + 1, 0, 1, 64); } for (let y = 9; y < 64; y += 18) { p('bdae8a', 0, y, 64, 1); for (let x = 3; x < 64; x += 6) p('8d7a55', x, y - 1, 1, 3); }
+  if (mark) for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const d = Math.hypot(x - 31.5, y - 31.5), a = Math.atan2(y - 31.5, x - 31.5); if (d < 9 || (d > 11 && d < 19 && Math.cos(a * 8) > 0.25 + (d - 11) * 0.07)) p(d < 9 && d > 7 ? '8a2430' : 'b8393c', x, y, 1, 1, 1.05 - y * 0.003); }
+};
+Object.assign(DRAW, {
+  castle: [64, 64, masonry(['8f8c86', '9c9890', '85827c', 'a5a198', '7a7873'], '4b4943', 16, 26, 8), 67],
+  marble: [64, 64, (p, r) => { masonry(['cfcabb', 'd9d4c6', 'c4bfb0', 'dedacd'], '8f8a7c', 32, 64, 0)(p, r); for (let i = 0; i < 7; i++) { let x = r() * 64, y = r() * 64; for (let q = 0; q < 14; q++) { p('a49e8f', ((x % 64) + 64) % 64, ((y % 64) + 64) % 64, 2, 1); x += r() * 3 - 0.6; y += r() * 2; } } for (let i = 0; i < 26; i++) p('7f8a62', Math.floor(r() * 62), Math.floor(r() * 64), 2, 1); }, 71],
+  thatch: [64, 64, (p, r) => { p('b08d4c', 0, 0, 64, 64); for (let i = 0; i < 620; i++) { const x = Math.floor(r() * 64), y = Math.floor(r() * 64), c = ['c8a55e', 'a07d40', 'd9b970', '8d6c36', 'b8964f'][Math.floor(r() * 5)], l = 4 + Math.floor(r() * 8); for (const o of [0, -64]) p(c, x, y + o, 1, l); } for (let y = 12; y < 64; y += 16) for (let x = 0; x < 64; x++) p('6d522a', x, y + Math.floor(r() * 3), 1, 2, 0.9 + r() * 0.3); }, 73],
+  soil: [64, 64, (p, r) => { p('5f4430', 0, 0, 64, 64); for (let i = 0; i < 420; i++) p(['6e5038', '523a28', '7a5a40', '49331f'][Math.floor(r() * 4)], Math.floor(r() * 63), Math.floor(r() * 63), 1 + Math.floor(r() * 3), 1); }, 79],
+  cloth: [64, 64, weave(0.97, 0.9), 83],
+  paper: [64, 64, (p) => { for (let y = 0; y < 64; y++) p('fff2cf', 0, y, 64, 1, y % 6 ? 1.02 : 0.72); }],
+  sail: [64, 64, sailCloth(false), 89], sailmark: [64, 64, sailCloth(true), 89],
+  sailstripe: [64, 64, (p, r) => { sailCloth(false)(p, r); for (let x = 0; x < 64; x += 16) for (let y = 0; y < 64; y++) p('b0383a', x, y, 8, 1, 0.92 + ((x + y * 7) % 5) * 0.035); for (let y = 8; y < 64; y += 18) p('8d7a55', 0, y, 64, 1); }, 89],
+  stripered: [64, 64, stripes('b23a3a', 'f0e4c4')], stripeblue: [64, 64, stripes('2f6a94', 'f0e4c4')], fringered: [32, 12, fringe('b23a3a', 'f0e4c4')], fringeblue: [32, 12, fringe('2f6a94', 'f0e4c4')],
+  net: [48, 48, (p) => { for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) if ((x + y) % 8 === 0 || (x - y + 48) % 8 === 0) p('9c8a5e', x, y, 1, 1, (x + y) % 16 ? 1 : 1.25); p('6d5a3c', 0, 0, 48, 2); }],
+  fish: [12, 26, (p) => { [2, 4, 6, 7, 8, 8, 8, 8, 8, 7, 7, 6, 5, 4, 3, 2, 2, 4, 6, 8, 8].forEach((w, y) => { const x = 6 - w / 2; p('7f97a6', x, y + 2, w, 1); p('c9d6da', x, y + 2, Math.max(1, w / 3), 1); p('4c6272', x + w - Math.max(1, w / 4), y + 2, Math.max(1, w / 4), 1); }); p('14181c', 7, 5, 1, 1); p('6d5a3c', 5, 0, 1, 3); }],
+  wheat: [48, 48, (p, r) => { for (let i = 0; i < 60; i++) { const x = Math.floor(r() * 46), h = 26 + Math.floor(r() * 18), c = ['c9a040', 'dbb650', 'b08a34'][i % 3]; p(c, x, 48 - h, 1, h, 0.85); for (let j = 0; j < 9; j++) p('e8c766', x - 1 + (j % 2) * 2, 48 - h + j, 1, 1, 1.05 - j * 0.03); p('f3dc8c', x, 47 - h, 1, 9); } }, 97],
+  greens: [48, 20, (p, r) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 40; j++) { const a = r() * 6.28, d = r() * 5.5; p(['5f9a42', '7bb552', '487d36', '94c766'][Math.floor(r() * 4)], 6 + i * 12 + Math.cos(a) * d - 1, 13 + Math.sin(a) * d * 0.9, 2, 2); } }, 101],
+  fire: [24, 32, (p) => { [2, 2, 3, 3, 4, 5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 15, 16, 16, 16, 15, 14, 12, 10].forEach((w, i) => { const y = 6 + i, x = 12 - w / 2 + Math.round(Math.sin(i * 0.7) * 1.6); p('e2521f', x, y, w, 1); if (w > 5) p('ff9a2e', x + 2, y, w - 4, 1); if (w > 9) p('ffe07a', x + 4, y, w - 8, 1); }); for (const [x, y] of [[5, 10], [18, 6], [16, 1], [8, 4]]) p('ff9a2e', x, y, 1, 2); }],
+  splash: [12, 48, (p, r) => { for (let y = 0; y < 48; y++) for (let x = 2; x < 10; x++) if (r() < 0.62 + y * 0.004) p(['bfe4ec', 'e8f7fa', '8fcbd8'][Math.floor(r() * 3)], x, y, 1, 2); }, 103],
+  bull: [40, 40, (p) => { for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) { const d = Math.hypot(x - 19.5, y - 19.5); if (d < 20) p(d < 4 ? 'd9ae54' : Math.floor((d - 4) / 4) % 2 ? 'efe6cf' : 'b8393c', x, y, 1, 1, 1.08 - (x + y) * 0.003); } }],
+  rune: [16, 22, (p) => { for (const [x, y, w, h] of [[7, 2, 2, 18], [3, 6, 5, 2], [3, 6, 2, 5], [9, 12, 4, 2], [11, 8, 2, 5], [5, 17, 6, 2]]) p('7fe3ff', x, y, w, h); }],
+  runering: [48, 48, (p) => { for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) { const d = Math.hypot(x - 23.5, y - 23.5), a = Math.atan2(y - 23.5, x - 23.5); if ((d > 21 && d < 23) || (d > 14 && d < 15.5) || (d > 16.5 && d < 20 && Math.sin(a * 9 + Math.floor(d)) > 0.55) || (d < 14 && Math.abs(Math.sin(a * 2.5)) < 0.09)) p('7fe3ff', x, y); } }],
+  portal: [64, 64, (p, r) => { for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const d = Math.hypot(x - 31.5, y - 31.5), a = Math.atan2(y - 31.5, x - 31.5), v = Math.sin(a * 3 + d * 0.32) + (r() - 0.5) * 0.35; p(d < 5 ? 'f3ecff' : v > 0.6 ? 'b9a2ff' : v > 0 ? '7a5be0' : v > -0.6 ? '4a34a8' : '2a1c70', x, y); } }, 107],
+  crystal: [64, 64, (p, r) => { for (let y = 0; y < 64; y++) p('66b9ec', 0, y, 64, 1, 0.8 + 0.35 * Math.abs(Math.sin(y * 0.11))); for (let i = 0; i < 40; i++) { const x = Math.floor(r() * 60), y = Math.floor(r() * 56); for (let q = 0; q < 6; q++) p(i % 3 ? 'a6e2ff' : '3d86c9', x + q, y + q, 1, 2); } }, 109],
+});
 function mirrorTail(p) { for (let i = 0; i < 12; i++) p('6b192c', 23 - i, 84, 1, 11 - i); }
 
 const cache = new Map();
@@ -126,7 +157,7 @@ export function townTex(name) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.NearestFilter;
   t.minFilter = THREE.NearestMipmapLinearFilter;
-  if (w === 64 && h === 64) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if ((w === 64 && h === 64) || /^(fringe|awning|wheat|greens)/.test(name)) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   cache.set(name, t);
   return t;
 }

@@ -21,6 +21,27 @@ export const CATALOG = [
     ['Cầu gỗ dài', 'woods|-71.4|-3.4|-1|202'], ['Cầu gỗ dọc', 'woods|-82.8|-3.4|15.4|181'], ['Bậc thang gỗ', 'village|0|-0.1|6.1|1'], ['Mỏm đất có thông', '|53.9|-0.5|-12.1|13'], ['Mỏm đất cao', '|48.9|-0.5|34|13'],
     ['Cột đèn', 'village|22.1|1.4|0.3|2'], ['Ghế dài', 'village|-3.4|1.4|-2.1|11'], ['Dây phơi đồ', 'village|-2.2|1.4|-10.4|1'], ['Rương gỗ', 'village|-17.2|1.4|9.8|1'], ['Thùng ong', 'village|37|0|25.1|1'],
   ]],
+  ['Bến cảng, biển', [
+    ['Thuyền chèo', 'xây:thuyền chèo'], ['Thuyền buồm câu cá', 'xây:thuyền buồm'], ['Tàu buồm lớn', 'xây:tàu lớn'], ['Thuyền rồng buồm sọc', 'xây:thuyền rồng'], ['Thuyền buồm đậu cảng (cuộn buồm)', 'xây:thuyền buồm cuộn'], ['Tàu lớn đậu cảng (cuộn buồm)', 'xây:tàu lớn cuộn'], ['Thuyền rồng đậu cảng (cuộn buồm)', 'xây:thuyền rồng cuộn'], ['Thuyền độc mộc', 'xây:độc mộc'], ['Thuyền độc mộc có phao', 'xây:độc mộc phao'], ['Thuyền độc mộc có mui', 'xây:độc mộc mui'], ['Bè tre', 'xây:bè tre'], ['Bè gỗ', 'xây:bè gỗ'], ['Bè gỗ có buồm', 'xây:bè buồm'], ['Bè có chòi lá', 'xây:bè chòi'], ['Cầu cảng', 'xây:cầu cảng 4'], ['Cầu cảng dài', 'xây:cầu cảng 8'], ['Sàn cảng rộng', 'xây:sàn cảng'], ['Hải đăng', 'xây:hải đăng'], ['Chòi câu trên nước', 'xây:chòi câu'], ['Giá phơi lưới', 'xây:giá lưới'], ['Giá phơi cá', 'xây:giá cá'], ['Cần cẩu gỗ', 'xây:cần cẩu'], ['Mỏ neo', 'xây:mỏ neo'],
+  ]],
+  ['Thành đá, tháp', [
+    ['Tường thành', 'xây:tường thành'], ['Tường thành đổ', 'xây:tường thành đổ'], ['Tháp thành', 'xây:tháp thành'], ['Cổng thành', 'xây:cổng thành'], ['Tháp canh gỗ', 'xây:tháp canh'], ['Tháp pháp sư', 'xây:tháp pháp sư'],
+  ]],
+  ['Nông trại', [
+    ['Cối xay gió', 'xây:cối xay gió'], ['Nhà cối xay nước', 'xây:cối xay nước'], ['Nhà kho đỏ', 'xây:nhà kho'], ['Nhà tranh', 'xây:nhà tranh'], ['Chuồng gà', 'xây:chuồng gà'], ['Bù nhìn', 'xây:bù nhìn'], ['Ruộng lúa mì', 'xây:ruộng lúa'], ['Ruộng rau', 'xây:ruộng rau'], ['Giàn nho', 'xây:giàn nho'], ['Máng nước', 'xây:máng nước'], ['Xe bò chở rơm', 'xây:xe bò'], ['Kiện cỏ khô', 'xây:cỏ khô'], ['Đống củi', 'xây:đống củi'],
+  ]],
+  ['Chợ', [
+    ['Sạp rau quả', 'xây:sạp rau'], ['Sạp cá', 'xây:sạp cá'], ['Sạp bánh mì', 'xây:sạp bánh'], ['Sạp vải', 'xây:sạp vải'], ['Sạp vũ khí', 'xây:sạp vũ khí'], ['Lều bói toán', 'xây:lều bói'],
+  ]],
+  ['Quảng trường, sân nhà', [
+    ['Đài phun nước', 'xây:đài phun'], ['Tượng hiệp sĩ', 'xây:tượng hiệp sĩ'], ['Chòi nghỉ mát', 'xây:chòi nghỉ'], ['Giếng có mái', 'xây:giếng mái'], ['Bàn ăn ngoài trời', 'xây:bàn ăn'], ['Chồng thùng rượu', 'xây:chồng thùng'], ['Chồng hòm', 'xây:chồng hòm'], ['Cột cờ', 'xây:cột cờ'], ['Biển chỉ đường gỗ', 'xây:biển gỗ'], ['Bồn hoa', 'xây:bồn hoa'], ['Xích đu', 'xây:xích đu'], ['Đe và giá kiếm', 'xây:đe rèn'], ['Cổng đèn lồng', 'xây:cổng đèn'],
+  ]],
+  ['Phế tích, phép thuật', [
+    ['Cột đá cổ', 'xây:cột đá'], ['Cột đá gãy', 'xây:cột gãy'], ['Cổng vòm đổ', 'xây:cổng đổ'], ['Vòng đá cổ', 'xây:vòng đá'], ['Cổng dịch chuyển', 'xây:cổng dịch chuyển'], ['Cụm tinh thể', 'xây:tinh thể'], ['Bàn thờ cổ', 'xây:bàn thờ'], ['Tượng vỡ', 'xây:tượng vỡ'], ['Mộ đá', 'xây:mộ'],
+  ]],
+  ['Trại lính, hang ổ', [
+    ['Lều vải', 'xây:lều lính'], ['Bếp lửa trại', 'xây:lửa trại'], ['Đuốc đứng', 'xây:đuốc'], ['Hàng cọc nhọn', 'xây:cọc nhọn'], ['Hình nộm tập kiếm', 'xây:hình nộm'], ['Bia tập bắn', 'xây:bia tập'], ['Cũi sắt', 'xây:cũi sắt'], ['Máy bắn đá', 'xây:máy bắn đá'],
+  ]],
   ['Cây', [
     ['Thông 1', 'spr:hd2d/octo/pine_0.png'], ['Thông 2', 'spr:hd2d/octo/pine_1.png'], ['Thông 3', 'spr:hd2d/octo/pine_2.png'], ['Thông 4', 'spr:hd2d/octo/pine_3.png'],
     ['Sồi', 'spr:env/tree_oak.png'], ['Bạch dương', 'spr:env/tree_birch.png'], ['Cây ăn quả', 'spr:env/tree_fruit.png'], ['Anh đào', 'spr:hd2d/octo/dawn_cherry.png'], ['Cây khô', 'spr:env/tree_dead.png'],
