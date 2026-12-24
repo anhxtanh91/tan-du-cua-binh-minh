@@ -58,7 +58,7 @@ export async function groundTiles() {
   const [grass, dirt, mud, sand] = await Promise.all([image('hd2d/octo/grass_top.png', [1.02, 1.02, 1]), image('hd2d/ground/dirt.png', [0.86, 0.84, 0.8]), image('hd2d/ground/mud.png', [1.1, 1.06, 1]), image('hd2d/ground/sand.png')]);
   const lawn = await image('hd2d/octo/grass_top.png', [0.92, 1.16, 0.9]);
   const field = await image('hd2d/ground/dirt.png', [0.86, 0.78, 0.7]);
-  const list = [mud, grass, dirt, await image('hd2d/ground/dirt.png', [0.62, 0.56, 0.52]),
+  const list = [mud, grass, dirt, await image('hd2d/ground/dirt.png', [0.73, 0.87, 1.1]),
     cobble(5, ['7d756b', '898074', '70695f', '908370', '787162'], '4d443b', { n: 11, m: 13, moss: ['66703f', 0.3] }),           // cuội cũ: đường khu nghèo
     cobble(9, ['8f8d88', '9b978f', '83827d', 'a29c90', '8b867b'], '5a5752', { n: 9, m: 12, moss: ['7a8258', 0.1] }),             // cuội xám: phố khá giả
     cobble(17, ['9c968a', 'aaa294', '8f8a80', 'a59a86', '98948b'], '625e57', { n: 6, m: 9, jit: 0.5, round: 0.55, moss: ['727a52', 0.14] }),                                                         // đá lát: đại lộ, quảng trường
@@ -103,7 +103,7 @@ function groundMaterial(tiles, plan) {
       if (k0 == k1 && k0 == k2 && k0 == k3) c = tile(k0, w, dx, dy);
       else c = mix(mix(tile(k0, w, dx, dy), tile(k1, w, dx, dy), f.x), mix(tile(k2, w, dx, dy), tile(k3, w, dx, dy), f.x), f.y);
       // bùn: nền đất sẫm, chỗ trũng đọng vũng
-      if (k0 == 3.0) c = mix(c, tile(0.0, w, dx, dy), smoothstep(0.55, 0.62, vn(pix * 0.42 + 3.0)) * 0.85);
+      if (k0 == 3.0) c = mix(c, tile(0.0, w, dx, dy) * vec3(0.78, 0.95, 1.2), smoothstep(0.55, 0.62, vn(pix * 0.42 + 3.0)) * 0.85);
       // sáng tối loang rộng để không lộ gạch lặp, chân nhà sẫm
       c *= (0.72 + 0.16 * vn(w * 0.13)) * (k0 == 1.0 || k0 == 8.0 ? 1.12 : 1.0);
       c = mix(c, c * vec3(0.82, 0.9, 0.72), smoothstep(0.62, 0.85, vn(w * 0.35 + 7.0)) * step(k0, 5.5) * 0.7);
