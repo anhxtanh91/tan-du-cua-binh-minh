@@ -7,9 +7,9 @@ import { BASE } from '../materials.js';
 import { RARITY, TONE, bite, cm, keep, sizeOf } from './fishData.js';
 import { SaveManager } from './saveManager.js';
 
-// hình 84 món câu được: ô 40 x 28, mười ô mỗi hàng
-export const SHEET = { w: 40, h: 28, cols: 10, img: new Image() };
-SHEET.img.src = BASE + 'hd2d/fish/fish.png';
+// hình 84 món câu được: ô 160 x 112, mười ô mỗi hàng
+export const SHEET = { w: 160, h: 112, cols: 10, img: new Image() };
+SHEET.img.src = BASE + 'hd2d/fish/fish.webp';
 /** Độ khó khi kéo theo độ hiếm 1..5: nửa vùng xanh, tốc độ cá, tốc độ đầy thanh. */
 const RADIUS = [0, 36, 32, 28, 25, 22], PACE = [0, 46, 62, 78, 94, 108], GAIN = [0, 0.172, 0.162, 0.152, 0.142, 0.132];
 const WAIT = 0, BITE = 1, REEL = 2, END = 3;
@@ -102,8 +102,8 @@ export class Fishing extends CanvasLayer {
     this.rect(146, 72, 188, 78, '193541');
     for (let i = 0; i < 26; i++) this.rect(148 + fposmod(i * 71 + this.clock * 9, 178), 76 + ((i * 29) % 70), 4 + (i % 7), 1, '84d5c938');
     const c = this.panel._cx, k = f.i, { w, h, cols, img } = SHEET;
-    c.imageSmoothingEnabled = false;
-    if (img.complete && img.naturalWidth) c.drawImage(img, (k % cols) * w, Math.floor(k / cols) * h, w, h, 190, 76 + Math.round(3 * Math.sin(this.clock * 3)) / 3, 100, 70);
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    if (img.complete && img.naturalWidth) c.drawImage(img, (k % cols) * w, Math.floor(k / cols) * h, w, h, 188, 74 + Math.round(3 * Math.sin(this.clock * 3)) / 3, 104, 72.8);
     if (first) { this.rect(296, 72, 38, 14, 'ffc759'); this.text('MỚI!', 315, 82, 9, '2a1a08'); }
     this.caption(f.name, 167, 14, 'fff2d4');
     this.caption(f.trash ? 'Rác' : '★'.repeat(f.rare) + '  ' + RARITY[f.rare], 182, 10, tone);

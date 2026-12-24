@@ -1,4 +1,4 @@
-// Danh sách 80 loài thuỷ sản và 4 món rác câu được. Thứ tự = thứ tự ô hình trong assets/hd2d/fish/fish.png (tools/gen_fish.py).
+// Danh sách 80 loài thuỷ sản và 4 món rác câu được. Thứ tự = thứ tự ô hình trong assets/hd2d/fish/fish.webp (tools/gen_fish.py).
 // Mỗi lần thả câu bốc một món theo: chỗ câu, giờ trong game, trời mưa hay giông, và độ hiếm.
 import { SaveManager } from './saveManager.js';
 

@@ -52,7 +52,7 @@ const css = /* css */`
 #gm .row .a { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } #gm .row .b { color: #80331a; padding-right: 2px; }
 #gm .row.sel { background: #cc94384d; } #gm .row.off, #gm .row.off .b { color: #8c7861; }
 #gm .cells { display: flex; flex-wrap: wrap; align-content: flex-start; } #gm .cell { position: relative; width: 20.4px; height: 13.5px; cursor: pointer; box-sizing: border-box; }
-#gm .fishpic { display: inline-block; background: url(${BASE}hd2d/fish/fish.png); image-rendering: pixelated; } #gm .cell .fishpic { position: absolute; left: .7px; top: 0; }
+#gm .fishpic { display: inline-block; background: url(${BASE}hd2d/fish/fish.webp); } #gm .cell .fishpic { position: absolute; left: .7px; top: 0; }
 #gm .fishpic.no { filter: brightness(0); opacity: .3; } #gm .cell.sel { background: #cc943866; box-shadow: inset 0 0 0 .7px #80331a; }
 #gm .detail.fish { padding-left: 70px; box-sizing: border-box; font-size: 7px; line-height: 1.24; } #gm .detail .fishpic { position: absolute; left: 0; top: 4px; }
 #gm .detail { position: absolute; left: 14px; top: 153px; width: 196px; height: 64px; overflow: hidden; font-size: 8px; line-height: 1.3; color: #6b4a2b; white-space: pre-line; }
