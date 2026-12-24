@@ -1,4 +1,4 @@
-// Cảng Aethelport: thành phố ba vòng tường đứng riêng (trang city.html), chưa nối vào bản đồ lớn. Mặt bằng ở city/plan.js.
+// Cảnh thành phố đứng riêng, chưa nối vào bản đồ lớn: cảng Aethelport (city.html) hoặc trấn Dawnlight (dawnlight.html). Nơi nào mở thì số liệu nằm trong city/site.js.
 import * as THREE from 'three';
 import { preload, shared } from '../materials.js';
 import { applyLight, lightAt } from '../daylight.js';
@@ -7,29 +7,15 @@ import { Q } from '../engine/game.js';
 import { SurfSound } from '../engine/audio.js';
 import { TexArray } from '../city/cityTex.js';
 import { Batch, night } from '../city/batch.js';
-import { PORT } from '../city/port.js';
-import { GARDEN } from '../city/garden.js';
-import { HOMES, SHOPS } from '../city/homes.js';
-import { LANDMARKS, PROPS } from '../city/landmarks.js';
-import { WALLS, gate, lid } from '../city/walls.js';
-import { CX, QUAY, WORLD, height, makePlan } from '../city/plan.js';
+import { WORLD, height, site } from '../city/site.js';
 import { buildGround } from '../city/ground.js';
 import { CityWorld } from '../city/nav.js';
-import { Crowd, TALK, dir8 } from '../city/crowd.js';
-import { CityHud, NAMES } from '../city/cityHud.js';
+import { Crowd, dir8 } from '../city/crowd.js';
+import { CityHud } from '../city/cityHud.js';
 
 const CLOCK = 2, N_LIGHTS = 8, UP = 7.2, BACK = 13.8, LOOK = [1.1, -1.5];       // máy quay so với Kael giống hệt cảnh ngoài trời của Chương 1 (peacehaven.js), nhân với mức gần xa
 const SEE = 70;                              // nhìn xa bao nhiêu mét về phía bắc; xa hơn thì chìm trong sương
 const TREES = ['env/tree_oak.png', 'env/tree_birch.png', 'env/tree_fruit.png', 'env/bush.png', 'env/tree_willow.png', 'hd2d/octo/pine_0.png', 'hd2d/octo/pine_2.png', 'hd2d/octo/dawn_cherry.png', 'hd2d/octo/grass_clump.png'];
-/** Một câu giới thiệu khi Kael bấm F trước cửa công trình. */
-const ABOUT = {
-  'lầu đèn đỏ': 'Đèn lồng đỏ, tiếng đàn và tiếng cười vọng ra từ tầng trên. Ở đây chỉ thật sự đông khi trời tối.', 'rượu mỏ neo': 'Quán của dân đi biển. Mùi rượu mạch nha lẫn với mùi dây thừng ướt.', 'rượu cá voi': 'Bộ xương hàm cá voi treo trên cửa. Khách ở đây uống từ lúc tan ca tới khuya.', 'rượu gãy chèo': 'Quán rẻ nhất Khu Ổ Chuột. Ghế nào cũng gãy một chân.', 'hầm rượu': 'Bậc thang dẫn xuống hầm mát lạnh, thùng gỗ sồi xếp kín hai bên.',
-  'thuế quan': 'Tàu nào vào cảng cũng phải khai hàng ở đây trước khi dỡ xuống.', 'chợ cá': 'Cá vừa lên thuyền được bán ngay dưới mái này từ lúc trời chưa sáng.', 'xưởng tàu': 'Một con tàu mới đang lên khung. Tiếng búa vang suốt từ sáng tới chiều.', 'vệ binh': 'Sở Chỉ Huy Vệ Binh. Lính thay ca lúc sáu giờ sáng và sáu giờ tối.', 'cấm vệ': 'Doanh trại của lính gác Hoàng Thành.', 'tế bần': 'Nhà Tế Bần phát cháo cho người nghèo mỗi trưa.', 'chuồng ngựa': 'Khách vào thành gửi ngựa ở đây.',
-  'ngân hàng': 'Cửa thép dày, lính gác hai bên. Vàng của cả thành nằm dưới hầm toà nhà này.', 'tắm hơi': 'Hơi nước ấm bốc lên từ mái vòm. Dân vòng giữa tới đây mỗi chiều.', 'thương hội': 'Các nhà buôn họp ở đây để định giá hàng trong toàn cảng.', 'thánh đường': 'Ánh sáng qua cửa kính màu rọi xuống bậc đá. Chuông điểm từ tờ mờ sáng.', 'học viện': 'Kho sách lớn nhất vùng duyên hải, giữ cả những tấm bản đồ cổ nhất.', 'nhà hát': 'Tối nào cũng có diễn. Khách lên xe tới từ lúc chạng vạng.', 'rèn hoàng gia': 'Lò rèn chuyên làm giáp và kiếm cho lính Hoàng Thành.', 'trọ cảng': 'Nhà trọ sạch sẽ gần Cổng Cảng, phòng nào cũng nghe được tiếng sóng.', 'trọ lữ khách': 'Lữ khách đường bộ hay nghỉ chân ở đây.', 'hoàng cung': 'Cung điện của Quốc vương. Lính gác không cho ai bước qua cửa.', 'kim hoàn': 'Nhẫn, vòng và đá quý bày sau lớp kính dày.',
-};
-/** Chỗ bắt đầu theo ?at=… trên địa chỉ trang. */
-const SPOTS = { port: [-196, 6], south: [CX, 236], north: [CX, -236], east: [236, 0], market: [CX, 100], slum: [-116, -152], palace: [CX, 8], bank: [CX - 84, 39], quay: [-200, 60], red: [-122, 45], scholar: [CX + 38, -78], workers: [90, 150], farm: [130, -100] };
-
 export class City {
   constructor(game, args = {}) {
     this.g = game; this.args = args;
@@ -42,10 +28,8 @@ export class City {
     this.tex = new TexArray();
     this.crowd = new Crowd();
     await Promise.all([preload(['anim8/kael.png']), this.tex.load(TREES), this.crowd.load(), document.fonts?.ready]);
-    const P = this.plan = makePlan(), b = this.batch = new Batch(this.scene, this.tex);
-    for (const T of [HOMES, SHOPS, LANDMARKS]) for (const k in T) b.define(k, (p) => { T[k][2](p); if (!/^(lều rách|nhà sập)/.test(k) && T[k][3] !== 'mở') lid(p, 0, 0.3, 0, T[k][0] - 0.1, T[k][1] - 0.1); });
-    for (const T of [PROPS, WALLS, GARDEN, PORT]) for (const k in T) b.define(k, T[k]);
-    for (const q of P.gates) b.define(`cổng ${q.r}${q.g}`, gate(q.kind, q.text));
+    const P = this.plan = site.makePlan(), b = this.batch = new Batch(this.scene, this.tex);
+    site.models(b, P);
     for (const it of P.items) b.add(it.id, it.x, it.z, it);
     b.build();
     this.world = new CityWorld(P);
@@ -60,8 +44,8 @@ export class City {
     this.buildLights();
     this.crowd.build(s, P, this.world, (h) => this.doorOf(h));
     this.crowd.settle(this.minutes); this.crowd.sunk = (x, z) => this.batch.sunk(x, z); this.jump = true;
-    this.doors = P.marks.filter((h) => ABOUT[h.id]).map((h) => ({ ...this.doorOf(h), id: h.id }));
-    const at = SPOTS[Q.get('at')] ?? SPOTS.port, k = this.world.near(Number(Q.get('x') ?? at[0]), Number(Q.get('z') ?? at[1])), [x, z] = this.world.at(k);
+    this.doors = P.marks.filter((h) => site.ABOUT[h.id]).map((h) => ({ ...this.doorOf(h), id: h.id }));
+    const at = site.SPOTS[Q.get('at')] ?? site.start, k = this.world.near(Number(Q.get('x') ?? at[0]), Number(Q.get('z') ?? at[1])), [x, z] = this.world.at(k);
     this.player = new Player(s, this.world, x, z, g.keys);
     this.player.pos.y = height(x, z);
     // chỗ Kael bị thân tàu hay đồ vật che thì hiện bóng cậu, không khoét vật ra
@@ -69,7 +53,7 @@ export class City {
     ghost.renderOrder = 6; m.add(ghost);
     this.focus = new THREE.Vector3(x, height(x, z), z);
     this.v = new THREE.Vector3();
-    this.surf = new SurfSound();
+    if (site.sea) this.surf = new SurfSound();
     this.buildFx();
     this.hud = new CityHud(ui, P, { travel: (a, b) => this.travel(a, b), setTime: (m) => this.setTime(m) });
     addEventListener('keydown', this.onKey = (e) => this.key(e));
@@ -78,7 +62,7 @@ export class City {
     ui.prologue = false;
     ui.setFlashback(false); ui.setVisible(true); ui.setVitalsVisible(false); ui.setBoss(null); ui.setObjective(''); ui.cinemaBars(false, 0.01); ui.el.toast.innerHTML = ''; ui.setHeadPrompt(null); ui.fadeTo(0, 1);
     this.chat = 4;
-    ui.toast('Bấm M để mở bản đồ thành phố');
+    ui.toast(site.hint);
     window.__city = this;
   }
   setTime(m) { this.minutes = m; this.crowd.settle(m); }
@@ -91,14 +75,14 @@ export class City {
   }
   key(e) {
     if (e.repeat || this.g.ui.busy) return;
-    if (e.code === 'F2') { e.preventDefault(); this.g.ui.toast('Thành phố đang ở bản xem riêng, chưa nối chế độ xây dựng'); return; }
+    if (e.code === 'F2') { e.preventDefault(); this.g.ui.toast(site.F2); return; }
     if (e.code === 'KeyM' || (e.code === 'Escape' && this.hud.open)) { this.hud.toggle(!this.hud.open, this.player.pos, this.minutes, this.crowd.people); return; }
     if (e.code === 'KeyF' && this.near) { e.stopImmediatePropagation(); this.act(this.near); }
   }
   async act(n) {
     const ui = this.g.ui, p = this.player;
-    if (n.door) { await ui.say([[NAMES[n.door.id], ABOUT[n.door.id]]]); return; }
-    const q = n.who, T = TALK[q.talk];
+    if (n.door) { await ui.say([[site.NAMES[n.door.id], site.ABOUT[n.door.id]]]); return; }
+    const q = n.who, T = site.TALK[q.talk];
     q.dir = dir8(p.pos.x - q.x, p.pos.z - q.z); p.dir = (q.dir + 4) % 8; q.moving = false;
     if (!T.say) { this.hud.say(q, T.bark[Math.floor(Math.random() * T.bark.length)]); return; }
     this.crowd.talking = q;
@@ -131,7 +115,7 @@ export class City {
     const tex = new THREE.CanvasTexture(c), L = this.plan.lamps, m = new THREE.Matrix4(), q = new THREE.Quaternion();
     this.pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false }), L.length);
     this.halo = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false }), L.length);
-    L.forEach(([x, z, y, r, col, wall], i) => { const h = height(x, z); this.pools.setMatrixAt(i, m.compose(new THREE.Vector3(x, h + 0.05, z), q, new THREE.Vector3(r * 2, 1, r * 1.7))); const e = y > 9 && x < -240 ? 9 : wall ? 0.001 : 1.5, c = new THREE.Color(col ?? '#ff9c3c'); this.pools.setColorAt(i, c); this.halo.setColorAt(i, c); this.halo.setMatrixAt(i, m.compose(new THREE.Vector3(x, y - 0.25, z + 0.3), q, new THREE.Vector3(e, e, e))); });
+    L.forEach(([x, z, y, r, col, wall], i) => { const h = height(x, z); this.pools.setMatrixAt(i, m.compose(new THREE.Vector3(x, h + 0.05, z), q, new THREE.Vector3(r * 2, 1, r * 1.7))); const e = r > 12 ? 9 : wall ? 0.001 : 1.5, c = new THREE.Color(col ?? '#ff9c3c'); this.pools.setColorAt(i, c); this.halo.setColorAt(i, c); this.halo.setMatrixAt(i, m.compose(new THREE.Vector3(x, y - 0.25, z + 0.3), q, new THREE.Vector3(e, e, e))); });
     this.pools.frustumCulled = this.halo.frustumCulled = false; this.pools.renderOrder = 1; this.halo.renderOrder = 4;
     // khói: mỗi ống khói một cột cụm khói bay lên, vẽ bằng shader nên không tốn CPU
     const src = [];
@@ -178,8 +162,7 @@ export class City {
     shared.uPlayerZ.value = p.pos.z; shared.uPlayerPos.value.copy(p.pos);
     u.forest_depth.value = 0; u.dof_strength.value = 0.75 / Z; u.vignette_strength.value = 0.26;
     this.smokeMat.uniforms.view.value.set(look.x, look.z);
-    const sea = THREE.MathUtils.smoothstep(-p.pos.x, 120, 205) * (1 - THREE.MathUtils.smoothstep(Math.abs(p.pos.z), 260, 300));
-    this.surf.set(sea * 0.8, 0.5 + 0.5 * Math.sin(this.g.time * 1.35));
+    this.surf?.set(site.sea.near(p.pos) * 0.8, 0.5 + 0.5 * Math.sin(this.g.time * 1.35));
   }
   /** Toạ độ màn hình của một điểm: theo khung giao diện 480 x 270 và theo khung hình chuẩn hoá. */
   project(x, y, z) {
@@ -191,12 +174,12 @@ export class City {
     let n = null;
     if (!frozen) {
       const who = this.crowd.nearest(p.x, p.z, p.y), door = this.doors.find((d) => Math.hypot(d.x - p.x, d.z - p.z) < 1.5);
-      if (who) n = { who, x: who.x, y: who.y + (['girl', 'boy1'].includes(who.sheet) ? 1.5 : 1.95), z: who.z, text: 'Nói chuyện' }; else if (door) n = { door, x: door.x, y: height(door.x, door.z) + 2, z: door.z, text: NAMES[door.id] };
+      if (who) n = { who, x: who.x, y: who.y + (['girl', 'boy1'].includes(who.sheet) ? 1.5 : 1.95), z: who.z, text: 'Nói chuyện' }; else if (door) n = { door, x: door.x, y: height(door.x, door.z) + 2, z: door.z, text: site.NAMES[door.id] };
       if ((this.chat -= dt) <= 0) {
         // thỉnh thoảng một người gần đấy cất tiếng
         this.chat = 2.2 + Math.random() * 3;
         const l = this.crowd.people.filter((q) => !q.hidden && q.talk && Math.hypot(q.x - p.x, q.z - p.z) < 9 && !this.hud.says.some((s) => s.p === q) && q !== who), q = l[Math.floor(Math.random() * l.length)];
-        if (q) { const b = TALK[q.talk].bark; this.hud.say(q, b[Math.floor(Math.random() * b.length)]); }
+        if (q) { const b = site.TALK[q.talk].bark; this.hud.say(q, b[Math.floor(Math.random() * b.length)]); }
       }
     }
     this.near = n;

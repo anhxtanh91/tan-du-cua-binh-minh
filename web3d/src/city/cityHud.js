@@ -1,7 +1,8 @@
 // Giao diện riêng của thành phố: đồng hồ, bản đồ tròn ở góc, bản đồ lớn (M) có tên công trình và thanh chỉnh giờ, bong bóng lời dân.
 import { BASE } from '../materials.js';
 import { drawDial } from '../ch1/hud.js';
-import { CX, G, NX, NZ, CELL, WORLD, district } from './plan.js';
+import { CELL, G } from './kit.js';
+import { NX, NZ, WORLD, site } from './site.js';
 
 const css = /* css */`
 #ct { position: absolute; inset: 0; }
@@ -22,8 +23,6 @@ const css = /* css */`
 #ct-map button { font: inherit; color: #ffe8b0; background: #3a2a1c; border: 1px solid #c9a24a; border-radius: 4px; padding: 3px 12px; cursor: pointer; }
 `;
 const COL = { [G.nước]: [52, 104, 132], [G.cỏ]: [126, 146, 84], [G.đất]: [158, 132, 92], [G.bùn]: [112, 110, 102], [G.cuộiCũ]: [150, 138, 120], [G.cuội]: [178, 172, 160], [G.đáLát]: [198, 188, 166], [G.đáTrắng]: [230, 222, 202], [G.vườn]: [104, 148, 84], [G.cát]: [218, 198, 144], [G.ruộng]: [196, 176, 88], [G.lát]: [160, 160, 162] };
-const NAMES = { 'lầu đèn đỏ': 'Lầu Đèn Đỏ', 'rượu mỏ neo': 'Quán Rượu Mỏ Neo', 'rượu cá voi': 'Quán Cá Voi Say', 'rượu gãy chèo': 'Quán Gãy Chèo', 'hầm rượu': 'Hầm Rượu', 'thuế quan': 'Thuế Quan', 'chợ cá': 'Chợ Cá', 'xưởng tàu': 'Xưởng Đóng Tàu', 'vệ binh': 'Sở Chỉ Huy Vệ Binh', 'cấm vệ': 'Cấm Vệ', 'tế bần': 'Nhà Tế Bần', 'chuồng ngựa': 'Chuồng Ngựa', 'ngân hàng': 'Ngân Hàng', 'tắm hơi': 'Nhà Tắm Hơi', 'thương hội': 'Thương Hội', 'thánh đường': 'Thánh Đường', 'học viện': 'Học Viện', 'nhà hát': 'Nhà Hát', 'rèn hoàng gia': 'Tiệm Rèn Hoàng Gia', 'trọ cảng': 'Nhà Trọ Cảng Biển', 'trọ lữ khách': 'Nhà Trọ Lữ Khách', 'hoàng cung': 'Hoàng Cung', 'kim hoàn': 'Tiệm Kim Hoàn' };
-export { NAMES };
 const PHASE = (h) => (h < 5 ? 'Đêm khuya' : h < 7 ? 'Bình minh' : h < 11 ? 'Buổi sáng' : h < 13.5 ? 'Giữa trưa' : h < 17 ? 'Buổi chiều' : h < 19.5 ? 'Hoàng hôn' : h < 22 ? 'Buổi tối' : 'Đêm khuya');
 
 export class CityHud {
@@ -74,23 +73,23 @@ export class CityHud {
     const text = (t, x, z, size, col, halo = '#1c120a') => { g.font = `600 ${size * f}px "Segoe UI","Noto Sans",sans-serif`; g.lineWidth = size * f * 0.28; g.lineJoin = 'round'; g.strokeStyle = halo; g.strokeText(t, (x - WORLD.x0) * k, (z - WORLD.z0) * k); g.fillStyle = col; g.fillText(t, (x - WORLD.x0) * k, (z - WORLD.z0) * k); };
     for (const p of people ?? []) if (p.guard && !p.hidden) { g.fillStyle = '#2c4f8c'; g.beginPath(); g.arc((p.x - WORLD.x0) * k, (p.z - WORLD.z0) * k, 1.8 * f, 0, 7); g.fill(); }
     const used = [], put = (t, x, z, size, col) => { const hw = t.length * size * 0.29 * f / k, hh = size * 0.62 * f / k; for (const dz of [0, 2 * hh, -2 * hh, 4 * hh, -4 * hh]) if (!used.some((u) => Math.abs(u[0] - x) < u[2] + hw && Math.abs(u[1] - z - dz) < u[3] + hh)) { used.push([x, z + dz, hw, hh]); text(t, x, z + dz, size, col); return; } };
-    for (const [t, x, z] of [['KHU Ổ CHUỘT', -112, -146], ['XÓM CHỢ ĐÔNG', CX + 80, -166], ['PHỐ BẾN TÀU', -112, 88], ['KHU THỢ THUYỀN', CX + 44, 170], ['HOÀNG THÀNH', CX, 32], ['CẢNG AETHELPORT', -258, -14], ['PHỐ HỌC GIẢ', CX, -100], ['CHỢ LỚN', CX, 95]]) put(t, x, z, 14, '#ffe6a0');
+    for (const [t, x, z] of site.LABELS) put(t, x, z, 14, '#ffe6a0');
     for (const q of this.plan.gates) put(q.name, q.x + (q.g === 'E' ? 4 : q.g === 'W' ? -4 : 0), q.z + (q.g === 'N' ? -5 : 5), 10.5, '#ffd0a0');
-    const seen = {}; for (const m of this.plan.marks) if (NAMES[m.id]) { if (seen[m.id] && !/rượu|trọ|vệ/.test(m.id)) continue; seen[m.id] = 1; put(NAMES[m.id], m.x, m.z, 10, '#fffaf0'); }
+    const seen = {}; for (const m of this.plan.marks) if (site.NAMES[m.id]) { if (seen[m.id] && !/rượu|trọ|vệ/.test(m.id)) continue; seen[m.id] = 1; put(site.NAMES[m.id], m.x, m.z, 10, '#fffaf0'); }
     if (pos) { const x = (pos.x - WORLD.x0) * k, z = (pos.z - WORLD.z0) * k; g.fillStyle = '#e8402c'; g.strokeStyle = '#fff'; g.lineWidth = 2 * f; g.beginPath(); g.arc(x, z, 5 * f, 0, 7); g.fill(); g.stroke(); }
-    text('Bấm vào bản đồ để tới chỗ đó', CX + 170, -255, 11, '#fff2c8');
+    text('Bấm vào bản đồ để tới chỗ đó', WORLD.x1 - 77.5, WORLD.z0 + 15, 11, '#fff2c8');
   }
   update(min, pos) {
     this.el.classList.toggle('talk', this.ui.busy);      // khung hội thoại nằm sát đáy màn hình: ẩn bản đồ tròn và bong bóng để không đè lên chữ
     const l = this.label(min), q = Math.floor(min / 4);
     if (q !== this.lastQ && this.dial.width) { this.lastQ = q; drawDial(this.dialCx, this.dial, min / 60); }
     if (l !== this.last) { this.last = l; this.t.textContent = l; this.d.textContent = PHASE((((min / 60) % 24) + 24) % 24); }
-    const z = district(pos.x, pos.z);
+    const z = site.district(pos.x, pos.z);
     if (z !== this.zone) { this.zone = z; this.n.textContent = z; this.ui.showRegion(z); }
     if (!this.at || Math.hypot(this.at.x - pos.x, this.at.z - pos.z) > 0.4) {
       this.at = { x: pos.x, z: pos.z };
       const g = this.mini.getContext('2d'), R = 60, k = 1 / CELL;
-      g.fillStyle = '#7e9254'; g.fillRect(0, 0, 186, 186); g.fillStyle = '#34688a'; g.fillRect(0, 0, ((-183 - pos.x + R) / (2 * R)) * 186, 186); g.imageSmoothingEnabled = true;
+      g.fillStyle = '#7e9254'; g.fillRect(0, 0, 186, 186); if (site.sea) { g.fillStyle = '#34688a'; g.fillRect(0, 0, ((-183 - pos.x + R) / (2 * R)) * 186, 186); } g.imageSmoothingEnabled = true;
       g.drawImage(this.base, (pos.x - R - WORLD.x0) * k, (pos.z - R - WORLD.z0) * k, 2 * R * k, 2 * R * k, 0, 0, 186, 186);
       g.fillStyle = '#e8402c'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(93, 93, 5, 0, 7); g.fill(); g.stroke();
     }

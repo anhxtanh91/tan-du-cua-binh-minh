@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { BASE, shared } from '../materials.js';
 import { customLambert } from '../bake.js';
 import { seaMaterial } from '../map/sea.js';
-import { CELL, G, NX, NZ, QUAY, SEA, WORLD, coast, height, TERRACES } from './plan.js';
+import { CELL, G } from './kit.js';
+import { NX, NZ, WORLD, height, site } from './site.js';
 
 const S = 256;                               // một tấm gạch 256 điểm phủ 4 m
 const rng = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -119,12 +120,12 @@ function groundMaterial(tiles, plan) {
 const CHUNK = 30, RIM = 90;                  // đất vẽ lố ra ngoài rìa đi được để không lộ mép bản đồ
 export async function buildGround(scene, plan) {
   const mat = groundMaterial(await groundTiles(), plan), grp = new THREE.Group();
-  for (let z0 = WORLD.z0 - RIM; z0 < WORLD.z1 + RIM; z0 += CHUNK) for (let x0 = WORLD.x0; x0 < WORLD.x1 + RIM; x0 += CHUNK) {
+  for (let z0 = WORLD.z0 - RIM; z0 < WORLD.z1 + RIM; z0 += CHUNK) for (let x0 = WORLD.x0 - (site.sea ? 0 : RIM); x0 < WORLD.x1 + RIM; x0 += CHUNK) {
     // ô 1 m, chèn thêm đường chia ở mép thềm phố và bậc thang để vách dựng thẳng đứng
-    const cuts = (a, keys) => { const l = []; for (let i = 0; i <= CHUNK; i++) l.push(a + i); for (const t of TERRACES) for (const q of [t, ...t.steps]) for (const k of keys) for (const e of [-0.01, 0.01]) if (q[k] + e > a && q[k] + e < a + CHUNK) l.push(q[k] + e); return l.sort((p, q) => p - q); };
+    const cuts = (a, keys) => { const l = []; for (let i = 0; i <= CHUNK; i++) l.push(a + i); for (const t of site.TERRACES) for (const q of [t, ...t.steps]) for (const k of keys) for (const e of [-0.01, 0.01]) if (q[k] + e > a && q[k] + e < a + CHUNK) l.push(q[k] + e); return l.sort((p, q) => p - q); };
     let xs = cuts(x0, ['x0', 'x1']), zs = cuts(z0, ['z0', 'z1']), flat = true, wet = true;
     const pos = [], ix = [], hs = [];
-    for (const z of zs) for (const x of xs) { const h = height(x, z); hs.push(h); if (h !== hs[0]) flat = false; if (wet && plan.ground[Math.min(NZ - 1, Math.max(0, Math.floor((z - WORLD.z0) / CELL))) * NX + Math.min(NX - 1, Math.floor((x - WORLD.x0) / CELL))] !== G.nước) wet = false; }
+    for (const z of zs) for (const x of xs) { const h = height(x, z); hs.push(h); if (h !== hs[0]) flat = false; if (wet && plan.ground[Math.min(NZ - 1, Math.max(0, Math.floor((z - WORLD.z0) / CELL))) * NX + Math.min(NX - 1, Math.max(0, Math.floor((x - WORLD.x0) / CELL)))] !== G.nước) wet = false; }
     if (wet) continue;
     if (flat) { xs = [x0, x0 + CHUNK]; zs = [z0, z0 + CHUNK]; }
     const n = xs.length;
@@ -133,15 +134,17 @@ export async function buildGround(scene, plan) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(ix); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; grp.add(m);
   }
+  scene.add(grp);
+  if (!site.sea) return grp;
   // đáy biển và đáy hào
   const bed = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2).translate(-60, -2.4, 0), customLambert({}, 'float n = vnoise(vWpos.xz * 0.8) * 0.6 + vnoise(vWpos.xz * 4.0) * 0.4; diffuseColor.rgb = vec3(0.035, 0.075, 0.075) * (0.7 + 0.6 * n);'));
   bed.receiveShadow = true;
   grp.add(bed, sea(-330, -165, 66, true), sea(-165, 232, 1, false), sea(-560, -330, 1, false));
-  scene.add(grp);
   return grp;
 }
 /** Mặt nước: trong cảng và hào lặng sóng, hai bãi cát có sóng vỗ. */
 function sea(x0, x1, nx, shore) {
+  const { QUAY, SEA, coast } = site.sea;
   const nz = shore ? 288 : 1, pos = [], a = [], d = [], c = [], ix = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const x = x0 + ((x1 - x0) * i) / nx, z = -360 + (720 * j) / nz, beach = shore ? Math.min(1, Math.max(0, (Math.abs(z) - QUAY.z - 3) / 14)) : 0, q = coast(z) - x;

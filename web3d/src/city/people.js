@@ -1,5 +1,6 @@
 // Dân thành Aethelport: ai làm nghề gì, ở đâu, giờ nào làm gì. Chỉ là dữ liệu lịch sinh hoạt; crowd.js cho họ đi lại và vẽ.
 // Lịch: [giờ, việc, chỗ]. Việc 'nhà' là về nhà vào trong; chỗ là một điểm {x, z, dir} hoặc danh sách điểm để đi vòng.
+import { MID, POOR, RICH, T, castKit } from './cast.js';
 import { CX, DIRS, QUAY, RINGS, ringDist } from './plan.js';
 import { crew } from './port.js';
 import { GATE } from './walls.js';
@@ -33,25 +34,12 @@ export const TALK = {
   ngựa: { who: 'Người khuân vác', bark: ['Ngoan nào, ăn đi.', 'Yên cương xong cả rồi.'], say: ['Ngựa của khách vào thành phải gửi lại đây. Đường trong kia chật, ngựa đi không nổi.'] },
 };
 
-const T = { lam: '#4a6a96', nâu: '#8a5e3c', rêu: '#6c7a48', đỏ: '#a04838', xám: '#8a8880', kem: '#d8c8a0', tím: '#7a5a92', vàng: '#c89a3c', ngọc: '#4a8a80', hồng: '#c07888', chàm: '#38507c', than: '#4c4a50', trắng: '#e8e4da', cam: '#c07840' };
-const POOR = [T.nâu, T.xám, T.rêu, T.than, '#7a6a58', '#6a5a4a'], MID = [T.lam, T.đỏ, T.ngọc, T.vàng, T.tím, T.rêu, T.cam, T.kem], RICH = [T.tím, T.đỏ, T.chàm, T.vàng, T.hồng, T.trắng];
 
 /** Lập danh sách dân cho mặt bằng plan; doorOf(nhà) trả điểm trước cửa. */
 export function makePeople(plan, world, doorOf) {
-  let s = 977;
-  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, pick = (l) => l[Math.floor(rnd() * l.length)];
-  const P = [], S = { ...plan.spots };
-  const ok = (x, z) => world.reach[world.idx(x, z)] === 1 && !world.solid(x, z, 0.22);
+  const cast = castKit(plan, world, doorOf, { seed: 977, sameSide: (x, z, p) => ringDist(1, x, z) > 0 === ringDist(1, p.x, p.z) > 0 }), { P, S, rnd, pick, ok, homes, mark, home, near, around, add, at, beast } = cast;
   S['mạn tàu'] = S['mạn tàu'].filter((q) => ok(q.x, q.z));
-  const homes = plan.houses.filter((h) => !h.mark && !h.empty).map((h) => ({ ...doorOf(h), h })).filter((d) => ok(d.x, d.z));
-  const mark = (id, n = 0) => doorOf(plan.marks.filter((h) => h.id === id)[n]);
-  /** Nhà trống gần chỗ làm nhất, để giờ đi về không chiếm nửa ngày. */
-  const home = (at, zones) => { let b = null, bd = 1e9; for (const d of homes) if (d.h.n < 2 && (!zones || zones.includes(d.h.zone))) { const e = Math.hypot(d.x - at.x, d.z - at.z) + d.h.n * 6; if (e < bd) { bd = e; b = d; } } b.h.n++; return { x: b.x, z: b.z, dir: 0, h: b.h }; };
-  const near = (p, dx, dz, dir) => { for (const k of [1, 0.6, 0.2, -0.5, -1]) if (ok(p.x + dx * k, p.z + dz * k)) return { x: p.x + dx * k, z: p.z + dz * k, dir }; const [x, z] = world.at(world.near(p.x, p.z)); return { x, z, dir }; };
-  /** Mấy điểm thoáng quanh một chỗ. */
-  const around = (p, r, n) => { const l = []; for (let i = 0; i < 60 && l.length < n; i++) { const a = rnd() * 6.283, d = r * (0.35 + rnd() * 0.65), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (ok(x, z) && ringDist(1, x, z) > 0 === ringDist(1, p.x, p.z) > 0) l.push({ x, z, dir: Math.floor(rnd() * 8) }); } return l.length ? l : [p]; };
-  const add = (sheet, talk, tint, home, plan, o = {}) => { const j = (rnd() - 0.5) * 50 * (o.jit ?? 1); const p = { sheet, talk, tint, home, sched: plan.map(([h, act, at]) => [h * 60 + (h ? j : 0), act, at]), speed: 1.45 + rnd() * 0.5, k: 1, ...o }; P.push(p); return p; };
-  const at = (list, i) => list[i % list.length];
+  const patrol = (pts, loop, o) => cast.patrol(pts, loop, o, (q) => ({ talk: q.royal ? 'ngựlâm' : 'lính', tint: q.royal ? T.chàm : T.xám }));
   const taverns = [['rượu mỏ neo', 0], ['rượu gãy chèo', 0], ['rượu cá voi', 0], ['hầm rượu', 0]].map(([id, n]) => mark(id, n)), inn = (i) => { const t = taverns[i % 4]; return near(t, (i % 3 - 1) * 1.7, 1.1 + (i % 2), [0, 6, 2][i % 3]); };
   const red = mark('lầu đèn đỏ');
 
@@ -135,7 +123,6 @@ export function makePeople(plan, world, doorOf) {
     add('guard', royal ? 'ngựlâm' : 'lính', royal ? T.chàm : T.xám, { x: b.x, z: b.z, dir: 0 }, night ? [[0, 'idle', p], [6, 'nhà'], [18, 'idle', p]] : [[0, 'nhà'], [6, 'idle', p], [18, 'nhà']], { jit: 0.15, guard: 1 });
   }
   const oct = (r, d) => { const { a, b, c } = RINGS[r], A = a + d, B = b + d, C = c + d * (2 - Math.SQRT2); return [[A - C, -B], [A, -B + C], [A, B - C], [A - C, B], [-A + C, B], [-A, B - C], [-A, -B + C], [-A + C, -B]].map(([x, z]) => [x + CX, z]); };
-  const patrol = (pts, loop, o) => { const L = []; let len = 0; for (let i = 0; i < pts.length - (loop ? 0 : 1); i++) { const p = pts[i], q = pts[(i + 1) % pts.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); L.push([p, q, len, l]); len += l; } const route = { L, len, loop }; for (const { f = 0, dir = 1, pair = 2, hours = [0, 24], royal = 0, y = null, torch = 0 } of o) for (let k = 0; k < pair; k++) P.push({ sheet: 'guard', talk: royal ? 'ngựlâm' : 'lính', tint: royal ? T.chàm : T.xám, k: 1, guard: 1, patrol: { route, s: f * len, dir, side: pair > 1 ? (k - 0.5) * 1.1 : 0, back: k * 0.5, hours, y, torch }, speed: 1.5, sched: [] }); };
   patrol(oct(0, -7.6), true, [{ f: 0.06 }, { f: 0.4 }, { f: 0.73, dir: -1 }, { f: 0.2, hours: [18, 6] }, { f: 0.56, hours: [18, 6], dir: -1 }]);
   patrol(oct(1, -7), true, [{ f: 0.1 }, { f: 0.6, dir: -1 }, { f: 0.35, hours: [18, 6] }]);
   patrol(oct(2, -6.6), true, [{ f: 0.2, royal: 1 }, { f: 0.7, royal: 1, dir: -1 }]);
@@ -145,7 +132,6 @@ export function makePeople(plan, world, doorOf) {
   plan.wallPaths.forEach(({ pts, y }, r) => patrol(pts, true, Array.from({ length: [8, 5, 3][r] }, (_, i) => ({ f: (i + 0.3) / [8, 5, 3][r], dir: i % 2 ? 1 : -1, pair: 1, y, royal: r === 2 }))));
 
   // ---------------------------------------------------------------- mèo, chó, mòng biển, gà
-  const beast = (sheet, a, r, n, speed, hours = null) => { for (let i = 0; i < n; i++) { const l = around(a, r, 5); P.push({ sheet, tint: '#ffffff', k: 0, speed, home: l[0], beast: 1, sched: [[0, 'vòng:', l]], hours }); } };
   for (const z of [-108, -62, -20, 30, 70]) beast(z % 4 ? 'gull1' : 'gull2', { x: QUAY.x + 8, z }, 6, 3, 1.4);
   for (const [x, z] of [[CX - 10, 100], [-110, 60], [CX + 60, 150], [CX + 140, -60], [-60, -100]]) beast('dog1', { x, z }, 12, 1, 2);
   for (const [x, z] of [[-184, -58], [CX - 60, 50], [CX + 50, -60], [-90, -60], [CX + 30, 40]]) beast('cat', { x, z }, 8, 1, 1.3);

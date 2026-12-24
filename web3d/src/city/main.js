@@ -1,9 +1,12 @@
 // Trang riêng của thành phố (city.html): vào thẳng Cảng Aethelport, không qua Mở đầu và không đụng bản lưu.
 import { game } from '../engine/game.js';
 import { City } from '../scenes/city.js';
+import { AETHELPORT } from './aethelport.js';
+import { open } from './site.js';
 
 const load = document.getElementById('load');
 (async () => {
+  open(AETHELPORT);
   game.init();
   game.scenes = { city: City };
   await game.go(City);
