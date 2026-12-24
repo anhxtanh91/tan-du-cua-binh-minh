@@ -158,6 +158,17 @@ function faceCam(o, node) { // quay mặt về camera, trừ góc quay của cá
   for (let n = node; n instanceof Node3D; n = n._up) if (n._r.x || n._r.y || n._r.z) pq.premultiply(n._o3.quaternion);
   o.quaternion.copy(pq.invert()).multiply(camQ);
 }
+const BLOB = new THREE.PlaneGeometry(0.85, 0.5).rotateX(-Math.PI / 2);
+let blobTex = null;
+function blobMat() {
+  if (!blobTex) {
+    const W = 24, H = 14, d = new Uint8Array(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) d[(y * W + x) * 4 + 3] = 255 * THREE.MathUtils.smoothstep(1 - Math.hypot((x + 0.5) / W * 2 - 1, (y + 0.5) / H * 2 - 1), 0, 0.6);
+    blobTex = new THREE.DataTexture(d, W, H);
+    blobTex.needsUpdate = true;
+  }
+  return new THREE.MeshBasicMaterial({ map: blobTex, color: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+}
 export class Sprite3D extends Node3D {
   texture = null; hframes = 1; vframes = 1; frame = 0; pixel_size = 0.01; offset = new Vector2(); flip_h = false; centered = true;
   billboard = 0; shaded = false; alpha_cut = 0; transparent = true; no_depth_test = false; render_priority = 0; cast_shadow = 1; texture_filter = 3; double_sided = true;
@@ -194,7 +205,14 @@ export class Sprite3D extends Node3D {
     msh.visible = true;
     if (this._tx !== t) {
       const had = !!m.map; m.map = t; if (!had) m.needsUpdate = true; this._tx = t;
-      if (msh.castShadow) msh.customDepthMaterial = new THREE.MeshDepthMaterial({ map: t, alphaTest: 0.5, depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+      if (msh.castShadow) {
+        // hình được kéo về phía camera (DEPTH_PULL) nhưng bóng phải đổ từ đúng chỗ chân đứng, không thì trông như bay
+        const d = msh.customDepthMaterial = new THREE.MeshDepthMaterial({ map: t, alphaTest: 0.5, depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+        d.onBeforeCompile = (s) => {
+          s.uniforms.uPull = { value: msh.position };
+          s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uPull;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed -= uPull;');
+        };
+      }
     }
     setCol(m.color, this._md); m.opacity = a;
     if (a < 0.999 && this.alpha_cut) m.alphaTest = Math.max(0.01, a * 0.5);
@@ -216,9 +234,19 @@ export class Sprite3D extends Node3D {
       const g = this.global_position;
       msh.position.set(camPos.x - g.x, camPos.y - g.y, camPos.z - g.z).normalize().multiplyScalar(DEPTH_PULL);
       msh.position.y /= this._sc.y || 1;
+      if (this.shaded) this._contact(msh, a);
     }
   }
-  _freed() { this._msh?.geometry.dispose(); }
+  /** Bóng tiếp đất: vệt tối nhỏ ngay dưới chân để nhân vật đứng hẳn xuống mặt đất. */
+  _contact(msh, a) {
+    const b = this._blob ??= new THREE.Mesh(BLOB, blobMat());
+    if (b.parent !== this._o3) this._o3.add(b);
+    b.visible = a > 0.05 && this.get_parent()?._floor !== false;
+    b.material.opacity = 0.7 * a;
+    b.position.set(0, 0.035 - this.position.y, 0.06);
+    b.renderOrder = msh.renderOrder - 0.5;
+  }
+  _freed() { this._msh?.geometry.dispose(); this._blob?.material.dispose(); }
 }
 
 // ------------------------------------------------------------ chữ 3D
