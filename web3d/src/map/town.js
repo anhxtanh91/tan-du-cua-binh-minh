@@ -30,6 +30,7 @@ const WHITE = new THREE.Color(1, 1, 1);
 
 /** Bộ dựng: gom các khối theo vật liệu, có chồng ma trận để đặt từng cụm. */
 export class Kit {
+  // float: true là nổi ngang mực nước, số lẻ là nổi cao hơn chừng đó mét
   constructor() { this.parts = new Map(); this.M = new THREE.Matrix4(); this.cols = []; this.lights = []; this.span = 0; this.bridge = this.float = false; this.spins = []; }
   at(x, y, z, ry, f) { const old = this.M.clone(); this.M.multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)); f(); this.M.copy(old); }
   /** Xoay cụm quanh trục z tại gốc hiện thời. */

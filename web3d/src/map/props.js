@@ -51,9 +51,18 @@ class Props extends Kit {
       rim.push([flip(A[3], s), flip(B[3], s)]);
     }
     const S = sec(0);
-    for (const s of [1, -1]) for (let j = 0; j < 3; j++) { out.push(...flip(S[j], s), ...flip(S[j + 1], s), S[j + 1][0], S[j + 1][1], 0); out.push(...flip(S[j], -s), ...flip(S[j + 1], -s), S[j + 1][0], S[j + 1][1], 0); out.push(...flip(S[j], s), S[j + 1][0], S[j + 1][1], 0, S[j][0], S[j][1], 0); out.push(...flip(S[j], -s), S[j + 1][0], S[j + 1][1], 0, S[j][0], S[j][1], 0); }
+    // ván đuôi: khép kín cả hai nửa, thớ gỗ chạy ngang như ván mạn
+    const stern = [];
+    for (let j = 0; j < 3; j++) { const [a, b] = [S[j], S[j + 1]]; stern.push(...flip(a, 1), ...flip(b, 1), ...flip(b, -1), ...flip(a, 1), ...flip(b, -1), ...flip(a, -1)); }
+    const back = stern.flatMap((_, i) => (i % 9 ? [] : [stern.slice(i + 3, i + 6), stern.slice(i, i + 3), stern.slice(i + 6, i + 9)])).flat().map((v, i) => (i % 3 ? v : v + 0.05));
     const mk = (list, t) => { const g = new THREE.BufferGeometry(), uv = []; g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); for (let i = 0; i < list.length; i += 3) uv.push(list[i + 1] / 2 + Math.abs(list[i + 2]) / 3, list[i] / 2); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); this.add(mat, g, t); };
     mk(out, o.t ?? 1); mk(inn, (o.in ?? 0.62));
+    if (S[3][2] > 0.02) {
+      const mkS = (list, t) => { const g = new THREE.BufferGeometry(), uv = []; for (let i = 0; i < list.length; i += 3) uv.push(list[i + 1] / 2, list[i + 2] / 2); g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); this.add(mat, g, t); };
+      mkS(stern, o.t ?? 1); mkS(back, o.in ?? 0.62);
+      this.bar('beam', flip(S[3], 1), flip(S[3], -1), (o.rim ?? 0.05) * 1.15, { t: o.rt ?? 1.15 });
+      for (const s of [1, -1]) for (let j = 1; j < 3; j++) this.bar('beam', flip(S[j], s), flip(S[j + 1], s), (o.rim ?? 0.05) * 0.8, { t: o.rt ?? 1.15 });
+    }
     for (const [a, b] of rim) this.bar('beam', a, b, o.rim ?? 0.05, { t: o.rt ?? 1.15 });
     return sec;
   }
@@ -96,7 +105,7 @@ class Props extends Kit {
 
 // ------------------------------------------------------------------ bến cảng, biển
 function rowboat(k) {
-  k.float = true;
+  k.float = 0.12;
   const sec = k.hull('plank', 3.4, 1.3, 0.62, 0.22, { t: 1.05 });
   k.deck(sec, 0.05, 0);
   for (const [x, w] of [[-1.05, 0.98], [-0.05, 1.12], [0.85, 0.84]]) k.box('plank', x, 0.2, 0, 0.28, 0.06, w, { grain: 1, t: 1.15 });
@@ -153,7 +162,7 @@ function bigShip(k) {
   // lầu đuôi
   k.box('plank', -4.2, 1, 0, 2.3, 1.35, 2.7, { grain: 1, t: 1.05 }); k.box('beam', -4.2, 2.35, 0, 2.6, 0.14, 3, { grain: 1, t: 1.25 });
   k.at(-3.04, 1.05, 0, HALF, () => { k.card('doorwood', 0, 0, 0.02, 0.62, 1.15); for (const s of [-1, 1]) k.window(s * 0.85, 0.35, 0, { glass: 'warm', frame: 'beam', w: 0.36, h: 0.46 }); });
-  k.at(-5.36, 1.1, 0, -HALF, () => { for (const x of [-0.8, 0, 0.8]) k.window(x, 0.3, 0, { glass: 'warm', frame: 'beam', w: 0.42, h: 0.55 }); });
+  k.at(-5.52, 0.85, 0, -HALF, () => { for (const x of [-0.66, 0, 0.66]) k.window(x, 0.3, 0, { glass: 'warm', frame: 'beam', w: 0.42, h: 0.55 }); });
   for (const s of [-1, 1]) { k.bar('beam', [-5.4, 2.95, s * 1.42], [-3, 2.95, s * 1.42], 0.05); for (let i = 0; i < 6; i++) k.rod('beam', -5.35 + i * 0.46, 2.45, s * 1.42, 0.035, 0.5, { n: 5 }); }
   k.at(-5.4, 2.5, 0, 0, () => { k.lantern(0, 0.25, -0.24); });
   // cột buồm và buồm vuông
@@ -202,7 +211,7 @@ function longship(k) {
 /** Thuyền độc mộc khoét từ một thân cây, hai đầu nhọn. kind: 'trơn' | 'phao' (có phao thăng bằng) | 'mui' (có mui lá). */
 function dugout(kind) {
   return (k) => {
-    k.float = true;
+    k.float = 0.17;      // nhấc lên một chút để sóng biển không tràn qua sàn
     const L = kind === 'mui' ? 5 : 4.2, W = kind === 'mui' ? 1.05 : 0.8, sec = k.hull('log', L, W, 0.5, 0.2, { t: 1.15, in: 0.75, sharp: true, rim: 0.05, rt: 1.35 });
     k.deck(sec, 0.04, 1);
     // hai đầu đặc còn nguyên gỗ
