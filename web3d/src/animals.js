@@ -1,6 +1,6 @@
 // Thú nhỏ sống trong thế giới mở: chó, mèo trong làng; chim sẻ trên đường (bay đi khi có người tới);
 // sóc quanh gốc cây trong rừng (thấy người thì chạy tới thân cây và leo lên).
-// Sprite: assets/hd2d/animals/*.png, 5 hướng nhìn, và bảng khung hình animalSheets.json (tools/gen_animals.py).
+// Sprite 2D pixel: assets/hd2d/animals/*.png, 3 hướng nhìn, và bảng khung hình animalSheets.json (tools/gen_animals.py).
 import * as THREE from 'three';
 import { SheetSprite } from './engine/sprite.js';
 import SHEETS from './animalSheets.json';
@@ -10,9 +10,9 @@ export const ANIMAL_SHEETS = [
   ...DOGS.map((c) => `hd2d/animals/dog_${c}.png`), 'hd2d/animals/cat_grey.png', 'hd2d/animals/cat_orange.png',
   'hd2d/animals/squirrel.png', 'hd2d/animals/sparrow.png',
 ];
-const PX = { dog: 0.0135, cat: 0.0132, squirrel: 0.0115, sparrow: 0.0095 };
-// hàng của sheet theo góc nhìn: S (mặt về người chơi), SE, E, NE, N; hướng tây lật ngang
-const DIR_E = 2;
+const PX = { dog: 0.035, cat: 0.035, squirrel: 0.03, sparrow: 0.028 }; // dân làng là 0.035
+// hàng của sheet theo góc nhìn: S (mặt về người chơi), E, N; hướng tây lật ngang
+const DIR_E = 1;
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -21,15 +21,10 @@ class Critter {
   constructor(zoo, kind, sheet, x, z) {
     this.zoo = zoo;
     this.kind = kind;
-    const { cols, rows, foot, anims } = SHEETS[kind], px = PX[kind];
+    const { cols, rows, anims } = SHEETS[kind], px = PX[kind];
     this.anims = anims;
     this.spr = new SheetSprite(sheet, { hf: cols, vf: rows, px, shaded: true, shadow: true });
-    // sheet chi tiết hơn điểm ảnh màn hình: lọc mịn khi thu nhỏ để lông không lấp lánh
-    this.spr.tex.minFilter = THREE.LinearFilter;
-    // Mặt đất trong ô cao hơn đáy ô `foot` điểm: đẩy tấm hình ra trước một chút để bàn chân gần không chìm xuống đất.
-    this.lift = this.spr.ch * 0.5 * px;
-    this.front = foot * px * 1.5;
-    this.spr.mesh.position.set(0, this.lift, this.front);
+    this.spr.mesh.position.set(0, this.spr.ch * 0.5 * px, 0);
     this.dir = DIR_E;
     zoo.group.add(this.spr.root);
     this.pos = new THREE.Vector3(x, 0, z);
@@ -50,8 +45,8 @@ class Critter {
   /** Quay theo véc-tơ (x sang phải, z về phía người xem); có trễ để không nhấp nháy ở ranh giới hai hướng. */
   face(x, z) {
     if (Math.hypot(x, z) < 1e-3) return;
-    const a = Math.atan2(z, Math.abs(x)) / (Math.PI / 4), cur = DIR_E - this.dir; // 2 = S, 0 = ngang, -2 = N
-    if (Math.abs(a - cur) > 0.62) this.dir = DIR_E - Math.max(-2, Math.min(2, Math.round(a)));
+    const a = Math.atan2(z, Math.abs(x)), lim = this.dir === DIR_E ? 1.0 : 0.75; // góc lệch khỏi phương ngang
+    this.dir = a > lim ? 0 : a < -lim ? 2 : DIR_E;
     if (Math.abs(x) > 0.02 * Math.hypot(x, z)) this.spr.setFlip(x < 0);
   }
 
@@ -224,7 +219,7 @@ class Squirrel extends Critter {
         if (this.t < 0) { this.target = null; this.set(pick(['hop', 'sit', 'look']), rnd(1.5, 4)); }
     }
     // khi leo thì đầu hướng lên: sprite xoay sẵn trong sheet; nhích ra trước thân cây cho khỏi bị che
-    this.spr.mesh.position.z = this.climbH > 0 ? 0.08 : this.front;
+    this.spr.mesh.position.z = this.climbH > 0 ? 0.08 : 0;
     this.draw(dt);
   }
 }

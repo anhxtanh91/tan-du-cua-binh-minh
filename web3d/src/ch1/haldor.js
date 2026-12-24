@@ -116,7 +116,7 @@ export class Haldor extends GdObject {
       } else {
         await this.h._say([['Kael', 'Chỉ là một con quái sông hoang thôi, tôi xử lý rồi. Chắc đám lính đánh rơi đồ khi đi tuần.'], ['Haldor', 'Ngươi không giỏi nói dối đâu, nhóc ạ. Nhưng thôi, ta cũng chẳng ép. Ít nhất ngươi đã dọn sạch dòng suối giúp ta. Cầm ít tiền đi đường này.']]);
       }
-      await this.h._say([['Haldor', 'Lưỡi câu này ta vừa mài xong. Thử ở cầu gỗ sau lưng ta đi. Có cá thì đem về đây, ta mua.']]);
+      await this.h._say([['Haldor', 'Lưỡi câu này ta vừa mài xong. Thử ngay khúc suối này đi. Có cá thì đem về đây, ta mua.']]);
       this.reward(n);
     } else if (m1 === 4) {
       let price = this.fish_price();
@@ -125,7 +125,7 @@ export class Haldor extends GdObject {
           this.sell();
         }
       } else {
-        await this.h._say([['Haldor', 'Thử cầu gỗ sau lưng ta, cầu nhỏ dưới khúc suối phía nam hoặc cầu tàu ngoài biển. Đợi phao chìm rồi hẵng giật nhé.']]);
+        await this.h._say([['Haldor', 'Thử bờ suối cạnh ta, khúc suối phía nam hoặc cầu tàu ngoài biển. Đợi phao chìm rồi hẵng giật nhé.']]);
       }
     }
     this.h._sync_hud();

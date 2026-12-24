@@ -26,16 +26,17 @@ func build(side):
 	h.add_child(fishing)
 	if side.sq(KEY)=="SHARE": h._p_max_hp=115
 	var village=h._zone_roots.village
-	var npc=h._spawn_npc_in("village","haldor","Haldor • Lão ngư","oldman2",Vector3(-7,0,21),0)
+	var npc=h._spawn_npc_in("village","haldor","Haldor • Lão ngư","oldman2",Vector3(-5.9,0,26.9),0)
 	npc.get_child(0).scale.y=.81
 	npc.get_child(0).position.y=.22
 	var rock=mat("646661")
 	var wood=mat("835438")
 	var silver=mat("e2ece4")
-	B.add_cyl(npc,Vector3(0,.26,0),.53,.75,.58,rock,7)
-	rod=B.add_cyl(npc,Vector3(.83,1,.22),.016,.047,2.8,wood)
-	rod.rotation.z=-.56
-	B.add_cyl(npc,Vector3(1.57,1.15,.22),.005,.005,1.97,silver)
+	# Đá là sprite pixel như ngoài rừng. Cần câu vươn sang trái, dây thả đúng xuống lòng suối.
+	B.add_prop_spr(npc,"res://assets/env/rock2.png",Vector3(.04,-.1,.05),.04,true)
+	rod=B.add_cyl(npc,Vector3(-.91,1.42,.22),.014,.04,2.3,wood)
+	rod.rotation.z=.56
+	B.add_cyl(npc,Vector3(-1.52,1.07,.22),.005,.005,2.66,silver)
 	hook=B.add_cyl(npc,Vector3(-.18,.8,.37),.026,.026,.24,silver)
 	B.add_box(hook,Vector3(.055,-.12,0),Vector3(.14,.034,.04),silver,false)
 	B.add_box(hook,Vector3(.11,-.085,0),Vector3(.03,.09,.04),silver,false)
@@ -65,7 +66,7 @@ func build(side):
 	for i in range(1,path.size(),3):
 		var p=path[i]
 		var v=(path[i]-path[i-1]).normalized().orthogonal()*(1.38 if i%2 else -1.38)
-		B.add_cyl(village,Vector3(p.x+v.x,.1,p.y+v.y),.13,.26,.15+.12*sin(i),rock,6)
+		B.add_prop_spr(village,"res://assets/env/"+("rock2.png" if i%5==0 else "stone.png"),Vector3(p.x+v.x,-.06,p.y+v.y),.028+.006*sin(i*2.3),true)
 	# Spring emerging between mossy stones on the west bank.
 	var moss=B.make_mat("res://assets/hd2d/octo/terrace_side.png",Vector3.ONE,.95,Color("8d9b83"))
 	var spring=Node3D.new()
@@ -100,20 +101,9 @@ func build(side):
 	outlet.set_meta("vroad",true)
 	outlet.visible=false
 	village.add_child(outlet)
-	# Cầu gỗ bắc ngang suối, đứng giữa cầu câu được; khúc dưới có cầu nhỏ thò ra mặt nước.
-	for i in 7:
-		B.add_box(village,Vector3(-10,.16,21.35+i*.59),Vector3(1.6,.14,.55),wood,false)
-	for i in 5:
-		B.add_box(village,Vector3(-7.15-i*.59,.16,32.6),Vector3(.55,.14,1.5),wood,false)
-	for k in [[-9.3,31.98],[-9.3,33.22]]:
-		B.add_cyl(village,Vector3(k[0],-.1,k[1]),.07,.09,.75,wood)
-	for row in [[Vector3(-10,0,23.1),0],[Vector3(-8.6,0,32.6),1]]:
-		var p=row[0]
-		h._add_interactable("village","sq_fish%d"%row[1],"Câu cá • "+Fishing.WATER[row[1]],p,2.0)
-		var post=B.add_cyl(village,p+(Vector3(.95,.52,1.75) if row[1]==0 else Vector3(1.9,.52,-.95)),.055,.085,1.1,wood)
-		B.add_box(post,Vector3(0,.5,0),Vector3(.76,.36,.09),wood,false)
-		B.add_cyl(post,Vector3(0,.5,.06),.1,.1,.32,silver).rotation.z=PI/2
-		B.add_cyl(post,Vector3(.21,.5,.06),.13,0,.14,silver,4).rotation.z=-PI/2
+	# Câu cá ngay trên bờ: một chỗ cạnh Haldor, một chỗ ở khúc suối phía nam.
+	for row in [[Vector3(-6.6,0,24.7),0],[Vector3(-7.7,0,32.6),1]]:
+		h._add_interactable("village","sq_fish%d"%row[1],"Câu cá • "+Fishing.WATER[row[1]],row[0],2.0)
 	for i in 3:
 		var piece=Node3D.new()
 		village.add_child(piece)
@@ -212,14 +202,14 @@ func talk():
 				await h._say([["Kael","Không chỉ có giáp đâu, tôi còn đánh bắt được thứ này dưới suối."],["Haldor","Quả nhiên... thứ bóng tối ngoài biển đang lan ngược vào đất liền rồi. Ta không còn trẻ để cầm gươm nữa, nhưng ta biết cách sống sót."],["Haldor","Cầm lấy thứ này đi, khi nào ra tới Bến Cảng, chắc chắn ngươi sẽ cần nó."],["Haldor","Đừng vào trấn. Ngay trước cổng Dawnlight, rẽ xuống bờ suối rồi men theo rừng về tây nam. Qua cầu là tới cảng. Hải đăng ở phía tây bến."]])
 			else:
 				await h._say([["Kael","Chỉ là một con quái sông hoang thôi, tôi xử lý rồi. Chắc đám lính đánh rơi đồ khi đi tuần."],["Haldor","Ngươi không giỏi nói dối đâu, nhóc ạ. Nhưng thôi, ta cũng chẳng ép. Ít nhất ngươi đã dọn sạch dòng suối giúp ta. Cầm ít tiền đi đường này."]])
-			await h._say([["Haldor","Lưỡi câu này ta vừa mài xong. Thử ở cầu gỗ sau lưng ta đi. Có cá thì đem về đây, ta mua."]])
+			await h._say([["Haldor","Lưỡi câu này ta vừa mài xong. Thử ngay khúc suối này đi. Có cá thì đem về đây, ta mua."]])
 			reward(n)
 		4:
 			var price=fish_price()
 			if price>0:
 				if await side._choose(["Bán cả giỏ cá • %d vàng"%price,"Giữ cá"])==0: sell()
 			else:
-				await h._say([["Haldor","Thử cầu gỗ sau lưng ta, cầu nhỏ dưới khúc suối phía nam hoặc cầu tàu ngoài biển. Đợi phao chìm rồi hẵng giật nhé."]])
+				await h._say([["Haldor","Thử bờ suối cạnh ta, khúc suối phía nam hoặc cầu tàu ngoài biển. Đợi phao chìm rồi hẵng giật nhé."]])
 	h._sync_hud()
 
 func reward(n):
@@ -273,8 +263,7 @@ func _channel(village:Node3D,path:PackedVector2Array)->void:
 			if row>0 and col>0:
 				var a:=row*stride+col
 				for k in [a-stride-1,a-stride,a,a-stride-1,a,a-1]: floor_mesh.add_index(k)
-			var plank:=(absf(p.x+10)<.87 and p.y<25.4) or (absf(p.y-32.6)<.7 and p.x>-9.65)
-			var wet:=d< -.2 and not plank
+			var wet:=d< -.2
 			if wet and run<0: run=col
 			if not wet and run>=0:
 				W._blocker_shape(body,Vector2(-32+(run+col-1)*.125,p.y),Vector3((col-run)*.25,2,.25),0)
