@@ -70,7 +70,7 @@ Bờ biển phía nam và Chương 2.
 
 `sylvalen.html` là thành phố của người Elf giữa rừng: nhà khoét trong thân cổ thụ, nhà treo trên cành, cầu dây, tường thành bằng cây sống; chưa nối vào bản đồ lớn. Mã nằm ở `src/sylvalen/`:
 
-- `plan.js`: quy hoạch (khu, đường, thềm, bốn cổng, rừng ngoài thành); `sylvalen.js`: tên, lời giới thiệu, chỗ nhảy tới.
+- `plan.js`: quy hoạch (khu, bốn đại lộ, lối mòn uốn lượn `TRAILS`, nhà cây rải rác, thềm, bốn cổng, rừng ngoài thành); `sylvalen.js`: tên, lời giới thiệu, chỗ nhảy tới.
 - `wood.js` thân, cành, tán, mái lá; `homes.js` nhà ở và tiệm; `great.js` Đại Thụ Mẹ, cung, đền, thư viện; `hedge.js` tường cây và cổng; `bits.js` cầu treo, đèn hoa, sạp; `leafTex.js` vân gỗ và lá.
 - `people.js`: lịch sinh hoạt và lời thoại; hình người Elf được vẽ thêm tai nhọn, tóc dài từ hình có sẵn (`elven()` trong `src/city/crowd.js`). `air.js`: lá rơi ban ngày, đom đóm ban đêm.
 
