@@ -126,6 +126,15 @@ const sailCloth = (mark) => (p, r) => {
   if (mark) for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const d = Math.hypot(x - 31.5, y - 31.5), a = Math.atan2(y - 31.5, x - 31.5); if (d < 9 || (d > 11 && d < 19 && Math.cos(a * 8) > 0.25 + (d - 11) * 0.07)) p(d < 9 && d > 7 ? '8a2430' : 'b8393c', x, y, 1, 1, 1.05 - y * 0.003); }
 };
 Object.assign(DRAW, {
+  // đá tự nhiên: mảng xám đậm nhạt, vết nứt, đốm địa y; nối liền bốn phía
+  boulder: [64, 64, (p, r) => {
+    const put = (c, x, y, w = 1, h = 1, k = 1) => { for (const a of [0, -64]) for (const b of [0, -64]) p(c, (Math.floor(x) & 63) + a, (Math.floor(y) & 63) + b, w, h, k); };
+    p('8b8881', 0, 0, 64, 64);
+    for (let i = 0; i < 260; i++) put(['95928a', '827f78', '9d9a91', '7a7771', '8f8a80'][Math.floor(r() * 5)], r() * 64, r() * 64, 3 + Math.floor(r() * 7), 1 + Math.floor(r() * 3));
+    for (let i = 0; i < 9; i++) { let x = r() * 64, y = r() * 64, a = r() * 6.28; for (let q = 0, n = 8 + r() * 16; q < n; q++) { put('55524d', x, y); put('a9a69c', x, y + 1); a += (r() - 0.5) * 0.9; x += Math.cos(a) * 1.1; y += Math.sin(a) * 0.8; } }
+    for (let i = 0; i < 70; i++) put(['b0ada3', '6b6862'][i % 2], r() * 64, r() * 64, 1 + (i % 3 === 0), 1);
+    for (let i = 0; i < 7; i++) { const x = r() * 64, y = r() * 64; for (let q = 0; q < 9; q++) put('9da183', x + (r() - 0.5) * 6, y + (r() - 0.5) * 5, 2, 1); }
+  }, 113],
   castle: [64, 64, masonry(['8f8c86', '9c9890', '85827c', 'a5a198', '7a7873'], '4b4943', 16, 26, 8), 67],
   marble: [64, 64, (p, r) => { masonry(['cfcabb', 'd9d4c6', 'c4bfb0', 'dedacd'], '8f8a7c', 32, 64, 0)(p, r); for (let i = 0; i < 7; i++) { let x = r() * 64, y = r() * 64; for (let q = 0; q < 14; q++) { p('a49e8f', ((x % 64) + 64) % 64, ((y % 64) + 64) % 64, 2, 1); x += r() * 3 - 0.6; y += r() * 2; } } for (let i = 0; i < 26; i++) p('7f8a62', Math.floor(r() * 62), Math.floor(r() * 64), 2, 1); }, 71],
   thatch: [64, 64, (p, r) => { p('b08d4c', 0, 0, 64, 64); for (let i = 0; i < 620; i++) { const x = Math.floor(r() * 64), y = Math.floor(r() * 64), c = ['c8a55e', 'a07d40', 'd9b970', '8d6c36', 'b8964f'][Math.floor(r() * 5)], l = 4 + Math.floor(r() * 8); for (const o of [0, -64]) p(c, x, y + o, 1, l); } for (let y = 12; y < 64; y += 16) for (let x = 0; x < 64; x++) p('6d522a', x, y + Math.floor(r() * 3), 1, 2, 0.9 + r() * 0.3); }, 73],

@@ -36,12 +36,14 @@ export class Kit {
   turn(a, f) { const old = this.M.clone(); this.M.multiply(new THREE.Matrix4().makeRotationZ(a)); f(); this.M.copy(old); }
   /** Cụm quay đều quanh trục z đi qua (x, y, z): cánh cối xay, guồng nước. f nhận bộ dựng riêng của cụm. */
   spin(x, y, z, speed, f) { const q = new this.constructor(); f(q); this.spins.push({ q: q.build(), speed, M: this.M.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)) }); }
-  /** g đã có uv; tint nhân vào màu ảnh. */
+  /** g đã có uv; tint nhân vào màu ảnh: số, màu, [r, g, b] hoặc hàm (x, y, z, nx, ny, nz) cho từng đỉnh. */
   add(mat, g, tint = 1) {
     if (g.index) g = g.toNonIndexed();
+    const each = typeof tint === 'function' && g.clone();
     g.applyMatrix4(this.M);
-    const n = g.attributes.position.count, c = new Float32Array(n * 3), t = typeof tint === 'number' ? WHITE.clone().multiplyScalar(tint) : Array.isArray(tint) ? new THREE.Color(...tint) : new THREE.Color(tint);
-    for (let i = 0; i < n; i++) c.set([t.r, t.g, t.b], i * 3);
+    const n = g.attributes.position.count, c = new Float32Array(n * 3), t = typeof tint === 'number' ? WHITE.clone().multiplyScalar(tint) : Array.isArray(tint) ? new THREE.Color(...tint) : each ? null : new THREE.Color(tint);
+    const { position: P, normal: N } = each ? each.attributes : {};
+    for (let i = 0; i < n; i++) c.set(each ? tint(P.getX(i), P.getY(i), P.getZ(i), N.getX(i), N.getY(i), N.getZ(i)) : [t.r, t.g, t.b], i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     if (!this.parts.has(mat)) this.parts.set(mat, []);
     this.parts.get(mat).push(g);
