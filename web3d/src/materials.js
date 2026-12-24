@@ -120,12 +120,12 @@ export function groundMat(occ = false) {
   return m;
 }
 
-/** Đường mòn sỏi (chuyển từ trail_path.gdshader): mép lởm chởm theo ô pixel, viền đất ẩm, cỏ lấn mép. */
+/** Đường mòn đất (chuyển từ trail_path.gdshader): mép lởm chởm theo ô pixel, viền đất ẩm, cỏ lấn mép. */
 export function trailMat(width) {
-  const m = new THREE.MeshLambertMaterial({ map: tex('hd2d/octo/gravel_path.png', true), side: THREE.DoubleSide });
+  const m = new THREE.MeshLambertMaterial({ map: tex('hd2d/ground/dirt.png', true), side: THREE.DoubleSide });
   m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
   const grass = srgb(0.36, 0.46, 0.22);
-  const tint = srgb(0.80, 0.84, 0.88);
+  const tint = srgb(1, 1, 1);
   const stone = srgb(0.62, 0.54, 0.39);
   m.onBeforeCompile = (s) => {
     s.uniforms.uGrass = { value: grass };

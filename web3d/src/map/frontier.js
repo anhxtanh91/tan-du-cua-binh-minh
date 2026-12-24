@@ -3,8 +3,9 @@
 // Núi, sông và đường ở đây nằm trong public/map/ch1.json nên sửa được bằng F2; file này chỉ lo nền đất, cây và biển.
 import * as THREE from 'three';
 import { buildCoast } from './sea.js';
+import { SOUTH, plantSouth } from './south.js';
 
-export const LAND = { x0: -189.5, x1: 200, z0: -170, z1: 170 };
+export const LAND = { x0: -189.5, x1: 200, z0: -170, z1: 400 };
 const OLD = { x0: -189.8, x1: 65.2, z0: -88, z1: 78 };       // nền đất nướng sẵn (PeacehavenValley/ground_body)
 const STRIPS = [[OLD.x1, LAND.z0, LAND.x1, LAND.z1], [LAND.x0, LAND.z0, OLD.x1, OLD.z0], [LAND.x0, OLD.z1, OLD.x1, LAND.z1]];
 
@@ -33,7 +34,7 @@ export function extendData(d) {
   const pick = (re) => { const m = new Map(); for (const n of d.nodes) if (n.t === 'sprite' && n.path.startsWith('PeacehavenValley/@') && re.test(n.tex) && !m.has(n.tex)) m.set(n.tex, n); return [...m.values()]; };
   const pines = pick(/octo\/pine_\d\.png/), clumps = pick(/octo\/grass_clump\.png/);
   let id = 0;
-  const free = (x, z, m) => x > LAND.x0 + 3 && x < LAND.x1 - 2 && z > LAND.z0 + 2 && z < LAND.z1 - 2 && !(x < OLD.x1 + 2 && z > OLD.z0 && z < OLD.z1 + 2) && away(x, z, ROAD, m) && away(x, z, HARBOUR, m) && away(x, z, RIVER, m + 2.5);
+  const free = (x, z, m) => x > LAND.x0 + 3 && x < LAND.x1 - 2 && z > LAND.z0 + 2 && z < SOUTH - 2 && !(x < OLD.x1 + 2 && z > OLD.z0 && z < OLD.z1 + 2) && away(x, z, ROAD, m) && away(x, z, HARBOUR, m) && away(x, z, RIVER, m + 2.5);
   const put = (src, x, z, k, trunk) => {
     const path = `Frontier/${trunk ? 'pine' : 'grass'}_${id++}`;
     add({ ...src, zone: '', name: path.slice(9), path, xf: [k, 0, 0, 0, k, 0, 0, 0, k, x, 0, z] });
@@ -50,9 +51,11 @@ export function extendData(d) {
   }
   // cây lẻ và bụi cỏ rải trên đồng
   for (let q = 0; q < 1500; q++) {
-    const x = LAND.x0 + r() * (LAND.x1 - LAND.x0), z = LAND.z0 + 78 + r() * (LAND.z1 - LAND.z0 - 78), tree = q % 9 === 0;
+    const x = LAND.x0 + r() * (LAND.x1 - LAND.x0), z = LAND.z0 + 78 + r() * (SOUTH - LAND.z0 - 78), tree = q % 9 === 0;
     if (free(x, z, tree ? 4 : 2.2)) put(tree ? pines[Math.floor(r() * pines.length)] : clumps[0], x, z, 0.9 + r() * 0.35, tree);
   }
+  // phần đất nới thêm: sinh sau cùng để mã của các cây trên (nằm trong bản đồ đã lưu) không đổi
+  plantSouth({ r, away, put, pines, clump: clumps[0], x0: LAND.x0, x1: LAND.x1, z1: LAND.z1 });
 }
 
 /** Mặt cỏ nối liền với nền cũ (cùng vật liệu, vân theo toạ độ thế giới) và mặt biển phía tây. */
@@ -67,5 +70,5 @@ export function buildFrontier(world, cell) {
   };
   const out = 60;      // mặt cỏ vẽ quá mép đi được, để nhìn ra không thấy khoảng trống
   quad(OLD.x1, LAND.z0, LAND.x1 + out, LAND.z1 + out, 0, mat); quad(LAND.x0, LAND.z0, OLD.x1, OLD.z0, 0, mat); quad(LAND.x0, OLD.z1, OLD.x1, LAND.z1 + out, 0, mat);
-  return buildCoast(zone, LAND.x0, cell);
+  return buildCoast(zone, LAND.x0, cell, -230, LAND.z1 + 60);
 }

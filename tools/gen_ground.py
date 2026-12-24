@@ -1,4 +1,4 @@
-"""Vẽ ảnh lát mặt đất cho cọ tô trong chế độ xây dựng: cát, sỏi, bùn, lá rụng, tuyết (128x128, nối liền bốn phía)."""
+"""Vẽ ảnh lát mặt đất cho cọ tô trong chế độ xây dựng: cát, sỏi, bùn, lá rụng, tuyết, đất nâu (128x128, nối liền bốn phía)."""
 import os
 import numpy as np
 from PIL import Image
@@ -146,7 +146,20 @@ def snow(rng):
     return img
 
 
+def dirt(rng):
+    """Mặt đường đất nện: mảng đất đậm nhạt mềm, vài hòn đất nhỏ, không có sỏi xám."""
+    v = fbm(rng, 3) * 0.75 + noise(rng, 16) * 0.25
+    img = ramp((v - 0.24) * 1.75 + (rng.random((N, N)) - 0.5) * 0.12, ['6b4c31', '7a5839', '876342', '936e4a', '9e7953', 'aa865e'])
+    for x, y in spread(rng, 46, 10):
+        w = 2 + int(rng.integers(3))
+        for dx in range(w):
+            dot(img, x + dx, y, 'b8966c')
+            dot(img, x + dx, y + 1, 'a07b55')
+            dot(img, x + dx, y + 2, '5d412a')
+    return img
+
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for i, f in enumerate((sand, pebbles, mud, leaves, snow)):
+    for i, f in enumerate((sand, pebbles, mud, leaves, snow, dirt)):
         Image.fromarray(f(np.random.default_rng(40 + i)).astype(np.uint8)).save(os.path.join(OUT, f.__name__ + '.png'))

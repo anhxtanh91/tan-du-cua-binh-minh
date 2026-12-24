@@ -21,6 +21,10 @@ export const CATALOG = [
     ['Cầu gỗ dài', 'woods|-71.4|-3.4|-1|202'], ['Cầu gỗ dọc', 'woods|-82.8|-3.4|15.4|181'], ['Bậc thang gỗ', 'village|0|-0.1|6.1|1'], ['Mỏm đất có thông', '|53.9|-0.5|-12.1|13'], ['Mỏm đất cao', '|48.9|-0.5|34|13'],
     ['Cột đèn', 'village|22.1|1.4|0.3|2'], ['Ghế dài', 'village|-3.4|1.4|-2.1|11'], ['Dây phơi đồ', 'village|-2.2|1.4|-10.4|1'], ['Rương gỗ', 'village|-17.2|1.4|9.8|1'], ['Thùng ong', 'village|37|0|25.1|1'],
   ]],
+  ['Vật chắn đường', [
+    ['Đá tảng to', 'xây:đá tảng'], ['Đá tảng phủ rêu', 'xây:đá tảng rêu'], ['Đống đá tảng', 'xây:đống đá tảng'], ['Dãy đá chắn đường', 'xây:dãy đá 4'], ['Dãy đá chắn dài', 'xây:dãy đá 8'],
+    ['Đất đá lở từ núi', 'xây:lở núi'], ['Đất đá lở từ núi, rộng', 'xây:lở núi rộng'], ['Đất đá sạt lở', 'xây:sạt lở 5'], ['Đất đá sạt lở rộng', 'xây:sạt lở 9'], ['Hố sụp', 'xây:hố sụp'], ['Đường sụp', 'xây:đường sụp'], ['Cây to đổ ngang', 'xây:cây đổ'],
+  ]],
   ['Bến cảng, biển', [
     ['Thuyền chèo', 'xây:thuyền chèo'], ['Thuyền buồm câu cá', 'xây:thuyền buồm'], ['Tàu buồm lớn', 'xây:tàu lớn'], ['Thuyền rồng buồm sọc', 'xây:thuyền rồng'], ['Thuyền buồm đậu cảng (cuộn buồm)', 'xây:thuyền buồm cuộn'], ['Tàu lớn đậu cảng (cuộn buồm)', 'xây:tàu lớn cuộn'], ['Thuyền rồng đậu cảng (cuộn buồm)', 'xây:thuyền rồng cuộn'], ['Thuyền độc mộc', 'xây:độc mộc'], ['Thuyền độc mộc có phao', 'xây:độc mộc phao'], ['Thuyền độc mộc có mui', 'xây:độc mộc mui'], ['Bè tre', 'xây:bè tre'], ['Bè gỗ', 'xây:bè gỗ'], ['Bè gỗ có buồm', 'xây:bè buồm'], ['Bè có chòi lá', 'xây:bè chòi'], ['Cầu cảng', 'xây:cầu cảng 4'], ['Cầu cảng dài', 'xây:cầu cảng 8'], ['Sàn cảng rộng', 'xây:sàn cảng'], ['Hải đăng', 'xây:hải đăng'], ['Chòi câu trên nước', 'xây:chòi câu'], ['Giá phơi lưới', 'xây:giá lưới'], ['Giá phơi cá', 'xây:giá cá'], ['Cần cẩu gỗ', 'xây:cần cẩu'], ['Mỏ neo', 'xây:mỏ neo'],
   ]],

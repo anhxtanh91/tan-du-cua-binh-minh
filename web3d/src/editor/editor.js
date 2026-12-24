@@ -4,6 +4,7 @@ import { shared } from '../materials.js';
 import { syncTree } from '../ch1/gd.js';
 import { MOBS, baseMap, widen } from '../map/worldMap.js';
 import { LAND } from '../map/frontier.js';
+import { joinSea } from '../map/mouth.js';
 import { MAX_PEAK } from '../map/peaks.js';
 import { BEACH, FAR, SEA, shapeSea } from '../map/sea.js';
 import { SKIES } from '../map/weather.js';
@@ -46,10 +47,11 @@ const CSS = `
 `;
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const BRUSHES = [
-  ['mesa', 'Đắp mảng đồi'], ['cut', 'Bỏ một tầng'], ['river', 'Sông, suối'], ['lake', 'Hồ sâu'], ['sea', 'Biển có sóng'], ['tide', 'Nâng hạ mực nước'], ['fill', 'Xoá sông'], ['mount', 'Núi đá'], ['reset', 'Trả đất cũ'],
+  ['mesa', 'Đắp mảng đồi'], ['cut', 'Bỏ một tầng'], ['river', 'Sông, suối'], ['lake', 'Hồ sâu'], ['sea', 'Biển có sóng'], ['tide', 'Nâng hạ mực nước'], ['fill', 'Xoá sông'], ['mount', 'Núi đá'], ['sink', 'Hạ thấp núi'], ['reset', 'Trả đất cũ'],
 ];
 const HINT = {
   fall: 'Trỏ vào vách đồi, vách núi hoặc bờ sông cao: thác tự ôm theo vách. Bấm để đặt, + − đổi bề rộng, Esc thôi đặt',
+  slide: 'Trỏ vào sườn núi hoặc vách đồi: đất đá tự phủ theo sườn và đổ xuống chân. Bấm để đặt, R xoay, + − đổi cỡ, Esc thôi đặt',
   carry: 'Đang dời: rê chuột tới chỗ mới rồi bấm để thả, Esc để trả về chỗ cũ',
   pick: 'Bấm vào vật để chọn, giữ và kéo để dời (hoặc bấm nút Dời, phím mũi tên để nhích). R xoay, + − đổi cỡ, PageUp / PageDown nâng hạ, Delete xoá, Ctrl+D nhân đôi',
   place: 'Bấm để đặt, đặt được nhiều lần. R xoay, + − đổi cỡ, Esc thôi đặt',
@@ -190,7 +192,7 @@ export class Editor {
     this.file.onchange = async () => {
       const f = this.file.files[0]; this.file.value = '';
       if (!f) return;
-      try { const d = JSON.parse(await f.text()); if (![1, 2].includes(d.version)) throw 0; this.swap(widen(d)); this.say('Đã mở bản đồ ' + f.name); } catch { this.say('File này không phải bản đồ của game'); }
+      try { const d = JSON.parse(await f.text()); if (![1, 2, 3].includes(d.version)) throw 0; this.swap(widen(d)); this.say('Đã mở bản đồ ' + f.name); } catch { this.say('File này không phải bản đồ của game'); }
     };
     const r0 = h('div', 'row');
     btn(r0, 'Lưu (Ctrl+S)', () => this.saveNow()).classList.add('on');
@@ -291,7 +293,7 @@ export class Editor {
     for (const [k, c] of this.cards) c.classList.toggle('on', k === id);
     this.spin = 0; this.scale = 1;
     this.setGhost(id);
-    this.hint.textContent = HINT[isFall(id) ? 'fall' : 'place'];
+    this.hint.textContent = HINT[isFall(id) ? 'fall' : this.ghost?.pre.drape ? 'slide' : 'place'];
     this.angleUi?.();
   }
   landTab(b) {
@@ -311,7 +313,7 @@ export class Editor {
     this.paintLand();
     b.appendChild(h('h4', '', 'Cọ'));
     this.sizeUi = this.slider(b, 'Cỡ cọ', 0.5, 30, 0.5, () => this.size, (v) => { this.size = v; }, ' m');
-    b.appendChild(h('div', 'note', 'Mỗi tầng đồi cao bằng một bậc thềm làng, vách đứng nên Kael không leo thẳng lên được: hãy đặt "Bậc thang gỗ" sát vách. Núi đá: chọn cỡ cọ to rồi kéo thành dãy, "Trả đất cũ" để gọt bỏ. Đồi có sẵn cũng tô được: "Đắp mảng đồi" để đổi số tầng, "Bỏ một tầng" để hạ thấp hoặc san phẳng. Muốn qua suối thì đặt cầu. Thác nước nằm ở tab Đặt vật. Suối mới vẽ chạm suối có sẵn thì nước tự dốc dần cho liền nhau. Biển: chọn cỡ cọ to rồi kéo, bãi cát tự viền quanh bờ và sóng tự vỗ vào; phía tây bản đồ đã có biển sẵn. Muốn bỏ sông, biển: chọn "Xoá sông" rồi tô dọc theo sông. Muốn đổi mực nước chỗ đã có nước: chọn "Nâng hạ mực nước", chỉnh thanh "Nước thấp hơn bờ" rồi tô lên suối.'));
+    b.appendChild(h('div', 'note', 'Mỗi tầng đồi cao bằng một bậc thềm làng, vách đứng nên Kael không leo thẳng lên được: hãy đặt "Bậc thang gỗ" sát vách. Núi đá: chọn cỡ cọ to rồi kéo thành dãy, muốn núi thấp xuống thì chọn "Hạ thấp núi" rồi giữ chuột lên núi (giữ càng lâu càng thấp), hoặc kéo thanh "Núi cao" xuống rồi tô lên núi; "Trả đất cũ" để gọt bỏ hẳn. Đồi có sẵn cũng tô được: "Đắp mảng đồi" để đổi số tầng, "Bỏ một tầng" để hạ thấp hoặc san phẳng. Muốn qua suối thì đặt cầu. Thác nước nằm ở tab Đặt vật. Suối mới vẽ chạm suối có sẵn thì nước tự dốc dần cho liền nhau. Biển: chọn cỡ cọ to rồi kéo, bãi cát tự viền quanh bờ và sóng tự vỗ vào; phía tây bản đồ đã có biển sẵn. Muốn bỏ sông, biển: chọn "Xoá sông" rồi tô dọc theo sông. Muốn đổi mực nước chỗ đã có nước: chọn "Nâng hạ mực nước", chỉnh thanh "Nước thấp hơn bờ" rồi tô lên suối.'));
   }
   mobTab(b) {
     b.appendChild(h('h4', '', 'Loại quái'));
@@ -461,7 +463,7 @@ export class Editor {
     } }
     return best;
   }
-  boxOf(s) { return s.t === 'obj' ? s.o.pre.box.clone().applyMatrix4(s.o.obj.matrixWorld) : s.e.box; }
+  boxOf(s) { return s.t === 'obj' ? (s.o.box ?? s.o.pre.box).clone().applyMatrix4(s.o.obj.matrixWorld) : s.e.box; }
   same(a, b) { return a && b && a.o === b.o && a.e === b.e && a.s === b.s; }
 
   hover(dt) {
@@ -482,6 +484,11 @@ export class Editor {
         const f = this.map.fall(g.x, g.z, FALL_W * this.scale);
         if (f) { Object.assign(this.ghost, f, { aim: g }); this.map.place(this.ghost); }
         this.ghost.fits = this.ghost.obj.visible = !!f;
+        return;
+      }
+      if (this.ghost.pre.drape) {
+        const q = this.lean(g), o = this.ghost;
+        if (o.x !== q.x || o.z !== q.z || o.r !== q.r || o.s !== this.scale) { Object.assign(o, q, { s: this.scale }); this.map.place(o); }
         return;
       }
       Object.assign(this.ghost, this.snap(g), { g: this.level(g), r: this.spin, s: this.scale });
@@ -546,6 +553,9 @@ export class Editor {
     if (d?.carry) this.hint.textContent = HINT[this.tab];
     if (!d) return;
     if (d.k === 'trees') this.trees.end(d);
+    if (d.k === 'land' && (this.brush === 'river' || this.brush === 'sea') && d.before.size) {
+      joinSea(this.map.terrain, CELL, (ix, iz, e) => { const k = key(ix, iz); if (!d.before.has(k)) d.before.set(k, e); d.box.expandByPoint(new THREE.Vector2(ix * CELL, iz * CELL)); });
+    }
     if (d.k === 'land' && (d.before.size || d.hills.size || d.peaks.length !== this.map.terrain.peaks.list.length)) {
       const T = this.map.terrain, after = new Map([...d.before.keys()].map((k) => [k, T.v.get(k) ?? null])), before = d.before, box = d.box.expandByScalar(1);
       const hillsBefore = d.hills, hillsAfter = new Map([...d.hills.keys()].map((k) => [k, T.mesa.v.get(k) ?? null]));
@@ -570,9 +580,15 @@ export class Editor {
     this.ghost.obj.visible = false;
     this.map.group.add(this.ghost.obj);
   }
+  /** Chỗ đặt dòng đất đá lở: chân sườn núi gần con trỏ, quay theo hướng dốc cộng góc đang xoay. */
+  lean(g) {
+    const f = this.map.slope(g.x, g.z) ?? { x: g.x, z: g.z, r: 0 };
+    return { ...f, r: (Math.round(f.r + this.spin) + 360) % 360, g: this.level({ x: f.x, y: g.y, z: f.z }) };
+  }
   put(g) {
     if (this.ghost.pre.fall) return void this.putFall();
     const q = this.ghost, o = { p: q.p, ...this.snap(g), g: this.level(g), dy: q.dy, r: this.spin, s: this.scale };
+    if (q.pre.drape) Object.assign(o, this.lean(g));
     this.addOp(o);
     if (this.vary && q.pre.sprite) { this.scale = Math.round((0.8 + Math.random() * 0.45) * 100) / 100; this.spin = Math.random() < 0.5 ? 0 : 15; }
   }
@@ -647,6 +663,7 @@ export class Editor {
       if (f) { Object.assign(o, f); this.map.place(o); this.selBoxSync(); }
       return;
     }
+    if (o.pre.drape) { const f = this.map.slope(g.x, g.z); if (f) { Object.assign(o, f, { r: (Math.round(f.r) + 360) % 360, g: this.level({ x: f.x, y: g.y, z: f.z }) }); this.map.place(o); this.selBoxSync(); return; } }
     o.x = d.start.x + g.x - d.from.x; o.z = d.start.z + g.z - d.from.z; o.g = this.level(g);
     this.map.place(o);
     this.selBoxSync();
@@ -719,11 +736,28 @@ export class Editor {
   // ------------------------------------------------------------ địa hình
   /** Bắt đầu một nét địa hình tại g. */
   landDrag(g) {
-    const thaw = this.melt(g.x, g.z, 0.3);
+    const thaw = this.brush === 'cut' && this.map.terrain.peaks.at(g.x, g.z) ? [] : this.melt(g.x, g.z, 0.3);
     if (thaw.length) g = new THREE.Vector3(g.x, this.map.surface(g.x, g.z, thaw[0].b), g.z);
     const M = this.map.terrain.mesa, level = this.level(g), n = M.at(g.x, g.z)?.n ?? 0;
-    this.drag = { k: 'land', thaw: [], before: new Map(), hills: new Map(), level: M.near(g.x, g.z, this.size + 1, level), h: g.y, n, wet: this.wetSpots(), peaks: this.map.terrain.peaks.list.slice(), last: g.clone(), box: new THREE.Box2() };
+    this.drag = { k: 'land', thaw: [], before: new Map(), hills: new Map(), ...this.lowering(g), level: M.near(g.x, g.z, this.size + 1, level), h: g.y, n, wet: this.wetSpots(), peaks: this.map.terrain.peaks.list.slice(), last: g.clone(), box: new THREE.Box2() };
     this.pour(thaw);
+  }
+  /** Nét này có phải để hạ núi: cọ "Hạ thấp núi", "Bỏ một tầng" bấm vào núi, hoặc "Núi đá" bấm vào chỗ núi đang cao hơn mức đã chọn (hạ về đúng mức đó). */
+  lowering(g) {
+    const P = this.map.terrain.peaks, b = this.brush;
+    if (b === 'sink') { if (!P.near(g.x, g.z, this.size)) this.say('Chỗ này không có núi đá. Đồi cỏ thì dùng "Bỏ một tầng"'); return { sink: 0 }; }
+    if (b === 'cut' && P.at(g.x, g.z)) return { sink: 0 };
+    return b === 'mount' && P.height(g.x, g.z) > this.peak + 0.5 ? { sink: this.peak } : {};
+  }
+  /** Hạ núi quanh (x, z). to = 0: giữ chuột càng lâu núi càng thấp; to > 0: hạ ngay về độ cao đó. */
+  lower(x, z, to, dt) {
+    const P = this.map.terrain.peaks, d = this.drag, r = Math.max(2, this.size), old = d.rock && Math.hypot(d.rock.x - x, d.rock.z - z) < r * 0.25;
+    const s = old ? d.rock : { x, z, r, h: 0, b: 0 };
+    d.ebb = (d.ebb ?? 0.8) + dt * 7;
+    const n = Math.floor((to ? P.height(s.x, s.z) - to : d.ebb) * 10) / 10;
+    if (n < 0.1 || !P.near(s.x, s.z, r)) return;
+    d.ebb -= n;
+    d.rock = P.sink(s, n);
   }
   /** Đồi có sẵn chạm vào cọ đồi: gỡ khối cũ, trả về hình của nó để dựng lại thành mảng đồi sửa được. */
   melt(x, z, r) {
@@ -768,6 +802,7 @@ export class Editor {
     d.last = g.clone();
     for (let q = 1; q <= n; q++) {
       const X = from.x + ((g.x - from.x) * q) / n, Z = from.z + ((g.z - from.z) * q) / n;
+      if (d.sink !== undefined) { this.lower(X, Z, d.sink, dt / n); continue; }
       near.length = 0;
       this.pour(this.melt(X, Z, R));
       const soft = b === 'paint' || b === 'reset' || b === 'river' || b === 'lake';
@@ -778,6 +813,7 @@ export class Editor {
       if (b === 'mount' || b === 'reset') this.mount(X, Z, b === 'mount' ? this.peak : 0);
       if (b === 'mesa' || b === 'cut' || b === 'mount') continue;
       const salt = near.some((v) => v.e?.q !== undefined);
+      if (salt && b === 'river') this.shore(d, X, Z, R);
       if (b === 'sea') { this.surf(near, d, X, Z); continue; }
       const pools = b === 'river' || b === 'lake' ? d.wet.filter(([x, z, y]) => Math.abs(d.level - this.water - y) > 0.03 && Math.hypot(x - X, z - Z) < R + 9) : [];
       for (const v of near) {

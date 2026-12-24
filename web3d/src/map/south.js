@@ -1,0 +1,71 @@
+// Đất phía nam (z 170 tới 400) theo bản đồ lục địa: Bến Cảng và hải đăng bên vịnh, đường xuyên rừng Blackmist đi Sylvalen, đường đi kinh đô Aurelia.
+// Đường và nhà nằm trong public/map/ch1.json nên sửa được bằng F2; file này lo bờ vịnh và cây.
+export const SOUTH = 170;
+
+/** Tên vùng ở phần đất phía nam, null nếu còn ở phía trên. */
+export const southName = (x, z) => (z < SOUTH + 10 ? null : x < -96 && z < 255 ? 'Bến Cảng' : z < 262 ? 'Đồng Cỏ Phía Nam' : x < 145 ? 'Rừng Blackmist' : 'Đường Đi Aurelia');
+
+/** Bờ vịnh (mép cỏ), đi vòng quanh mặt nước; phía tây thông ra biển. */
+const BAY = [[-260, 226], [-205, 227], [-180, 229], [-155, 229.5], [-128, 229], [-106, 222], [-86, 211], [-62, 207], [-42, 214], [-30, 230], [-31, 250], [-44, 268], [-66, 284], [-94, 300], [-122, 322], [-150, 348], [-176, 366], [-205, 374], [-260, 376]];
+export const ROADS = {
+  harbour: [[-108, 138], [-105, 156], [-111, 174], [-124, 190], [-138, 202], [-150, 212], [-166, 217], [-184, 219]],
+  shore: [[-124, 190], [-104, 197], [-80, 194], [-54, 192], [-28, 199], [-6, 214], [12, 233], [26, 252]],
+  sylvalen: [[26, 252], [10, 274], [-6, 296], [-28, 318], [-54, 340], [-78, 362], [-92, 382], [-96, 400]],
+  aurelia: [[26, 252], [40, 280], [62, 304], [94, 316], [126, 314], [158, 318], [186, 314], [200, 312]],
+  dawnlight: [[172, 168], [177, 188], [170, 212], [176, 238], [188, 264], [184, 290], [172, 304], [158, 318]],
+};
+/** Lùm rừng: tâm, bán kính, số cây. Từ z 265 trở xuống là rừng Blackmist. */
+const GROVES = [[25, 206, 13, 32], [-68, 178, 13, 26], [-168, 184, 11, 18], [120, 232, 15, 34], [92, 196, 11, 20], [70, 262, 13, 30], [150, 270, 13, 28], [-4, 268, 15, 44], [-32, 290, 18, 60], [14, 304, 18, 64], [-64, 316, 18, 60], [44, 332, 22, 84], [-14, 340, 22, 88], [-100, 346, 18, 58], [10, 376, 24, 100], [-52, 382, 20, 72], [72, 366, 24, 96], [120, 350, 20, 66], [120, 386, 18, 54], [-128, 378, 20, 60], [166, 356, 16, 40], [186, 384, 14, 30]];
+
+const curve = (() => {
+  const out = [], n = BAY.length;
+  for (let i = 0; i + 1 < n; i++) {
+    const [a, b, c, d] = [-1, 0, 1, 2].map((k) => BAY[Math.min(n - 1, Math.max(0, i + k))]);
+    for (let s = 0; s < 6; s++) { const t = s / 6, f = (k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3); out.push([f(0), f(1)]); }
+  }
+  out.push(BAY[n - 1]);
+  return out;
+})();
+/** Khoảng cách từ mép cỏ của bờ vịnh: dương là phía nước, âm là trên bờ. */
+export function bayDepth(x, z) {
+  let best = 1e9, side = false;
+  for (let i = 0; i < curve.length; i++) {
+    const [ax, az] = curve[i], [bx, bz] = curve[(i + 1) % curve.length];
+    if (az > z !== bz > z && x < ax + ((z - az) * (bx - ax)) / (bz - az)) side = !side;
+    if (i + 1 === curve.length) break;            // cạnh khép ngoài khơi: không phải bờ
+    const ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))), dx = ax + ex * t - x, dz = az + ez * t - z;
+    best = Math.min(best, dx * dx + dz * dz);
+  }
+  return (side ? 1 : -1) * Math.sqrt(best);
+}
+/** Các đỉnh lưới của vịnh và bãi cát quanh nó: gọi f(ix, iz, q) với mọi đỉnh có q > lo. */
+export function eachBay(cell, x0, lo, f) {
+  const B = 8;         // đo thô từng khối trước: khối ở sâu trong đất hay giữa vịnh thì khỏi đo từng đỉnh
+  for (let bz = Math.floor(200 / cell / B); bz * B * cell < 380; bz++) for (let bx = Math.floor(x0 / cell / B); bx * B * cell < -20; bx++) {
+    const r = B * cell, mid = bayDepth((bx + 0.5) * r, (bz + 0.5) * r);
+    if (mid < lo - r) continue;
+    for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) {
+      const ix = bx * B + i, iz = bz * B + j;
+      if (ix * cell < x0) continue;
+      const q = mid > 12 + r ? 12 : bayDepth(ix * cell, iz * cell);
+      if (q > lo) f(ix, iz, q);
+    }
+  }
+}
+
+/** Cây và bụi cỏ. free(x, z, m): cách đường, sông m mét; put(mẫu, x, z, cỡ, có thân). */
+export function plantSouth({ r, away, put, pines, clump, x0, x1, z1 }) {
+  const lines = Object.values(ROADS), port = (x, z) => x > -194 && x < -118 && z > 194;      // chừa chỗ cho Bến Cảng
+  const free = (x, z, m) => x > x0 + 3 && x < x1 - 2 && z > SOUTH + 1 && z < z1 - 2 && !port(x, z) && lines.every((l) => away(x, z, l, m)) && bayDepth(x, z) < -3;
+  const seen = new Map(), near = (x, z, d) => { const X = Math.floor(x / 3), Z = Math.floor(z / 3); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const [a, b] of seen.get(`${X + i},${Z + j}`) ?? []) if (Math.hypot(a - x, b - z) < d) return true; return false; };
+  const tree = (x, z) => { const k = `${Math.floor(x / 3)},${Math.floor(z / 3)}`; seen.set(k, [...(seen.get(k) ?? []), [x, z]]); put(pines[Math.floor(r() * pines.length)], x, z, 0.9 + r() * 0.4, true); };
+  for (const [cx, cz, R, n] of GROVES) for (let q = 0, m = 0; q < n * 9 && m < n * 1.7; q++) {
+    const a = r() * Math.PI * 2, e = R * Math.sqrt(r()), x = cx + Math.cos(a) * e * 1.25, z = cz + Math.sin(a) * e;
+    if (free(x, z, 3.4) && !near(x, z, 2.5)) { tree(x, z); m++; }
+  }
+  for (let q = 0; q < 1300; q++) {
+    const x = x0 + r() * (x1 - x0), z = SOUTH + r() * (z1 - SOUTH), big = q % 11 === 0;
+    if (!free(x, z, big ? 4 : 2.2) || (big && near(x, z, 2.5))) continue;
+    if (big) tree(x, z); else put(clump, x, z, 0.9 + r() * 0.35, false);
+  }
+}
