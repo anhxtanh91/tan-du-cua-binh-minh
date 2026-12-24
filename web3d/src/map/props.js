@@ -10,7 +10,7 @@ const PI = Math.PI, HALF = PI / 2;
 /** Số giả ngẫu nhiên cố định theo i. */
 const rnd = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
-class Props extends Kit {
+export class Props extends Kit {
   /** Thanh tròn nối hai điểm. */
   bar(mat, a, b, r, o = {}) {
     const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), h = d.length(), g = new THREE.CylinderGeometry(o.top ?? r, r, h, o.n ?? 6), uv = g.attributes.uv;
@@ -624,6 +624,8 @@ const BUILD = {
   'cột đá': column(3.4, true), 'cột gãy': column(1.7, false), 'cổng đổ': ruinArch, 'vòng đá': stoneCircle, 'cổng dịch chuyển': portal, 'tinh thể': crystals, 'bàn thờ': altar, 'tượng vỡ': knight('marble', true), 'mộ': graves,
   'lều lính': campTent, 'lửa trại': campfire, 'đuốc': torch, 'cọc nhọn': spikes, 'hình nộm': dummy, 'bia tập': target, 'cũi sắt': cage, 'máy bắn đá': catapult,
 };
+/** Hàm dựng của một vật theo tên, để ghép vào vật khác (city/models.js). */
+export const propFn = (name) => (name === '__buồm' ? sail : BUILD[name]);
 /** Mẫu cho prefabs.get(), hoặc null nếu không có tên này. */
 export function buildProp(id) {
   const f = BUILD[id.slice(TOWN.length)];

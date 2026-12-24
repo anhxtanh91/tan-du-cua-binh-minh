@@ -1,0 +1,154 @@
+// Mặt đất của thành phố: mười loại gạch đá, đất, cỏ trộn mềm theo lưới loại đất của plan.js; đáy nước, mặt biển, hào thành.
+import * as THREE from 'three';
+import { BASE, shared } from '../materials.js';
+import { customLambert } from '../bake.js';
+import { seaMaterial } from '../map/sea.js';
+import { CELL, G, NX, NZ, QUAY, SEA, WORLD, coast, height } from './plan.js';
+
+const S = 256;                               // một tấm gạch 256 điểm phủ 4 m
+const rng = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+const mixc = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const hex = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+
+/** Đá cuội: ô Voronoi lệch hàng, mỗi viên một sắc, mép dưới tối, mép trên sáng. n viên mỗi cạnh. */
+function cobble(seed, cols, gap, { n = 9, m = n, jit = 0.34, round = 0.8, moss = null, light = 0.16, wide = 1 } = {}) {
+  const r = rng(seed), pts = [];
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) pts.push({ x: ((i + (j % 2) * 0.5 + 0.25 + (r() - 0.5) * jit) / n) * S, y: ((j + 0.5 + (r() - 0.5) * jit) / m) * S, c: mixc(hex(cols[Math.floor(r() * cols.length)]), hex(cols[Math.floor(r() * cols.length)]), r()), k: 0.94 + r() * 0.12 });
+  const d = new Uint8ClampedArray(S * S * 4), g = hex(gap), step = 2, ax = n / S, ay = (m / S) * wide;
+  for (let y = 0; y < S; y += step) for (let x = 0; x < S; x += step) {
+    let a = 1e9, b = 1e9, q = null, dx0 = 0, dy0 = 0;
+    for (const p of pts) {
+      let dx = x - p.x, dy = y - p.y;
+      dx -= Math.round(dx / S) * S; dy -= Math.round(dy / S) * S;
+      const u = Math.abs(dx * ax), v = Math.abs(dy * ay), e = Math.pow(u ** (2 / round) + v ** (2 / round), round / 2);
+      if (e < a) { b = a; a = e; q = p; dx0 = dx * ax; dy0 = dy * ay; } else if (e < b) b = e;
+    }
+    const edge = b - a, nz = r();
+    let c;
+    if (edge < 0.10) c = mixc(moss && nz < moss[1] ? hex(moss[0]) : g, g, 0.3).map((v) => v * (0.92 + nz * 0.16));
+    else { const t = Math.max(0, 1 - (edge - 0.1) * 5), l = q.k * (1 - (dy0 + dx0 * 0.4) * light * (0.4 + t)) * (0.97 + nz * 0.06); c = q.c.map((v) => v * l); if (nz > 0.985) c = c.map((v) => v * 0.86); }
+    for (let b2 = 0; b2 < step; b2++) for (let a2 = 0; a2 < step; a2++) { const k = ((y + b2) * S + x + a2) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; }
+  }
+  return d;
+}
+/** Đá lát chữ nhật xếp hàng so le. */
+function slabs(seed, cols, gap, rows, wmin, wmax, { bevel = 0.1, diamond = null } = {}) {
+  const c = document.createElement('canvas'); c.width = c.height = S / 2;
+  const g = c.getContext('2d', { willReadFrequently: true }), r = rng(seed), H = S / 2 / rows, W = S / 2, css = (q, k) => `rgb(${q.map((v) => Math.round(Math.min(255, v * k))).join()})`;
+  g.fillStyle = '#' + gap; g.fillRect(0, 0, W, W);
+  for (let j = 0; j < rows; j++) {
+    const y = Math.round(j * H), h = Math.round((j + 1) * H) - y - 1, cut = []; let x = 0;
+    while (x < W) { let w = Math.round(wmin + r() * (wmax - wmin)); if (W - x - w < wmin) w = W - x; cut.push([x, w]); x += w; }
+    const off = Math.round(r() * W);
+    for (const [x0, w] of cut) { const q = mixc(hex(cols[Math.floor(r() * cols.length)]), hex(cols[Math.floor(r() * cols.length)]), r()), k = 0.96 + r() * 0.08; for (const sh of [0, -W]) { const px = ((x0 + off) % W) + sh; g.fillStyle = css(q, k); g.fillRect(px, y, w - 1, h); g.fillStyle = css(q, k * (1 + bevel)); g.fillRect(px, y, w - 1, 1); g.fillStyle = css(q, k * (1 - bevel)); g.fillRect(px, y + h - 1, w - 1, 1); } }
+  }
+  if (diamond) { g.fillStyle = '#' + diamond; for (let a = 0; a <= 2; a++) for (let b = 0; b <= 2; b++) { const X = a * W / 2, Y = b * W / 2; for (let q = -5; q <= 5; q++) g.fillRect(X - (5 - Math.abs(q)), Y + q, 2 * (5 - Math.abs(q)) + 1, 1); } }
+  const d = g.getImageData(0, 0, W, W), o = new Uint8ClampedArray(S * S * 4);
+  for (let i = 0; i < W * W; i++) { const k = 0.96 + r() * 0.08; for (let q = 0; q < 3; q++) d.data[i * 4 + q] *= k; }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const k = ((y >> 1) * W + (x >> 1)) * 4; for (let q = 0; q < 4; q++) o[(y * S + x) * 4 + q] = d.data[k + q]; }
+  return o;
+}
+const image = (path, tint = [1, 1, 1]) => new Promise((res, rej) => {
+  const i = new Image();
+  i.onload = () => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false; for (let y = 0; y < S; y += i.width) for (let x = 0; x < S; x += i.width) g.drawImage(i, x, y); const d = g.getImageData(0, 0, S, S).data; for (let k = 0; k < d.length; k += 4) for (let q = 0; q < 3; q++) d[k + q] *= tint[q]; res(d); };
+  i.onerror = rej; i.src = BASE + path;
+});
+
+export async function groundTiles() {
+  const [grass, dirt, mud, sand] = await Promise.all([image('hd2d/octo/grass_top.png', [1.02, 1.02, 1]), image('hd2d/ground/dirt.png', [0.86, 0.84, 0.8]), image('hd2d/ground/mud.png', [1.1, 1.06, 1]), image('hd2d/ground/sand.png')]);
+  const lawn = await image('hd2d/octo/grass_top.png', [0.92, 1.16, 0.9]);
+  const field = await image('hd2d/ground/dirt.png', [0.86, 0.78, 0.7]);
+  const list = [mud, grass, dirt, await image('hd2d/ground/dirt.png', [0.62, 0.56, 0.52]),
+    cobble(5, ['7d756b', '898074', '70695f', '908370', '787162'], '4d443b', { n: 11, m: 13, moss: ['66703f', 0.3] }),           // cuội cũ: đường khu nghèo
+    cobble(9, ['8f8d88', '9b978f', '83827d', 'a29c90', '8b867b'], '5a5752', { n: 9, m: 12, moss: ['7a8258', 0.1] }),             // cuội xám: phố khá giả
+    cobble(17, ['9c968a', 'aaa294', '8f8a80', 'a59a86', '98948b'], '625e57', { n: 6, m: 9, jit: 0.5, round: 0.55, moss: ['727a52', 0.14] }),                                                         // đá lát: đại lộ, quảng trường
+    slabs(23, ['bfb7a6', 'cac3b4', 'b4ac9b'], '8e8676', 4, 32, 32, { bevel: 0.05, diamond: '6f7f98' }),                                // đá trắng: hoàng thành
+    lawn, sand, field,
+    slabs(31, ['76777a', '828282', '6c6e72', '88857d'], '45484b', 5, 24, 44, { bevel: 0.12 })];                                        // phiến lớn của cầu cảng
+  const data = new Uint8Array(S * S * 4 * list.length);
+  list.forEach((d, i) => data.set(d, i * S * S * 4));
+  const t = new THREE.DataArrayTexture(data, S, S, list.length);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
+
+const plain = (d, filter) => { const t = new THREE.DataTexture(d, NX, NZ, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = filter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
+
+function groundMaterial(tiles, plan) {
+  const m = new THREE.MeshLambertMaterial();
+  const U = { tTiles: { value: tiles }, tKind: { value: plain(plan.ground, THREE.NearestFilter) }, tShade: { value: plain(plan.shade, THREE.LinearFilter) }, uSize: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) } };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U, { uTime: shared.uTime });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      precision highp sampler2DArray; uniform sampler2DArray tTiles; uniform sampler2D tKind, tShade; uniform vec4 uSize; uniform float uTime; varying vec3 vW;
+      float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+      float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
+      float kind(vec2 c) { return floor(texelFetch(tKind, ivec2(clamp(c, vec2(0.0), vec2(${NX - 1}.0, ${NZ - 1}.0))), 0).r * 255.0 + 0.5); }
+      vec3 tile(float k, vec2 p, vec2 dx, vec2 dy) {
+        if (k > 3.5 && k < 8.0 || k > 10.5) return textureGrad(tTiles, vec3(p * 0.25, k), dx * 0.25, dy * 0.25).rgb;
+        // đất, cỏ: hai lớp lệch hướng đan nhau theo mảng nên không thấy gạch lặp
+        vec3 a = textureGrad(tTiles, vec3(p * 0.25, k), dx * 0.25, dy * 0.25).rgb, b = textureGrad(tTiles, vec3(vec2(-p.y, p.x) * 0.25 + 0.37, k), vec2(-dx.y, dx.x) * 0.25, vec2(-dy.y, dy.x) * 0.25).rgb;
+        return mix(a, b, smoothstep(0.35, 0.65, vn(p * 0.31 + 11.0)));
+      }`)
+      .replace('#include <map_fragment>', `
+      vec2 w = vW.xz, dx = dFdx(w), dy = dFdy(w), pix = floor(w * 24.0) / 24.0;
+      vec2 here = (w - uSize.xy) / ${CELL.toFixed(2)};
+      if (vW.y > -0.1 && kind(floor(here)) < 0.5) discard;
+      // trộn bốn ô quanh điểm: mép đường mềm, hơi lởm chởm chứ không thẳng băng
+      vec2 g = (pix - uSize.xy) / ${CELL.toFixed(2)} - 0.5 + (vec2(vn(pix * 1.3), vn(pix * 1.3 + 40.0)) - 0.5) * 1.5 + (vec2(vn(pix * 6.0), vn(pix * 6.0 + 9.0)) - 0.5) * 0.7;
+      vec2 b = floor(g), f = smoothstep(0.15, 0.85, g - b);
+      float k0 = kind(b), k1 = kind(b + vec2(1, 0)), k2 = kind(b + vec2(0, 1)), k3 = kind(b + vec2(1, 1));
+      vec3 c;
+      if (k0 == k1 && k0 == k2 && k0 == k3) c = tile(k0, w, dx, dy);
+      else c = mix(mix(tile(k0, w, dx, dy), tile(k1, w, dx, dy), f.x), mix(tile(k2, w, dx, dy), tile(k3, w, dx, dy), f.x), f.y);
+      // bùn: nền đất sẫm, chỗ trũng đọng vũng
+      if (k0 == 3.0) c = mix(c, tile(0.0, w, dx, dy), smoothstep(0.55, 0.62, vn(pix * 0.42 + 3.0)) * 0.85);
+      // sáng tối loang rộng để không lộ gạch lặp, chân nhà sẫm
+      c *= (0.72 + 0.16 * vn(w * 0.13)) * (k0 == 1.0 || k0 == 8.0 ? 1.12 : 1.0);
+      c = mix(c, c * vec3(0.82, 0.9, 0.72), smoothstep(0.62, 0.85, vn(w * 0.35 + 7.0)) * step(k0, 5.5) * 0.7);
+      c *= 1.0 - 0.34 * texture2D(tShade, (w - uSize.xy) / uSize.zw).r;
+      float cloud = smoothstep(0.45, 0.72, vn(floor(w * 6.0) / 6.0 * 0.05 + vec2(uTime * 0.012, uTime * 0.006)));
+      c *= 1.0 - 0.12 * cloud;
+      if (vW.y < -0.6) c *= mix(1.0, 0.5, smoothstep(-0.6, -1.6, vW.y));
+      diffuseColor.rgb = c;`);
+  };
+  return m;
+}
+
+const CHUNK = 30, RIM = 90;                  // đất vẽ lố ra ngoài rìa đi được để không lộ mép bản đồ
+export async function buildGround(scene, plan) {
+  const mat = groundMaterial(await groundTiles(), plan), grp = new THREE.Group();
+  for (let z0 = WORLD.z0 - RIM; z0 < WORLD.z1 + RIM; z0 += CHUNK) for (let x0 = WORLD.x0; x0 < WORLD.x1 + RIM; x0 += CHUNK) {
+    const pos = [], ix = [], hs = [];
+    let flat = true, wet = true;
+    for (let j = 0; j <= CHUNK; j++) for (let i = 0; i <= CHUNK; i++) { const x = x0 + i, z = z0 + j, h = height(x, z); hs.push(h); if (h !== hs[0]) flat = false; if (wet && plan.ground[Math.min(NZ - 1, Math.max(0, Math.floor((z - WORLD.z0) / CELL))) * NX + Math.min(NX - 1, Math.floor((x - WORLD.x0) / CELL))] !== G.nước) wet = false; }
+    if (wet) continue;
+    const n = flat ? 1 : CHUNK;
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { pos.push(x0 + (i * CHUNK) / n, flat ? hs[0] : hs[j * (CHUNK + 1) + i], z0 + (j * CHUNK) / n); if (i < n && j < n) { const k = j * (n + 1) + i; ix.push(k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2); } }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; grp.add(m);
+  }
+  // đáy biển và đáy hào
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2).translate(-60, -2.4, 0), customLambert({}, 'float n = vnoise(vWpos.xz * 0.8) * 0.6 + vnoise(vWpos.xz * 4.0) * 0.4; diffuseColor.rgb = vec3(0.035, 0.075, 0.075) * (0.7 + 0.6 * n);'));
+  bed.receiveShadow = true;
+  grp.add(bed, sea(-330, -165, 66, true), sea(-165, 232, 1, false), sea(-560, -330, 1, false));
+  scene.add(grp);
+  return grp;
+}
+/** Mặt nước: trong cảng và hào lặng sóng, hai bãi cát có sóng vỗ. */
+function sea(x0, x1, nx, shore) {
+  const nz = shore ? 288 : 1, pos = [], a = [], d = [], c = [], ix = [];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const x = x0 + ((x1 - x0) * i) / nx, z = -360 + (720 * j) / nz, beach = shore ? Math.min(1, Math.max(0, (Math.abs(z) - QUAY.z - 3) / 14)) : 0, q = coast(z) - x;
+    pos.push(x, -SEA, z); a.push(beach > 0 ? Math.max(0, Math.min(40, q + 2)) : 40); d.push(beach > 0 ? -height(x, z) - SEA : 1.2); c.push(1 - beach);
+    if (i < nx && j < nz) { const n = j * (nx + 1) + i; ix.push(n, n + nx + 1, n + 1, n + 1, n + nx + 1, n + nx + 2); }
+  }
+  const g = new THREE.BufferGeometry(), n = pos.length / 3;
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
+  for (const [k, v] of [['shore', a], ['deepness', d], ['calm', c], ['fresh', new Float32Array(n)]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 1));
+  g.setIndex(ix); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, seaMaterial()); m.receiveShadow = true; m.renderOrder = -1; m.frustumCulled = false;
+  return m;
+}

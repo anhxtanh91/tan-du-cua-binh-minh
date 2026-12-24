@@ -64,6 +64,7 @@ const PORTRAITS = [
   ['Malakor', 'malakor'], ['Tide', 'elder'], ['Hanna', 'lady'], ['Doran', 'lord'], ['Lena', 'noble', 'brightness(0.4)'],
   ['Aldous', 'mage'], ['Vex', 'ranger', 'brightness(0.65)'], ['Fenn', 'porter'], ['Rolf', 'guard'], ['Lính canh', 'guard'],
   ['Người phụ nữ tị nạn', 'refugee_woman'], ['Đứa trẻ', 'village_boy'],
+  ['Người phụ nữ', 'refugee_woman'], ['Quý bà', 'lady'], ['Quý ông', 'lord'], ['Quốc vương', 'lord'], ['Ca nữ', 'lady', 'saturate(1.25)'], ['Cậu bé', 'village_boy'], ['Học giả', 'mage'], ['Thuỷ thủ', 'ranger'], ['Thợ thủ công', 'porter'],
   ['khuân vác', 'porter'], ['Dân chài', 'porter'], ['tị nạn', 'ranger', 'brightness(0.75)'], ['Người bệnh', 'ranger', 'brightness(0.65)'],
 ];
 

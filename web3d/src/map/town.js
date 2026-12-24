@@ -420,6 +420,7 @@ const BUILD = {
   'tường cọc': palisade(4), 'tường cọc ngắn': palisade(1.92), 'tường ván': plankWall, 'cổng gỗ': gate,
   'cầu gỗ 4': woodBridge(4.5), 'cầu gỗ 7': woodBridge(7), 'cầu đá 4': stoneBridge(4.8), 'cầu đá 7': stoneBridge(7.4),
 };
+export const townFn = (name) => BUILD[name];
 /** Mẫu cho prefabs.get(), hoặc null nếu không có tên này. */
 export function buildTown(id) {
   const f = BUILD[id.slice(TOWN.length)];

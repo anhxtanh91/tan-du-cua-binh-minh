@@ -1,0 +1,167 @@
+// Gom vật của thành phố: mỗi mẫu là một khối hình duy nhất, vẽ lặp (instancing) ở mọi chỗ đứng gần Kael. Tất cả dùng chung một vật liệu.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { shared } from '../materials.js';
+import { Props } from '../map/props.js';
+
+/** Vật liệu tự sáng: [độ sáng, luôn sáng]. Kính cửa sổ chỉ sáng khi trời tối và nhà có người thức. */
+const GLOW = { warm: 0.95, blue: 0.75, shop: 0.8, arched: 0.8, archwarm: 1, lancet: 0.8, rose: 0.9, wares: 0.7, potions: 0.8, books: 0.7, breadshelf: 0.7, jewels: 0.8, redpane: 1.1, redlamp: -1.2, lamp: -1.4, fire: -1.6, crystal: -0.75, paper: 0.8 };
+const TINTED = { roof: 1, slates: 1, wash: 2, clap: 2 };
+
+/** Tường cách Kael d mét về phía máy quay thì chỉ vẽ tới độ cao này (cùng công thức với shader). */
+export const cutHeight = (d) => 1 + Math.max(0, 3.2 - d) * 3.4;
+export const night = { uNight: { value: 0 } };
+const PARS = 'varying vec3 vMat; varying vec3 vTint; varying vec3 vRoof; varying vec2 vMuv; varying float vLit; varying float vSign; varying float vWall; varying vec3 vWp;';
+
+/** Dựng một mẫu bằng Props rồi nén các đỉnh: vân thứ mấy, có tự sáng không, có nhận màu mái / màu tường riêng không. */
+export function bakeModel(fn, tex) {
+  const k = new Props(), geos = [], smoke = [], door = k.door, chimney = k.chimney;
+  // cửa đầu tiên của mẫu là chỗ dân ra vào nhà
+  k.door = (x, z, o) => { k.doorAt ??= x + k.M.elements[12]; door.call(k, x, z, o); };
+  k.chimney = (x, y, z, h) => { smoke.push([x + k.M.elements[12], y + h + 0.3 + k.M.elements[13], z + k.M.elements[14]]); chimney.call(k, x, y, z, h); };
+  k.steam = (x, y, z) => smoke.push([x, y, z, 1]);
+  fn(k);
+  for (const { q, M } of k.spins) for (const [mat, list] of q.parts ?? []) for (const g of list) { g.applyMatrix4(M); if (!k.parts.has(mat)) k.parts.set(mat, []); k.parts.get(mat).push(g); }
+  for (const [mat, list] of k.parts) {
+    const plain = mat.startsWith('#') || mat === 'lamp', layer = tex.id(plain ? 'trắng' : mat), base = plain ? new THREE.Color(mat === 'lamp' ? '#ffd88a' : mat) : null, glow = GLOW[mat] ?? 0;
+    for (const g of list) {
+      const n = g.attributes.position.count, C = g.attributes.color, N = g.attributes.normal, col = new Uint8Array(n * 4), nor = new Int8Array(n * 4), m = new Uint8Array(n * 4);
+      for (let i = 0; i < n; i++) {
+        const c = [C.getX(i), C.getY(i), C.getZ(i)];
+        if (base) { c[0] *= base.r; c[1] *= base.g; c[2] *= base.b; }
+        for (let q = 0; q < 3; q++) col[i * 4 + q] = Math.min(255, Math.round(Math.sqrt(Math.max(0, c[q]) / 4) * 255));      // căn bậc hai để giữ nấc màu tối; tối đa gấp 4
+        nor[i * 4] = Math.round(N.getX(i) * 127); nor[i * 4 + 1] = Math.round(N.getY(i) * 127); nor[i * 4 + 2] = Math.round(N.getZ(i) * 127);
+        m[i * 4] = layer; m[i * 4 + 1] = Math.round(Math.abs(glow) * 100); m[i * 4 + 2] = TINTED[mat] ?? (mat.startsWith('biển:') ? 3 : 0); m[i * 4 + 3] = glow < 0 ? 1 : 0;
+      }
+      const o = new THREE.BufferGeometry();
+      o.setAttribute('position', g.attributes.position); o.setAttribute('uv', g.attributes.uv);
+      o.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); o.setAttribute('aCol', new THREE.BufferAttribute(col, 4, true)); o.setAttribute('aMat', new THREE.BufferAttribute(m, 4));
+      geos.push(o);
+    }
+  }
+  const geo = mergeGeometries(geos);
+  geo.computeBoundingBox();
+  return { geo, cols: k.cols, lights: k.lights, box: geo.boundingBox, door: k.doorAt ?? 0, smoke };
+}
+
+const VERT = (depth) => (s) => {
+  s.vertexShader = s.vertexShader
+    .replace('#include <common>', `#include <common>\nattribute vec4 aCol; attribute vec4 aMat; attribute vec3 iTint; attribute vec3 iRoof; attribute vec2 iMisc; uniform float uTime; uniform float uNight;\nvarying vec3 vCol2; ${PARS}`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vMat = vec3(aMat.x, aMat.y / 100.0, aMat.w); vMuv = uv; vCol2 = aCol.rgb * aCol.rgb * 4.0;
+      vSign = step(2.5, aMat.z);
+      vTint = aMat.z > 1.5 && aMat.z < 2.5 ? iTint : vec3(1.0); vRoof = aMat.z > 0.5 && aMat.z < 1.5 ? iRoof : vec3(1.0);
+      vLit = step(fract(iMisc.x * 7.13 + floor(position.y * 0.45) * 0.37 + floor(position.x * 0.4) * 0.61), uNight);
+      vWall = step(iMisc.y, -0.5);
+      if (iMisc.y > 0.0) {   // tàu thuyền nhấp nhô theo sóng, neo tại chỗ
+        float ph = uTime * 0.9 + iMisc.x * 31.0, a = sin(ph) * 0.018 * iMisc.y, b = sin(ph * 0.73 + 1.0) * 0.010 * iMisc.y;
+        transformed.y += sin(ph * 0.8) * 0.07 * iMisc.y + transformed.z * a + transformed.x * b; transformed.z -= transformed.y * a; transformed.x -= transformed.y * b;
+      }`);
+  if (!depth) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
+};
+/** Vật liệu chung (và vật liệu bóng đổ đi kèm) của cả thành phố. */
+export function cityMaterial(texture) {
+  const U = { tArr: { value: texture }, uTime: shared.uTime, uNight: night.uNight, uPlayerScr: shared.uPlayerScr, uPlayerPos: shared.uPlayerPos, uCutR: shared.uCutR };
+  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U);
+    VERT(false)(s);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray tArr; uniform vec2 uPlayerScr; uniform vec3 uPlayerPos; uniform float uCutR; uniform float uNight; varying vec3 vCol2; ${PARS}
+        float cutHeight(float d) { return 1.0 + max(0.0, 3.2 - d) * 3.4; }
+        float bay(vec2 p) { ivec2 q = ivec2(mod(floor(p), 4.0)); float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[q.x + q.y * 4] + 0.5) / 16.0; }`)
+      .replace('#include <map_fragment>', `
+        // phần nhà, tường thành đứng giữa máy quay và Kael thì thưa đi quanh cậu; càng cao khoét càng rộng
+        if (vWp.z > uPlayerPos.z + 0.35 && vWp.y > uPlayerPos.y + 0.35) {
+          float occR = uCutR * (1.0 + 1.7 * smoothstep(1.6, 2.6, vWp.y - uPlayerPos.y));
+          float occK = 1.0 - smoothstep(0.55, 1.0, length(gl_FragCoord.xy - uPlayerScr) / occR);
+          if (occK > 0.0 && bay(gl_FragCoord.xy) < occK * 0.9) discard;
+        }
+        // tường thành đứng giữa máy quay và Kael hạ xuống còn một hàng chân tường, mặt cắt tô đặc
+        bool sliced = vWall > 0.5 && vWp.z > uPlayerPos.z + 0.6;
+        if (sliced && vWp.y - uPlayerPos.y > cutHeight(vWp.z - uPlayerPos.z)) discard;
+        vec4 tx = texture(tArr, vec3(vMuv, floor(vMat.x + 0.5)));
+        if (vSign > 0.5) {   // chữ trên biển: lấy trung bình bốn điểm để không vỡ nét khi nhìn xa
+          vec2 a = dFdx(vMuv) * 0.5, b = dFdy(vMuv) * 0.5; float l = floor(vMat.x + 0.5);
+          #define TAP(u, v) textureGrad(tArr, vec3(vMuv + a * u + b * v, l), a, b)
+          tx = 0.25 * (TAP(0.5, 0.5) + TAP(-0.5, 0.5) + TAP(0.5, -0.5) + TAP(-0.5, -0.5));
+        }
+        if (tx.a < 0.5) discard;
+        diffuseColor.rgb = tx.rgb * vCol2 * vTint * vRoof * 0.88;
+        if (sliced && !gl_FrontFacing) diffuseColor.rgb = vec3(0.16, 0.15, 0.14);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float lum = max(tx.r, max(tx.g, tx.b));
+        totalEmissiveRadiance += vMat.z > 0.5 ? diffuseColor.rgb * vMat.y * (0.35 + 0.95 * uNight) : mix(tx.rgb, vec3(1.0, 0.5, 0.13) * lum, 0.86) * vMat.y * vLit * uNight * 0.8;`);
+  };
+  const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+  d.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U);
+    VERT(true)(s);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray tArr; varying vec3 vCol2; ${PARS}`)
+      .replace('#include <map_fragment>', 'if (texture(tArr, vec3(vMuv, floor(vMat.x + 0.5))).a < 0.5) discard;');
+  };
+  return { m, d };
+}
+
+/** Kho mẫu + danh sách chỗ đứng. show() nạp lại những chỗ nằm trong khung nhìn. */
+export class Batch {
+  constructor(scene, tex) { this.scene = scene; this.tex = tex; this.kinds = new Map(); this.count = 0; }
+  define(id, fn) { this.kinds.set(id, { fn, items: [] }); }
+  model(id) { const K = this.kinds.get(id); if (!K) throw new Error('thiếu mẫu ' + id); K.mod ??= bakeModel(K.fn, this.tex); return K.mod; }
+  /** o: {ry, s, y, tint, roof, seed, bob, wall}; wall: tường thành, khoét rộng khi che Kael */
+  add(id, x, z, o = {}) {
+    const K = this.kinds.get(id);
+    if (!K) throw new Error('thiếu mẫu ' + id);
+    const it = { id, x, z, y: o.y ?? 0, ry: o.ry ?? 0, s: o.s ?? 1, sx: o.sx ?? 1, tint: o.tint ?? null, roof: o.roof ?? null, seed: o.seed ?? ((x * 0.137 + z * 0.273) % 1 + 1) % 1, bob: o.wall !== undefined ? -1 : o.bob ?? 0, off: false };
+    K.items.push(it);
+    this.count++;
+    return it;
+  }
+  build() {
+    for (const K of this.kinds.values()) if (K.items.length) this.model([...this.kinds].find(([, v]) => v === K)[0]);
+    this.mats = cityMaterial(this.tex.done());
+    const o = new THREE.Object3D(), c = new THREE.Color();
+    for (const [id, K] of this.kinds) {
+      if (!K.items.length) continue;
+      const { geo, box } = K.mod, n = K.items.length, r = Math.hypot(Math.max(-box.min.x, box.max.x), Math.max(-box.min.z, box.max.z));
+      K.n = n;
+      // sắp theo ô để nạp nhanh: ma trận và màu của từng chỗ tính sẵn một lần
+      K.M = new Float32Array(n * 16); K.C = new Float32Array(n * 8);
+      K.items.forEach((it, i) => {
+        o.position.set(it.x, it.y, it.z); o.rotation.set(0, it.ry, 0); o.scale.set(it.s * it.sx, it.s, it.s); o.updateMatrix();
+        o.matrix.toArray(K.M, i * 16);
+        c.set(it.tint ?? '#ffffff').toArray(K.C, i * 8); c.set(it.roof ?? '#ffffff').toArray(K.C, i * 8 + 3); K.C[i * 8 + 6] = it.seed; K.C[i * 8 + 7] = it.bob;
+        it.r = r * it.s; it.h = box.max.y * it.s;
+      });
+      const g = new THREE.InstancedBufferGeometry();
+      for (const [a, b] of Object.entries(geo.attributes)) g.setAttribute(a, b);
+      const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(n * 8), 8);
+      g.setAttribute('iTint', new THREE.InterleavedBufferAttribute(buf, 3, 0)); g.setAttribute('iRoof', new THREE.InterleavedBufferAttribute(buf, 3, 3)); g.setAttribute('iMisc', new THREE.InterleavedBufferAttribute(buf, 2, 6));
+      const im = new THREE.InstancedMesh(g, this.mats.m, n);
+      im.name = id; im.customDepthMaterial = this.mats.d; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.visible = false;
+      K.im = im; K.buf = buf;
+      this.scene.add(im);
+    }
+  }
+  /** Khung nhìn trên mặt đất: hình thang từ z0 (gần máy quay) tới z1 (xa), nửa bề rộng w0 → w1. */
+  show(x, z0, z1, w0, w1) {
+    let total = 0;
+    for (const K of this.kinds.values()) {
+      if (!K.im) continue;
+      const M = K.im.instanceMatrix.array, B = K.buf.array;
+      let q = 0;
+      for (let i = 0; i < K.n; i++) {
+        const it = K.items[i];
+        if (it.off || it.z - it.r > z0 + it.h * 0.4 || it.z + it.r < z1) continue;
+        const t = Math.min(1, Math.max(0, (z0 - it.z) / (z0 - z1)));
+        if (Math.abs(it.x - x) - it.r > w0 + (w1 - w0) * t) continue;
+        for (let a = 0; a < 16; a++) M[q * 16 + a] = K.M[i * 16 + a];
+        for (let a = 0; a < 8; a++) B[q * 8 + a] = K.C[i * 8 + a];
+        q++;
+      }
+      K.im.count = q; K.im.visible = q > 0; total += q;
+      if (q) { K.im.instanceMatrix.needsUpdate = true; K.buf.needsUpdate = true; }
+    }
+    return total;
+  }
+}

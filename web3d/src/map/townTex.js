@@ -191,6 +191,13 @@ Object.assign(DRAW, {
 });
 function mirrorTail(p) { for (let i = 0; i < 12; i++) p('6b192c', 23 - i, 84, 1, 11 - i); }
 
+/** Thêm ảnh vân của nơi khác (city/cityTex.js), cùng dạng [rộng, cao, vẽ(p, r, g), hạt giống]. */
+export const defineTex = (list) => Object.assign(DRAW, list);
+export { masonry, planks, tiles, pane, leaf };
+/** Canvas gốc của một ảnh vân. */
+export const drawTex = (name) => { const [w, h, draw, seed] = DRAW[name]; return canvas(w, h, draw, seed); };
+export const hasTex = (name) => name in DRAW;
+
 const cache = new Map();
 /** Kiểu lặp (vân tường, mái, ván) hoặc một hình trọn vẹn (cửa, biển, hoa). */
 export function townTex(name) {

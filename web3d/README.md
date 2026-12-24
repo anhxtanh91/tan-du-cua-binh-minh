@@ -58,3 +58,9 @@ Bờ biển phía nam và Chương 2.
 - Câu cá: `src/ch1/fishData.js` là bảng 80 loài và 4 món rác (chỗ câu, giờ, độ hiếm, giá, cỡ), hàm `odds()` tính tỉ lệ cắn câu; `Water.kind()` nhận ra sông, thượng nguồn, cửa sông, biển. Hình: `tools/gen_fish.py` (bút vẽ ở `tools/fish_pen.py`) vẽ ra `assets/hd2d/fish/fish.png`, thứ tự ô phải trùng thứ tự bảng. Sổ cá nằm trong menu game, số liệu lưu ở nhóm `ch01_side` (`bag_`, `all_`, `max_`). Kiểu quẫy riêng của từng loài: bảng `MOVES` trong `src/ch1/fishMotion.js`. Cảnh Kael cầm cần, giật cá lên rồi đỡ bằng hai tay: `src/ch1/catchScene.js`.
 - Thời tiết: `src/map/weather.js` tự đổi giữa trời quang, nhiều mây, mưa, giông khi chơi ngoài trời; ô "Thời tiết" trong F2 để xem thử (không lưu vào bản đồ). Tiếng mưa, sấm tạo bằng WebAudio trong `src/engine/audio.js`.
 - Hàng rào ghép nhiều mảnh: mã vật `rào:ref+ref…`, đầu rào tự hít vào đầu rào khác. Xoay: thanh "Góc xoay", các nút xoay, hoặc phím R.
+
+## Thành phố Cảng Aethelport (trang riêng)
+
+`city.html` là thành phố cảng ba lớp tường, chưa nối vào bản đồ lớn. Mã nằm ở `src/city/` và `src/scenes/city.js`:
+`plan.js` là mặt bằng (tường, cổng, nhà, cầu cảng, điểm sinh hoạt), `people.js` là lịch giờ của dân và lính, `nav.js` là tìm đường.
+Phím M mở bản đồ: bấm vào để tới chỗ đó, kéo thanh giờ để đổi giờ trong ngày. Tham số xem nhanh: `?at=port|market|slum|palace|bank|red|scholar…&h=20`.

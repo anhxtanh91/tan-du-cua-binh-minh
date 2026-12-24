@@ -49,6 +49,23 @@ class Text {
   set text(v) { if (v !== this._t) { this._t = v; this.el.textContent = v; } }
 }
 
+/** Mặt đồng hồ bỏ túi lúc h giờ lên canvas 224 x 244 (dùng chung với thành phố). */
+export function drawDial(c, dial, h) {
+  const hx = 27.5, hy = 36.5;
+  const dk = h < 5 || h >= 21 ? 1 : h < 7 ? (7 - h) / 2 : h > 18 ? (h - 18) / 3 : 0;
+  c.setTransform(4, 0, 0, 4, 0, 0);
+  c.clearRect(0, 0, 56, 61);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(dial, 0, 0);
+  if (dk > 0.02) {
+    c.fillStyle = `rgba(15,18,51,${0.75 * dk})`; c.beginPath(); c.arc(hx, hy, 20.5, Math.PI, 2 * Math.PI); c.fill();
+    c.fillStyle = `rgba(242,237,204,${dk})`; c.beginPath(); c.arc(hx + 6, hy - 13, 3, 0, 7); c.fill();
+  }
+  const a = Math.PI + ((h - 6) / 12) * Math.PI;
+  for (const [w, col] of [[3, '#2e1f14'], [1.2, '#e8c46a']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx + Math.cos(a) * 15, hy + Math.sin(a) * 15); c.stroke(); }
+  c.fillStyle = '#e8c46a'; c.beginPath(); c.arc(hx, hy, 1.8, 0, 7); c.fill();
+}
+
 export class Hud {
   constructor(ui, host, actions) {
     this.ui = ui;
@@ -158,19 +175,7 @@ export class Hud {
     const m = Math.floor(this.host._minutes / 4);
     if (m === this._m || !this.dial.width) return;
     this._m = m;
-    const c = this.clockCx, h = this.host._minutes / 60, hx = 27.5, hy = 36.5;
-    const dk = h < 5 || h >= 21 ? 1 : h < 7 ? (7 - h) / 2 : h > 18 ? (h - 18) / 3 : 0;
-    c.setTransform(4, 0, 0, 4, 0, 0);
-    c.clearRect(0, 0, 56, 61);
-    c.imageSmoothingEnabled = false;
-    c.drawImage(this.dial, 0, 0);
-    if (dk > 0.02) {
-      c.fillStyle = `rgba(15,18,51,${0.75 * dk})`; c.beginPath(); c.arc(hx, hy, 20.5, Math.PI, 2 * Math.PI); c.fill();
-      c.fillStyle = `rgba(242,237,204,${dk})`; c.beginPath(); c.arc(hx + 6, hy - 13, 3, 0, 7); c.fill();
-    }
-    const a = Math.PI + ((h - 6) / 12) * Math.PI;
-    for (const [w, col] of [[3, '#2e1f14'], [1.2, '#e8c46a']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx + Math.cos(a) * 15, hy + Math.sin(a) * 15); c.stroke(); }
-    c.fillStyle = '#e8c46a'; c.beginPath(); c.arc(hx, hy, 1.8, 0, 7); c.fill();
+    drawDial(this.clockCx, this.dial, this.host._minutes / 60);
   }
 
   // Bản đồ tròn: cắt từ bản đồ thế giới quanh chỗ Kael đứng.
