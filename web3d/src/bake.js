@@ -2,7 +2,7 @@
 // và dựng lại bằng three.js: lưới, vật liệu (kể cả các shader riêng của game), sprite, đèn, va chạm.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { tex, srgb, shared, BASE, DIG_PARS, digCut } from './materials.js';
+import { tex, srgb, shared, BASE, DIG_PARS, digCut, digCutLow, digStream } from './materials.js';
 
 const DIR = './bake/';
 
@@ -16,6 +16,11 @@ export async function loadBake() {
     }),
   ]);
   return { ...j, bin };
+}
+
+/** Tải sẵn hai file nặng vào bộ nhớ đệm trình duyệt (gọi lúc đánh boss) để qua Chương 1 nhanh hơn; lỗi thì bỏ qua, loadBake sẽ tải lại. */
+export function prefetchBake() {
+  for (const f of ['world.json', 'world.bin.gz']) fetch(DIR + f).then((r) => r.arrayBuffer()).catch(() => {});
 }
 
 const f32 = (bin, [off, len]) => new Float32Array(bin, off, len / 4);
@@ -69,6 +74,8 @@ vec3 forest_shadow(vec2 world) {
   return mix(vec3(1.0),vec3(0.64,0.72,0.85),shade);
 }`;
 
+const cut = (ground) => ({ low: digCutLow, stream: digStream })[ground] ?? digCut;
+
 /**
  * Vật liệu Lambert với đoạn GLSL thay cho phần lấy màu (diffuseColor) — cách chuyển các shader spatial của Godot.
  * body: GLSL đặt `diffuseColor` (và có thể discard / cộng `emis`). Có sẵn vUv, vWpos, vCol, uTime và uniform riêng.
@@ -93,7 +100,7 @@ export function customLambert(uniforms, body, { side = THREE.FrontSide, transpar
         #endif`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec2 vUv0; varying vec3 vWpos; varying vec4 vCol0; uniform float uTime;\n${decl}\n${ground ? DIG_PARS : ''}\n${NOISE}`)
-      .replace('#include <map_fragment>', `vec3 emis = vec3(0.0);\n${ground ? digCut('vWpos') : ''}\n${body}`)
+      .replace('#include <map_fragment>', `vec3 emis = vec3(0.0);\n${ground ? cut(ground)('vWpos') : ''}\n${body}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;');
   };
   if (vcol) m.vertexColors = true;
@@ -106,8 +113,10 @@ export function customLambert(uniforms, body, { side = THREE.FrontSide, transpar
  * Lỗ nhìn xuyên: phần nhà / cây / vách nằm giữa camera và Kael thưa dần quanh cậu (thay cho việc làm mờ cả khối
  * như _update_house_occlusion... của bản Godot). Chỉ cắt phần cao hơn bàn chân Kael nên mặt đất không bao giờ thủng.
  */
+/** Vách, mép cỏ của khe suối: chỉ khoét phần chìm trong lòng sông mới đào. */
+const BANK_TEX = /octo\/(cliff_roots|grass_lip)/;
 const GROUND_TEX = /octo\/(grass_top|gravel_path)|hd2d\/(cobble|road_dirt|dirt_path|ground_moss|soil_garden)/;
-function seeThrough(m, ground = false) {
+export function seeThrough(m, ground = false) {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey, own = Object.hasOwn(m, 'customProgramCacheKey');
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
@@ -127,7 +136,7 @@ function seeThrough(m, ground = false) {
         float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
         return (m[q.x + q.y * 4] + 0.5) / 16.0;
       }`).replace('void main() {', `void main() {
-      ${ground ? digCut('vOccP') : ''}
+      ${ground ? cut(ground)('vOccP') : ''}
       if (vOccP.z > uPlayerPos.z + 0.35 && vOccP.y > uPlayerPos.y + 0.35) {
         // mái và tầng trên của nhà khoét rộng hơn hẳn, để đi sau nhà vẫn thấy đường
         float occR = uCutR * (1.0 + 1.5 * smoothstep(1.6, 2.4, vOccP.y - uPlayerPos.y));
@@ -135,7 +144,7 @@ function seeThrough(m, ground = false) {
         if (occK > 0.0 && occBayer(gl_FragCoord.xy) < occK * 0.88) discard;
       }`);
   };
-  m.customProgramCacheKey = () => (ground ? 'occg|' : 'occ|') + (own ? key.call(m) : prev?.toString() ?? '');
+  m.customProgramCacheKey = () => (ground ? `occ${ground}|` : 'occ|') + (own ? key.call(m) : prev?.toString() ?? '');
   return m;
 }
 
@@ -215,8 +224,8 @@ function shaderMaterial(d) {
         float flow = vnoise(vec2(q.x * 3.0, q.y * 1.2 - t * 2.4)) * 0.6 + vnoise(vec2(q.x * 7.0, q.y * 3.0 - t * 4.0)) * 0.4;
         float bank = smoothstep(0.62, 1.0, across + vnoise(q * 4.0 + vec2(0.0, -t)) * 0.25);
         vec3 c = mix(deep, shallow, across * 0.7 + flow * 0.3);
-        c = mix(c, foam_col, max(step(0.72, flow) * 0.55, bank * edge_foam));
-        diffuseColor = vec4(c, mix(alpha_mid, 0.98, bank));`, { side: THREE.DoubleSide, transparent: true });
+        c = mix(c, foam_col, max(step(0.72, flow) * 0.55, bank * edge_foam * (1.0 - dug)));
+        diffuseColor = vec4(c, mix(alpha_mid, 0.98, bank) * (1.0 - dug * smoothstep(0.35, 0.85, across)));`, { side: THREE.DoubleSide, transparent: true, ground: 'stream' });
     }
     case 'dawn_pool.gdshader': {
       const u = { blossom: { value: texOf(p.blossom) } };
@@ -376,7 +385,7 @@ function stdMaterial(d) {
     };
     m.customProgramCacheKey = () => 'vcsrgb' + (d.uv1_triplanar ? 't' : '');
   }
-  if (!d.unshaded && !m.transparent) seeThrough(m, GROUND_TEX.test(d.tex));
+  if (!d.unshaded && !m.transparent) seeThrough(m, GROUND_TEX.test(d.tex) || (BANK_TEX.test(d.tex) && 'low'));
   if (d.billboard) m.userData.billboard = d.billboard;
   return m;
 }

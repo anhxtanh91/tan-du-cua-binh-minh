@@ -28,14 +28,17 @@ export class Mesa {
     for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) if (!((this.v.get(key(ix + i, iz + j))?.n ?? 0) >= k)) return false;
     return true;
   }
-  /** Quét cọ tại (x, z): up = tầng muốn đắp tới, hoặc down = tầng còn lại khi bỏ. before ghi đỉnh cũ để hoàn tác. */
-  paint(verts, level, { up, down }, before) {
-    for (const { ix, iz } of verts) {
+  /** Quét cọ bán kính r: to = số tầng của mảng đồi (lõi cọ đúng số đó, tầng trên lùi vào, chừa mép tầng dưới),
+   *  hoặc down = tầng còn lại khi bỏ. before ghi đỉnh cũ để hoàn tác. */
+  paint(verts, level, { to, r, down }, before) {
+    const step = Math.min(1, (0.8 * r) / to);
+    for (const { ix, iz, d } of verts) {
       const k = key(ix, iz), e = this.v.get(k);
       let o;
-      if (up) {
-        if ((e?.n ?? 0) >= up || (up > 1 && !this.full(ix, iz, up - 1))) continue;   // tầng trên lùi vào, chừa mép tầng dưới
-        o = { n: up, b: e?.b ?? level };
+      if (to) {
+        const n = Math.min(to, 1 + Math.floor(Math.max(0, r - d) / step));
+        if (e && (e.n === n || (n < to && e.n > n))) continue;   // rìa cọ chỉ đắp thêm, lõi cọ thì hạ được đồi cao hơn
+        o = { n, b: e?.b ?? level };
       } else {
         if (!e || e.n <= down) continue;
         o = down ? { n: down, b: e.b } : null;

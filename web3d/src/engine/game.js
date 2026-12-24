@@ -86,7 +86,7 @@ class Game {
 
   /** F2 khi chưa ở trong làng: mở thẳng Chương 1 trong chế độ xây dựng. */
   async edit() {
-    if (this.opening) return;
+    if (this.opening || this.loading) return;
     this.opening = true;
     const el = document.createElement('div');
     el.textContent = 'Đang mở chế độ xây dựng…';
@@ -96,18 +96,56 @@ class Game {
   }
 
   async go(SceneClass, args = {}) {
+    if (this.loading) return;
+    this.loading = true;
     const ui = this.ui;
-    if (this.cur) { this.cur.dispose?.(); }
+    // Màn che kín từ trước khi dọn cảnh cũ tới khi cảnh mới dựng xong, để lúc tải không lộ lại cảnh cũ
+    const cover = this.cur ? await this.cover() : null;
+    this.cur?.dispose?.();
+    this.cur = null;
     this.waits = [];
     this.tweens = [];
-    const s = new SceneClass(this, args);
-    await s.load?.();
+    let s;
+    for (;;) {
+      try {
+        s = new SceneClass(this, args);
+        await s.load?.();
+        break;
+      } catch (e) {
+        if (!cover) { this.loading = false; throw e; }
+        console.error(e);
+        await cover.retry();
+      }
+    }
     this.cur = s;
+    this.loading = false;
     this.renderPass.scene = s.scene;
     this.renderPass.camera = s.camera;
     this.resize();
     s.start?.();
     ui.root.style.visibility = 'visible';
+    cover?.done();
+  }
+
+  /** Màn đen "Đang tải…" phủ kín cửa sổ; trả về khi đã che hết. */
+  async cover() {
+    const el = document.createElement('div');
+    el.id = 'cover';
+    el.textContent = 'Đang tải…';
+    el.style.cssText = 'position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:#050208;color:#efe6d0;font:20px Segoe UI,Noto Sans,sans-serif;opacity:0;transition:opacity .5s';
+    document.body.appendChild(el);
+    void el.offsetWidth;
+    el.style.opacity = 1;
+    await new Promise((r) => setTimeout(r, 550));
+    return {
+      done() { el.style.opacity = 0; el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 600); },
+      retry: () => new Promise((res) => {
+        el.textContent = 'Mất kết nối khi tải màn tiếp theo. Bấm chuột hoặc phím bất kỳ để tải lại.';
+        const go = () => { removeEventListener('keydown', go); el.removeEventListener('click', go); el.textContent = 'Đang tải…'; res(); };
+        addEventListener('keydown', go);
+        el.addEventListener('click', go);
+      }),
+    };
   }
 
   step(dt, draw = true) {

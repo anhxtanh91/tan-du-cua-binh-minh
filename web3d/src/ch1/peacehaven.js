@@ -196,6 +196,9 @@ export class Peacehaven extends Node3D {
     return local.copy();
   }
 
+  _off_spawn(zid, v, half) { return Math.abs(v.x - this._area_center(zid).x) > half.x + 2 || Math.abs(v.z) > half.y + 2; }
+  _off_land(local, half) { return Math.abs(local.x - this._area_center(this._cur_zone).x) > half.x + 2 || Math.abs(local.z) > half.y + 2; }
+
   _area_center(zone) {
     if (zone === 'village') {
       return new Vector2(18.25, 0);
@@ -295,7 +298,7 @@ export class Peacehaven extends Node3D {
     if (!seamless_outdoor) {
       if (OUTDOOR_ZONES.includes(zid)) {
         let half = $c(EXTENTS[zid]);
-        if (Math.abs(local_spawn.x - this._area_center(zid).x) > half.x + 2 || Math.abs(local_spawn.z) > half.y + 2) {
+        if (this._off_spawn(zid, local_spawn, half)) {
           local_spawn = new Vector3(0, 0.05, 4.2);
         }
         local_spawn.y = Math.max(local_spawn.y, 0.05);
@@ -598,7 +601,7 @@ export class Peacehaven extends Node3D {
     bubble.visible = false;
     let medicine = new MedicineScene();
     this._zone_roots.backroom.add_child(medicine);
-    medicine.setup(this._lyra_backroom, this._player, this._player_spr);
+    medicine.setup(this._lyra_backroom, this._player, this._player_spr, this._npc_dict('lyra_backroom'));
     let k_local = $sub(this._player.position, ZONE_OFFSETS.backroom);
     let side = k_local.x >= -0.7 ? 1 : -1;
     let stand_p = new Vector3(k_local.x - side * 0.91, 0, k_local.z);
@@ -1925,7 +1928,7 @@ export class Peacehaven extends Node3D {
       let lost = local.y < -0.45;
       if (OUTDOOR_ZONES.includes(this._cur_zone)) {
         let half = $c(EXTENTS[this._cur_zone]);
-        lost = lost || Math.abs(local.x - this._area_center(this._cur_zone).x) > half.x + 2 || Math.abs(local.z) > half.y + 2;
+        lost = lost || this._off_land(local, half);
       }
       if (lost) {
         this._player.position = $add(this._safe_floor, $mul(Vector3.UP, 0.05));
