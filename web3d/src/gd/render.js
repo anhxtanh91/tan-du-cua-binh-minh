@@ -1,11 +1,23 @@
 // Phần nhìn thấy được của các nút kiểu Godot: ảnh, sprite, lưới, vật liệu, đèn, chữ 3D.
 // Logic chỉ đổi thuộc tính (texture, frame, modulate...); syncTree() mỗi khung hình chép sang three.js.
 import * as THREE from 'three';
-import { tex, srgb } from '../materials.js';
+import { shared, tex, srgb } from '../materials.js';
 import { Vector2, Vector3, Color, Rect2i } from './math.js';
 import { GdObject, GdNode, Node3D, Signal, viewport } from './nodes.js';
 
 const SP = THREE.SRGBColorSpace;
+/** Nén phần sáng vượt uLitCap trên nhân vật, giữ nguyên sắc độ màu gốc và màu đèn. */
+const softLit = (m) => {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uLitCap = shared.uLitCap;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLitCap;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      vec3 litSum = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+      float litK = max(litSum.r, max(litSum.g, litSum.b)) / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 0.001);
+      if (litK > uLitCap) { float k = uLitCap * (1.0 + 0.25 * log(litK / uLitCap)) / litK; reflectedLight.directDiffuse *= k; reflectedLight.indirectDiffuse *= k; }`);
+  };
+  return m;
+};
 /** Kéo sprite nhân vật về phía camera một chút để ván cầu / mép cỏ trước chân không che mất. */
 const DEPTH_PULL = 0.45;
 
@@ -163,7 +175,7 @@ export class Sprite3D extends Node3D {
       const o = { side: this.double_sided ? THREE.DoubleSide : THREE.FrontSide, alphaTest: this.alpha_cut ? Math.min(0.5, a * 0.5) : 0.01, transparent: !this.alpha_cut || a < 0.999 };
       if (!this.alpha_cut) o.depthWrite = false;
       if (this.no_depth_test) o.depthTest = false;
-      const m = this.shaded ? new THREE.MeshLambertMaterial(o) : new THREE.MeshBasicMaterial(o);
+      const m = this.shaded ? softLit(new THREE.MeshLambertMaterial(o)) : new THREE.MeshBasicMaterial(o);
       if (!this._msh) { this._msh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m);
         // pháp tuyến chếch lên: nhân vật ăn sáng cả từ nắng trên cao lẫn đèn sau lưng, không thành bóng đen
         for (let i = 0; i < 4; i++) this._msh.geometry.attributes.normal.setXYZ(i, 0, 0.8, 0.6);

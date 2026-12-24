@@ -44,7 +44,7 @@ const BRUSHES = [
 const HINT = {
   pick: 'Bấm vào vật để chọn, giữ và kéo để dời. R xoay, + − đổi cỡ, PageUp / PageDown nâng hạ, Delete xoá, Ctrl+D nhân đôi',
   place: 'Bấm để đặt, đặt được nhiều lần. R xoay, + − đổi cỡ, Esc thôi đặt',
-  land: 'Giữ chuột trái và kéo để tô mảng đồi. Bắt đầu tô từ trên mặt đồi thì chồng thêm một tầng. [ ] đổi cỡ cọ',
+  land: 'Giữ chuột trái và kéo để tô mảng đồi. Chọn số tầng ở bảng bên, tô lên đồi có sẵn thì đồi đổi về đúng số tầng đó. [ ] đổi cỡ cọ',
   mobs: 'Bấm xuống đất để đặt chỗ ra quái. Bấm vào chỗ đã đặt để chọn, Delete để xoá',
 };
 
@@ -54,7 +54,7 @@ export class Editor {
     this.map = ch.map;
     this.on = false;
     this.tab = 'pick';
-    this.brush = 'mesa'; this.soil = 1; this.size = 3;
+    this.brush = 'mesa'; this.soil = 1; this.size = 3; this.tiers = 1;
     this.mob = 'wolf'; this.count = 2; this.range = 4;
     this.yaw = 0; this.pitch = 0.72;
     this.pos = new THREE.Vector3();
@@ -175,7 +175,10 @@ export class Editor {
       if (!f) return;
       try { const d = JSON.parse(await f.text()); if (d.version !== 1) throw 0; this.swap(d); this.say('Đã mở bản đồ ' + f.name); } catch { this.say('File này không phải bản đồ của game'); }
     };
-    foot.append(time, r1, r2, this.file, h('div', 'note', 'Tự lưu trong trình duyệt này sau mỗi thay đổi.'));
+    const r0 = h('div', 'row');
+    btn(r0, 'Lưu (Ctrl+S)', () => this.saveNow()).classList.add('on');
+    this.saved = h('div', 'note', 'Tự lưu trong trình duyệt này sau mỗi thay đổi.');
+    foot.append(time, r0, r1, r2, this.file, this.saved);
     side.append(tabs, this.body, foot);
     const bar = h('div', 'bar'); this.hint = h('span'); bar.appendChild(this.hint);
     this.msg = h('div', 'msg'); this.msg.appendChild(h('span'));
@@ -274,12 +277,13 @@ export class Editor {
       return () => all.forEach(([id, x]) => x.classList.toggle('on', isOn(id)));
     };
     const a = mk('Đồi và nước', BRUSHES, (i) => this.brush === i, (i) => { this.brush = i; });
+    this.slider(b, 'Đồi cao', 1, MAX_TIERS, 1, () => this.tiers, (v) => { this.tiers = v; this.brush = 'mesa'; this.paintLand(); }, ' tầng');
     const c = mk('Tô mặt đất', SOILS.map((n, i) => [i, n]), (i) => this.brush === 'paint' && this.soil === i, (i) => { this.brush = 'paint'; this.soil = i; });
     this.paintLand = () => { a(); c(); };
     this.paintLand();
     b.appendChild(h('h4', '', 'Cọ'));
     this.sizeUi = this.slider(b, 'Cỡ cọ', 0.5, 14, 0.5, () => this.size, (v) => { this.size = v; }, ' m');
-    b.appendChild(h('div', 'note', 'Mỗi mảng đồi cao bằng một bậc thềm làng, vách đứng nên Kael không leo thẳng lên được: hãy đặt "Bậc thang gỗ" sát vách. Muốn qua suối thì đặt cầu.'));
+    b.appendChild(h('div', 'note', 'Mỗi tầng đồi cao bằng một bậc thềm làng, vách đứng nên Kael không leo thẳng lên được: hãy đặt "Bậc thang gỗ" sát vách. Muốn qua suối thì đặt cầu.'));
   }
   mobTab(b) {
     b.appendChild(h('h4', '', 'Loại quái'));
@@ -599,7 +603,7 @@ export class Editor {
       const X = from.x + ((g.x - from.x) * q) / n, Z = from.z + ((g.z - from.z) * q) / n;
       near.length = 0;
       for (const v of T.around(X, Z, R, d.level)) near.push(v);
-      if (b === 'mesa') T.mesa.paint(near, d.level, { up: Math.min(MAX_TIERS, d.n + 1) }, d.hills);
+      if (b === 'mesa') T.mesa.paint(near, d.level, { to: this.tiers, r: R }, d.hills);
       else if (b === 'cut') T.mesa.paint(near, d.level, { down: Math.max(0, d.n - 1) }, d.hills);
       else if (b === 'reset') T.mesa.paint(near, d.level, { down: 0 }, d.hills);
       if (b === 'mesa' || b === 'cut') continue;
@@ -638,7 +642,14 @@ export class Editor {
     clearTimeout(this.saveT);
     this.saveT = setTimeout(() => this.store(), 300);
   }
-  store() { clearTimeout(this.saveT); if (!this.map.save()) this.say('Trình duyệt không cho lưu. Hãy bấm "Tải bản đồ về" để giữ lại'); }
+  store() {
+    clearTimeout(this.saveT);
+    const ok = this.map.save();
+    if (ok) this.saved.textContent = `Đã lưu trong trình duyệt này lúc ${new Date().toTimeString().slice(0, 8)}. Mỗi thay đổi đều tự lưu.`;
+    else { this.saved.textContent = 'Chưa lưu được'; this.say('Trình duyệt không cho lưu. Hãy bấm "Tải bản đồ về" để giữ lại'); }
+    return ok;
+  }
+  saveNow() { if (this.store()) this.say('Đã lưu bản đồ. Lần sau mở game vẫn còn'); }
   swap(data) {
     const old = JSON.parse(JSON.stringify(this.map)), set = (d) => { this.select(null); this.map.load(d); this.syncMarks(); };
     this.run({ do: () => set(data), undo: () => set(old) });
@@ -658,7 +669,7 @@ export class Editor {
     const c = e.code, ctrl = e.ctrlKey || e.metaKey;
     if (c === 'F2') { e.preventDefault(); if (!e.repeat) this.exit(); return; }
     if (ctrl) {
-      if (c === 'KeyZ') { e.preventDefault(); if (e.shiftKey) this.redo(); else this.undo(); } else if (c === 'KeyY') { e.preventDefault(); this.redo(); } else if (c === 'KeyD') { e.preventDefault(); this.duplicate(); } else if (c === 'KeyS') { e.preventDefault(); this.store(); this.say('Đã lưu'); }
+      if (c === 'KeyZ') { e.preventDefault(); if (e.shiftKey) this.redo(); else this.undo(); } else if (c === 'KeyY') { e.preventDefault(); this.redo(); } else if (c === 'KeyD') { e.preventDefault(); this.duplicate(); } else if (c === 'KeyS') { e.preventDefault(); this.saveNow(); }
       return;
     }
     this.keys.add(c);

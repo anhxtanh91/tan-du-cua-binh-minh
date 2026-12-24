@@ -215,6 +215,7 @@ export class Chapter1 {
   light(out, pos, dynamic) {
     const h = this.host, u = this.g.post.uniforms, { sun, amb, hemi, fog } = this;
     this.sky.visible = out;
+    shared.uLitCap.value = out ? 99 : 0.5;
     this.scene.fog = fog;
     if (out && h.light) {
       const d = h.light, f = THREE.MathUtils.smoothstep(Math.hypot(pos.x, pos.z), 21, 48);

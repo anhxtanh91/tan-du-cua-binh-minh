@@ -10,6 +10,7 @@ import { Comic } from '../engine/comic.js';
 import { loadSounds, play, Loop } from '../engine/audio.js';
 import { buildKaelDiagonal } from '../engine/kaelDiag.js';
 import { Q } from '../engine/game.js';
+import { prefetchBake } from '../bake.js';
 import { SaveManager } from '../ch1/saveManager.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -467,6 +468,7 @@ export class Prologue {
     this.toast('Quỷ Khiên Sắt tiến vào! Nhấn L / Chuột phải đúng nhịp để Parry phá giáp!');
   }
   startBoss() {
+    prefetchBake();
     this.stage = 3;
     this.m.state = 'chase';
     this.m.stT = 0.8;

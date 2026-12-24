@@ -224,7 +224,8 @@ export class UI {
     if (!hit) { b.style.display = 'none'; return; }
     let id = hit[1];
     if (id === 'kael' && this.prologue) id = 'kael_prologue';
-        b.onload = () => {
+    b.onload = () => {
+      if (!this.dialog) return;   // ảnh tải xong sau khi đã đóng hội thoại thì không hiện nữa
       const hd = b.naturalHeight > 220, f = hd && FACES[id], k = f ? FACE / f[1] : hd ? 152 / 456 : 1;
       const bh = (hd ? 456 : b.naturalHeight) * k, bw = (bh * b.naturalWidth) / b.naturalHeight;
       // chân ảnh khuất sau khung thoại; ảnh dài thì chỉ hiện tới ngực, bụng cho mắt mọi người gần ngang nhau

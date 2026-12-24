@@ -12,6 +12,7 @@ export const shared = {
   uPlayerScr: { value: new THREE.Vector2(-9999, -9999) },
   uPlayerZ: { value: 0 },
   uCutR: { value: 120 },
+  uLitCap: { value: 99 },   // trong nhà: chặn đèn gần làm cháy trắng nhân vật
   uPlayerPos: { value: new THREE.Vector3() },
   // ô đất người chơi đã sửa trong chế độ xây dựng (map/terrain.js): mặt đất gốc ở các ô này không vẽ
   uDig: { value: Object.assign(new THREE.DataTexture(new Float32Array(2), 1, 1, THREE.RGFormat, THREE.FloatType), { needsUpdate: true }) },

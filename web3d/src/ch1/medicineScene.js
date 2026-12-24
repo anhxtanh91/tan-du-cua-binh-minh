@@ -9,6 +9,24 @@ import {
 // while fingers close or open. The east-facing sheet is mirrored as a unit.
 const POSES = [[32, 44, 32, 49, 21, 45, 0, 0, 0.12], [31, 44, 28, 49, 21, 45, 0, 0, 0.10], [30, 44, 25, 48, 21, 45, 0, 0, 0.12], [29, 44, 23, 48, 21, 45, 0, 0, 0.24], [29, 44, 24, 47, 22, 44, 0, 0, 0.10], [29, 44, 25, 46, 23, 43, 0, 0, 0.19], [29, 44, 24, 44, 22, 41, 0, 0, 0.10], [29, 43, 24, 42, 22, 39, 0, 0, 0.10], [29, 42, 24, 40, 22, 37, 0, 0, 0.10], [29, 41, 24, 38, 22, 35, 0, 0, 0.18], [29, 40, 24, 37, 22, 34, 1, 0, 0.23], [29, 39, 24, 36, 22, 33, 2, 0, 0.22], [29, 39, 24, 36, 22, 33, 2, 1, 0.23], [29, 40, 24, 37, 22, 34, 1, 1, 0.14], [29, 41, 24, 38, 22, 35, 0, 1, 0.10], [29, 42, 24, 40, 22, 37, 0, 1, 0.10], [29, 43, 24, 42, 22, 39, 0, 1, 0.10], [29, 44, 24, 44, 22, 41, 0, 1, 0.10], [29, 44, 25, 46, 23, 43, 0, 1, 0.32], [29, 44, 24, 47, 22, 44, 0, 1, 0.12], [29, 44, 23, 48, 21, 45, 0, 1, 0.25], [30, 44, 25, 48, 21, 45, 0, 1, 0.12], [31, 44, 28, 49, 21, 45, 0, 1, 0.12], [32, 44, 32, 49, 21, 45, 0, 1, 0.10]];
 
+// Bảng màu lấy từ chính hình của Lyra. k viền, L/M/D vải xanh sáng/vừa/tối, c/C cổ tay áo, s/S/t da, b/B thắt lưng.
+const INKS = { k: '2d1f22', L: '8e8f6e', M: '7b7f60', D: '5f6049', c: 'ead9bb', C: 'bfa88a', s: 'f5c49b', S: 'cb8b66', t: 'ffd6ac', b: '8a6c4c', B: '694e3b', g: '7f8f5f', G: '6a7750', h: '564f3e' };
+// Mặt nghiêng (hướng trái), từ x=24, y=41: gỡ tay xách đèn, trả lại viền và thân áo.
+const SIDE_BODY = [
+  '__.k.....', '___kDMMMM', '___kDMLMM', '___kDMLMM', '___kDMLMM', '___kDMLMM', '___kDMMMM', '___kDMMMM',
+  '___kBbbbb', '___kBBbbb', '___kDM...', '___kDM...', '___kDM...', '___kDM...', '___kDM...', '___kkk...',
+];
+// Tay áo, từ x=25, y=42.
+const ARM_REACH = ['...kMLLMk', '...kMLLMk', '...kMLLDk', '..kMLLMDk', '..kMLMMDk', '.kcMLMDk.', '.ccMMDDk.', '.CCDDkk..', '..kkk....'];
+const ARM_HALF = ['...kMLLMk', '...kMLLMk', '...kMLLDk', '..kMLLMDk', '..kMLMDDk', '..kMLMDk.', '.kccMDDk.', '.ksCCDk..', '.ksSkk...', '..kk.....'];
+const ARM_REST = ['...kMLLMk', '...kMLLMk', '...kMLLDk', '...kMLLDk', '...kMLMDk', '...kMLMDk', '...kDMDDk', '...kccCk.', '...kssSk.', '....kkk..'];
+// Chính diện: gỡ đèn bên trái (x=14) và tay buông bên phải (x=37), rồi hai tay đối xứng qua x=33.
+const FRONT_LEFT = ['____________..', '____________..', '____________..', '____________..', '____________..', '____________..', '____________..', '____________..', '____________.k', '_____________k', '_____________k', '_____________k', '_____________k', '____________k.', '____________k.'];
+const FRONT_RIGHT = ['....___', '...____', '...____', '...____', '...____', '...____', '...____', '...____', '..k____', 'bBk____', 'bBk____', 'bBk____', 'MDk____', 'MDk____'];
+const FRONT_ARM = ['..kkk...', '.kMLM...', 'kMLLMk..', 'kMLMDk..', 'kMLMDk..', 'kMLMMk..', 'kDMLMcc.', '.kDMMcC.', '..kkkkk.'];
+// Quay lưng, từ x=34, y=40.
+const BACK = ['.........____', '...gggk______', '..ggggGk_____', '..gggGGk_____', '..gggGGk_____', '..ggGGhk_____', '..ggGGhk_____', '..kGGhk______', '...kkk_______', '...k_________', '..hk_________', '..hk_________', '..hk_________', '..hk_________', '..hk_________', '...k_________'];
+
 export class MedicineScene extends GdNode {
   _giver = null;
   _receiver = null;
@@ -19,6 +37,7 @@ export class MedicineScene extends GdNode {
   _empty = null;
   _open = null;
   _rest = null;
+  _half = null;
 
   setup(giver, receiver, actor) {
     this._actor = actor;
@@ -35,6 +54,7 @@ export class MedicineScene extends GdNode {
     this._empty = this._carry_sheet(src, 1);
     this._open = this._carry_sheet(src, 2);
     this._rest = this._carry_sheet(src, 3);
+    this._half = this._carry_sheet(src, 4);
     this._lyra.texture = this._full;
     this._lyra.frame_coords = new Vector2i(0, 14);
   }
@@ -69,58 +89,49 @@ export class MedicineScene extends GdNode {
     return ImageTexture.create_from_image(sheet);
   }
 
+  /** Vẽ một mảng điểm ảnh theo chữ; '.' giữ nguyên hình cũ, '_' xoá trong suốt. */
+  _stamp(img, rows, x0, y0, mirror = null) {
+    rows.forEach((row, j) => [...row].forEach((ch, i) => {
+      if (ch === '.') return;
+      const x = mirror === null ? x0 + i : mirror - x0 - i;
+      img.set_pixel(x, y0 + j, ch === '_' ? Color.TRANSPARENT : new Color(INKS[ch]));
+    }));
+  }
+
+  // Lyra vốn xách đèn: gỡ tay và đèn cũ, dựng lại thân áo rồi mới vẽ tay bưng bát, nên lúc nào cũng chỉ có hai tay.
   _carry_pose(img, dir, mode, col, bob) {
-    let ink = new Color('352620');
-    let cloth = new Color('77704e');
-    let cuff = new Color('ece0be');
-    let skin = new Color('e7a274');
-    let y = 45 + bob;
+    const y = 45 + bob;
     if (dir === 4) {
-      // Walking away: the torso occludes the bowl, only its right edge shows.
-      img.fill_rect(new Rect2i(37, 41, 10, 16), Color.TRANSPARENT);
-      this._draw_bowl(img, [0, 0, 0, 0, 36, y, 0, mode], col % 3);
-      img.fill_rect(new Rect2i(35, 41, 3, 9), cloth);
-      img.fill_rect(new Rect2i(37, y + 1, 3, 3), ink);
-      img.fill_rect(new Rect2i(37, y + 1, 2, 2), cuff);
+      // Đi quay lưng: thân che bát, chỉ thấy khuỷu tay gập ra trước.
+      this._stamp(img, BACK, 34, 40);
       return;
     }
     if (dir === 0) {
-      img.fill_rect(new Rect2i(16, 41, 11, 16), Color.TRANSPARENT);
-      for (const side of [-1, 1]) {
-        let shoulder = new Vector2i(32 + side * 6, 41);
-        let hand = new Vector2i(32 + side * 4, y + 2);
-        this._stroke(img, shoulder, hand, 5, ink);
-        this._stroke(img, shoulder, hand, 3, cloth);
-        img.fill_rect(new Rect2i(hand.x - 1, y, 3, 3), cuff);
-      }
-      this._draw_bowl(img, [0, 0, 0, 0, 32, y, 0, mode], col % 3);
-      for (const x of [28, 35]) {
-        img.fill_rect(new Rect2i(x - 1, y + 2, 3, 2), skin);
-      }
+      this._stamp(img, FRONT_LEFT, 14, 41);
+      this._stamp(img, FRONT_RIGHT, 37, 41);
+      this._stamp(img, FRONT_ARM, 25, 41 + bob);
+      this._stamp(img, FRONT_ARM, 25, 41 + bob, 66);
+      this._draw_bowl(img, [0, 0, 0, 0, 33, y, 0, mode], col % 3);
+      this._stamp(img, ['Ss', 'kk'], 30, y + 3);
+      this._stamp(img, ['Ss', 'kk'], 30, y + 3, 66);
       return;
     }
-    if (mode === 3) {
+    this._stamp(img, SIDE_BODY, 24, 41);
+    if (mode === 3 || mode === 4) {
+      this._stamp(img, mode === 3 ? ARM_REST : ARM_HALF, 25, 42);
       return;
     }
-    let elbow = new Vector2i(30, 46 + bob);
-    let palm = new Vector2i(24, y + 3);
-    this._stroke(img, new Vector2i(32, 41), elbow, 5, ink);
-    this._stroke(img, new Vector2i(32, 41), elbow, 3, cloth);
-    this._stroke(img, elbow, palm, 4, ink);
-    this._stroke(img, elbow, palm, 2, cloth);
-    img.fill_rect(new Rect2i(26, y + 1, 2, 3), cuff);
-    img.fill_rect(new Rect2i(21, y + 3, 6, 2), ink);
+    this._stamp(img, ARM_REACH, 25, 42 + bob);
     if (mode < 2) {
       this._draw_bowl(img, [0, 0, 0, 0, 23, y, 0, mode], col % 3);
     }
-    img.fill_rect(new Rect2i(22, y + 3, 4, 1), skin);
-    img.fill_rect(new Rect2i(25, y + 2, 2, 2), skin);
-    img.set_pixel(25, y + 2, new Color('ffcc92'));
+    // bàn tay đỡ dưới đáy bát, ngón cái giữ thành bát
+    this._stamp(img, ['....t', '.ssss', '.kSSS', '..kkk'], 21, y + 2);
   }
 
   _transfer_frame(action, i) {
     action.frame = i;
-    this._lyra.texture = i <= 4 || i >= 19 ? this._open : this._rest;
+    this._lyra.texture = i <= 4 || i >= 19 ? this._open : i === 5 || i === 18 ? this._half : this._rest;
   }
 
   _stroke(img, a, b, width, col) {
@@ -142,12 +153,13 @@ export class MedicineScene extends GdNode {
       img.fill_rect(new Rect2i(30, 41, 5, 9), new Color('492f26'));
       img.fill_rect(new Rect2i(33, 41, 2, 9), new Color('372321'));
       img.fill_rect(new Rect2i(30, 44, 5, 1), new Color('71503b'));
+      // cánh tay trên là áo da, cẳng tay mang giáp bạc như hình gốc
       this._stroke(img, shoulder, elbow, 5, ink);
-      this._stroke(img, shoulder, elbow, 3, new Color('624337'));
-      img.blit_rect(base, new Rect2i(29, 36, 6, 5), new Vector2i(29, 36));
-      this._stroke(img, elbow, grip, 4, ink);
-      this._stroke(img, elbow, grip, 2, new Color('796454'));
-      this._stroke(img, $sub(elbow, Vector2i.DOWN), $sub(grip, Vector2i.DOWN), 1, new Color('ac9273'));
+      this._stroke(img, shoulder, elbow, 3, new Color('5c3a30'));
+      this._stroke(img, elbow, grip, 5, ink);
+      this._stroke(img, elbow, grip, 3, new Color('65605f'));
+      this._stroke(img, $sub(elbow, Vector2i.DOWN), $sub(grip, Vector2i.DOWN), 1, new Color('9a9893'));
+      img.blit_rect(base, new Rect2i(29, 36, 6, 6), new Vector2i(29, 36));
     }
     if ([10, 11, 12, 13].includes(index)) {
       img.fill_rect(new Rect2i(26, 31, 2, 1), new Color('683c30'));

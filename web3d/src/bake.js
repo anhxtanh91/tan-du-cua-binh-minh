@@ -18,6 +18,11 @@ export async function loadBake() {
   return { ...j, bin };
 }
 
+/** Tải sẵn hai file nặng vào bộ nhớ đệm trình duyệt (gọi lúc đánh boss) để qua Chương 1 nhanh hơn; lỗi thì bỏ qua, loadBake sẽ tải lại. */
+export function prefetchBake() {
+  for (const f of ['world.json', 'world.bin.gz']) fetch(DIR + f).then((r) => r.arrayBuffer()).catch(() => {});
+}
+
 const f32 = (bin, [off, len]) => new Float32Array(bin, off, len / 4);
 const i32 = (bin, [off, len]) => new Int32Array(bin, off, len / 4);
 
