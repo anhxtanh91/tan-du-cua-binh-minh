@@ -107,8 +107,8 @@ function sandMaterial(x0, ground) {
  * Biển phía tây: từ x0 ra khơi. Bờ lượn theo z: chỗ bãi rộng, chỗ hẹp.
  * Trả về hàm sync(terrain): chỗ nào người chơi vẽ biển chạm mép x0 thì bãi cát ở đó lõm thành cửa vịnh, nước hai bên liền nhau.
  */
-export function buildCoast(zone, x0, cell) {
-  const wob = (z) => 0.95 + 0.28 * Math.sin(z * 0.071) + 0.14 * Math.sin(z * 0.19 + 1), Z = 230, N = Math.round((2 * Z) / cell);
+export function buildCoast(zone, x0, cell, z0, z1) {
+  const wob = (z) => 0.95 + 0.28 * Math.sin(z * 0.071) + 0.14 * Math.sin(z * 0.19 + 1), Z = -z0, N = Math.round((z1 - z0) / cell), rows = (n) => Math.round((n * (z1 - z0)) / 460);
   let mouth = null;       // độ xa bờ của từng đỉnh dọc mép x0, 0 là đất
   const q = (x, z) => {
     const u = (x0 - x) * wob(z);
@@ -144,11 +144,11 @@ export function buildCoast(zone, x0, cell) {
     return m;
   };
   // bãi cát phủ lên cỏ 8 m trong bờ, rồi dốc xuống đáy
-  grid(x0, x0 + 8, 1, -230, 230, 1, () => ({ y: 0.03 }), sandMaterial(x0, true), true);
-  grid(x0 - 24, x0, 34, -230, 230, 200, (x, z) => ({ y: 0.03 * (x === x0 && q(x, z) < 0.01) - seaBed(q(x, z)) }), sandMaterial(x0, false), true);
+  grid(x0, x0 + 8, 1, z0, z1, 1, () => ({ y: 0.03 }), sandMaterial(x0, true), true);
+  grid(x0 - 24, x0, 34, z0, z1, rows(200), (x, z) => ({ y: 0.03 * (x === x0 && q(x, z) < 0.01) - seaBed(q(x, z)) }), sandMaterial(x0, false), true);
   const s = (x, z) => { const d = q(x, z); return { y: -SEA, shore: d, deep: seaBed(d) - SEA }; };
-  grid(x0 - 40, x0, 72, -230, 230, 260, s, seaMaterial()).renderOrder = -1;
-  grid(x0 - 160, x0 - 40, 1, -230, 230, 1, () => ({ y: -SEA, shore: 40, deep: 1.3 }), seaMaterial()).renderOrder = -1;
+  grid(x0 - 40, x0, 72, z0, z1, rows(260), s, seaMaterial()).renderOrder = -1;
+  grid(x0 - 160, x0 - 40, 1, z0, z1, 1, () => ({ y: -SEA, shore: 40, deep: 1.3 }), seaMaterial()).renderOrder = -1;
   let seen = 0, was = '';
   return (T) => {
     T.coast ??= (x, z) => { const o = q(x, z); return { y: -seaBed(o), b: 0, slope: 0.1, wet: o > BEACH + 0.01, lev: -SEA }; };

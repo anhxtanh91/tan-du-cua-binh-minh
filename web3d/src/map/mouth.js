@@ -88,7 +88,13 @@ export function joinSea(T, cell, before) {
 export function brackish(T, cell) {
   const out = new Map();
   if (!T.hasSea) return out;
-  const wet = (x, z) => { const e = T.get(x, z); return !!e && e.w && e.q === undefined; };
-  for (const [k, d] of spread([...gates(T, wet)], BLEND, cell, wet)) { const t = 1 - d / BLEND; out.set(k, Math.round(t * t * (3 - 2 * t) * 50) / 50); }
+  const wet = (x, z) => { const e = T.get(x, z); return !!e && e.w && e.q === undefined; }, sea = new Set();
+  // chạy sau mỗi khung tô: dò từ phía sông vì đỉnh sông ít hơn đỉnh biển nhiều
+  for (const [k, e] of T.v) {
+    if (!e.w || e.q !== undefined) continue;
+    const [x, z] = un(k);
+    for (const [a, b] of NEXT) { const o = T.get(x + a, z + b); if (o?.q !== undefined && o.w) sea.add(at(x + a, z + b)); }
+  }
+  for (const [k, d] of spread(sea, BLEND, cell, wet)) { const t = 1 - d / BLEND; out.set(k, Math.round(t * t * (3 - 2 * t) * 50) / 50); }
   return out;
 }

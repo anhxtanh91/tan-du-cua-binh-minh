@@ -47,6 +47,7 @@ Bờ biển phía nam và Chương 2.
 - Đất đá lở từ núi: `src/map/slides.js`. Hình dựng sẵn trên mặt phẳng, `drape()` uốn theo sườn mỗi khi đặt vật hay địa hình đổi; `k.pin` giữ từng tảng đá không bị méo.
 - Cửa sông: `src/map/mouth.js` khơi bãi cát chắn giữa sông và biển, dâng nước sông thấp lên ngang biển rồi hạ dần khi ngược dòng, pha màu hai loại nước. Chạy khi buông cọ "Sông, suối" hoặc "Biển có sóng", và một lần với bản lưu cũ (cờ `m` trong `terrain`).
 - Cọ "Hạ thấp núi": nét có `h` âm trong danh sách `peaks`.
+- Đất phía nam: `src/map/south.js` (bờ vịnh, rừng Blackmist, tên vùng). Vịnh là đỉnh biển có sẵn (`Terrain.native`), không ghi vào bản đồ trừ chỗ đã sửa. Đường và Bến Cảng nằm trong `public/map/ch1.json` (version 3); bản nháp cũ được `widen()` ghép thêm phần này.
 - `src/map/barriers.js`: vật chắn đường (đá tảng, sạt lở, hố sụp, cây đổ), nhập vào bảng `BUILD` của `props.js`. Khối va chạm cao 3 m để người chơi không trèo qua.
 - Cọ vẽ cây (tab "Vẽ cây"): `src/editor/treeBrush.js` rải cây thưa đều theo độ dày, chừa nước, vách, đường đã tô, nhà; xoá được cả cây có sẵn. Cây, đá đặt thêm vẽ gộp bằng InstancedMesh trong `src/map/grove.js`.
 - Chém bụi, cỏ: `src/map/mow.js` cắt cây quanh nhát kiếm và sóng kiếm Q rồi cho lá văng (hình lá vẽ tay trong `src/map/leafArt.js`). Cây mọc lại sau 3 phút khi Kael ở xa hơn 25 m; mở F2 thì hiện lại hết, không ghi vào bản đồ.

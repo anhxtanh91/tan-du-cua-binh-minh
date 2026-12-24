@@ -10,6 +10,7 @@ import { fitFall } from './falls.js';
 import { drape, foot } from './slides.js';
 import { Grove } from './grove.js';
 import { Mow } from './mow.js';
+import { SOUTH } from './south.js';
 import { MAX_TIERS, TIER } from './mesa.js';
 
 const DRAFT = 'tdbm_map_ch1';
@@ -34,10 +35,15 @@ export async function loadMapData() {
 let base = {};
 /** Bản đồ kèm theo game, để "xoá hết" trở về. */
 export const baseMap = () => JSON.parse(JSON.stringify(base));
-/** Bản nháp lưu trước khi nới đất (version 1) chưa có núi, sông, đường ở phần đất mới: ghép vào, giữ nguyên mọi thứ người chơi đã đặt. */
+/** Bản nháp lưu trước khi nới đất (version 1, 2) chưa có núi, sông, đường ở phần đất mới: ghép vào, giữ nguyên mọi thứ người chơi đã đặt. */
 export function widen(own) {
-  if (own.version >= 2) return own;
-  return { ...own, version: 2, wide: base.terrain, peaks: [...(base.peaks ?? []), ...(own.peaks ?? [])], objects: [...(base.objects ?? []), ...(own.objects ?? [])] };
+  if (own.version >= 3) return own;
+  if (own.version === 2) {      // chưa có phần phía nam (south.js): chỉ ghép phần đó và khúc đường nối xuống cảng
+    const a = base.terrain?.a ?? [], t = [], south = (o) => o.z > SOUTH;
+    for (let i = 0; i < a.length; i += 6) if (a[i + 1] * CELL > SOUTH - 2 || (a[i + 1] * CELL > 140 && a[i] * CELL > -114 && a[i] * CELL < -98)) t.push(...a.slice(i, i + 6));
+    return { ...own, version: 3, wide: { ...base.terrain, a: t }, objects: [...(base.objects ?? []).filter(south), ...(own.objects ?? [])] };
+  }
+  return { ...own, version: 3, wide: base.terrain, peaks: [...(base.peaks ?? []), ...(own.peaks ?? [])], objects: [...(base.objects ?? []), ...(own.objects ?? [])] };
 }
 
 export class WorldMap {
@@ -78,7 +84,7 @@ export class WorldMap {
   toJSON() {
     const r = (v) => Math.round(v * 1000) / 1000;
     return {
-      version: 2,
+      version: 3,
       objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s) })),
       removed: [...this.removed],
       spawns: this.spawns.map((s) => ({ k: s.k, x: r(s.x), y: r(s.y), z: r(s.z), n: s.n, r: s.r })),

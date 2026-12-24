@@ -8,12 +8,13 @@ import { shared, tex } from '../materials.js';
 import { LAND } from './frontier.js';
 import { Mesa } from './mesa.js';
 import { brackish, joinSea } from './mouth.js';
-import { SEA, WAVE, seaMaterial } from './sea.js';
+import { BEACH, FAR, SEA, WAVE, seaBed, seaMaterial } from './sea.js';
+import { eachBay } from './south.js';
 import { Peaks } from './peaks.js';
 
 export const CELL = 0.5;
 const CHUNK = 16;                                   // ô mỗi cạnh của một mảng lưới
-const RECT = { x: -200, z: -172, w: 404, h: 344 };  // vùng sửa được (m)
+const RECT = { x: -200, z: -172, w: 404, h: LAND.z1 + 174 };  // vùng sửa được (m)
 const NX = RECT.w / CELL, NZ = RECT.h / CELL;
 export const WATER = 0.22;                          // mặt nước mới thấp hơn mặt đất gốc, nếu không chỉnh
 /** Chất liệu mặt đất; 0 là cỏ. */
@@ -125,6 +126,7 @@ export class Terrain {
     this.salt = new Map();  // đỉnh nước sông gần cửa biển, xem mouth.js
     this.bare = BARE;
     this.v = new Map();     // key -> {d: đắp (+) / đào (-), b: độ cao gốc, p: độ phủ từng chất liệu, w: có nước, s: mặt nước thấp hơn b bao nhiêu, q: (biển) cách bờ bao xa, xem sea.js}
+    this.native = this.bay();
     this.chunks = new Map();
     this.src = [colliders, world.d.bin];
     this.cache = new Map();
@@ -133,6 +135,16 @@ export class Terrain {
     this.data = null;
     this.world = world;
     this.bedGeo = bed;
+  }
+  /** Vịnh có sẵn ở phía nam: các đỉnh biển như thể đã tô bằng cọ "Biển". Không ghi vào bản đồ, chỉ ghi chỗ người chơi sửa. */
+  bay() {
+    const m = new Map(), P = BARE.map((_, i) => (i === 3 ? 1 : 0));
+    eachBay(CELL, LAND.x0, -1.9, (ix, iz, k) => {
+      if (k <= 0) { const c = cover(-k, 1.2); if (c > 0.02) m.set(key(ix, iz), { d: 0, b: 0, w: false, s: WATER, p: BARE.map((_, i) => (i === 3 ? c : 0)) }); return; }
+      const q = Math.min(FAR, k);
+      m.set(key(ix, iz), { d: -seaBed(q), b: 0, w: q > BEACH + 0.01, s: SEA, q, p: P });
+    });
+    return m;
   }
   get empty() { return this.v.size === 0 && this.mesa.empty && this.peaks.empty; }
 
@@ -292,6 +304,7 @@ export class Terrain {
     if (ix * CELL < LAND.x0) return;
     const k = key(ix, iz);
     if (val?.q !== undefined) this.hasSea = true;
+    val ??= this.native.get(k) ?? null;
     if (val) this.v.set(k, val); else this.v.delete(k);
     for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1], [1, 1], [1, 0], [0, 1]]) (this.dirty ??= new Set()).add(`${Math.floor((ix + a) / CHUNK)},${Math.floor((iz + b) / CHUNK)}`);
   }
@@ -403,19 +416,20 @@ export class Terrain {
   // ------------------------------------------------------------ lưu
   toJSON() {
     const a = [];
-    for (const [k, e] of this.v) { const [x, z] = unkey(k); a.push(x, z, Math.round(e.d * 100), Math.round(e.b * 100), (e.w ? Math.round(e.s * 100) : -1) + (e.q === undefined ? 0 : 1000 * (1 + Math.round(e.q * 20))), e.p.reduce((n, v, i) => n + Math.round(v * 31) * 32 ** i, 0)); }
+    for (const [k, e] of this.v) { if (this.native.get(k) === e) continue; const [x, z] = unkey(k); a.push(x, z, Math.round(e.d * 100), Math.round(e.b * 100), (e.w ? Math.round(e.s * 100) : -1) + (e.q === undefined ? 0 : 1000 * (1 + Math.round(e.q * 20))), e.p.reduce((n, v, i) => n + Math.round(v * 31) * 32 ** i, 0)); }
     return { v: 2, m: 1, a };
   }
   /** under: lớp đất kèm theo game, chỉ lấp vào những đỉnh d không có. */
   load(d = [], under = null) {
     for (const k of [...this.v.keys()]) this.set(...unkey(k), null);
+    for (const [k, e] of this.native) if (!this.v.has(k)) this.set(...unkey(k), e);
     if (Array.isArray(d)) this.loadOld(d);
     else for (let i = 0, a = d.a; i + 5 < a.length; i += 6) {
       const n = Math.floor((a[i + 4] + 1) / 1000), s = a[i + 4] - n * 1000;      // hàng nghìn: khoảng cách tới bờ biển
       this.set(a[i], a[i + 1], { d: a[i + 2] / 100, b: a[i + 3] / 100, w: s >= 0, s: s >= 0 ? s / 100 : WATER, ...(n ? { q: (n - 1) / 20 } : {}), p: BARE.map((_, n) => (Math.floor(a[i + 5] / 32 ** n) % 32) / 31) });
     }
     const old = !under && this.v.size && !Array.isArray(d) && !d.m;      // lưu trước khi có mouth.js: nối cửa sông một lần
-    if (under) { const mine = new Map(this.v); this.load(under); for (const [k, e] of mine) this.set(...unkey(k), e); }
+    if (under) { const mine = new Map(this.v); this.load(under); for (const [k, e] of mine) if (this.native.get(k) !== e) this.set(...unkey(k), e); }
     if (old || (under && !d.m)) joinSea(this, CELL);
     this.flush();
   }

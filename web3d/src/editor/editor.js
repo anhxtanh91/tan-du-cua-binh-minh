@@ -192,7 +192,7 @@ export class Editor {
     this.file.onchange = async () => {
       const f = this.file.files[0]; this.file.value = '';
       if (!f) return;
-      try { const d = JSON.parse(await f.text()); if (![1, 2].includes(d.version)) throw 0; this.swap(widen(d)); this.say('Đã mở bản đồ ' + f.name); } catch { this.say('File này không phải bản đồ của game'); }
+      try { const d = JSON.parse(await f.text()); if (![1, 2, 3].includes(d.version)) throw 0; this.swap(widen(d)); this.say('Đã mở bản đồ ' + f.name); } catch { this.say('File này không phải bản đồ của game'); }
     };
     const r0 = h('div', 'row');
     btn(r0, 'Lưu (Ctrl+S)', () => this.saveNow()).classList.add('on');
