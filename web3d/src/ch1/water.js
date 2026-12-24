@@ -1,8 +1,11 @@
 // Mọi mặt nước câu cá được: suối có sẵn trong bản đồ và suối, hồ vẽ thêm bằng chế độ xây dựng.
 import * as THREE from 'three';
+import { CELL } from '../map/terrain.js';
+import { LAND } from '../map/frontier.js';
 
 const REACH = 2.3;                 // tầm quăng câu theo phương ngang
 const LOW = 5, HIGH = 0.6;         // mặt nước thấp hơn / cao hơn chân Kael nhiều nhất bao nhiêu
+const SPRING = -30;                 // sông ở phía bắc mốc z này là khúc đầu nguồn
 const RINGS = [0.6, 1.2, 1.8, REACH];
 
 export class Water {
@@ -24,7 +27,19 @@ export class Water {
     this.hit = null;
   }
 
-  /** Mặt nước gần nhất trong tầm câu: {d, zone} (zone rỗng nếu là nước vẽ thêm) hoặc null. */
+  /** Loại nước vẽ thêm tại một điểm: s sông, n thượng nguồn trên núi phía bắc, c cửa sông (nước lợ), b biển. */
+  kind(x, z) {
+    if (x < LAND.x0) return 'b';
+    const T = this.terrain, ix = Math.floor(x / CELL), iz = Math.floor(z / CELL);
+    let salt = 0;
+    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      if (T.get(ix + i, iz + j)?.q !== undefined) return 'b';
+      salt = Math.max(salt, T.brine(ix + i, iz + j)[0]);
+    }
+    return salt > 0.02 ? 'c' : z < SPRING ? 'n' : 's';
+  }
+
+  /** Mặt nước gần nhất trong tầm câu: {d, zone, x, z} (zone rỗng nếu là nước vẽ thêm) hoặc null. */
   near(p) {
     if (this.at.distanceToSquared(p) < 1e-4 && this.version === this.terrain.version) return this.hit;
     this.at.set(p.x, p.y, p.z);
@@ -39,13 +54,13 @@ export class Water {
       if (d > REACH || !ok(c.y) || (best && d >= best.d)) continue;
       const e = this.terrain.sample(c.x, c.z);
       if (e && !e.wet) continue; // khúc suối này đã bị lấp
-      best = { d, zone };
+      best = { d, zone, x: c.x, z: c.z };
     }
     for (const r of RINGS) {
       if (best && best.d <= r) break;
       for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2, e = this.terrain.sample(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r);
-        if (e?.wet && ok(e.lev)) { best = { d: r, zone: '' }; break; }
+        const a = (i / 12) * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, e = this.terrain.sample(x, z);
+        if (e?.wet && ok(e.lev)) { best = { d: r, zone: '', x, z }; break; }
       }
     }
     return this.hit = best;

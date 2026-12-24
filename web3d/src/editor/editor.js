@@ -196,7 +196,7 @@ export class Editor {
     };
     const r0 = h('div', 'row');
     btn(r0, 'Lưu (Ctrl+S)', () => this.saveNow()).classList.add('on');
-    this.saved = h('div', 'note', 'Tự lưu trong trình duyệt này sau mỗi thay đổi.');
+    this.saved = h('div', 'note', 'Tự lưu sau mỗi thay đổi, nhưng chỉ trên máy và trình duyệt này. Sang máy khác: bấm "Tải bản đồ về", chép file sang rồi bấm "Mở file bản đồ".');
     foot.append(time, sky, r0, r1, r2, this.file, this.saved);
     side.append(tabs, this.body, foot);
     const bar = h('div', 'bar'); this.hint = h('span'); bar.appendChild(this.hint);
@@ -953,11 +953,11 @@ export class Editor {
   store() {
     clearTimeout(this.saveT);
     const ok = this.map.save();
-    if (ok) this.saved.textContent = `Đã lưu trong trình duyệt này lúc ${new Date().toTimeString().slice(0, 8)}. Mỗi thay đổi đều tự lưu.`;
+    if (ok) this.saved.textContent = `Đã lưu lúc ${new Date().toTimeString().slice(0, 8)}, chỉ trên máy này. Sang máy khác: "Tải bản đồ về" rồi "Mở file bản đồ" ở máy đó.`;
     else { this.saved.textContent = 'Chưa lưu được'; this.say('Trình duyệt không cho lưu. Hãy bấm "Tải bản đồ về" để giữ lại'); }
     return ok;
   }
-  saveNow() { if (this.store()) this.say('Đã lưu bản đồ. Lần sau mở game vẫn còn'); }
+  saveNow() { if (this.store()) this.say('Đã lưu bản đồ trên máy này. Lần sau mở game vẫn còn'); }
   swap(data) {
     const old = JSON.parse(JSON.stringify(this.map)), set = (d) => { this.select(null); this.map.load(d); this.syncMarks(); };
     this.run({ do: () => set(data), undo: () => set(old) });

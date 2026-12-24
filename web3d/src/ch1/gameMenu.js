@@ -3,12 +3,14 @@ import { BASE } from '../materials.js';
 import { setVolume } from '../engine/audio.js';
 import { GS, ITEMS } from './gameState.js';
 import { SaveManager, CODEX, ITEM_NAMES } from './saveManager.js';
-import { Fishing } from './fishing.js';
+import { SHEET } from './fishing.js';
+import { CATCH, FISH, RARITY, caught, cm, hoursText, inBag, placesText, record } from './fishData.js';
 
 const TABS = [
   ['map', 'Bản đồ thế giới', 'Xem lục địa Aethelgard và nơi Kael đang đứng.'],
   ['journal', 'Nhật ký', 'Nhiệm vụ chính, nhiệm vụ phụ và Codex đã ghi lại.'],
   ['items', 'Vật phẩm', 'Thuốc, đồ dùng và vật phẩm quan trọng đang mang theo.'],
+  ['fish', 'Sổ cá', 'Các loài đã câu được, nơi ở và giờ kiếm ăn của chúng.'],
   ['save', 'Lưu game', 'Lưu hoặc tải lại hành trình.'],
   ['options', 'Tuỳ chọn', 'Âm lượng, màn hình và giao diện.'],
   ['quit', 'Thoát', 'Rời khỏi hành trình.'],
@@ -49,12 +51,25 @@ const css = /* css */`
 #gm .row { height: 11px; line-height: 11px; padding: 0 0 0 10px; display: flex; font-size: 8px; color: #452914; cursor: pointer; }
 #gm .row .a { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } #gm .row .b { color: #80331a; padding-right: 2px; }
 #gm .row.sel { background: #cc94384d; } #gm .row.off, #gm .row.off .b { color: #8c7861; }
+#gm .cells { display: flex; flex-wrap: wrap; align-content: flex-start; } #gm .cell { position: relative; width: 20.4px; height: 13.5px; cursor: pointer; box-sizing: border-box; }
+#gm .fishpic { display: inline-block; background: url(${BASE}hd2d/fish/fish.png); image-rendering: pixelated; } #gm .cell .fishpic { position: absolute; left: .7px; top: 0; }
+#gm .fishpic.no { filter: brightness(0); opacity: .3; } #gm .cell.sel { background: #cc943866; box-shadow: inset 0 0 0 .7px #80331a; }
+#gm .detail.fish { padding-left: 70px; box-sizing: border-box; font-size: 7px; line-height: 1.24; } #gm .detail .fishpic { position: absolute; left: 0; top: 4px; }
 #gm .detail { position: absolute; left: 14px; top: 153px; width: 196px; height: 64px; overflow: hidden; font-size: 8px; line-height: 1.3; color: #6b4a2b; white-space: pre-line; }
 #gm .foot { left: 0; top: 252px; width: 480px; height: 18px; background: #050403d9; border-top: 1px solid #9e7538; font-size: 8px; }
 #gm .foot .d { position: absolute; left: 8px; top: 2px; color: #ebe0c7; white-space: nowrap; } #gm .foot .h { position: absolute; right: 6px; top: 2px; color: #f2d48c; white-space: nowrap; background: #050403; padding-left: 6px; }
 `;
 const two = (n) => String(Math.floor(n)).padStart(2, '0');
 const time = (s) => `${String(Math.floor(s / 3600)).padStart(3, '0')}:${two((s / 60) % 60)}:${two(s % 60)}`;
+
+const fishPic = (f, w) => { const s = w / SHEET.w; return `<i class="fishpic${caught(f) ? '' : ' no'}" style="width:${w}px;height:${SHEET.h * s}px;background-size:${SHEET.w * SHEET.cols * s}px auto;background-position:${-(f.i % SHEET.cols) * w}px ${-Math.floor(f.i / SHEET.cols) * SHEET.h * s}px"></i>`; };
+/** Lời ghi trong sổ cá; loài chưa câu được vẫn cho biết chỗ và giờ để đi tìm. */
+function fishNote(f) {
+  const n = caught(f);
+  if (f.trash) return n ? `${f.name}\n${f.note}\nĐã vớt: ${n}  ·  1 vàng` : '???\nRác vướng lưỡi câu, chỗ nào có nước cũng gặp.';
+  const rain = f.rain === 2 ? '\nChỉ cắn câu khi trời mưa' : f.rain ? '\nDễ gặp khi trời mưa' : '';
+  return `${n ? f.name : '???'}  ·  ${RARITY[f.rare]}\nỞ: ${placesText(f)}\nGiờ: ${hoursText(f)}${rain}` + (n ? `\nĐã câu: ${n}  ·  Dài nhất ${record(f) ? cm(record(f)) : 'chưa đo'}  ·  ${f.price} vàng` : '');
+}
 
 export class GameMenu {
   visible = false; tab = 0; focus = 'tabs'; row = 0; rows = []; confirm = ''; zoom = false; t = 0;
@@ -109,7 +124,7 @@ export class GameMenu {
     const bob = Math.sin(this.t * 6), hand = this.$('.hand'), rh = this.$('.rhand');
     hand.style.display = this.focus === 'tabs' ? '' : 'none';
     hand.style.transform = `translate(${4 + bob}px, ${30 + this.tab * 21}px)`;
-    rh.style.display = this.focus === 'pane' && this.rows.length ? '' : 'none';
+    rh.style.display = this.focus === 'pane' && this.rows.length && !this.rows[0].cell ? '' : 'none';
     rh.style.transform = `translate(${3 + bob}px, ${27 + (this.row - this.top) * 11}px)`;
     this.$('.pin').style.transform = `scale(${1 + 0.08 * Math.sin(this.t * 4)})`;
   }
@@ -127,13 +142,16 @@ export class GameMenu {
       }
       case 'items': {
         for (const k of Object.keys(ITEMS)) { const n = GS.items[k]; if (n > 0) out.push({ text: ITEMS[k].name, right: '×' + n, desc: 'Đồ dùng' + (k === 'potion' ? ' · F: dùng' : ''), detail: ITEMS[k].desc, cb: k === 'potion' ? () => side.use_item(1) : null }); }
-        Fishing.FISH.forEach((f, i) => { const n = st('fish' + i); if (n > 0) out.push({ text: f, right: '×' + n, desc: Fishing.WATER[i >> 1], detail: `Haldor mua với giá ${Fishing.VALUE[i]} vàng mỗi con.` }); });
+        for (const f of CATCH) { const n = inBag(f); if (n > 0) out.push({ text: f.name, right: '×' + n, desc: f.trash ? 'Rác câu được' : 'Cá trong giỏ', detail: `Haldor mua với giá ${f.price} vàng mỗi ${f.trash ? 'món' : 'con'}.`, fish: f }); }
         if (st('honey')) out.push({ text: 'Lọ Mật Đen', right: '×' + st('honey'), desc: 'Phím 3 khi chơi', detail: 'Hồi 60% thể lực trong 5 giây. Giảm 10% HP tối đa trong cùng thời gian.' });
         if (st('medium')) out.push({ text: 'Bình Máu vừa', right: '×' + st('medium'), desc: 'Phím 4 khi chơi', detail: 'Hồi 60 HP.' });
         if (st('salve')) out.push({ text: 'Thuốc Mỡ Tử Thi', right: '×' + st('salve'), desc: 'Đồ dùng · F: dùng', detail: 'Hồi đầy máu nhưng tăng 2% Mục rữa.', cb: () => side.use_item(2) });
         for (const id of SaveManager.data.inventory || []) { const n = String(ITEM_NAMES[id] ?? id); out.push({ text: n.split(' (')[0], desc: 'Vật phẩm quan trọng', detail: n }); }
         break;
       }
+      case 'fish':
+        for (const f of CATCH) out.push({ fish: f, cell: true, desc: caught(f) ? f.name : 'Chưa câu được', detail: fishNote(f) });
+        break;
       case 'save': {
         const no = this.cannotSave();
         out.push({ text: 'Lưu vào Bản lưu 1', enabled: !no, desc: no || 'Ghi đè bản lưu', detail: this.slot(), cb: () => this.save() });
@@ -201,16 +219,19 @@ export class GameMenu {
     }
     $('.region').textContent = 'Đang ở:\n' + h.menu_region();
     this.drawMap(id === 'map');
-    $('.title').textContent = TABS[this.tab][1];
+    $('.title').textContent = TABS[this.tab][1] + (id === 'fish' ? ` · ${FISH.filter(caught).length}/${FISH.length} loài` : '');
     this.rows = this.build();
     this.row = Math.min(this.row, Math.max(0, this.rows.length - 1));
     const box = $('.rows');
     box.innerHTML = this.rows.length ? '' : '<div class="row">(Chưa có gì)</div>';
+    box.classList.toggle('cells', id === 'fish');
     this.rows.forEach((r, i) => {
       const d = document.createElement('div');
-      d.className = 'row' + (r.enabled === false ? ' off' : '');
-      d.innerHTML = '<span class="a"></span><span class="b"></span>';
-      d.firstChild.textContent = r.text; d.lastChild.textContent = r.right || '';
+      if (r.cell) { d.className = 'cell'; d.innerHTML = fishPic(r.fish, 19); } else {
+        d.className = 'row' + (r.enabled === false ? ' off' : '');
+        d.innerHTML = '<span class="a"></span><span class="b"></span>';
+        d.firstChild.textContent = r.text; d.lastChild.textContent = r.right || '';
+      }
       d.onmouseenter = () => { if (this.focus === 'pane' && this.row !== i) { this.row = i; this.sel(); } };
       d.onclick = () => { this.focus = 'pane'; this.row = i; this.sel(); this.activate(); };
       box.appendChild(d);
@@ -220,11 +241,14 @@ export class GameMenu {
   sel() {
     const id = TABS[this.tab][0], r = this.rows[this.row], pane = this.focus === 'pane' && r, set = (d, t, h) => { if (t !== null) this.$('.detail').textContent = t; this.$('.foot .d').textContent = d; this.$('.foot .h').textContent = h; };
     // danh sách dài hơn khung thì cuộn theo dòng đang chọn
-    this.top = Math.max(0, Math.min(this.row - 5, this.rows.length - 11));
+    const grid = !!this.rows[0]?.cell;
+    this.top = grid ? 0 : Math.max(0, Math.min(this.row - 5, this.rows.length - 11));
     this.$('.rows').scrollTop = this.top * 11;
     if (this.rows.length) [...this.$('.rows').children].forEach((d, i) => d.classList.toggle('sel', !!pane && i === this.row));
+    this.$('.detail').classList.toggle('fish', !!(pane && r.fish));
     if (this.confirm) return set('Xác nhận', CONFIRM[this.confirm], 'F: Đồng ý   Esc: Huỷ');
     if (id === 'map') return set('Bạn đang ở: ' + this.host.menu_region(), null, this.zoom ? 'M • Toàn cảnh   Esc • Đóng' : 'M • Phóng to   Esc • Đóng');
+    if (pane && r.fish) { set(r.desc, r.detail, (grid ? 'WASD: Chọn   ' : '') + 'Esc: Quay lại'); this.$('.detail').insertAdjacentHTML('afterbegin', fishPic(r.fish, 60)); return; }
     if (pane) return set(r.desc || '', r.detail || '', (r.adjust ? 'A/D: Chỉnh   ' : '') + (r.cb ? 'F: Chọn   ' : '') + 'Esc: Quay lại');
     return set(TABS[this.tab][2], TABS[this.tab][2], 'W/S: Chọn   F: Mở   Esc: Đóng');
   }
@@ -249,6 +273,10 @@ export class GameMenu {
     if (this.confirm) {
       if (ok && !e.repeat) { const w = this.confirm; this.confirm = ''; this.visible = false; this.el.style.display = 'none'; this.actions[w](); } else if (esc) { this.confirm = ''; this.sel(); }
       return true;
+    }
+    if (this.focus === 'pane' && this.rows[0]?.cell) {   // sổ cá: đi theo bốn hướng trên lưới mười cột
+      const step = { KeyW: -10, ArrowUp: -10, KeyS: 10, ArrowDown: 10, KeyA: -1, ArrowLeft: -1, KeyD: 1, ArrowRight: 1 }[k], to = this.row + step;
+      if (step) { if (step === -1 && this.row % 10 === 0) this.focus = 'tabs'; else if (this.rows[to] && !(step === 1 && to % 10 === 0)) this.row = to; this.sel(); return true; }
     }
     if (k === 'KeyW' || k === 'ArrowUp') this.move(-1);
     else if (k === 'KeyS' || k === 'ArrowDown') this.move(1);

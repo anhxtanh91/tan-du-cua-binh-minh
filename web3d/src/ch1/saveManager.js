@@ -1,4 +1,5 @@
 // Biến cốt truyện (chuyển từ scripts/save_manager.gd): đọc/ghi bằng đường dẫn "nhóm/khoá", lưu vào localStorage.
+import { moveOldFish } from './fishData.js';
 import { Dict, Signal, $fmt } from './gd.js';
 import { GS } from './gameState.js';
 
@@ -224,6 +225,7 @@ class SaveManagerClass {
     const lg = p.legacy || {};
     GS.sword_level = lg.sword_level || 0; GS.wave_level = lg.wave_level || 0; GS.seal_level = lg.seal_level || 0;
     for (const k in lg.items || {}) GS.items[k] = lg.items[k];
+    moveOldFish();
     return true;
   }
   delete_save() { try { localStorage.removeItem(SAVE_KEY); } catch { /* trình duyệt chặn lưu trữ */ } }

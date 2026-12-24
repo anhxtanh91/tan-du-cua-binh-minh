@@ -147,11 +147,14 @@ export class Ch1Host extends Peacehaven {
     if (this._lyra_fight_on || this._side?.fight_on) return near;
     const p = this._player.position, w = this.water.near(p);
     if (!w) return near;
-    const south = w.zone === 'village' && p.z > 29, place = !w.zone ? 'Mặt nước' : w.zone !== 'village' ? 'Suối Rừng Dawnlight' : south ? 'Khúc Suối Nam' : 'Suối Peacehaven';
-    const site = w.zone === 'village' && !south ? 0 : 1;
+    const south = w.zone === 'village' && p.z > 29, kind = w.zone === 'village' ? 'l' : w.zone ? 'r' : this.water.kind(w.x, w.z), spot = kind === 'b' && this._on_quay(p) ? 'g' : kind;
+    const place = { l: south ? 'Khúc Suối Nam' : 'Suối Peacehaven', r: 'Suối Rừng Dawnlight', s: 'Sông', n: 'Thượng Nguồn', c: 'Cửa Sông', b: 'Biển', g: 'Cầu Cảng' }[spot];
     this._side.river.fishing.place = place;
-    return new Dict({ zone: this._cur_zone, id: `sq_fish${site}`, label: `Câu cá • ${place}`, pos: $sub(p, this.ZONE_OFFSETS[this._cur_zone]), radius: 2 });
+    return new Dict({ zone: this._cur_zone, id: `sq_fish_${spot}`, label: `Câu cá • ${place}`, pos: $sub(p, this.ZONE_OFFSETS[this._cur_zone]), radius: 2 });
   }
+
+  /** Đứng trên hoặc sát cầu cảng, sàn cảng, chòi câu. */
+  _on_quay(p) { return this.map.objects.some((o) => /^xây:(cầu cảng|sàn cảng|chòi câu)/.test(o.p) && Math.hypot(o.x - p.x, o.z - p.z) < 6.5 * o.s); }
 
   // Đất người chơi đào thấp xuống không phải là rơi khỏi thềm làng.
   _snap_village_heights() { const p = this._player.position; if (!this.map?.terrain.sample(p.x, p.z)) super._snap_village_heights(); }
