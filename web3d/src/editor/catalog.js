@@ -6,6 +6,11 @@ export const CATALOG = [
     ['Nhà mái đỏ', 'village|16.2|1.4|0.7|10'], ['Nhà mái đỏ rộng', 'village|29.2|0|5.9|12'], ['Nhà mái đỏ có cửa trời', 'village|27.8|2.3|-20.1|14'], ['Nhà mái đỏ có hiên', 'village|-6|1.4|-10.2|17'], ['Nhà mái đỏ lớn', 'village|6.8|0|11.8|21'],
     ['Nhà mái xanh', 'village|-19|1.4|7.5|10'], ['Nhà mái xanh 2', 'village|16.5|0|11.6|10'], ['Nhà mái xanh lớn', 'village|5|1.4|-9.4|24'], ['Nhà Thờ', 'village|-14.5|2.1|-14.6|163'], ['Lò rèn', 'village|-8.7|1.2|7.3|60'],
   ]],
+  ['Nhà thị trấn', [
+    ['Nhà phố đá', 'xây:nhà đá'], ['Nhà phố gạch', 'xây:nhà gạch'], ['Quán trọ lớn', 'xây:quán trọ'], ['Quán rượu khung gỗ', 'xây:quán rượu'], ['Nhà hồi gỗ', 'xây:nhà hồi gỗ'], ['Dãy phố ba căn', 'xây:dãy phố'],
+  ]],
+  ['Tường gỗ cao', [['Tường cọc gỗ', 'xây:tường cọc'], ['Tường cọc ngắn', 'xây:tường cọc ngắn'], ['Tường ván gỗ', 'xây:tường ván'], ['Cổng gỗ', 'xây:cổng gỗ']]],
+  ['Cầu ngắn', [['Cầu gỗ ngắn', 'xây:cầu gỗ 4'], ['Cầu gỗ vừa', 'xây:cầu gỗ 7'], ['Cầu đá ngắn', 'xây:cầu đá 4'], ['Cầu đá vừa', 'xây:cầu đá 7']]],
   ['Hàng rào', [
     ['Hàng rào gỗ', 'rào:village|11.5|1.4|-5.2|1+village|13.5|1.4|-5.2|1+village|12.5|1.8|-5.2|1+village|12.5|1.5|-5.2|1'],
     ['Hàng rào gỗ dài', 'rào:village|11.5|1.4|-12.9|1+village|13.6|1.4|-12.9|1+village|15.6|1.4|-12.9|1+village|17.7|1.4|-12.9|1+village|19.8|1.4|-12.9|1+village|15.6|1.8|-12.9|1+village|15.6|1.5|-12.9|1'],

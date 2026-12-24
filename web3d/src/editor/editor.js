@@ -237,7 +237,9 @@ export class Editor {
   }
   nameOf(s) {
     const id = s.t === 'obj' ? s.o.p : s.e.sprite ? 'spr:' + s.e.sprite.tex : s.e.ref;
-    for (const [, list] of CATALOG) for (const [n, p] of list) if (p === id || (!id.startsWith('spr:') && !p.startsWith('spr:') && this.map.prefabs.find(p) === this.map.prefabs.find(id))) return n;
+    const all = CATALOG.flatMap(([, list]) => list), P = this.map.prefabs, e = id.includes('|') && !isFall(id) && !id.startsWith('rào:') ? P.find(id) : null;
+    const hit = isFall(id) ? all.find(([, p]) => isFall(p)) : all.find(([, p]) => p === id) ?? (e && all.find(([, p]) => p.includes('|') && !p.includes(':') && P.find(p) === e));
+    if (hit) return hit[0];
     return 'vật có sẵn';
   }
   placeTab(b) {

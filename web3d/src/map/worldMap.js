@@ -109,10 +109,10 @@ export class WorldMap {
       this.group.add(o.obj = o.pre.make());
       o.made = o.p;
     }
-    // cầu (chân dài hơn 3 m) gác theo mặt bờ chứ không chìm xuống lòng sông
+    // cầu gác theo mặt bờ chứ không chìm xuống lòng sông
     const s = this.terrain.sample(o.x, o.z);
     if (o.pre.fall) o.y = o.g + o.dy;
-    else o.y = (s?.wet && o.dy < -3 ? s.b : this.surface(o.x, o.z, o.g)) + o.dy;
+    else o.y = (s?.wet && (o.pre.bridge || o.dy < -3) ? s.b : this.surface(o.x, o.z, o.g)) + o.dy;
     o.obj.position.set(o.x, o.y, o.z);
     // cây, đá là hình đứng quay về máy quay: xoay tức là lật ngang
     const flip = o.pre.sprite && Math.round(o.r / 15) % 2 !== 0;
