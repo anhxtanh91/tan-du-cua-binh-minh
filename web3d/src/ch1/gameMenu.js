@@ -52,9 +52,9 @@ const css = /* css */`
 #gm .row .a { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } #gm .row .b { color: #80331a; padding-right: 2px; }
 #gm .row.sel { background: #cc94384d; } #gm .row.off, #gm .row.off .b { color: #8c7861; }
 #gm .cells { display: flex; flex-wrap: wrap; align-content: flex-start; } #gm .cell { position: relative; width: 20.4px; height: 13.5px; cursor: pointer; box-sizing: border-box; }
-#gm .fishpic { display: inline-block; background: url(${BASE}hd2d/fish/fish.webp); } #gm .cell .fishpic { position: absolute; left: .7px; top: 0; }
+#gm .fishpic { display: inline-block; background: url(${BASE}hd2d/fish/fish.png); } #gm .cell .fishpic { position: absolute; left: .7px; top: 0; }
 #gm .fishpic.no { filter: brightness(0); opacity: .3; } #gm .cell.sel { background: #cc943866; box-shadow: inset 0 0 0 .7px #80331a; }
-#gm .detail.fish { padding-left: 70px; box-sizing: border-box; font-size: 7px; line-height: 1.24; } #gm .detail .fishpic { position: absolute; left: 0; top: 4px; }
+#gm .detail.fish { padding-left: 70px; box-sizing: border-box; font-size: 7px; line-height: 1.24; } #gm .detail .fishpic { image-rendering: pixelated; position: absolute; left: 0; top: 4px; }
 #gm .detail { position: absolute; left: 14px; top: 153px; width: 196px; height: 64px; overflow: hidden; font-size: 8px; line-height: 1.3; color: #6b4a2b; white-space: pre-line; }
 #gm .foot { left: 0; top: 252px; width: 480px; height: 18px; background: #050403d9; border-top: 1px solid #9e7538; font-size: 8px; }
 #gm .foot .d { position: absolute; left: 8px; top: 2px; color: #ebe0c7; white-space: nowrap; } #gm .foot .h { position: absolute; right: 6px; top: 2px; color: #f2d48c; white-space: nowrap; background: #050403; padding-left: 6px; }
@@ -248,7 +248,7 @@ export class GameMenu {
     this.$('.detail').classList.toggle('fish', !!(pane && r.fish));
     if (this.confirm) return set('Xác nhận', CONFIRM[this.confirm], 'F: Đồng ý   Esc: Huỷ');
     if (id === 'map') return set('Bạn đang ở: ' + this.host.menu_region(), null, this.zoom ? 'M • Toàn cảnh   Esc • Đóng' : 'M • Phóng to   Esc • Đóng');
-    if (pane && r.fish) { set(r.desc, r.detail, (grid ? 'WASD: Chọn   ' : '') + 'Esc: Quay lại'); this.$('.detail').insertAdjacentHTML('afterbegin', fishPic(r.fish, 60)); return; }
+    if (pane && r.fish) { set(r.desc, r.detail, (grid ? 'WASD: Chọn   ' : '') + 'Esc: Quay lại'); this.$('.detail').insertAdjacentHTML('afterbegin', fishPic(r.fish, 160 / 3)); return; }
     if (pane) return set(r.desc || '', r.detail || '', (r.adjust ? 'A/D: Chỉnh   ' : '') + (r.cb ? 'F: Chọn   ' : '') + 'Esc: Quay lại');
     return set(TABS[this.tab][2], TABS[this.tab][2], 'W/S: Chọn   F: Mở   Esc: Đóng');
   }

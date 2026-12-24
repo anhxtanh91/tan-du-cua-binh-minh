@@ -1,4 +1,4 @@
-"""Vẽ 80 loài thuỷ sản và 4 món rác câu được -> assets/hd2d/fish/fish.webp (ô 160 x 112, 10 ô mỗi hàng).
+"""Vẽ 80 loài thuỷ sản và 4 món rác câu được -> assets/hd2d/fish/fish.png (ô 80 x 56, 10 ô mỗi hàng).
 
 Hình vẽ riêng cho game, dựng bằng bút trong tools/fish_pen.py.
 Thứ tự ô = thứ tự trong web3d/src/ch1/fishData.js. Chạy: python3 tools/gen_fish.py [số ô…]
@@ -15,7 +15,7 @@ from PIL import Image
 from fish_pen import H, K, W, XX, YY, Fish, Pen, bars, blobs, cheek, dark, dots, hline, light, mix, patch, ring, spline, whiskers
 
 COLS = 10
-OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'hd2d', 'fish', 'fish.webp')
+OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'hd2d', 'fish', 'fish.png')
 MAKE = []
 
 
@@ -666,7 +666,6 @@ def angler():
     P.spots([(R.uniform(12, 25), R.uniform(8, 22), .4, .35) for _ in range(26)], '2a2154', alpha=.7, soft=.08, mask=m)
     P.spots([(R.uniform(12, 25), R.uniform(8, 22), .25, .2) for _ in range(20)], 'a89ae0', alpha=.7, soft=.06, mask=m)
     Fish.web(P, spline([(21.6, 15.6, 1), (17.4, 14), (15, 16), (16, 19.4), (19.4, 20), (21.6, 17.6, 1)]), (21.6 - xx) / 7, *f, [((21.4, 16.6), (15, y)) for y in (14.4, 16.4, 18.4, 20)])
-    P.spots([(34.6, 5.4, 4, 3.6)], '6af4e0', alpha=.5, soft=1)
     P.ball(34.6, 5.4, 1.9, 1.9, '8afce8', r=.8, edge=.3)
     P.spots([(34.9, 4.9, .9, .8)], 'ffffff', alpha=.95, soft=.2)
     P.eye(27.4, 10.4, 1.5, 'd0ecd8')
@@ -842,5 +841,5 @@ if __name__ == '__main__':
     for i, im in done.items():
         sheet.paste(im, (i % COLS * W * K, i // COLS * H * K))
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    sheet.save(OUT, quality=92, method=6)
+    sheet.save(OUT)
     print(sheet.size, len(done))

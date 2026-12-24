@@ -1,6 +1,7 @@
 """Bút vẽ cho tools/gen_fish.py: hình cong mượt, tô khối sáng tối, vây có tia, vảy, mắt, viền đậm cùng sắc.
 
-Toạ độ tính theo ô 40 x 28 đơn vị; vẽ ở cỡ 12 điểm mỗi đơn vị rồi thu còn 4 (ô hình 160 x 112).
+Toạ độ tính theo ô 40 x 28 đơn vị; vẽ ở cỡ 12 điểm mỗi đơn vị rồi thu về pixel (ô hình 80 x 56),
+giảm màu, mép cứng; mắt chấm thẳng lên lưới pixel cho sắc.
 Con vật vẽ quay đầu sang phải, xuất ra thì lật sang trái.
 """
 import math
@@ -9,7 +10,8 @@ import random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-W, H, S, K = 40, 28, 12, 4
+W, H, S, K = 40, 28, 12, 2          # K: số điểm ảnh mỗi đơn vị của hình thành phẩm
+TONES = 22                          # số màu mỗi con
 M = 5                              # lề quanh ô khi vẽ; lúc xuất mới căn giữa và thu cho vừa ô
 SIZE = ((W + 2 * M) * S, (H + 2 * M) * S)
 YY, XX = np.mgrid[0:SIZE[1], 0:SIZE[0]].astype(np.float32) / S - M
@@ -155,20 +157,27 @@ class Pen:
         self.path, self.width = q, w
         return np.asarray(m, np.float32) / 255
 
-    def eye(self, x, y, r, iris='f2f0ea', pupil='15131f', ringc=None, look=(.12, .02)):
-        def f():
-            self.spots([(x, y, r + .38, r + .38)], ringc or dark(self.line or INK, .5))
-            self.spots([(x, y, r, r)], iris)
-            self.spots([(x, y - r * .1, r * .96, r * .8)], light(iris, .5), alpha=.6, soft=.12)
-            q = r * .62
-            self.spots([(x + r * look[0], y + r * look[1], q, q)], pupil)
-            self.spots([(x + r * (look[0] + .06), y + r * (look[1] + .2), q * .6, q * .5)], '5a6a92', alpha=.55, soft=.1)
-            self.spots([(x + r * .32, y - r * .32, r * .27, r * .27), (x - r * .24, y + r * .3, r * .11, r * .11)], 'ffffff')
-        self.top.append(f)
+    def eye(self, x, y, r, iris='f2f0ea', pupil='15131f', look=(.12, .02)):
+        self.top.append((x, y, r, rgb(iris), rgb(pupil), look))
+
+    def dot_eyes(self, a, at, f):
+        """Chấm mắt lên hình pixel. at: gốc cắt, f: tỉ lệ thu."""
+        ln = dark(self.line or INK, .5)
+        yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+        for x, y, r, iris, pupil, look in self.top:
+            R = max(.9, r * S * f)
+            half = .5 if R > 1.6 and round(R * 2) % 2 == 0 else 0
+            cx, cy = (round(((v + M) * S - o) * f - .5 - half) + half for v, o in ((x, at[0]), (y, at[1])))
+            d = np.hypot(xx - cx, yy - cy)
+            a[d < R + .95] = (*ln, 255)
+            a[d < R + .1] = (*iris, 255)
+            big = R > 1.6
+            a[np.hypot(xx - cx - (look[0] * R if big else 0), yy - cy) < (R * .6 if big else .6)] = (*pupil, 255)
+            if big:
+                hx, hy = int(math.floor(cx + R * .38 + .5)), int(math.floor(cy - R * .38 + .5))
+                a[hy, hx] = (255, 255, 255, 255)
 
     def finish(self):
-        for f in self.top:
-            f()
         a = np.asarray(self.im, np.float32)
         al = a[..., 3] / 255
         # viền ngoài: màu tối cùng sắc với phần kề bên
@@ -179,12 +188,19 @@ class Pen:
         col = col * .26 + np.array(self.line or rgb(INK), np.float32) * .55
         res = np.dstack([a[..., :3] * al[..., None] + col * (out * (1 - al))[..., None], (al + out * (1 - al)) * 255])
         im = Image.fromarray(np.clip(res, 0, 255).astype(np.uint8))   # màu đã nhân độ đục
-        im = im.crop(im.getchannel('A').point(lambda v: 255 * (v > 8)).getbbox())
-        f = min(1 / S * K, (W * K - 4) / im.width, (H * K - 4) / im.height)
+        box = im.getchannel('A').point(lambda v: 255 * (v > 8)).getbbox()
+        im = im.crop(box)
+        f = min(1 / S * K, (W * K - 2) / im.width, (H * K - 2) / im.height)
         im = im.resize((max(1, round(im.width * f)), max(1, round(im.height * f))), Image.Resampling.BOX)
         q = np.asarray(im, np.float32)
-        c = q[..., :3] / np.maximum(q[..., 3:] / 255, 1e-3)
-        im = Image.fromarray(np.clip(np.dstack([c, q[..., 3]]), 0, 255).astype(np.uint8)).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        on, c = q[..., 3] > 120, np.clip(q[..., :3] / np.maximum(q[..., 3:] / 255, .01), 0, 255)
+        g = c.mean(2, keepdims=True)
+        c = np.clip((g + (c - g) * 1.12 - 128) * 1.08 + 128, 0, 255).astype(np.uint8)
+        pal = Image.fromarray(c[on][None]).quantize(TONES, method=Image.Quantize.MAXCOVERAGE, kmeans=3)
+        c = np.asarray(Image.fromarray(c).quantize(palette=pal, dither=0).convert('RGB'))
+        a = np.dstack([c, on * 255]).astype(np.uint8)
+        self.dot_eyes(a, box, f)
+        im = Image.fromarray(a).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         cell = Image.new('RGBA', (W * K, H * K))
         cell.paste(im, ((W * K - im.width) // 2, (H * K - im.height) // 2))
         return cell
@@ -263,7 +279,7 @@ class Fish(Pen):
         self.body = (b * (1 - a) + s * a) * (1 - g) + w * g
         self.paint(m, self.body, r=h * .13, vol=1.15)
         if scale:
-            self.scales(scale, scalec or dark(mix(back, side, .4), .3))
+            self.scales(scale * 1.3, scalec or dark(mix(back, side, .4), .3))
         if pat:
             for f in pat if isinstance(pat, (list, tuple)) else [pat]:
                 f(self)
@@ -306,8 +322,8 @@ class Fish(Pen):
             q = [(a, b) for a, b in rays]
 
             def d(gd):
-                for a, b in q:
-                    gd.line(px([a, b]), fill=dark(c0, .45) + (255,), width=round(.24 * S))
+                for a, b in q[::2]:
+                    gd.line(px([a, b]), fill=dark(c0, .45) + (255,), width=round(.34 * S))
             self.layer(d, .03, .6, m)
         if self.finpat:
             self.finpat(self, m)
@@ -364,14 +380,14 @@ class Fish(Pen):
                     b = px([(x - r * .95, y - r * .56), (x + r * .35, y + r * .56)])
                     g.arc(b, 92, 268, fill=rgb(c) + (255,), width=round(.26 * S))
         fade = np.clip(1.25 - np.clip(self.v, 0, 1) * 1.25, 0, 1) * self.m
-        self.layer(d, .02, .78, fade)
+        self.layer(d, .02, .62, fade)
 
         def hi(g):
             for i in range(int(self.L / r) + 2):
                 for j in range(-9, 10):
                     x, y = self.X(t0) - i * r + .3, self.cy + (j + (i % 2) / 2) * r * 1.06
                     g.arc(px([(x - r * .95, y - r * .5), (x + r * .35, y + r * .5)]), 130, 250, fill=(255, 255, 255, 255), width=round(.2 * S))
-        self.layer(hi, .05, .28, fade * (self.v < .4))
+        self.layer(hi, .05, .16, fade * (self.v < .4))
 
 
 # ------------------------------------------------------------ hoa văn trên thân
