@@ -195,7 +195,7 @@ function shaderMaterial(d) {
     case 'valley_floor.gdshader': {
       const u = { grass: { value: texNR(p.grass, true) }, channel: { value: !!p.channel }, coast_open: { value: !!p.coast_open }, drought: { value: P(p, 'drought', 0) }, grove_loss: { value: P(p, 'grove_loss', 0) } };
       return customLambert(u, /* glsl */`
-        if (!channel && vWpos.x > -32. && vWpos.x < -2. && vWpos.z > 18. && vWpos.z < 43.25) discard;
+        if (!channel && vWpos.x > -32. && vWpos.x < -2. && vWpos.z > 18. && vWpos.z < 76.) discard;
         if (coast_open && vWpos.z > 43.25 && vWpos.x > -28.0) discard;
         diffuseColor.rgb = texture2D(grass, vec2(vWpos.x, -vWpos.z) * 0.25).rgb * forest_shadow(vWpos.xz);
         if (channel) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19,.12,.064)*vec3(.19,.12,.064)*(.86+.4*diffuseColor.r), 1.-smoothstep(.46,.99,vCol0.g));`, { vcol: true });

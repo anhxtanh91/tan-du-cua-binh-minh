@@ -11,7 +11,7 @@ const WAIT = 0, BITE = 1, REEL = 2, END = 3;
 // All heights measured from the bottom of a 178px water column.
 const HEIGHT = 178;
 
-const WATER = ['Ao Peacehaven', 'Hồ Anh Đào', 'Biển Tây Nam'];
+const WATER = ['Suối Peacehaven', 'Khúc Suối Nam', 'Biển Tây Nam'];
 const DEPTHS = ['387780', '2c646e', '285860', '214952', '1d424e', '1c3d4b', '183743', '142f3a', '112a36'];
 const WAVES = ['193541', '1c4350', '205260', '266474', '287484'];
 

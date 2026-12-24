@@ -259,51 +259,20 @@ static func _lakeside(parent: Node3D, line: PackedVector2Array) -> void:
 	B._build_low_rail_segment(parent,Vector3(22.8,0,6.5),Vector3(26.4,0,4.6),rail)
 	B._build_low_rail_segment(parent,Vector3(26.4,0,4.6),Vector3(30.8,0,3.3),rail)
 	B._build_low_rail_segment(parent,Vector3(28.9,0,-4.5),Vector3(31.1,0,-2.25),rail)
-	var pool := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(10,6)
-	pool.mesh = plane
-	pool.position = Vector3(18,0.025,-3.1)
-	var lake := ShaderMaterial.new()
-	lake.shader = preload("res://shaders/dawn_pool.gdshader")
-	lake.set_shader_parameter("blossom",preload("res://assets/hd2d/octo/dawn_cherry.png"))
-	pool.material_override = lake
-	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(pool)
-	var bank := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var hull := ConvexPolygonShape3D.new()
-	var pts := PackedVector3Array()
-	for i in range(24):
-		var a := i*TAU/24.0
-		for y in [-0.1,1.0]:
-			pts.append(Vector3(4.88*cos(a),y,2.92*sin(a)))
-	hull.points = pts
-	shape.shape = hull
-	bank.position = pool.position
-	bank.add_child(shape)
-	parent.add_child(bank)
 	_blossom(parent,Vector3(18.6,0,-6.35),0.030)
 	_blossom(parent,Vector3(-4.7,0,-3.8),0.024)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 119
-	for i in range(31):
-		var a := i*TAU/31.0
-		var edge := Vector3(18+5.06*cos(a),0,-3.1+3.08*sin(a))
-		if i%4 == 0:
-			B.add_prop_spr(parent,"res://assets/env/rock2.png",edge,0.024,false)
-		elif i%3 != 0:
-			OT.clump(parent,edge,0.019)
 	for x in [-10,-7,4,7,10,12,24,26,29,31]:
 		OT.pine(parent,Vector3(x,0,rng.randf_range(-8.6,-6.8)),rng.randi_range(0,3),0.026)
 	for p in [Vector2(8,6),Vector2(10,5.3),Vector2(24,6),Vector2(27,5),Vector2(29,7)]:
 		OT.pine(parent,Vector3(p.x,0,p.y),rng.randi_range(0,3),0.023)
-	# Two banks of wildflowers with a clear walking strip and sightline across the pool.
+	# Two banks of wildflowers with a clear walking strip.
 	for i in range(95):
 		var j := rng.randi_range(7,line.size()-4)
 		var dir := (line[j+1]-line[j-1]).normalized()
 		var pt := line[j]+Vector2(-dir.y,dir.x)*rng.randf_range(1.36,2.65)*(-1 if i%2 else 1)
-		if pt.x < 4 or ((pt-Vector2(18,-3.1))/Vector2(5.3,3.3)).length()<1.0 or WB.dist_to_line(pt,line)<1.25:
+		if pt.x < 4 or WB.dist_to_line(pt,line)<1.25:
 			continue
 		var spot := Vector3(pt.x,0,pt.y)
 		if i%3 == 0:
@@ -319,7 +288,7 @@ static func _lakeside(parent: Node3D, line: PackedVector2Array) -> void:
 		var mark := line[i]+Vector2(-d.y,d.x)*(0.14 if i%2 else -0.14)
 		var boot := B.add_box(parent,Vector3(mark.x,0.029,mark.y),Vector3(0.12,0.009,0.23),mud,false,false)
 		boot.rotation.y = atan2(d.x,d.y)
-	# A pair of weathered lantern posts at the water's edge.
+	# A pair of weathered lantern posts.
 	for x in [14.8,21.8]:
 		B.build_lantern(parent,Vector3(x,0,0.26),true)
 

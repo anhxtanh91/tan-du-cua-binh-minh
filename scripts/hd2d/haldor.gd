@@ -12,6 +12,8 @@ var held_plate
 var rod
 var outlet:MeshInstance3D
 var fishing=Fishing.new()
+# Bản web chưa có bờ biển phía nam: bake_world.gd đặt mốc xa hơn để suối chảy khuất tầm nhìn.
+static var creek_end:=43.25
 
 func mat(s):
 	var m=StandardMaterial3D.new()
@@ -42,14 +44,20 @@ func build(side):
 		B.add_box(palm,Vector3(-.06+i*.06,.084,.044),Vector3(.042,.112,.056),mat("dbab82"),false)
 	B.add_box(palm,Vector3(-.099,.012,.05),Vector3(.055,.114,.06),mat("dbab82"),false).rotation.z=.68
 	B.add_box(palm,Vector3(-.04,.116,-.023),Vector3(.31,.076,.105),rock,false)
-	var path=W.smooth([Vector2(-28,21),Vector2(-21,23),Vector2(-17,23.2),Vector2(-14,22.8),Vector2(-8,23.5),Vector2(-8,28),Vector2(-9,32),Vector2(-11.8,35),Vector2(-12.6,38.6),Vector2(-13.2,42.0)],.45)
+	var path=W.smooth([Vector2(-28,21),Vector2(-21,23),Vector2(-17,23.2),Vector2(-14,22.8),Vector2(-9.4,23.3),Vector2(-7.9,26),Vector2(-8,29),Vector2(-9.2,32),Vector2(-11.8,35.4),Vector2(-12.6,38.6),Vector2(-13.2,42.0)],.45)
+	if creek_end>50:
+		path.append_array(W.smooth([Vector2(-13.2,42),Vector2(-13.4,47),Vector2(-11.6,53),Vector2(-12.4,59),Vector2(-15.2,65),Vector2(-14.6,71),Vector2(-13,80)],.45).slice(1))
 	var water=ShaderMaterial.new()
 	water.shader=preload("res://shaders/stream_water.gdshader")
 	# The mesh vertices already use village coordinates. Its origin is the
 	# raised square, so never lift the whole ribbon by the origin's shelf.
 	water.set_shader_parameter("edge_foam",.17)
 	water.set_shader_parameter("alpha_mid",.98)
-	var stream=W.ribbon(path,3.05,-.24,water)
+	# Nước chạy dưới bờ đất ở hai đầu nên mép suối bo theo lòng suối, không cần hồ che đầu dải nước.
+	var flow_line=PackedVector2Array([path[0]+Vector2(-1.9,-.3)])
+	flow_line.append_array(path)
+	if creek_end<50: flow_line.append(path[-1]+Vector2(-.08,1.3))
+	var stream=W.ribbon(flow_line,3.05,-.24,water)
 	stream.name="HaldorStream"
 	stream.set_meta("vroad",true)
 	village.add_child(stream)
@@ -58,29 +66,6 @@ func build(side):
 		var p=path[i]
 		var v=(path[i]-path[i-1]).normalized().orthogonal()*(1.38 if i%2 else -1.38)
 		B.add_cyl(village,Vector3(p.x+v.x,.1,p.y+v.y),.13,.26,.15+.12*sin(i),rock,6)
-	var pool=MeshInstance3D.new()
-	pool.mesh=PlaneMesh.new()
-	pool.mesh.size=Vector2(8,6)
-	pool.position=Vector3(-8,-.215,28)
-	var lake=ShaderMaterial.new()
-	lake.shader=preload("res://shaders/dawn_pool.gdshader")
-	lake.set_shader_parameter("blossom",preload("res://assets/hd2d/octo/dawn_cherry.png"))
-	pool.set_meta("vroad",true)
-	pool.material_override=lake
-	village.add_child(pool)
-	# Rounded spring and a widening pool at the chapter seam.
-	for site in [Vector3(-28,-.215,21),Vector3(-13.2,-.215,42.05)]:
-		var basin=pool.duplicate()
-		basin.mesh=PlaneMesh.new()
-		basin.mesh.size=Vector2(5.4,4.1) if site.x< -20 else Vector2(6.3,4.7)
-		basin.position=site
-		basin.set_meta("vroad",true)
-		village.add_child(basin)
-		for i in 16:
-			var ang=TAU*i/16
-			if (site.x< -20 and cos(ang)>.56) or (site.x> -20 and absf(sin(ang))>.55): continue
-			var edge=site+Vector3(cos(ang)*basin.mesh.size.x*.49,0,sin(ang)*basin.mesh.size.y*.49)
-			B.add_cyl(village,edge,.39,.26,.26+.14*sin(i),rock,6)
 	# Spring emerging between mossy stones on the west bank.
 	var moss=B.make_mat("res://assets/hd2d/octo/terrace_side.png",Vector3.ONE,.95,Color("8d9b83"))
 	var spring=Node3D.new()
@@ -115,15 +100,17 @@ func build(side):
 	outlet.set_meta("vroad",true)
 	outlet.visible=false
 	village.add_child(outlet)
-	# Deck spans both banks, with the fishing platform on its south end.
-	for i in 4:
-		B.add_box(village,Vector3(-10,.16,21.04+i*.59),Vector3(1.6,.14,.55),wood,false)
-	for i in 6:
-		B.add_box(village,Vector3(-10,.16,23.4+i*.59),Vector3(1.6,.14,.55),wood,false)
-	for row in [["village",Vector3(-10,0,25.1),0],["well",Vector3(18,0,.5),1]]:
-		var p=row[1]
-		h._add_interactable(row[0],"sq_fish%d"%row[2],"Câu cá • "+Fishing.WATER[row[2]],p,2.15)
-		var post=B.add_cyl(h._zone_roots[row[0]],p+Vector3(.78,.52,0),.055,.085,1.1,wood)
+	# Cầu gỗ bắc ngang suối, đứng giữa cầu câu được; khúc dưới có cầu nhỏ thò ra mặt nước.
+	for i in 7:
+		B.add_box(village,Vector3(-10,.16,21.35+i*.59),Vector3(1.6,.14,.55),wood,false)
+	for i in 5:
+		B.add_box(village,Vector3(-7.15-i*.59,.16,32.6),Vector3(.55,.14,1.5),wood,false)
+	for k in [[-9.3,31.98],[-9.3,33.22]]:
+		B.add_cyl(village,Vector3(k[0],-.1,k[1]),.07,.09,.75,wood)
+	for row in [[Vector3(-10,0,23.1),0],[Vector3(-8.6,0,32.6),1]]:
+		var p=row[0]
+		h._add_interactable("village","sq_fish%d"%row[1],"Câu cá • "+Fishing.WATER[row[1]],p,2.0)
+		var post=B.add_cyl(village,p+(Vector3(.95,.52,1.75) if row[1]==0 else Vector3(1.9,.52,-.95)),.055,.085,1.1,wood)
 		B.add_box(post,Vector3(0,.5,0),Vector3(.76,.36,.09),wood,false)
 		B.add_cyl(post,Vector3(0,.5,.06),.1,.1,.32,silver).rotation.z=PI/2
 		B.add_cyl(post,Vector3(.21,.5,.06),.13,0,.14,silver,4).rotation.z=-PI/2
@@ -232,7 +219,7 @@ func talk():
 			if price>0:
 				if await side._choose(["Bán cả giỏ cá • %d vàng"%price,"Giữ cá"])==0: sell()
 			else:
-				await h._say([["Haldor","Thử ao sau lưng ta, hồ anh đào phía đông giếng cổ hoặc cầu tàu ngoài biển. Đợi phao chìm rồi hẵng giật nhé."]])
+				await h._say([["Haldor","Thử cầu gỗ sau lưng ta, cầu nhỏ dưới khúc suối phía nam hoặc cầu tàu ngoài biển. Đợi phao chìm rồi hẵng giật nhé."]])
 	h._sync_hud()
 
 func reward(n):
@@ -273,13 +260,11 @@ func _channel(village:Node3D,path:PackedVector2Array)->void:
 	body.set_meta("vroad",true)
 	village.add_child(body)
 	var stride:=121
-	for row in 102:
+	for row in int((creek_end-18)*4)+1:
 		var run:=-1
 		for col in stride:
 			var p:=Vector2(-32+col*.25,18+row*.25)
 			var d:float=W.dist_to_line(p,path)-1.29
-			for pool in [Vector4(-8,28,3.82,2.85),Vector4(-28,21,2.55,1.92),Vector4(-13.2,42.05,3,2.2)]:
-				d=minf(d,(((p-Vector2(pool.x,pool.y))/Vector2(pool.z,pool.w)).length()-1.)*pool.w)
 			var depth:float=1.-smoothstep(-.45,.45,d)
 			floor_mesh.set_uv(p)
 			floor_mesh.set_normal(Vector3.UP)
@@ -288,7 +273,7 @@ func _channel(village:Node3D,path:PackedVector2Array)->void:
 			if row>0 and col>0:
 				var a:=row*stride+col
 				for k in [a-stride-1,a-stride,a,a-stride-1,a,a-1]: floor_mesh.add_index(k)
-			var plank:=absf(p.x+10)<.87 and p.y<26.62
+			var plank:=(absf(p.x+10)<.87 and p.y<25.4) or (absf(p.y-32.6)<.7 and p.x>-9.65)
 			var wet:=d< -.2 and not plank
 			if wet and run<0: run=col
 			if not wet and run>=0:

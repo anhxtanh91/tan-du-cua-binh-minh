@@ -1649,6 +1649,9 @@ export class Peacehaven extends Node3D {
         continue;
       }
       let d = node.position.distance_to(local_p);
+      if (node === this._near_last) {
+        d -= 0.35; // hai người đứng sát nhau: giữ người đang chọn, chữ F không nhảy qua nhảy lại
+      }
       if (d < 2.4 && d < best_d) {
         best_d = d;
         best = n;
@@ -2231,6 +2234,7 @@ export class Peacehaven extends Node3D {
   _update_npcs_and_prompt(delta, busy) {
     let near = this._find_nearest_interaction();
     let near_node = (!near.is_empty() && near.has('node')) ? near.node : null;
+    this._near_last = near_node;
     for (const n of this._npcs) {
       if (n.zone !== this._cur_zone) {
         continue;
@@ -2270,15 +2274,8 @@ export class Peacehaven extends Node3D {
         let zoff = $c(ZONE_OFFSETS[this._cur_zone]);
         let wpt = near_node != null ? $add(near_node.global_position, new Vector3(0, 2.35, 0)) : $add($add(zoff, near.pos), new Vector3(0, 1.65, 0));
         if (!$t(this._cam.is_position_behind(wpt))) {
-          let sp = this._cam.unproject_position(wpt);
-          let vs = $c(this.get_viewport().get_visible_rect().size);
-          let ui_pt = new Vector2(sp.x * (480 / Math.max(1, vs.x)), sp.y * (270 / Math.max(1, vs.y)));
-          let lbl_txt = near.has('name') ? $str(near.name) : $str(near.label);
-          if (this._hud.has_method('set_head_prompt_3d')) {
-            this._hud.set_head_prompt_3d(ui_pt, lbl_txt);
-          } else {
-            hp.visible = true;
-          }
+          // hud chiếu lại điểm này mỗi khung, sau khi máy quay đã đứng yên chỗ mới, để nhãn không trượt khỏi đầu NPC
+          this._hud.set_head_prompt_3d(near_node, wpt, near.has('name') ? $str(near.name) : $str(near.label));
         } else {
           hp.visible = false;
         }
