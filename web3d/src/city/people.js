@@ -1,6 +1,7 @@
 // Dân thành Aethelport: ai làm nghề gì, ở đâu, giờ nào làm gì. Chỉ là dữ liệu lịch sinh hoạt; crowd.js cho họ đi lại và vẽ.
 // Lịch: [giờ, việc, chỗ]. Việc 'nhà' là về nhà vào trong; chỗ là một điểm {x, z, dir} hoặc danh sách điểm để đi vòng.
 import { CX, DIRS, QUAY, RINGS, ringDist } from './plan.js';
+import { crew } from './port.js';
 import { GATE } from './walls.js';
 
 /** Lời dân nói khi Kael lại gần (bong bóng) và khi bấm F (hộp thoại, chỉ người có ảnh chân dung). */
@@ -39,9 +40,10 @@ const POOR = [T.nâu, T.xám, T.rêu, T.than, '#7a6a58', '#6a5a4a'], MID = [T.la
 export function makePeople(plan, world, doorOf) {
   let s = 977;
   const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, pick = (l) => l[Math.floor(rnd() * l.length)];
-  const P = [], S = plan.spots;
+  const P = [], S = { ...plan.spots };
   const ok = (x, z) => world.reach[world.idx(x, z)] === 1 && !world.solid(x, z, 0.22);
-  const homes = plan.houses.filter((h) => !h.mark).map((h) => ({ ...doorOf(h), h })).filter((d) => ok(d.x, d.z));
+  S['mạn tàu'] = S['mạn tàu'].filter((q) => ok(q.x, q.z));
+  const homes = plan.houses.filter((h) => !h.mark && !h.empty).map((h) => ({ ...doorOf(h), h })).filter((d) => ok(d.x, d.z));
   const mark = (id, n = 0) => doorOf(plan.marks.filter((h) => h.id === id)[n]);
   /** Nhà trống gần chỗ làm nhất, để giờ đi về không chiếm nửa ngày. */
   const home = (at, zones) => { let b = null, bd = 1e9; for (const d of homes) if (d.h.n < 2 && (!zones || zones.includes(d.h.zone))) { const e = Math.hypot(d.x - at.x, d.z - at.z) + d.h.n * 6; if (e < bd) { bd = e; b = d; } } b.h.n++; return { x: b.x, z: b.z, dir: 0, h: b.h }; };
@@ -54,10 +56,24 @@ export function makePeople(plan, world, doorOf) {
   const red = mark('lầu đèn đỏ');
 
   // ---------------------------------------------------------------- cảng
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 36; i++) {
     const a = at(S['bốc hàng'], i), b = S.kho.reduce((m, q) => (Math.abs(q.z - a.z) < Math.abs(m.z - a.z) ? q : m)), c = S['mạn tàu'].reduce((m, q) => (Math.abs(q.z - a.z) + Math.abs(q.x - a.x) * 0.3 < Math.abs(m.z - a.z) + Math.abs(m.x - a.x) * 0.3 ? q : m)), h = home(b, ['cảng', 'ổ']), loop = [near(a, rnd() * 1.6 - 0.8, rnd(), a.dir), near(b, rnd() * 3 - 1.5, rnd() * 1.2, 4), near(c, rnd() * 2 - 1, 0, c.dir)];
-    add('farmer', 'phu', pick(POOR), h, [[0, 'nhà'], [5.6, 'vòng:lift', loop], [11.8, 'eat', near(a, rnd() * 3 - 1.5, 1.4, 0)], [12.7, 'vòng:lift', loop], [18.2, i % 3 ? 'nhà' : 'talk', i % 3 ? null : inn(i)], [21.6, 'nhà']]);
+    add('farmer', 'phu', pick(POOR), h, [[0, 'nhà'], [5.6, 'vòng:lift', loop], [11.8, 'eat', near(a, rnd() * 3 - 1.5, 1.4, 0)], [12.7, 'vòng:lift', loop], [18.2, i % 3 ? 'nhà' : 'talk', i % 3 ? null : inn(i)], [21.6, 'nhà']], { load: i % 5, from: 0 });
   }
+  // thuỷ thủ, phu, lái buôn trên bến và trên boong
+  crew(plan, QUAY, { sea: [T.lam, T.chàm, T.trắng, T.đỏ, T.kem], poor: POOR, watch: T.xám }, (p) => P.push(p));
+  const yards = (S['bãi'] ?? []).filter((q) => ok(q.x, q.z)), tables = (S['quán'] ?? []).map((q) => near(q, 0, 0.01, 0));
+  yards.forEach((q, i) => {
+    const b = yards.reduce((m, u) => { const d = Math.hypot(u.x - q.x, u.z - q.z); return u !== q && d < m[1] ? [u, d] : m; }, [q, 1e9])[0], h = home(q, ['cảng', 'ổ']), c = at(S['mạn tàu'], i);
+    add('farmer', 'phu', pick(POOR), h, [[0, 'nhà'], [5.7, 'vòng:lift', [q, b]], [12, 'eat', near(q, 0.8, 0.5, 0)], [12.8, 'vòng:lift', [b, q]], [18, 'nhà']], { load: i % 5, from: i % 2 });
+    if (i % 2) { const u = near(q, 1.3, 0.9, 6); add(i % 4 === 1 ? 'bram' : 'lord', 'bán', pick(MID), home(q, ['cảng']), [[0, 'nhà'], [7.5 + (i % 3) * 0.4, 'vòng:' + (i % 4 === 1 ? 'read' : ''), [u, near(b, -1, 0.8, 2)]], [12, 'nhà'], [13.5, 'vòng:talk', [near(b, -1, 0.8, 2), u]], [17.5, 'nhà']]); }
+    // nhóm thuỷ thủ đứng tán chuyện
+    if (i % 3 < 2) for (let j = 0; j < 3; j++) { const u = near(q, -1.4 + [0, 1, 0.5][j] * 1.1, 1.5 + (j === 2 ? 0.9 : 0), [2, 6, 4][j]); add('farmer', 'thuỷ', pick([T.lam, T.chàm, T.trắng, T.đỏ]), h, [[0, 'nhà'], [7 + j * 0.2, ['talk', 'wave', 'talk'][j], u], [10.5, 'vòng:talk', [c, u]], [12.2, 'eat', u], [13.4, 'talk', u], [18, 'talk', inn(i + j)], [22.8, 'nhà']], { stripe: 1 }); }
+  });
+  // khách qua lại dọc bến: lữ khách, bà đi chợ cá, lính thuế, trẻ con
+  const quay = []; for (let i = 0; i < 1600 && quay.length < 130; i++) { const x = -207 + rnd() * 40, z = (rnd() - 0.5) * 280; if (ok(x, z)) quay.push({ x, z, dir: Math.floor(rnd() * 8) }); }
+  for (let i = 0; i < 100; i++) { const u = at(quay, i), l = quay.filter((q) => q !== u && Math.hypot(q.x - u.x, q.z - u.z) < 45).slice(0, 4), k = ['farmer', 'hanna', 'farmer', 'bram', 'boy1', 'farmer', 'lord', 'garan', 'elder_f', 'farmer', 'ranger'][i % 11]; add(k, { hanna: 'mua', bram: 'bán', boy1: 'bé', lord: 'quý', garan: 'thợ', elder_f: 'cụbà' }[k] ?? 'thuỷ', pick(MID), home(u, ['cảng', 'ổ']), [[0, 'nhà'], [6.6 + (i % 6) * 0.4, 'vòng:' + (k === 'boy1' ? 'play' : k === 'garan' ? 'hammer' : 'talk'), [u, ...l]], [12 + (i % 3) * 0.4, 'nhà'], [13.3 + (i % 3) * 0.4, 'vòng:' + (k === 'boy1' ? 'play' : 'talk'), [...l, u]], [18 + (i % 5) * 0.5, 'nhà']], k === 'farmer' ? i % 2 ? { stripe: 1 } : { load: i % 5, from: 0 } : {}); }
+  tables.forEach((q, i) => add('farmer', i % 3 ? 'thuỷ' : 'say', pick([T.lam, T.đỏ, T.trắng, T.rêu]), home(q, ['cảng', 'ổ']), [[0, 'nhà'], [9.5 + (i % 4), i % 2 ? 'eat' : 'talk', q], [16, 'vòng:talk', [at(S['dạo cảng'], i), q]], [17.5, i % 2 ? 'talk' : 'eat', q], [22.4, 'nhà']], { stripe: i % 3 ? 1 : 0 }));
   for (let i = 0; i < 9; i++) { const a = at(S['mạn tàu'], i * 2 + 1), tour = [a, at(S['mạn tàu'], i * 2 + 3), at(S['dạo cảng'], i)], h = home({ x: -140, z: a.z * 0.5 }, ['cảng', 'ổ']); add(i % 2 ? 'ranger' : 'farmer', 'thuỷ', pick([T.lam, T.chàm, T.trắng]), h, [[0, 'nhà'], [6.4, i % 2 ? 'vòng:' : 'vòng:chop', tour], [17.6, 'talk', inn(i + 2)], [23.5, 'nhà']]); }
   S['sạp cá'].forEach((a, i) => { add('farmer', 'chai', pick([T.lam, T.rêu, T.kem]), home({ x: -150, z: -50 }, ['ổ', 'cảng']), [[0, 'nhà'], [4.8, 'hawk', a], [12.2, 'eat', near(a, 0.6, 0, 0)], [12.9, 'hawk', a], [16.5, 'sweep', near(a, 1.2, 0.4, 0)], [17.8, 'nhà']]); const b = near(a, 0.3, 2.6, 4); add('hanna', 'mua', pick(MID), home({ x: -140, z: -20 }, ['cảng', 'ổ']), [[0, 'nhà'], [6.8 + i * 0.5, 'talk', b], [9 + i * 0.4, 'nhà'], [15, 'vòng:talk', [at(S['dạo cảng'], i), b]], [17.2, 'nhà']]); });
   S['đóng tàu'].forEach((a, i) => add(i % 2 ? 'garan' : 'farmer', 'thợ', pick(POOR), home({ x: -140, z: 110 }, ['cảng']), [[0, 'nhà'], [6.2, i % 2 ? 'hammer' : 'chop', a], [12, 'eat', near(a, 0, 2, 0)], [13, i % 2 ? 'hammer' : 'chop', a], [18.4, i % 2 ? 'talk' : 'nhà', inn(i + 1)], [21, 'nhà']]));
@@ -69,7 +85,7 @@ export function makePeople(plan, world, doorOf) {
   const some = (zone, i, n) => { const l = quarterHomes[zone], d = l[Math.floor(((i + 0.2) / n) * l.length) % l.length]; d.h.n++; return { x: d.x, z: d.z, dir: 0, h: d.h }; };
   const wells = S['giếng'];
   const wellOf = (p) => { const q = wells.reduce((m, q) => (Math.hypot(q.x - p.x, q.z - p.z) + (q.used ?? 0) * 25 < Math.hypot(m.x - p.x, m.z - p.z) + (m.used ?? 0) * 25 ? q : m)); q.used = (q.used ?? 0) + 1; return q; };
-  for (const [zone, women, kids, olds, men, tints] of [['ổ', 15, 14, 9, 8, POOR], ['cảng', 6, 5, 4, 0, POOR], ['thợ', 12, 9, 6, 9, [...POOR, ...MID]], ['đông', 6, 6, 3, 0, [...POOR, T.kem]]]) {
+  for (const [zone, women, kids, olds, men, tints] of [['ổ', 34, 30, 20, 18, POOR], ['cảng', 6, 5, 4, 0, POOR], ['thợ', 12, 9, 6, 9, [...POOR, ...MID]], ['đông', 6, 6, 3, 0, [...POOR, T.kem]]]) {
     for (let i = 0; i < women; i++) { const h = some(zone, i, women), door = near(h, 1, 0.5, 0), w = wellOf(h), far = Math.hypot(w.x - h.x, w.z - h.z) > 70; add('hanna', 'bà', pick(tints), h, [[0, 'nhà'], [5.8, 'sweep', door], [7.2, far ? 'water' : 'draw_water', far ? door : w], [8.6, 'talk', near(h, -1.2, 1, 6)], [10.3, 'stir', door], [11.6, 'nhà'], [13.4, i % 2 ? 'knit' : 'sweep', door], [15.8, 'vòng:talk', around(h, 14, 3)], [17.6, 'nhà']]); }
     for (let i = 0; i < kids; i++) { const h = some(zone, i + 0.3, kids), yard = around(h, 13, 5); add(i % 2 ? 'girl' : 'boy1', i % 2 ? 'gái' : 'bé', pick(tints), h, [[0, 'nhà'], [7, 'vòng:play', yard], [11.7, 'nhà'], [13, 'vòng:play', yard], [18.3, 'nhà']], { speed: 2.4 + rnd() * 0.8 }); }
     for (let i = 0; i < olds; i++) { const h = some(zone, i + 0.6, olds), a = near(h, 1.1, 0.45, 0), f = i % 2; add(f ? 'elder_f' : 'maren', f ? 'cụbà' : 'cụ', pick(tints), h, [[0, 'nhà'], [6.6, f ? 'sweep' : 'sit', a], [9, f ? 'knit' : 'read', a], [12, 'nhà'], [14, 'doze', a], [16, 'vòng:talk', around(h, 9, 2)], [18, 'nhà']], { speed: 1 }); }
@@ -123,7 +139,7 @@ export function makePeople(plan, world, doorOf) {
   patrol(oct(0, -7.6), true, [{ f: 0.06 }, { f: 0.4 }, { f: 0.73, dir: -1 }, { f: 0.2, hours: [18, 6] }, { f: 0.56, hours: [18, 6], dir: -1 }]);
   patrol(oct(1, -7), true, [{ f: 0.1 }, { f: 0.6, dir: -1 }, { f: 0.35, hours: [18, 6] }]);
   patrol(oct(2, -6.6), true, [{ f: 0.2, royal: 1 }, { f: 0.7, royal: 1, dir: -1 }]);
-  patrol([[CX + 2.4, 200], [CX + 2.4, 110]], false, [{ f: 0.3 }]); patrol([[CX - 2.4, -200], [CX - 2.4, -68]], false, [{ f: 0.5 }]);
+  patrol([[CX + 2.2, 200], [CX + 2.2, 110]], false, [{ f: 0.3 }]); patrol([[CX - 2.2, -200], [CX - 2.2, -68]], false, [{ f: 0.5 }]);
   patrol([[-150, 2.4], [-44, 2.4]], false, [{ f: 0.4 }]); patrol([[196, -2.4], [90, -2.4]], false, [{ f: 0.6 }]);
   patrol([[-204, -142], [-204, 142]], false, [{ f: 0.45 }, { f: 0.85, hours: [18, 6] }]); patrol([[-165, 140], [-165, 13]], false, [{ f: 0.3 }]); patrol([[-165, -13], [-165, -140]], false, [{ f: 0.6 }]);
   plan.wallPaths.forEach(({ pts, y }, r) => patrol(pts, true, Array.from({ length: [8, 5, 3][r] }, (_, i) => ({ f: (i + 0.3) / [8, 5, 3][r], dir: i % 2 ? 1 : -1, pair: 1, y, royal: r === 2 }))));

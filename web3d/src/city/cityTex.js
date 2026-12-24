@@ -28,7 +28,18 @@ const goods = (cols) => (p, r) => {
 };
 const cloth = (cols) => (p, r) => { for (let x = 0; x < 64; x += 16) { const c = cols[(x / 16) % cols.length], w = 11 + Math.floor(r() * 3), h = 16 + Math.floor(r() * 12); for (let y = 2; y < h; y++) p(c, x + 1, y, w, 1, 0.92 + 0.12 * Math.sin(y * 0.6 + x)); p(c, x + 1, 2, 1, h - 2, 1.15); p(c, x + w, 2, 1, h - 2, 0.75); } p('5d4c33', 0, 1, 64, 1); };
 
+/** Vải rách: sờn mép, thủng lỗ, vá miếng khác màu. */
+const rags = (cols, patch) => (p, r) => {
+  const holes = Array.from({ length: 6 }, () => [r() * 64, 8 + r() * 56, 2 + r() * 5]), hem = Array.from({ length: 64 }, () => 0);
+  let h = 6; for (let x = 0; x < 64; x++) { h = Math.max(0, Math.min(17, h + (r() - 0.5) * 7)); hem[x] = h; }
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    if (y > 63 - hem[x] || (x < 2 || x > 61) && r() < 0.5 || holes.some(([a, b, c]) => Math.hypot((x - a) * 1.5, y - b) < c + r())) continue;
+    p(cols[Math.floor(r() * cols.length)], x, y, 1, 1, 0.86 + 0.16 * Math.sin(x * 0.45 + Math.sin(y * 0.1)) + ((x + y * 2) % 7 ? 0 : -0.06));
+  }
+  for (const [x, y, w, k] of [[8, 14, 13, 11], [38, 30, 15, 12]]) { p(patch, x, y, w, k); for (let i = 0; i < w; i += 3) { p('2e261e', x + i, y - 1, 1, 2); p('2e261e', x + i, y + k - 1, 1, 2); } }
+};
 defineTex({
+  'rách nâu': [64, 64, rags(['8f7a5a', '877252', '978263'], '5f6a52'), 171], 'rách đỏ': [64, 64, rags(['85493c', '7d4437', '8d5142'], '9a8560'), 173], 'rách xanh': [64, 64, rags(['5d6c74', '56656d', '66757c'], '8a5a44'), 175],
   // mái: màu trung tính, nhân với màu mái của từng căn
   roof: [64, 64, tiles(['cfc9bf', 'dcd6cc', 'bdb6ab', 'e6e0d6', 'c6bfb4'], '6d665f', 8, 8), 41],
   slates: [64, 64, tiles(['c7ccd6', 'd6dbe4', 'b4bac6', 'e0e4ec', 'bec4cf'], '5f6570', 8, 6), 47],

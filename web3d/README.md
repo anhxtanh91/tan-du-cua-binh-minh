@@ -64,3 +64,5 @@ Bờ biển phía nam và Chương 2.
 `city.html` là thành phố cảng ba lớp tường, chưa nối vào bản đồ lớn. Mã nằm ở `src/city/` và `src/scenes/city.js`:
 `plan.js` là mặt bằng (tường, cổng, nhà, cầu cảng, điểm sinh hoạt), `garden.js` trồng cây và xếp đồ lấp chỗ trống, `people.js` là lịch giờ của dân và lính, `nav.js` là tìm đường.
 Phím M mở bản đồ: bấm vào để tới chỗ đó, kéo thanh giờ để đổi giờ trong ngày. Tham số xem nhanh: `?at=port|market|slum|palace|bank|red|scholar…&h=20`.
+
+- Khu phố đan vào nhau theo `SEEDS` trong `plan.js`; thềm cao và bậc thang ở `TERRACES`; hàng hoá, người trên cầu đá ở `port.js`; nhà ổ chuột ở `slum.js`, đặt xô lệch bằng `slum()`.

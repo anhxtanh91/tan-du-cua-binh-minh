@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { BASE, shared } from '../materials.js';
 import { customLambert } from '../bake.js';
 import { seaMaterial } from '../map/sea.js';
-import { CELL, G, NX, NZ, QUAY, SEA, WORLD, coast, height } from './plan.js';
+import { CELL, G, NX, NZ, QUAY, SEA, WORLD, coast, height, TERRACES } from './plan.js';
 
 const S = 256;                               // một tấm gạch 256 điểm phủ 4 m
 const rng = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -120,14 +120,17 @@ const CHUNK = 30, RIM = 90;                  // đất vẽ lố ra ngoài rìa 
 export async function buildGround(scene, plan) {
   const mat = groundMaterial(await groundTiles(), plan), grp = new THREE.Group();
   for (let z0 = WORLD.z0 - RIM; z0 < WORLD.z1 + RIM; z0 += CHUNK) for (let x0 = WORLD.x0; x0 < WORLD.x1 + RIM; x0 += CHUNK) {
+    // ô 1 m, chèn thêm đường chia ở mép thềm phố và bậc thang để vách dựng thẳng đứng
+    const cuts = (a, keys) => { const l = []; for (let i = 0; i <= CHUNK; i++) l.push(a + i); for (const t of TERRACES) for (const q of [t, ...t.steps]) for (const k of keys) for (const e of [-0.01, 0.01]) if (q[k] + e > a && q[k] + e < a + CHUNK) l.push(q[k] + e); return l.sort((p, q) => p - q); };
+    let xs = cuts(x0, ['x0', 'x1']), zs = cuts(z0, ['z0', 'z1']), flat = true, wet = true;
     const pos = [], ix = [], hs = [];
-    let flat = true, wet = true;
-    for (let j = 0; j <= CHUNK; j++) for (let i = 0; i <= CHUNK; i++) { const x = x0 + i, z = z0 + j, h = height(x, z); hs.push(h); if (h !== hs[0]) flat = false; if (wet && plan.ground[Math.min(NZ - 1, Math.max(0, Math.floor((z - WORLD.z0) / CELL))) * NX + Math.min(NX - 1, Math.floor((x - WORLD.x0) / CELL))] !== G.nước) wet = false; }
+    for (const z of zs) for (const x of xs) { const h = height(x, z); hs.push(h); if (h !== hs[0]) flat = false; if (wet && plan.ground[Math.min(NZ - 1, Math.max(0, Math.floor((z - WORLD.z0) / CELL))) * NX + Math.min(NX - 1, Math.floor((x - WORLD.x0) / CELL))] !== G.nước) wet = false; }
     if (wet) continue;
-    const n = flat ? 1 : CHUNK;
-    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { pos.push(x0 + (i * CHUNK) / n, flat ? hs[0] : hs[j * (CHUNK + 1) + i], z0 + (j * CHUNK) / n); if (i < n && j < n) { const k = j * (n + 1) + i; ix.push(k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2); } }
+    if (flat) { xs = [x0, x0 + CHUNK]; zs = [z0, z0 + CHUNK]; }
+    const n = xs.length;
+    zs.forEach((z, j) => xs.forEach((x, i) => { pos.push(x, flat ? hs[0] : hs[j * n + i], z); if (i < n - 1 && j < zs.length - 1) { const k = j * n + i; ix.push(k, k + n, k + 1, k + 1, k + n, k + n + 1); } }));
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); g.computeBoundingSphere();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(ix); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; grp.add(m);
   }
   // đáy biển và đáy hào

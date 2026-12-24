@@ -1,4 +1,5 @@
 // Công trình lớn, tàu và đồ đường phố của thành Aethelport. Mặt trước quay về +z, gốc ở giữa chân.
+import { SLUM_BITS } from './slum.js';
 import * as THREE from 'three';
 import { GOLD, IRON } from '../map/town.js';
 import { propFn } from '../map/props.js';
@@ -236,7 +237,7 @@ export const LANDMARKS = {
 };
 const old = (name) => (k) => propFn(name)(k);
 export const PROPS = {
-  'tượng vua': kingStatue, 'đèn đường': lampPost, 'chậu lửa': brazier, 'ghế': bench, 'bảng tin': noticeBoard, 'dây cờ': buntings(9.4), 'dây phơi': laundryLine, 'rác': rubbish, 'giậu': hedge, 'cây cảnh': topiary, 'rào sắt': ironFence, 'rào ván': woodFence, 'cọc tàu': bollard, 'thuyền úp': boatRack, 'đống hàng': cargoStack, 'bồn hoa': planterBox,
+  'tượng vua': kingStatue, 'đèn đường': lampPost, 'chậu lửa': brazier, 'ghế': bench, 'bảng tin': noticeBoard, 'dây cờ': buntings(9.4), 'dây phơi': laundryLine, 'rác': rubbish, ...SLUM_BITS, 'giậu': hedge, 'cây cảnh': topiary, 'rào sắt': ironFence, 'rào ván': woodFence, 'cọc tàu': bollard, 'thuyền úp': boatRack, 'đống hàng': cargoStack, 'bồn hoa': planterBox,
   'cây sồi': tree('env/tree_oak.png', 4.6, 5.3, 0.1), 'cây dương': tree('env/tree_birch.png', 2.9, 4.8, 0.1), 'cây quả': tree('env/tree_fruit.png', 3.6, 4.3, 0.1), 'cây thông': tree('hd2d/octo/pine_0.png', 3.4, 7.8, 0.1), 'cây thông to': tree('hd2d/octo/pine_2.png', 4, 9.3, 0.1), 'anh đào': tree('hd2d/octo/dawn_cherry.png', 5.6, 5.6, 0.35), 'bụi': tree('env/bush.png', 1.4, 1.2, 0.05), 'khóm cỏ': tree('hd2d/octo/grass_clump.png', 1.2, 0.8, 0.08), 'liễu tím': tree('env/tree_willow.png', 3.6, 4.2, 0.1),
   'bến đá': pier(16), 'mép cảng': quay, 'cầu hào': bridgeStone, 'bờ hào': moatBank, 'dốc giữa': rampSide(2.4, 12), 'dốc trong': rampSide(2.8, 12),
   'tàu chiến': galleon(true, '#24508a'), 'tàu buôn': galleon(true, '#8f3a30'), 'tàu ra khơi': galleon(false, '#24508a'),

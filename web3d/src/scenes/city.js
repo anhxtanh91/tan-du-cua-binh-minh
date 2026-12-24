@@ -7,6 +7,7 @@ import { Q } from '../engine/game.js';
 import { SurfSound } from '../engine/audio.js';
 import { TexArray } from '../city/cityTex.js';
 import { Batch, night } from '../city/batch.js';
+import { PORT } from '../city/port.js';
 import { GARDEN } from '../city/garden.js';
 import { HOMES, SHOPS } from '../city/homes.js';
 import { LANDMARKS, PROPS } from '../city/landmarks.js';
@@ -42,7 +43,7 @@ export class City {
     await Promise.all([preload(['anim8/kael.png']), this.tex.load(TREES), this.crowd.load(), document.fonts?.ready]);
     const P = this.plan = makePlan(), b = this.batch = new Batch(this.scene, this.tex);
     for (const T of [HOMES, SHOPS, LANDMARKS]) for (const k in T) b.define(k, T[k][2]);
-    for (const T of [PROPS, WALLS, GARDEN]) for (const k in T) b.define(k, T[k]);
+    for (const T of [PROPS, WALLS, GARDEN, PORT]) for (const k in T) b.define(k, T[k]);
     for (const q of P.gates) b.define(`cổng ${q.r}${q.g}`, gate(q.kind, q.text));
     for (const it of P.items) b.add(it.id, it.x, it.z, it);
     b.build();
@@ -50,7 +51,7 @@ export class City {
     this.ground = await buildGround(this.scene, P);
   }
   /** Điểm đứng ngay trước cửa một căn nhà. */
-  doorOf(h) { const m = this.batch.model(h.id); return { x: h.x + m.door, z: h.z + Math.max(h.d / 2, m.box.max.z) + 0.55 }; }
+  doorOf(h) { const m = this.batch.model(h.id); const k = h.it.s, u = m.door * k, v = Math.max(h.d / 2, h.ry ? 0 : m.box.max.z) + 0.55, c = Math.cos(h.ry), s = Math.sin(h.ry); return { x: h.x + u * c + v * s, z: h.z - u * s + v * c }; }
   start() {
     const g = this.g, s = this.scene, ui = g.ui, P = this.plan;
     g.renderer.toneMapping = THREE.ACESFilmicToneMapping;

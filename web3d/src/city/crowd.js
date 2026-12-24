@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { BASE, shared } from '../materials.js';
 import { cutHeight } from './batch.js';
 import { height } from './plan.js';
+import { cargoArt } from './port.js';
 import { TALK, makePeople } from './people.js';
 
-const PX = 0.035, CELLP = 64, MAX = 420, NEAR = 58;
+const PX = 0.035, CELLP = 64, MAX = 560, NEAR = 58;
 const ACT_ROWS = ['hammer', 'sweep', 'water', 'hoe', 'pray', 'sit', 'eat', 'read', 'talk', 'hawk', 'stretch', 'knit', 'play', 'draw_water', 'lamp', 'lift', 'doze', 'stir', 'chop', 'wave'];
 const FPS = { hammer: 10, chop: 9, hoe: 8, sweep: 8, water: 7, pray: 4, sit: 4, eat: 6, read: 4, talk: 7, hawk: 8, stretch: 5, knit: 8, play: 12, draw_water: 7, lamp: 6, lift: 6, doze: 3, stir: 7, wave: 8 };
 /** Bộ hình: neck là hàng điểm ảnh dưới cằm (dưới đó mới nhuộm áo), gain: áo gốc tối thì nhuộm sáng lên chừng ấy, acts là các động tác lấy từ ext/. */
@@ -52,9 +53,10 @@ export class Crowd {
     let seed = 5;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     for (const p of this.people) {
-      p.s = SHEETS[p.sheet]; p.c = new THREE.Color(p.tint).multiplyScalar((p.s.gain ?? 1) * (p.crown ? 1.5 : 1)); p.t = rnd() * 12; p.dir = 0; p.hidden = false; p.i = -1; p.wait = 0; p.leg = 0; p.big = p.beast ? 1 : (['girl', 'boy1'].includes(p.sheet) ? 1 : 0.97 + rnd() * 0.07);
+      p.s = SHEETS[p.sheet]; p.c = new THREE.Color(p.tint).multiplyScalar((p.s.gain ?? 1) * (p.crown ? 1.5 : 1)); p.t = rnd() * 12; p.look = ['farmer', 'hanna', 'girl', 'boy1', 'bram'].includes(p.sheet) ? (p.stripe && rnd() < 0.7 ? 6 + Math.floor(rnd() * 2) : Math.floor(rnd() * 6)) * 100 : 0; p.dir = 0; p.hidden = false; p.i = -1; p.wait = 0; p.leg = 0; p.big = p.beast ? 1 : (['girl', 'boy1'].includes(p.sheet) ? 1 : 0.97 + rnd() * 0.07);
+      if (p.route) { p.x = p.route.pts[0].x; p.z = p.route.pts[0].z; p.y = p.route.pts[0].y; p.leg = 0; p.way = 1; p.hidden = true; }
       p.sched = p.sched.filter(([, act, at]) => act === 'nhà' || at);
-      p.x = p.home?.x ?? 0; p.z = p.home?.z ?? 0; p.y = 0;
+      if (!p.route) { p.x = p.home?.x ?? 0; p.z = p.home?.z ?? 0; p.y = 0; }
     }
     const g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(64, 64).translate(0, 27, 0).scale(PX, PX, PX);
     for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, pl.attributes[k]);
@@ -70,8 +72,16 @@ export class Crowd {
           if (tx.a < 0.5) discard;
           vec3 sr = sqrt(tx.rgb); float gr = sr.g / max(sr.r, 0.01), l = dot(tx.rgb, vec3(0.3, 0.6, 0.1));
           float skin = step(0.56, sr.r) * step(gr, 0.84) * step(0.48, gr) * step(sr.b, sr.g + 0.02);
-          float cloth = step(vC.x, floor(vC.y)) * step(1.0, vC.x) * (1.0 - skin) * vTn.a;
-          diffuseColor.rgb = mix(tx.rgb, vTn.rgb * (l * 2.1 + 0.012), cloth);`);
+          float cell = floor(vC.x + 0.5), look = floor(cell / 100.0), neck = cell - look * 100.0;
+          float sea = step(1.5, vTn.a), cloth = step(neck, floor(vC.y)) * step(1.0, neck) * (1.0 - skin) * (vTn.a - 2.0 * sea);
+          // áo thuỷ thủ: thân kẻ ngang, quần sẫm
+          float rowY = floor(vC.y) - neck;
+          vec3 dye = mix(vTn.rgb, rowY > 10.0 ? vec3(0.05, 0.07, 0.13) : mod(rowY, 4.0) < 2.0 ? vec3(0.8, 0.77, 0.7) : vTn.rgb, sea);
+          diffuseColor.rgb = mix(tx.rgb, dye * (l * 2.1 + 0.012), cloth);
+          // màu tóc riêng từng người; 6, 7: khăn trùm đầu của dân biển
+          float hair = step(0.5, look) * step(floor(vC.y), neck - 1.0) * (1.0 - skin) * step(sr.b * 1.06, sr.r);
+          vec3 hue = look < 1.5 ? vec3(0.09, 0.075, 0.08) : look < 2.5 ? vec3(0.62, 0.4, 0.13) : look < 3.5 ? vec3(0.5, 0.17, 0.05) : look < 4.5 ? vec3(0.42, 0.4, 0.38) : look < 5.5 ? vec3(0.16, 0.08, 0.04) : rowY > -9.0 ? vec3(0.09, 0.06, 0.05) : look < 6.5 ? vec3(0.5, 0.05, 0.04) : vec3(0.06, 0.13, 0.3);
+          diffuseColor.rgb = mix(diffuseColor.rgb, hue * (l * 4.0 + 0.02), hair);`);
     };
     // ảnh đã lật dọc sẵn khi gộp nên hàng 0 nằm trên cùng
     this.mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); this.mat.onBeforeCompile = vert(true); this.mat.customProgramCacheKey = () => 'dân';
@@ -81,7 +91,9 @@ export class Crowd {
     const c = document.createElement('canvas'); c.width = c.height = 32; const q = c.getContext('2d'), gr = q.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(0,0,0,0.42)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = gr; q.fillRect(0, 0, 32, 32);
     this.blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.85, 0.48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }), MAX);
     this.blob.frustumCulled = false; this.m4 = new THREE.Matrix4();
-    scene.add(this.mesh, this.blob);
+    const art = cargoArt();
+    this.packs = [0, 1, 2, 3, 4].map((i) => { const t = new THREE.CanvasTexture(art); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(0.2, 1); t.offset.set(i / 5, 0); const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.7, 0.63), new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide }), 60); m.frustumCulled = false; m.castShadow = true; m.renderOrder = 3; m.count = 0; return m; });
+    scene.add(this.mesh, this.blob, ...this.packs);
     return this;
   }
 
@@ -101,6 +113,7 @@ export class Crowd {
   settle(min) {
     for (const p of this.people) {
       if (p.patrol) { p.on = this.duty(p, min); p.hidden = !p.on; this.beat(p, Math.random() * 40); continue; }
+      if (p.route) { p.hidden = !this.duty(p, min); const L = p.route.pts, k = Math.floor(Math.random() * L.length), q = L[k]; p.x = q.x; p.y = q.y; p.z = q.z; p.leg = k; p.way = k === L.length - 1 ? -1 : k ? (Math.random() < 0.5 ? 1 : -1) : 1; p.idle = Math.random() * 4; p.doing = q.act; p.moving = false; continue; }
       const i = this.slot(p, min); p.i = i; const [, act, at] = p.sched[i];
       p.act = act; p.loop = act.startsWith('vòng:') ? (Array.isArray(at) ? at : [at]) : null; p.doing = p.loop ? act.slice(5) : act;
       p.leg = p.loop ? Math.floor(Math.random() * p.loop.length) : 0;
@@ -108,7 +121,7 @@ export class Crowd {
       p.ask = null; p.goal = act === 'nhà' ? p.home : p.loop ? p.loop[p.leg] : at; this.arrive(p); p.wait *= Math.random(); p.y = height(p.x, p.z);
     }
   }
-  duty(p, min) { const [a, b] = p.patrol.hours, h = min / 60; return a < b ? h >= a && h < b : h >= a || h < b; }
+  duty(p, min) { const [a, b] = (p.patrol ?? p.route).hours, h = min / 60; return a < b ? h >= a && h < b : h >= a || h < b; }
   /** Lính tuần đi dọc lộ trình vẽ sẵn. */
   beat(p, dt) {
     const w = p.patrol, { L, len, loop } = w.route;
@@ -125,11 +138,31 @@ export class Crowd {
     p.dir = dir8(ux * w.dir, uz * w.dir);
   }
 
+  /** Đi qua lại dọc đường gấp khúc có độ cao, dừng ở những điểm có việc. */
+  haul(p, dt) {
+    const L = p.route.pts;
+    if (p.idle > 0) { p.idle -= dt; p.moving = false; if (p.idle > 0) return; p.idle = 0; }
+    if (L.length < 2) { p.idle = 30; p.doing = L[0].act; return; }
+    let d = dt * p.speed;
+    p.moving = true;
+    while (d > 0) {
+      if (p.leg + p.way < 0 || p.leg + p.way >= L.length) p.way *= -1;
+      const q = L[p.leg + p.way], dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, l = Math.hypot(dx, dy, dz);
+      if (Math.hypot(dx, dz) > 0.05) p.dir = dir8(dx, dz);
+      if (l > d) { p.x += (dx / l) * d; p.y += (dy / l) * d; p.z += (dz / l) * d; return; }
+      p.x = q.x; p.y = q.y; p.z = q.z; p.leg += p.way; d -= l;
+      if (q.wait) { p.idle = q.wait * (0.7 + Math.random() * 0.6); p.doing = q.act; p.moving = false; if (p.leg === 0 || p.leg === L.length - 1) p.way = p.leg ? -1 : 1; if (L.length === 2) p.dir = [0, 1, 7, 6, 2][Math.floor(Math.random() * 5)]; return; }
+    }
+  }
+  /** Kiện hàng trên đầu người p. */
+  carry(kind, p) { const m = this.packs[kind]; if (m.count >= 60) return; const u = this.U.uPull.value; m.setMatrixAt(m.count++, this.m4.makeTranslation(p.x + u.x, p.y + 1.42 + u.y + (p.moving ? Math.abs(Math.sin(p.t * 1.1)) * 0.035 : 0), p.z + u.z + 0.05)); m.instanceMatrix.needsUpdate = true; }
+
   update(dt, min, view, camera, kael) {
     this.world.step(3000);
     const A = this.buf.array;
     this.U.uPull.value.subVectors(camera.position, view).normalize().multiplyScalar(0.45);
     let n = 0;
+    for (const m of this.packs) m.count = 0;
     for (const p of this.people) {
       const dv = Math.hypot(p.x - view.x, p.z - view.z), close = dv < NEAR;
       if (p.patrol) {
@@ -138,16 +171,23 @@ export class Crowd {
         if (p.hidden) { if (dt && !close) this.beat(p, dt); continue; }
         if (p !== this.talking) this.beat(p, dt);
         p.y = p.patrol.y ?? height(p.x, p.z);
+      } else if (p.route) {
+        const on = this.duty(p, min);
+        if (on !== !p.hidden && (dv > 45 || !close || (p.idle && !p.leg))) p.hidden = !on;
+        if (p.hidden) continue;
+        if (p !== this.talking) this.haul(p, dt);
       } else if (p !== this.talking) this.live(p, dt, min, view, close);
       if (p.hidden || !close || n >= MAX) continue;
       if (p.patrol?.y != null && p.z > kael.pos.z + 0.6 && p.y - kael.pos.y > cutHeight(p.z - kael.pos.z)) continue;      // đoạn tường đang hạ xuống thì lính trên đó cũng ẩn
-      if (p.patrol?.y == null) { const y = height(p.x, p.z); p.y += (y - p.y) * Math.min(1, dt * 14 + (Math.abs(y - p.y) > 1.5 ? 1 : 0)); }
+      if (p.patrol?.y == null && !p.route) { const y = height(p.x, p.z); p.y += (y - p.y) * Math.min(1, dt * 14 + (Math.abs(y - p.y) > 1.5 ? 1 : 0)); }
       p.t += dt * (p.moving ? 7.2 * Math.max(1, p.speed * 0.55) : 6);
-      const act = !p.moving && p.s.at[p.doing], s = p.s;
+      const act = !p.moving && p.s.at?.[p.doing], s = p.s;
       let layer = s.layer, col = Math.floor(p.t) % 12, row = p.moving ? p.dir + 8 : p.dir;
       if (act && p !== this.talking) { layer = act[0]; col = act[1] + (Math.floor((p.t / 6) * (FPS[p.doing] ?? 6) * 0.5) % 6); row = act[2] + D4[p.dir]; }
       const o = n * 12;
-      A[o] = p.x; A[o + 1] = p.y; A[o + 2] = p.z; A[o + 3] = p.big; A[o + 4] = layer; A[o + 5] = col; A[o + 6] = row; A[o + 7] = s.neck ?? 0; A[o + 8] = p.c.r; A[o + 9] = p.c.g; A[o + 10] = p.c.b; A[o + 11] = p.k * (p.guard ? 0.45 : 0.86);
+      A[o] = p.x; A[o + 1] = p.y; A[o + 2] = p.z; A[o + 3] = p.big; A[o + 4] = layer; A[o + 5] = col; A[o + 6] = row; A[o + 7] = (s.neck ?? 0) + p.look; A[o + 8] = p.c.r; A[o + 9] = p.c.g; A[o + 10] = p.c.b; A[o + 11] = p.k * (p.guard ? 0.45 : 0.86) + (p.stripe ? 2 : 0);
+      // hàng đang vác
+      if (p.load !== undefined && p.moving && p.leg !== p.from) this.carry(p.load, p); else if (p.route?.load !== undefined && p.way === p.route.way && !p.idle) this.carry(p.route.load, p);
       this.blob.setMatrixAt(n, this.m4.makeTranslation(p.x, p.y + 0.03, p.z + 0.04));
       n++;
     }

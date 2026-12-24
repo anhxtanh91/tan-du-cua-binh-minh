@@ -71,3 +71,21 @@ export const gate = (q, text) => (k) => {
 };
 export const WALLS = {};
 for (const q of Object.keys(KIND)) { for (const v of [0, 1, 2]) WALLS[`tường ${q} ${v}`] = segment(q, v); WALLS[`tháp ${q}`] = tower(q); }
+
+/** Tường kè thềm phố, dài 4 m, gốc ở mép thềm, mặt +z quay ra ngoài. h: độ cao thềm; fine: đá trắng lan can con tiện. */
+const retaining = (h, fine) => (k) => {
+  k.box(fine ? 'white' : 'bigblock', 0, -0.5, 0, 4.02, h + 0.48, 0.5); k.box(fine ? 'ashlar' : 'rock', 0, -0.2, 0.2, 4.02, 0.42, 0.34);
+  k.box('ashlar', 0, h - 0.06, 0.02, 4.02, 0.16, 0.66, { t: 1.1 });
+  if (fine) { for (let i = 0; i < 8; i++) k.lathe('white', -1.75 + i * 0.5, h + 0.1, 0, [[0.09, 0], [0.12, 0.14], [0.05, 0.3], [0.09, 0.44], [0, 0.44]], { n: 7 }); k.box('white', 0, h + 0.54, 0, 4.02, 0.12, 0.34, { t: 1.05 }); k.box('white', -2, h + 0.1, 0, 0.42, 0.74, 0.42); k.lump('white', -2, h + 0.98, 0, 0.17); } else {
+    k.box('ashlar', -2, h + 0.1, 0, 0.44, 0.6, 0.44); k.box('rock', -2, h + 0.7, 0, 0.52, 0.1, 0.52); for (const y of [0.24, 0.5]) k.box('beam', 0, h + y, 0, 3.6, 0.09, 0.08, { grain: 1 }); k.box('beam', 0, h + 0.1, 0, 0.1, 0.52, 0.1);
+    k.card('ivy', 0.9, h - 1.3, 0.3, 1, 1.45); k.card('ivy', -0.7, h - 0.8, 0.3, 0.7, 0.95, { t: 1.15 });
+  }
+};
+/** Bậc thang khoét vào thềm: gốc ở chân bậc, leo về -z; hai bên có tường nghiêng. */
+const steps = (h, fine) => (k) => {
+  const L = h * 2, n = Math.round(h / 0.2), d = L / n, m = fine ? 'white' : 'ashlar';
+  for (let i = 0; i < n; i++) { k.box(m, 0, -0.3, -(i + 0.5) * d, 3.6, (h * (i + 1)) / n + 0.3 - 0.04, d + 0.02, { t: 0.92 + (i % 2) * 0.06 }); k.box(m, 0, (h * (i + 1)) / n - 0.05, -i * d - 0.06, 3.6, 0.06, 0.16, { t: 1.18 }); }
+  const a = Math.atan2(h, L), l = Math.hypot(h, L);
+  for (const s of [-1, 1]) { k.box(fine ? 'white' : 'bigblock', s * 1.86, -0.3, -L / 2, 0.3, h + 0.3, L); k.box('ashlar', s * 1.86, h / 2 + 0.42, -L / 2, 0.36, 0.13, l + 0.1, { rx: a, t: 1.1 }); for (let i = 0; i <= 4; i++) k.rod(fine ? 'white' : 'beam', s * 1.86, (h * i) / 4 - 0.05, -(L * i) / 4, 0.05, 0.52, { n: 6 }); k.box(m, s * 1.86, 0, 0.02, 0.5, 0.95, 0.5); k.box('rock', s * 1.86, 0.95, 0.02, 0.58, 0.1, 0.58); k.lump(fine ? 'white' : 'rock', s * 1.86, 1.2, 0.02, 0.19); }
+};
+WALLS['kè thô 1.6'] = retaining(1.6, false); WALLS['kè đẹp 1.4'] = retaining(1.4, true); WALLS['bậc thô 1.6'] = steps(1.6, false); WALLS['bậc đẹp 1.4'] = steps(1.4, true);

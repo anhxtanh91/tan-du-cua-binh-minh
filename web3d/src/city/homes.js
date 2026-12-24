@@ -2,9 +2,10 @@
 // Mặt trước quay về +z, gốc ở giữa chân nhà. Mép trên cửa đi luôn ngang mép trên cửa sổ tầng trệt.
 import * as THREE from 'three';
 import { GOLD, IRON, townFn } from '../map/town.js';
+import { SLUM, rnd } from './slum.js';
 
 const PI = Math.PI, HALF = PI / 2;
-export const rnd = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+export { rnd };
 
 /** Biển hiệu gỗ có chữ gắn trước mặt nhà; w rộng, chữ đọc được từ máy quay. */
 export function sign(k, text, x, y, z, w = 2.6, h = w / 3) { k.box('beam', x, y - 0.05, z, w + 0.16, h + 0.1, 0.08, { grain: 1, t: 1.1 }); k.card('biển:' + text, x, y, z + 0.05, w, h); for (const s of [-1, 1]) k.box(IRON, x + s * w * 0.32, y + h, z - 0.02, 0.05, 0.28, 0.05); }
@@ -88,61 +89,6 @@ export function hip(k, mat, x, y, z, w, d, h, flat = 0) {
   if (flat) k.box(mat, x, y + h, z, w - a * 2, 0.08, d - a * 2, { t: 0.85 }); else if (w > d) k.box(mat, x, y + h - 0.02, z, w - d + 0.2, 0.16, 0.24, { t: 0.75 });
 }
 
-// ------------------------------------------------------------------ khu ổ chuột: ván xám, tôn vá, vách nghiêng
-function shack(o) {
-  return (k) => {
-    const { w, d, h, wall, roof, lean = 0.02, seed, door = 0.5, patch = false } = o, f = d / 2;
-    k.turn(lean, () => {
-      k.box(wall, 0, 0, 0, w, h, d, { t: 0.8 });
-      for (const s of [-1, 1]) for (const q of [-1, 1]) k.box('driftwood', s * (w / 2), -0.1, q * f, 0.16, h + 0.3, 0.16, { grain: 1, t: 0.85 });
-      // mái một dốc ra phố, lợp vá, chặn đá
-      const a = 0.32, L = d / Math.cos(a) + 0.7, y = h + Math.tan(a) * f;
-      k.box(roof, 0, y - 0.02, 0.05, w + 0.6, 0.11, L, { rx: a, t: 0.62 });
-      if (patch) k.box('patch', -w * 0.18, y + 0.06, 0.2, w * 0.5, 0.06, L * 0.55, { rx: a, t: 0.7 });
-      for (const s of [-1, 1]) k.at(s * (w / 2 - 0.04), h, 0, HALF, () => k.slab(wall, [[-f, 0], [f, 0], [s > 0 ? f : -f, Math.tan(a) * d]], -0.04, 0.08));
-      k.box(wall, 0, h, -f + 0.04, w, Math.tan(a) * d, 0.08);
-      for (let i = 0; i < 3; i++) k.lump('rock', (rnd(seed + i) - 0.5) * w * 0.9, y + 0.13 + (rnd(seed + i) - 0.5) * 0.1, (rnd(seed + i + 4) - 0.5) * 0.7, 0.15, 0.1, 0.13, { rough: 0.5, seed: i });
-      const x = door * (w / 2 - 0.6), top = 1.62; k.doorAt = x;
-      k.box('dark', x, 0, f + 0.01, 0.8, top, 0.03);
-      k.at(x - 0.38, 0, f + 0.04, -0.35, () => k.box('greyplank', 0.36, 0.05, 0, 0.72, top - 0.1, 0.06, { t: 0.8 }));
-      k.box('driftwood', x, top, f + 0.05, 1.05, 0.12, 0.1, { grain: 1 });
-      const wx = -door * (w / 2 - 0.65); k.card('warm', wx, top - 0.62, f + 0.02, 0.55, 0.62); for (const q of [-0.3, 0.3]) k.box('driftwood', wx + q, top - 0.68, f + 0.05, 0.08, 0.76, 0.08, { grain: 1 }); k.box('driftwood', wx, top - 0.3, f + 0.06, 0.62, 0.08, 0.05, { rz: 0.15, grain: 1 });
-      for (let i = 0; i < 3; i++) k.box('greyplank', (rnd(seed + i * 3) - 0.5) * w * 0.8, 0.25 + rnd(seed + i) * 0.6, f + 0.03, 0.22, 0.95, 0.04, { rz: (rnd(seed + i * 5) - 0.5) * 0.5, grain: 1, t: 1.1 });
-    });
-  };
-}
-/** Nhà trọ xập xệ hai ba tầng chồng nhau, thang ngoài, dây phơi. */
-function tenement(o) {
-  return (k) => {
-    const { w, d, n, seed } = o, f = d / 2;
-    let y = 0;
-    for (let i = 0; i < n; i++) {
-      const h = 2.15, off = (rnd(seed + i) - 0.5) * 0.35, W = w + (i ? 0.25 : 0), mat = ['mudwall', 'greyplank', 'driftwood'][(i + seed) % 3];
-      k.at(off, y, 0, (rnd(seed + i * 2) - 0.5) * 0.04, () => {
-        k.box(mat, 0, 0, i * 0.08, W, h, d + i * 0.16);
-        for (const q of [0, h - 0.12]) k.box('driftwood', 0, q, f + i * 0.16 + 0.03, W + 0.15, 0.14, 0.12, { grain: 1, t: 0.85 });
-        for (const x of [-W / 2, W / 2]) k.box('driftwood', x, 0, f + i * 0.16, 0.15, h, 0.15, { grain: 1, t: 0.8 });
-        const m = Math.max(2, Math.round(w / 1.5));
-        for (let q = 0; q < m; q++) { const x = (q - (m - 1) / 2) * (w / m), z = f + i * 0.16 + 0.02; if (!i && q === 0) { k.doorAt = x; k.box('dark', x, 0, z, 0.8, 1.6, 0.03); k.at(x + 0.4, 0, z + 0.03, 0.4, () => k.box('greyplank', -0.36, 0.05, 0, 0.72, 1.5, 0.06, { t: 0.85 })); k.box('driftwood', x, 1.6, z + 0.03, 1, 0.12, 0.1, { grain: 1 }); } else { k.card(rnd(seed + q + i * 4) < 0.7 ? 'warm' : 'dark', x, 0.9, z, 0.55, 0.7); k.box('driftwood', x, 0.82, z + 0.05, 0.75, 0.08, 0.14); k.box('driftwood', x, 1.58, z + 0.03, 0.75, 0.09, 0.09); if (rnd(seed + q) < 0.5) k.box('greyplank', x - 0.42, 0.88, z + 0.05, 0.32, 0.74, 0.05, { rz: 0.06 }); } }
-      });
-      y += h;
-    }
-    const a = 0.3; k.box('greyplank', 0.05, y + 0.62, 0.15, w + 0.9, 0.12, d + 1.1, { rx: a, t: 0.55 }); k.box('patch', 0.6, y + 0.68, 0.3, w * 0.5, 0.08, d * 0.7, { rx: a, t: 0.7 });
-    for (const s of [-1, 1]) k.at(s * (w / 2), y, 0, HALF, () => k.slab('greyplank', [[-f, 0], [f, 0], [s > 0 ? f : -f, d * 0.31]], -0.04, 0.08, { t: 0.8 })); k.box('greyplank', 0, y, -f, w, d * 0.31, 0.08);
-    // thang ngoài và chiếu nghỉ
-    if (n > 1) { const x = w / 2 + 0.55; for (let i = 0; i < 9; i++) k.box('driftwood', x, 0.2 + i * 0.24, f - 0.15 - i * 0.3, 0.85, 0.07, 0.28, { t: 0.95 }); for (const s of [-1, 1]) k.bar('driftwood', [x + s * 0.42, 0.1, f + 0.05], [x + s * 0.42, 2.3, -f + 0.5], 0.05); k.bar('driftwood', [x + 0.42, 0.95, f + 0.05], [x + 0.42, 3.15, -f + 0.5], 0.035); }
-    k.bar('#6d5a3c', [-w / 2, 3.4, f + 0.45], [w / 2, 3.35, f + 0.45], 0.015, { n: 4 }); k.card('laundry', -0.1, 2.55, f + 0.46, w * 0.8, 0.85);
-  };
-}
-function mudHut(k) {
-  const w = 3.2, d = 3, f = d / 2;
-  k.box('mudwall', 0, 0, 0, w, 1.95, d); for (const x of [-w / 2, w / 2]) k.box('driftwood', x, 0, f, 0.14, 1.95, 0.14, { grain: 1 });
-  k.at(0, 1.95, 0, 0, () => k.gable('thatch', 0, 0, 0, d, w, 1.35, { over: 0.45, ends: 0.35, trim: 'driftwood' }));
-  for (const s of [-1, 1]) k.at(s * (w / 2 - 0.05), 1.95, 0, HALF, () => k.slab('mudwall', [[-f, 0], [f, 0], [0, 1.28]], -0.05, 0.1));
-  k.doorAt = 0.7; k.box('dark', 0.7, 0, f + 0.01, 0.8, 1.6, 0.03); k.box('driftwood', 0.7, 1.6, f + 0.04, 1.05, 0.12, 0.12, { grain: 1 }); k.card('patch', 0.7, 0.05, f + 0.04, 0.78, 1.55);
-  k.card('warm', -0.75, 1, f + 0.02, 0.5, 0.6); k.box('driftwood', -0.75, 0.92, f + 0.05, 0.7, 0.08, 0.12); k.box('driftwood', -0.75, 1.6, f + 0.04, 0.7, 0.1, 0.1);
-}
-
 // ------------------------------------------------------------------ dinh thự quý tộc: đá trắng, cột, mái xanh
 export function colonnade(k, x0, x1, z, y, h, n, r = 0.2, mat = 'white') { for (let i = 0; i < n; i++) { const x = x0 + ((x1 - x0) * i) / (n - 1); k.box(mat, x, y, z, r * 2.6, 0.2, r * 2.6, { t: 0.95 }); k.rod(mat, x, y + 0.2, z, r, h - 0.45, { top: r * 0.85, n: 10 }); k.box(mat, x, y + h - 0.25, z, r * 2.7, 0.25, r * 2.7); } }
 export function pediment(k, w, y, z, h, d, mat = 'white', crest = 'crest') { k.box(mat, 0, y, z, w + 0.4, 0.3, d + 0.3); k.slab(mat, [[-w / 2 - 0.1, y + 0.3], [w / 2 + 0.1, y + 0.3], [0, y + 0.3 + h]], z - d / 2, d); for (const s of [-1, 1]) k.box(mat, s * w / 4, y + 0.3 + h / 2 - 0.04, z + 0.05, Math.hypot(w / 2, h) + 0.35, 0.18, d + 0.4, { rz: -s * Math.atan2(h, w / 2), t: 1.05 }); if (crest) k.card(crest, 0, y + 0.42, z + d / 2 + 0.03, h * 0.72, h * 0.78); }
@@ -169,13 +115,7 @@ function mansion(o) {
 const T = '#4a8f98', R = '#9a4a38', G = '#5a7f4a', B = '#4a6a96';
 /** [rộng, sâu, hàm dựng, sức chứa]. Tường 'wash' và mái 'roof'/'slates' nhuộm màu riêng cho từng căn. */
 export const HOMES = {
-  // ổ chuột
-  'lều ván 1': [3.2, 2.9, shack({ w: 3, d: 2.7, h: 1.95, wall: 'greyplank', roof: 'driftwood', seed: 1, lean: 0.02, patch: true })],
-  'lều ván 2': [2.8, 2.9, shack({ w: 2.6, d: 2.7, h: 2.05, wall: 'driftwood', roof: 'greyplank', seed: 5, lean: -0.035, door: -0.5 })],
-  'lều ván 3': [3.7, 2.9, shack({ w: 3.5, d: 2.7, h: 1.9, wall: 'mudwall', roof: 'greyplank', seed: 9, lean: 0.012, door: -0.6, patch: true })],
-  'nhà vách đất': [3.4, 3.1, mudHut],
-  'nhà chồng 1': [4.6, 3.3, tenement({ w: 3.7, d: 3, n: 2, seed: 2 })],
-  'nhà chồng 2': [5.4, 3.3, tenement({ w: 4.4, d: 3, n: 3, seed: 6 })],
+  ...SLUM,
   // nhà thợ thuyền
   'nhà thợ 1': [4.4, 4.5, (k) => house(k, { w: 4.3, d: 4.4, floors: [2.75], ground: 'rock', pitch: 2.3, frame: 'beam', seed: 1, shut: R })],
   'nhà thợ 2': [4.1, 4.5, (k) => house(k, { w: 4, d: 4.3, floors: [2.75, 2.1], ground: 'rock', upper: 'clap', ridge: 'z', pitch: 2, frame: 'beam', door: 0.6, seed: 2 })],
