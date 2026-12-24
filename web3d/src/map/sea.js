@@ -5,10 +5,12 @@ import { customLambert } from '../bake.js';
 import { shared, tex } from '../materials.js';
 import { SurfSound } from '../engine/audio.js';
 
-export const SEA = 0.3;                      // mặt biển thấp hơn mặt đất
+export const SEA = 1.2;                      // mặt biển thấp hơn mặt đất, thấp hơn sông vẽ bằng cọ để sông chảy xuôi ra biển
 export const BEACH = 3;                      // bề rộng bãi cát dốc xuống mép nước
 export const FAR = 12;                       // xa bờ hơn thế thì đáy bằng, không cần đo tiếp
-export const seaBed = (q) => (q <= 0 ? 0 : q < BEACH ? (SEA * q) / BEACH : Math.min(1.5, SEA + (q - BEACH) * 0.16));
+export const seaBed = (q, sea = SEA) => (q <= 0 ? 0 : q < BEACH ? (sea * q) / BEACH : sea + Math.min(1.2, (q - BEACH) * 0.16));
+/** Độ ẩm của cát theo độ sâu y so với mặt cỏ: đáy sẫm dần, bãi trong tầm sóng thì ẩm. Dùng ở cả terrain.js để chỗ nối không lộ vệt. */
+export const damp = (y) => Math.min(0.85, Math.max(0, (-SEA - y) * 0.8 + 0.16 * THREE.MathUtils.smoothstep(-y, SEA * 0.5, SEA * 0.72)));
 
 /**
  * Đo lại khoảng cách tới bờ của các đỉnh biển quanh khung [x0, z0, x1, z1] (chỉ số đỉnh) rồi nặn lại đáy.
@@ -44,6 +46,13 @@ export function shapeSea(T, [x0, z0, x1, z1], cell, open, before) {
   }
 }
 
+/** Khoảng cách tới bờ (như e.q) của đỉnh sông nằm ngay mép biển phía tây, đo dọc theo mép: hai mặt nước ở hai bên mép nhờ vậy nhấp nhô khớp nhau. */
+export function brim(T, ix, iz, cell) {
+  const wet = (n) => !!T.get(ix, iz + n)?.w, on = wet(0), max = (on ? FAR - BEACH : BEACH) / cell;
+  let n = 1;
+  while (n < max && wet(n) === on && wet(-n) === on) n++;
+  return on ? BEACH + n * cell : BEACH - (n - 1) * cell;
+}
 export const WAVE = /* glsl */`
   uniform float uSwell;
   // x: mặt nước nhô lên (m), y: đỉnh sóng 0..1, z: pha. Đỉnh sóng chạy từ ngoài khơi vào bờ, tới bờ thì đẩy mép nước trườn lên bãi cát.
@@ -56,14 +65,26 @@ export const WAVE = /* glsl */`
     float a = mix(0.13, 0.17, smoothstep(2.0, 6.0, q)) * (1.0 - smoothstep(9.0, 24.0, q) * 0.8) * (1.0 - smoothstep(24.0, 34.0, q));
     return vec3(a * set * min(uSwell, 1.7) * (lift * 1.35 - 0.5), crest, ph);
   }`;
+/** Nước sông suối: q là toạ độ đã chia ô, dep độ sâu, fall độ dốc mặt nước. */
+export const RIVER = /* glsl */`
+  vec4 river_water(vec2 q, float dep, float fall) {
+    const vec3 foam = vec3(0.8, 0.92, 0.9);
+    float flow = vnoise(vec2(q.x * 1.4 - uTime * 0.5, q.y * 3.2 + sin(q.x) * 0.4)) * 0.6 + vnoise(q * 4.5 + vec2(-uTime * 0.9, uTime * 0.25)) * 0.4;
+    float shore = 1.0 - smoothstep(0.02, 0.30, dep + (vnoise(q * 5.0 + uTime * 0.4) - 0.5) * 0.12);
+    vec3 c = mix(vec3(0.12, 0.38, 0.38), vec3(0.018, 0.09, 0.12), smoothstep(0.1, 0.75, dep) * 0.8 + flow * 0.15);
+    float rush = vnoise(vec2(q.x * 5.0, q.y * 5.0) + vec2(vWpos.y * 6.0 + uTime * 5.0));     // nước dốc xuống chỗ thấp: bọt trắng
+    c = mix(c, foam, max(max(step(0.74, flow) * 0.5, shore * 0.55), smoothstep(0.03, 0.14, fall) * (0.08 + 0.6 * step(0.56, rush))));
+    return vec4(c, mix(0.9, 0.97, shore));
+  }`;
 let water;
+/** Nước biển. Thuộc tính đỉnh: shore cách bờ, deepness độ sâu, fresh 0 biển … 1 sông (ở cửa sông), calm độ lặng sóng (mouth.js). */
 export function seaMaterial() {
   if (water) return water;
   const m = customLambert({ abyss: { value: new THREE.Color(0.012, 0.075, 0.15) }, mid: { value: new THREE.Color(0.03, 0.25, 0.32) }, clear: { value: new THREE.Color(0.2, 0.52, 0.48) }, foam: { value: new THREE.Color(0.86, 0.95, 0.94) } }, /* glsl */`
     vec2 p = floor(vWpos.xz * 20.0) / 20.0;
     vec3 wv = sea_wave(p, vShore);
     float dep = vDeep + vRise;
-    if (dep < 0.0) discard;
+    if (dep < 0.0 && vFresh < 0.99) discard;
     vec3 c = mix(clear, mid, smoothstep(0.02, 0.55, dep));
     c = mix(c, abyss, smoothstep(0.5, 1.5, dep) * 0.75);
     // lưng sóng sáng, chân sóng tối; mặt nước lấp lánh
@@ -72,21 +93,22 @@ export function seaMaterial() {
     c += vec3(0.05, 0.09, 0.09) * step(0.7, rip);
     // bọt: vạch trắng trên đỉnh sóng vỡ gần bờ, vệt lưới kéo theo sau, viền bọt ở mép nước
     float lace = vnoise(p * 3.2 + vec2(sin(uTime * 0.3), uTime * 0.12)), fine = vnoise(p * 9.0 + uTime * 0.25);
-    float surf = 1.0 - smoothstep(5.0, 10.5, vShore);
+    float surf = (1.0 - smoothstep(5.0, 10.5, vShore)) * (1.0 - vCalm);
     float lip = step(0.90 - 0.10 * surf + (lace - 0.5) * 0.22, wv.y) * step(0.3, surf + (lace - 0.5) * 0.5);
     float back = smoothstep(0.15, 0.85, wv.y) * step(0.0, -cos(wv.z)) * surf * step(0.60, lace * 0.6 + fine * 0.4);
     float rim = 1.0 - step(0.028 + lace * 0.05, dep), film = (1.0 - smoothstep(0.03, 0.22, dep)) * step(0.52, lace * 0.5 + fine * 0.5);
     float white = max(max(lip, rim), max(back, film) * 0.62);
     c = mix(c, foam, white);
-    diffuseColor = vec4(c, max(mix(0.30, 1.0, smoothstep(0.0, 0.7, dep)), white * 0.92));`, {
-    transparent: true, vertex: 'vShore = shore; vRise = sea_wave(position.xz, shore).x; vDeep = deepness; transformed.y += vRise;',
+    diffuseColor = vec4(c, max(mix(0.30, 1.0, smoothstep(0.0, 0.7, dep)), white * 0.92));
+    if (vFresh > 0.0) diffuseColor = mix(diffuseColor, river_water(p, max(0.0, vDeep), 1.0 - abs(normalize(cross(dFdx(vWpos), dFdy(vWpos))).y)), vFresh);`, {
+    transparent: true, vertex: 'vShore = shore; vFresh = fresh; vCalm = calm; vRise = sea_wave(position.xz, shore).x * (1.0 - fresh); vDeep = deepness; transformed.y += vRise;',
   });
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (s) => {
     prev(s);
-    const io = 'varying float vShore; varying float vRise; varying float vDeep;';
-    s.vertexShader = s.vertexShader.replace('void main() {', `attribute float shore; attribute float deepness; ${io}\n${WAVE}\nvoid main() {`);
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `${io}\n${WAVE}\nvoid main() {`);
+    const io = 'varying float vShore; varying float vRise; varying float vDeep; varying float vFresh; varying float vCalm;';
+    s.vertexShader = s.vertexShader.replace('void main() {', `attribute float shore; attribute float deepness; attribute float fresh; attribute float calm; ${io}\n${WAVE}\nvoid main() {`);
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `${io}\n${WAVE}\n${RIVER}\nvoid main() {`);
   };
   return water = m;
 }
@@ -98,8 +120,8 @@ function sandMaterial(x0, ground) {
     float inland = max(0.0, vWpos.x - uCoast) + j * step(uCoast, vWpos.x);
     if (inland > 5.2) discard;
     vec3 c = texture2D(tSand, vec2(ws.x, -ws.y) * 0.25).rgb * mix(0.74, 1.0, 1.0 - smoothstep(4.6, 5.2, inland) * 0.9);
-    // ẩm và sẫm dần theo độ sâu, cùng công thức với terrain.js (wet) để chỗ nối không lộ vệt
-    float wet = clamp((-0.3 - vWpos.y) * 0.8 + 0.16 * smoothstep(0.05, 0.12, -vWpos.y), 0.0, 0.85);
+    // ẩm và sẫm dần theo độ sâu, cùng công thức với damp() để chỗ nối không lộ vệt
+    float wet = clamp((-${SEA.toFixed(2)} - vWpos.y) * 0.8 + 0.16 * smoothstep(${(SEA * 0.5).toFixed(2)}, ${(SEA * 0.72).toFixed(2)}, -vWpos.y), 0.0, 0.85);
     diffuseColor.rgb = mix(c, c * vec3(0.12, 0.26, 0.28), wet) * forest_shadow(ws);`, { ground });
 }
 
@@ -109,7 +131,7 @@ function sandMaterial(x0, ground) {
  */
 export function buildCoast(zone, x0, cell, z0, z1) {
   const wob = (z) => 0.95 + 0.28 * Math.sin(z * 0.071) + 0.14 * Math.sin(z * 0.19 + 1), Z = -z0, N = Math.round((z1 - z0) / cell), rows = (n) => Math.round((n * (z1 - z0)) / 460);
-  let mouth = null;       // độ xa bờ của từng đỉnh dọc mép x0, 0 là đất
+  let mouth = null, floor = null, still = null;       // độ xa bờ, độ sâu và độ lặng sóng của từng đỉnh dọc mép x0, 0 là đất
   const q = (x, z) => {
     const u = (x0 - x) * wob(z);
     if (!mouth) return u;
@@ -118,50 +140,73 @@ export function buildCoast(zone, x0, cell, z0, z1) {
     for (let k = 0; k <= N && k * cell - cell < best; k++) for (const n of k ? [c - k, c + k] : [c]) if (n >= 0 && n <= N) best = Math.min(best, mouth[n] + Math.hypot(u, n * cell - Z - z));
     return best;
   };
+  /** Độ sâu đáy ngoài mép: ngay mép thì bằng đúng lòng sông, vịnh đã vẽ, ra xa thành đáy biển thường. */
+  const bed = (x, z, o = q(x, z)) => {
+    const d = seaBed(o), t = 1 - (x0 - x) / 9;
+    if (!mouth || t <= 0) return d;
+    const r = Math.min(N, Math.max(0, (z + Z) / cell)), n = Math.min(N - 1, Math.floor(r)), e = floor[n] + (floor[n + 1] - floor[n]) * (r - n);
+    return d + (e - d) * t * t * (3 - 2 * t);
+  };
   const redo = [];
   const grid = (xa, xb, nx, za, zb, nz, f, mat, dry) => {
-    const pos = [], a = [], b = [], ix = [];
+    const pos = [], a = [], b = [], c = [], ix = [];
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       const x = xa + ((xb - xa) * i) / nx, z = za + ((zb - za) * j) / nz, o = f(x, z);
-      pos.push(x, o.y, z); a.push(o.shore ?? 0); b.push(o.deep ?? 0);
+      pos.push(x, o.y, z); a.push(o.shore ?? 0); b.push(o.deep ?? 0); c.push(0);
       if (i < nx && j < nz) { const n = j * (nx + 1) + i; ix.push(n, n + nx + 1, n + 1, n + 1, n + nx + 1, n + nx + 2); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
-    if (!dry) { g.setAttribute('shore', new THREE.Float32BufferAttribute(a, 1)); g.setAttribute('deepness', new THREE.Float32BufferAttribute(b, 1)); }
+    if (!dry) { g.setAttribute('shore', new THREE.Float32BufferAttribute(a, 1)); g.setAttribute('deepness', new THREE.Float32BufferAttribute(b, 1)); g.setAttribute('calm', new THREE.Float32BufferAttribute(c, 1)); g.setAttribute('fresh', new THREE.Float32BufferAttribute(new Float32Array(a.length), 1)); }
     g.setIndex(ix);
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true; m.name = 'ground';
     zone.add(m);
     redo.push(() => {
-      const p = g.attributes.position, s = g.attributes.shore, d = g.attributes.deepness;
-      for (let n = 0; n < p.count; n++) { const o = f(p.getX(n), p.getZ(n)); p.setY(n, o.y); s?.setX(n, o.shore); d?.setX(n, o.deep); }
-      for (const a of [p, s, d]) if (a) a.needsUpdate = true;
+      const p = g.attributes.position, s = g.attributes.shore, d = g.attributes.deepness, e = g.attributes.calm;
+      for (let n = 0; n < p.count; n++) { const o = f(p.getX(n), p.getZ(n)); p.setY(n, o.y); s?.setX(n, o.shore); d?.setX(n, o.deep); e?.setX(n, o.calm); }
+      for (const a of [p, s, d, e]) if (a) a.needsUpdate = true;
       g.computeVertexNormals();
     });
     return m;
   };
   // bãi cát phủ lên cỏ 8 m trong bờ, rồi dốc xuống đáy
   grid(x0, x0 + 8, 1, z0, z1, 1, () => ({ y: 0.03 }), sandMaterial(x0, true), true);
-  grid(x0 - 24, x0, 34, z0, z1, rows(200), (x, z) => ({ y: 0.03 * (x === x0 && q(x, z) < 0.01) - seaBed(q(x, z)) }), sandMaterial(x0, false), true);
-  const s = (x, z) => { const d = q(x, z); return { y: -SEA, shore: d, deep: seaBed(d) - SEA }; };
-  grid(x0 - 40, x0, 72, z0, z1, rows(260), s, seaMaterial()).renderOrder = -1;
+  // 8 m sát mép chia dày bằng lưới địa hình để khớp từng đỉnh; đỉnh ngoài cùng của dải dày nằm đúng trên cạnh của dải thưa
+  const HEM = x0 - 8, thin = rows(260), step = (z1 - z0) / thin;
+  const hem = (f) => (x, z) => {
+    if (x > HEM) return f(x, z);
+    const n = Math.min(thin - 1, Math.floor((z - z0) / step)), t = (z - z0) / step - n, a = f(x, z0 + n * step), b = f(x, z0 + (n + 1) * step), o = {};
+    for (const k in a) o[k] = a[k] + (b[k] - a[k]) * t;
+    return o;
+  };
+  const sand = (x, z) => { const o = q(x, z), d = bed(x, z, o); return { y: 0.03 * (x === x0 && d < 0.01) - d }; };
+  grid(x0 - 24, HEM, 22, z0, z1, thin, sand, sandMaterial(x0, false), true);
+  grid(HEM, x0, 12, z0, z1, N, hem(sand), sandMaterial(x0, false), true);
+  const s = (x, z) => { const o = q(x, z); return { y: -SEA, shore: o, deep: bed(x, z, o) - SEA, calm: mouth && x > HEM ? still[Math.min(N, Math.max(0, Math.round((z + Z) / cell)))] * (1 - (x0 - x) / 8) : 0 }; };
+  grid(x0 - 40, HEM, 58, z0, z1, thin, s, seaMaterial()).renderOrder = -1;
+  grid(HEM, x0, 14, z0, z1, N, hem(s), seaMaterial()).renderOrder = -1;
   grid(x0 - 160, x0 - 40, 1, z0, z1, 1, () => ({ y: -SEA, shore: 40, deep: 1.3 }), seaMaterial()).renderOrder = -1;
   let seen = 0, was = '';
   return (T) => {
-    T.coast ??= (x, z) => { const o = q(x, z); return { y: -seaBed(o), b: 0, slope: 0.1, wet: o > BEACH + 0.01, lev: -SEA }; };
+    T.coast ??= (x, z) => { const o = q(x, z); return { y: -bed(x, z, o), b: 0, slope: SEA / BEACH, wet: o > BEACH + 0.01, lev: -SEA }; };
     if (seen === T.version) return;
     seen = T.version;
-    const ix = Math.round(x0 / cell), m = new Float32Array(N + 1);
+    const ix = Math.round(x0 / cell), m = new Float32Array(N + 1), f = new Float32Array(N + 1), c = new Float32Array(N + 1);
     let any = false;
-    for (let n = 0; n <= N; n++) { const e = T.get(ix, n - Math.round(Z / cell)); if (e?.q) { m[n] = e.q; any = true; } }
-    const now = any ? m.join() : '';
+    for (let n = 0; n <= N; n++) {
+      const e = T.get(ix, n - Math.round(Z / cell));
+      if (!e || (e.q === undefined && e.d > -0.02)) continue;
+      // sông chảy thẳng ra mép cũng là cửa biển; bờ thoải của nó tính theo độ sâu
+      m[n] = e.q ?? brim(T, ix, n - Math.round(Z / cell), cell); f[n] = -e.d; c[n] = T.brine(ix, n - Math.round(Z / cell))[2]; any = true;
+    }
+    const now = any ? `${m.join()};${f.join()};${c.join()}` : '';
     if (now === was) return;
     was = now;
-    mouth = any ? m : null;
-    for (const f of redo) f();
+    mouth = any ? m : null; floor = f; still = c;
+    for (const r of redo) r();
   };
 }
 

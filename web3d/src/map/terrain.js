@@ -7,14 +7,15 @@ import { colliderGeometry } from '../physics.js';
 import { shared, tex } from '../materials.js';
 import { LAND } from './frontier.js';
 import { Mesa } from './mesa.js';
-import { brackish, joinSea } from './mouth.js';
-import { BEACH, FAR, SEA, WAVE, seaBed, seaMaterial } from './sea.js';
+import { brackish, joinSea, stillness } from './mouth.js';
+import { BEACH, FAR, RIVER, SEA, brim, damp, seaBed, seaMaterial } from './sea.js';
 import { eachBay } from './south.js';
 import { Peaks } from './peaks.js';
 
 export const CELL = 0.5;
 const CHUNK = 16;                                   // ô mỗi cạnh của một mảng lưới
 const RECT = { x: -200, z: -172, w: 404, h: LAND.z1 + 174 };  // vùng sửa được (m)
+export const EDGE = LAND.x0 / CELL;                         // cột đỉnh ngoài cùng, từ đó ra là biển của frontier.js
 const NX = RECT.w / CELL, NZ = RECT.h / CELL;
 export const WATER = 0.22;                          // mặt nước mới thấp hơn mặt đất gốc, nếu không chỉnh
 /** Chất liệu mặt đất; 0 là cỏ. */
@@ -92,27 +93,13 @@ function groundMaterial() {
   return m;
 }
 function waterMaterial() {
-  const m = customLambert({ deep: { value: new THREE.Color(0.018, 0.09, 0.12) }, shallow: { value: new THREE.Color(0.12, 0.38, 0.38) }, foam: { value: new THREE.Color(0.8, 0.92, 0.9) }, clear: { value: new THREE.Color(0.2, 0.52, 0.48) }, mid: { value: new THREE.Color(0.03, 0.25, 0.32) } }, /* glsl */`
-    vec2 q = floor(vWpos.xz * 20.0) / 20.0;
-    float flow = vnoise(vec2(q.x * 1.4 - uTime * 0.5, q.y * 3.2 + sin(q.x) * 0.4)) * 0.6 + vnoise(q * 4.5 + vec2(-uTime * 0.9, uTime * 0.25)) * 0.4;
-    float shore = 1.0 - smoothstep(0.02, 0.30, vDeep + (vnoise(q * 5.0 + uTime * 0.4) - 0.5) * 0.12);
-    vec3 c = mix(shallow, deep, smoothstep(0.1, 0.75, vDeep) * 0.8 + flow * 0.15);
-    float fall = 1.0 - abs(normalize(cross(dFdx(vWpos), dFdy(vWpos))).y);   // nước dốc xuống chỗ thấp: bọt trắng
-    float rush = vnoise(vec2(q.x * 5.0, q.y * 5.0) + vec2(vWpos.y * 6.0 + uTime * 5.0));
-    c = mix(c, foam, max(max(step(0.74, flow) * 0.5, shore * 0.55), smoothstep(0.03, 0.14, fall) * (0.08 + 0.6 * step(0.56, rush))));
-    vec4 fresh = vec4(c, mix(0.9, 0.97, shore));
-    if (vSalt > 0.0) {      // gần cửa sông: ngả dần sang màu và độ trong của biển (sea.js)
-      float dep = vDeep + vLift, rip = vnoise(vec2(q.x * 1.6 + uTime * 0.35, q.y * 3.0)) * 0.6 + vnoise(q * 5.0 - uTime * 0.5) * 0.4;
-      float lace = vnoise(q * 3.2 + vec2(sin(uTime * 0.3), uTime * 0.12)), white = 1.0 - step(0.028 + lace * 0.05, dep);
-      vec3 s = mix(clear, mid, smoothstep(0.02, 0.55, dep)) * (0.86 + 0.34 * sea_wave(q, 4.0).y) + vec3(0.05, 0.09, 0.09) * step(0.7, rip);
-      fresh = mix(fresh, vec4(mix(s, foam, white), max(mix(0.30, 1.0, smoothstep(0.0, 0.7, dep)), white * 0.92)), vSalt);
-    }
-    diffuseColor = fresh;`, { transparent: true });
+  const m = customLambert({}, /* glsl */`
+    diffuseColor = river_water(floor(vWpos.xz * 20.0) / 20.0, vDeep, 1.0 - abs(normalize(cross(dFdx(vWpos), dFdy(vWpos))).y));`, { transparent: true });
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (s) => {
     prev(s);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float deepness; attribute float salt; varying float vDeep; varying float vSalt; varying float vLift;').replace('void main() {', `${WAVE}\nvoid main() {`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeep = deepness; vSalt = salt; vLift = salt > 0.0 ? salt * sea_wave(position.xz, 4.0).x : 0.0; transformed.y += vLift;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDeep; varying float vSalt; varying float vLift;').replace('void main() {', `${WAVE}\nvoid main() {`);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float deepness; varying float vDeep;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeep = deepness;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDeep;').replace('void main() {', `${RIVER}\nvoid main() {`);
   };
   return m;
 }
@@ -123,7 +110,7 @@ export class Terrain {
     this.group = group;
     this.mesa = new Mesa(group, world);   // đồi từng mảng, phủ lên trên lưới
     this.peaks = new Peaks(group);        // núi đá
-    this.salt = new Map();  // đỉnh nước sông gần cửa biển, xem mouth.js
+    this.salt = new Map(); this.calm = new Map();  // nước lợ ở cửa sông và chỗ lặng sóng, xem mouth.js
     this.bare = BARE;
     this.v = new Map();     // key -> {d: đắp (+) / đào (-), b: độ cao gốc, p: độ phủ từng chất liệu, w: có nước, s: mặt nước thấp hơn b bao nhiêu, q: (biển) cách bờ bao xa, xem sea.js}
     this.native = this.bay();
@@ -235,13 +222,17 @@ export class Terrain {
     const e = this.v.get(key(ix, iz));
     return e ? (e.w ? e.b - e.s : null) : this.origin(ix, iz, ref).w;
   }
-  /** Độ mặn của nước tại đỉnh; đỉnh bờ khô thì theo nước kề bên. */
-  salty(ix, iz) {
-    if (!this.salt.size) return 0;
-    const s = this.salt.get(key(ix, iz));
-    if (s !== undefined) return s;
-    let m = this.get(ix, iz)?.q !== undefined ? 1 : 0;
-    for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) m = Math.max(m, this.salt.get(key(ix + i, iz + j)) ?? 0);
+  /** Nước tại đỉnh: [độ mặn, khoảng cách tới bờ để tính nhịp sóng, độ lặng sóng]; đỉnh bờ khô thì theo nước kề bên. */
+  brine(ix, iz) {
+    const k = key(ix, iz), e = this.v.get(k), s = this.salt.get(k);
+    if (e?.q !== undefined) return [1, e.q, this.calm.get(k) ?? 0];
+    if (s) return s;
+    let m = [0, 0, 0];
+    for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) {
+      const n = key(ix + i, iz + j), q = this.v.get(n)?.q, o = this.salt.get(n) ?? (q !== undefined && !e?.w ? [1, q, this.calm.get(n) ?? 0] : null);
+      if (o && o[0] > m[0]) m = o;
+    }
+    if (ix === EDGE && e && e.d < -0.02 && m[0]) return [1, brim(this, ix, iz, CELL), m[2]];
     return m;
   }
   /** Mặt nước kéo sang đỉnh khô kề bên: trung bình các đỉnh nước quanh nó, để các ô khớp nhau. */
@@ -260,6 +251,12 @@ export class Terrain {
       if (Math.abs(e.b + e.d - o.y) > 0.02 || (e.w ? o.w === null || Math.abs(e.b - e.s - o.w) > 0.02 : o.w !== null)) return false;
     }
     return true;
+  }
+  /** Đỉnh khô còn nguyên độ cao ở rìa chỗ đào, giáp ô chỉ tô chất liệu: nâng lên như lớp tô bên cạnh, nếu không cỏ gốc lộ thành vạch. */
+  hem(ix, iz, ref) {
+    if (this.v.get(key(ix, iz))?.w || Math.abs(this.corner(ix, iz, ref) - ref) > 0.02) return false;
+    for (const [a, b] of QUAD) { const r = this.cellRef(ix - a, iz - b); if (r !== null && this.plain(ix - a, iz - b, r)) return true; }
+    return false;
   }
   cellRef(ix, iz) {
     if (ix * CELL < LAND.x0) return null;      // từ đó ra là biển của frontier.js
@@ -308,16 +305,16 @@ export class Terrain {
     if (val) this.v.set(k, val); else this.v.delete(k);
     for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1], [1, 1], [1, 0], [0, 1]]) (this.dirty ??= new Set()).add(`${Math.floor((ix + a) / CHUNK)},${Math.floor((iz + b) / CHUNK)}`);
   }
-  /** Dựng lại các mảng lưới có đỉnh vừa đổi. */
-  flush() {
+  /** Dựng lại các mảng lưới có đỉnh vừa đổi. live: đang kéo cọ, chưa cần tính lại chỗ lặng sóng. */
+  flush(live = false) {
     if (this.mesa.dirty) { this.mesa.flush(); this.version = (this.version ?? 0) + 1; }
     if (this.peaks.flush()) this.version = (this.version ?? 0) + 1;
     if (!this.dirty) return;
     this.version = (this.version ?? 0) + 1;
-    const salt = brackish(this, CELL), old = this.salt, stale = (k) => { const [x, z] = unkey(k); for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) this.dirty.add(`${Math.floor((x + a) / CHUNK)},${Math.floor((z + b) / CHUNK)}`); };
-    for (const [k, s] of salt) if (old.get(k) !== s) stale(k);
-    for (const k of old.keys()) if (!salt.has(k)) stale(k);
-    this.salt = salt;
+    const stale = (k) => { const [x, z] = unkey(k); for (let b = -2; b < 2; b++) for (let a = -2; a < 2; a++) this.dirty.add(`${Math.floor((x + a) / CHUNK)},${Math.floor((z + b) / CHUNK)}`); };
+    const diff = (a, b) => { for (const [k, s] of a) if (String(b.get(k)) !== String(s)) stale(k); for (const k of b.keys()) if (!a.has(k)) stale(k); return a; };
+    if (!live) this.calm = diff(stillness(this, EDGE), this.calm);
+    this.salt = diff(brackish(this, CELL, EDGE, (k) => this.calm.get(k) ?? 0), this.salt);
     for (const c of this.dirty) { const [cx, cz] = c.split(',').map(Number); this.build(cx, cz, c); }
     this.dirty = null;
     if (this.data) shared.uDig.value.needsUpdate = true;
@@ -338,7 +335,7 @@ export class Terrain {
   build(cx, cz, id) {
     const old = this.chunks.get(id);
     if (old) { for (const m of old) { this.group.remove(m); m.geometry.dispose(); } this.chunks.delete(id); }
-    const mask = this.mask(), pos = [], nrm = [], soil = [], soil2 = [], moss = [], wet = [], own = [], idx = [], wp = [], wd = [], ws = [], wi = [], sp = [], sd = [], sq = [], si = [], vid = new Map();
+    const mask = this.mask(), pos = [], nrm = [], soil = [], soil2 = [], moss = [], wet = [], own = [], idx = [], wp = [], wd = [], wi = [], sp = [], sd = [], sq = [], sf = [], sc = [], si = [], vid = new Map();
     for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
       const ix = cx * CHUNK + i, iz = cz * CHUNK + j, b = this.cellRef(ix, iz);
       const mk = ((iz - RECT.z / CELL) * NX + (ix - RECT.x / CELL)) * 4;
@@ -350,8 +347,8 @@ export class Terrain {
       const at = (a, c) => {
         const x = ix + a, z = iz + c, k = key(x, z), id = flat ? -k : k;
         if (vid.has(id)) return vid.get(id);
-        const e = this.v.get(k), y = this.corner(x, z, b) + (flat || (salt && e?.q === undefined) ? 0.05 : 0), lv = this.surf(x, z, b), n = pos.length / 3;
-        const gx = this.corner(x - 1, z, b) - this.corner(x + 1, z, b), gz = this.corner(x, z - 1, b) - this.corner(x, z + 1, b), l = Math.hypot(gx, 2 * CELL, gz);
+        const e = this.v.get(k), y0 = this.corner(x, z, b), y = y0 + (flat || this.hem(x, z, b) ? 0.05 : 0), lv = this.surf(x, z, b), n = pos.length / 3;
+        const gx = this.corner(Math.max(EDGE, x - 1), z, b) * (x === EDGE ? 2 : 1) - this.corner(x + 1, z, b) * (x === EDGE ? 2 : 1), gz = this.corner(x, z - 1, b) - this.corner(x, z + 1, b), l = Math.hypot(gx, 2 * CELL, gz);
         pos.push(x * CELL, y, z * CELL);
         nrm.push(gx / l, (2 * CELL) / l, gz / l);
         const p = e?.p ?? BARE;
@@ -359,22 +356,29 @@ export class Terrain {
         soil2.push(p[5], p[6], p[7], p[8]);
         moss.push(p[9]);
         // đáy biển sẫm dần theo độ sâu, bãi trong tầm sóng thì ẩm; sông suối thì ướt hẳn
-        wet.push(e?.q !== undefined ? Math.min(0.85, Math.max(0, (b - SEA - y) * 0.8 + (e.q > 1 ? 0.16 : 0))) : lv !== null && y < lv + 0.08 ? 1 : 0);
+        const m = this.brine(x, z)[0], fresh = lv !== null && y < lv + 0.08 ? 1 : 0;
+        wet.push(m ? fresh + (damp(y - b) - fresh) * m : fresh);
         own.push(flat ? p.reduce((q, n) => q + n, 0) : 1);
         vid.set(id, n);
         return n;
       };
       const a = at(0, 0), c = at(1, 0), d = at(0, 1), f = at(1, 1);
       idx.push(a, d, c, c, d, f);
-      if (salt) {
-        // mặt biển phủ cả bãi cát, sóng dâng thì trườn lên
+      const bay = salt || (!flat && QUAD.some(([p, q]) => this.salt.has(key(ix + p, iz + q))));
+      const lv = QUAD.map(([p, q]) => this.surf(ix + p, iz + q, b)), h = QUAD.map(([p, q]) => this.corner(ix + p, iz + q, b)), full = lv.some((l, t) => l !== null && l > h[t]);
+      if (salt || (bay && full)) {
+        // mặt biển phủ cả bãi cát, sóng dâng thì trườn lên; ở cửa sông cùng một mặt nước tan dần từ biển sang sông
         const n = sp.length / 3;
-        QUAD.forEach(([p, q], t) => { const y = b - SEA; sp.push((ix + p) * CELL, y, (iz + q) * CELL); sd.push(y - this.corner(ix + p, iz + q, b)); sq.push(sea[t]?.q ?? (sea[t]?.w ? 4 : 0)); });
+        QUAD.forEach(([p, q], t) => {
+          const [m, far, calm] = this.brine(ix + p, iz + q), y = (sea[t]?.q !== undefined ? b - SEA : lv[t] ?? this.level(ix + p, iz + q, b, b - SEA)) - 0.02 * (1 - m);
+          sp.push((ix + p) * CELL, y, (iz + q) * CELL); sd.push(y - h[t]); sq.push(far); sf.push(1 - m); sc.push(calm);
+        });
         si.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
       }
       if (flat) continue;
       // cạnh giáp đất gốc: thả một diềm ngắn xuống dưới, để chỗ đất gốc hơi trũng không hở thành khe sáng
       for (const [i2, j2, p, q] of [[-1, 0, a, d], [1, 0, c, f], [0, -1, a, c], [0, 1, d, f]]) {
+        if (ix + i2 < EDGE) continue;       // bãi cát của sea.js nối vào đó
         const r = this.cellRef(ix + i2, iz + j2);
         if (r !== null && !this.plain(ix + i2, iz + j2, r)) continue;
         const n = pos.length / 3;
@@ -382,14 +386,14 @@ export class Terrain {
         idx.push(p, n, q, q, n, n + 1, p, q, n, q, n + 1, n);
       }
       // mặt nước: mọi ô có đỉnh nước thấp hơn mực nước; bờ đất cao hơn tự che mép
-      const lv = QUAD.map(([p, q]) => this.surf(ix + p, iz + q, b)), h = QUAD.map(([p, q]) => this.corner(ix + p, iz + q, b));
-      if (lv.some((l, t) => l !== null && l > h[t])) {
+      if (full) {
         if (salt && mk >= 0 && mk < mask.length) mask[mk + 2] = b - SEA;
         if (salt) continue;
         // mực nước của ô: suối cũ không cao hơn thế thì giữ lại, tan dần vào nước mới (digStream)
         if (mk >= 0 && mk < mask.length) { const y = lv.filter((l) => l !== null); mask[mk + 2] = Math.min(...y); }
+        if (bay) continue;
         const n = wp.length / 3;
-        QUAD.forEach(([p, q], t) => { const y = lv[t] ?? this.level(ix + p, iz + q, b); wp.push((ix + p) * CELL, y - 0.02, (iz + q) * CELL); wd.push(Math.max(0, y - h[t])); ws.push(this.salty(ix + p, iz + q)); });
+        QUAD.forEach(([p, q], t) => { const y = lv[t] ?? this.level(ix + p, iz + q, b); wp.push((ix + p) * CELL, y - 0.02, (iz + q) * CELL); wd.push(Math.max(0, y - h[t])); });
         wi.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
       }
     }
@@ -408,8 +412,8 @@ export class Terrain {
       return m;
     };
     mk(pos, nrm, idx, this.mat ??= groundMaterial(), { soil: [soil, 4], soil2: [soil2, 4], moss: [moss, 1], wet: [wet, 1], own: [own, 1] }).castShadow = true;
-    if (wi.length) mk(wp, wp.map((_, i) => (i % 3 === 1 ? 1 : 0)), wi, this.wmat ??= waterMaterial(), { deepness: [wd, 1], salt: [ws, 1] }).renderOrder = -1;
-    if (si.length) mk(sp, sp.map((_, i) => (i % 3 === 1 ? 1 : 0)), si, seaMaterial(), { deepness: [sd, 1], shore: [sq, 1] }).renderOrder = -1;
+    if (wi.length) mk(wp, wp.map((_, i) => (i % 3 === 1 ? 1 : 0)), wi, this.wmat ??= waterMaterial(), { deepness: [wd, 1] }).renderOrder = -1;
+    if (si.length) mk(sp, sp.map((_, i) => (i % 3 === 1 ? 1 : 0)), si, seaMaterial(), { deepness: [sd, 1], shore: [sq, 1], fresh: [sf, 1], calm: [sc, 1] }).renderOrder = -1;
     this.chunks.set(id, list);
   }
 
@@ -417,7 +421,7 @@ export class Terrain {
   toJSON() {
     const a = [];
     for (const [k, e] of this.v) { if (this.native.get(k) === e) continue; const [x, z] = unkey(k); a.push(x, z, Math.round(e.d * 100), Math.round(e.b * 100), (e.w ? Math.round(e.s * 100) : -1) + (e.q === undefined ? 0 : 1000 * (1 + Math.round(e.q * 20))), e.p.reduce((n, v, i) => n + Math.round(v * 31) * 32 ** i, 0)); }
-    return { v: 2, m: 1, a };
+    return { v: 2, m: 2, a };
   }
   /** under: lớp đất kèm theo game, chỉ lấp vào những đỉnh d không có. */
   load(d = [], under = null) {
@@ -428,10 +432,15 @@ export class Terrain {
       const n = Math.floor((a[i + 4] + 1) / 1000), s = a[i + 4] - n * 1000;      // hàng nghìn: khoảng cách tới bờ biển
       this.set(a[i], a[i + 1], { d: a[i + 2] / 100, b: a[i + 3] / 100, w: s >= 0, s: s >= 0 ? s / 100 : WATER, ...(n ? { q: (n - 1) / 20 } : {}), p: BARE.map((_, n) => (Math.floor(a[i + 5] / 32 ** n) % 32) / 31) });
     }
-    const old = !under && this.v.size && !Array.isArray(d) && !d.m;      // lưu trước khi có mouth.js: nối cửa sông một lần
+    if (this.hasSea && !(d.m > 1)) this.ebb();
+    const old = !under && this.v.size && !Array.isArray(d) && !(d.m > 1);      // lưu trước bản mouth.js này: nối lại cửa sông một lần
     if (under) { const mine = new Map(this.v); this.load(under); for (const [k, e] of mine) if (this.native.get(k) !== e) this.set(...unkey(k), e); }
-    if (old || (under && !d.m)) joinSea(this, CELL);
+    if (old || (under && !(d.m > 1))) joinSea(this, CELL, EDGE);
     this.flush();
+  }
+  /** Bản đồ lưu khi mặt biển còn cao (thấp hơn đất 0,3 m): hạ đáy và mặt nước của các đỉnh biển theo mực mới. */
+  ebb() {
+    for (const [k, e] of [...this.v]) if (e.q !== undefined && this.native.get(k) !== e) this.set(...unkey(k), { ...e, d: e.d + seaBed(e.q, 0.3) - seaBed(e.q), s: SEA });
   }
   /** Bản đồ lưu kiểu cũ: mỗi đỉnh một chất liệu nguyên vẹn, mép vuông theo ô. Làm mềm độ phủ để mép thành cong. */
   loadOld(a) {

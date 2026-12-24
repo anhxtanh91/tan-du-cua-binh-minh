@@ -8,7 +8,7 @@ import { joinSea } from '../map/mouth.js';
 import { MAX_PEAK } from '../map/peaks.js';
 import { BEACH, FAR, SEA, shapeSea } from '../map/sea.js';
 import { SKIES } from '../map/weather.js';
-import { BARE, CELL, REACH, SOILS, WATER, coat, cover, key, unkey } from '../map/terrain.js';
+import { BARE, CELL, EDGE, REACH, SOILS, WATER, coat, cover, key, unkey } from '../map/terrain.js';
 import { MAX_TIERS } from '../map/mesa.js';
 import { BASE } from '../materials.js';
 import { FALL_W, fallReach, fallWidth, isFall, widen as widenFall } from '../map/falls.js';
@@ -554,7 +554,7 @@ export class Editor {
     if (!d) return;
     if (d.k === 'trees') this.trees.end(d);
     if (d.k === 'land' && (this.brush === 'river' || this.brush === 'sea') && d.before.size) {
-      joinSea(this.map.terrain, CELL, (ix, iz, e) => { const k = key(ix, iz); if (!d.before.has(k)) d.before.set(k, e); d.box.expandByPoint(new THREE.Vector2(ix * CELL, iz * CELL)); });
+      joinSea(this.map.terrain, CELL, EDGE, (ix, iz, e) => { const k = key(ix, iz); if (!d.before.has(k)) d.before.set(k, e); d.box.expandByPoint(new THREE.Vector2(ix * CELL, iz * CELL)); });
     }
     if (d.k === 'land' && (d.before.size || d.hills.size || d.peaks.length !== this.map.terrain.peaks.list.length)) {
       const T = this.map.terrain, after = new Map([...d.before.keys()].map((k) => [k, T.v.get(k) ?? null])), before = d.before, box = d.box.expandByScalar(1);
@@ -849,7 +849,7 @@ export class Editor {
       d.shore = null;
       d.box.expandByScalar(0.01);
     }
-    T.flush();
+    T.flush(true);
     if ((d.f = (d.f || 0) + 1) % 6 === 0) this.map.settle(d.box);
   }
 
