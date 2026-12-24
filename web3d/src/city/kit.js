@@ -67,3 +67,35 @@ export function planKit({ WORLD, NX, NZ, height, seed, sizeOf, ringOf }) {
   };
   return { P, rnd, pick, spot, keep, built, cells, none, free, solid, round, put, paint, disc, terrace, house, shade };
 }
+
+/** Lưới chỗ trống để lấp cây cối, đồ đạc sau khi đã có nhà: busy là ô đã dùng. rnd: bộ sinh số của người gọi. */
+export function fillKit(P, { WORLD, NX, NZ, rnd }) {
+  const busy = new Uint8Array(NX * NZ), I = (x) => Math.floor((x - WORLD.x0) / CELL), J = (z) => Math.floor((z - WORLD.z0) / CELL);
+  const mark = (x0, z0, x1, z1) => { for (let j = Math.max(0, J(z0)); j <= Math.min(NZ - 1, J(z1)); j++) for (let i = Math.max(0, I(x0)); i <= Math.min(NX - 1, I(x1)); i++) busy[j * NX + i] = 1; };
+  const empty = (x, z, w, d) => { const i0 = I(x - w / 2), i1 = I(x + w / 2), j0 = J(z - d / 2), j1 = J(z + d / 2); if (i0 < 0 || j0 < 0 || i1 >= NX || j1 >= NZ || busy[j0 * NX + i0] || busy[j1 * NX + i1]) return false; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (busy[j * NX + i]) return false; return true; };
+  /** Chừa mọi vật cản, lối đã dọn, chỗ đứng của dân. */
+  const reserve = () => {
+    for (const q of P.solids) { const w = q.r ?? Math.abs(q.hw * q.c) + Math.abs(q.hd * q.s), h = q.r ?? Math.abs(q.hw * q.s) + Math.abs(q.hd * q.c); if (!q.r && Math.abs(q.s * q.c) > 0.01) { if (q.hw < 5) for (let v = -q.hd; v <= q.hd; v += 0.4) for (let u = -q.hw; u <= q.hw; u += 0.4) { const x = q.x + u * q.c + v * q.s, z = q.z - u * q.s + v * q.c; mark(x - 0.2, z - 0.2, x + 0.2, z + 0.2); } continue; } mark(q.x - w - 0.3, q.z - h - 0.3, q.x + w + 0.3, q.z + h + 0.3); }
+    for (const q of P.clear) mark(...q);
+    for (const k in P.spots) for (const q of P.spots[k]) mark(q.x - 0.9, q.z - 0.9, q.x + 0.9, q.z + 0.9);
+    for (const it of P.items) if (it.id === 'dây phơi' || it.id === 'dây cờ') mark(it.x - 2.2, it.z - 0.6, it.x + 2.2, it.z + 0.6);
+  };
+  const cells = [];
+  /** Gom các điểm còn trống trong khung, xáo trộn thứ tự. zoneAt(x, z): tên khu, rỗng là bỏ qua. */
+  const load = (zoneAt, [x0, z0, x1, z1]) => {
+    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (!busy[J(z) * NX + I(x)] && zoneAt(x, z)) cells.push([x, z, zoneAt(x, z)]);
+    for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+  };
+  /** Rải f ở các điểm trống theo thứ tự ngẫu nhiên. gap: khoảng hở quanh cụm; most: tối đa bao nhiêu; far: cách cụm cùng loại. */
+  const scatter = (zones, w, d, f, { gap = 0.6, far = 0, most = 1e9 } = {}) => {
+    const done = [];
+    for (const [x, z, k] of cells) {
+      if (done.length >= most) break;
+      if (!zones.includes(k) || busy[J(z) * NX + I(x)] || !empty(x, z, w + gap, d + gap) || (far && done.some((q) => Math.hypot(q[0] - x, q[1] - z) < far))) continue;
+      if (f(x, z, k) === false) continue;
+      mark(x - w / 2 - gap / 2, z - d / 2 - gap / 2, x + w / 2 + gap / 2, z + d / 2 + gap / 2); done.push([x, z]);
+    }
+    return done.length;
+  };
+  return { busy, mark, empty, reserve, load, scatter, I, J };
+}

@@ -59,7 +59,16 @@ Bờ biển phía nam và Chương 2.
 - Thời tiết: `src/map/weather.js` tự đổi giữa trời quang, nhiều mây, mưa, giông khi chơi ngoài trời; ô "Thời tiết" trong F2 để xem thử (không lưu vào bản đồ). Tiếng mưa, sấm tạo bằng WebAudio trong `src/engine/audio.js`.
 - Hàng rào ghép nhiều mảnh: mã vật `rào:ref+ref…`, đầu rào tự hít vào đầu rào khác. Xoay: thanh "Góc xoay", các nút xoay, hoặc phím R.
 
+- Xoá biển: cọ "Xoá biển" của F2 lấp cả biển vẽ thêm lẫn vịnh có sẵn ở phía nam rồi trả lại cỏ (`dry()` trong `src/editor/editor.js`). Biển nằm ngoài mép tây bản đồ là cố định.
+
+## Trấn Dawnlight (trang riêng)
+
+`dawnlight.html` là trấn ngã ba thương lộ, rộng gấp 4 Peacehaven, rào gỗ cao và bốn cổng gỗ, từng giàu nay vắng khách; chưa nối vào bản đồ lớn. Mã nằm ở `src/dawnlight/`:
+`plan.js` là mặt bằng, `palisade.js` là rào, tháp canh và cổng, `worn.js` phủ lớp xuống cấp lên mẫu nhà của Aethelport (đuôi ` cũ` là còn người ở, ` hoang` là bỏ không), `buildings.js` là công trình riêng của trấn, `people.js` là dân và lịch giờ. Phím M và tham số `?h=` dùng như thành phố cảng.
+
 ## Thành phố Cảng Aethelport (trang riêng)
+
+Hai trang dùng chung bộ khung: `src/city/site.js` giữ nơi đang mở (kích thước, độ cao, tên), `kit.js` là đồ nghề xếp nhà, lấp chỗ trống, `cast.js` xếp lịch cho dân, `enter.js` mở trang.
 
 `city.html` là thành phố cảng ba lớp tường, chưa nối vào bản đồ lớn. Mã nằm ở `src/city/` và `src/scenes/city.js`:
 `plan.js` là mặt bằng (tường, cổng, nhà, cầu cảng, điểm sinh hoạt), `garden.js` trồng cây và xếp đồ lấp chỗ trống, `people.js` là lịch giờ của dân và lính, `nav.js` là tìm đường.
