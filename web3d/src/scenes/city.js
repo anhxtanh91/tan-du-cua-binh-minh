@@ -27,7 +27,7 @@ const ABOUT = {
   'ngân hàng': 'Cửa thép dày, lính gác hai bên. Vàng của cả thành nằm dưới hầm toà nhà này.', 'tắm hơi': 'Hơi nước ấm bốc lên từ mái vòm. Dân vòng giữa tới đây mỗi chiều.', 'thương hội': 'Các nhà buôn họp ở đây để định giá hàng trong toàn cảng.', 'thánh đường': 'Ánh sáng qua cửa kính màu rọi xuống bậc đá. Chuông điểm từ tờ mờ sáng.', 'học viện': 'Kho sách lớn nhất vùng duyên hải, giữ cả những tấm bản đồ cổ nhất.', 'nhà hát': 'Tối nào cũng có diễn. Khách lên xe tới từ lúc chạng vạng.', 'rèn hoàng gia': 'Lò rèn chuyên làm giáp và kiếm cho lính Hoàng Thành.', 'trọ cảng': 'Nhà trọ sạch sẽ gần Cổng Cảng, phòng nào cũng nghe được tiếng sóng.', 'trọ lữ khách': 'Lữ khách đường bộ hay nghỉ chân ở đây.', 'hoàng cung': 'Cung điện của Quốc vương. Lính gác không cho ai bước qua cửa.', 'kim hoàn': 'Nhẫn, vòng và đá quý bày sau lớp kính dày.',
 };
 /** Chỗ bắt đầu theo ?at=… trên địa chỉ trang. */
-const SPOTS = { port: [-196, 6], south: [CX, 236], north: [CX, -236], east: [236, 0], market: [CX, 100], slum: [-70, -120], palace: [CX, 8], bank: [CX - 84, 39], quay: [-200, 60], red: [-122, 45], scholar: [CX + 38, -78], workers: [90, 150], farm: [130, -100] };
+const SPOTS = { port: [-196, 6], south: [CX, 236], north: [CX, -236], east: [236, 0], market: [CX, 100], slum: [-116, -152], palace: [CX, 8], bank: [CX - 84, 39], quay: [-200, 60], red: [-122, 45], scholar: [CX + 38, -78], workers: [90, 150], farm: [130, -100] };
 
 export class City {
   constructor(game, args = {}) {

@@ -41,13 +41,13 @@ const LANES = [0, 1, 2, 3, 4, 5].flatMap((k) => [CX + 30 + k * 31, CX - 30 - k *
 export const TERRACES = [
   { x0: 42.5, z0: 141, x1: 126.5, z1: 184, h: 1.6, side: 'thợ' }, { x0: 46.5, z0: 144, x1: 77, z1: 163, h: 1.6, side: 'thợ', flat: 1 },
   { x0: -81.5, z0: 141, x1: 2.5, z1: 184, h: 1.6, side: 'cảng' }, { x0: -62, z0: 144, x1: -24, z1: 163, h: 1.6, side: 'cảng', flat: 1 },
-  { x0: -81.5, z0: -186, x1: 2.5, z1: -138, h: 1.6, side: 'ổ' }, { x0: -60, z0: -183, x1: -20, z1: -161, h: 1.6, side: 'ổ', flat: 1 },
+  { x0: -81.5, z0: -186, x1: 2.5, z1: -138, h: 1.6, side: 'thợ' }, { x0: -60, z0: -183, x1: -20, z1: -161, h: 1.6, side: 'thợ', flat: 1 },
   { x0: 42.5, z0: -186, x1: 126.5, z1: -138, h: 1.6, side: 'đông' }, { x0: 51, z0: -183, x1: 96, z1: -161, h: 1.6, side: 'đông', flat: 1 },
   { x0: 149, z0: 46, x1: 188, z1: 112, h: 1.6, side: 'thợ' }, { x0: 149, z0: -116, x1: 188, z1: -78, h: 1.6, side: 'đông' },
   { x0: -30, z0: -104, x1: 6, z1: -65, h: 1.4, side: 'giữa', south: [[-15.5, 4]] }, { x0: 38, z0: -104, x1: 92, z1: -79, h: 1.4, side: 'giữa', south: [[60.5, 4]] },
   { x0: CX - 27, z0: -50, x1: CX + 27, z1: -21, h: 1.4, side: 'trong', south: [[CX, 5.4]] },
 ];
-const PITCHES = { ổ: 7.6, cảng: 10.8, thợ: 10.8, đông: 12.6, giữa: 11 };
+const PITCHES = { cảng: 10.8, thợ: 10.8, đông: 12.6, giữa: 11 };
 for (const t of TERRACES) {
   const L = t.h * 2, step = PITCHES[t.side], mid = (t.z0 + t.z1) / 2;
   t.steps = (t.south ?? LANES.filter((l) => l > t.x0 + 3 && l < t.x1 - 3).map((l) => [l, 1.8])).map(([x, w]) => ({ x0: x - w, x1: x + w, z0: t.z1 - L, z1: t.z1, w, L, dir: 'S' }));
@@ -96,15 +96,15 @@ export function district(x, z) {
 }
 /** Các khu vòng ngoài đan vào nhau: mỗi điểm thuộc về hạt gần nhất, ranh giới lượn sóng; càng sát vòng giữa càng là phố thợ. */
 const SEEDS = [
-  ['ổ', -92, -132], ['ổ', -48, -178], ['ổ', -122, -64], ['ổ', -118, -100], ['ổ', -70, -136], ['ổ', -98, -165], ['ổ', -136, -132], ['ổ', -34, -192],
-  ['cảng', -134, -22], ['cảng', -132, 34], ['cảng', -124, 92], ['cảng', -76, 134], ['cảng', -30, 186], ['cảng', -112, 158],
-  ['thợ', -34, -128], ['thợ', 8, -136], ['thợ', 34, -184], ['thợ', 150, 160], ['thợ', 54, -132], ['thợ', -14, 140], ['thợ', 44, 176], ['thợ', 92, 138], ['thợ', 146, 74], ['thợ', 150, 4], ['thợ', 150, -66], ['thợ', -66, 170],
+  ['cảng', -134, -22], ['cảng', -132, 34], ['cảng', -124, 92], ['cảng', -76, 134], ['cảng', -30, 186], ['cảng', -112, 158], ['cảng', -118, -92], ['cảng', -124, -60],
+  ['thợ', -34, -128], ['thợ', -76, -118], ['thợ', -50, -176], ['thợ', 8, -136], ['thợ', 34, -184], ['thợ', 150, 160], ['thợ', 54, -132], ['thợ', -14, 140], ['thợ', 44, 176], ['thợ', 92, 138], ['thợ', 146, 74], ['thợ', 150, 4], ['thợ', 150, -66], ['thợ', -66, 170],
   ['đông', 84, -170], ['đông', 132, -118], ['đông', 172, -132], ['đông', 184, -58], ['đông', 184, 44], ['đông', 176, 110], ['đông', 104, 188], ['đông', 26, 148], ['đông', -10, -164],
 ];
 /** Khu Ổ Chuột dồn về góc tây bắc; ba góc kia chỉ có một nhúm lều bám chân tường ngoài. */
-const FRINGE = [[CX + 152, -182], [CX + 152, 182], [CX - 152, 182]];
+const CORNER = [CX - 152, -182, 53], FRINGE = [[CX + 152, -182], [CX + 152, 182], [CX - 152, 182]];
 const quarter = (x, z) => {
   const u = x + 7 * Math.sin(z * 0.11 + 1) + 4 * Math.sin(z * 0.27), v = z + 7 * Math.sin(x * 0.1 + 2) + 4 * Math.sin(x * 0.23 + 1);
+  if (Math.hypot(u - CORNER[0], v - CORNER[1]) < CORNER[2]) return 'ổ';
   if (FRINGE.some(([a, c]) => Math.hypot(u - a, v - c) < 25) && ringDist(0, x, z) > -21 - 3 * Math.sin(x * 0.2)) return 'ổ';
   let b = 'thợ', bd = 1e9;
   for (const [k, a, c] of SEEDS) { const d = (u - a) ** 2 + (v - c) ** 2; if (d < bd) { bd = d; b = k; } }
