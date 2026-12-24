@@ -12,6 +12,7 @@ const css = /* css */`
 #ct-mini canvas { width: 62px; height: 62px; border-radius: 50%; border: 1.5px solid #c9a24a; box-shadow: 0 0 0 1px #2a1a10; display: block; }
 #ct-mini .n { position: absolute; left: 0; top: -10px; white-space: nowrap; font-size: 6.5px; color: #ffe8a8; }
 .ct-say { position: absolute; max-width: 96px; transform: translate(-50%, -100%); background: #f6efdc; color: #2b2118; border: 1px solid #5a4530; border-radius: 4px; padding: 2px 4px; font-size: 6.5px; line-height: 1.25; text-align: center; transition: opacity .25s; }
+#ct.talk #ct-mini, #ct.talk .ct-say { visibility: hidden; }
 .ct-say::after { content: ''; position: absolute; left: 50%; bottom: -3.5px; width: 5px; height: 5px; margin-left: -3px; background: #f6efdc; border: solid #5a4530; border-width: 0 1px 1px 0; transform: rotate(45deg); }
 #ct-map { position: fixed; inset: 0; z-index: 20; display: none; background: rgba(8,8,14,0.9); font-family: 'Segoe UI', 'Noto Sans', Tahoma, sans-serif; color: #f4ead0; }
 #ct-map .w { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 2px solid #c9a24a; border-radius: 6px; overflow: hidden; cursor: crosshair; }
@@ -80,6 +81,7 @@ export class CityHud {
     text('Bấm vào bản đồ để tới chỗ đó', CX + 170, -255, 11, '#fff2c8');
   }
   update(min, pos) {
+    this.el.classList.toggle('talk', this.ui.busy);      // khung hội thoại nằm sát đáy màn hình: ẩn bản đồ tròn và bong bóng để không đè lên chữ
     const l = this.label(min), q = Math.floor(min / 4);
     if (q !== this.lastQ && this.dial.width) { this.lastQ = q; drawDial(this.dialCx, this.dial, min / 60); }
     if (l !== this.last) { this.last = l; this.t.textContent = l; this.d.textContent = PHASE((((min / 60) % 24) + 24) % 24); }
