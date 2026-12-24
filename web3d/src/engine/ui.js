@@ -67,6 +67,17 @@ const PORTRAITS = [
   ['khuân vác', 'porter'], ['Dân chài', 'porter'], ['tị nạn', 'ranger', 'brightness(0.75)'], ['Người bệnh', 'ranger', 'brightness(0.65)'],
 ];
 
+/** Vị trí mặt trong ảnh bán thân (theo chiều cao 456): [y mắt, khoảng mắt tới miệng, x giữa mặt]. Nhờ đó mọi nhân vật hiện mặt to bằng nhau. */
+const FACES = {
+  haldor: [145, 80, 292], aelion: [80, 44, 200], clara: [147, 60, 225], elder: [110, 58, 272], elder_f: [142, 65, 155],
+  eron: [137, 68, 290], garan: [87, 51, 225], guard: [133, 54, 202], kael: [121, 55, 307], kael_prologue: [123, 56, 325],
+  lady: [139, 68, 242], lord: [143, 68, 170], lyra: [108, 51, 285], lyra_dark: [80, 42, 307], mage: [121, 59, 145],
+  malakor: [73, 44, 377], merchant: [145, 67, 270], mira: [129, 66, 280], noble: [105, 61, 255], orin_bees: [164, 70, 230],
+  porter: [112, 59, 267], ranger: [125, 59, 270], refugee_woman: [179, 69, 295], thrain: [151, 47, 287], village_boy: [180, 76, 220],
+  wraith: [100, 58, 260], guardian: [162, 50, 294],
+};
+const FACE = 19;          // khoảng mắt tới miệng trên khung hình 480x270
+
 /** Bỏ mọi đoạn trong ( ) (ghi chú kịch bản cho người làm game) và dọn khoảng trắng thừa. */
 export function stripNotes(t) {
   let prev = '';
@@ -214,13 +225,15 @@ export class UI {
     let id = hit[1];
     if (id === 'kael' && this.prologue) id = 'kael_prologue';
         b.onload = () => {
-      const hd = b.naturalHeight > 220;
-      const bh = hd ? 152 : b.naturalHeight;
-      const bw = hd ? Math.round((bh * b.naturalWidth) / b.naturalHeight) : b.naturalWidth;
-      b.style.height = bh + 'px';
-      b.style.width = bw + 'px';
-      b.style.left = '46px';
-      b.style.top = `${196 + 20 - bh}px`;
+      const hd = b.naturalHeight > 220, f = hd && FACES[id], k = f ? FACE / f[1] : hd ? 152 / 456 : 1;
+      const bh = (hd ? 456 : b.naturalHeight) * k, bw = (bh * b.naturalWidth) / b.naturalHeight;
+      // chân ảnh khuất sau khung thoại; ảnh dài thì chỉ hiện tới ngực, bụng cho mắt mọi người gần ngang nhau
+      const top = f ? Math.max(196 + 12 - bh, 196 - 88 - f[0] * k) : 196 + 20 - bh;
+      b.style.height = `${bh}px`;
+      b.style.width = `${bw}px`;
+      b.style.left = `${f ? Math.max(8, 135 - f[2] * k) : 46}px`;
+      b.style.top = `${top}px`;
+      b.style.clipPath = `inset(0 0 ${Math.max(0, top + bh - 212)}px 0)`;
       b.style.imageRendering = hd ? 'auto' : 'pixelated';
       b.style.display = 'block';
     };

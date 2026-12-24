@@ -137,7 +137,7 @@ def load(name):
 
 
 if __name__ == "__main__":
-    for src, name, box in (("haldor.webp", "haldor", (0, 0, 1, 0.86)), ("orin_bees.webp", "orin_bees", None)):
+    for src, name, box in (("haldor.webp", "haldor", None), ("orin_bees.webp", "orin_bees", None)):
         rgb = load(src)
         a = cut(rgb)
         if name == "orin_bees":                                 # tấm lưới che ong: nhìn xuyên qua được
