@@ -41,7 +41,7 @@ Giữ nguyên UI (HUD, đồng hồ, mini map, cửa hàng, thoại). Thay toàn
 
 **Phím mới:** C hoặc Tab: nhật ký nhiệm vụ, chỉ số đạo đức, Codex, hành trang cốt truyện.
 
-**Kiểm thử:** `xvfb-run -a godot --path . --rendering-driver opengl3 -- --storytest [--c1 0|1|2] [--c2 0|1|2]` chạy tự động cả Prologue → Chương 2 + 4 nhiệm vụ phụ, chụp ảnh vào `tests/shots/`. (`--autotest` là bài kiểm tra cũ của bản làng, còn bước boss đã bỏ.)
+> Bản 2D cũ (scenes/Main.tscn, scripts/story/ và các bài kiểm thử đi kèm) đã được xoá ngày 24-12-2026. Muốn xem lại thì lấy từ lịch sử git trước PR 18.
 
 ---
 
@@ -120,24 +120,6 @@ Action-RPG 2D top-down, pixel art, có chu kỳ ngày/đêm thời gian thực. 
   - Đòn 3: 0.13 / 0.10 / 0.28s, x1.6 sát thương, đẩy lùi.
 - Parry trượt (whiff) bị khựng 0.25s, không ngắt bằng Dash được. Parry trúng mở khoá ngay Attack/Dash.
 - Perfect Dash: bị đánh trong i-frame ở 0.2s đầu của cú lướt thì hồi 30 thể lực và làm chậm thời gian 1s.
-
-## Cấu trúc
-```
-project.godot           480x270, stretch canvas_items, 60 FPS physics
-scenes/Main.tscn
-scripts/game_state.gd   autoload GS: đồng hồ, màu môi trường, túi đồ, nhiệm vụ, input map
-scripts/main.gd         dựng scene, bake NavigationPolygon, sinh quái ngày/đêm
-scripts/world.gd        bản đồ, va chạm, đạo cụ, đèn
-scripts/player.gd       Kael
-scripts/enemy_base.gd   Hurtbox/Hitbox/Phong Ấn/rơi đồ/NavigationAgent2D
-scripts/wolf.gd, ghost.gd, void_knight.gd, slime.gd
-scripts/pond.gd         ao nước (shader nước + bờ bùn + va chạm)
-shaders/water.gdshader, sway.gdshader
-scripts/npc_garan.gd, npc_guard.gd, hud.gd ...
-scripts/sprite_util.gd  dựng SpriteFrames từ assets/kael/fXX.png, assets/monsters/fXX.png
-assets/                 frame đã cắt + icon + sprite sheet gốc (assets/env: cây, nền, đạo cụ)
-tests/autotest.gd       kiểm thử tự động: godot --path . -- --autotest  (thêm --pond để thử ao/slime/cỏ)
-```
 
 ## Ghi chú về những chỗ khác spec
 - Sói có thêm pha "thu mình" 0.15s ngay trước cú lao để người chơi kịp nhìn thấy mà Parry.
