@@ -1009,7 +1009,7 @@ export class Peacehaven extends Node3D {
         SaveManager.set_stage('MQ_01_ROTTING_PRAYER', 0);
         this._sync_hud();
         await this._say([['Trưởng làng Maren', '(Nhìn chằm chằm cánh tay quấn băng của Kael) Cậu là kẻ lữ hành Nữ Tu Lyra cứu về? Cậu nợ ngôi làng này một mạng đấy.'], ['Trưởng làng Maren', "Gần đây khách vãng lai qua làng cứ hay 'bỏ đi không từ biệt' lúc nửa đêm khiến lòng dân bất an. Nếu muốn trả ơn, hãy vào Nhà Thờ gặp Nữ Tu Lyra xem cô ấy cần giúp gì."]]);
-        this._toast('Nhiệm vụ chính mới: Chương 1 — Lời Cầu Nguyện Mục Nát (Vào Nhà Thờ phía Đông Bắc gặp Lyra)');
+        this._toast('Nhiệm vụ chính mới: Chương 1 — Lời Cầu Nguyện Mục Nát (Vào Nhà Thờ phía Tây Bắc gặp Lyra)');
       } else if (mq_out === 'DESTROYED_CRYSTAL') {
         await this._say([['Trưởng làng Maren', 'Ngươi... ngươi đã phá hủy kết giới! Mọi thứ đã tan nát hết rồi...']]);
       } else {
@@ -1160,6 +1160,7 @@ export class Peacehaven extends Node3D {
     this._spawn_hit_burst_3d($add($add(zoff, this._lyra_crypt.position), new Vector3(0, 1, 0)), new Color(1.4, 0.8, 1.8, 1), 3.4, new Color(0.8, 0.35, 1), 20);
     this._lyra_crypt.visible = false;
     this._lyra_boss = new Boss();
+    this._lyra_boss.spared = this._lyra_boss.shed = true;
     this._zone_roots.crypt.add_child(this._lyra_boss);
     this._lyra_boss.setup(this);
     this._lyra_boss.position = new Vector3(-0.4, 0, 0.6);

@@ -32,6 +32,7 @@ export class Boss extends Node3D {
   hit_range = 2.3;
   sweep_radius = 2.4;
   dmg_mult = 1;
+  pace = 1; // nhân tốc độ đuổi theo
   enrage_toast = 'Lyra gào thét — Pha Lê Kết Giới đổ sức mạnh vào cô ta!';
   // Biên di chuyển (toạ độ cục bộ trong khu; mặc định: phía trước bệ hiến tế Hầm Mộ)
   min_x = -5.6;
@@ -41,6 +42,8 @@ export class Boss extends Node3D {
   hazard_clamp = new Rect2(-6.6, -0.3, 13.2, 6.9);
   orb_bounds = 6.9;
   home_pos = new Vector3(0, 0, 0.6); // chỗ boss đứng lại khi Kael gục và trận đấu bắt đầu lại
+  shed = false; // lớp vỏ quái vật tan đi, để lộ người bên trong
+  spared = false; // còn sống sau trận (để nói chuyện): quỵ xuống chứ không nổ tung
   host = null;
   active = false;
   hp = 520;
@@ -194,7 +197,7 @@ export class Boss extends Node3D {
       }
       // Trôi chậm về phía Kael
       if (dist > 1.8) {
-        let spd = this.phase === 2 ? 1.8 : 1.25;
+        let spd = (this.phase === 2 ? 1.8 : 1.25) * this.pace;
         let mv = $mul($mul(to_p.normalized(), spd), delta);
         this.position.x = clampf(this.position.x + mv.x, this.min_x, this.max_x);
         this.position.z = clampf(this.position.z + mv.y, this.min_z, this.max_z);
@@ -258,23 +261,28 @@ export class Boss extends Node3D {
   async play_death() {
     this._show_bar(false);
     this._clear_attacks();
-    let me = this.global_position.copy();
-    this.host._play_sfx('hiss', 0, 0.6);
-    this.host._shake(0.5, 1.2);
-    for (let i = 0; i < 5; i++) {
-      this.host._spawn_hit_burst_3d($add(me, new Vector3(randf_range(-0.6, 0.6), randf_range(0.3, 1.6), 0.3)), new Color(1.4, 0.9, 1.7, 1), randf_range(1.6, 2.6), this.burst_color, 10);
-      this.host._play_sfx('clang', -6, 0.6 + 0.1 * i);
-      this._spr.modulate = new Color(2.2, 1.6, 2.4);
-      await this.get_tree().create_timer(0.16).timeout;
-      this._spr.modulate = new Color(1, 0.8, 1.2);
-      await this.get_tree().create_timer(0.12).timeout;
+    await this.host.finish(this);
+    if (this.spared) {
+      await this._yield();
+      return;
     }
-    this.host._flash(new Color(0.95, 0.85, 1, 0.85), 0.9);
+    // xác đã đứt đôi nằm lại đó (engine/cut.js), chỉ còn vầng sáng tắt dần
+    let tw = this.create_tween();
+    tw.tween_property(this._aura, 'light_energy', 0, 0.6);
+    await tw.finished;
+  }
+
+  /** Trùm chịu thua: vầng sáng tắt dần, bụi sáng rơi nhẹ quanh người; vỏ quái vật (nếu có) mờ đi (shed). */
+  async _yield() {
     let tw = this.create_tween();
     tw.set_parallel(true);
-    tw.tween_property(this._spr, 'modulate:a', 0, 0.9);
-    tw.tween_property(this._spr, 'scale', new Vector3(1.25, 0.3, 1), 0.9);
-    tw.tween_property(this._aura, 'light_energy', 0, 0.9);
+    tw.tween_property(this._aura, 'light_energy', 0, 1.1);
+    if (this.shed) tw.tween_property(this._spr, 'modulate:a', 0, 1.1);
+    // ba đợt ngắn hơn tween, để còn kịp đợi tw.finished
+    for (let i = 0; i < 3; i++) {
+      this.host._spawn_hit_burst_3d($add(this.global_position, new Vector3(randf_range(-0.5, 0.5), 0.5 + 0.35 * i, 0.3)), new Color(1, 0.85, 1.2, 0.6), 0.8, this.burst_color, 5);
+      await this.get_tree().create_timer(0.28).timeout;
+    }
     await tw.finished;
   }
 

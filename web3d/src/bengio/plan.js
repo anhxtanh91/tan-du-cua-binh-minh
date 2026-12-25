@@ -226,6 +226,8 @@ export function makePlan() {
   beach('cây cọ cao', 16, -9, -0.6, 1.5, 0.24); beach('cây cọ', 22, -10, -0.5, 1.4, 0.24); beach('bụi cọ', 26, -11, -1, 1, 0.4); beach(['đá biển', 'đá biển nhỏ'], 16, -4, 2.2, 0.9, 0.5); beach(['vỏ ốc to', 'cuộn thừng', 'giỏ cá', 'mái chèo', 'sọt cua'], 20, -6, 0.6, 0.5, 0.3); beach('sao biển', 34, -5, 1.6, 0.3, null);
   { const b = [[-26, 34.6], [-40, 25]]; for (const [x, z] of b) if (!clash(x, z, 1)) fire(x, z); }
   for (let q = 0, k = 0; q < 300 && k < 10; q++) { const x = (rnd() - 0.6) * 120, z = (rnd() - 0.3) * 100; if (dry(x, z, -6, 0.5)) { spot('bãi', x, z, { dir: Math.floor(rnd() * 8) }); k++; } }
+  // cây cọ là hình đứng quay về máy quay: không xoay, nửa số cây nghiêng về bên kia
+  for (const it of P.items) if (/ cọ/.test(it.id) && it.id !== 'cọc neo') { it.ry = 0; if (it.id === 'cây cọ' && it.seed > 0.5) it.id = 'cây cọ nghiêng'; }
   shade();
   return P;
 }

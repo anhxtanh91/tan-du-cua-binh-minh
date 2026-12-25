@@ -113,6 +113,30 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 - F2 lăn chuột ra xa tới 3000 m (`TOP` trong `editor.js`), thấy cả bản đồ; tầm vẽ, sương và vòm trời giãn theo độ cao.
 - Bản đồ trong menu và bản đồ tròn: `src/map/chart.js` chụp từ trên cao thế giới đang chơi, chụp lại khi thoát F2. Bản đồ tròn dùng một mảnh chụp gần nét hơn (`closeUp`), chụp lại khi Kael đi gần tới mép mảnh.
 
+## Cuộc sống trên bản đồ lớn
+- `src/map/realm.js` là dữ liệu: đường, sông, hồ, đồi, xóm nhà dân (`HAMLETS`), sào huyệt (`LAIRS`), trùm (`BOSSES`), biển gỗ (`WAYS`), người đi đường (`FOLK`). Muốn thêm thì thêm dòng ở đây.
+- `src/map/deco.js` rải lớp này lên bản đồ một lần lúc nạp, chỉ ở chỗ người chơi chưa tô gì, rồi ghi `deco: 1` vào JSON; bản đồ đã có khoá đó thì không rải lại.
+- Đường khai bằng vài điểm ở `ROADS`, rồi `PATHS` uốn cho quanh co (thẳng lại gần ngã rẽ, cầu, hang ổ). Đường nào vướng núi thì giảm độ lượn ở `CALM`. Mọi nơi khác dùng `PATHS`, `TRACKS`, không dùng `ROADS`.
+- `src/map/branches.js` mọc thêm nhánh từ các con đường đó: nhánh cụt dẫn tới trảng đất (có cảnh nhỏ, có khi có quái), nhánh con, vòng lượn quanh gò rồi nhập lại đường; chỗ đã tô, có nước, có vật thì tránh.
+- `SCENES` là các cảnh nhỏ (miếu, vườn quả, xe hỏng, phế tích...) deco.js bày dọc đường chừng 40 m một chỗ, giữa đồng chừng 100 m một chỗ.
+- `src/map/flora.js`: hoa cỏ, nấm, đá, lau sậy, hoa súng mọc theo từng ô 24 m quanh Kael, không ghi vào bản đồ; hình ở `assets/hd2d/flora.png` (8 x 8 ô, mỗi ô 48 điểm). Chém được như bụi cỏ.
+- `WorldMap.gather()` chỉ giữ trong cảnh những vật cách Kael dưới 170 m; chế độ xây dựng và lúc chụp bản đồ thì gắn lại tất cả.
+- `src/map/realmLife.js`: biển gỗ (tới gần thì mở khoá, cờ `way_<mã>`; F để dịch chuyển), người đi đường, việc nhờ hạ trùm (`bounty_<mã>`). `src/ch1/wildBoss.js`: trùm ngoài đồng, hạ rồi thì cờ `wild_<mã>`, quân canh cùng sào huyệt (khoá `l` của chỗ ra quái) cũng thôi quay lại.
+- `src/map/roadEvents.js`: 16 sự kiện dọc đường; đi 110 tới 210 m trên đường thì xảy ra một chuyện. Thử ngay: `__ch1.realm.events.choose = () => 'đoàn buôn'; __ch1.realm.events.walked = 999` rồi đi vài bước trên đường.
+- `Wildlife` trong `src/animals.js`: chim, quạ, vịt, sóc, thỏ, nai, bướm mọc ra quanh Kael ngoài đồng, tới gần thì bay hoặc chạy.
+
+## Đòn kết liễu trùm
+- `src/engine/finisher.js`: khựng hình, quay chậm (`game.slow`), máy quay áp sát, Kael bật nhảy chém xuyên qua trùm. Mốc giây thật nằm ở đầu file. Mở đầu (`prologue.js`) và Chương 1 (`ch1/host.js`, `finish()`) nối vào bằng hai bộ hàm riêng.
+- Sáu kiểu đòn ở `STYLES`, bốc xoay vòng (nhớ trong localStorage `tdbm_ket_lieu`), ra hết mới lặp lại. Thêm kiểu mới chỉ cần thêm một mục. Thử: `__ch1.host.finisher.play(foe, 'xoáy')`.
+- Trùm chết thì bị cắt đôi theo góc của nhát cuối (`src/engine/cut.js`): hai nửa trượt ra, đổ xuống, nằm lại tới khi Kael đi xa 80 m. Không nổ, không tan.
+- Trùm còn sống để nói chuyện: `spared` (Lyra, trùm có `spare` trong `BOSSES`) dùng kiểu `tha`, quỵ xuống chứ không nổ; trùm ngoài đồng sau đó đứng lại ở hang (`realmLife.js`, `spared()`).
+- Trùm dùng lớp `Boss` (Lyra, trùm nhiệm vụ phụ, trùm ngoài đồng) tự có, vì `play_death()` gọi `host.finish()`. Quái `SideEnemy` thì thêm loại của nó vào `CHIEFS` trong `sideQuests.js`.
+
+## Phá nhóm thành phố (F2)
+- Tab Chọn, mục "Phá nhóm thành phố": khoá `loose` của thành phố trong JSON. Phá rồi thì từng món chọn, dời, xoay, đổi cỡ, nâng, nhân đôi, xoá được; gộp lại vẫn giữ chỗ đã sửa.
+- `src/map/townEdit.js` chỉ ghi món khác với mặt bằng gốc vào khoá `edits` (toạ độ theo tâm thành phố). Món được nhận ra bằng mẫu và chỗ gốc, nên đổi `makePlan` của một thành phố thì món nào dịch chỗ sẽ mất phần sửa.
+- Khối chắn, đèn, khói, vật gắn trên nhà đi theo món; nền gạch, lối đi tuần và nhà của dân (tới lần nạp sau) thì không.
+
 ## Làng Peacehaven soi gương trái phải
 
 Làng trong bản nướng (`bake/world.json`) và toạ độ làng ghi trong mã (`src/ch1/schedule.js`, `HOOD_PATH`, `VILLAGE_BENCHES`…) là chỗ trước khi lật. `map/village.js` lật nhà, đường, dân làng lúc nạp; `map/flip.js` có `flipX`, `flip3`, `flipDir` để bọc toạ độ làng viết thêm trong mã; `map/villageLand.js` lật phần bản đồ JSON chưa có khoá `village`. Suối, Haldor và rừng đứng yên. Mã vật có sẵn (`village|x|y|z|n`) giữ theo chỗ cũ nên bản đồ đã lưu vẫn dùng được.

@@ -41,6 +41,7 @@ export class SideEnemy extends Node3D {
   _dir = 0;
   _label = null;
   root_t = 0; // giây còn bị trói
+  boss = false; // trùm: gục bằng đòn kết liễu
 
   setup(h) {
     this.host = $c(h);
@@ -93,6 +94,9 @@ export class SideEnemy extends Node3D {
     if (this.hp <= 0) {
       this._dying = 0.5;
       this._bar.root.visible = false;
+      if (this.boss) {
+        this.host.finish(this);
+      }
       if (this.gold_drop > 0) {
         SaveManager.add_gold(this.gold_drop);
       }

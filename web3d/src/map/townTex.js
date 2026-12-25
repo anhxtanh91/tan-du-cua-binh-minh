@@ -187,7 +187,6 @@ Object.assign(DRAW, {
     for (let x = 6; x < 42; x++) for (const [y0, c] of [[43, '2f7a80'], [47, '4b9aa0'], [51, '2f7a80']]) p(c, x, Math.round(y0 + 1.6 * Math.sin(x * 0.55 + y0)), 1, 2);
   }],
   rugred: [64, 40, rugArt('a3322f', '6d1d24', 'd9a04a')], ruggreen: [64, 40, rugArt('4f8a68', '285a4c', 'c9d28a')],
-  palmleaf: [64, 32, (p, r) => { for (let x = 1; x < 64; x++) { const u = x / 63, w = 15 * Math.min(1, u * 5 + 0.15) * (1 - u ** 3) + 1; if (x % 4 !== 3) for (let q = 1; q < w; q++) for (const s of [-1, 1]) { const X = x + Math.floor(q * 0.55), c = ['4c7a2c', '5f8f35', '3d6625', '76a544'][(x >> 2) % 4]; if (X < 64) p(c, X, 15.5 + s * q, 1, 1, 0.9 + q * 0.02 + (x % 4 === 0 ? 0.18 : 0)); } } p('a9b05a', 0, 15, 62, 2); }, 223],
 });
 function mirrorTail(p) { for (let i = 0; i < 12; i++) p('6b192c', 23 - i, 84, 1, 11 - i); }
 

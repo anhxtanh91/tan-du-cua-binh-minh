@@ -9,16 +9,22 @@ export class CityWorld {
   constructor(plan) {
     this.plan = plan;
     this.cells = new Map();
-    for (const s of plan.solids) {
-      const R = s.r ?? Math.hypot(s.hw, s.hd);
-      for (let j = Math.floor((s.z - R) / B); j <= Math.floor((s.z + R) / B); j++) for (let i = Math.floor((s.x - R) / B); i <= Math.floor((s.x + R) / B); i++) { const k = i * 4096 + j; if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(s); }
-    }
+    for (const s of plan.solids) this.wall(s, true);
     this.cost = new Float32Array(NW * NH);
-    for (let j = 0; j < NH; j++) for (let i = 0; i < NW; i++) { const x = WORLD.x0 + i + 0.5, z = WORLD.z0 + j + 0.5; this.cost[j * NW + i] = this.solid(x, z, 0.38) ? 0 : COST[this.kind(x, z)]; }
+    this.price(0, 0, NW - 1, NH - 1);
     this.reach = this.flood(...site.heart);
     this.g = new Float64Array(NW * NH); this.from = new Int32Array(NW * NH); this.mark = new Uint32Array(NW * NH); this.run = 0;
     this.queue = [];
   }
+  /** Dựng hay gỡ một khối chắn trong bảng băm. */
+  wall(s, on) {
+    const R = s.r ?? Math.hypot(s.hw, s.hd);
+    for (let j = Math.floor((s.z - R) / B); j <= Math.floor((s.z + R) / B); j++) for (let i = Math.floor((s.x - R) / B); i <= Math.floor((s.x + R) / B); i++) { const k = i * 4096 + j, l = this.cells.get(k); if (!on) { const q = l?.indexOf(s) ?? -1; if (q >= 0) l.splice(q, 1); } else if (l) l.push(s); else this.cells.set(k, [s]); }
+  }
+  /** Tính lại giá đi lại của các ô lưới 1 m từ (i0, j0) tới (i1, j1). */
+  price(i0, j0, i1, j1) { for (let j = Math.max(0, j0); j <= Math.min(NH - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(NW - 1, i1); i++) { const x = WORLD.x0 + i + 0.5, z = WORLD.z0 + j + 0.5; this.cost[j * NW + i] = this.solid(x, z, 0.38) ? 0 : COST[this.kind(x, z)]; } }
+  /** Như price, cho khoảng bán kính R quanh (x, z). */
+  around(x, z, R) { this.price(Math.floor(x - R - WORLD.x0), Math.floor(z - R - WORLD.z0), Math.ceil(x + R - WORLD.x0), Math.ceil(z + R - WORLD.z0)); }
   kind(x, z) { return this.plan.ground[Math.floor((z - WORLD.z0) / CELL) * NX + Math.floor((x - WORLD.x0) / CELL)] ?? 0; }
   /** Có khối chắn trong bán kính pad quanh điểm, hoặc là mặt nước. */
   solid(x, z, pad = 0) {

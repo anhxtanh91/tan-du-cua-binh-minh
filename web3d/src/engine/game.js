@@ -18,6 +18,7 @@ const EASE = {
 };
 
 class Game {
+  slow = 1; real = 0;
   init() {
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: Q.has('shot') });
     this.dpr = Number(Q.get('dpr')) || Math.min(devicePixelRatio, 1.5);
@@ -98,6 +99,7 @@ class Game {
   async go(SceneClass, args = {}) {
     if (this.loading) return;
     this.loading = true;
+    this.slow = 1;
     const ui = this.ui;
     // Màn che kín từ trước khi dọn cảnh cũ tới khi cảnh mới dựng xong, để lúc tải không lộ lại cảnh cũ
     const cover = this.cur ? await this.cover() : null;
@@ -148,7 +150,10 @@ class Game {
     };
   }
 
-  step(dt, draw = true) {
+  /** real: giây thật; slow: thời gian trong cảnh chạy nhanh bao nhiêu (đòn kết liễu trùm quay chậm). */
+  step(real, draw = true) {
+    this.real = real;
+    const dt = real * this.slow;
     this.time += dt;
     shared.uTime.value = this.time;
     this.post.uniforms.uTime.value = this.time;

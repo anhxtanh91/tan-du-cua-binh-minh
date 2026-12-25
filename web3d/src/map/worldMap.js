@@ -13,6 +13,7 @@ import { drape, foot } from './slides.js';
 import { Grove } from './grove.js';
 import { Mow } from './mow.js';
 import { WILD, Wild } from './wild.js';
+import { Flora } from './flora.js';
 import { MAX_TIERS, TIER } from './mesa.js';
 import { pack, unpack } from './pack.js';
 import { shrink, wide } from './shrink.js';
@@ -21,16 +22,23 @@ import { BEACH, shapeSea } from './sea.js';
 import { LAND } from './frontier.js';
 import { PLANS, cleared, home, settleTowns, within } from './towns.js';
 import { onTrail } from './turn.js';
+import { decorate } from './deco.js';
+import { quiet } from '../ch1/wildBoss.js';
 
 const DRAFT = 'tdbm_map_ch1';
 const spot2 = (p) => `${Math.floor(p.x / 2)},${Math.floor(p.z / 2)}`;
-const RESPAWN = 90, FAR = 14;
+const VIEW = 170;                         // vật xa hơn chừng này (m) chìm trong sương, khỏi giữ trong cảnh
+const RESPAWN = 90, FAR = 14, WAKE = 64, SLEEP = 78;
 
 /** Loại quái đặt được. shift: 'day' chỉ ra ban ngày, 'night' chỉ ra ban đêm. */
 export const MOBS = {
   wolf: { name: 'Sói Rừng', note: 'chỉ ra ban ngày', shift: 'day', sheet: 'wolf_grey', hp: 45, dmg: 8, speed: 3.1, aggro: 6, gold: 5, bar: [0.95, 0.24, 0.28] },
   ghost: { name: 'Bóng Ma Không Mặt', note: 'chỉ ra ban đêm', shift: 'night', sheet: 'ghost', hp: 50, dmg: 9, speed: 2.4, aggro: 6.5, gold: 6, glow: true, tint: [0.62, 0.78, 1], bar: [0.55, 0.8, 1] },
   bandit: { name: 'Tên cướp rừng', sheet: 'ranger', hp: 55, dmg: 9, speed: 2.7, aggro: 7.5, gold: 6, tint: [0.78, 0.7, 0.66], bar: [0.95, 0.24, 0.28] },
+  raider: { name: 'Cướp Đường', sheet: 'vex', hp: 75, dmg: 11, speed: 3, aggro: 8, gold: 9, tint: [0.92, 0.72, 0.66], bar: [0.95, 0.24, 0.28] },
+  brute: { name: 'Gã Đồ Tể', note: 'trâu bò, đánh đau', sheet: 'smith', hp: 140, dmg: 15, speed: 2.1, aggro: 7, gold: 16, px: 0.042, tint: [0.95, 0.76, 0.7], bar: [0.95, 0.24, 0.28] },
+  deserter: { name: 'Lính Đào Ngũ', sheet: 'guard2', hp: 95, dmg: 12, speed: 2.5, aggro: 8, gold: 12, tint: [0.72, 0.72, 0.78], bar: [0.8, 0.8, 0.9] },
+  slime: { name: 'Nhớt Đầm Lầy', sheet: 'slime', hp: 40, dmg: 7, speed: 1.9, aggro: 6, gold: 4, px: 0.045, bar: [0.4, 0.85, 1] },
   thrall: { name: 'Xác Sống', sheet: 'thrall', hp: 70, dmg: 10, speed: 2.4, aggro: 7, gold: 6, tint: [0.72, 0.66, 0.86], bar: [0.7, 0.35, 0.95] },
   knight: { name: 'Kẻ Canh Mộ', note: 'khó', sheet: 'knight', hp: 170, dmg: 15, speed: 2.2, aggro: 8, gold: 25, tint: [0.62, 0.52, 0.78], bar: [0.85, 0.4, 1] },
   alpha: { name: 'Sói Đầu Đàn', note: 'rất khó', sheet: 'wolf_silver', hp: 260, dmg: 16, speed: 3.4, aggro: 6.5, gold: 40, px: 0.056, bar: [0.8, 0.86, 1] },
@@ -76,6 +84,7 @@ export class WorldMap {
     this.mobs = [];
     this.mow = new Mow(this);
     this.wild = new Wild(this, world.zoneGroup(''));
+    this.flora = new Flora(this, world.zoneGroup(''));
     this.ray = new THREE.Ray();
     this.down = new THREE.Vector3(0, -1, 0);
     physics.map = this;
@@ -86,12 +95,14 @@ export class WorldMap {
   load(d = {}) {
     d = settleTowns(wide(d) ? shrink(d) : d);
     if (!d.village) d = flipLand(d);
+    if (!d.deco) d = decorate(d);
     this.towns = d.towns;
     this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && !(PLANS[t.id].port && home(t)) && within(t, x, z));
     this.terrain.paved = (x, z) => this.towns.some((t) => within(t, x, z, 0) && !PLANS[t.id].QUAY || PLANS[t.id].QUAY && Math.abs(z - t.z) <= PLANS[t.id].QUAY.z && PLANS[t.id].edge(t.x - x, z - t.z) < 0);      // mặt bằng lật trái phải so với toạ độ bản đồ
     this.terrain.docked = this.towns.some((t) => PLANS[t.id].port && home(t));
     this.mow.reset();
     this.wild.clear();
+    this.flora.clear();
     for (const o of [...this.objects]) this.remove(o);
     this.physics.batch(() => {
       for (const r of [...this.removed]) this.restore(r);
@@ -133,10 +144,11 @@ export class WorldMap {
       big: 2,
       village: 1,
       falls: 1,
+      deco: 1,
       towns: this.towns,
-      objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s) })),
+      objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s), ...(o.w ? { w: o.w } : {}) })),
       removed: [...this.removed],
-      spawns: this.spawns.map((s) => ({ k: s.k, x: r(s.x), y: r(s.y), z: r(s.z), n: s.n, r: s.r })),
+      spawns: this.spawns.map((s) => ({ k: s.k, x: r(s.x), y: r(s.y), z: r(s.z), n: s.n, r: s.r, ...(s.l ? { l: s.l } : {}) })),
       terrain: this.terrain.toJSON(),
       mesa: this.terrain.mesa.toJSON(),
       peaks: this.terrain.peaks.toJSON(),
@@ -150,8 +162,21 @@ export class WorldMap {
     return true;
   }
 
+  /** Vật ở xa Kael thì gỡ khỏi cảnh cho nhẹ (cả bản đồ có mấy nghìn vật); all: chế độ xây dựng cần thấy hết. */
+  gather(p, all) {
+    if (all) { if (this.near !== true) { for (const o of this.objects) if (!o.pre.inst) this.group.add(o.obj); this.grove.gather({ x: 0, z: 0 }, Infinity); } this.near = true; return; }
+    if (this.near && this.near !== true && this.near.n === this.objects.length && Math.hypot(p.x - this.near.x, p.z - this.near.z) < 12) return;
+    this.near = { x: p.x, z: p.z, n: this.objects.length };
+    this.grove.gather(p, VIEW + 20);
+    for (const o of this.objects) if (!o.pre.inst) { const on = Math.hypot(o.x - p.x, o.z - p.z) < VIEW; if (on !== (o.obj.parent === this.group)) { if (on) this.group.add(o.obj); else this.group.remove(o.obj); } }
+  }
   /** Người chơi (hay máy quay của F2) đang ở p: dựng dần đất, núi quanh đó. */
-  stream(p, ms = 4) { this.terrain.stream(p, ms); this.wild.stream(p, ms); }
+  stream(p, ms = 4, all = false) {
+    this.gather(p, all);
+    this.terrain.stream(p, ms);
+    this.wild.stream(p, ms);
+    this.flora.stream(p, ms > 50 ? ms : 2);
+  }
   /** Một ô cây hoang vừa mọc: bỏ cây đã xoá, cho đứng theo mặt đất, chặn người, chém được. */
   sprout({ ents, ims }) {
     for (const e of ents) if (this.removed.has(e.ref)) this.prefabs.setHidden(e, true, this.physics);
@@ -176,7 +201,7 @@ export class WorldMap {
     o.pre = pre;
     o.obj = this.body(pre);
     o.made = o.p;
-    this.group.add(o.obj);
+    if (!pre.inst) this.group.add(o.obj);           // cây đá do grove.js vẽ, obj chỉ giữ vị trí nên không cần nằm trong cảnh
     this.objects.push(o);
     this.place(o);
     return o;
@@ -201,6 +226,7 @@ export class WorldMap {
   /** Đồ đạc thì đứng được trên sàn; thuyền, cầu, sàn, thác, đất lở thì không. */
   stands(pre) { return !pre.float && !pre.bridge && !pre.fall && !pre.drape && !pre.hill && !pre.inst && !pre.decks; }
   place(o) {
+    if (o.town) { o.town.place(o); return; }      // một món trong thành phố đã phá nhóm (townEdit.js)
     // thác đổi hình theo vách: mã vật đổi thì dựng lại
     if (o.made !== o.p) {
       o.obj.removeFromParent();
@@ -217,8 +243,8 @@ export class WorldMap {
     o.decked = deck;
     o.obj.position.set(o.x, o.y, o.z);
     // cây, đá là hình đứng quay về máy quay: xoay tức là lật ngang
-    const flip = o.pre.sprite && Math.round(o.r / 15) % 2 !== 0;
-    o.obj.rotation.y = o.pre.sprite ? 0 : THREE.MathUtils.degToRad(o.r);
+    const flip = (o.pre.sprite || o.pre.face) && Math.round(o.r / 15) % 2 !== 0;
+    o.obj.rotation.y = o.pre.sprite || o.pre.face ? 0 : THREE.MathUtils.degToRad(o.r);
     o.obj.scale.set(flip ? -o.s : o.s, o.s, o.s);
     // cây trên đồi vẫn quay mặt về máy quay khi đồi xoay
     if (o.pre.hill) for (const m of o.obj.children) if (m.userData.face) {
@@ -289,6 +315,7 @@ export class WorldMap {
 
   /** Sau khi đổi địa hình: vật đứng trên đất nhấp nhô theo, cây cỏ gốc nằm giữa lòng nước thì ẩn. */
   settle(area) {
+    this.flora.redo(area);
     const inside = (x, z, r = 0) => !area || (x > area.min.x - r && x < area.max.x + r && z > area.min.y - r && z < area.max.y + r);
     for (const o of this.objects) if (inside(o.x, o.z, o.pre.drape ? 24 * o.s : 0)) this.place(o);
     if (this.terrain.empty && !this.shifted?.size) return;
@@ -325,6 +352,7 @@ export class WorldMap {
     }
     const g = colliderGeometry(list, this.world.d.bin);
     this.bvh = g && new MeshBVH(g);
+    this.flora.shade();
   }
 
   // ------------------------------------------------------------ va chạm (physics.js hỏi)
@@ -387,44 +415,50 @@ export class WorldMap {
     return best;
   }
   clearMobs() {
-    const list = this.host._side._enemies;
-    for (const m of this.mobs) {
-      const i = list.findIndex((e) => e.node === m.node);
-      if (i >= 0) list.splice(i, 1);
-      m.node.queue_free();
-    }
+    for (const m of this.mobs) this.unhire(m);
     this.mobs = [];
   }
-  /** Thả quái theo các điểm đã đặt. */
+  unhire(m) {
+    if (!m.node) return;
+    const list = this.host._side._enemies, i = list.findIndex((e) => e.node === m.node);
+    if (i >= 0) list.splice(i, 1);
+    m.node.queue_free();
+    m.node = null;
+  }
+  /** Thả quái theo các điểm đã đặt. Mỗi con chỉ là một dòng ghi chỗ đứng; Kael tới gần (WAKE mét) mới dựng ra, đi xa (SLEEP) thì cất. */
   spawnMobs() {
     this.clearMobs();
-    const h = this.host;
-    for (const s of this.spawns) {
-      const k = MOBS[s.k], zone = this.zoneOf(s.x, s.z), o = h.ZONE_OFFSETS[zone];
-      for (let i = 0; i < s.n; i++) {
-        const a = (i / s.n) * Math.PI * 2 + s.x, d = s.n > 1 ? s.r * (0.45 + 0.4 * ((i * 0.618) % 1)) : 0, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d;
-        const cfg = new Dict({
-          display_name: k.name, sheet_path: `res://assets/anim8/${k.sheet}.png`, tint: new Color(...(k.tint ?? [1, 1, 1])), max_hp: k.hp, dmg: k.dmg, speed: k.speed,
-          aggro: k.aggro, gold_drop: k.gold, px: k.px ?? 0.035, glow: !!k.glow, bar_color: new Color(...k.bar), leash: s.r + 7,
-          bounds: new Rect2(s.x - o.x - s.r - 7, s.z - o.z - s.r - 7, 2 * s.r + 14, 2 * s.r + 14),
-        });
-        const node = h._side._spawn_enemy(zone, 'ed_' + s.k, cfg, new Vector3(x - o.x, s.y - o.y, z - o.z));
-        const rec = { node, dead: -1, shift: k.shift, y: s.y };
-        node.died.connect(() => { rec.dead = 0; });
-        this.mobs.push(rec);
-      }
+    for (const s of this.spawns) for (let i = 0; i < s.n; i++) {
+      const a = (i / s.n) * Math.PI * 2 + s.x, d = s.n > 1 ? s.r * (0.45 + 0.4 * ((i * 0.618) % 1)) : 0;
+      this.mobs.push({ s, node: null, x: s.x + Math.cos(a) * d, z: s.z + Math.sin(a) * d, dead: -1, shift: MOBS[s.k].shift });
     }
     this.shiftNow = true;
   }
+  /** Dựng con quái m. Quái đánh theo khu Kael đang đứng (cur_zone), nên gắn nó vào khu đó. */
+  hire(m) {
+    const h = this.host, { s } = m, k = MOBS[s.k], zone = h._cur_zone, o = h.ZONE_OFFSETS[zone];
+    const cfg = new Dict({
+      display_name: k.name, sheet_path: `res://assets/anim8/${k.sheet}.png`, tint: new Color(...(k.tint ?? [1, 1, 1])), max_hp: k.hp, dmg: k.dmg, speed: k.speed,
+      aggro: k.aggro, gold_drop: k.gold, px: k.px ?? 0.035, glow: !!k.glow, bar_color: new Color(...k.bar), leash: s.r + 7,
+      bounds: new Rect2(s.x - o.x - s.r - 7, s.z - o.z - s.r - 7, 2 * s.r + 14, 2 * s.r + 14),
+    });
+    m.node = h._side._spawn_enemy(zone, 'ed_' + s.k, cfg, new Vector3(m.x - o.x, s.y - o.y, m.z - o.z));
+    m.node.died.connect(() => { m.dead = 0; });
+  }
   update(dt) {
-    const h = this.host, p = h._player.position, live = h._side.world;
+    const h = this.host, p = h._player.position, live = h._side.world, out = h.OUTDOOR_ZONES.includes(h._cur_zone), list = h._side._enemies;
     for (const m of this.mobs) {
-      const e = m.node, g = e.global_position, on = !m.shift || (m.shift === 'night') === !!h._is_night;
-      const far = this.shiftNow || Math.hypot(g.x - p.x, g.z - p.z) > FAR;
-      if (e.dead) {
-        m.dead += dt;
-        if (on && m.dead > RESPAWN && far) live._revive(e);
-      } else if (e._dying <= 0 && e.visible !== on && far) { if (on) live._revive(e); else e.visible = false; }
+      const away = Math.hypot(m.x - p.x, m.z - p.z), on = !m.shift || (m.shift === 'night') === !!h._is_night;
+      if (m.dead >= 0) m.dead += dt;
+      if (!m.node) {
+        if (out && on && away < WAKE && !(m.dead >= 0 && m.dead < RESPAWN) && (this.shiftNow || away > FAR || m.dead < 0) && !(m.s.l && quiet(m.s.l))) { m.dead = -1; this.hire(m); m.node.visible = true; } else continue;
+      }
+      const e = m.node, g = e.global_position, far = this.shiftNow || Math.hypot(g.x - p.x, g.z - p.z) > FAR;
+      if (!out) continue;
+      if (away > SLEEP || (far && !on) || (e.dead && m.s.l && quiet(m.s.l))) { this.unhire(m); continue; }
+      if (e.dead) { if (on && m.dead > RESPAWN && far) { live._revive(e); m.dead = -1; } }
+      const row = m.row?.node === e ? m.row : (m.row = list.find((q) => q.node === e));
+      if (row) row.zone = h._cur_zone;
       const y = this.physics.groundAt(g.x, g.z, g.y, 1.2);
       if (y !== null) e.position.y += y - g.y;
     }

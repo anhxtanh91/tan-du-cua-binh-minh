@@ -99,8 +99,7 @@ const BITS = {
     basket(k, -1.2, 0.1, 0, 0.25); heap(k, -1.2, 0.3, 0, 0.2, 'dừa', 7, 0.09);
   },
   'thuyền úp': (k) => { k.at(0, 0.52, 0, 0, () => { const old = k.M.clone(); k.M.multiply(k.M.clone().identity().makeRotationX(PI)); k.hull('deckold', 3.6, 0.95, 0.42, 0.18, { t: 0.95, in: 0.5, sharp: true, rim: 0.045, rt: 1.1 }); k.M.copy(old); }); for (const x of [-0.9, 0.9]) k.bar('log', [x, 0.06, -0.6], [x, 0.06, 0.6], 0.09); k.at(0.4, 0, 0.75, 0, () => { k.barrel(0, 0, 0.4); }); },
-  'cây cọ cao': (k) => STILTS['cây cọ'](k, 5.6, 1.5),
-  'cây cọ': (k) => STILTS['cây cọ'](k), 'bụi cọ': STILTS['bụi cọ'],
+  'cây cọ cao': STILTS['cây cọ cao'], 'cây cọ nghiêng': STILTS['cây cọ nghiêng'], 'cây cọ': STILTS['cây cọ'], 'bụi cọ': STILTS['bụi cọ'],
   'phao lưới': (k) => { for (let i = 0; i < 6; i++) { const a = i * 0.32; k.lump('cloth', i * 0.42 - 1, 0.03, Math.sin(a * 2) * 0.35, 0.09, 0.08, 0.09, { t: i % 2 ? '#c0553a' : '#e8dcc0', n: 1 }); if (i) k.bar(ROPE, [i * 0.42 - 1.42, 0.02, Math.sin((i - 1) * 0.64) * 0.35], [i * 0.42 - 1, 0.02, Math.sin(a * 2) * 0.35], 0.012, { n: 3 }); } bam(k, [1.15, -0.4, 0], [1.2, 0.9, 0], 0.022); k.slab('cloth', [[0, 0], [0.32, -0.1], [0, -0.22]].reverse(), 0, 0.012, { x: 1.2, y: 0.88, t: '#b43a2f' }); },
   'sao biển': (k) => { for (let i = 0; i < 5; i++) { const a = (i / 5) * PI * 2; k.bar('cloth', [0, 0.02, 0], [Math.sin(a) * 0.13, 0.012, Math.cos(a) * 0.13], 0.035, { top: 0.01, n: 5, t: '#d9774a' }); } k.lump('#efe2cc', 0.32, 0.02, 0.16, 0.06, 0.03, 0.05); k.lump('#e3b7a4', -0.22, 0.02, 0.24, 0.05, 0.03, 0.05); },
   'đá biển': (k) => { for (const [x, z, s] of [[0, 0, 0.55], [0.6, 0.2, 0.36], [-0.5, 0.25, 0.3], [0.15, -0.45, 0.34]]) k.lump('rock', x, s * 0.2, z, s, s * 0.62, s * 0.86, { rough: 0.35, seed: x * 7 + 3, n: 2, t: 0.95 }); k.lump('#6f8a4c', -0.1, 0.33, 0.05, 0.3, 0.06, 0.24, { rough: 0.4 }); },

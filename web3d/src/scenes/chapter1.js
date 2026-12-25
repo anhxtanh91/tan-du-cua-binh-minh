@@ -20,6 +20,8 @@ import { GS } from '../ch1/gameState.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import { WitherView } from '../ch1/witherView.js';
 import { loadMapData, WorldMap } from '../map/worldMap.js';
+import { RealmLife } from '../map/realmLife.js';
+import { REALM_SHEETS, placeAt } from '../map/realm.js';
 import { LAND, buildFrontier, extendData } from '../map/frontier.js';
 import { CELL, SOIL_TEX } from '../map/terrain.js';
 import { SeaSound } from '../map/sea.js';
@@ -33,7 +35,7 @@ const AMBIENT = 1.3 * 1.05 * Math.PI;
 const BOSS_ART = /^(boss_lyra|boss_guardian|boss_clara)\//;
 
 const texList = (data) => {
-  const paths = new Set(['anim8/kael.png', ...ANIMAL_SHEETS, ...SOIL_TEX]);
+  const paths = new Set(['anim8/kael.png', ...REALM_SHEETS.map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...SOIL_TEX]);
   const add = (t) => { if (typeof t === 'string') paths.add(t.startsWith('gen/') ? '../bake/' + t : t); else if (t?.atlas) add(t.atlas); };
   for (const m of data.materials) { add(m.tex); add(m.emission_tex); add(m.normal_tex); for (const v of Object.values(m.params || {})) add(v); }
   for (const n of data.nodes) if (n.t === 'sprite') add(n.tex);
@@ -85,7 +87,7 @@ export class Chapter1 {
     ui.cinemaBars(false, 0.01);
     ui.el.toast.innerHTML = '';
 
-    const host = this.host = new Ch1Host({ camera: this.camera, post: g.post, physics: this.physics, ui, comic: this.comic });
+    const host = this.host = new Ch1Host({ scene: this.scene, game: g, camera: this.camera, post: g.post, physics: this.physics, ui, comic: this.comic });
     tree.root = host;
     const { colliders } = hydrate(host, this.data, this.world);
     for (const { node } of colliders) node.static_world = true;
@@ -101,7 +103,7 @@ export class Chapter1 {
     const towns = this.towns;
     towns.start(this, this.map.towns);
     host.towns = this.physics.towns = towns;
-    this.map.onTowns = (l) => { towns.settle(l); towns.dig(); };
+    this.map.onTowns = (l) => { towns.settle(l); towns.sync(l); towns.dig(); };
     host.water = new Water(this.world, this.map.terrain);
     this.coast = buildFrontier(this.world, CELL);
     this.surf = new SeaSound(this.map.terrain, LAND.x0, CELL);
@@ -110,6 +112,7 @@ export class Chapter1 {
     fishing.stage = new CatchScene(host);
     fishing.hour = () => (((host._minutes / 60) % 24) + 24) % 24;
     this.editor = new Editor(this);
+    this.realm = new RealmLife(this);
 
     const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')
       .map((o) => { const v = new THREE.Vector3().setFromMatrixPosition(o.matrix); return { x: v.x, z: v.z }; });
@@ -167,6 +170,7 @@ export class Chapter1 {
     const h = this.host, free = this.free();
     if (free && (e.code === 'Escape' || e.code === 'KeyM')) { this.hud.open_game_menu('map'); return; }
     if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.towns.near) { e.stopImmediatePropagation(); this.towns.act(); return; }
+    if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.realm.near) { e.stopImmediatePropagation(); this.realm.act(); return; }
     this.input(new InputEventKey(e.code));
   }
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
@@ -201,10 +205,12 @@ export class Chapter1 {
     Input.keys = this.g.keys;
     Input.mouse = this.g.mouse;
     this.syncBoxes();
+    h.finisher.update(this.g.real);
     h.frame(dt);
     tree.step(dt);
     tree.sweep();
     h._cam._apply();
+    h.finisher.frame();
     const out = h.OUTDOOR_ZONES.includes(h._cur_zone), pos = this.pos ??= new THREE.Vector3();
     pos.set(p.position.x, p.position.y, p.position.z);
     this.focus(pos);
@@ -219,12 +225,13 @@ export class Chapter1 {
     for (const [z, grp] of Object.entries(this.world.zones)) grp.visible = z === '' ? out : !!h._zone_roots[z]?.visible;
     const lights = syncTree(h, this.camera);
     this.towns.update(tree.paused ? 0 : dt, pos, h._minutes, out, !this.free());
+    this.realm.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.light(out, pos, lights);
     h.view.update(dt, pos);
-    this.comic.update(dt);
+    this.comic.update(this.g.real);
     this.hud.update(dt);
-    if (!this.hud.head_prompt.visible) this.towns.prompt();
-    const where = out ? this.towns.region(pos) : null;
+    if (!this.hud.head_prompt.visible) { if (this.towns.near) this.towns.prompt(); else this.realm.prompt(); }
+    const where = out ? this.towns.region(pos) ?? placeAt(pos) : null;
     if (where && where !== this.where) this.g.ui.showRegion(where);
     this.where = where;
   }
@@ -311,8 +318,10 @@ export class Chapter1 {
   }
 
   dispose() {
+    this.host?.finisher.stop();
     this.editor?.dispose();
     this.towns?.dispose();
+    this.realm?.dispose();
     this.weather?.dispose();
     this.surf?.stop();
     SaveManager.frozen = false;

@@ -29,12 +29,14 @@ export class Mow {
   /** Các cây vẽ gộp trong im. */
   take(im) {
     const tex = im.userData.node?.tex, kind = typeof tex === 'string' && kindOf(tex), M = new THREE.Matrix4();
-    if (!kind) return;
+    const many = im.userData.cut;                              // lớp hoa cỏ nhỏ (flora.js): mỗi cây một loại, null là chém không đứt
+    if (!kind && !many?.length) return;
     for (let i = 0; i < im.count; i++) {
+      if (many && !many[i]) continue;
       im.getMatrixAt(i, M);
       if (Math.abs(M.elements[5]) < 1e-3) continue;             // đã xoá trong bản đồ, hoặc nằm giữa lòng sông
       M.premultiply(im.matrixWorld);
-      this.add(new THREE.Vector3().setFromMatrixPosition(M), kind, im.material, { im, i });
+      this.add(new THREE.Vector3().setFromMatrixPosition(M), many?.[i] ?? kind, im.material, { im, i });
     }
   }
   /** Một ô cây hoang (wild.js) mọc thêm, hoặc dọn đi (ims: Set). */

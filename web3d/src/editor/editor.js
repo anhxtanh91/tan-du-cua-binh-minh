@@ -59,7 +59,7 @@ const HINT = {
   fall: 'Trỏ vào vách đồi, vách núi hoặc bờ sông cao: thác tự ôm theo vách. Bấm để đặt, + − đổi bề rộng, Esc thôi đặt',
   slide: 'Trỏ vào sườn núi hoặc vách đồi: đất đá tự phủ theo sườn và đổ xuống chân. Bấm để đặt, R xoay, + − đổi cỡ, Esc thôi đặt',
   carry: 'Đang dời: rê chuột tới chỗ mới rồi bấm để thả, Esc để trả về chỗ cũ',
-  pick: 'Bấm vào Dawnlight hay Sylvalen rồi giữ và kéo để dời cả thành phố. Bấm vào vật để chọn, giữ và kéo để dời (hoặc bấm nút Dời, phím mũi tên để nhích). R xoay, + − đổi cỡ, PageUp / PageDown nâng hạ, Delete xoá, Ctrl+D nhân đôi',
+  pick: 'Giữ chuột vào thành phố rồi kéo để dời cả khối, muốn sửa từng nhà thì bấm nút Phá nhóm. Bấm vào vật để chọn, giữ và kéo để dời (hoặc bấm nút Dời, phím mũi tên để nhích). R xoay, + − đổi cỡ, PageUp / PageDown nâng hạ, Delete xoá, Ctrl+D nhân đôi',
   place: 'Bấm để đặt, đặt được nhiều lần. R xoay, + − đổi cỡ, Esc thôi đặt',
   land: 'Giữ chuột trái và kéo để tô đồi, núi, suối, đường. Chọn số tầng ở bảng bên, tô lên đồi có sẵn thì đồi đổi về đúng số tầng đó. [ ] đổi cỡ cọ',
   trees: 'Giữ chuột trái và kéo để rải cây, cả nét là một bước quay lại. [ ] đổi cỡ cọ',
@@ -96,7 +96,7 @@ export class Editor {
     this.old = { fov: c.fov, near: c.near, far: c.far };
     if (!this.seen) { this.seen = true; this.pos.set(p.x, p.y + 11, p.z + 11); }
     c.fov = 45; c.updateProjectionMatrix();
-    this.map.clearMobs();
+    this.map.clearMobs(); ch.realm.update(0, H._player.position, false, true);
     this.map.mow.reset();
     this.gizmos ??= this.buildGizmos();
     ch.scene.add(this.gizmos);
@@ -241,9 +241,31 @@ export class Editor {
   }
   pickTab(b) {
     this.info = h('div');
-    b.append(this.info, h('h4', '', 'Máy quay'));
+    b.append(this.info, h('h4', '', 'Phá nhóm thành phố'));
+    this.towns = h('div'); b.appendChild(this.towns); this.townList();
+    b.appendChild(h('h4', '', 'Máy quay'));
     for (const t of ['W A S D: bay ngang', 'Q: bay lên, E: hạ xuống', 'Giữ chuột phải: xoay nhìn', 'Con lăn: tiến, lùi', 'Shift: bay nhanh', 'Home: về góc nhìn như trong game']) b.appendChild(h('div', 'note', t));
     this.showSel();
+  }
+  /** Nút phá nhóm, gộp nhóm từng thành phố. */
+  townList() {
+    if (!this.towns) return;
+    const row = h('div', 'row'), list = this.map.towns, btn = (t, on, f) => { const x = h('button', on ? 'on' : '', t); x.onclick = () => { x.blur(); f(); }; row.appendChild(x); };
+    for (const t of list) btn(NAMES[t.id], t.loose, () => this.loosen(t.id, !t.loose));
+    for (const t of list) if (t.edits?.length) btn(`Trả ${NAMES[t.id]} về ban đầu`, false, () => this.resetTown(t.id));
+    this.towns.replaceChildren(row, h('div', 'note', 'Nút sáng: thành phố đã phá nhóm, bấm vào từng căn nhà, cây, khúc tường, đồ đạc để dời, xoay, nhân đôi, xoá. Bấm lần nữa để gộp lại thành một khối rồi kéo cả thành phố; chỗ đã sửa vẫn giữ nguyên.'));
+  }
+  loosen(id, on) {
+    const t = this.map.towns.find((q) => q.id === id);
+    this.select(null); this.hotTown = null;
+    if (on) t.loose = 1; else delete t.loose;
+    this.changed(); this.townList();
+    this.say(on ? `Đã phá nhóm ${NAMES[id]}: bấm vào từng món để sửa` : `Đã gộp ${NAMES[id]} thành một khối`);
+  }
+  resetTown(id) {
+    const t = this.map.towns.find((q) => q.id === id), old = t.edits, L = this.ch.towns.get(id).loose, put = (e) => { this.select(null); const q = this.map.towns.find((w) => w.id === id); if (e) q.edits = e; else delete q.edits; L.apply(e); this.townList(); };
+    this.run({ do: () => put(null), undo: () => put(old) });
+    this.say(`${NAMES[id]} đã về như ban đầu. Quay lại (Ctrl+Z) để lấy lại chỗ đã sửa`);
   }
   showSel() {
     if (!this.info || this.tab !== 'pick') return;
@@ -260,6 +282,7 @@ export class Editor {
     btn('Xoá', () => this.del()); btn('Bỏ chọn', () => this.select(null));
   }
   nameOf(s) {
+    if (s.o?.town) return s.o.name;
     const id = s.t === 'obj' ? s.o.p : s.e.sprite ? 'spr:' + s.e.sprite.tex : s.e.ref;
     const all = CATALOG.flatMap(([, list]) => list), P = this.map.prefabs, e = id.includes('|') && !isFall(id) && !id.startsWith('rào:') ? P.find(id) : null;
     const hit = isFall(id) ? all.find(([, p]) => isFall(p)) : all.find(([, p]) => p === id) ?? (e && all.find(([, p]) => p.includes('|') && !p.includes(':') && P.find(p) === e));
@@ -333,11 +356,11 @@ export class Editor {
     b.appendChild(h('div', 'note', 'Mỗi tầng đồi cao bằng một bậc thềm làng, vách đứng nên Kael không leo thẳng lên được: hãy đặt "Bậc thang gỗ" sát vách. Núi đá: chọn cỡ cọ to rồi kéo thành dãy, muốn núi thấp xuống thì chọn "Hạ thấp núi" rồi giữ chuột lên núi (giữ càng lâu càng thấp), hoặc kéo thanh "Núi cao" xuống rồi tô lên núi; "Trả đất cũ" để gọt bỏ hẳn. Đồi có sẵn cũng tô được: "Đắp mảng đồi" để đổi số tầng, "Bỏ một tầng" để hạ thấp hoặc san phẳng. Muốn qua suối thì đặt cầu. Thác nước nằm ở tab Đặt vật. Suối mới vẽ chạm suối có sẵn thì nước tự dốc dần cho liền nhau. Biển: chọn cỡ cọ to rồi kéo, bãi cát tự viền quanh bờ và sóng tự vỗ vào; phía tây bản đồ đã có biển sẵn. Muốn bỏ sông, biển: chọn "Xoá sông" rồi tô dọc theo sông. Muốn đổi mực nước chỗ đã có nước: chọn "Nâng hạ mực nước", chỉnh thanh "Nước thấp hơn bờ" rồi tô lên suối.'));
   }
   /** Thành phố dưới con trỏ; vật người chơi tự đặt trong đó thì vẫn chọn riêng được. */
-  townAt() { const g = this.ground(this.mouse); return (g && this.map.towns.find((t) => within(t, g.x, g.z, 3.4))) ?? null; }
+  townAt() { const g = this.ground(this.mouse); return (g && this.map.towns.find((t) => !t.loose && within(t, g.x, g.z, 3.4))) ?? null; }
   /** Khung hộp ôm trọn cả thành phố. */
   townBox({ id }, box) { const { A, B, clear } = PLANS[id], { x, z } = this.ch.towns.get(id).group.position, m = clear > 9 ? clear - 2 : 2; box.min.set(x - A - m, 0, z - B - m); box.max.set(x + A + m, 16, z + B + m); this.hoverBox.visible = true; }
   /** Thôi dời: thị trấn về chỗ cũ. */
-  dropTown() { const t = this.townMove; if (!t) return; this.townMove = null; this.ch.towns.settle([t]); this.hint.textContent = HINT[this.tab]; }
+  dropTown() { const t = this.townMove; if (!t) return; this.townMove = null; if (t.hold && !t.moved) this.say(`Muốn sửa từng món trong ${NAMES[t.id]}: bấm nút tên thành phố ở mục "Phá nhóm thành phố"`); this.ch.towns.settle([t]); this.hint.textContent = HINT[this.tab]; }
   /** Đặt thị trấn xuống chỗ đang đứng. */
   putTown() {
     const { id } = this.townMove, { x, z } = this.ch.towns.get(id).group.position;
@@ -442,7 +465,7 @@ export class Editor {
     const mid = this.mid ??= new THREE.Vector3();
     const f = ch.camera.getWorldDirection(this.dir ??= new THREE.Vector3()), t = Math.min(28, f.y < -0.05 ? this.pos.y / -f.y : 28);
     mid.copy(this.pos).addScaledVector(f, t); mid.y = 0;
-    this.map.stream((this.gaze ??= new THREE.Vector3()).copy(this.pos).addScaledVector(f, f.y < -0.05 ? Math.min(this.pos.y / -f.y, 90 + this.pos.y) : 90), 8);
+    this.map.stream((this.gaze ??= new THREE.Vector3()).copy(this.pos).addScaledVector(f, f.y < -0.05 ? Math.min(this.pos.y / -f.y, 90 + this.pos.y) : 90), 8, true);
     ch.weather.update(dt, mid, true, true);
     ch.towns.survey(mid, this.clock);
     ch.light(true, mid, lights);
@@ -517,6 +540,7 @@ export class Editor {
       if (e.sprite) { const w = (box.max.x - box.min.x) * 0.2; box.min.x += w; box.max.x -= w; box.max.y -= (box.max.y - box.min.y) * 0.2; }
       test(box, () => ({ t: 'ent', e }));
     } }
+    for (const t of this.map.towns) if (t.loose) { const q = this.ch.towns.get(t.id).loose.pick(r, bd); if (q) { bd = q.distance; best = { t: 'obj', o: q.o }; } }
     return best;
   }
   boxOf(s) { return s.t === 'obj' ? (s.o.box ?? s.o.pre.box).clone().applyMatrix4(s.o.obj.matrixWorld) : s.e.box; }
@@ -779,6 +803,12 @@ export class Editor {
     const s = this.sel;
     if (!s || s.t === 'mob') return;
     const src = s.t === 'obj' ? s.o : { p: this.map.prefabs.idOf(s.e), x: s.e.at.x, z: s.e.at.z, g: this.map.terrain.land(s.e.at.x, s.e.at.z, s.e.at.y + 0.6) ?? s.e.at.y, r: 0, s: s.e.wild ?? 1, dy: 0 };
+    if (src.town) {
+      const w = this.boxOf(s).getSize(new THREE.Vector3()).x; let o = null;
+      this.run({ do: () => { if (o) { o.off = false; this.map.place(o); } else o = src.town.copy(src, { x: src.x + w + 0.3 }); }, undo: () => { if (this.sel?.o === o) this.select(null); o.off = true; this.map.place(o); } });
+      this.select({ t: 'obj', o });
+      return;
+    }
     // nhịp rào thì nối tiếp theo hướng đang xoay, vật khác thì đặt sang bên cạnh
     const w = this.boxOf(s).getSize(new THREE.Vector3()).x, span = (src.pre?.span ?? 0) * src.s, a = THREE.MathUtils.degToRad(src.r);
     const o = this.addOp({ p: src.p, x: src.x + (span ? Math.cos(a) * span : w + 0.3), z: src.z - (span ? Math.sin(a) * span : 0), g: src.g, dy: src.dy, r: src.r, s: src.s });
@@ -790,6 +820,7 @@ export class Editor {
     this.select(null);
     const m = this.map;
     if (s.t === 'mob') this.run({ do: () => { m.spawns.splice(m.spawns.indexOf(s.s), 1); this.syncMarks(); }, undo: () => { m.spawns.push(s.s); this.syncMarks(); } });
+    else if (s.o?.town) { const put = (off) => { s.o.off = off; m.place(s.o); }; this.run({ do: () => put(true), undo: () => put(false) }); }
     else if (s.t === 'ent') this.run({ do: () => m.erase(s.e.ref), undo: () => { m.restore(s.e.ref); m.settle(); } });
     else this.run({ do: () => { m.remove(s.o); m.rebuild(); }, undo: () => { m.objects.push(s.o); m.group.add(s.o.obj); m.rebuild(); } });
   }

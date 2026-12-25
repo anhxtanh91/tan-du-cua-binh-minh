@@ -18,6 +18,7 @@ export class Grove {
   /** Xếp lại các vật theo mẫu, ô đất và chiều lật (hình lật gương phải nằm riêng thì ánh sáng mới đúng). */
   sync() {
     this.dirty = false;
+    this.map.near = null;                                            // lần tới WorldMap.gather() xếp lại vật gần, xa
     const cells = new Map();
     for (const o of this.map.objects) {
       if (!o.pre.inst) continue;
@@ -41,6 +42,7 @@ export class Grove {
           this.group.add(m);
           return m;
         }));
+        ms.x = (Math.floor(list[0].x / ROOM) + 0.5) * ROOM; ms.z = (Math.floor(list[0].z / ROOM) + 0.5) * ROOM;
       }
       ms.forEach((m, j) => {
         const { M } = list[0].pre.inst[j];
@@ -49,6 +51,13 @@ export class Grove {
         m.instanceMatrix.needsUpdate = true;
         m.computeBoundingSphere();
       });
+    }
+  }
+  /** Chỉ giữ trong cảnh những ô cách p dưới far mét. */
+  gather(p, far) {
+    for (const ms of this.pool.values()) {
+      const on = Math.hypot(ms.x - p.x, ms.z - p.z) < far;
+      if (on !== (ms[0].parent === this.group)) for (const m of ms) if (on) this.group.add(m); else this.group.remove(m);
     }
   }
   /** Ẩn / hiện một vật (bụi cỏ bị chém) mà không phải xếp lại cả rừng. */

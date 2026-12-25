@@ -1,4 +1,5 @@
 // Cảnh Peacehaven chạy trên three.js: phần điều khiển riêng của bản web đặt lên logic chuyển từ Godot (peacehaven.js).
+import { Matrix4 } from 'three';
 import { Peacehaven } from './peacehaven.js';
 import {
   Camera3D, CharacterBody3D, Color, Environment, GdNode, InputEventKey, InputEventMouseButton, KEY_E, KEY_Q, Node3D, OmniLight3D, Sprite3D, Vector2, Vector3, $add, $sub, Dict, smoothstep,
@@ -8,11 +9,13 @@ import { SaveManager } from './saveManager.js';
 import { GS } from './gameState.js';
 import { KaelDiagonal } from './kaelDiagonal.js';
 import { Skills } from './skills.js';
+import { Finisher } from '../engine/finisher.js';
 import { lightAt } from '../daylight.js';
 import { mirror } from '../engine/mirror.js';
 import * as audio from '../engine/audio.js';
 import { LAND } from '../map/frontier.js';
 import { southName } from '../map/south.js';
+import { placeAt } from '../map/realm.js';
 
 const outside = (p) => p.x < LAND.x0 - 12 || p.x > LAND.x1 || p.z < LAND.z0 || p.z > LAND.z1;
 
@@ -27,10 +30,11 @@ class Overlay extends GdNode {
 }
 
 export class Ch1Host extends Peacehaven {
-  constructor({ camera, post, physics, ui, comic }) {
+  constructor({ scene, game, camera, post, physics, ui, comic }) {
     super();
     this.comic = comic;
     this.skills = new Skills(this);
+    this.finisher = this._make_finisher(scene, camera, game);
     this.light = null; // ánh sáng ngoài trời đang hiển thị (daylight.js)
     this._view = new Vector2(1e9, 1e9);
     this._hits = 0;
@@ -175,7 +179,9 @@ export class Ch1Host extends Peacehaven {
   // Nhà, cây, vách che Kael tự thủng một lỗ quanh cậu ngay trong shader (bake.js), nên không cần làm mờ từng khối.
   _update_house_occlusion() {}
   /** Bản đồ đã nới rộng: ra khỏi vùng cũ vẫn đi tiếp được tới mép đất (map/frontier.js). */
-  menu_region() { const p = this._player.position; return (this.OUTDOOR_ZONES.includes(this._cur_zone) && this.towns?.region(p)) || (['village', 'woods'].includes(this._cur_zone) && southName(p.x, p.z)) || super.menu_region(); }
+  menu_region() { const p = this._player.position; return (this.OUTDOOR_ZONES.includes(this._cur_zone) && (this.towns?.region(p) ?? placeAt(p))) || (['village', 'woods'].includes(this._cur_zone) && southName(p.x, p.z)) || super.menu_region(); }
+  /** Tên vùng ở (x, z), cho biển gỗ người chơi tự đặt. */
+  region_at({ x, z }) { return this.towns?.region({ x, z }) ?? placeAt({ x, z }) ?? southName(x, z) ?? 'Peacehaven'; }
   _off_land() { return outside(this._player.position); }
   _off_spawn(zid, v) { return outside($add(this.ZONE_OFFSETS[zid], v)); }
   _update_tree_occlusion() {}
@@ -188,6 +194,51 @@ export class Ch1Host extends Peacehaven {
   _connect_south() {}
 
   // ------------------------------------------------------------ chiến đấu
+  /** Nối đòn kết liễu trùm (engine/finisher.js) vào Kael và hiệu ứng của Chương 1. */
+  _make_finisher(scene, camera, game) {
+    const v3 = (p) => new Vector3(p.x, p.y, p.z), warm = new Color(1, 0.84, 0.45), p = () => this._player, spr = () => this._player_spr;
+    return new Finisher({
+      scene, camera, game,
+      kael: () => p().position,
+      walk: (dx, dz) => { p().move(dx, dz); const { x, y, z } = p().position, g = p().physics.groundAt(x, z, y); if (g !== null && Math.abs(g - y) < 1.2) p().position.y = g; },
+      dir: (x, z) => { const v = new Vector2(x, z); this._p_facing_vec = v; this._p_dir_idx = this._strike_dir = this._vec_to_dir8(v); this._p_face_left = x < 0; p().velocity = new Vector3(0, 0, 0); this._p_guarding = false; this._p_sitting = false; },
+      pose: (kind, k, row) => { this._p_dash_t = kind === 'dash' ? 0.22 * (1 - k) + 0.001 : 0; this._slash_t = kind === 'slash' ? 0.28 * (1 - k) + 0.001 : 0; if (row) this._slash_row = row; },
+      lift: (y) => { spr().position.y = (this._spr_y ??= spr().position.y) + y; },
+      mesh: () => spr()._msh,
+      slash: (at, d, size, x, r) => { for (const [tilt, roll, c] of [[x, r, new Color(1.4, 1.2, 0.7, 0.9)], [x - 16, r - 34, new Color(0.6, 0.8, 1, 0.8)]]) this._spawn_slash_fx_3d(new Vector3(at.x - d.x * 0.5, at.y + 0.6, at.z - d.z * 0.5), new Vector2(d.x, d.z), this._slash_hero_tex, c, size, tilt, roll, warm); },
+      burst: (at, size, n) => this._spawn_hit_burst_3d(v3(at), new Color(1.6, 1.35, 0.9, 1), size, warm, n),
+      word: (at, s) => this.comic.shout(at, s),
+      sfx: (...a) => this._play_sfx(...a),
+      bars: (on) => game.ui.cinemaBars(on, 0.25),
+    });
+  }
+  /** Kael kết liễu trùm `foe` (nút có _spr). Trong lúc diễn mọi thứ khoá lại; xong thì trả khoá như cũ. */
+  async finish(foe) {
+    const lock = this._cinematic_lock, s = foe._spr, col = s.modulate.copy(), x = s.position.x;
+    this._cinematic_lock = true;
+    // tên và thanh máu của mọi quái cất đi trong lúc diễn
+    const tags = [foe, ...(this._side?._enemies ?? []).map((e) => e.node)].flatMap((e) => [e._label, e._bar?.root]).filter((n) => n?.visible);
+    for (const n of tags) n.visible = false;
+    this._p_hurt_t = 0;
+    // quái đứng sát trùm bị hất dạt ra, khỏi che cảnh
+    const at = foe.global_position;
+    for (const { node: n } of this._side?._enemies ?? []) {
+      if (n === foe || !n.visible || n.dead) continue;
+      const g = n.global_position, dx = g.x - at.x, dz = g.z - at.z, l = Math.hypot(dx, dz);
+      if (l < 3.4) this.create_tween().tween_property(n, 'position', $add(n.position, new Vector3((l > 0.1 ? dx / l : 1) * (3.6 - l), 0, (l > 0.1 ? dz / l : 0) * (3.6 - l))), 0.12);
+    }
+    await this.finisher.play({
+      pos: () => foe.global_position, tall: Math.min(4.2, (s.sheet_h ?? (s.texture?.t?.image?.height ?? 64) / s.vframes) * s.pixel_size * 0.8),
+      tint: (r, g, b) => { s.modulate = r === null ? col.copy() : new Color(r, g, b, col.a); }, shift: (d) => { s.position.x = x + d; }, spared: !!foe.spared, mesh: () => s._msh, hide: () => { s.visible = false; },
+      // hình nhân vật được kéo về phía máy quay một chút: xác thì nằm đúng chỗ chân đứng
+      base: () => { s._o3.updateWorldMatrix(true, false); const b = s._msh; return s.billboard ? b.matrixWorld : new Matrix4().multiplyMatrices(s._o3.matrixWorld, new Matrix4().makeRotationFromQuaternion(b.quaternion)); },
+      kneel: (k) => { s.scale = new Vector3(1 + 0.06 * k, 1 - 0.24 * k, 1); },
+    });
+    for (const n of tags) n.visible = foe.spared || (n !== foe._label && n !== foe._bar?.root);
+    this._p_combo = 0;
+    this._cinematic_lock = lock;
+  }
+
   /** side_enemy.js / boss.js gọi khi một đòn của Kael trúng đích. */
   _on_hit(pos, amount) {
     this._hits++;
