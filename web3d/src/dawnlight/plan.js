@@ -12,7 +12,7 @@ export const A = 80, B = 63;
 /** Khoảng cách (gần đúng) có dấu tới hàng rào: âm là bên trong. */
 export const edge = (x, z) => { const f = Math.hypot(x / A, z / B); return f < 1e-6 ? -B : (f * (f - 1)) / Math.hypot(x / A / A, z / B / B); };
 export const DIRS = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
-export const GATES = { N: 'Cổng Peacehaven', E: 'Cổng Aurelia', S: 'Cổng Sylvalen', W: 'Cổng Bến Cảng' };
+export const GATES = { N: 'Cổng Sylvalen', E: 'Cổng Bến Thuyền Gió', S: 'Cổng Peacehaven', W: 'Cổng Aurelia' };
 /** Hẻm dọc. */
 const LANES = [-50, -26, 26, 50];
 

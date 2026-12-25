@@ -676,7 +676,7 @@ export class Peacehaven extends Node3D {
     this._cinematic_lock = false;
     this._refresh_story_entities();
     this._sync_hud();
-    this._toast('Đã uống thảo dược (Mở khóa HP / ST). Đi qua cửa gỗ bên trái [F] ra Gian Chính Nhà Thờ!');
+    this._toast('Đã uống thảo dược (Mở khóa HP / ST). Đi qua cửa gỗ bên phải [F] ra Gian Chính Nhà Thờ!');
   }
 
   _refresh_story_entities() {
@@ -1007,7 +1007,7 @@ export class Peacehaven extends Node3D {
         SaveManager.set_stage('MQ_01_ROTTING_PRAYER', 0);
         this._sync_hud();
         await this._say([['Trưởng làng Maren', '(Nhìn chằm chằm cánh tay quấn băng của Kael) Cậu là kẻ lữ hành Nữ Tu Lyra cứu về? Cậu nợ ngôi làng này một mạng đấy.'], ['Trưởng làng Maren', "Gần đây khách vãng lai qua làng cứ hay 'bỏ đi không từ biệt' lúc nửa đêm khiến lòng dân bất an. Nếu muốn trả ơn, hãy vào Nhà Thờ gặp Nữ Tu Lyra xem cô ấy cần giúp gì."]]);
-        this._toast('Nhiệm vụ chính mới: Chương 1 — Lời Cầu Nguyện Mục Nát (Vào Nhà Thờ phía Tây Bắc gặp Lyra)');
+        this._toast('Nhiệm vụ chính mới: Chương 1 — Lời Cầu Nguyện Mục Nát (Vào Nhà Thờ phía Đông Bắc gặp Lyra)');
       } else if (mq_out === 'DESTROYED_CRYSTAL') {
         await this._say([['Trưởng làng Maren', 'Ngươi... ngươi đã phá hủy kết giới! Mọi thứ đã tan nát hết rồi...']]);
       } else {
@@ -1016,12 +1016,12 @@ export class Peacehaven extends Node3D {
     } else if (id === 'lyra_church') {
       if (q_state === 'ACTIVE' && q_stage === 0) {
         if (this._herbs_collected < 3) {
-          await this._say([['Nữ tu Lyra', 'Kael, mừng là ngươi đã đi lại được. Ta cần nhờ ngươi ra bìa Rừng Dawnlight (qua Cổng Tây) hái giúp 3 Thảo Mộc Ánh Sáng.'], ['Nữ tu Lyra', "Ta cần chúng để duy trì 'kết giới cầu nguyện' che chở ngôi làng khỏi bóng tối ngoài rừng. Cẩn thận lũ Quỷ Tro ngoài đó nhé."], ['Nữ tu Lyra', 'Năm nay hoa mọc thưa lắm. Một bông trên Vách Đá phía Bắc, một bông trước hang của con Sói Bờm Mặt Trời... còn bông trong rừng thì chỉ nở lúc giữa trưa.']]);
+          await this._say([['Nữ tu Lyra', 'Kael, mừng là ngươi đã đi lại được. Ta cần nhờ ngươi ra bìa Rừng Dawnlight (qua Cổng Đông) hái giúp 3 Thảo Mộc Ánh Sáng.'], ['Nữ tu Lyra', "Ta cần chúng để duy trì 'kết giới cầu nguyện' che chở ngôi làng khỏi bóng tối ngoài rừng. Cẩn thận lũ Quỷ Tro ngoài đó nhé."], ['Nữ tu Lyra', 'Năm nay hoa mọc thưa lắm. Một bông trên Vách Đá phía Bắc, một bông trước hang của con Sói Bờm Mặt Trời... còn bông trong rừng thì chỉ nở lúc giữa trưa.']]);
           if (this._main != null) {
             this._main.sset('lyra_asked', true);
           }
           this._sync_hud();
-          this._toast($fmt('Mục tiêu: Ra Cổng Tây tới Rừng Dawnlight hái 3 Thảo Mộc Ánh Sáng (%d/3)', this._herbs_collected));
+          this._toast($fmt('Mục tiêu: Ra Cổng Đông tới Rừng Dawnlight hái 3 Thảo Mộc Ánh Sáng (%d/3)', this._herbs_collected));
         } else {
           SaveManager.set_stage('MQ_01_ROTTING_PRAYER', 1);
           this._sync_hud();
@@ -1058,7 +1058,7 @@ export class Peacehaven extends Node3D {
     } else if (id === 'fenn') {
       await this._say([['Nông dân Fenn', 'Sáng bốc rơm, trưa chẻ củi, tối uống với lão Garan. Ngày nào ở Peacehaven cũng như ngày nào.'], ['Nông dân Fenn', 'Chỉ có đêm là khác... Nghe tiếng gõ cửa thì đừng mở, cậu nhớ đấy.']]);
     } else if (id === 'rolf') {
-      await this._say([['Lính canh Rolf', 'Ta tuần quanh kết giới từ sáng tới chiều, rồi canh Cổng Tây tới tối.'], ['Lính canh Rolf', 'Sau 22 giờ thì... trưởng làng bảo kết giới tự lo được. Ta cũng chẳng muốn ở ngoài.']]);
+      await this._say([['Lính canh Rolf', 'Ta tuần quanh kết giới từ sáng tới chiều, rồi canh Cổng Đông tới tối.'], ['Lính canh Rolf', 'Sau 22 giờ thì... trưởng làng bảo kết giới tự lo được. Ta cũng chẳng muốn ở ngoài.']]);
     }
   }
 
@@ -1073,7 +1073,7 @@ export class Peacehaven extends Node3D {
     await this._say([['Kael', 'Đó là... Nữ Tu Lyra?! Hình dạng cô ta đang biến dị bóng tối... và đang rút sinh lực từ người lữ hành bị trói trên bàn đá bơm thẳng vào Pha Lê Kết Giới!']]);
     let book = this._zone_refs.crypt.diary_node;
     await this._frame_shot(book.global_position, 1.18).finished;
-    await this._say([['Kael', 'Có một cuốn nhật ký đẫm máu trên bục đá bên trái lối vào. Phải đọc nó trước khi quyết định!']]);
+    await this._say([['Kael', 'Có một cuốn nhật ký đẫm máu trên bục đá bên phải lối vào. Phải đọc nó trước khi quyết định!']]);
     await this._return_shot();
     this._cinematic_lock = false;
   }
@@ -1234,7 +1234,7 @@ export class Peacehaven extends Node3D {
     if (this._hud != null && this._hud.has_method('blink_rot')) {
       this._hud.blink_rot(3.2);
     }
-    await this._say([['Kael', 'Phía tây nam… Khói đen đang trỏ về phía biển.'], ['Kael', 'Ta sẽ rời làng theo cổng nam, hỏi đường ở lối vào Trấn Dawnlight.']]);
+    await this._say([['Kael', 'Phía đông bắc… Khói đen đang trỏ về phía biển.'], ['Kael', 'Ta sẽ rời làng theo lối bắc, hỏi đường ở lối vào Trấn Dawnlight.']]);
     this._cinematic_lock = false;
     this._sync_hud();
   }
@@ -2355,7 +2355,7 @@ export class Peacehaven extends Node3D {
         if (this._main == null || !$t(this._main.g('lyra_asked', false))) {
           return 'Vào Nhà Thờ gặp Nữ tu Lyra';
         }
-        return $fmt('Ra Rừng Dawnlight (Cổng Tây) hái Thảo Mộc (%d/3)', this._herbs_collected);
+        return $fmt('Ra Rừng Dawnlight (Cổng Đông) hái Thảo Mộc (%d/3)', this._herbs_collected);
       }
       return 'Mang 3 Thảo Mộc Ánh Sáng về Nhà Thờ giao cho Lyra';
     }
@@ -2368,7 +2368,7 @@ export class Peacehaven extends Node3D {
     if (q === 'ACTIVE' && st === 2) {
       return 'Đối mặt Lyra tại Hầm Mộ (hoặc gõ cửa nhà Maren lúc đêm)';
     }
-    return 'Hết Chương 1. Đường xuống phía nam sẽ mở ở Chương 2.'; // bờ biển phía nam chưa chuyển sang bản này
+    return 'Hết Chương 1. Đường lên phía bắc sẽ mở ở Chương 2.'; // bờ biển phía nam chưa chuyển sang bản này
   }
 
   _sync_hud() {

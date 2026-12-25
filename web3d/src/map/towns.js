@@ -1,12 +1,14 @@
 // Thành phố nằm trong bản đồ lớn: vị trí ghi ở khoá `towns` của JSON bản đồ [{id, x, z}], x và z là tâm thành phố.
 // File này chỉ lo dữ liệu bản đồ (dọn chỗ, nối đường); dựng hình là map/townsite.js.
-import { BARE, CELL, coat, cover } from './terrain.js';
+import { BARE, CELL, coat, cover, key } from './terrain.js';
 import { COAST } from './frontier.js';
+import { BRIDGES, COVE, DEAD, LANES, STREAM, TRAILS, curve, off, reach, turnData, turned } from './turn.js';
 import * as dawnlight from '../dawnlight/plan.js';
 import * as sylvalen from '../sylvalen/plan.js';
 
 /** Chỗ đứng mặc định, theo vòng tròn người chơi tô trên bản đồ. */
-export const TOWNS = [{ id: 'dawnlight', x: 22, z: 217 }, { id: 'sylvalen', x: -135, z: 530 }];
+const OLD_TOWNS = [{ id: 'dawnlight', x: 22, z: 217 }, { id: 'sylvalen', x: -135, z: 530 }];      // theo toạ độ của bản đồ cũ, hồi còn đi từ bắc xuống nam; ROADS, OLD cũng vậy
+export const TOWNS = OLD_TOWNS.map((t) => ({ ...t, z: turned(t.x, t.z)[1] }));
 export const NAMES = { dawnlight: 'Trấn Dawnlight', sylvalen: 'Sylvalen' };
 /** Mặt bằng của từng nơi; clear: dọn đất, cây tới cách hàng rào chừng này (Sylvalen mang theo cả vòng cây ngoài tường). */
 export const PLANS = { dawnlight: { ...pick(dawnlight), clear: 3.4 }, sylvalen: { ...pick(sylvalen), clear: 21 } };
@@ -34,22 +36,17 @@ const ROADS = {
 const OLD = { dawnlight: [[11, 100, 26, 135], [-13, 270, 57, 300.5], [-84, 186, -44, 200], [100, 180, 180, 232]], sylvalen: [[-106, 354, -73, 406]] };
 const HALF = 1.85;
 
-const curve = (l) => {
-  const out = [], at = (i) => l[Math.min(l.length - 1, Math.max(0, i))];
-  for (let i = 0; i + 1 < l.length; i++) for (let s = 0; s < 10; s++) { const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], t = s / 10, f = (k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3); out.push([f(0), f(1)]); }
-  out.push(l[l.length - 1]);
-  return out;
-};
-const LINES = Object.fromEntries(Object.entries(ROADS).map(([id, l]) => [id, l.map(curve)]));
-/** Bờ biển mới phía tây Sylvalen (reclaim.js): bờ cũ sát quá, vòng cổ thụ sẽ đứng dưới nước. */
-export const BEACH_LINE = curve([[-186.5, 318], [-189, 332], [-196, 352], [-210, 378], [-229, 408], [-247, 442], [-260, 478], [-267, 512], [-268, 545], [-263, 578], [-253, 610], [-239, 640], [-228, 664], [-216, 684], [-203, 700], [-190, 714], [-181, 724]]);
-const off = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
-const reach = (x, z, lines) => { let e = 1e9; for (const l of lines) for (let i = 1; i < l.length; i++) e = Math.min(e, off(x, z, l[i - 1], l[i])); return e; };
-const home = (t) => TOWNS.some((q) => q.id === t.id && q.x === t.x && q.z === t.z);
+const OLD_LINES = Object.fromEntries(Object.entries(ROADS).map(([id, l]) => [id, l.map(curve)])), over = (l) => l.map((p) => turned(...p));
+const LINES = Object.fromEntries(Object.entries(OLD_LINES).map(([id, l]) => [id, l.map(over)]));
+/** Bờ biển mới cạnh Sylvalen (reclaim.js): bờ cũ sát quá, vòng cổ thụ sẽ đứng dưới nước. */
+const BEACH_LINE = over(curve([[-186.5, 318], [-189, 332], [-196, 352], [-210, 378], [-229, 408], [-247, 442], [-260, 478], [-267, 512], [-268, 545], [-263, 578], [-253, 610], [-239, 640], [-228, 664], [-216, 684], [-203, 700], [-190, 714], [-181, 724]])).reverse();
+/** Những khúc bờ phải dời khi nạp bản đồ cũ. */
+export const SHORES = [BEACH_LINE, COVE];
+const home = (t, T = TOWNS) => T.some((q) => q.id === t.id && q.x === t.x && q.z === t.z);
 /** Điểm (x, z) nằm trong thành phố t. */
 export const within = (t, x, z, d = PLANS[t.id].clear) => { const { A, B, edge } = PLANS[t.id]; return Math.abs(x - t.x) < A + 21 && Math.abs(z - t.z) < B + 21 && edge(x - t.x, z - t.z) < d; };
-/** Điểm (u, w) tính từ tâm thành phố id nằm trên đường nối vào cổng, chừa mỗi bên d mét. */
-export const onRoad = (id, u, w, d) => { const t = TOWNS.find((q) => q.id === id); return reach(u + t.x, w + t.z, LINES[id]) < d; };
+/** Điểm (u, w) theo toạ độ riêng của thành phố id (x ngược với bản đồ, xem townsite.js) nằm trên đường nối vào cổng, chừa mỗi bên d mét. */
+export const onRoad = (id, u, w, d) => { const t = TOWNS.find((q) => q.id === id); return reach(t.x - u, w + t.z, LINES[id]) < d; };
 /** Chỗ không để cây có sẵn đứng: trong thành phố, trên đường nối vào cổng. */
 export const cleared = (t, x, z) => within(t, x, z) || (home(t) && LINES[t.id].some((l) => l.some((p, i) => i && Math.abs(p[0] - x) < 6 && Math.abs(p[1] - z) < 6 && off(x, z, l[i - 1], p) < 2.6)));
 
@@ -63,37 +60,65 @@ export function fitTowns(d, T = d.towns) {
   return { ...d, terrain: a ? { ...d.terrain, a: land } : d.terrain, mesa: keep(m, 4, grid), objects: (d.objects ?? []).filter((o) => !inTown(o.x, o.z)), spawns: (d.spawns ?? []).filter((s) => !inTown(s.x, s.z)) };
 }
 const read = (n) => BARE.map((_, i) => (Math.floor(n / 32 ** i) % 32) / 31), write = (p) => p.reduce((n, v, i) => n + Math.round(v * 31) * 32 ** i, 0);
-/** Bản đồ lưu trước khi có Sylvalen: đặt thành phố còn thiếu vào chỗ mặc định rồi nối đường. Người chơi đã tự dời Dawnlight thì giữ chỗ đó. `shore`: bờ biển còn phải dời. */
-export function joinTowns(d) {
-  const old = d.towns ?? [];
-  if (TOWNS.every((t) => old.some((q) => q.id === t.id))) return d;
-  d = fitTowns({ ...d, towns: TOWNS.map((t) => { const q = old.find((o) => o.id === t.id); return q && (q.x !== FIRST.x || q.z !== FIRST.z) ? q : { ...t }; }), shore: true });
-  if (!d.terrain?.a) return d;
-  const fresh = d.towns.filter(home), lines = fresh.flatMap((t) => LINES[t.id]), gone = fresh.flatMap((t) => OLD[t.id]);
-  const a = d.terrain.a, v = new Map(), k = (x, z) => (z + 1000) * 4096 + x + 2048;
+/** Các đỉnh đất v (khoá -> 6 số của JSON) tô thêm chất liệu m (đường đất) theo lines, mỗi bên rộng half mét. */
+function pave(v, lines, m = 1, half = HALF) {
+  lines.forEach((l) => {
+    const seen = new Map();
+    for (let i = 1; i < l.length; i++) {
+      const [p, q] = [l[i - 1], l[i]], R = half + 1.6;
+      for (let iz = Math.ceil((Math.min(p[1], q[1]) - R) / CELL); iz * CELL <= Math.max(p[1], q[1]) + R; iz++) for (let ix = Math.ceil((Math.min(p[0], q[0]) - R) / CELL); ix * CELL <= Math.max(p[0], q[0]) + R; ix++) {
+        const e = off(ix * CELL, iz * CELL, p, q), n = key(ix, iz);
+        if (e < R && !(seen.get(n)?.[2] <= e)) seen.set(n, [ix, iz, e]);
+      }
+    }
+    for (const [n, [ix, iz, e]] of seen) {
+      const c = cover(e, half + 0.16 * Math.sin(ix * 0.31 + iz * 0.17)), o = v.get(n) ?? [ix, iz, 0, 0, -1, 0];
+      if (c > 0.02 && !o[2] && o[4] < 0) v.set(n, [...o.slice(0, 5), write(coat(read(o[5]), m, c))]);
+    }
+  });
+}
+/** Các đỉnh đất của JSON, bỏ những khúc đường nằm trong các ô gone; ngay ngoài ô thì đường cũ bóp vào cho vừa mép đường mới. */
+function verts(a, gone, lines) {
+  const v = new Map();
   for (let i = 0; i + 5 < a.length; i += 6) {
     const x = a[i] * CELL, z = a[i + 1] * CELL, c = read(a[i + 5]);
     if (c[1] && !a[i + 2] && a[i + 4] < 0) {
       // ngay ngoài chỗ xoá, đường cũ bóp vào cho vừa mép đường mới rồi rộng dần ra, nên chỗ nối không lòi góc
       const d = Math.min(1e9, ...gone.map((b) => Math.hypot(Math.max(0, b[0] - x, x - b[2]), Math.max(0, b[1] - z, z - b[3]))));
       if (!d) continue;
-      if (d < 7) { c[1] = Math.min(c[1], cover(reach(x, z, lines), HALF + 0.05 + 0.02 * d * d)); if (c.every((q) => q < 0.02)) continue; v.set(k(a[i], a[i + 1]), [...a.slice(i, i + 5), write(c)]); continue; }
+      if (d < 7) { c[1] = Math.min(c[1], cover(reach(x, z, lines), HALF + 0.05 + 0.02 * d * d)); if (c.every((q) => q < 0.02)) continue; v.set(key(a[i], a[i + 1]), [...a.slice(i, i + 5), write(c)]); continue; }
     }
-    v.set(k(a[i], a[i + 1]), a.slice(i, i + 6));
+    v.set(key(a[i], a[i + 1]), a.slice(i, i + 6));
   }
-  lines.forEach((l) => {
-    const seen = new Map();
-    for (let i = 1; i < l.length; i++) {
-      const [p, q] = [l[i - 1], l[i]], R = HALF + 1.6;
-      for (let iz = Math.ceil((Math.min(p[1], q[1]) - R) / CELL); iz * CELL <= Math.max(p[1], q[1]) + R; iz++) for (let ix = Math.ceil((Math.min(p[0], q[0]) - R) / CELL); ix * CELL <= Math.max(p[0], q[0]) + R; ix++) {
-        const e = off(ix * CELL, iz * CELL, p, q), n = k(ix, iz);
-        if (e < R && !(seen.get(n)?.[2] <= e)) seen.set(n, [ix, iz, e]);
-      }
-    }
-    for (const [n, [ix, iz, e]] of seen) {
-      const c = cover(e, HALF + 0.16 * Math.sin(ix * 0.31 + iz * 0.17)), o = v.get(n) ?? [ix, iz, 0, 0, -1, 0];
-      if (c > 0.02 && !o[2] && o[4] < 0) v.set(n, [...o.slice(0, 5), write(coat(read(o[5]), 1, c))]);
-    }
-  });
+  return v;
+}
+/** Đào sông theo STREAM, lòng và bờ giống khúc sông có sẵn mà nó nối vào. */
+function dig(v) {
+  const R = 4.8, zs = STREAM.map((p) => p[1]), xs = STREAM.map((p) => p[0]);
+  for (let iz = Math.ceil((Math.min(...zs) - R) / CELL); iz * CELL <= Math.max(...zs); iz++) for (let ix = Math.ceil((Math.min(...xs) - R) / CELL); ix * CELL <= Math.max(...xs) + R; ix++) {
+    const e = reach(ix * CELL, iz * CELL, [STREAM]) + 0.18 * Math.sin(iz * 0.23) + 0.1 * Math.sin(iz * 0.61 + ix * 0.2);
+    if (e > R) continue;
+    const d = -Math.round(Math.min(0.75, Math.max(0, (4 - e) * 0.36)) * 100), c = cover(e, 3.9);
+    if (d || c > 0.02) v.set(key(ix, iz), [ix, iz, d, 0, d < -22 ? 22 : -1, write(BARE.map((_, i) => (i === 3 ? c : 0)))]);
+  }
+}
+/** Bản đồ lưu hồi còn đi từ bắc xuống nam: lật lại, rồi nối đường, sông, cầu ở chỗ giáp với vùng quanh làng. `shore`: các khúc bờ còn phải dời (worldMap.js). */
+export function turnMap(d) {
+  if (d.turned) return d;
+  d = fitTowns({ ...turnData(d), turned: 1, shore: true });
+  if (!d.terrain?.a) return d;
+  const v = verts(d.terrain.a, DEAD, [...TRAILS, ...Object.values(LINES).flat()]);
+  pave(v, TRAILS); pave(v, LANES.grass, 0, 1.45); pave(v, LANES.dirt, 1, 1.05); dig(v);
+  return { ...d, objects: [...d.objects, ...BRIDGES.map(([x, z, r]) => ({ p: 'xây:cầu đá 7', x, z, g: 0, dy: 0, r, s: 1.15 }))], terrain: { ...d.terrain, a: [...v.values()].flat() } };
+}
+/** Bản đồ lưu trước khi có Sylvalen (toạ độ của bản đồ cũ): đặt thành phố còn thiếu vào chỗ mặc định rồi nối đường. Người chơi đã tự dời Dawnlight thì giữ chỗ đó. */
+export function joinTowns(d) {
+  const old = d.towns ?? [];
+  if (d.turned || OLD_TOWNS.every((t) => old.some((q) => q.id === t.id))) return d;
+  d = fitTowns({ ...d, towns: OLD_TOWNS.map((t) => { const q = old.find((o) => o.id === t.id); return q && (q.x !== FIRST.x || q.z !== FIRST.z) ? q : { ...t }; }) });
+  if (!d.terrain?.a) return d;
+  const fresh = d.towns.filter((t) => home(t, OLD_TOWNS)), lines = fresh.flatMap((t) => OLD_LINES[t.id]), gone = fresh.flatMap((t) => OLD[t.id]);
+  const v = verts(d.terrain.a, gone, lines);
+  pave(v, lines);
   return { ...d, terrain: { ...d.terrain, a: [...v.values()].flat() } };
 }

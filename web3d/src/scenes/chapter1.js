@@ -7,6 +7,7 @@ import { Physics } from '../physics.js';
 import { applyLight } from '../daylight.js';
 import { Q } from '../engine/game.js';
 import { Comic } from '../engine/comic.js';
+import { setMirror } from '../engine/mirror.js';
 import { loadSounds } from '../engine/audio.js';
 import { Zoo, ANIMAL_SHEETS } from '../animals.js';
 import { CollisionShape3D, Input, InputEventKey, InputEventMouseButton, manifest, syncTree, tree } from '../ch1/gd.js';
@@ -117,6 +118,7 @@ export class Chapter1 {
     this.tmp = new THREE.Vector3();
     addEventListener('keydown', this.onKey = (e) => this.key(e));
     g.renderer.domElement.addEventListener('mousedown', this.onMouse = (e) => this.input(new InputEventMouseButton(e.button)));
+    setMirror(g.renderer.domElement, true);
     window.__ch1 = this;
     this.save = SaveManager;
     SaveManager.frozen = !!this.args.edit;
@@ -312,6 +314,7 @@ export class Chapter1 {
     this.weather?.dispose();
     this.surf?.stop();
     SaveManager.frozen = false;
+    setMirror(this.g.renderer.domElement, false);
     removeEventListener('keydown', this.onKey);
     this.g.renderer.domElement.removeEventListener('mousedown', this.onMouse);
     this.hud?.dispose();

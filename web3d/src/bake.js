@@ -2,6 +2,7 @@
 // và dựng lại bằng three.js: lưới, vật liệu (kể cả các shader riêng của game), sprite, đèn, va chạm.
 import * as THREE from 'three';
 import { boneMesh } from './map/bones.js';
+import { shiftVillage } from './map/village.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { tex, srgb, shared, BASE, DIG_PARS, digCut, digCutLow, digStream } from './materials.js';
 
@@ -24,7 +25,7 @@ export async function loadBake() {
   for (const { params: p } of j.materials) if (p?.road_tex === 'hd2d/octo/gravel_path.png') { p.road_tex = ROAD_TEX; p.tint = [1, 1, 1, 1]; }
   // mặt các tầng đất trong làng lát ảnh cỏ rêu có vòng đá lặp lại: người chơi yêu cầu bỏ, thay bằng cỏ như nền thung lũng
   j.materials = j.materials.map((m) => (m.tex === 'hd2d/ground_moss.png' && m.uv1_scale[0] === 0.5 ? { cls: 'ShaderMaterial', shader: 'valley_floor.gdshader', render_priority: 0, params: { grass: 'hd2d/octo/grass_top.png', whole: true } } : m));
-  return { ...j, bin };
+  return { ...shiftVillage(j), bin };
 }
 
 /** Tải sẵn hai file nặng vào bộ nhớ đệm trình duyệt (gọi lúc đánh boss) để qua Chương 1 nhanh hơn; lỗi thì bỏ qua, loadBake sẽ tải lại. */

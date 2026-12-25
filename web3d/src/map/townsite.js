@@ -1,5 +1,5 @@
 // Các thành phố đứng trong bản đồ lớn của Chương 1 (Dawnlight, Sylvalen). Mọi thứ của một nơi (nhà, đất, dân, đèn, va chạm) tính theo toạ độ riêng, gốc ở tâm;
-// cả nơi đó là một THREE.Group nên dời đi đâu cũng được. Bộ dựng là src/city, chung với các trang riêng dawnlight.html, sylvalen.html.
+// cả nơi đó là một THREE.Group nên dời đi đâu cũng được. Khung hình của Chương 1 soi gương trái phải (engine/mirror.js) nên nhóm này cũng lật x (SIDE = -1): hai lần lật thành ra đúng như trang riêng. Bộ dựng là src/city, chung với các trang riêng dawnlight.html, sylvalen.html.
 // src/city đọc số liệu của nơi đang mở (city/site.js), nên hàm nào của TownSite đụng tới nó cũng phải gọi open(this.site) trước.
 import * as THREE from 'three';
 import { Batch, night } from '../city/batch.js';
@@ -14,8 +14,10 @@ import { TREES } from '../city/trees.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import { DAWNLIGHT } from '../dawnlight/dawnlight.js';
 import { SYLVALEN } from '../sylvalen/sylvalen.js';
+import { mirror } from '../engine/mirror.js';
 import { PLANS, onRoad } from './towns.js';
 
+const SIDE = -1;
 const SEE = 70, NEAR = 78;                   // nhìn xa về phía bắc; cách hàng rào hơn NEAR mét thì trấn không vẽ, dân đứng yên
 const LETTER = 'item_caelor_letter', PASS = 'item_dawnlight_pass';
 const LAMP = new THREE.Color('#ffc070');
@@ -43,7 +45,7 @@ export class TownSite {
     for (const it of P.items) b.add(it.id, it.x, it.z, it);
     b.build();
     t.world = new CityWorld(P);
-    t.ground = await buildGround(t.group, P, { at: t.group.position, rim: [A, B, KINDS[id].rim] });
+    t.ground = await buildGround(t.group, P, { rim: [A, B, KINDS[id].rim] });
     t.ground.position.y = 0.02;
     return t;
   }
@@ -69,15 +71,15 @@ export class TownSite {
     ch.world.zoneGroup('').add(this.group);
     this.show(false);
   }
-  place(x, z) { this.group.position.set(x, 0, z); this.group.updateMatrixWorld(true); this.seen = null; }
-  local(p, out) { return out.set(p.x - this.group.position.x, p.y, p.z - this.group.position.z); }
+  place(x, z) { this.group.position.set(x, 0, z); this.group.scale.x = SIDE; this.group.updateMatrixWorld(true); this.seen = null; }
+  local(p, out) { return out.set(SIDE * (p.x - this.group.position.x), p.y, p.z - this.group.position.z); }
   show(on) { if (on !== this.shown) { this.shown = on; this.stale = true; } this.group.visible = on; if (!on) this.hud.el.style.display = 'none'; }
 
   // ------------------------------------------------------------ va chạm (physics.js hỏi, toạ độ bản đồ)
   /** Mặt thềm phố, bậc đá tại (x, z); 0 là đất bằng, null nếu ở ngoài trấn. */
-  floor(x, z) { x -= this.group.position.x; z -= this.group.position.z; if (Math.abs(x) > this.A || Math.abs(z) > this.B || this.edge(x, z) >= 0) return null; open(this.site); return height(x, z); }
+  floor(x, z) { x = SIDE * (x - this.group.position.x); z -= this.group.position.z; if (Math.abs(x) > this.A || Math.abs(z) > this.B || this.edge(x, z) >= 0) return null; open(this.site); return height(x, z); }
   blocked(x, z, y) {
-    const u = x - this.group.position.x, w = z - this.group.position.z;
+    const u = SIDE * (x - this.group.position.x), w = z - this.group.position.z;
     if (!this.mayPass && !this.came && this.atGate(u, w)) return true;
     if (!this.mine(u, w) || y >= 6) return false;
     open(this.site);
@@ -93,7 +95,7 @@ export class TownSite {
     for (const p of this.guards) { const { g, e, p: at } = p.gate, d = ok ? 2.05 : 0.75, out = ok ? 3 : 2.1; at.x = g.x + g.nx * out + Math.abs(g.nz) * e * d; at.z = g.z + g.nz * out + Math.abs(g.nx) * e * d; p.x = at.x; p.z = at.z; }
   }
   /** Tên khu phố tại chỗ Kael đứng, null nếu đã ra xa trấn. */
-  region(p) { const x = p.x - this.group.position.x, z = p.z - this.group.position.z; return this.edge(x, z) < 10 ? this.site.district(x, z) : null; }
+  region(p) { const x = SIDE * (p.x - this.group.position.x), z = p.z - this.group.position.z; return this.edge(x, z) < 10 ? this.site.district(x, z) : null; }
 
   // ------------------------------------------------------------ mỗi khung hình
   /** busy: đang hội thoại, mở bảng, bị khoá điều khiển. */
@@ -136,8 +138,8 @@ export class TownSite {
     this.hud.bubbles(dt, (x, y, z) => this.project(x, y, z));
   }
   project(x, y, z) {
-    const g = this.group.position, q = this.v.set(x + g.x, y, z + g.z).project(this.ch.camera), ui = this.ch.g.ui, k = ui.scale;
-    return { x: ((q.x * 0.5 + 0.5) * innerWidth - (innerWidth - 480 * k) / 2) / k, y: ((0.5 - q.y * 0.5) * innerHeight - (innerHeight - 270 * k) / 2) / k };
+    const g = this.group.position, q = this.v.set(SIDE * x + g.x, y, z + g.z).project(this.ch.camera), ui = this.ch.g.ui, k = ui.scale;
+    return { x: ((q.x * mirror.k * 0.5 + 0.5) * innerWidth - (innerWidth - 480 * k) / 2) / k, y: ((0.5 - q.y * 0.5) * innerHeight - (innerHeight - 270 * k) / 2) / k };
   }
   /** Nhãn [F] trên đầu người hay cửa nhà gần nhất; gọi sau khi giao diện của Chương 1 đã vẽ nhãn của nó. */
   prompt() { const n = this.near; if (n && !this.hud.says.some((s) => s.p === n.who)) this.ch.g.ui.setHeadPrompt(this.project(n.x, n.y, n.z), n.text); }
@@ -186,8 +188,8 @@ export class TownSite {
     this.pools.material.opacity = on * 0.17; this.halo.material.opacity = on * 0.5; this.pools.visible = this.halo.visible = on > 0.01;
     this.smokeMat.uniforms.tone.value.copy(fog).lerp(this.white ??= new THREE.Color(1, 1, 1), 0.35 * day);
     if (on > 0.01) for (const [x, z, y, , col] of this.plan.lamps) {
-      const d = (x + g.x - pos.x) ** 2 + (z + g.z - pos.z) ** 2;
-      if (d < 500) { const c = col ? new THREE.Color(col) : LAMP; list.push([d - 64, new THREE.Vector3(x + g.x, y - 0.3, z + g.z + 0.35), c.clone().convertLinearToSRGB().toArray(), on * 3.4, 8, 1]); }
+      const d = (SIDE * x + g.x - pos.x) ** 2 + (z + g.z - pos.z) ** 2;
+      if (d < 500) { const c = col ? new THREE.Color(col) : LAMP; list.push([d - 64, new THREE.Vector3(SIDE * x + g.x, y - 0.3, z + g.z + 0.35), c.clone().convertLinearToSRGB().toArray(), on * 3.4, 8, 1]); }
     }
   }
   dispose() { this.hud?.dispose(); this.crowd.dispose(); }

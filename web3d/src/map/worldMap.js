@@ -10,10 +10,10 @@ import { fitFall } from './falls.js';
 import { drape, foot } from './slides.js';
 import { Grove } from './grove.js';
 import { Mow } from './mow.js';
-import { SOUTH } from './south.js';
 import { MAX_TIERS, TIER } from './mesa.js';
 import { reclaim } from './reclaim.js';
-import { BEACH_LINE, cleared, joinTowns, within } from './towns.js';
+import { SHORES, TOWNS, cleared, joinTowns, turnMap, within } from './towns.js';
+import { onTrail, turned } from './turn.js';
 
 const DRAFT = 'tdbm_map_ch1';
 const RESPAWN = 90, FAR = 14;
@@ -47,15 +47,11 @@ export async function loadMapData() {
 let base = {};
 /** Bản đồ kèm theo game, để "xoá hết" trở về. */
 export const baseMap = () => JSON.parse(JSON.stringify(base));
-/** Bản nháp lưu trước khi nới đất (version 1, 2) chưa có núi, sông, đường ở phần đất mới: ghép vào, giữ nguyên mọi thứ người chơi đã đặt. */
+/** Bản nháp lưu trước khi nới đất (version 1, 2) chưa có núi, sông, đường ở phần đất mới: lật theo bản đồ bây giờ rồi ghép vào, giữ nguyên mọi thứ người chơi đã đặt. */
 export function widen(own) {
   if (own.version >= 3) return own;
-  if (own.version === 2) {      // chưa có phần phía nam (south.js): chỉ ghép phần đó và khúc đường nối xuống cảng
-    const a = base.terrain?.a ?? [], t = [], south = (o) => o.z > SOUTH;
-    for (let i = 0; i < a.length; i += 6) if (a[i + 1] * CELL > SOUTH - 2 || (a[i + 1] * CELL > 140 && a[i] * CELL > -114 && a[i] * CELL < -98)) t.push(...a.slice(i, i + 6));
-    return { ...own, version: 3, wide: { ...base.terrain, a: t }, objects: [...(base.objects ?? []).filter(south), ...(own.objects ?? [])] };
-  }
-  return { ...own, version: 3, wide: base.terrain, peaks: [...(base.peaks ?? []), ...(own.peaks ?? [])], objects: [...(base.objects ?? []), ...(own.objects ?? [])] };
+  const d = turnMap({ ...own, towns: base.towns ?? TOWNS });
+  return { ...d, version: 3, towns: base.towns ?? TOWNS, shore: false, wide: base.terrain, peaks: own.version === 2 ? d.peaks : [...(base.peaks ?? []), ...d.peaks], objects: [...(base.objects ?? []), ...(own.objects ?? []).map((o) => ({ ...o, z: turned(o.x, o.z)[1] }))] };
 }
 
 export class WorldMap {
@@ -81,7 +77,7 @@ export class WorldMap {
 
   // ------------------------------------------------------------ dữ liệu
   load(d = {}) {
-    d = joinTowns(d);
+    d = turnMap(joinTowns(d));
     this.towns = d.towns;
     this.terrain.built = (x, z) => this.towns.some((t) => within(t, x, z));
     this.mow.reset();
@@ -91,7 +87,7 @@ export class WorldMap {
     this.terrain.mesa.load(d.mesa);
     this.terrain.peaks.load(d.peaks);
     this.terrain.load(d.terrain, d.wide);
-    if (d.shore) reclaim(this.terrain, BEACH_LINE);
+    if (d.shore) for (const l of SHORES) reclaim(this.terrain, l);
     for (const o of d.objects || []) this.add({ ...o });
     this.spawns = (d.spawns || []).filter((s) => MOBS[s.k]).map((s) => ({ ...s }));
     this.settle();
@@ -101,7 +97,7 @@ export class WorldMap {
   }
   /** Cây cỏ có sẵn dưới chân thành phố và trên đường vào cổng thì ẩn; dời thành phố đi thì mọc lại. */
   clearTowns() {
-    const back = [], gone = [], hid = this.townHid ??= new Set(), P = this.prefabs, out = (e) => this.towns.some((t) => cleared(t, e.at.x, e.at.z));
+    const back = [], gone = [], hid = this.townHid ??= new Set(), P = this.prefabs, out = (e) => this.towns.some((t) => cleared(t, e.at.x, e.at.z)) || (e.at.x > 50 && onTrail(e.at.x, e.at.z, 2.2));
     for (const e of hid) if (this.removed.has(e.ref) || !out(e)) { if (!this.removed.has(e.ref)) P.setHidden(e, false, { setRemoved: (l) => back.push(...l) }); hid.delete(e); }
     for (const e of P.ents.values()) if (e.sprite && !e.off && out(e)) { P.setHidden(e, true, { setRemoved: (l) => gone.push(...l) }); hid.add(e); }
     this.physics.setRemoved(back, false); this.physics.setRemoved(gone, true);
@@ -110,6 +106,7 @@ export class WorldMap {
     const r = (v) => Math.round(v * 1000) / 1000;
     return {
       version: 3,
+      turned: 1,
       towns: this.towns,
       objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s) })),
       removed: [...this.removed],

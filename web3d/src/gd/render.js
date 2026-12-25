@@ -1,5 +1,6 @@
 // Phần nhìn thấy được của các nút kiểu Godot: ảnh, sprite, lưới, vật liệu, đèn, chữ 3D.
 // Logic chỉ đổi thuộc tính (texture, frame, modulate...); syncTree() mỗi khung hình chép sang three.js.
+import { mirror } from '../engine/mirror.js';
 import * as THREE from 'three';
 import { shared, tex, srgb } from '../materials.js';
 import { Vector2, Vector3, Color, Rect2i } from './math.js';
@@ -273,6 +274,7 @@ export class Label3D extends Node3D {
         const px = this.pixel_size / S;
         this._msh = new THREE.Mesh(new THREE.PlaneGeometry(cv.width * px, cv.height * px), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: !this.no_depth_test, side: THREE.DoubleSide, fog: false }));
         this._msh.renderOrder = 10 + this.render_priority;
+        this._msh.scale.x = mirror.k;
         this._o3.add(this._msh);
       }
     }
@@ -293,7 +295,7 @@ export class Camera3D extends Node3D {
   /** Điểm trên khung giao diện 480 x 270 (có viền đen hai bên khi cửa sổ khác tỉ lệ 16:9). */
   unproject_position(p) {
     const v = new THREE.Vector3(p.x, p.y, p.z).project(this.three), W = innerWidth, H = innerHeight, k = Math.min(W / 480, H / 270);
-    return new Vector2(((v.x * 0.5 + 0.5) * W - (W - 480 * k) / 2) / k, ((0.5 - v.y * 0.5) * H - (H - 270 * k) / 2) / k);
+    return new Vector2(((v.x * mirror.k * 0.5 + 0.5) * W - (W - 480 * k) / 2) / k, ((0.5 - v.y * 0.5) * H - (H - 270 * k) / 2) / k);
   }
 }
 

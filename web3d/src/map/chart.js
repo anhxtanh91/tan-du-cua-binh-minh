@@ -9,8 +9,9 @@ import { NAMES } from './towns.js';
 const K = 2, X0 = LAND.x0, Z0 = LAND.z0 - 6, TILT = Math.PI / 3;       // 2 điểm một mét; nghiêng 60 độ để thấy mặt nhà và cây, kéo giãn cho mặt đất đúng tỉ lệ
 /** Tấm bản đồ: w x h điểm, img là canvas, labels: [tên, x, y, cỡ] theo điểm. */
 export const CHART = { w: (LAND.x1 - X0) * K, h: (LAND.z1 + 6 - Z0) * K, img: null, version: 0, labels: [] };
-export const chartAt = (x, z) => ({ x: (x - X0) * K, y: (z - Z0) * K });
-const PLACES = [['Dãy Photonic', 0, -138, 1.1], ['Rừng Dawnlight', -84, 2, 1], ['Peacehaven', 0, -34, 1.15], ['Rừng Blackmist', 10, 345, 1], ['Đồng Bằng Phía Nam', 10, 640, 1], ['Biển Tây', -320, 330, 1.2]];
+/** Tấm bản đồ soi gương trái phải như khung hình chơi: x nhỏ nằm bên phải. */
+export const chartAt = (x, z) => ({ x: (LAND.x1 - x) * K, y: (z - Z0) * K });
+const PLACES = [['Dãy Photonic', 0, -905, 1.1], ['Rừng Dawnlight', -84, 2, 1], ['Peacehaven', 0, -34, 1.15], ['Rừng Blackmist', 40, -355, 1], ['Đồng Bằng Phía Bắc', 70, -640, 1], ['Biển Đông', -330, -330, 1.2], ['Biển Nam', 20, 118, 1]];
 
 /** Chụp lại bản đồ. Vẽ qua cùng loại đệm với khung hình chơi nên không phải biên dịch lại shader. */
 export function drawChart(ch) {
@@ -31,6 +32,7 @@ export function drawChart(ch) {
   const w = W / K / 2, h = (H / K / 2) * Math.sin(TILT), n = 1, f = 2000;
   cam.projectionMatrix.set(1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / (f - n), -(f + n) / (f - n), 0, 0, 0, 1);
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  cx.setTransform(-1, 0, 0, 1, cv.width, 0);
   for (let y = 0; y < CHART.h; y += H) for (let x = 0; x < CHART.w; x += W) {
     const X = X0 + (x + W / 2) / K, Z = Z0 + (y + H / 2) / K;
     cam.position.set(X, 800 * Math.sin(TILT), Z + 800 * Math.cos(TILT)); cam.lookAt(X, 0, Z); cam.updateMatrixWorld();
@@ -38,6 +40,7 @@ export function drawChart(ch) {
     out.render(R, null, rt);
     cx.drawImage(R.domElement, x, y);
   }
+  cx.setTransform(1, 0, 0, 1, 0, 0);
   R.setRenderTarget(null);
   rt.dispose(); out.dispose();
   sky.visible = was.sky;

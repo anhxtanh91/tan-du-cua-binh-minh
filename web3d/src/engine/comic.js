@@ -1,5 +1,6 @@
 // Chữ hiệu ứng kiểu truyện tranh: chém trúng bật chữ (CHÁT! XOẸT! RẦM!), chém trượt thì "VÈO!" nghiêng kèm vệt gió.
 // Chữ trơn, nhỏ, không khung nền (người chơi yêu cầu). Font Bangers (có dấu tiếng Việt).
+import { mirror } from './mirror.js';
 import '@fontsource/bangers/latin-400.css';
 import '@fontsource/bangers/vietnamese-400.css';
 import * as THREE from 'three';
@@ -82,7 +83,7 @@ export class Comic {
       const k = it.t / it.life;
       if (k >= 1) { it.el.remove(); this.items.splice(i, 1); continue; }
       this.v.copy(it.pos).project(this.camera);
-      const x = (this.v.x * 0.5 + 0.5) * W, y = (-this.v.y * 0.5 + 0.5) * H;
+      const x = (this.v.x * mirror.k * 0.5 + 0.5) * W, y = (-this.v.y * 0.5 + 0.5) * H;
       // bật to rồi co về, sau đó trôi lên và mờ dần
       const pop = it.t < 0.08 ? 0.3 + (it.t / 0.08) * 1.1 : it.t < 0.16 ? 1.4 - ((it.t - 0.08) / 0.08) * 0.4 : 1;
       const rise = it.cls === 'miss' ? 0 : -k * 26;

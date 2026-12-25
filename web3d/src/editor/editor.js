@@ -14,6 +14,7 @@ import { MAX_TIERS } from '../map/mesa.js';
 import { BASE } from '../materials.js';
 import { FALL_W, fallReach, fallWidth, isFall, widen as widenFall } from '../map/falls.js';
 import { CATALOG, SINK } from './catalog.js';
+import { mirror } from '../engine/mirror.js';
 import { drawChart } from '../map/chart.js';
 import { NAMES, fitTowns } from '../map/towns.js';
 import { TreeBrush } from './treeBrush.js';
@@ -393,7 +394,7 @@ export class Editor {
       x.font = '600 26px Segoe UI, sans-serif'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = '#1a0806'; x.fillStyle = this.sel?.s === s ? '#ffe28a' : '#ff9a86';
       const txt = `${MOBS[s.k].name} ×${s.n}`;
       x.strokeText(txt, 128, 40); x.fillText(txt, 128, 40);
-      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = mirror.k;
       const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, toneMapped: false, fog: false }));
       lab.scale.set(4, 1, 1); lab.position.set(s.x, s.y + 1.6, s.z); lab.renderOrder = 1000;
       const ring = new THREE.Line(this.ring.geometry.clone(), new THREE.LineBasicMaterial({ color: this.sel?.s === s ? 0xffe28a : 0xff5a45, depthTest: false, toneMapped: false }));
@@ -407,10 +408,10 @@ export class Editor {
   // ------------------------------------------------------------ máy quay
   dolly(d) { const c = this.ch.camera; this.pos.addScaledVector(c.getWorldDirection(new THREE.Vector3()), d * Math.max(0.6, this.pos.y / 12)); }
   /** Điểm trên mặt đất ở giữa màn hình. */
-  lookAt() { return this.ground(new THREE.Vector2(0.15, 0)) ?? new THREE.Vector3(this.pos.x, 0, this.pos.z - 8); }
+  lookAt() { return this.ground(new THREE.Vector2(0.15 * mirror.k, 0)) ?? new THREE.Vector3(this.pos.x, 0, this.pos.z - 8); }
   fly(dt) {
     const k = this.keys, ax = (a, b) => (k.has(a) ? 1 : 0) - (k.has(b) ? 1 : 0);
-    const arrows = !this.nudging, x = ax('KeyD', 'KeyA') || (arrows && ax('ArrowRight', 'ArrowLeft')), z = ax('KeyS', 'KeyW') || (arrows && ax('ArrowDown', 'ArrowUp')), y = ax('KeyQ', 'KeyE');
+    const arrows = !this.nudging, x = mirror.k * (ax('KeyD', 'KeyA') || (arrows && ax('ArrowRight', 'ArrowLeft'))), z = ax('KeyS', 'KeyW') || (arrows && ax('ArrowDown', 'ArrowUp')), y = ax('KeyQ', 'KeyE');
     const v = Math.max(6, this.pos.y * 1.1) * (k.has('ShiftLeft') || k.has('ShiftRight') ? 3 : 1) * dt, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     if (!k.has('ControlLeft') && !k.has('ControlRight')) { this.pos.x += (x * c + z * s) * v; this.pos.z += (z * c - x * s) * v; this.pos.y += y * v; }
     this.pos.x = THREE.MathUtils.clamp(this.pos.x, LAND.x0, LAND.x1); this.pos.z = THREE.MathUtils.clamp(this.pos.z, LAND.z0, LAND.z1 + 20);
@@ -445,7 +446,7 @@ export class Editor {
   }
 
   // ------------------------------------------------------------ chuột
-  aim(e) { this.mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); }
+  aim(e) { this.mouse.set(((e.clientX / innerWidth) * 2 - 1) * mirror.k, 1 - (e.clientY / innerHeight) * 2); }
   /** Điểm chạm mặt đất của tia nhìn qua toạ độ màn hình m. */
   ground(m) {
     this.rc.setFromCamera(m, this.ch.camera);
@@ -584,7 +585,7 @@ export class Editor {
   move(e) {
     this.aim(e);
     this.over = e.target === this.ch.g.renderer.domElement;
-    if (this.look) { this.yaw -= e.movementX * 0.0035; this.pitch = THREE.MathUtils.clamp(this.pitch + e.movementY * 0.0035, -0.5, 1.55); }
+    if (this.look) { this.yaw -= e.movementX * mirror.k * 0.0035; this.pitch = THREE.MathUtils.clamp(this.pitch + e.movementY * 0.0035, -0.5, 1.55); }
   }
   up(e) { if (e.button === 2) this.look = false; if (e.button === 0 && !this.drag?.carry) this.endDrag(); }
   /** Nhấc vật đang chọn theo con trỏ, bấm lần nữa để thả. */
@@ -1053,7 +1054,7 @@ export class Editor {
     }
     this.keys.add(c);
     const k = e.shiftKey ? -1 : 1, arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[c];
-    if (arrow && this.nudging) { e.preventDefault(); this.nudge(...arrow, e.shiftKey ? 1 : 0.25); return; }
+    if (arrow && this.nudging) { e.preventDefault(); this.nudge(arrow[0] * mirror.k, arrow[1], e.shiftKey ? 1 : 0.25); return; }
     if (c === 'KeyR') this.turn(k);
     else if (c === 'KeyG' && this.tab === 'pick') this.carry();
     else if (c === 'Equal' || c === 'NumpadAdd') this.grow(1);

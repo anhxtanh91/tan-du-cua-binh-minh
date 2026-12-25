@@ -76,13 +76,13 @@ export async function groundTiles() {
 
 const plain = (d, filter) => { const t = new THREE.DataTexture(d, NX, NZ, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = filter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
 
-/** at: gốc của thành phố trong bản đồ lớn; rim: [A, B, d] chỉ vẽ trong vòng rào elip cộng thêm d mét, mép ngoài lởm chởm tan vào cỏ. */
-function groundMaterial(tiles, plan, { at = new THREE.Vector3(), rim = null } = {}) {
+/** rim: [A, B, d] chỉ vẽ trong vòng rào elip cộng thêm d mét, mép ngoài lởm chởm tan vào cỏ. */
+function groundMaterial(tiles, plan, { rim = null } = {}) {
   const m = new THREE.MeshLambertMaterial();
   const U = { tTiles: { value: tiles }, tKind: { value: plain(plan.ground, THREE.NearestFilter) }, tShade: { value: plain(plan.shade, THREE.LinearFilter) }, uSize: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) } };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, { uTime: shared.uTime, uAt: { value: at } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform vec3 uAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz - uAt;');
+    Object.assign(s.uniforms, U, { uTime: shared.uTime });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray; uniform sampler2DArray tTiles; uniform sampler2D tKind, tShade; uniform vec4 uSize; uniform float uTime; varying vec3 vW;
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }

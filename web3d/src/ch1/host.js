@@ -8,6 +8,7 @@ import { GS } from './gameState.js';
 import { KaelDiagonal } from './kaelDiagonal.js';
 import { Skills } from './skills.js';
 import { lightAt } from '../daylight.js';
+import { mirror } from '../engine/mirror.js';
 import * as audio from '../engine/audio.js';
 import { LAND } from '../map/frontier.js';
 import { southName } from '../map/south.js';
@@ -198,7 +199,7 @@ export class Ch1Host extends Peacehaven {
     const v = this._p_facing_vec, axis = KaelDiagonal.input_axis(), { x, y, z } = this._player.position;
     const cut = this.mow(x, y, z, this._p_combo === 3 ? 2.6 : 2.2, (axis.length() > 0 ? axis : v).normalized(), true);
     if (!this._hits && !cut) {
-      this.comic.miss($add(this._player.position, new Vector3(v.x * 1.2, 1.4, v.y * 1.2)), v.x < 0 ? -1 : 1);
+      this.comic.miss($add(this._player.position, new Vector3(v.x * 1.2, 1.4, v.y * 1.2)), v.x * mirror.k < 0 ? -1 : 1);
     }
   }
 
