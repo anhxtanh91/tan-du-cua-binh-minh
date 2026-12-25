@@ -8,6 +8,7 @@ import { SaveManager } from './saveManager.js';
 import { GS } from './gameState.js';
 import { KaelDiagonal } from './kaelDiagonal.js';
 import { Skills } from './skills.js';
+import { Finisher } from '../engine/finisher.js';
 import { lightAt } from '../daylight.js';
 import { mirror } from '../engine/mirror.js';
 import * as audio from '../engine/audio.js';
@@ -28,10 +29,11 @@ class Overlay extends GdNode {
 }
 
 export class Ch1Host extends Peacehaven {
-  constructor({ camera, post, physics, ui, comic }) {
+  constructor({ scene, game, camera, post, physics, ui, comic }) {
     super();
     this.comic = comic;
     this.skills = new Skills(this);
+    this.finisher = this._make_finisher(scene, camera, game);
     this.light = null; // ánh sáng ngoài trời đang hiển thị (daylight.js)
     this._view = new Vector2(1e9, 1e9);
     this._hits = 0;
@@ -191,6 +193,38 @@ export class Ch1Host extends Peacehaven {
   _connect_south() {}
 
   // ------------------------------------------------------------ chiến đấu
+  /** Nối đòn kết liễu trùm (engine/finisher.js) vào Kael và hiệu ứng của Chương 1. */
+  _make_finisher(scene, camera, game) {
+    const v3 = (p) => new Vector3(p.x, p.y, p.z), warm = new Color(1, 0.84, 0.45), p = () => this._player, spr = () => this._player_spr;
+    return new Finisher({
+      scene, camera, game,
+      kael: () => p().position,
+      walk: (dx, dz) => { p().move(dx, dz); const { x, y, z } = p().position, g = p().physics.groundAt(x, z, y); if (g !== null && Math.abs(g - y) < 1.2) p().position.y = g; },
+      dir: (x, z) => { const v = new Vector2(x, z); this._p_facing_vec = v; this._p_dir_idx = this._strike_dir = this._vec_to_dir8(v); this._p_face_left = x < 0; p().velocity = new Vector3(0, 0, 0); this._p_guarding = false; this._p_sitting = false; },
+      pose: (kind, k) => { this._p_dash_t = kind === 'dash' ? 0.22 * (1 - k) + 0.001 : 0; this._slash_t = kind === 'slash' ? 0.28 * (1 - k) + 0.001 : 0; this._slash_row = 3; },
+      lift: (y) => { spr().position.y = (this._spr_y ??= spr().position.y) + y; },
+      mesh: () => spr()._msh,
+      slash: (at, d, size) => { for (const [tilt, roll, c] of [[-14, 74, new Color(1.4, 1.2, 0.7, 0.9)], [-30, 40, new Color(0.6, 0.8, 1, 0.8)]]) this._spawn_slash_fx_3d(new Vector3(at.x - d.x * 0.5, at.y + 0.6, at.z - d.z * 0.5), new Vector2(d.x, d.z), this._slash_hero_tex, c, size, tilt, roll, warm); },
+      burst: (at, size, n) => this._spawn_hit_burst_3d(v3(at), new Color(1.6, 1.35, 0.9, 1), size, warm, n),
+      word: (at, s) => this.comic.shout(at, s),
+      sfx: (...a) => this._play_sfx(...a),
+      bars: (on) => game.ui.cinemaBars(on, 0.25),
+    });
+  }
+  /** Kael kết liễu trùm `foe` (nút có _spr). Trong lúc diễn mọi thứ khoá lại; xong thì trả khoá như cũ. */
+  async finish(foe) {
+    const lock = this._cinematic_lock, s = foe._spr, col = s.modulate.copy(), x = s.position.x;
+    this._cinematic_lock = true;
+    if (foe._label) foe._label.visible = false;
+    await this.finisher.play({
+      pos: () => foe.global_position, tall: Math.min(4.2, (s.sheet_h ?? (s.texture?.t?.image?.height ?? 64) / s.vframes) * s.pixel_size * 0.8),
+      tint: (r, g, b) => { s.modulate = r === null ? col.copy() : new Color(r, g, b, col.a); }, shift: (d) => { s.position.x = x + d; },
+    });
+    if (foe._label) foe._label.visible = true;
+    this._p_combo = 0;
+    this._cinematic_lock = lock;
+  }
+
   /** side_enemy.js / boss.js gọi khi một đòn của Kael trúng đích. */
   _on_hit(pos, amount) {
     this._hits++;

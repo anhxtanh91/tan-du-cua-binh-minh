@@ -259,6 +259,7 @@ export class Boss extends Node3D {
   async play_death() {
     this._show_bar(false);
     this._clear_attacks();
+    await this.host.finish(this);
     let me = this.global_position.copy();
     this.host._play_sfx('hiss', 0, 0.6);
     this.host._shake(0.5, 1.2);

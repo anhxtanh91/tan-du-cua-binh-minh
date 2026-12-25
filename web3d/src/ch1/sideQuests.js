@@ -22,6 +22,8 @@ import { VillageLevels } from './villageLevels.js';
 import { Boss } from './boss.js';
 import { OctoTerrain } from './octoTerrain.js';
 
+/** Loại quái được tính là trùm: gục bằng đòn kết liễu quay chậm. */
+export const CHIEFS = new Set(['vane', 'wl_alpha', 'mq_wolf', 'mq_keeper', 'ghost', 'queen', 'river_crab']);
 const REFUGEE_HOME = new Vector3(0.7, 0, 2.3);
 const MOURN_OFFS = { refugee_woman: new Vector3(-0.75, 0, 0.35), refugee_kid1: new Vector3(0.8, 0, 0.3), refugee_kid2: new Vector3(0.1, 0, -0.55) };
 const CURSES = {
@@ -176,6 +178,7 @@ export class SideQuests extends GdObject {
     e.position = pos.copy();
     this.h._zone_roots[zone].add_child(e);
     e.setup(this.h);
+    e.boss = CHIEFS.has(kind);
     this._enemies.push(new Dict({ node: e, zone: zone, kind: kind }));
     return e;
   }

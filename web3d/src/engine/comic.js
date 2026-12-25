@@ -68,6 +68,9 @@ export class Comic {
     this._add(pos, html, 'hit' + (big ? ' big' : ''), size, big ? 0.9 : 0.7, (Math.random() - 0.5) * 24, (Math.random() - 0.5) * 30);
   }
 
+  /** chữ to giữa trận: đòn kết liễu */
+  shout(pos, word) { this._add(pos, `<b>${word}</b>`, 'hit big', 40, 1.5, -6, 0); }
+
   /** chém trượt: dir = hướng chém trên màn hình (-1 trái, 1 phải) */
   miss(pos, dir = 1) {
     const word = pick(MISS_WORDS);

@@ -46,6 +46,8 @@ const css = /* css */`
 /* --ox, --oy: phần cửa sổ thừa ra ngoài khung 480x270 (fit()), để lớp phủ và dải đen ôm sát mép màn hình */
 .fxl { position: absolute; left: calc(-1 * var(--ox)); top: calc(-1 * var(--oy)); right: calc(-1 * var(--ox)); bottom: calc(-1 * var(--oy)); overflow: hidden; }
 #ui.cine #ui-vitals, #ui.cine #ui-obj { visibility: hidden !important; }
+/* đòn kết liễu trùm: cất hết bảng biểu, chỉ còn cảnh diễn */
+#ui.finish > :not(#ui-bar-top, #ui-bar-bot, .fxl) { visibility: hidden !important; }
 #ui-bar-top, #ui-bar-bot { position: absolute; left: calc(-1 * var(--ox)); right: calc(-1 * var(--ox)); height: 26px; z-index: -1; background: #050208; transition: transform .35s; }
 #ui-bar-top { top: calc(-26px - var(--oy)); } #ui-bar-bot { bottom: calc(-26px - var(--oy)); }
 #ui-fade { background: #050208; opacity: 1; }

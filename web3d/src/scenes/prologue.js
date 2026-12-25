@@ -7,6 +7,7 @@ import { tex, preload, srgb } from '../materials.js';
 import { SheetSprite, FrameSprite } from '../engine/sprite.js';
 import { FX } from '../engine/fx.js';
 import { Comic } from '../engine/comic.js';
+import { Finisher } from '../engine/finisher.js';
 import { loadSounds, play, Loop } from '../engine/audio.js';
 import { buildKaelDiagonal } from '../engine/kaelDiag.js';
 import { Q } from '../engine/game.js';
@@ -92,6 +93,7 @@ export class Prologue {
     this.buildActors();
     this.fx = new FX(this.scene, this.camera, 5);
     this.comic = new Comic(this.camera);
+    this.finisher = this.makeFinisher();
     this.drone = new Loop(SND.drone, -8);
     this.heart = new Loop(SND.heart, -6);
     const ui = g.ui;
@@ -738,6 +740,7 @@ export class Prologue {
     // sprite kéo về phía camera một chút (không bị mép đá phía trước chân che mất)
     const toCam = this.camera.position.clone().sub(this.player).normalize().multiplyScalar(0.3);
     k.root.position.copy(this.player).add(toCam);
+    k.root.position.y += this.hop ?? 0;
   }
 
   updateEnemies(dt) {
@@ -922,6 +925,26 @@ export class Prologue {
   }
 
   // ------------------------------------------------------------------ kết: Malakor sáng rực rồi vỡ tung
+  /** Nối đòn kết liễu (engine/finisher.js) vào Kael của phần Mở đầu. */
+  makeFinisher() {
+    const P = this.p, SL = 'hd2d/slash_hero.png';
+    return new Finisher({
+      scene: this.scene, camera: this.camera, game: this.g,
+      kael: () => this.player,
+      walk: (dx, dz) => { if (!this.blocked(this.player.x + dx, this.player.z)) this.player.x += dx; if (!this.blocked(this.player.x, this.player.z + dz)) this.player.z += dz; },
+      dir: (x, z) => { P.face.set(x, z); P.dir = P.strikeDir = dir8(x, z); P.faceLeft = x < 0; P.vel.set(0, 0); P.guard = false; },
+      pose: (kind, k) => { P.dashT = kind === 'dash' ? 0.24 * (1 - k) + 0.001 : 0; P.slashT = kind === 'slash' ? 0.28 * (1 - k) + 0.001 : 0; P.slashRow = 3; },
+      lift: (y) => { this.hop = y; },
+      mesh: () => this.kael.mesh,
+      freeze: (t) => { const c = t.clone(); c.needsUpdate = true; return c; },
+      slash: (at, d, size) => { const p = V3(at.x - d.x * 0.5, at.y + 0.6, at.z - d.z * 0.5), v = new THREE.Vector2(d.x, d.z); this.fx.slash(p, v, SL, [1.4, 1.2, 0.7, 0.9], size, -14, 74, [1.0, 0.84, 0.45]); this.fx.slash(p, v, SL, [0.6, 0.8, 1.0, 0.8], size, -30, 40, [0.7, 0.94, 1.0]); },
+      burst: (at, size, n) => this.fx.burst(at, [1.6, 1.35, 0.9, 1], size, [1.0, 0.84, 0.45], n),
+      word: (at, s) => this.comic.shout(at, s),
+      sfx: (...a) => this.sfx(...a),
+      bars: (on) => { if (on) this.g.ui.cinemaBars(true, 0.25); }, // finale() còn giữ viền đen
+    });
+  }
+
   async finale() {
     if (this.stage === 5) return;
     const g = this.g, ui = g.ui;
@@ -932,7 +955,8 @@ export class Prologue {
       if (!e.dead && !e.dying) this.kill(e);
       if (e.spr.root.visible) g.tween(e.spr.root, 'scale', V3(1.3, 0.05, 1), 0.35).then(() => { e.spr.root.visible = false; });
     }
-    await ui.cinemaBars(true, 0.28);
+    const root = this.malakor.root, home = root.position.x;
+    await this.finisher.play({ pos: () => root.position, tall: 2.5, tint: (r, g, b) => (r === null ? this.malakor.tint(1, 1, 1) : this.malakor.tint(r, g, b)), shift: (x) => { root.position.x = home + x; } });
     const mp = this.malakor.root.position;
     this.camTarget = mp.clone().add(V3(0, -0.95, 2.3));
     this.sfx('clang', 0, 0.6);
@@ -1059,6 +1083,7 @@ export class Prologue {
   // ------------------------------------------------------------------ vòng lặp
   update(dt, paused) {
     this.t += dt;
+    this.finisher.update(this.g.real);
     const g = this.g, P = this.p;
     if (!paused) {
       this.accent.forEach((l, i) => { l.intensity = (1.45 + Math.sin(this.t * (5.5 + i * 1.7)) * 0.25) * Math.PI; });
@@ -1074,7 +1099,7 @@ export class Prologue {
       if (this.emberCd <= 0) { this.emberCd = 0.11; this.fx.ember(this.torches[Math.floor(Math.random() * this.torches.length)].top, [1.0, 0.58, 0.16]); }
       if (P.slashT > 0) P.slashT = Math.max(0, P.slashT - dt);
       this.fx.update(dt);
-      this.comic.update(dt);
+      this.comic.update(this.g.real);
       this.updateFrags(dt);
       if (!this.lock) {
         this.updatePlayer(dt);
@@ -1094,7 +1119,11 @@ export class Prologue {
     for (const tc of this.torches) { tc.fl.update(this.camera); tc.halo.quaternion.copy(this.camera.quaternion); }
     this.mBar.root.quaternion.copy(this.camera.quaternion);
     this.syncHud();
+    // đòn kết liễu áp sát máy quay sau cùng; khung sau máy quay của cảnh đi tiếp từ chỗ cũ
+    if (this.finisher.on && this.camAt) this.camera.position.copy(this.camAt);
     this.updateCamera(dt);
+    this.camAt = this.finisher.on ? this.camera.position.clone() : null;
+    this.finisher.frame();
   }
 
   syncHud() {
@@ -1128,6 +1157,7 @@ export class Prologue {
   }
 
   dispose() {
+    this.finisher.stop();
     this.comic?.clear();
     this.comic?.layer.remove();
     this.drone?.stop();

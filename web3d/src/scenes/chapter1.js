@@ -87,7 +87,7 @@ export class Chapter1 {
     ui.cinemaBars(false, 0.01);
     ui.el.toast.innerHTML = '';
 
-    const host = this.host = new Ch1Host({ camera: this.camera, post: g.post, physics: this.physics, ui, comic: this.comic });
+    const host = this.host = new Ch1Host({ scene: this.scene, game: g, camera: this.camera, post: g.post, physics: this.physics, ui, comic: this.comic });
     tree.root = host;
     const { colliders } = hydrate(host, this.data, this.world);
     for (const { node } of colliders) node.static_world = true;
@@ -205,10 +205,12 @@ export class Chapter1 {
     Input.keys = this.g.keys;
     Input.mouse = this.g.mouse;
     this.syncBoxes();
+    h.finisher.update(this.g.real);
     h.frame(dt);
     tree.step(dt);
     tree.sweep();
     h._cam._apply();
+    h.finisher.frame();
     const out = h.OUTDOOR_ZONES.includes(h._cur_zone), pos = this.pos ??= new THREE.Vector3();
     pos.set(p.position.x, p.position.y, p.position.z);
     this.focus(pos);
@@ -226,7 +228,7 @@ export class Chapter1 {
     this.realm.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.light(out, pos, lights);
     h.view.update(dt, pos);
-    this.comic.update(dt);
+    this.comic.update(this.g.real);
     this.hud.update(dt);
     if (!this.hud.head_prompt.visible) { if (this.towns.near) this.towns.prompt(); else this.realm.prompt(); }
     const where = out ? this.towns.region(pos) ?? placeAt(pos) : null;
@@ -316,6 +318,7 @@ export class Chapter1 {
   }
 
   dispose() {
+    this.host?.finisher.stop();
     this.editor?.dispose();
     this.towns?.dispose();
     this.realm?.dispose();
