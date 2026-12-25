@@ -1,13 +1,13 @@
-// Mặt bằng Sylvalen: vòng tường cây hình bầu dục dài theo bắc nam, giữa là Đại Thụ Mẹ, bốn đại lộ uốn lượn toả ra bốn cổng; nhà cây mọc rải rác theo lối mòn, không xếp hàng.
+// Mặt bằng Sylvalen: vòng cổ thụ ôm quanh hình bầu dục dài theo bắc nam, giữa là Đại Thụ Mẹ, bốn đại lộ uốn lượn toả ra bốn lối vào; nhà cây mọc rải rác theo lối mòn, không xếp hàng.
 // Bắc có Thềm Cung Bạc và Thềm Trăng, tây là khu nghệ nhân, đông là Đội Tuần Rừng, nam là Làng Rễ. x sang đông, z xuống nam, mét.
 import { CELL, G, fillKit, planKit } from '../city/kit.js';
 import { SIZE } from './great.js';
-import { GATE, LOOKOUT, SEG } from './hedge.js';
+import { LOOKOUT } from './ancient.js';
 
 const PI = Math.PI, HALF = PI / 2;
 export const WORLD = { x0: -164, x1: 164, z0: -190, z1: 190 };
 const NX = (WORLD.x1 - WORLD.x0) / CELL, NZ = (WORLD.z1 - WORLD.z0) / CELL;
-/** Vòng tường cây: nửa rộng A, nửa sâu B; diện tích 43.000 m2, hơn năm lần làng Peacehaven. */
+/** Vòng cổ thụ: nửa rộng A, nửa sâu B; diện tích 43.000 m2, hơn năm lần làng Peacehaven. */
 export const A = 104, B = 132;
 export const edge = (x, z) => { const f = Math.hypot(x / A, z / B); return f < 1e-6 ? -A : (f * (f - 1)) / Math.hypot(x / A / A, z / B / B); };
 export const DIRS = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
@@ -80,27 +80,20 @@ export function makePlan(seed = 41) {
   disc(0, 0, RING, G.đáRêu); for (let r = -RING; r < RING; r++) { const w = Math.sqrt(RING * RING - r * r); keep(-w, r, w, r + 1); }
   for (const g of 'NESW') { const [dx, dz] = DIRS[g], x = dx * A, z = dz * B; keep(x - (dx ? 13 : 11), z - (dz ? 13 : 9), x + (dx ? 13 : 11), z + (dz ? 13 : 9)); }
 
-  // ------------------------------------------------------------ tường cây, cây canh, cổng
-  const at = (a) => [Math.cos(a) * A, Math.sin(a) * B], cut = { E: Math.asin(GATE.half / B), S: Math.acos(GATE.half / A), W: Math.asin(GATE.half / B), N: Math.acos(GATE.half / A) };
-  for (const [a0, a1] of [[cut.E, cut.S], [PI - cut.S, PI - cut.W], [PI + cut.W, PI + cut.N], [2 * PI - cut.N, 2 * PI - cut.E]]) {
-    const N = 400, pts = Array.from({ length: N + 1 }, (_, i) => at(a0 + ((a1 - a0) * i) / N)), len = [0];
-    for (let i = 1; i <= N; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    const n = Math.round(len[N] / SEG), V = Array.from({ length: n + 1 }, (_, k) => pts[Math.max(0, len.findIndex((l) => l >= (len[N] * k) / n - 1e-6))]);
-    for (let k = 0; k < n; k++) {
-      const [p, q] = [V[k], V[k + 1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]), x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2, ux = (q[0] - p[0]) / l, uz = (q[1] - p[1]) / l, nx = uz, nz = -ux, ry = Math.atan2(nx, nz);
-      P.items.push({ id: `tường cây ${(k * 2 + Math.floor(rnd() * 2)) % 3}`, x, z, y: 0, ry, sx: l / SEG, roof: pick(['#5c8a4c', '#6b9650', '#52804a', '#7a9c54']), wall: 4, block: { wall: 1, wide: 1, stay: Math.abs(nx) > 0.93, hw: (Math.abs(ux) * l) / 2 + Math.abs(nx) * 1.6, hd: (Math.abs(uz) * l) / 2 + Math.abs(nz) * 1.6, low: 0.75 } });
-      solid(x, z, l / 2 + 0.15, 1.45, ry, 5.8);
-      if (k && k % 4 === 0 && k < n - 1) { const X = p[0] * (1 - 2.6 / A), Z = p[1] * (1 - 2.6 / B); P.items.push({ id: 'cây canh', x: X, z: Z, y: 0, ry: 0, roof: '#7ba258', wall: 4, block: { wall: 1, hw: 3, hd: 3, low: 0.75 } }); solid(X, Z, 1.75, 1.75, 0, 9); P.wallPaths.push({ pts: Array.from({ length: 10 }, (_, i) => [X + Math.sin(i * 0.628) * 2.15, Z + Math.cos(i * 0.628) * 2.15]), y: LOOKOUT + 0.02 }); P.lamps.push([X, Z + 2.8, LOOKOUT - 0.5, 6, BLUE]); }
-    }
-  }
+  // ------------------------------------------------------------ vòng cổ thụ, cây canh, bốn lối vào
   P.gates = [];
-  for (const g of 'NESW') {
-    const [dx, dz] = DIRS[g], x = dx * A, z = dz * B, m = (GATE.pass + GATE.half) / 2 + 0.1, hw = (GATE.half - GATE.pass) / 2 + 0.05, shut = g === 'E';
-    P.items.push({ id: `cổng 4${g}`, x, z, y: 0, ry: Math.atan2(dx, dz), roof: '#7fae58', wall: 4, block: { wall: 1, hw: dx ? 2.2 : GATE.half, hd: dx ? GATE.half : 2.2, low: 0.75 } });
-    P.gates.push({ r: 4, g, x, z, name: GATES[g] + (shut ? ' (rễ khép kín)' : ''), text: GATES[g].replace('Cổng ', 'Cổng|'), nx: dx, nz: dz, shut });
-    for (const e of [-1, 1]) solid(x + (dx ? 0 : e * m), z + (dz ? 0 : e * m), dx ? 2 : hw, dx ? hw : 2, 0, 8);
-    if (shut) solid(x, z, dx ? 0.8 : GATE.pass + 0.2, dx ? GATE.pass + 0.2 : 0.8, 0, 4);
-    for (const e of [-1, 1]) P.lamps.push([x + dx * 2 + (dx ? 0 : e * 3), z + dz * 2 + (dz ? 0 : e * 3), 2.6, 5.5, BLUE]);
+  for (const g of 'NESW') { const [dx, dz] = DIRS[g]; P.gates.push({ r: 4, g, x: dx * A, z: dz * B, name: GATES[g], nx: dx, nz: dz }); for (const e of [-1, 1]) P.lamps.push([dx * (A + 2) + (dx ? 0 : e * 4), dz * (B + 2) + (dz ? 0 : e * 4), 2.6, 5.5, BLUE]); }
+  /** Điểm trên elip ở góc a, đẩy ra ngoài e mét theo pháp tuyến. */
+  const ring = (a, e) => { const c = Math.cos(a), s = Math.sin(a), n = Math.hypot(c / A, s / B); return [c * A + (c / A / n) * e, s * B + (s / B / n) * e]; }, elders = [];
+  const giant = (x, z, s) => { elders.push([x, z]); P.items.push({ id: `cổ thụ già ${Math.floor(rnd() * 3)}`, x, z, y: 0, ry: (rnd() - 0.5) * 0.8, s, roof: pick(['#5c8a4c', '#6b9650', '#4a7a46', '#7a9c54', '#527f58']), block: { hw: 5 * s, hd: 2.4 * s, low: 0.3, crown: 1 } }); solid(x, z, 1.75 * s, 1.75 * s, PI / 4, 9); };
+  // hai cây to nhất đứng hai bên mỗi lối vào, tán chụm vào nhau thành vòm
+  for (const { x, z, nx } of P.gates) for (const e of [-1, 1]) giant(x + (nx ? 0 : e * 7.2), z + (nx ? e * 7.2 : 0), 1.2);
+  for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * PI * 2, [X, Z] = ring(a, -2.2); elders.push([X, Z]); P.items.push({ id: 'cây canh', x: X, z: Z, y: 0, ry: 0, roof: '#7ba258', block: { wall: 1, hw: 3, hd: 3, low: 0.3 } }); solid(X, Z, 1.6, 1.6, 0, 9); P.wallPaths.push({ pts: Array.from({ length: 10 }, (_, q) => [X + Math.sin(q * 0.628) * 2.15, Z + Math.cos(q * 0.628) * 2.15]), y: LOOKOUT + 0.02 }); P.lamps.push([X, Z + 2.8, LOOKOUT - 0.5, 6, BLUE]); }
+  // ba lớp cây so le, càng ra ngoài càng thưa; lối vào để trống
+  for (const [e, gap, near] of [[1.2, 6.6, 5.6], [8.2, 7.6, 6.4], [15.4, 9.5, 7.4]]) for (let a = rnd() * 0.05; a < PI * 2; ) {
+    const [x, z] = ring(a, e + (rnd() - 0.5) * 2.6); a += (gap * (0.85 + rnd() * 0.35)) / Math.hypot(Math.sin(a) * A, Math.cos(a) * B);
+    if (Math.abs(x) < 7.5 || Math.abs(z) < 7.5 || elders.some(([p, q]) => Math.hypot(p - x, q - z) < near)) continue;
+    giant(x, z, 0.8 + rnd() * 0.38);
   }
 
   // ------------------------------------------------------------ công trình lớn, thềm
@@ -199,9 +192,9 @@ export function makePlan(seed = 41) {
   for (const x of [-94.6, -86, -72, -53, -46, 46, 53, 72, 86]) for (const e of [-1, 1]) lamp(...along(0, x, e * 4.9).slice(0, 2)); for (const z of [-122, -104, -88, -76, -66, -36, 34, 50, 62, 75, 86, 98, 112, 122]) for (const e of [-1, 1]) lamp(...along(1, z, e * 5).slice(0, 2));
   for (const [x, z] of glims) lamp(x, z);
 
-  // ------------------------------------------------------------ rừng Blackmist ngoài tường
+  // ------------------------------------------------------------ rừng Blackmist ngoài vòng cổ thụ
   const WILD = ['#4a7444', '#3f683f', '#5c8248', '#54704a', '#466a4c'];
-  for (let i = 0; i < 7600; i++) { const x = WORLD.x0 + 3 + rnd() * 322, z = WORLD.z0 + 3 + rnd() * 374, d = edge(x, z); if (d < 5 || Math.abs(x) < 5.4 || Math.abs(z) < 5.4) continue; if (i % 2) put(pick(['dương xỉ', 'khóm cỏ', 'hoa rừng', 'bụi lá', 'nấm đỏ', 'nấm sáng', 'dương xỉ', 'hoa chuông']), x, z, { s: 0.7 + rnd() * 0.6, roof: pick(WILD) }); else put(pick(['cây rừng 0', 'cây rừng 1', 'cây rừng 2', 'cây thông to', 'cây rừng 0']), x, z, { s: 0.8 + rnd() * 0.4, roof: pick(WILD) }, 0.55); }
+  for (let i = 0; i < 9000; i++) { const x = WORLD.x0 + 3 + rnd() * 322, z = WORLD.z0 + 3 + rnd() * 374, d = edge(x, z); if (d < (i % 2 ? 0 : 19) || Math.abs(x) < 5.4 || Math.abs(z) < 5.4 || (d < 20 && elders.some(([p, q]) => Math.hypot(p - x, q - z) < 2.6))) continue; if (i % 2) put(pick(['dương xỉ', 'khóm cỏ', 'hoa rừng', 'bụi lá', 'nấm đỏ', 'nấm sáng', 'dương xỉ', 'hoa chuông']), x, z, { s: 0.7 + rnd() * 0.6, roof: pick(WILD) }); else put(pick(['cây rừng 0', 'cây rừng 1', 'cây rừng 2', 'cây thông to', 'cây rừng 0']), x, z, { s: 0.8 + rnd() * 0.4, roof: pick(WILD) }, 0.55); }
   for (let i = 0; i < 1500; i++) { const x = WORLD.x0 - 40 + rnd() * 408, z = WORLD.z0 - 62 + rnd() * 450, out = x < WORLD.x0 + 3 || x > WORLD.x1 - 3 || z < WORLD.z0 + 3 || z > WORLD.z1 - 3; if (out && Math.abs(x) > 5.4 && Math.abs(z) > 5.4) put(pick(['cây rừng 0', 'cây rừng 1', 'cây rừng 2', 'cây thông to']), x, z, { s: 0.85 + rnd() * 0.4, roof: pick(WILD) }); }
   for (const [x, z] of [[-9, -B - 9], [9, -B - 10], [-A - 10, 8], [8, B + 9]]) put('bia cổ', x, z, {}, [0.6, 0.35]); for (const [x, z, r] of [[-11, -B - 14, 0.2], [A + 11, 7, 1], [-A - 14, -8, 0.4], [-9, B + 13, 0]]) put('khúc gỗ', x, z, { ry: r }, [1.6, 0.4]);
   for (const g of P.gates) for (const e of [-1, 1]) { const x = g.x + g.nx * 9 + (g.nx ? 0 : e * 5), z = g.z + g.nz * 9 + (g.nz ? 0 : e * 5); put('đèn hoa', x, z, {}, 0.2); P.lamps.push([x + 0.4, z, 2.9, 4.6, BLUE]); }
@@ -240,5 +233,5 @@ function dress(P, { rnd: r, pick, put, disc, leafy, occ, over, trails }) {
   for (const t of trails) for (let i = 4; i < t.length; i += 6 + Math.floor(r() * 7)) { const x = t[i][0] + (r() - 0.5) * 2.4, q = t[i][1] + (r() - 0.5) * 2.4; if (edge(x, q) < -6 && !P.solids.some((o) => Math.abs(o.x - x) < (o.r ?? o.hw) + 0.7 && Math.abs(o.z - q) < (o.r ?? o.hd) + 0.7)) put(r() < 0.6 ? `lá rụng ${r() < 0.5 ? 0 : 1}` : 'khóm cỏ', x, q, { s: 0.45 + r() * 0.5 }, 0); }
   for (const h of P.houses) { const big = h.w > 9; for (const e of [-1, 1]) if (r() < 0.6) put(pick(['hoa rừng', 'dương xỉ', 'hoa chuông', 'nấm sáng', 'bụi hoa']), ...spotAt(h, e * (h.w / 2 - 0.4), 0.35 + r() * 0.2), { s: 0.6 + r() * 0.3, roof: h.it.roof }); if (!big && r() < 0.28) put(pick(['giỏ quả', 'ống tên', 'giỏ quả']), ...spotAt(h, (r() < 0.5 ? -1 : 1) * (h.w / 2 - 1), 0.6), { s: 0.85 }); }
   for (const q of TERRACES) for (let x = q.x0 + 1.5; x < q.x1 - 1; x += 1.2 + r() * 1.6) if (!q.steps.some((b) => b.dir === 'S' && x > b.x0 - 1.4 && x < b.x1 + 1.4)) put(pick(['dương xỉ', 'hoa rừng', 'bụi hoa', 'hoa chuông']), x, q.z1 + 0.7, { s: 0.6 + r() * 0.35, roof: leafy(x, q.z1 - 4) });
-  for (let i = 0; i < 520; i++) { const a = r() * PI * 2, out = r() < 0.5, k = out ? 1 + (2 + r() * 3) / 116 : 1 - (2 + r() * 1.8) / 116, x = Math.cos(a) * A * k, z = Math.sin(a) * B * k; if (Math.abs(x) < 9 || Math.abs(z) < 9 || P.solids.some((o) => o.hw === 1.75 && Math.abs(o.x - x) < 2.2 && Math.abs(o.z - z) < 2.2)) continue; put(pick(['dương xỉ', 'bụi lá', 'khóm cỏ', 'nấm sáng', 'hoa rừng']), x, z, { s: 0.6 + r() * 0.5, roof: '#6b9650' }); }
+  for (let i = 0; i < 520; i++) { const a = r() * PI * 2, out = r() < 0.5, k = out ? 1 + (2 + r() * 3) / 116 : 1 - (2 + r() * 1.8) / 116, x = Math.cos(a) * A * k, z = Math.sin(a) * B * k; if (Math.abs(x) < 9 || Math.abs(z) < 9 || P.solids.some((o) => o.tall === 9 && Math.hypot(o.x - x, o.z - z) < 2.6)) continue; put(pick(['dương xỉ', 'bụi lá', 'khóm cỏ', 'nấm sáng', 'hoa rừng']), x, z, { s: 0.6 + r() * 0.5, roof: '#6b9650' }); }
 }

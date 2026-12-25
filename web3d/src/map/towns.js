@@ -6,10 +6,10 @@ import * as dawnlight from '../dawnlight/plan.js';
 import * as sylvalen from '../sylvalen/plan.js';
 
 /** Chỗ đứng mặc định, theo vòng tròn người chơi tô trên bản đồ. */
-export const TOWNS = [{ id: 'dawnlight', x: 22, z: 217 }, { id: 'sylvalen', x: -99, z: 475 }];
+export const TOWNS = [{ id: 'dawnlight', x: 22, z: 217 }, { id: 'sylvalen', x: -135, z: 530 }];
 export const NAMES = { dawnlight: 'Trấn Dawnlight', sylvalen: 'Sylvalen' };
 /** Mặt bằng của từng nơi; clear: dọn đất, cây tới cách hàng rào chừng này (Sylvalen mang theo cả vòng cây ngoài tường). */
-export const PLANS = { dawnlight: { ...pick(dawnlight), clear: 3.4 }, sylvalen: { ...pick(sylvalen), clear: 20 } };
+export const PLANS = { dawnlight: { ...pick(dawnlight), clear: 3.4 }, sylvalen: { ...pick(sylvalen), clear: 21 } };
 function pick({ A, B, edge }) { return { A, B, edge }; }
 /** Chỗ Dawnlight đứng trong bản đồ lưu trước khi có Sylvalen. */
 const FIRST = { x: 22, z: 192 };
@@ -24,13 +24,14 @@ const ROADS = {
     [[101.4, 217], [112, 217], [124, 216.2], [136, 215.6], [148, 216], [158, 218.5], [166, 223], [171, 229], [174.2, 235]],
   ],
   sylvalen: [
-    [[-30, 318], [-38, 323.4], [-50, 327.6], [-64, 329], [-80, 328.4], [-92, 330.4], [-98, 335.6], [-99, 340.6]],
-    [[-206, 475], [-211, 475], [-219, 476.4]],
-    [[-99, 609.6], [-98.6, 616], [-96, 626], [-97, 637], [-102, 648]],
+    [[-70, 352.8], [-80, 359], [-94, 363.6], [-110, 366], [-124, 370], [-133, 377], [-135, 385]],
+    [[-15, 530], [-4, 531], [8, 529], [20, 523], [30, 520]],
+    [[-135, 676], [-134.4, 688], [-131, 700], [-133, 714]],
+    [[-253, 530], [-264, 530.6]],
   ],
 };
 /** Khúc đường cũ không còn dẫn tới đâu: [x0, z0, x1, z1], xoá trước khi vẽ đường mới. */
-const OLD = { dawnlight: [[11, 100, 26, 135], [-13, 270, 57, 300.5], [-84, 186, -44, 200], [100, 180, 180, 232]], sylvalen: [[-106, 326, -40, 406]] };
+const OLD = { dawnlight: [[11, 100, 26, 135], [-13, 270, 57, 300.5], [-84, 186, -44, 200], [100, 180, 180, 232]], sylvalen: [[-106, 354, -73, 406]] };
 const HALF = 1.85;
 
 const curve = (l) => {
@@ -40,8 +41,8 @@ const curve = (l) => {
   return out;
 };
 const LINES = Object.fromEntries(Object.entries(ROADS).map(([id, l]) => [id, l.map(curve)]));
-/** Bờ biển mới phía tây Sylvalen (reclaim.js): bờ cũ sát quá, tường cây sẽ đứng dưới nước. */
-export const BEACH_LINE = curve([[-186.5, 318], [-188, 328], [-193, 344], [-202, 364], [-213, 388], [-223, 414], [-230, 444], [-231.5, 474], [-229, 504], [-223, 532], [-214, 560], [-204, 586], [-195, 612], [-189, 636], [-187, 656]]);
+/** Bờ biển mới phía tây Sylvalen (reclaim.js): bờ cũ sát quá, vòng cổ thụ sẽ đứng dưới nước. */
+export const BEACH_LINE = curve([[-186.5, 318], [-189, 332], [-196, 352], [-210, 378], [-229, 408], [-247, 442], [-260, 478], [-267, 512], [-268, 545], [-263, 578], [-253, 610], [-239, 640], [-228, 664], [-216, 684], [-203, 700], [-190, 714], [-181, 724]]);
 const off = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
 const reach = (x, z, lines) => { let e = 1e9; for (const l of lines) for (let i = 1; i < l.length; i++) e = Math.min(e, off(x, z, l[i - 1], l[i])); return e; };
 const home = (t) => TOWNS.some((q) => q.id === t.id && q.x === t.x && q.z === t.z);

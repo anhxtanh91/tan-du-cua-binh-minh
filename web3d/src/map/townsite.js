@@ -19,12 +19,12 @@ import { PLANS, onRoad } from './towns.js';
 const SEE = 70, NEAR = 78;                   // nhìn xa về phía bắc; cách hàng rào hơn NEAR mét thì trấn không vẽ, dân đứng yên
 const LETTER = 'item_caelor_letter', PASS = 'item_dawnlight_pass';
 const LAMP = new THREE.Color('#ffc070');
-/** mine: phần mặt bằng mang vào bản đồ lớn, rừng và ruộng xa hơn đã có bản đồ lo. strict: hỏi giấy ở cổng. */
+/** mine: phần mặt bằng mang vào bản đồ lớn, rừng và ruộng xa hơn đã có bản đồ lo. strict: hỏi giấy ở cổng; rim: nền đất ra ngoài hàng rào mấy mét. */
 const KINDS = {
   // trong rào, sát rào và đống gỗ thay cọc cạnh cổng bắc
-  dawnlight: { site: DAWNLIGHT, strict: true, mine: (x, z, e) => e < 1.5 || (e < 11 && Math.abs(x) > 4 && Math.abs(x) < 22 && z < 0) },
-  // cả vòng cây rừng ôm ngoài tường cây
-  sylvalen: { site: SYLVALEN, strict: false, mine: (x, z, e) => e < 5 || (e < 19 && !onRoad('sylvalen', x, z, 3.6)) },
+  dawnlight: { site: DAWNLIGHT, strict: true, rim: 2.2, mine: (x, z, e) => e < 1.5 || (e < 11 && Math.abs(x) > 4 && Math.abs(x) < 22 && z < 0) },
+  // cả ba lớp cổ thụ ôm quanh, nền rừng đi theo tới hết vòng cây
+  sylvalen: { site: SYLVALEN, strict: false, rim: 17, mine: (x, z, e) => e < 5 || (e < 19 && !onRoad('sylvalen', x, z, 5)) },
 };
 
 export class TownSite {
@@ -43,7 +43,7 @@ export class TownSite {
     for (const it of P.items) b.add(it.id, it.x, it.z, it);
     b.build();
     t.world = new CityWorld(P);
-    t.ground = await buildGround(t.group, P, { at: t.group.position, rim: [A, B, 2.2] });
+    t.ground = await buildGround(t.group, P, { at: t.group.position, rim: [A, B, KINDS[id].rim] });
     t.ground.position.y = 0.02;
     return t;
   }
