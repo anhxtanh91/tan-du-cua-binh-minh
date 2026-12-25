@@ -14,6 +14,7 @@ import {
   Color, Dict, Environment, GdObject, Node, Node3D, OmniLight3D, Sprite3D, SpriteBase3D, StandardMaterial3D, 
   Tween, Vector2, Vector3, clampf,
 } from './gd.js';
+import { flip3 } from '../map/flip.js';
 import { SaveManager } from './saveManager.js';
 import { Builders } from './builders.js';
 import { Woods } from './woodsMap.js';
@@ -30,7 +31,7 @@ const NOON_TO = 780;
 const PAGES = new Dict({ '1': [['Trang nhật ký rách', '"Ngày 1. Họ gọi ta là Nữ Tu, dù ta chỉ là con gái của người giữ đền. Mẹ ta nói dòng máu nhà ta mang một lời thề cũ: giữ ánh sáng cho nơi nào cần đến nó."'], ['Trang nhật ký rách', '"Peacehaven cần đến nó. Lũ quỷ đã ăn hết đàn cừu nhà Fenn và lính tuần không về nữa."']], '2': [['Trang nhật ký rách', '"Ngày 6. Trưởng làng Maren mang tới một khối pha lê đào được dưới chân tháp canh đổ. Ông ấy nói chỉ có ta mới khiến nó phát sáng."'], ['Trang nhật ký rách', '"Ta đặt tay lên. Vòm sáng vàng trùm kín cả làng. Mọi người reo hò. Ta đã không hỏi cái giá."']], '3': [['Trang nhật ký rách', '"Ngày 9. Pha Lê mờ dần. Nó đòi sự sống. Một con hươu ngoài rừng... rồi không còn đủ nữa."'], ['Trang nhật ký rách', '"Maren dẫn xuống người lữ hành đầu tiên. Ta đã khóc suốt đêm. Đêm sau, ta không khóc nữa."']] });
 const TESTIMONY = new Dict({ hanna: [['Kael', 'Cô có biết gì về những người lữ khách mất tích không?'], ['Cô Hanna', '(Hạ giọng) Nhà tôi sát đường lên nhà thờ. Có những đêm tôi nghe tiếng bước chân, thấy ánh đèn lồng đi ngang qua khe cửa sổ... lúc nửa đêm.'], ['Cô Hanna', "Sáng ra thì lại có thêm một người 'bỏ đi không từ biệt'. Tôi không dám nhìn ra ngoài nữa."]], elder_f: [['Kael', 'Bà sống ở làng này lâu chưa? Trước đây có ai biến mất như vậy không?'], ['Bà cụ Elma', 'Từ thuở bà còn con gái kia. Hồi đó làng này chẳng có vòm sáng nào cả, cháu ạ. Kết giới chỉ mới có từ mùa xuân năm ngoái, khi cô bé Lyra về đây.'], ['Bà cụ Elma', "Cũng từ mùa xuân ấy, bọn trẻ bắt đầu hát bài đồng dao 'Nữ Tu đi gõ cửa'... chẳng ai biết chúng học từ đâu."]], fenn: [['Kael', 'Anh có thấy gì lạ quanh làng gần đây không?'], ['Nông dân Fenn', 'Lạ thì... có. Mấy sáng tinh mơ ta đi cắt cỏ, thấy trưởng làng Maren đứng ở nghĩa trang, cạnh mấy nấm đất mới đắp. Chẳng có bia, chẳng có tên.'], ['Nông dân Fenn', 'Ông ấy bảo chôn gia súc chết vì bệnh. Nhưng nhà ai trong làng mất gia súc thì ta phải biết chứ.']], rolf: [['Kael', 'Những người lữ khách mất tích, có ai thấy họ ra khỏi cổng không?'], ['Lính canh Rolf', '(Gãi đầu) Đấy mới là chuyện lạ. Cổng Đông đóng từ chập tối, chìa khóa ở chỗ ta. Sổ ra vào của ta không ghi ai rời làng mấy đêm đó cả.'], ['Lính canh Rolf', 'Vậy mà sáng ra người ta biến mất. Trưởng làng bảo họ trèo rào đi. Trèo rào giữa đêm, bỏ lại cả xe hàng ư?']], bram: [['Kael', 'Ông có quen những thương nhân đã mất tích không?'], ['Thương nhân Bram', 'Quen chứ. Edrin bán muối còn nợ ta hai bao. Cái xe hàng của hắn giờ vẫn nằm sau kho nhà ta, hàng còn nguyên.'], ['Thương nhân Bram', "Thằng Toma từ Trấn Dawnlight mới tới hai hôm, cứ khoe sắp ăn một mối lớn. Cầu trời nó không 'bỏ đi' giống Edrin."]] });
 const WITNESS_GREETING = new Dict({ hanna: [['Cô Hanna', 'Bầu trời dưới vòm kết giới vàng lúc nào cũng thật ấm áp... chỉ mong đừng có gì xảy ra vào ban đêm.']], elder_f: [['Bà cụ Elma', 'Khách lạ từ ngoài rừng tới sao? Nhớ đóng chặt cửa khi chuông điểm 10 giờ đêm nhé cháu.']], fenn: [['Nông dân Fenn', 'Sáng bốc rơm, trưa chẻ củi, tối uống với lão Garan. Ngày nào ở Peacehaven cũng như ngày nào.'], ['Nông dân Fenn', 'Chỉ có đêm là khác... Nghe tiếng gõ cửa thì đừng mở, cậu nhớ đấy.']], rolf: [['Lính canh Rolf', 'Ta tuần quanh kết giới từ sáng tới chiều, rồi canh Cổng Đông tới tối.'], ['Lính canh Rolf', 'Sau 22 giờ thì... trưởng làng bảo kết giới tự lo được. Ta cũng chẳng muốn ở ngoài.']], bram: [['Thương nhân Bram', 'Kho hàng của ta sắp cạn sạch rồi. Tuyến buôn từ Trấn Dawnlight bị quỷ chặn đứng suốt mấy tháng nay.']] });
-const HOOD_PATH = [new Vector3(-14.6, 2.96, -7.9), new Vector3(-14.6, 1.38, -3.4), new Vector3(-14.6, 1.38, 0), new Vector3(-7, 1.38, 0), new Vector3(-4.6, 1.38, 0), new Vector3(-2.15, 1.38, 2.2), new Vector3(0, 1.38, 2.6), new Vector3(0, 1.38, 5), new Vector3(0, 0, 7.4), new Vector3(0, 0, 12), new Vector3(-0.4, 0, 24), new Vector3(0, 0, 31), new Vector3(3.8, 0, 37), new Vector3(8.6, 0, 42), new Vector3(10, 0, 47), new Vector3(12.5, 0, 50), new Vector3(17, 0, 51), new Vector3(21.4, 0, 50.6), new Vector3(22, 0, 47.4), $add(Builders.GRAVEYARD, new Vector3(1.5, 0, 2.5))];
+const HOOD_PATH = [flip3(-14.6, 2.96, -7.9), flip3(-14.6, 1.38, -3.4), flip3(-14.6, 1.38, 0), flip3(-7, 1.38, 0), flip3(-4.6, 1.38, 0), flip3(-2.15, 1.38, 2.2), flip3(0, 1.38, 2.6), flip3(0, 1.38, 5), flip3(0, 0, 7.4), flip3(0, 0, 12), flip3(-0.4, 0, 24), flip3(0, 0, 31), flip3(3.8, 0, 37), flip3(8.6, 0, 42), flip3(10, 0, 47), flip3(12.5, 0, 50), flip3(17, 0, 51), flip3(21.4, 0, 50.6), flip3(22, 0, 47.4), $add(Builders.GRAVEYARD, new Vector3(-1.5, 0, 2.5))];
 const HOOD_PAUSES = Dict.of([[4, 2.2], [10, 2.6], [14, 1.4]]);
 const AFTER_LINES = new Dict({ DESTROYED_CRYSTAL: new Dict({ fenn: [['Nông dân Fenn', 'Đàn gà, kho rơm, cả nhà bên cạnh... Ta chẳng còn gì để làm vào buổi sáng nữa.']], rolf: [['Lính canh Rolf', 'Không còn kết giới thì Cổng Đông phải canh cả đêm. Mà chỉ còn mình ta.']], bram: [['Thương nhân Bram', 'Ta đóng kho rồi. Ai còn sống thì tự lấy những gì cần. Chẳng ai trả tiền cho người chết.']] }), SPARED_LYRA_SECRET: new Dict({ hanna: [['Cô Hanna', 'Hôm nay trời đẹp quá. Chúng ta đừng nói chuyện đêm qua nhé, được không?']], elder_f: [['Bà cụ Elma', 'Cháu cũng biết rồi phải không? (Thở dài) Ở Peacehaven, ai rồi cũng phải học cách không nhìn qua khe rèm.']], fenn: [['Nông dân Fenn', 'Sáng nay lại thêm một nấm đất mới ở nghĩa trang. Ta không hỏi nữa đâu.']], rolf: [['Lính canh Rolf', 'Sổ ra vào của ta lại có một dòng bị xé mất. Trưởng làng bảo đừng bận tâm.']], bram: [['Thương nhân Bram', 'Cái xe hàng của Toma giờ thuộc về ta. Đừng nhìn ta như thế, người chết đâu cần xe.']], child: [['Đứa trẻ bên giếng', '"Nữ Tu đi gõ cửa, tìm người đổi bình yên..." Anh ơi, đêm qua Nữ Tu tìm được người rồi phải không?']] }), SACRIFICED_SELF: new Dict({ hanna: [['Cô Hanna', 'Người ta bảo anh đã đổi máu mình cho một kẻ lạ. Tôi... tôi không biết nên nghĩ gì về anh nữa.']], elder_f: [['Bà cụ Elma', 'Cháu ngoan. Nhưng cái giá đó đâu phải một mình cháu trả mãi được.']], fenn: [['Nông dân Fenn', 'Kết giới chỉ còn sáng một nửa. Đêm qua ta nghe tiếng sói tru sát hàng rào. Lần đầu tiên sau một năm.']], rolf: [['Lính canh Rolf', 'Toma ra cổng lúc gà gáy, lần này có tên trong sổ của ta. Một người sống rời làng, nghe lạ thật.']], bram: [['Thương nhân Bram', 'Thằng Toma bỏ lại xe hàng, nhắn ta gửi anh vài món. Cầm lấy mà dùng, ân nhân.']], child: [['Đứa trẻ bên giếng', 'Anh ơi, tay anh có đau không? Em hát bài mới nè: "Có người lạ đi qua, giữ lại một người..."']] }) });
 
@@ -642,7 +643,7 @@ export class MainQuest extends GdObject {
     tw.tween_property(this.h._fade_rect, 'color:a', 1, 0.3);
     await tw.finished;
     this._hooded.visible = false;
-    this.h._player.position = $add(this.h.ZONE_OFFSETS.village, new Vector3(-14.6, 1.43, -1.3));
+    this.h._player.position = $add(this.h.ZONE_OFFSETS.village, flip3(-14.6, 1.43, -1.3));
     this.h._player.velocity = Vector3.ZERO.copy();
     this._hood = new Dict();
     let tw2 = this.h.create_tween();
@@ -819,7 +820,7 @@ export class MainQuest extends GdObject {
     await tw.finished;
     this.h._set_clock(400); // 06:40 sáng hôm sau
     await this.h._say([['', 'Kael lê bước ra khỏi hầm mộ. Khi cậu chợp mắt được một lúc trong buồng sau, trời đã hửng sáng.']]);
-    await this.h._enter_zone('village', new Vector3(0.4, 0.05, 4.4), false);
+    await this.h._enter_zone('village', flip3(0.4, 0.05, 4.4), false);
     this.h._p_dir_idx = 4;
     let tw2 = this.h.create_tween();
     tw2.tween_property(this.h._fade_rect, 'color:a', 0, 0.8);
@@ -847,11 +848,11 @@ export class MainQuest extends GdObject {
       let node = n.node;
       node.visible = true;
       n.talk_hold = 30;
-      node.position = new Vector3(-2.6, 0, 4.6);
+      node.position = flip3(2.6, 0, 4.6);
       let tw = this.h.create_tween();
       n.moving = true;
       n.dir = 6;
-      tw.tween_property(node, 'position', new Vector3(-1, 0, 4.4), 0.9);
+      tw.tween_property(node, 'position', flip3(1, 0, 4.4), 0.9);
       await tw.finished;
       n.moving = false;
       this.h._face_each_other('maren');

@@ -10,6 +10,7 @@ import {
   Tween, Vector2, Vector2i, Vector3, clampf, randi, round,
   BaseMaterial3D, CylinderMesh, MeshInstance3D, Node3D, Sprite3D, SpriteBase3D, StandardMaterial3D, load,
 } from './gd.js';
+import { flip3, flipX } from '../map/flip.js';
 import { Apiary } from './apiary.js';
 import { Haldor } from './haldor.js';
 import { SaveManager } from './saveManager.js';
@@ -17,6 +18,7 @@ import { GS } from './gameState.js';
 import { SideEnemy } from './sideEnemy.js';
 import { Builders } from './builders.js';
 import { Woods } from './woodsMap.js';
+import { VillageLevels } from './villageLevels.js';
 import { Boss } from './boss.js';
 import { OctoTerrain } from './octoTerrain.js';
 
@@ -352,14 +354,14 @@ export class SideQuests extends GdObject {
       return;
     }
     if (id === 'sq_cold_smithy') {
-      this.h._toast(this.st('sq01') < 3 ? 'Tro đã nguội. Nhà Garan ở phía đông, bên phải lò rèn.' : 'Chiếc đe phủ bụi từ ngày Garan rời làng.');
+      this.h._toast(this.st('sq01') < 3 ? 'Tro đã nguội. Nhà Garan ở phía tây, bên trái lò rèn.' : 'Chiếc đe phủ bụi từ ngày Garan rời làng.');
     } else if (id === 'sq_enter_blades' || id === 'sq_enter_coats') {
       this.h._p_dir_idx = 4;
       await this.h._enter_zone(id.trim_prefix('sq_enter_'), new Vector3(0, 0.05, 1.39), true);
     } else if (id === 'sq_leave_blades' || id === 'sq_leave_coats') {
       this.h._p_dir_idx = 0;
-      let [x, z] = id === 'sq_leave_blades' ? [10, -24.16] : [18.9, -26.36];
-      await this.h._enter_zone('village', new Vector3(x, this.h.VLEVELS.ground_y(x, z) + 0.05, z), true);
+      let [x, z] = id === 'sq_leave_blades' ? [flipX(10), -24.16] : [flipX(18.9), -26.36];
+      await this.h._enter_zone('village', new Vector3(x, VillageLevels.ground_y(x, z) + 0.05, z), true);
     } else if (id === 'sq_garan_door') {
       if (this.h._is_night) {
         this.h._toast('Cửa nhà Garan đã cài then.');
@@ -372,7 +374,7 @@ export class SideQuests extends GdObject {
       }
     } else if (id === 'sq_garan_exit') {
       this.h._p_dir_idx = 0;
-      this.h._enter_zone('village', new Vector3(-19.2, this.h.VLEVELS.ground_y(-19.2, 10.1) + 0.05, 10.1), true);
+      this.h._enter_zone('village', flip3(-19.2, VillageLevels.ground_y(flipX(-19.2), 10.1) + 0.05, 10.1), true);
     } else if (id === 'sq_garan_forge') {
       this.h._toast('Lò rèn nguội lạnh. Không có khói than hay tiếng búa đập quen thuộc.');
     } else if (id === 'sq_to_grove') {
@@ -1092,7 +1094,7 @@ export class SideQuests extends GdObject {
     }
     this.set_st('sq04', 2);
     this.refresh();
-    this.h._player.position = $add($add(this.h.ZONE_OFFSETS.village, Builders.GRAVEYARD), new Vector3(-0.95, 0.05, 2.9));
+    this.h._player.position = $add($add(this.h.ZONE_OFFSETS.village, Builders.GRAVEYARD), new Vector3(0.95, 0.05, 2.9));
     this.h._face_each_other('soren_grave');
     let tw2 = this.h.create_tween();
     tw2.tween_property(this.h._fade_rect, 'color:a', 0, 0.8);

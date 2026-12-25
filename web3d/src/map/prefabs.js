@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildFall, fitFall, isFall } from './falls.js';
+import { flipX } from './flip.js';
 import { buildProp } from './props.js';
 import { TOWN, buildTown } from './town.js';
 import { bakeGeo, entKey, xfMatrix } from '../bake.js';
@@ -51,7 +52,7 @@ export class Prefabs {
       const c = e.sprite ? new THREE.Vector3(...e.sprite.xf.slice(9)) : new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
       e.at = c;
       const r = (v) => String(Math.round(v * 10) / 10);
-      e.ref = [e.zone, r(c.x), r(c.y), r(c.z), e.nodes.length].join('|');
+      e.ref = [e.zone, r(e.nodes[0]?.mir ? flipX(c.x) : c.x), r(c.y), r(c.z), e.nodes.length].join('|');
     }
     // cây mọc trên đồi đi theo đồi
     const hills = groups.filter((g) => g.hill);

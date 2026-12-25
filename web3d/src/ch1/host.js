@@ -3,6 +3,7 @@ import { Peacehaven } from './peacehaven.js';
 import {
   Camera3D, CharacterBody3D, Color, Environment, GdNode, InputEventKey, InputEventMouseButton, KEY_E, KEY_Q, Node3D, OmniLight3D, Sprite3D, Vector2, Vector3, $add, $sub, Dict, smoothstep,
 } from './gd.js';
+import { flip3, flipX } from '../map/flip.js';
 import { SaveManager } from './saveManager.js';
 import { GS } from './gameState.js';
 import { KaelDiagonal } from './kaelDiagonal.js';
@@ -78,8 +79,10 @@ export class Ch1Host extends Peacehaven {
       this._herbs_collected = Math.min(3, SaveManager.g('herbs', 0));
       this._diary_read = SaveManager.has_item('item_lyra_diary');
       this._p_hp = Math.min(this._p_max_hp, Math.max(1, SaveManager.g('hd2d/hp', this._p_max_hp)));
+      // bản lưu từ hồi làng chưa lật trái phải: đứng vào đúng chỗ ấy của làng bây giờ
+      if (zone === 'village' && !SaveManager.g('hd2d/flip', false) && !(pos[0] < -4 && pos[2] > 13)) pos[0] = flipX(pos[0]);
       this._enter_zone(zone, this._restore_trail(zone, new Vector3(...pos)), false);
-    } else this._enter_zone('village', new Vector3(0, 0.05, 10.4), false);
+    } else this._enter_zone('village', flip3(0, 0.05, 10.4), false);
     this._refresh_story_entities();
     this._sync_hud();
     this.create_tween().tween_property(this._fade_rect, 'color:a', 0, 0.6);

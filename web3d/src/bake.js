@@ -78,7 +78,7 @@ float vnoise(vec2 p) {
   return mix(mix(hsh(i), hsh(i + vec2(1, 0)), f.x), mix(hsh(i + vec2(0, 1)), hsh(i + vec2(1, 1)), f.x), f.y);
 }
 ${WET}vec3 forest_shadow(vec2 world) {
-  float woods = smoothstep(21.0,48.0,length(world));
+  float woods = smoothstep(21.0,48.0,length(world - vec2(37.0, 0.0)));
   vec2 q = world*vec2(0.69,0.54);
   float gaps = sin(q.x+0.71*q.y) + 0.73*cos(q.y*1.9-q.x*0.42);
   gaps += 0.39*sin(q.x*3.1+q.y*2.3+0.18*sin(uTime*0.48));
@@ -213,7 +213,7 @@ function shaderMaterial(d) {
         vec2 ws = vWpos.xz;
         vec2 wq = floor(ws * px_per_m) / px_per_m;
         float across = abs(vUv0.x - 0.5) * 2.0;
-        if (mask_rect.z > 0.0) { vec2 mm = (ws - mask_rect.xy) / mask_rect.zw; across = sqrt(max(0.0, 1.0 - texture2D(junctions, mm).r)); }
+        if (mask_rect.z != 0.0) { vec2 mm = (ws - mask_rect.xy) / mask_rect.zw; across = sqrt(max(0.0, 1.0 - texture2D(junctions, mm).r)); }
         float d = across;
         float lim = 0.92 - (vnoise(ws * 1.7) * 0.22 + vnoise(ws * 5.3) * 0.08);
         vec3 c = texture2D(road_tex, vec2(wq.x, -wq.y) / 2.6).rgb * tint;

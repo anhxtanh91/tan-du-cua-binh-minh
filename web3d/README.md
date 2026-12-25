@@ -112,3 +112,9 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 - Giấy thông hành: bốn cổng Dawnlight có lính chắn lối (`TownSite.guard()`, `papers()` trong `townsite.js`) tới khi Kael có `item_dawnlight_pass`. Lính đổi giấy lấy `item_caelor_letter` (thư của Vua Caelor); chưa có chỗ nhận thư: nhiệm vụ và nhân vật chính làm sau khi xong bản đồ. Chơi thử: F2, tab "Đặt vật", nút "Có giấy thông hành".
 - F2 lăn chuột ra xa tới 3000 m (`TOP` trong `editor.js`), thấy cả bản đồ; tầm vẽ, sương và vòm trời giãn theo độ cao.
 - Bản đồ trong menu và bản đồ tròn: `src/map/chart.js` chụp từ trên cao thế giới đang chơi, chụp lại khi thoát F2. Bản đồ tròn dùng một mảnh chụp gần nét hơn (`closeUp`), chụp lại khi Kael đi gần tới mép mảnh.
+
+## Làng Peacehaven soi gương trái phải
+
+Làng trong bản nướng (`bake/world.json`) và toạ độ làng ghi trong mã (`src/ch1/schedule.js`, `HOOD_PATH`, `VILLAGE_BENCHES`…) là chỗ trước khi lật. `map/village.js` lật nhà, đường, dân làng lúc nạp; `map/flip.js` có `flipX`, `flip3`, `flipDir` để bọc toạ độ làng viết thêm trong mã; `map/villageLand.js` lật phần bản đồ JSON chưa có khoá `village`. Suối, Haldor và rừng đứng yên. Mã vật có sẵn (`village|x|y|z|n`) giữ theo chỗ cũ nên bản đồ đã lưu vẫn dùng được.
+
+Lối đất trước cổng Sylvalen (`map/apron.js`) tự dò đường đã tô quanh cổng rồi uốn cho khớp.
