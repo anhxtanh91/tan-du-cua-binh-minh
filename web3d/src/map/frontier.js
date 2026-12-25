@@ -5,13 +5,11 @@
 import * as THREE from 'three';
 import { buildOffing } from './offing.js';
 import { buildCoast, buildFar } from './sea.js';
-import { SEACORNER, SOUTH, plantFar, plantSouth, seaside } from './south.js';
+import { SEACORNER, SOUTH, plantFar, plantSouth, seaside, west } from './south.js';
 import { onTrail, turned } from './turn.js';
 
 /** Khung bản đồ đi được và sửa được bằng F2. Phía tây bờ COAST là biển khơi (offing.js), tô được đảo, bến, vịnh. */
-export const LAND = { x0: -416, x1: 6024, z0: -3285, z1: 130 };
-/** Góc biển tây nam, nơi cảng Aethelport đứng: từ x0 sang tây, từ z0 xuống nam, đỉnh nào không ghi là biển khơi. Chẵn theo mảng lưới 8 m. */
-export const WEST = { x0: SEACORNER, z0: -456 };
+export const LAND = { x0: -416, x1: 3672, z0: -1960, z1: 130 };
 /** Vùng quanh làng giữ nguyên từng gốc cây có sẵn (mã nằm trong bản đồ đã lưu); ngoài vùng này cây do wild.js rải dần theo bước chân người chơi. */
 export const CORE = { x1: 200, z0: -410 };
 export const inCore = (x, z) => x < CORE.x1 && z > CORE.z0;
@@ -19,7 +17,7 @@ export const COAST = -189.5;                 // bờ biển phía tây có sẵn
 const WAS = { x0: COAST, x1: 200, z0: -170, z1: 400, far: 940 };          // khung của bản đồ cũ, cây sinh theo khung này
 const OLD = { x0: -189.8, x1: 65.2, z0: -88, z1: 78 };       // nền đất nướng sẵn (PeacehavenValley/ground_body)
 /** Biển và bãi cát được vẽ từ z nào tới z nào: quá khung đi được một quãng, chẵn theo mảng lưới 8 m. */
-export const SHORE = [-3344, 224];
+export const SHORE = [-2016, 224];
 const STRIPS = [[OLD.x1, LAND.z0, LAND.x1, LAND.z1], [COAST, LAND.z0, OLD.x1, OLD.z0], [COAST, OLD.z1, OLD.x1, LAND.z1], [LAND.x0, LAND.z0, COAST, LAND.z1]];
 
 /** Lùm rừng: tâm, bán kính, số cây (theo mảng rừng trên bản đồ lục địa). */
@@ -89,7 +87,7 @@ export function buildFrontier(world, cell) {
   };
   const out = 60;      // mặt cỏ vẽ quá mép đi được, để nhìn ra không thấy khoảng trống
   quad(OLD.x1, LAND.z0, LAND.x1 + out, LAND.z1, 0, mat); quad(COAST, LAND.z0, OLD.x1, OLD.z0, 0, mat); quad(COAST, OLD.z1, OLD.x1, LAND.z1, 0, mat);
-  buildFar(zone, COAST, LAND.z1, LAND.x1 + out, SHORE[1]);
-  const [z0, z1] = SHORE, rim = buildCoast(zone, LAND.x0, cell, z0, z1), offing = buildOffing(zone, LAND.x0, COAST, z0, z1), west = buildOffing(zone, WEST.x0, LAND.x1 + 60, WEST.z0, z1);
-  return (terrain) => { rim(terrain); offing(terrain); west(terrain); };
+  buildFar(zone, COAST, LAND.z1, LAND.x1 + out, SHORE[1]); buildFar(zone, LAND.x1 + 56, SHORE[0], LAND.x1 + 500, SHORE[1]);
+  const [z0, z1] = SHORE, rim = buildCoast(zone, LAND.x0, cell, z0, z1), offing = buildOffing(zone, LAND.x0, COAST, z0, z1), deep = buildOffing(zone, SEACORNER, LAND.x1 + 60, z0, z1, (x, z) => x >= west(z));
+  return (terrain) => { rim(terrain); offing(terrain); deep(terrain); };
 }

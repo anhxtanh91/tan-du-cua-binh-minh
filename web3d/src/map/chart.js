@@ -12,7 +12,7 @@ export const CHART = { w: (LAND.x1 - X0) * K, h: (LAND.z1 + 6 - Z0) * K, k: K / 
 /** Tấm bản đồ soi gương trái phải như khung hình chơi: x nhỏ nằm bên phải. */
 export const chartAt = (x, z) => ({ x: (LAND.x1 - x) * K, y: (z - Z0) * K });
 /** [tên, x, z, cỡ, chỉ hiện khi phóng to]. */
-const PLACES = [['Dãy Photonic', 900, -3190, 1.1], ['Dãy Photonic', 3000, -3190, 1.1], ['Dãy Photonic', 5100, -3190, 1.1], ['Rừng Dawnlight', -84, 2, 1, true], ['Peacehaven', 0, -34, 1.15], ['Rừng Blackmist', 90, -860, 1], ['Sông Photonic', 330, -2250, 0.9], ['Biển Đông', -330, -2300, 1.2], ['Biển Nam', 100, 118, 1, true], ['Biển Tây', 4900, -160, 1.2]];
+const PLACES = [['Dãy Photonic', 860, -1560, 1.1], ['Dãy Photonic', 2500, -1850, 1.1], ['Dãy Iron-Soul', 1540, -600, 1.1], ['Rừng Dawnlight', -84, 2, 1, true], ['Peacehaven', 0, -34, 1.15], ['Rừng Blackmist', 90, -1200, 1], ['Sông Photonic', 340, -1000, 0.9], ['Biển Đông', -330, -1300, 1.2], ['Biển Nam', 100, 118, 1, true], ['Biển Tây', 3240, -400, 1.2]];
 
 /** Mảnh chụp gần quanh người chơi cho bản đồ tròn: tâm (x, z), nửa cạnh w x h mét. */
 const near = { img: null, x: 0, z: 0, w: 0, h: 0 };

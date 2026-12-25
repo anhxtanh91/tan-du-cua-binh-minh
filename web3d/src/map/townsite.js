@@ -20,7 +20,7 @@ import { DAWNLIGHT } from '../dawnlight/dawnlight.js';
 import { SYLVALEN } from '../sylvalen/sylvalen.js';
 import { mirror } from '../engine/mirror.js';
 import { CELL as GRID } from './terrain.js';
-import { PLANS, onRoad } from './towns.js';
+import { PLANS } from './towns.js';
 
 const SIDE = -1;
 const SEE = 70, NEAR = 78;                   // nhìn xa về phía bắc; cách hàng rào hơn NEAR mét thì trấn không vẽ, dân đứng yên
@@ -31,7 +31,7 @@ const KINDS = {
   // trong rào, sát rào và đống gỗ thay cọc cạnh cổng bắc
   dawnlight: { site: DAWNLIGHT, strict: true, rim: 2.2, mine: (x, z, e) => e < 1.5 || (e < 11 && Math.abs(x) > 4 && Math.abs(x) < 22 && z < 0) },
   // cả ba lớp cổ thụ ôm quanh, nền rừng đi theo tới hết vòng cây
-  sylvalen: { site: SYLVALEN, strict: false, rim: 17, mine: (x, z, e) => e < 5 || (e < 19 && !onRoad('sylvalen', x, z, 5)) },
+  sylvalen: { site: SYLVALEN, strict: false, rim: 17, mine: (x, z, e) => e < 5 || (e < 19 && Math.min(Math.abs(x), Math.abs(z)) > 5) },
   // ruộng lúa, vườn cây, cối xay quanh tường đi theo cả khối
   aurelia: { site: AURELIA, strict: false, rim: 44, mine: (x, z, e) => e < 42 },
   // sàn tre ngoài biển và bãi cát; đất và biển bên dưới là của bản đồ

@@ -7,7 +7,7 @@ import { partial } from './digmask.js';
 import { BEACH, SEA } from './sea.js';
 
 const N = 4, STEP = 4;             // điểm mỗi cạnh của một mảng 8 m, số ô lưới mỗi điểm
-const RIVER = [92, 146, 146], SHALLOW = [62, 134, 138], DEEP = [23, 102, 129];
+const RIVER = [92, 146, 146], SHALLOW = [62, 134, 138], DEEP = [34, 106, 128];
 
 /** 0 ở mép nước, 1 ở chỗ nước đã thẫm màu. */
 const depth = (e) => Math.min(1, (e.q - BEACH) / 4);
@@ -41,7 +41,7 @@ export class Overview {
     // mảng chìm trọn dưới biển thì vẽ ở đúng mực nước, để cầu tàu và thuyền không bị che: 0 là không có, sáng dần theo độ sâu
     this.wet = new Uint8Array(this.w * this.h);
     const s = this.sea = new THREE.DataTexture(this.wet, this.w, this.h, THREE.RedFormat, THREE.UnsignedByteType);
-    s.minFilter = s.magFilter = THREE.LinearFilter; s.unpackAlignment = 1; partial(s);
+    s.minFilter = s.magFilter = THREE.NearestFilter; s.unpackAlignment = 1; partial(s);
     const srgb = (c) => new THREE.Color().setRGB(...c.map((v) => v / 255), THREE.SRGBColorSpace);
     const o = new THREE.Mesh(m.geometry.clone().translate(0, -SEA - 0.06, 0), customLambert({ tSea: { value: s }, uBox: { value: new THREE.Vector4(X, Z, W, H) }, uLow: { value: srgb(SHALLOW) }, uDeep: { value: srgb(DEEP) } },
       'float s = texture2D(tSea, (vWpos.xz - uBox.xy) / uBox.zw).r; if (s < 0.15) discard; diffuseColor = vec4(mix(uLow, uDeep, clamp((s - 0.35) / 0.65, 0., 1.)), 1.);'));
@@ -60,7 +60,7 @@ export class Overview {
         if (c) { this.data[k] = c[0]; this.data[k + 1] = c[1]; this.data[k + 2] = c[2]; }
         this.data[k + 3] = c ? c[3] * 255 : 0;
       }
-      this.tex.patch(row, N * 4); this.sea.patch(row / 4, N);
+      this.tex.patch(row, N * 4); this.sea.patch(row, N * 4);      // three.js luôn tính 4 số một điểm, kể cả với ảnh một kênh
     }
   }
   colour(T, ix, iz) {
@@ -73,7 +73,7 @@ export class Overview {
       else {
         let k = 0;
         for (let i = 1; i < e.p.length; i++) if (e.p[i]) { add(this.soil[i], e.p[i]); k += e.p[i]; }
-        if (k < 1 && T.loose(ix, iz)) add(this.soil[0], 1 - k);      // chỗ không có đất gốc bên dưới thì cỏ cũng phải vẽ
+        if (k < 1 && T.loose(ix, iz) && !T.paved?.((ix + u) * 0.5, (iz + w) * 0.5)) add(this.soil[0], 1 - k);      // chỗ không có đất gốc bên dưới thì cỏ cũng phải vẽ; trong thành phố đã có nền của nó
       }
     }
     return a > 0.05 ? [r / a, g / a, b / a, Math.min(1, a / 4)] : null;

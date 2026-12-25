@@ -7,9 +7,9 @@ import { FAR, SEA, seaBed, seaMaterial } from './sea.js';
 /** Bảng đỉnh của địa hình: khoá nằm trong biển khơi (cột x0 … x1 - 1) mà chưa ai sửa thì trả về đỉnh open. */
 export class Verts extends Map {
   span(x0, x1, open) { this.x0 = x0 + COL; this.x1 = x1 + COL; this.open = open; return this; }
-  /** Thêm góc biển từ cột x, hàng z trở ra. */
-  rect(x, z) { this.x2 = x + COL; this.z2 = z + ROW; return this; }
-  far(k) { const c = k % SIDE; return (c >= this.x0 && c < this.x1) || (c >= this.x2 && k >= this.z2 * SIDE); }
+  /** Thêm biển tây: hàng mảng lưới cz thì từ mảng edge(cz) trở ra, trong các hàng c0 … c1. */
+  beyond(edge, c0, c1) { this.c0 = c0 + ROW / 16; this.edge = Int32Array.from({ length: c1 - c0 + 1 }, (_, i) => edge(c0 + i) * 16 + COL); return this; }
+  far(k) { const c = k % SIDE; return (c >= this.x0 && c < this.x1) || c >= this.edge[Math.floor(k / SIDE / 16) - this.c0]; }
   get(k) { return super.get(k) ?? (this.far(k) ? this.open : undefined); }
   has(k) { return super.has(k) || this.far(k); }
   /** Có đỉnh riêng ghi ở đây không. */
@@ -17,8 +17,8 @@ export class Verts extends Map {
 }
 export const openSea = (bare) => ({ d: -seaBed(FAR), b: 0, w: true, s: SEA, q: FAR, p: bare.map((_, i) => (i === 3 ? 1 : 0)) });
 
-/** Các ô nước từ x0 tới bờ cũ x1. Trả về hàm sync(terrain) để ẩn những ô terrain.js đã tự vẽ. */
-export function buildOffing(zone, x0, x1, z0, z1) {
+/** Các ô nước từ x0 tới x1; own(cx, cz): mảng nào là biển khơi. Trả về hàm sync(terrain) để ẩn những ô terrain.js đã tự vẽ. */
+export function buildOffing(zone, x0, x1, z0, z1, own = () => true) {
   const TILE = 8, N = 2, step = TILE / N, a = Math.round(x0 / TILE), b = Math.floor(x1 / TILE), parts = [];
   for (let c = Math.round(z0 / TILE); c < z1 / TILE; c += 20) {
     const d = Math.min(z1 / TILE, c + 20), w = (b - a) * N + 1, h = (d - c) * N + 1, pos = new Float32Array(w * h * 3), fill = (v) => new THREE.BufferAttribute(new Float32Array(w * h).fill(v), 1), g = new THREE.BufferGeometry();
@@ -37,7 +37,7 @@ export function buildOffing(zone, x0, x1, z0, z1) {
     p.old = false;
     const ix = [];
     for (let z = p.c; z < p.d; z++) for (let x = a; x < b; x++) {
-      if (T.chunks.has(`${x},${z}`) || !T.vast(x, z)) continue;
+      if (!own(x, z) || T.chunks.has(`${x},${z}`) || !T.vast(x, z)) continue;
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const n = ((z - p.c) * N + j) * p.w + (x - a) * N + i; ix.push(n, n + p.w, n + 1, n + 1, n + p.w, n + p.w + 1); }
     }
     p.g.setIndex(ix);

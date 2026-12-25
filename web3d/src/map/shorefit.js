@@ -3,14 +3,14 @@ import { BARE, CELL, WATER, coat, cover } from './terrain.js';
 import { LAND } from './frontier.js';
 import { BEACH, FAR, SEA, seaBed, shapeSea } from './sea.js';
 
-const SAND = 3;
-/** Vùng bờ biển do làng chiếm: các hàng số `a` của JSON bản đồ nằm trong đó. */
-export const inBay = ({ edge }, t, x, z) => edge(t.x - x, z - t.z) < FAR + 4;
+const SAND = 3, RIM = 5;
+/** Vùng đất, biển làng chiếm. Trong lòng (d = 0) thì khoét lại; vành RIM mét quanh nó chỉ rải cát, biển ở đó là của người chơi hay của bờ có sẵn. */
+export const inBay = ({ edge }, t, x, z, d = RIM) => edge(t.x - x, z - t.z) < d;
 
 /** T: địa hình; t: {x, z, tâm làng}; plan: {A, B, edge, shore, sand}; home: đang ở chỗ mặc định. */
 export function fitShore(T, t, { A, B, edge, shore, sand, QUAY }, home) {
   if (QUAY && home) return;                 // bờ có sẵn đã uốn theo bến (south.js)
-  const r = 6, box = [t.x - A - r, t.z - B - r, t.x + A + r, t.z + B + r].map((v) => Math.round(v / CELL)), full = BARE.map((_, i) => (i === SAND ? 1 : 0));
+  const r = RIM + 1, box = [t.x - A - r, t.z - B - r, t.x + A + r, t.z + B + r].map((v) => Math.round(v / CELL)), full = BARE.map((_, i) => (i === SAND ? 1 : 0));
   for (let iz = box[1]; iz <= box[3]; iz++) for (let ix = box[0]; ix <= box[2]; ix++) {
     // mặt bằng của làng lật trái phải so với toạ độ bản đồ (townsite.js)
     const x = t.x - ix * CELL, z = iz * CELL - t.z, e = edge(x, z);

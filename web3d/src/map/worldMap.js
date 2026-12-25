@@ -12,12 +12,13 @@ import { Grove } from './grove.js';
 import { Mow } from './mow.js';
 import { WILD, Wild } from './wild.js';
 import { MAX_TIERS, TIER } from './mesa.js';
-import { grow, small } from './grow.js';
-import { reclaim } from './reclaim.js';
+import { pack, unpack } from './pack.js';
+import { shrink, wide } from './shrink.js';
 import { fitShore } from './shorefit.js';
-import { BEACH } from './sea.js';
-import { PLANS, SHORES, cleared, home, turnMap, within } from './towns.js';
-import { onTrail, turned } from './turn.js';
+import { BEACH, shapeSea } from './sea.js';
+import { LAND } from './frontier.js';
+import { PLANS, cleared, home, settleTowns, within } from './towns.js';
+import { onTrail } from './turn.js';
 
 const DRAFT = 'tdbm_map_ch1';
 const spot2 = (p) => `${Math.floor(p.x / 2)},${Math.floor(p.z / 2)}`;
@@ -44,22 +45,18 @@ export async function readDraft() {
   try { const s = await box('readonly', (o) => o.get(DRAFT)); if (s) return JSON.parse(s); } catch { /* trình duyệt chặn lưu */ }
   try { return JSON.parse(localStorage.getItem(DRAFT)); } catch { return null; }
 }
+/** Bản nháp đọc được: bản bây giờ, hoặc bản hồi đất còn rộng 6,4 km (shrink.js đưa về khung bây giờ). Cũ hơn nữa thì hình thế lục địa đã khác hẳn. */
+export const usable = (d) => !!d && d.version === 3 && d.big >= 1;
 export async function loadMapData() {
   const own = await readDraft();
-  try { base = await (await fetch('./map/ch1.json')).json(); } catch { base = {}; }
-  // giữ lại một bản của bản nháp hồi bản đồ còn nhỏ, phòng khi cần lấy lại
-  if (own && small(own)) await box('readwrite', (o) => o.put(JSON.stringify(own), DRAFT + '_nho')).catch(() => {});
-  return own ? widen(own) : base;
+  try { base = unpack(await (await fetch('./map/ch1.json')).json()); } catch { base = {}; }
+  // cất lại một bản trước khi đổi khung đất hay bỏ bản quá cũ, phòng khi cần lấy lại
+  if (own && !(own.big >= 2)) await box('readwrite', (o) => o.put(JSON.stringify(own), DRAFT + (own.big ? '_rong' : '_nho'))).catch(() => {});
+  return usable(own) ? unpack(own) : base;
 }
 let base = {};
 /** Bản đồ kèm theo game, để "xoá hết" trở về. */
 export const baseMap = () => JSON.parse(JSON.stringify(base));
-/** Bản nháp lưu trước khi nới đất (version 1, 2) chưa có núi, sông, đường ở phần đất mới: lật theo bản đồ bây giờ rồi ghép vào, giữ nguyên mọi thứ người chơi đã đặt. */
-export function widen(own) {
-  if (own.version >= 3) return own;
-  const d = turnMap(own);
-  return { ...d, version: 3, shore: false, wide: base.terrain, peaks: own.version === 2 ? d.peaks : [...(base.peaks ?? []), ...d.peaks], objects: [...(base.objects ?? []), ...(own.objects ?? []).map((o) => ({ ...o, z: turned(o.x, o.z)[1] }))] };
-}
 
 export class WorldMap {
   constructor(world, physics, host, data = {}) {
@@ -85,9 +82,10 @@ export class WorldMap {
 
   // ------------------------------------------------------------ dữ liệu
   load(d = {}) {
-    d = turnMap(small(d) ? grow(d, base) : d);
+    d = settleTowns(wide(d) ? shrink(d) : d);
     this.towns = d.towns;
     this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && !(PLANS[t.id].port && home(t)) && within(t, x, z));
+    this.terrain.paved = (x, z) => this.towns.some((t) => within(t, x, z, 0) && !PLANS[t.id].QUAY || PLANS[t.id].QUAY && Math.abs(z - t.z) <= PLANS[t.id].QUAY.z && PLANS[t.id].edge(t.x - x, z - t.z) < 0);      // mặt bằng lật trái phải so với toạ độ bản đồ
     this.terrain.docked = this.towns.some((t) => PLANS[t.id].port && home(t));
     this.mow.reset();
     this.wild.clear();
@@ -98,8 +96,8 @@ export class WorldMap {
     });
     this.terrain.mesa.load(d.mesa);
     this.terrain.peaks.load(d.peaks);
-    this.terrain.load(d.terrain, d.wide);
-    if (d.shore) for (const l of SHORES) reclaim(this.terrain, l);
+    this.terrain.load(d.terrain);
+    for (const m of d.mend ?? []) this.mend(m);
     for (const t of this.towns) if (PLANS[t.id].shore) fitShore(this.terrain, t, PLANS[t.id], home(t));
     for (const o of d.objects || []) this.add({ ...o });
     this.spawns = (d.spawns || []).filter((s) => MOBS[s.k]).map((s) => ({ ...s }));
@@ -108,6 +106,12 @@ export class WorldMap {
     this.clearTowns();
     this.wild.reset();
     this.onTowns?.(this.towns);
+  }
+  /** Thành phố vừa rời khỏi hay đặt vào khung m (chỉ số đỉnh): biển quanh đó đo lại khoảng cách tới bờ, để bờ mới có bãi thoải chứ không đứng vách. */
+  mend(m) {
+    if (this.towns.some((t) => PLANS[t.id].port && home(t) && within(t, Math.min(Math.max(t.x, m[0] * CELL), m[2] * CELL), Math.min(Math.max(t.z, m[1] * CELL), m[3] * CELL)))) return;      // bến đá của cảng: nước sâu ngay chân bến
+    shapeSea(this.terrain, m, CELL, (ix) => ix * CELL < LAND.x0, null, 0.6);
+    this.terrain.flush();
   }
   /** Cây cỏ có sẵn dưới chân thành phố và trên đường vào cổng, và chỗ thành phố khoét ra làm biển, thì ẩn; dời thành phố đi thì mọc lại. */
   clearTowns() {
@@ -122,7 +126,7 @@ export class WorldMap {
     return {
       version: 3,
       turned: 1,
-      big: 1,
+      big: 2,
       towns: this.towns,
       objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s) })),
       removed: [...this.removed],
@@ -134,7 +138,7 @@ export class WorldMap {
   }
   /** Xong thì trả về true, hoặc false nếu trình duyệt không cho lưu. */
   async save() {
-    const s = JSON.stringify(this);
+    const s = JSON.stringify(pack(this.toJSON()));
     try { await box('readwrite', (o) => o.put(s, DRAFT)); } catch { try { localStorage.setItem(DRAFT, s); return true; } catch { return false; } }
     try { localStorage.removeItem(DRAFT); } catch { /* không có bản cũ */ }
     return true;

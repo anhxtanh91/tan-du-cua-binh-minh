@@ -3,7 +3,8 @@ import { SaveManager } from '../ch1/saveManager.js';
 import * as THREE from 'three';
 import { shared } from '../materials.js';
 import { syncTree } from '../ch1/gd.js';
-import { MOBS, baseMap, widen } from '../map/worldMap.js';
+import { pack, unpack } from '../map/pack.js';
+import { MOBS, baseMap, usable } from '../map/worldMap.js';
 import { LAND } from '../map/frontier.js';
 import { joinSea } from '../map/mouth.js';
 import { MAX_PEAK } from '../map/peaks.js';
@@ -65,7 +66,7 @@ const HINT = {
   mobs: 'Bấm xuống đất để đặt chỗ ra quái. Bấm vào chỗ đã đặt để chọn, Delete để xoá',
 };
 
-const TOP = 4300;                            // máy quay của chế độ xây dựng lên cao tới đây: thấy trọn bản đồ
+const TOP = 3000;                            // máy quay của chế độ xây dựng lên cao tới đây: thấy trọn bản đồ
 export class Editor {
   constructor(ch) {
     this.ch = ch;
@@ -200,7 +201,7 @@ export class Editor {
     this.file.onchange = async () => {
       const f = this.file.files[0]; this.file.value = '';
       if (!f) return;
-      try { const d = JSON.parse(await f.text()); if (![1, 2, 3].includes(d.version)) throw 0; this.swap(widen(d)); this.say('Đã mở bản đồ ' + f.name); } catch { this.say('File này không phải bản đồ của game'); }
+      try { const d = JSON.parse(await f.text()); if (!usable(d)) throw 0; this.swap(unpack(d)); this.say('Đã mở bản đồ ' + f.name); } catch { this.say('File này không phải bản đồ của game, hoặc là bản quá cũ'); }
     };
     const r0 = h('div', 'row');
     btn(r0, 'Lưu (Ctrl+S)', () => this.saveNow()).classList.add('on');
@@ -1048,7 +1049,7 @@ export class Editor {
   }
   clearAll() { this.swap(baseMap()); this.say('Đã trả bản đồ về như ban đầu'); }
   download() {
-    const a = h('a'), url = URL.createObjectURL(new Blob([JSON.stringify(this.map)], { type: 'application/json' }));
+    const a = h('a'), url = URL.createObjectURL(new Blob([JSON.stringify(pack(this.map.toJSON()))], { type: 'application/json' }));
     a.href = url; a.download = 'ban_do_chuong_1.json'; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     this.say('Đã tải ban_do_chuong_1.json');
