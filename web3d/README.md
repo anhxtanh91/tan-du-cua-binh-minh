@@ -64,7 +64,7 @@ Bờ biển phía nam và Chương 2.
 
 ## Trấn Dawnlight (trang riêng)
 
-`dawnlight.html` là trấn ngã ba thương lộ, rộng gấp 4 Peacehaven, rào gỗ cao và bốn cổng gỗ, từng giàu nay vắng khách; chưa nối vào bản đồ lớn. Mã nằm ở `src/dawnlight/`:
+`dawnlight.html` là trấn ngã ba thương lộ, rộng gấp đôi Peacehaven, rào gỗ cao và bốn cổng gỗ, từng giàu nay vắng khách; cũng đứng trong bản đồ lớn (xem trên). Mã nằm ở `src/dawnlight/`:
 `plan.js` là mặt bằng, `palisade.js` là rào, tháp canh và cổng, `worn.js` phủ lớp xuống cấp lên mẫu nhà của Aethelport (đuôi ` cũ` là còn người ở, ` hoang` là bỏ không), `buildings.js` là công trình riêng của trấn, `people.js` là dân và lịch giờ, `detail.js` gắn chi tiết nhỏ lên mặt nhà và giữ đồ vật quanh quảng trường. Tượng ở quảng trường tạc bằng mã trong `tools/statues/`; sửa xong chạy `node tools/bake-statues.mjs` để sinh lại `public/map/statues.bin`. Phím M và tham số `?h=` dùng như thành phố cảng.
 
 ## Sylvalen, thành phố Elf (trang riêng)
