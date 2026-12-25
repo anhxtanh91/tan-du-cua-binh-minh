@@ -9,16 +9,16 @@ export const NAMES = { dawnlight: 'Trấn Dawnlight' };
 const CLEAR = 3.4;                           // dọn đất, cây tới cách hàng rào chừng này
 /** Đường nối bốn cổng vào những con đường có sẵn; chỉ vẽ khi thành phố đứng ở chỗ mặc định. */
 const ROADS = [
-  [[10.2, 66.5], [9.8, 71], [12, 75.6], [17.4, 79], [21, 84], [22, 92], [22, 104]],
-  [[-66.2, 95], [-67.7, 102], [-65.6, 108], [-57, 110], [-42, 105], [-24, 97], [-6, 88.6], [8, 82], [18, 79.6]],
-  [[-115, 194], [-110, 195.7], [-104, 196.4], [-98, 194.8], [-92, 192.6], [-86, 192]],
-  [[22, 280], [21, 287], [14, 294], [3, 299], [-8, 302.4], [-17.5, 308], [-23.8, 314], [-30.3, 320]],
-  [[22, 281], [23.6, 288], [30, 293], [40, 295.6], [50, 298], [59.5, 302.2], [69.3, 308], [76, 311]],
-  [[128, 192], [135, 192.6], [141, 197], [148, 205.4], [157, 211], [165, 216], [170, 223], [172.6, 229], [174.2, 233]],
+  [[8, 92], [8.2, 98], [10, 105], [14, 112], [19, 119], [21.5, 124.6], [22, 128.6]],
+  [[5, 114.6], [2, 116.9], [-2, 119], [-10, 122], [-18, 123.9], [-26, 125], [-34, 125.8], [-40, 126.2]],
+  [[-76, 193.8], [-70, 192.8], [-64, 192.2], [-58.6, 192]],
+  [[22, 254.6], [22.2, 256], [21.2, 259], [18.4, 263], [14.2, 268.4], [9, 275.6], [5.8, 280]],
+  [[22, 254.6], [22.8, 256], [25.6, 258], [29.2, 261], [31.6, 264.6], [33.4, 268.4], [35.5, 272.2], [37.6, 276.4]],
+  [[101.4, 192], [112, 192], [124, 193], [134, 195.5], [141, 198.6], [148, 205.4], [157, 211], [165, 216], [170, 223], [172.6, 229], [174.2, 233]],
 ];
 /** Khúc đường cũ không còn dẫn tới đâu: [x0, z0, x1, z1], xoá trước khi vẽ đường mới. */
-const OLD = [[4, 72, 12, 100], [-12, 100, 12, 124], [-92, 103.5, -18, 134], [-103, 189, -84, 200], [-13, 270, 57, 300.5], [166, 196, 178, 222]];
-const HALF = 1.85, NARROW = { 1: 0.95 };      // con đường mòn từ rừng ra chỉ hẹp chừng ấy, rộng dần khi tới gần trấn
+const OLD = [[166, 196, 178, 222]];
+const HALF = 1.85;
 
 const curve = (l) => {
   const out = [], at = (i) => l[Math.min(l.length - 1, Math.max(0, i))];
@@ -32,8 +32,8 @@ const reach = (x, z) => { let e = 1e9; for (const l of LINES) for (let i = 1; i 
 const home = (t) => TOWNS.some((q) => q.id === t.id && q.x === t.x && q.z === t.z);
 /** Điểm (x, z) nằm trong thành phố t. */
 export const within = (t, x, z, d = CLEAR) => Math.abs(x - t.x) < A + 12 && Math.abs(z - t.z) < B + 12 && edge(x - t.x, z - t.z) < d;
-/** Chỗ không để cây có sẵn đứng: trong thành phố, trạm gác trước cổng bắc, trên đường nối vào cổng. */
-export const cleared = (t, x, z) => within(t, x, z) || (Math.abs(x - t.x) < 9 && z - t.z > -B - 27 && z < t.z - B) || (home(t) && LINES.some((l) => l.some((p, i) => i && Math.abs(p[0] - x) < 6 && Math.abs(p[1] - z) < 6 && off(x, z, l[i - 1], p) < 2.6)));
+/** Chỗ không để cây có sẵn đứng: trong thành phố, trên đường nối vào cổng. */
+export const cleared = (t, x, z) => within(t, x, z) || (home(t) && LINES.some((l) => l.some((p, i) => i && Math.abs(p[0] - x) < 6 && Math.abs(p[1] - z) < 6 && off(x, z, l[i - 1], p) < 2.6)));
 
 /** Bản đồ d (JSON) với đất, đồi, vật và chỗ ra quái dưới chân các thành phố đã dọn đi. */
 export function fitTowns(d) {
@@ -58,8 +58,8 @@ export function joinTowns(d) {
     }
     v.set(k(a[i], a[i + 1]), a.slice(i, i + 6));
   }
-  LINES.forEach((l, n0) => {
-    const w0 = NARROW[n0] ?? HALF, seen = new Map();
+  LINES.forEach((l) => {
+    const seen = new Map();
     for (let i = 1; i < l.length; i++) {
       const [p, q] = [l[i - 1], l[i]], R = HALF + 1.6;
       for (let iz = Math.ceil((Math.min(p[1], q[1]) - R) / CELL); iz * CELL <= Math.max(p[1], q[1]) + R; iz++) for (let ix = Math.ceil((Math.min(p[0], q[0]) - R) / CELL); ix * CELL <= Math.max(p[0], q[0]) + R; ix++) {
@@ -68,7 +68,7 @@ export function joinTowns(d) {
       }
     }
     for (const [n, [ix, iz, e]] of seen) {
-      const c = cover(e, Math.min(HALF, w0 + Math.max(0, Math.hypot(ix * CELL - l[0][0], iz * CELL - l[0][1]) - 6) / 14) + 0.16 * Math.sin(ix * 0.31 + iz * 0.17)), o = v.get(n) ?? [ix, iz, 0, 0, -1, 0];
+      const c = cover(e, HALF + 0.16 * Math.sin(ix * 0.31 + iz * 0.17)), o = v.get(n) ?? [ix, iz, 0, 0, -1, 0];
       if (c > 0.02 && !o[2] && o[4] < 0) v.set(n, [...o.slice(0, 5), write(coat(read(o[5]), 1, c))]);
     }
   });

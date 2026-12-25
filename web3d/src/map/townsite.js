@@ -10,14 +10,16 @@ import { buildGround } from '../city/ground.js';
 import { CityWorld } from '../city/nav.js';
 import { height, open, site } from '../city/site.js';
 import { TREES } from '../city/trees.js';
+import { SaveManager } from '../ch1/saveManager.js';
 import { DAWNLIGHT } from '../dawnlight/dawnlight.js';
 import { A, B, edge } from '../dawnlight/plan.js';
 import { NAMES } from './towns.js';
 
 const SEE = 70, NEAR = 78;                   // nhìn xa về phía bắc; cách hàng rào hơn NEAR mét thì trấn không vẽ, dân đứng yên
+const LETTER = 'item_caelor_letter', PASS = 'item_dawnlight_pass';
 const LAMP = new THREE.Color('#ffc070');
-/** Phần mặt bằng mang vào bản đồ lớn: trong rào, sát rào và trạm gác trước cổng bắc. Rừng, ruộng quanh trấn đã có bản đồ lo. */
-const mine = (x, z) => edge(x, z) < 1.5 || (Math.abs(x) < 9.5 && z < 0 && z > -B - 25) || (edge(x, z) < 11 && Math.abs(x) > 4 && Math.abs(x) < 22 && z < 0);
+/** Phần mặt bằng mang vào bản đồ lớn: trong rào, sát rào và bảng đón khách trước cổng bắc. Rừng, ruộng quanh trấn đã có bản đồ lo. */
+const mine = (x, z) => edge(x, z) < 1.5 || (edge(x, z) < 11 && Math.abs(x) > 4 && Math.abs(x) < 22 && z < 0);
 
 export class TownSite {
   /** Nạp ảnh, lập mặt bằng và dựng hình; chưa gắn vào cảnh. */
@@ -46,6 +48,7 @@ export class TownSite {
   start(ch, at) {
     this.ch = ch; this.at = at;
     this.crowd.build(this.group, this.plan, this.world, (h) => this.doorOf(h));
+    this.guards = this.crowd.people.filter((p) => p.gate); this.mayPass = null;
     this.crowd.sunk = (x, z) => this.batch.sunk(x, z);
     this.doors = this.plan.marks.filter((h) => site.ABOUT[h.id]).map((h) => ({ ...this.doorOf(h), id: h.id }));
     Object.assign(this, townFx(this.group, this.plan, this.batch));
@@ -63,10 +66,20 @@ export class TownSite {
   floor(x, z) { x -= this.group.position.x; z -= this.group.position.z; return edge(x, z) < 0 ? height(x, z) : null; }
   blocked(x, z, y) {
     const u = x - this.group.position.x, w = z - this.group.position.z;
+    if (!this.mayPass && !this.came && this.atGate(u, w)) return true;
     return mine(u, w) && y < 6 && (this.world.solid(u, w) || height(u, w) > y + 0.35);
   }
-  /** Tên khu phố tại chỗ Kael đứng, null nếu ở ngoài trấn. */
-  region(p) { const x = p.x - this.group.position.x, z = p.z - this.group.position.z; return edge(x, z) < 1 ? site.district(x, z) : null; }
+  /** Lối đi dưới một trong bốn cổng, tới chỗ hai người lính đứng chắn. */
+  atGate(x, z) { return this.plan.gates.some((g) => { const out = (x - g.x) * g.nx + (z - g.z) * g.nz, off = Math.abs((x - g.x) * g.nz) + Math.abs((z - g.z) * g.nx); return off < 3 && out > -1 && out < 2.4; }); }
+  /** Có giấy thông hành thì hai người lính mỗi cổng dạt sang bên, chưa có thì đứng chắn giữa lối. */
+  guard() {
+    const ok = SaveManager.has_item(PASS);
+    if (ok === this.mayPass) return;
+    this.mayPass = ok;
+    for (const p of this.guards) { const { g, e, p: at } = p.gate, d = ok ? 2.05 : 0.75, out = ok ? 3 : 2.1; at.x = g.x + g.nx * out + Math.abs(g.nz) * e * d; at.z = g.z + g.nz * out + Math.abs(g.nx) * e * d; p.x = at.x; p.z = at.z; }
+  }
+  /** Tên khu phố tại chỗ Kael đứng, null nếu đã ra xa trấn. */
+  region(p) { const x = p.x - this.group.position.x, z = p.z - this.group.position.z; return edge(x, z) < 10 ? site.district(x, z) : null; }
   name() { return NAMES[this.at.id]; }
 
   // ------------------------------------------------------------ mỗi khung hình
@@ -74,7 +87,9 @@ export class TownSite {
   update(dt, pos, min, out, busy) {
     const me = this.local(pos, this.me.pos), on = out && edge(me.x, me.z) < NEAR;
     if (on !== this.shown) this.show(on);
-    this.near = null;
+    // đang ở trong trấn mà không có giấy thì vẫn ra được; ra hẳn rồi mới bị chặn
+    const far = edge(me.x, me.z); if (far < 0) this.came = true; else if (far > 5) this.came = false;
+    this.near = null; this.guard();
     if (!on) return;
     if (this.stale || Math.abs(min - this.min) > 15) { this.crowd.settle(min); this.stale = false; }
     this.min = min;
@@ -94,9 +109,12 @@ export class TownSite {
     if (!busy) {
       const who = this.crowd.nearest(p.x, p.z, p.y), door = this.doors.find((d) => Math.hypot(d.x - p.x, d.z - p.z) < 1.5);
       if (who) this.near = { who, x: who.x, y: who.y + (/girl|boy/.test(who.sheet) ? 1.5 : 1.95), z: who.z, text: 'Nói chuyện' }; else if (door) this.near = { door, x: door.x, y: height(door.x, door.z) + 2, z: door.z, text: site.NAMES[door.id] };
+      const stop = this.mayPass ? null : this.guards.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < 5 && edge(p.x, p.z) > 0);
+      if (stop && !this.warned) this.hud.say(stop, 'Đứng lại! Giấy thông hành đâu?');
+      this.warned = !!stop;
       if ((this.chat -= dt) <= 0) {
         this.chat = 2.2 + Math.random() * 3;
-        const l = this.crowd.people.filter((q) => !q.hidden && q.talk && Math.hypot(q.x - p.x, q.z - p.z) < 9 && !this.hud.says.some((s) => s.p === q) && q !== who), q = l[Math.floor(Math.random() * l.length)];
+        const l = this.crowd.people.filter((q) => !q.hidden && q.talk && !(q.gate && this.mayPass) && Math.hypot(q.x - p.x, q.z - p.z) < 9 && !this.hud.says.some((s) => s.p === q) && q !== who), q = l[Math.floor(Math.random() * l.length)];
         if (q) { const b = site.TALK[q.talk].bark; this.hud.say(q, b[Math.floor(Math.random() * b.length)]); }
       }
     }
@@ -115,11 +133,19 @@ export class TownSite {
     if (n.door) { hud.show_dialog([[site.NAMES[n.door.id], site.ABOUT[n.door.id]]]); return true; }
     const q = n.who, T = site.TALK[q.talk];
     q.dir = dir8(p.x - q.x, p.z - q.z); q.moving = false;
+    if (q.gate) { this.papers(q); return true; }
     if (!T.say) { this.hud.say(q, T.bark[Math.floor(Math.random() * T.bark.length)]); return true; }
     const who = q.sheet === 'hanna' && !/phụ nữ|Quý bà|Ca nữ/.test(T.who) ? 'Người phụ nữ' : q.sheet === 'elder_f' ? 'Bà cụ' : T.who;
     this.crowd.talking = q;
     hud.show_dialog([[who, T.say[Math.floor(Math.random() * T.say.length)]]], () => { this.crowd.talking = null; });
     return true;
+  }
+  /** Hỏi giấy ở cổng: thư của vua Elf đổi được giấy thông hành. */
+  papers(q) {
+    const who = site.TALK[q.talk].who, say = (l, then) => { this.crowd.talking = q; this.ch.hud.show_dialog(l.map((t) => [who, t]), () => { this.crowd.talking = null; then?.(); }); };
+    if (this.mayPass) say(['Giấy còn hạn. Vào đi, nhớ đừng lang thang sau khi tối trời.']);
+    else if (SaveManager.has_item(LETTER)) say(['Dấu lá bạc… đúng là chữ của Vua Caelor. Đã lâu lắm rồi mới có người mang thư từ Sylvalen tới.', 'Đợi chút, tôi viết giấy thông hành cho. Giữ kỹ, cổng nào cũng hỏi.'], () => { SaveManager.take_item(LETTER); SaveManager.give_item(PASS); });
+    else say(['Đứng lại. Muốn vào trấn phải có giấy thông hành.', 'Giấy chỉ cấp cho người được Vua Caelor của Sylvalen viết thư giới thiệu. Không có thư thì quay về đi.'], () => { if (!SaveManager.flag('dawnlight_refused')) { SaveManager.set_flag('dawnlight_refused', true); this.ch.hud.toast('Nhật ký: Giấy vào Trấn Dawnlight'); } });
   }
   /** Chế độ xây dựng: nhìn từ trên cao, không hạ nhà, dân đứng yên. */
   survey(mid, min) {

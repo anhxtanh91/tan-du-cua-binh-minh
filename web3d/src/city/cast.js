@@ -11,8 +11,8 @@ export function castKit(plan, world, doorOf, { seed, sameSide, cap = 2 }) {
   const ok = (x, z) => world.reach[world.idx(x, z)] === 1 && !world.solid(x, z, 0.22);
   const homes = plan.houses.filter((h) => !h.mark && !h.empty).map((h) => ({ ...doorOf(h), h })).filter((d) => ok(d.x, d.z));
   const mark = (id, n = 0) => doorOf(plan.marks.filter((h) => h.id === id)[n]);
-  /** Nhà trống gần chỗ làm nhất, để giờ đi về không chiếm nửa ngày. */
-  const home = (at, zones) => { let b = null, bd = 1e9; for (const d of homes) if (d.h.n < cap && (!zones || zones.includes(d.h.zone))) { const e = Math.hypot(d.x - at.x, d.z - at.z) + d.h.n * 6; if (e < bd) { bd = e; b = d; } } b.h.n++; return { x: b.x, z: b.z, dir: 0, h: b.h }; };
+  /** Nhà trống gần chỗ làm nhất, để giờ đi về không chiếm nửa ngày; hết nhà trống thì ở ghép. */
+  const home = (at, zones) => { let b = null, bd = 1e9; const full = !homes.some((d) => d.h.n < cap && (!zones || zones.includes(d.h.zone))); for (const d of homes) if ((full || d.h.n < cap) && (!zones || zones.includes(d.h.zone))) { const e = Math.hypot(d.x - at.x, d.z - at.z) + d.h.n * 6; if (e < bd) { bd = e; b = d; } } b.h.n++; return { x: b.x, z: b.z, dir: 0, h: b.h }; };
   const near = (p, dx, dz, dir) => { for (const k of [1, 0.6, 0.2, -0.5, -1]) if (ok(p.x + dx * k, p.z + dz * k)) return { x: p.x + dx * k, z: p.z + dz * k, dir }; const [x, z] = world.at(world.near(p.x, p.z)); return { x, z, dir }; };
   /** Mấy điểm thoáng quanh một chỗ. */
   const around = (p, r, n) => { const l = []; for (let i = 0; i < 60 && l.length < n; i++) { const a = rnd() * 6.283, d = r * (0.35 + rnd() * 0.65), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (ok(x, z) && (!sameSide || sameSide(x, z, p))) l.push({ x, z, dir: Math.floor(rnd() * 8) }); } return l.length ? l : [p]; };

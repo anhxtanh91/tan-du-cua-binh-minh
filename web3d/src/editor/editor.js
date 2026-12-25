@@ -1,4 +1,5 @@
 // Chế độ xây dựng (F2): máy quay bay tự do, đặt / dời / xoay / xoá vật, đắp đào địa hình, đặt chỗ ra quái, lưu bản đồ.
+import { SaveManager } from '../ch1/saveManager.js';
 import * as THREE from 'three';
 import { shared } from '../materials.js';
 import { syncTree } from '../ch1/gd.js';
@@ -267,7 +268,10 @@ export class Editor {
     b.appendChild(h('h4', '', 'Thành phố'));
     const towns = h('div', 'row');
     for (const t of this.map.towns) { const x = h('button', '', 'Dời ' + NAMES[t.id]); x.onclick = () => { x.blur(); this.setGhost(null); this.townMove = { x: t.x, z: t.z }; this.hint.textContent = HINT.town; }; towns.appendChild(x); }
-    b.append(towns, h('div', 'note', 'Cả thị trấn đi theo chuột. Cây, đất đã tô và đồ vật ở chỗ mới được dọn đi, đường vào cổng thì tự vẽ lại bằng cọ "Đường đất".'));
+    const pass = h('button', SaveManager.has_item('item_dawnlight_pass') ? 'on' : '', 'Có giấy thông hành');
+    pass.onclick = () => { pass.blur(); const on = !SaveManager.has_item('item_dawnlight_pass'); if (on) SaveManager.give_item('item_dawnlight_pass', true); else SaveManager.take_item('item_dawnlight_pass'); pass.classList.toggle('on', on); };
+    towns.appendChild(pass);
+    b.append(towns, h('div', 'note', 'Cả thị trấn đi theo chuột. Cây, đất đã tô và đồ vật ở chỗ mới được dọn đi, đường vào cổng thì tự vẽ lại bằng cọ "Đường đất". Nút "Có giấy thông hành" chỉ để chơi thử: bật thì lính gác cho Kael vào trấn.'));
     b.appendChild(h('h4', '', 'Xoay vật sắp đặt'));
     this.angleBox(b);
     const v = h('div', 'row'), t = h('button', this.vary ? 'on' : '', 'Cây đá to nhỏ ngẫu nhiên');

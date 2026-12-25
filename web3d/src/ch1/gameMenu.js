@@ -134,6 +134,8 @@ export class GameMenu {
         const mq = SaveManager.quest('MQ_01_ROTTING_PRAYER'), done = ['DONE', 'COMPLETED'].includes(mq);
         out.push({ text: 'Lời Nguyện Cầu Mục Rữa', right: done ? 'xong' : mq === 'ACTIVE' ? 'đang làm' : '', desc: 'Nhiệm vụ chính · Chương 1', detail: done ? 'Đã hoàn thành.' : h._objective_text() });
         for (const [k, [name, end]] of Object.entries(SIDE)) { const s = side.st(k); if (s > 0) out.push({ text: name, right: s >= end ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ', detail: this.sideDetail(k) }); }
+        const pass = SaveManager.has_item('item_dawnlight_pass'), letter = SaveManager.has_item('item_caelor_letter');
+        if (pass || letter || SaveManager.flag('dawnlight_refused')) out.push({ text: 'Giấy vào Trấn Dawnlight', right: pass ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ', detail: pass ? 'Đã có giấy thông hành, vào được cả bốn cổng.' : letter ? 'Mang thư của Vua Caelor tới lính gác ở bất kỳ cổng nào của Trấn Dawnlight.' : 'Lính gác chỉ cấp giấy cho người có thư giới thiệu của Vua Caelor. Tìm đường tới Sylvalen, thành phố của người Elf, và xin nhà vua một lá thư.' });
         for (const id of SaveManager.g('codex_entries', [])) { const [type, name, text] = CODEX[id] || ['LORE', id, '']; out.push({ text: '◆ ' + name, desc: 'Codex · ' + type, detail: text }); }
         break;
       }
