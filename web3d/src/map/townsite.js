@@ -1,4 +1,4 @@
-// Các thành phố đứng trong bản đồ lớn của Chương 1 (Dawnlight, Sylvalen). Mọi thứ của một nơi (nhà, đất, dân, đèn, va chạm) tính theo toạ độ riêng, gốc ở tâm;
+// Các thành phố đứng trong bản đồ lớn của Chương 1 (Dawnlight, Sylvalen, Aurelia). Mọi thứ của một nơi (nhà, đất, dân, đèn, va chạm) tính theo toạ độ riêng, gốc ở tâm;
 // cả nơi đó là một THREE.Group nên dời đi đâu cũng được. Khung hình của Chương 1 soi gương trái phải (engine/mirror.js) nên nhóm này cũng lật x (SIDE = -1): hai lần lật thành ra đúng như trang riêng. Bộ dựng là src/city, chung với các trang riêng dawnlight.html, sylvalen.html.
 // src/city đọc số liệu của nơi đang mở (city/site.js), nên hàm nào của TownSite đụng tới nó cũng phải gọi open(this.site) trước.
 import * as THREE from 'three';
@@ -12,6 +12,7 @@ import { CityWorld } from '../city/nav.js';
 import { height, open, site } from '../city/site.js';
 import { TREES } from '../city/trees.js';
 import { SaveManager } from '../ch1/saveManager.js';
+import { AURELIA } from '../aurelia/aurelia.js';
 import { DAWNLIGHT } from '../dawnlight/dawnlight.js';
 import { SYLVALEN } from '../sylvalen/sylvalen.js';
 import { mirror } from '../engine/mirror.js';
@@ -27,6 +28,8 @@ const KINDS = {
   dawnlight: { site: DAWNLIGHT, strict: true, rim: 2.2, mine: (x, z, e) => e < 1.5 || (e < 11 && Math.abs(x) > 4 && Math.abs(x) < 22 && z < 0) },
   // cả ba lớp cổ thụ ôm quanh, nền rừng đi theo tới hết vòng cây
   sylvalen: { site: SYLVALEN, strict: false, rim: 17, mine: (x, z, e) => e < 5 || (e < 19 && !onRoad('sylvalen', x, z, 5)) },
+  // ruộng lúa, vườn cây, cối xay quanh tường đi theo cả khối
+  aurelia: { site: AURELIA, strict: false, rim: 44, mine: (x, z, e) => e < 42 },
 };
 
 export class TownSite {
@@ -41,7 +44,7 @@ export class TownSite {
     site.models(b, P);
     site.more(P, (h) => b.model(h.id).door * h.it.s);
     P.items = P.items.filter((i) => mine(i.x, i.z)); P.solids = P.solids.filter((i) => mine(i.x, i.z)); P.lamps = P.lamps.filter((l) => mine(l[0], l[1]));
-    if (P.spots.ruộng) P.spots.ruộng = [];
+    if (P.spots.ruộng && KINDS[id].rim < 40) P.spots.ruộng = [];
     for (const it of P.items) b.add(it.id, it.x, it.z, it);
     b.build();
     t.world = new CityWorld(P);
@@ -50,8 +53,8 @@ export class TownSite {
     return t;
   }
   constructor(id) {
-    const { site, strict, mine } = KINDS[id], { A, B, edge } = PLANS[id];
-    Object.assign(this, { id, site, strict, A, B, edge, mine: (x, z) => Math.abs(x) < A + 20 && Math.abs(z) < B + 20 && mine(x, z, edge(x, z)) });
+    const { site, strict, mine, rim } = KINDS[id], { A, B, edge, clear } = PLANS[id];
+    Object.assign(this, { id, site, strict, A, B, edge, rim, mine: (x, z) => Math.abs(x) < A + Math.max(20, clear) && Math.abs(z) < B + Math.max(20, clear) && mine(x, z, edge(x, z)) });
     this.v = new THREE.Vector3(); this.me = { pos: new THREE.Vector3() }; this.cam = { position: new THREE.Vector3() }; this.look = new THREE.Vector3(); this.chat = 4; this.shown = false;
   }
 
@@ -95,12 +98,12 @@ export class TownSite {
     for (const p of this.guards) { const { g, e, p: at } = p.gate, d = ok ? 2.05 : 0.75, out = ok ? 3 : 2.1; at.x = g.x + g.nx * out + Math.abs(g.nz) * e * d; at.z = g.z + g.nz * out + Math.abs(g.nx) * e * d; p.x = at.x; p.z = at.z; }
   }
   /** Tên khu phố tại chỗ Kael đứng, null nếu đã ra xa trấn. */
-  region(p) { const x = SIDE * (p.x - this.group.position.x), z = p.z - this.group.position.z; return this.edge(x, z) < 10 ? this.site.district(x, z) : null; }
+  region(p) { const x = SIDE * (p.x - this.group.position.x), z = p.z - this.group.position.z; return this.edge(x, z) < Math.max(10, this.rim) ? this.site.district(x, z) : null; }
 
   // ------------------------------------------------------------ mỗi khung hình
   /** busy: đang hội thoại, mở bảng, bị khoá điều khiển. */
   update(dt, pos, min, out, busy) {
-    const me = this.local(pos, this.me.pos), far = this.edge(me.x, me.z), on = out && far < NEAR;
+    const me = this.local(pos, this.me.pos), far = this.edge(me.x, me.z), on = out && far < NEAR + Math.max(0, this.rim - 17);
     if (on !== this.shown) this.show(on);
     // đang ở trong trấn mà không có giấy thì vẫn ra được; ra hẳn rồi mới bị chặn
     if (far < 0) this.came = true; else if (far > 5) this.came = false;
@@ -178,6 +181,12 @@ export class TownSite {
   }
   /** Cả trấn cùng lúc, để chụp từ trên cao. */
   showAll() { this.show(true); this.batch.show(0, 400, -400, 900, 900); this.seen = null; }
+  /** Như showAll nhưng chỉ phần nằm trong khung chữ nhật tâm (x, z), nửa cạnh w x h, để chụp bản đồ từng ô cho nhẹ. */
+  showIn(x, z, w, h) {
+    const m = this.local({ x, y: 0, z }, this.look), r = this.rim + 20, on = Math.abs(m.x) < this.A + r + w && Math.abs(m.z) < this.B + r + h;
+    this.show(on); this.seen = null;
+    if (on) this.batch.show(m.x, m.z + h + 25, m.z - h - 25, w + 10, w + 10);
+  }
 
   /** Đèn đường và cửa sổ theo giờ; list: các đèn đang tranh 8 chỗ sáng thật của cảnh (chapter1.js). */
   light(list, pos, day, min, fog) {
@@ -212,6 +221,7 @@ export class Towns {
   act() { return this.near?.act() ?? false; }
   survey(mid, min) { for (const t of this.list) t.survey(mid, min); }
   showAll() { for (const t of this.list) t.showAll(); }
+  showIn(...a) { for (const t of this.list) t.showIn(...a); }
   light(...a) { for (const t of this.list) t.light(...a); }
   dispose() { for (const t of this.list) t.dispose(); }
 }

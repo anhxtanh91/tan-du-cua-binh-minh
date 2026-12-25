@@ -4,7 +4,7 @@
 import { back } from './south.js';
 
 const CELL = 0.5, TOP = -88, FOOT = 78;     // quanh làng, từ TOP tới FOOT: z giữ nguyên
-const RISE = -780, FOLD = 440;              // Dãy Photonic dời lên bắc; dải núi soi gương qua x = FOLD / 2 để kéo dài sang phần đất nới thêm phía tây
+const RISE = -780, FOLD = 440;              // Dãy Photonic dời lên bắc; dải núi soi gương lặp lại mỗi FOLD mét để kéo dài sang phần đất nới thêm phía tây
 const SHORE = { was: -232, now: -1008, end: 224 };      // hàng lưới đầu của `rim` trong bản đồ cũ và bây giờ (frontier.js)
 
 /** Toạ độ bản đồ cũ -> bây giờ. */
@@ -19,20 +19,22 @@ export const curve = (l) => {
 export const off = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
 export const reach = (x, z, lines) => { let e = 1e9; for (const l of lines) for (let i = 1; i < l.length; i++) e = Math.min(e, off(x, z, l[i - 1], l[i])); return e; };
 
-/** Đường ở phần đất quanh làng, theo toạ độ bây giờ (đường của bản đồ cũ ở đây bỏ hết). Cổng thành: Dawnlight tâm (218, -205), Sylvalen tâm (-15, -490), xem towns.js. */
+/** Đường ở phần đất quanh làng, theo toạ độ bây giờ (đường của bản đồ cũ ở đây bỏ hết). Cổng thành: Dawnlight tâm (218, -205), Sylvalen tâm (-15, -490), Aurelia tâm (610, -190), xem towns.js. */
 export const TRAILS = [
   [[61, 21.4], [65, 14], [67.5, 2], [69, -14], [70, -34], [69, -54], [66, -76], [60, -100], [52, -126], [44, -152], [38, -186], [33, -222], [27, -256], [16, -286], [2, -314], [-12, -334], [-15, -346]],       // làng lên cổng nam Sylvalen
-  [[104, 35], [112, 35.4], [121, 37.6], [130, 39.6], [141, 40], [156, 37.6], [172, 35.6], [200, 33], [236, 27], [276, 22], [318, 24], [360, 19], [396, 12], [420, 9]],        // qua cầu đá rồi sang phía tây, đi Aurelia
+  [[104, 35], [112, 35.4], [121, 37.6], [130, 39.6], [141, 40], [156, 37.6], [172, 35.6], [200, 33], [236, 27], [276, 24], [318, 34], [358, 50], [396, 68], [440, 83], [490, 94], [540, 100], [582, 103], [600, 102], [608, 97], [610, 90], [610, 85.5]],        // qua cầu đá rồi sang phía tây, lên cổng nam Aurelia
   [[172, 35.6], [186, 26], [196, 8], [203, -20], [207, -52], [212, -84], [217, -112], [218, -128], [218, -141.8]],       // rẽ lên cổng nam Dawnlight
   [[138.6, -205], [131, -204.6], [124, -204], [116, -203.6], [102, -206], [84, -212], [64, -213], [48, -210], [35.4, -206]],        // cổng đông Dawnlight qua cầu, gặp đường làng đi Sylvalen
   [[218, -268.2], [217, -284], [211, -310], [207, -340], [200, -372], [194, -404], [189, -432], [181, -455], [169, -467], [155, -470], [132, -474], [114, -484], [104, -490]],      // cổng bắc Dawnlight sang cổng tây Sylvalen
-  [[298, -205], [314, -204.4], [340, -199], [372, -190], [398, -186], [420, -185]],
+  [[298, -205], [310, -204.8], [324, -201.4], [336, -195.6], [348, -191], [356, -190], [365.5, -190]],      // cổng tây Dawnlight sang cổng đông Aurelia
   [[44, -152], [28, -166], [6, -182], [-18, -194], [-46, -199], [-76, -200], [-102, -201], [-124, -203], [-138, -212], [-150, -222], [-168, -219], [-192, -223], [-220, -222], [-248, -216], [-272, -210]],      // ra Bến Thuyền Gió
   [[-124, -203], [-138, -194], [-158, -182], [-184, -172], [-212, -166], [-246, -163], [-276, -164]],     // ra hải đăng
   [[-133, -490], [-142, -489.4], [-152, -490]],
   [[-15, -635.8], [-14.4, -648], [-11, -664], [-13, -682]],
   [[8, 74], [8, 84], [11, 93], [13, 101]],
   [[-71, 74], [-68, 84], [-63, 92], [-60, 99]],
+  [[854.5, -190], [862, -190.4], [880, -194], [902, -195], [926, -191]],      // cổng tây Aurelia, sang Dãy Iron-Soul
+  [[610, -465.5], [610.4, -475], [614, -495], [612, -517], [606, -537]],      // cổng bắc Aurelia, lên Dãy Photonic
 ].map(curve);
 /** Lối đi trong làng sau khi đổi chỗ nghĩa trang với hai tiệm (village.js): lối cũ phủ cỏ, rồi vẽ lối mới. */
 export const LANES = {
@@ -85,7 +87,7 @@ export function turnData(d) {
   for (let i = 0; i + 5 <= p.length; i += 5) {
     const [x, z, ...k] = p.slice(i, i + 5), home = x < 66 && z > TOP && z < FOOT;
     peaks.push(x, home ? z : z + RISE, ...k);
-    if (z < -96 && x > -10) peaks.push(FOLD - x, z + RISE, ...k);
+    if (z < -96 && x > -10) for (const u of [FOLD - x, FOLD + x, 2 * FOLD - x, 2 * FOLD + x]) if (u < 960) peaks.push(u, z + RISE, ...k);
   }
   out.peaks = peaks;
   return out;

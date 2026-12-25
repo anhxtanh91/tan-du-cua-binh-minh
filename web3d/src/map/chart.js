@@ -11,7 +11,7 @@ const K = 2, X0 = LAND.x0, Z0 = LAND.z0 - 6, TILT = Math.PI / 3;       // 2 đi�
 export const CHART = { w: (LAND.x1 - X0) * K, h: (LAND.z1 + 6 - Z0) * K, img: null, version: 0, labels: [] };
 /** Tấm bản đồ soi gương trái phải như khung hình chơi: x nhỏ nằm bên phải. */
 export const chartAt = (x, z) => ({ x: (LAND.x1 - x) * K, y: (z - Z0) * K });
-const PLACES = [['Dãy Photonic', 0, -905, 1.1], ['Rừng Dawnlight', -84, 2, 1], ['Peacehaven', 0, -34, 1.15], ['Rừng Blackmist', 40, -300, 1], ['Bến Thuyền Gió', -225, -196, 1], ['Sông Photonic', 128, -150, 0.8], ['Biển Đông', -330, -330, 1.2], ['Biển Nam', 100, 118, 1]];
+const PLACES = [['Dãy Photonic', 260, -905, 1.1], ['Rừng Dawnlight', -84, 2, 1], ['Peacehaven', 0, -34, 1.15], ['Rừng Blackmist', 40, -300, 1], ['Bến Thuyền Gió', -225, -196, 1], ['Sông Photonic', 128, -150, 0.8], ['Biển Đông', -330, -330, 1.2], ['Biển Nam', 100, 118, 1]];
 
 /** Chụp lại bản đồ. Vẽ qua cùng loại đệm với khung hình chơi nên không phải biên dịch lại shader. */
 export function drawChart(ch) {
@@ -28,13 +28,13 @@ export function drawChart(ch) {
   for (const [g] of was.roots) g.visible = true;
   if (ch.editor.gizmos) ch.editor.gizmos.visible = false;
   shared.uPlayerScr.value.set(-1e5, -1e5); shared.uPlayerPos.value.set(0, 0, 1e5);
-  ch.towns.showAll();
   const w = W / K / 2, h = (H / K / 2) * Math.sin(TILT), n = 1, f = 2000;
   cam.projectionMatrix.set(1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / (f - n), -(f + n) / (f - n), 0, 0, 0, 1);
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   cx.setTransform(-1, 0, 0, 1, cv.width, 0);
   for (let y = 0; y < CHART.h; y += H) for (let x = 0; x < CHART.w; x += W) {
     const X = X0 + (x + W / 2) / K, Z = Z0 + (y + H / 2) / K;
+    ch.towns.showIn(X, Z, W / K / 2, H / K / 2);
     cam.position.set(X, 800 * Math.sin(TILT), Z + 800 * Math.cos(TILT)); cam.lookAt(X, 0, Z); cam.updateMatrixWorld();
     R.setRenderTarget(rt); R.clear(); R.render(scene, cam);
     out.render(R, null, rt);

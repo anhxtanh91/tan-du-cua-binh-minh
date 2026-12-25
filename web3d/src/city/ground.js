@@ -112,7 +112,8 @@ function groundMaterial(tiles, plan, { rim = null } = {}) {
       vec2 w = vW.xz, dx = dFdx(w), dy = dFdy(w), pix = floor(w * 24.0) / 24.0;
       vec2 here = (w - uSize.xy) / ${CELL.toFixed(2)};
       if (vW.y > -0.1 && kind(floor(here)) < 0.5) discard;
-      ${rim ? `{ vec2 A = vec2(${rim[0].toFixed(1)}, ${rim[1].toFixed(1)}); float f = length(w / A), e = f * (f - 1.0) / max(length(w / A / A), 1e-4); if (e > ${rim[2].toFixed(1)} + (vn(pix * 0.7) - 0.5) * 2.4 + (h21(pix) - 0.5) * 1.3) discard; }` : ''}
+      float away = 0.0;
+      ${rim ? `{ vec2 A = vec2(${rim[0].toFixed(1)}, ${rim[1].toFixed(1)}); float f = length(w / A), e = f * (f - 1.0) / max(length(w / A / A), 1e-4); away = e; if (e > ${rim[2].toFixed(1)} + (vn(pix * 0.7) - 0.5) * 2.4 + (h21(pix) - 0.5) * 1.3) discard; }` : ''}
       // trộn bốn ô quanh điểm: mép đường mềm, hơi lởm chởm chứ không thẳng băng
       vec2 g = (pix - uSize.xy) / ${CELL.toFixed(2)} - 0.5 + (vec2(vn(pix * 1.3), vn(pix * 1.3 + 40.0)) - 0.5) * 1.5 + (vec2(vn(pix * 6.0), vn(pix * 6.0 + 9.0)) - 0.5) * 0.7;
       vec2 b = floor(g), f = smoothstep(0.15, 0.85, g - b);
@@ -122,6 +123,7 @@ function groundMaterial(tiles, plan, { rim = null } = {}) {
       else c = mix(mix(tile(k0, w, dx, dy), tile(k1, w, dx, dy), f.x), mix(tile(k2, w, dx, dy), tile(k3, w, dx, dy), f.x), f.y);
       // bùn: nền đất sẫm, chỗ trũng đọng vũng
       if (k0 == 3.0) c = mix(c, tile(0.0, w, dx, dy) * vec3(0.78, 0.95, 1.2), smoothstep(0.55, 0.62, vn(pix * 0.42 + 3.0)) * 0.85);
+      ${rim && rim[2] > 40 ? '// đường đất ngoài thành nhạt dần cho khớp màu đường của bản đồ lớn\n      if (k0 == 2.0) c *= mix(vec3(1.0), vec3(1.5, 1.66, 1.72), smoothstep(6.0, 36.0, away));' : ''}
       // sáng tối loang rộng để không lộ gạch lặp, chân nhà sẫm
       c *= (0.72 + 0.16 * vn(w * 0.13)) * (k0 == 1.0 || k0 == 8.0 || k0 == 13.0 ? 1.12 : 1.0);
       c = mix(c, c * vec3(0.82, 0.9, 0.72), smoothstep(0.62, 0.85, vn(w * 0.35 + 7.0)) * step(k0, 5.5) * 0.7);
@@ -139,7 +141,7 @@ const CHUNK = 30, RIM = 90;                  // đất vẽ lố ra ngoài rìa 
 export async function buildGround(scene, plan, opt = {}) {
   const mat = groundMaterial(await groundTiles(), plan, opt), grp = new THREE.Group();
   for (let z0 = WORLD.z0 - RIM; z0 < WORLD.z1 + RIM; z0 += CHUNK) for (let x0 = WORLD.x0 - (site.sea ? 0 : RIM); x0 < WORLD.x1 + RIM; x0 += CHUNK) {
-    if (opt.rim && (Math.abs(x0 + CHUNK / 2) > opt.rim[0] + CHUNK / 2 + 6 || Math.abs(z0 + CHUNK / 2) > opt.rim[1] + CHUNK / 2 + 6)) continue;
+    if (opt.rim && (Math.abs(x0 + CHUNK / 2) > opt.rim[0] + CHUNK / 2 + Math.max(6, opt.rim[2] + 3) || Math.abs(z0 + CHUNK / 2) > opt.rim[1] + CHUNK / 2 + Math.max(6, opt.rim[2] + 3))) continue;
     // ô 1 m, chèn thêm đường chia ở mép thềm phố và bậc thang để vách dựng thẳng đứng
     const cuts = (a, keys) => { const l = []; for (let i = 0; i <= CHUNK; i++) l.push(a + i); for (const t of site.TERRACES) for (const q of [t, ...t.steps]) for (const k of keys) for (const e of [-0.01, 0.01]) if (q[k] + e > a && q[k] + e < a + CHUNK) l.push(q[k] + e); return l.sort((p, q) => p - q); };
     let xs = cuts(x0, ['x0', 'x1']), zs = cuts(z0, ['z0', 'z1']), flat = true, wet = true;

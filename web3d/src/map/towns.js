@@ -5,12 +5,13 @@ import { COAST } from './frontier.js';
 import { BRIDGES, COVE, DEAD, LANES, STREAM, TRAILS, off, onTrail, reach, turnData } from './turn.js';
 import * as dawnlight from '../dawnlight/plan.js';
 import * as sylvalen from '../sylvalen/plan.js';
+import * as aurelia from '../aurelia/plan.js';
 
-/** Chỗ đứng mặc định, theo sơ đồ lục địa người chơi chốt: Dawnlight phía tây sông, tây bắc làng, Sylvalen thẳng lên phía bắc. */
-export const TOWNS = [{ id: 'dawnlight', x: 218, z: -205 }, { id: 'sylvalen', x: -15, z: -490 }];
-export const NAMES = { dawnlight: 'Trấn Dawnlight', sylvalen: 'Sylvalen' };
-/** Mặt bằng của từng nơi; clear: dọn đất, cây tới cách hàng rào chừng này (Sylvalen mang theo cả vòng cây ngoài tường). */
-export const PLANS = { dawnlight: { ...pick(dawnlight), clear: 3.4 }, sylvalen: { ...pick(sylvalen), clear: 21 } };
+/** Chỗ đứng mặc định, theo sơ đồ lục địa người chơi chốt: Dawnlight phía tây sông, tây bắc làng, Sylvalen thẳng lên phía bắc, Aurelia phía tây Dawnlight. */
+export const TOWNS = [{ id: 'dawnlight', x: 218, z: -205 }, { id: 'sylvalen', x: -15, z: -490 }, { id: 'aurelia', x: 610, z: -190 }];
+export const NAMES = { dawnlight: 'Trấn Dawnlight', sylvalen: 'Sylvalen', aurelia: 'Kinh đô Aurelia' };
+/** Mặt bằng của từng nơi; clear: dọn đất, cây tới cách hàng rào chừng này (Sylvalen mang theo cả vòng cây ngoài tường, Aurelia mang theo ruộng lúa). */
+export const PLANS = { dawnlight: { ...pick(dawnlight), clear: 3.4 }, sylvalen: { ...pick(sylvalen), clear: 21 }, aurelia: { ...pick(aurelia), clear: 46 } };
 function pick({ A, B, edge }) { return { A, B, edge }; }
 const HALF = 1.85;
 
@@ -18,11 +19,11 @@ const HALF = 1.85;
 export const SHORES = [COVE];
 const home = (t, T = TOWNS) => T.some((q) => q.id === t.id && q.x === t.x && q.z === t.z);
 /** Điểm (x, z) nằm trong thành phố t. */
-export const within = (t, x, z, d = PLANS[t.id].clear) => { const { A, B, edge } = PLANS[t.id]; return Math.abs(x - t.x) < A + 21 && Math.abs(z - t.z) < B + 21 && edge(x - t.x, z - t.z) < d; };
+export const within = (t, x, z, d = PLANS[t.id].clear) => { const { A, B, edge, clear } = PLANS[t.id], r = Math.max(21, clear); return Math.abs(x - t.x) < A + r && Math.abs(z - t.z) < B + r && edge(x - t.x, z - t.z) < d; };
 /** Điểm (u, w) theo toạ độ riêng của thành phố id (x ngược với bản đồ, xem townsite.js) nằm trên đường nối vào cổng, chừa mỗi bên d mét. */
 export const onRoad = (id, u, w, d) => { const t = TOWNS.find((q) => q.id === id); return reach(t.x - u, w + t.z, TRAILS) < d; };
 /** Đầu và cuối mỗi đường của TRAILS buộc vào đâu: tên thành phố, hay số thứ tự của con đường mà nó rẽ ra. */
-const TIES = [[null, 'sylvalen'], [], ['', 'dawnlight'], ['dawnlight', 0], ['dawnlight', 'sylvalen'], ['dawnlight'], [0], [6], ['sylvalen'], ['sylvalen']];
+const TIES = [[null, 'sylvalen'], [null, 'aurelia'], [1, 'dawnlight'], ['dawnlight', 0], ['dawnlight', 'sylvalen'], ['dawnlight', 'aurelia'], [0], [6], ['sylvalen'], ['sylvalen'], [], [], ['aurelia'], ['aurelia']];
 /** Đường cái khi các thành phố đứng ở T: đầu đường đi theo cổng thành, đoạn giữa uốn dần về chỗ cũ. */
 export function roads(T) {
   if (T.every((t) => home(t))) return TRAILS;
@@ -61,7 +62,7 @@ export function fitTowns(d, T = d.towns) {
   const grid = (l, i) => [l[i] * CELL, l[i + 1] * CELL];
   const land = a ? keep(a, 6, grid) : null;
   // ngoài bờ biển có sẵn, đỉnh nào không ghi là biển khơi: nền thành phố ở đó phải ghi rõ là đất
-  if (land) for (const t of T) { const { A, B } = PLANS[t.id]; for (let iz = Math.ceil((t.z - B - 21) / CELL); iz * CELL <= t.z + B + 21; iz++) for (let ix = Math.ceil((t.x - A - 21) / CELL); ix * CELL <= Math.min(COAST + CELL, t.x + A + 21); ix++) if (within(t, ix * CELL, iz * CELL)) land.push(ix, iz, 0, 0, -1, 0); }
+  if (land) for (const t of T) { const { A, B, clear } = PLANS[t.id], r = Math.max(21, clear); for (let iz = Math.ceil((t.z - B - r) / CELL); iz * CELL <= t.z + B + r; iz++) for (let ix = Math.ceil((t.x - A - r) / CELL); ix * CELL <= Math.min(COAST + CELL, t.x + A + r); ix++) if (within(t, ix * CELL, iz * CELL)) land.push(ix, iz, 0, 0, -1, 0); }
   return { ...d, terrain: a ? { ...d.terrain, a: land } : d.terrain, mesa: keep(m, 4, grid), objects: (d.objects ?? []).filter((o) => !inTown(o.x, o.z)), spawns: (d.spawns ?? []).filter((s) => !inTown(s.x, s.z)) };
 }
 const read = (n) => BARE.map((_, i) => (Math.floor(n / 32 ** i) % 32) / 31), write = (p) => p.reduce((n, v, i) => n + Math.round(v * 31) * 32 ** i, 0);

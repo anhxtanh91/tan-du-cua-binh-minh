@@ -21,7 +21,7 @@ export const ROADS = {
 const GROVES = [[25, 206, 13, 32], [-68, 178, 13, 26], [-168, 184, 11, 18], [120, 232, 15, 34], [92, 196, 11, 20], [70, 262, 13, 30], [150, 270, 13, 28], [-4, 268, 15, 44], [-32, 290, 18, 60], [14, 304, 18, 64], [-64, 316, 18, 60], [44, 332, 22, 84], [-14, 340, 22, 88], [-100, 346, 18, 58], [10, 376, 24, 100], [-52, 382, 20, 72], [72, 366, 24, 96], [120, 350, 20, 66], [120, 386, 18, 54], [-128, 378, 20, 60], [166, 356, 16, 40], [186, 384, 14, 30]];
 
 /** Mép cỏ của bờ biển nam, từ chỗ giáp bờ có sẵn đi về phía x lớn. Chỉ dùng cho z > OPEN. */
-const COASTLINE = [[-138, 47], [-125, 55], [-114, 65], [-105, 78], [-94, 90], [-76, 99], [-50, 103], [-20, 100], [14, 105], [55, 102], [105, 107], [160, 102], [205, 105], [260, 104], [315, 100], [370, 103], [430, 101], [490, 104]], OPEN = 78, END = 130;
+const COASTLINE = [[-138, 47], [-125, 55], [-114, 65], [-105, 78], [-94, 90], [-76, 99], [-50, 103], [-20, 100], [14, 105], [55, 102], [105, 107], [160, 102], [205, 105], [260, 104], [315, 100], [370, 103], [430, 106], [490, 115], [550, 119], [610, 120], [670, 117], [730, 111], [790, 106], [850, 103], [910, 105], [1010, 103]], OPEN = 78, END = 130;
 
 const smooth = (BAY) => {
   const out = [], n = BAY.length;
@@ -33,7 +33,7 @@ const smooth = (BAY) => {
   return out;
 };
 /** Đường bờ khép kín ngoài khơi; open: bao nhiêu cạnh cuối là chỗ khép, không phải bờ. */
-const HARBOUR = { curve: smooth(BAY), open: 1 }, SEASIDE = { curve: [...smooth(COASTLINE), [490, 400], [-460, 400], [-460, 47]], open: 4 };
+const HARBOUR = { curve: smooth(BAY), open: 1 }, SEASIDE = { curve: [...smooth(COASTLINE), [1010, 400], [-460, 400], [-460, 47]], open: 4 };
 /** Khoảng cách từ mép cỏ của bờ: dương là phía nước, âm là trên bờ. */
 function depth({ curve, open }, x, z) {
   let best = 1e9, side = false;
@@ -53,7 +53,7 @@ export const seaside = (x, z) => (z < OPEN ? -1e3 : depth(SEASIDE, x, z));
 /** Các đỉnh lưới của vịnh và bãi cát quanh nó: gọi f(ix, iz, q) với mọi đỉnh có q > lo. */
 export function eachBay(cell, x0, lo, f) {
   blocks(cell, [x0, 200, -60, 380], bayDepth, x0, lo, (ix, iz, q) => f(ix, back(iz * cell) / cell, q));
-  blocks(cell, [x0, OPEN, 484, END + 2], seaside, x0, lo, f);
+  blocks(cell, [x0, OPEN, 1002, END + 2], seaside, x0, lo, f);
 }
 function blocks(cell, [ax, az, bx1, bz1], bayDepth, x0, lo, f) {
   const B = 8;         // đo thô từng khối trước: khối ở sâu trong đất hay giữa vịnh thì khỏi đo từng đỉnh

@@ -333,7 +333,7 @@ export class Editor {
   /** Thành phố dưới con trỏ; vật người chơi tự đặt trong đó thì vẫn chọn riêng được. */
   townAt() { const g = this.ground(this.mouse); return (g && this.map.towns.find((t) => within(t, g.x, g.z, 3.4))) ?? null; }
   /** Khung hộp ôm trọn cả thành phố. */
-  townBox({ id }, box) { const { A, B, clear } = PLANS[id], { x, z } = this.ch.towns.get(id).group.position, m = clear > 9 ? 19 : 2; box.min.set(x - A - m, 0, z - B - m); box.max.set(x + A + m, 16, z + B + m); this.hoverBox.visible = true; }
+  townBox({ id }, box) { const { A, B, clear } = PLANS[id], { x, z } = this.ch.towns.get(id).group.position, m = clear > 9 ? clear - 2 : 2; box.min.set(x - A - m, 0, z - B - m); box.max.set(x + A + m, 16, z + B + m); this.hoverBox.visible = true; }
   /** Thôi dời: thị trấn về chỗ cũ. */
   dropTown() { const t = this.townMove; if (!t) return; this.townMove = null; this.ch.towns.settle([t]); this.hint.textContent = HINT[this.tab]; }
   /** Đặt thị trấn xuống chỗ đang đứng. */

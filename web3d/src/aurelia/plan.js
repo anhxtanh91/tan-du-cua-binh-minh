@@ -9,6 +9,9 @@ const { abs, atan2, cos, floor, hypot, max, min, round: near, sin, PI } = Math, 
 export const WORLD = { x0: -264, x1: 264, z0: -292, z1: 292 };
 export const NX = (WORLD.x1 - WORLD.x0) / CELL, NZ = (WORLD.z1 - WORLD.z0) / CELL;
 const OUT = { a: 205, b: 236 };
+/** Elip ngoại tiếp tường thành, để bản đồ lớn tính khoảng cách tới thành (âm là bên trong). */
+export const A = OUT.a, B = OUT.b;
+export const edge = (x, z) => { const f = hypot(x / A, z / B); return f < 1e-6 ? -A : (f * (f - 1)) / hypot(x / A / A, z / B / B); };
 /** Vòng tường: tâm (cx, cz), các đỉnh theo chiều kim đồng hồ; low/high: cao độ đất ngoài và trong, base: chân tường. */
 const oct = (cx, cz, a, b, c) => [[a - c, -b], [a, -b + c], [a, b - c], [a - c, b], [-a + c, b], [-a, b - c], [-a, -b + c], [-a + c, -b]].map(([x, z]) => [cx + x, cz + z]);
 const round16 = Array.from({ length: 16 }, (_, i) => { const t = ((i + 0.5) / 16) * PI * 2; return [sin(t) * OUT.a, -cos(t) * OUT.b]; });
@@ -124,7 +127,7 @@ export function makePlan(seed = 23) {
     P.ground[j * NX + i] = t;
   }
   // đường cái ngoài thành, đại lộ, đường vòng, quảng trường
-  for (const [x0, z0, x1, z1] of [[-4.6, WORLD.z0, 4.6, -200], [-4.6, 200, 4.6, WORLD.z1], [150, -4.6, WORLD.x1, 4.6], [WORLD.x0, -4.6, -150, 4.6]]) paint(x0, z0, x1, z1, G.đất, (x, z) => ringDist(0, x, z) > 4);
+  for (const [x0, z0, x1, z1] of [[-4.6, WORLD.z0, 4.6, -200], [-4.6, 200, 4.6, WORLD.z1], [150, -4.6, WORLD.x1, 4.6], [WORLD.x0, -4.6, -150, 4.6]]) paint(x0, z0, x1, z1, G.đất, (x, z) => { const d = ringDist(0, x, z); return d > 4 && min(abs(x), abs(z)) < 2 + 2.6 * max(0, 1 - (d - 4) / 24); });      // rộng ở cổng, xa dần thì thu lại cho vừa đường làng
   const road = (x0, z0, x1, z1, t) => { paint(x0, z0, x1, z1, t, (x, z) => within(x, z) && ringDist(1, x, z) > 0 && ringDist(2, x, z) > 0); keep(x0 - 0.6, z0, x1 + 0.6, z1); };
   road(-AVE, -52, AVE, 226, G.đáLát); road(-5, -232, 5, -196, G.cuội); road(-90, -200.5, 90, -194.5, G.cuội); road(-204, -5, 204, 5, G.đáLát); for (const e of [-1, 1]) road(e * SIDE - 3.4, -180, e * SIDE + 3.4, 0, G.cuội);
   disc(0, 0, PLAZA.r, G.đáTrắng); keep(-30, -26, 30, 27);

@@ -76,7 +76,8 @@ Bờ biển phía nam và Chương 2.
 - `wood.js` thân, cành, tán, mái lá; `homes.js` nhà ở và tiệm; `great.js` Đại Thụ Mẹ, cung, đền, thư viện; `hedge.js` tường cây và cổng; `bits.js` cầu treo, đèn hoa, sạp; `leafTex.js` vân gỗ và lá.
 - `people.js`: lịch sinh hoạt và lời thoại; hình người Elf được vẽ thêm tai nhọn, tóc dài từ hình có sẵn (`elven()` trong `src/city/crowd.js`). `air.js`: lá rơi ban ngày, đom đóm ban đêm.
 
-## Kinh đô Aurelia (trang riêng)
+## Kinh đô Aurelia
+- Đứng trong bản đồ lớn ở phía tây Dawnlight (`TOWNS` trong `src/map/towns.js`), mang theo ruộng lúa quanh thành, kéo cả khối được trong F2. Trang riêng `aurelia.html` vẫn chạy.
 - `aurelia.html`, mã ở `src/aurelia/`: `plan.js` (tường 16 cạnh 410 × 472 m, hoàng thành, Học Thành Veritas, phố, đường), `great.js` (công trình lớn), `dress.js` (lấp chỗ trống), `people.js` (dân, lính, lời thoại), `aurelia.js` (tên và khai báo).
 - Thành phố Veritas nhập vào đây: Archivum, tháp pháp sư, đài thiên văn, hầm cấm, giảng đường, ký túc xá, nhà in, vườn dược nằm trong vòng tường riêng ở phía đông nam.
 - Tượng sư tử ngồi: `guardian()` trong `tools/statues/statues.js`, sửa xong chạy lại `node tools/bake-statues.mjs`.
