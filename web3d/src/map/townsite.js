@@ -18,7 +18,7 @@ import { NAMES } from './towns.js';
 const SEE = 70, NEAR = 78;                   // nhìn xa về phía bắc; cách hàng rào hơn NEAR mét thì trấn không vẽ, dân đứng yên
 const LETTER = 'item_caelor_letter', PASS = 'item_dawnlight_pass';
 const LAMP = new THREE.Color('#ffc070');
-/** Phần mặt bằng mang vào bản đồ lớn: trong rào, sát rào và bảng đón khách trước cổng bắc. Rừng, ruộng quanh trấn đã có bản đồ lo. */
+/** Phần mặt bằng mang vào bản đồ lớn: trong rào, sát rào và đống gỗ thay cọc cạnh cổng bắc. Rừng, ruộng quanh trấn đã có bản đồ lo. */
 const mine = (x, z) => edge(x, z) < 1.5 || (edge(x, z) < 11 && Math.abs(x) > 4 && Math.abs(x) < 22 && z < 0);
 
 export class TownSite {

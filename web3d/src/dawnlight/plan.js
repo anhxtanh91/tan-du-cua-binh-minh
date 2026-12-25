@@ -180,8 +180,7 @@ export function makePlan(seed = 23) {
   for (const c of LANES) for (const z of [-12, 28.6, 41]) if (edge(c, z) < -9 && free(c + 0.8, z - 0.6, c + 2, z + 0.6) && none(built, c + 0.8, z - 0.8, c + 2.2, z + 0.8)) lamp(c + 1.4, z);
   for (const [x, z] of P.stairLamps) lamp(x, z);
 
-  // ------------------------------------------------------------ ngoài rào: bảng đón khách, xe đổ, rừng thông
-  put('bảng đón khách', 8.5, -B - 7.5, { ry: -0.1, roof: BROWN }, [2.4, 0.3]); put('bảng đón khách', A + 9, 7, { ry: -0.25, roof: BROWN }, [2.4, 0.3]);
+  // ------------------------------------------------------------ ngoài rào: xe đổ, rừng thông
   put('xe gãy', 7, B + 14, { ry: 0.7 }, 1.4); put('xe gãy', -A - 16, 6.5, { ry: -0.2 }, [1.8, 1]); put('gỗ cọc', 14.5, -B - 8, {}, [1.8, 0.7]); put('gỗ cọc', 18.5, -B - 5, {}, [1.8, 0.7]);
   for (let i = 0; i < 2000; i++) { const x = -136 + rnd() * 272, z = -120 + rnd() * 240, d = edge(x, z), south = z > 42; if (d < (south ? 7 : 10) || (Math.abs(x) < 8 && z < 0) || Math.abs(z) < 8 || (Math.abs(x) < 4 && z < B + 22)) continue; const far = d > 20; put(pick(far || south ? ['cây thông to', 'cây thông', 'cây thông', 'cây sồi', 'cây thông to'] : ['cây sồi', 'bụi', 'khóm cỏ', 'khóm cỏ', 'cây dương']), x, z, { s: 0.8 + rnd() * 0.45 }, d > 10 ? 0.4 : 0); }
   for (let i = 0; i < 500; i++) { const q = rnd() * PI * 2, k = 1.05 + rnd() * 0.32, x = Math.cos(q) * A * k, z = Math.sin(q) * B * k; if (Math.abs(x) < 4.6 || Math.abs(z) < 4.6 || Math.abs(x) > 134 || Math.abs(z) > 118) continue; put(pick(['khóm cỏ', 'khóm cỏ', 'bụi', 'khóm bụi', 'khóm cỏ']), x, z, { s: 0.6 + rnd() * 0.6 }); }
