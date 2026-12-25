@@ -52,8 +52,9 @@ function elven(g, x0, y0, cols, rows, long) {
 }
 /** Gộp mọi bộ hình thành một mảng ảnh: mỗi lớp 12 x 16 ô; động tác lấy 6 trong 12 khung. */
 async function sheetArray() {
+  const S = {};
   const W = 768, H = 1024, layers = [], put = (draw) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.translate(0, H); g.scale(1, -1); draw(g); layers.push(g.getImageData(0, 0, W, H).data); return layers.length - 1; };
-  const imgs = await Promise.all(Object.entries(SHEETS).filter(([, s]) => !s.elf || site.forest).map(async ([id, s]) => [id, s, await load(`anim8/${s.from ?? id}.png`), s.acts ? await load(`anim8/ext/${s.from ?? id}.png`) : null]));
+  const imgs = await Promise.all(Object.entries(SHEETS).filter(([, s]) => !s.elf || site.forest).map(async ([id, s]) => [id, S[id] = { ...s }, await load(`anim8/${s.from ?? id}.png`), s.acts ? await load(`anim8/ext/${s.from ?? id}.png`) : null]));
   for (const q of imgs) if (q[1].elf) {      // vẽ tai và tóc Elf lên bản sao của hai tấm hình trước khi gộp
     const copy = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); return [c, g]; }, [a, ga] = copy(q[2]), [b, gb] = copy(q[3]);
     for (const y of [0, 8]) elven(ga, 0, y * CELLP, 12, [0, 1, 2, 3, 4, 5, 6, 7], q[1].elf);
@@ -72,18 +73,18 @@ async function sheetArray() {
   layers.forEach((d, i) => data.set(d, i * W * H * 4));
   const t = new THREE.DataArrayTexture(data, W, H, layers.length);
   t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
-  return t;
+  return [t, S];
 }
 
 export class Crowd {
-  async load() { this.tex = await sheetArray(); return this; }
+  async load() { [this.tex, this.sheets] = await sheetArray(); return this; }
   build(scene, plan, world, doorOf) {
     this.world = world;
     this.people = site.makePeople(plan, world, doorOf);
     let seed = 5;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     for (const p of this.people) {
-      p.s = SHEETS[p.sheet]; p.c = new THREE.Color(p.tint).multiplyScalar((p.s.gain ?? 1) * (p.crown ? 1.5 : 1)); p.t = rnd() * 12; p.look = p.s.elf ? [2, 4, 2, 4, 3, 2, 5][Math.floor(rnd() * 7)] * 100 : ['farmer', 'hanna', 'girl', 'boy1', 'bram'].includes(p.sheet) ? (p.stripe && rnd() < 0.7 ? 6 + Math.floor(rnd() * 2) : Math.floor(rnd() * 6)) * 100 : 0; p.dir = 0; p.hidden = false; p.i = -1; p.wait = 0; p.leg = 0; p.big = p.beast ? 1 : (['girl', 'boy1', 'elf_girl', 'elf_boy'].includes(p.sheet) ? 1 : 0.97 + rnd() * 0.07);
+      p.s = this.sheets[p.sheet]; p.c = new THREE.Color(p.tint).multiplyScalar((p.s.gain ?? 1) * (p.crown ? 1.5 : 1)); p.t = rnd() * 12; p.look = p.s.elf ? [2, 4, 2, 4, 3, 2, 5][Math.floor(rnd() * 7)] * 100 : ['farmer', 'hanna', 'girl', 'boy1', 'bram'].includes(p.sheet) ? (p.stripe && rnd() < 0.7 ? 6 + Math.floor(rnd() * 2) : Math.floor(rnd() * 6)) * 100 : 0; p.dir = 0; p.hidden = false; p.i = -1; p.wait = 0; p.leg = 0; p.big = p.beast ? 1 : (['girl', 'boy1', 'elf_girl', 'elf_boy'].includes(p.sheet) ? 1 : 0.97 + rnd() * 0.07);
       if (p.route) { p.x = p.route.pts[0].x; p.z = p.route.pts[0].z; p.y = p.route.pts[0].y; p.leg = 0; p.way = 1; p.hidden = true; }
       p.sched = p.sched.filter(([, act, at]) => act === 'nhà' || at);
       if (!p.route) { p.x = p.home?.x ?? 0; p.z = p.home?.z ?? 0; p.y = 0; }

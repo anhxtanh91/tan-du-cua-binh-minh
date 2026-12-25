@@ -69,7 +69,7 @@ Bờ biển phía nam và Chương 2.
 
 ## Sylvalen, thành phố Elf (trang riêng)
 
-`sylvalen.html` là thành phố của người Elf giữa rừng: nhà khoét trong thân cổ thụ, nhà treo trên cành, cầu dây, tường thành bằng cây sống; chưa nối vào bản đồ lớn. Mã nằm ở `src/sylvalen/`:
+`sylvalen.html` là thành phố của người Elf giữa rừng: nhà khoét trong thân cổ thụ, nhà treo trên cành, cầu dây, tường thành bằng cây sống; cũng đứng trong bản đồ lớn (xem dưới). Mã nằm ở `src/sylvalen/`:
 
 - `plan.js`: quy hoạch (khu, bốn đại lộ uốn cong `NS`, `EW`, lối mòn `TRAILS`, nhà cây rải rác, thềm, bốn cổng, rừng ngoài thành); `sylvalen.js`: tên, lời giới thiệu, chỗ nhảy tới.
 - `wood.js` thân, cành, tán, mái lá; `homes.js` nhà ở và tiệm; `great.js` Đại Thụ Mẹ, cung, đền, thư viện; `hedge.js` tường cây và cổng; `bits.js` cầu treo, đèn hoa, sạp; `leafTex.js` vân gỗ và lá.
@@ -90,6 +90,6 @@ Phím M mở bản đồ: bấm vào để tới chỗ đó, kéo thanh giờ đ
 
 - Khu phố đan vào nhau theo `SEEDS` trong `plan.js`; thềm cao và bậc thang ở `TERRACES`; hàng hoá, người trên cầu đá ở `port.js`; nhà ổ chuột ở `slum.js`, đặt xô lệch bằng `slum()`.
 - Biển khơi phía tây: `src/map/offing.js`. Đỉnh lưới ngoài khơi là đỉnh ảo (`Verts`), chỉ ghi vào bản đồ khi bị sửa, nên cọ địa hình dùng được cả ngoài khơi (đảo, cầu cảng). Đồng bằng phía nam (z 400 tới 940): `plantFar` trong `src/map/south.js`.
-- Thành phố trong bản đồ lớn: vị trí và đường nối bốn cổng ở `src/map/towns.js` (`TOWNS`, `ROADS`), khoá `towns` trong JSON. Bản đồ chưa có khoá này thì `joinTowns()` dọn đất, dời vật và vẽ đường khi mở. `src/map/townsite.js` dựng trấn bằng bộ `src/city` ở toạ độ riêng rồi đặt cả nhóm vào chỗ; `physics.js` hỏi nó về mặt đất và va chạm. F2: tab "Đặt vật", nút "Dời Trấn Dawnlight".
-- Giấy thông hành: bốn cổng Dawnlight có lính chắn lối (`TownSite.guard()`, `papers()` trong `townsite.js`) tới khi Kael có `item_dawnlight_pass`. Lính đổi giấy lấy `item_caelor_letter` (thư của Vua Caelor); chưa có chỗ nhận thư vì Sylvalen chưa vào bản đồ lớn. Chơi thử: F2, tab "Đặt vật", nút "Có giấy thông hành".
+- Thành phố trong bản đồ lớn: vị trí và đường nối bốn cổng ở `src/map/towns.js` (`TOWNS`, `ROADS`), khoá `towns` trong JSON. Bản đồ lưu trước khi có đủ các thành phố thì `joinTowns()` dọn đất, dời vật và vẽ đường khi mở, `src/map/reclaim.js` lấn bờ Biển Tây ra theo `BEACH_LINE` cho Sylvalen đủ chỗ. Thêm thành phố: khai ở `TOWNS`, `PLANS` (towns.js) và `KINDS` (townsite.js). `src/map/townsite.js` dựng từng nơi bằng bộ `src/city` ở toạ độ riêng rồi đặt cả nhóm vào chỗ; `physics.js` hỏi nó về mặt đất và va chạm. F2: tab "Đặt vật", nút "Dời Trấn Dawnlight".
+- Giấy thông hành: bốn cổng Dawnlight có lính chắn lối (`TownSite.guard()`, `papers()` trong `townsite.js`) tới khi Kael có `item_dawnlight_pass`. Lính đổi giấy lấy `item_caelor_letter` (thư của Vua Caelor); chưa có chỗ nhận thư: nhiệm vụ và nhân vật chính làm sau khi xong bản đồ. Chơi thử: F2, tab "Đặt vật", nút "Có giấy thông hành".
 - Bản đồ trong menu và bản đồ tròn: `src/map/chart.js` chụp từ trên cao thế giới đang chơi, chụp lại khi thoát F2.

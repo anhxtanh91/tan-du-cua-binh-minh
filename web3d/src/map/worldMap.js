@@ -12,7 +12,8 @@ import { Grove } from './grove.js';
 import { Mow } from './mow.js';
 import { SOUTH } from './south.js';
 import { MAX_TIERS, TIER } from './mesa.js';
-import { cleared, joinTowns, within } from './towns.js';
+import { reclaim } from './reclaim.js';
+import { BEACH_LINE, cleared, joinTowns, within } from './towns.js';
 
 const DRAFT = 'tdbm_map_ch1';
 const RESPAWN = 90, FAR = 14;
@@ -90,6 +91,7 @@ export class WorldMap {
     this.terrain.mesa.load(d.mesa);
     this.terrain.peaks.load(d.peaks);
     this.terrain.load(d.terrain, d.wide);
+    if (d.shore) reclaim(this.terrain, BEACH_LINE);
     for (const o of d.objects || []) this.add({ ...o });
     this.spawns = (d.spawns || []).filter((s) => MOBS[s.k]).map((s) => ({ ...s }));
     this.settle();

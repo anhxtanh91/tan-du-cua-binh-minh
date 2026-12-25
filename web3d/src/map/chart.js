@@ -27,7 +27,7 @@ export function drawChart(ch) {
   for (const [g] of was.roots) g.visible = true;
   if (ch.editor.gizmos) ch.editor.gizmos.visible = false;
   shared.uPlayerScr.value.set(-1e5, -1e5); shared.uPlayerPos.value.set(0, 0, 1e5);
-  ch.town.showAll();
+  ch.towns.showAll();
   const w = W / K / 2, h = (H / K / 2) * Math.sin(TILT), n = 1, f = 2000;
   cam.projectionMatrix.set(1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / (f - n), -(f + n) / (f - n), 0, 0, 0, 1);
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();

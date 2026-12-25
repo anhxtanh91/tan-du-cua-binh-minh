@@ -117,6 +117,7 @@ function groundMaterial(tiles, plan, { at = new THREE.Vector3(), rim = null } = 
       if (vW.y < -0.6) c *= mix(1.0, 0.5, smoothstep(-0.6, -1.6, vW.y));
       diffuseColor.rgb = c;`);
   };
+  m.customProgramCacheKey = () => `nền ${NX} ${NZ} ${rim}`;      // các số trên nằm thẳng trong shader
   return m;
 }
 
