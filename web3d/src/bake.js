@@ -106,7 +106,7 @@ export function customLambert(uniforms, body, { side = THREE.FrontSide, transpar
     Object.assign(s.uniforms, shared, uniforms);
     const decl = Object.keys(uniforms).map((k) => {
       const v = uniforms[k].value;
-      const ty = v?.isTexture ? 'sampler2D' : v?.isVector4 ? 'vec4' : v?.isVector3 || v?.isColor ? 'vec3' : v?.isVector2 ? 'vec2' : typeof v === 'boolean' ? 'bool' : 'float';
+      const ty = v?.isDataArrayTexture ? 'highp sampler2DArray' : v?.isTexture ? 'sampler2D' : v?.isVector4 ? 'vec4' : v?.isVector3 || v?.isColor ? 'vec3' : v?.isVector2 ? 'vec2' : typeof v === 'boolean' ? 'bool' : 'float';
       return `uniform ${ty} ${k};`;
     }).join('\n');
     s.vertexShader = s.vertexShader
