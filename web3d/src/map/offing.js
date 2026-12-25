@@ -1,13 +1,15 @@
 // Biển khơi phía tây: hàng triệu đỉnh lưới đều là một đỉnh OPEN dùng chung, không nằm trong bộ nhớ. Mặt nước ở đó là các ô lớn 8 m;
 // mảng lưới nào của terrain.js đã có người sửa (đảo, bến, vịnh) thì tự vẽ, ô lớn chỗ đó nhường.
 import * as THREE from 'three';
+import { COL, ROW, SIDE } from './gridkey.js';
 import { FAR, SEA, seaBed, seaMaterial } from './sea.js';
 
-const SIDE = 4096, COL = 2048;               // cùng cách đánh khoá với terrain.js
 /** Bảng đỉnh của địa hình: khoá nằm trong biển khơi (cột x0 … x1 - 1) mà chưa ai sửa thì trả về đỉnh open. */
 export class Verts extends Map {
   span(x0, x1, open) { this.x0 = x0 + COL; this.x1 = x1 + COL; this.open = open; return this; }
-  far(k) { const c = k % SIDE; return c >= this.x0 && c < this.x1; }
+  /** Thêm góc biển từ cột x, hàng z trở ra. */
+  rect(x, z) { this.x2 = x + COL; this.z2 = z + ROW; return this; }
+  far(k) { const c = k % SIDE; return (c >= this.x0 && c < this.x1) || (c >= this.x2 && k >= this.z2 * SIDE); }
   get(k) { return super.get(k) ?? (this.far(k) ? this.open : undefined); }
   has(k) { return super.has(k) || this.far(k); }
   /** Có đỉnh riêng ghi ở đây không. */

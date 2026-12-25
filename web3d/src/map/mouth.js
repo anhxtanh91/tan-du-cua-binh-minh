@@ -1,9 +1,10 @@
 // Cửa sông: chỗ sông gặp biển. Suối cũ trong rừng nằm sâu dưới khe, thấp hơn cả mặt biển, nên nối ra biển thì nước dâng lên ngang mặt biển.
+import { SIDE, key, unkey } from './gridkey.js';
 import { SEA, brim } from './sea.js';
 
 const REACH = 260, BLEND = 14, MELD = 8;      // mét: đi ngược dòng xa tới đâu; màu biển tan vào sông; san đáy hai bên cửa
 const NEXT = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
-const at = (ix, iz) => (iz + 2400) * 4096 + ix + 2048, un = (k) => [(k % 4096) - 2048, Math.floor(k / 4096) - 2400];
+const at = key, un = unkey;
 
 /** Loang từ các đỉnh gieo theo khoảng cách (m). go(ix, iz, d): có đi tiếp vào đỉnh này không. */
 function spread(seeds, far, cell, go) {
@@ -135,7 +136,7 @@ export function joinSea(T, cell, x0, before) {
 function* edge(T, x0) { for (const [k, e] of T.v) if (e.w && e.q === undefined && un(k)[0] === x0) yield k; }
 /** Làm phẳng dần các giá trị trên lưới: mỗi vòng lấy trung bình với bốn đỉnh kề; free(k): đỉnh nào được đổi. */
 function relax(m, turns, free) {
-  const ks = [...m.keys()].filter(free), side = [1, -1, 4096, -4096], next = new Float64Array(ks.length);
+  const ks = [...m.keys()].filter(free), side = [1, -1, SIDE, -SIDE], next = new Float64Array(ks.length);
   for (let i = 0; i < turns; i++) {
     ks.forEach((k, j) => { let y = m.get(k), n = 1; for (const o of side) { const v = m.get(k + o); if (v !== undefined) { y += v; n++; } } next[j] = y / n; });
     ks.forEach((k, j) => m.set(k, next[j]));

@@ -13,6 +13,7 @@ import { Mow } from './mow.js';
 import { MAX_TIERS, TIER } from './mesa.js';
 import { reclaim } from './reclaim.js';
 import { fitShore } from './shorefit.js';
+import { BEACH } from './sea.js';
 import { PLANS, SHORES, cleared, home, roads, turnMap, within } from './towns.js';
 import { onTrail, turned } from './turn.js';
 
@@ -80,7 +81,8 @@ export class WorldMap {
   load(d = {}) {
     d = turnMap(d);
     this.towns = d.towns;
-    this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && within(t, x, z));
+    this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && !(PLANS[t.id].port && home(t)) && within(t, x, z));
+    this.terrain.docked = this.towns.some((t) => PLANS[t.id].port && home(t));
     this.mow.reset();
     for (const o of [...this.objects]) this.remove(o);
     for (const r of [...this.removed]) this.restore(r);
@@ -89,7 +91,7 @@ export class WorldMap {
     this.terrain.peaks.load(d.peaks);
     this.terrain.load(d.terrain, d.wide);
     if (d.shore) for (const l of SHORES) reclaim(this.terrain, l);
-    for (const t of this.towns) if (PLANS[t.id].bay) fitShore(this.terrain, t, PLANS[t.id], home(t));
+    for (const t of this.towns) if (PLANS[t.id].shore) fitShore(this.terrain, t, PLANS[t.id], home(t));
     for (const o of d.objects || []) this.add({ ...o });
     this.spawns = (d.spawns || []).filter((s) => MOBS[s.k]).map((s) => ({ ...s }));
     this.settle();
@@ -97,9 +99,10 @@ export class WorldMap {
     this.clearTowns();
     this.onTowns?.(this.towns);
   }
-  /** Cây cỏ có sẵn dưới chân thành phố và trên đường vào cổng thì ẩn; dời thành phố đi thì mọc lại. */
+  /** Cây cỏ có sẵn dưới chân thành phố và trên đường vào cổng, và chỗ thành phố khoét ra làm biển, thì ẩn; dời thành phố đi thì mọc lại. */
   clearTowns() {
-    const back = [], gone = [], hid = this.townHid ??= new Set(), P = this.prefabs, lines = roads(this.towns), out = (e) => cleared(this.towns, lines, e.at.x, e.at.z) || (e.at.x > 50 && onTrail(e.at.x, e.at.z, 2.2, lines));
+    const back = [], gone = [], hid = this.townHid ??= new Set(), P = this.prefabs, lines = roads(this.towns), out = (e) => cleared(this.towns, lines, e.at.x, e.at.z) || (e.at.x > 50 && onTrail(e.at.x, e.at.z, 2.2, lines))
+      || this.terrain.get(Math.round(e.at.x / CELL), Math.round(e.at.z / CELL))?.q > BEACH;      // chỗ vừa khoét thành biển
     for (const e of hid) if (this.removed.has(e.ref) || !out(e)) { if (!this.removed.has(e.ref)) P.setHidden(e, false, { setRemoved: (l) => back.push(...l) }); hid.delete(e); }
     for (const e of P.ents.values()) if (e.sprite && !e.off && out(e)) { P.setHidden(e, true, { setRemoved: (l) => gone.push(...l) }); hid.add(e); }
     this.physics.setRemoved(back, false); this.physics.setRemoved(gone, true);

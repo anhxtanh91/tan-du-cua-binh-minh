@@ -1,5 +1,6 @@
 // Mặt bằng thành Aethelport: ba vòng tường tám cạnh, bốn cổng, ba khu dân cư, cảng phía tây. Chỉ là số liệu, không dựng hình:
 // render.js đặt vật, ground.js trải mặt đất, crowd.js cho dân đi lại đều đọc từ đây. x sang đông, z xuống nam, mét.
+import { QUAY, coast } from './coast.js';
 import { dress } from './garden.js';
 import { CELL, G, planKit } from './kit.js';
 import { HOMES, SHOPS } from './homes.js';
@@ -24,10 +25,15 @@ export const ringDist = (r, x, z) => { const { a, b, c } = RINGS[r], u = Math.ab
 export const DIRS = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 const gatePos = (r, d) => [CX + DIRS[d][0] * RINGS[r].a, DIRS[d][1] * RINGS[r].b];
 
-/** Mép nước: cầu cảng thẳng ở giữa, bãi cát lượn hai đầu. */
-export const QUAY = { x: -212, z: 150 };
+export { QUAY, coast };
 const MOAT = -156;                           // hào dừng trước bãi biển, đầu hào xây tường chắn
-export const coast = (z) => (Math.abs(z) <= QUAY.z ? QUAY.x : -183 + 4 * Math.sin(z * 0.06) + 3 * Math.sin(z * 0.17 + 1));
+/** Khi đứng trong bản đồ lớn: nửa rộng, nửa sâu, và khoảng cách có dấu tới mép thành (vòng tường ngoài, cộng khu bến đá phía tây). */
+export const A = 302, B = 212;
+export const edge = (x, z) => { const u = Math.max(-300 - x, x + 150), v = Math.abs(z) - QUAY.z, box = u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v); return Math.min(ringDist(0, x, z), box); };
+/** Cách mép nước bao xa, dương là phía biển. */
+export const shore = (x, z) => coast(z) - x;
+/** Mặt đường, bến đá, cầu; null ở bãi cát và mặt nước vì trên bản đồ lớn đất chỗ đó là của bản đồ. */
+export const floor = (x, z) => ((Math.abs(z) > QUAY.z && shore(x, z) > -5) || (x < QUAY.x && !onPier(x, z)) ? null : height(x, z));
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Các bến đá nhô ra biển: [z, dài]. */
