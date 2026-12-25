@@ -16,7 +16,7 @@ import { Peaks } from './peaks.js';
 
 export const CELL = 0.5;
 const CHUNK = 16;                                   // ô mỗi cạnh của một mảng lưới
-const RECT = { x: -200, z: LAND.z0 - 2, w: 404, h: LAND.z1 - LAND.z0 + 4 };  // vùng có mặt đất gốc cần che (m); biển khơi phía tây không có mặt đất gốc
+const RECT = { x: -200, z: LAND.z0 - 2, w: LAND.x1 + 260, h: LAND.z1 - LAND.z0 + 4 };  // vùng có mặt đất gốc cần che (m); biển khơi phía tây không có mặt đất gốc
 const BANK = COAST / CELL;                         // cột đỉnh ngoài cùng của đất liền, từ đó ra là biển khơi (offing.js)
 export const EDGE = LAND.x0 / CELL;                         // cột đỉnh ngoài cùng, từ đó ra là biển của frontier.js
 const NX = RECT.w / CELL, NZ = RECT.h / CELL;
@@ -391,7 +391,7 @@ export class Terrain {
     const mask = this.mask(), pos = [], nrm = [], soil = [], soil2 = [], moss = [], wet = [], own = [], idx = [], wp = [], wd = [], wi = [], sp = [], sd = [], sq = [], sf = [], sc = [], si = [], vid = new Map();
     for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
       const ix = cx * CHUNK + i, iz = cz * CHUNK + j, b = this.cellRef(ix, iz);
-      const mk = ix < BANK ? -1 : ((iz - RECT.z / CELL) * NX + (ix - RECT.x / CELL)) * 4;
+      const mk = ix < BANK || ix * CELL >= RECT.x + RECT.w ? -1 : ((iz - RECT.z / CELL) * NX + (ix - RECT.x / CELL)) * 4;
       // ô chỉ tô chất liệu thì giữ đất gốc bên dưới và phủ lớp tô lên, nhờ vậy liền với đường, cỏ cũ quanh nó
       const flat = b !== null && this.plain(ix, iz, b), low = b === null || flat ? 0 : b - Math.min(...QUAD.map(([p, q]) => this.corner(ix + p, iz + q, b)));
       if (mk >= 0 && mk < mask.length) { mask[mk] = b === null || flat ? 0 : half(Math.max(1, low + 0.4)); mask[mk + 1] = half(b ?? 0); mask[mk + 2] = half(99); }

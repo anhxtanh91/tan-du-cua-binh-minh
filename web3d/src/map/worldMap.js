@@ -12,7 +12,7 @@ import { Grove } from './grove.js';
 import { Mow } from './mow.js';
 import { MAX_TIERS, TIER } from './mesa.js';
 import { reclaim } from './reclaim.js';
-import { SHORES, TOWNS, cleared, joinTowns, turnMap, within } from './towns.js';
+import { SHORES, cleared, turnMap, within } from './towns.js';
 import { onTrail, turned } from './turn.js';
 
 const DRAFT = 'tdbm_map_ch1';
@@ -50,8 +50,8 @@ export const baseMap = () => JSON.parse(JSON.stringify(base));
 /** Bản nháp lưu trước khi nới đất (version 1, 2) chưa có núi, sông, đường ở phần đất mới: lật theo bản đồ bây giờ rồi ghép vào, giữ nguyên mọi thứ người chơi đã đặt. */
 export function widen(own) {
   if (own.version >= 3) return own;
-  const d = turnMap({ ...own, towns: base.towns ?? TOWNS });
-  return { ...d, version: 3, towns: base.towns ?? TOWNS, shore: false, wide: base.terrain, peaks: own.version === 2 ? d.peaks : [...(base.peaks ?? []), ...d.peaks], objects: [...(base.objects ?? []), ...(own.objects ?? []).map((o) => ({ ...o, z: turned(o.x, o.z)[1] }))] };
+  const d = turnMap(own);
+  return { ...d, version: 3, shore: false, wide: base.terrain, peaks: own.version === 2 ? d.peaks : [...(base.peaks ?? []), ...d.peaks], objects: [...(base.objects ?? []), ...(own.objects ?? []).map((o) => ({ ...o, z: turned(o.x, o.z)[1] }))] };
 }
 
 export class WorldMap {
@@ -77,7 +77,7 @@ export class WorldMap {
 
   // ------------------------------------------------------------ dữ liệu
   load(d = {}) {
-    d = turnMap(joinTowns(d));
+    d = turnMap(d);
     this.towns = d.towns;
     this.terrain.built = (x, z) => this.towns.some((t) => within(t, x, z));
     this.mow.reset();

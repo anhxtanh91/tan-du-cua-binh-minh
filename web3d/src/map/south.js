@@ -6,7 +6,7 @@ export const SOUTH = 170;
 export const back = (z) => -10 - z;
 
 /** Tên vùng ở phần đất phía bắc và bờ biển nam, null nếu còn quanh làng. */
-export const southName = (x, z) => { const o = back(z); return z > 84 ? 'Bờ Biển Nam' : o < SOUTH - 60 ? null : x < -196 ? 'Biển Đông' : o > 780 ? 'Chân Núi Photonic' : o > 430 ? 'Đồng Bằng Phía Bắc' : x < -96 && o < 255 ? 'Mũi Đất Phía Đông' : o < 262 ? 'Đồng Cỏ Dawnlight' : x < 145 ? 'Rừng Blackmist' : 'Đường Đi Aurelia'; };
+export const southName = (x, z) => { const o = back(z); return z > 84 ? 'Bờ Biển Nam' : o < SOUTH - 60 ? (x > 120 ? 'Đường Đi Aurelia' : null) : x < -196 && !(x > -290 && o > 100 && o < 255) ? 'Biển Đông' : o > 610 ? 'Chân Núi Photonic' : x < -96 && o < 255 ? 'Mũi Đất Phía Đông' : x > 136 ? 'Đồng Cỏ Dawnlight' : o < 262 ? 'Đồng Cỏ Peacehaven' : 'Rừng Blackmist'; };
 
 /** Bờ vịnh (mép cỏ), đi vòng quanh mặt nước; phía tây thông ra biển. */
 const BAY = [[-260, 226], [-205, 227], [-180, 229], [-155, 229.5], [-128, 229], [-106, 222], [-86, 211], [-62, 207], [-42, 214], [-30, 230], [-31, 250], [-44, 268], [-66, 284], [-94, 300], [-122, 322], [-150, 348], [-176, 366], [-205, 374], [-260, 376]];
@@ -21,7 +21,7 @@ export const ROADS = {
 const GROVES = [[25, 206, 13, 32], [-68, 178, 13, 26], [-168, 184, 11, 18], [120, 232, 15, 34], [92, 196, 11, 20], [70, 262, 13, 30], [150, 270, 13, 28], [-4, 268, 15, 44], [-32, 290, 18, 60], [14, 304, 18, 64], [-64, 316, 18, 60], [44, 332, 22, 84], [-14, 340, 22, 88], [-100, 346, 18, 58], [10, 376, 24, 100], [-52, 382, 20, 72], [72, 366, 24, 96], [120, 350, 20, 66], [120, 386, 18, 54], [-128, 378, 20, 60], [166, 356, 16, 40], [186, 384, 14, 30]];
 
 /** Mép cỏ của bờ biển nam, từ chỗ giáp bờ có sẵn đi về phía x lớn. Chỉ dùng cho z > OPEN. */
-const COASTLINE = [[-138, 47], [-125, 55], [-114, 65], [-105, 78], [-94, 90], [-76, 99], [-50, 103], [-20, 100], [14, 105], [55, 102], [105, 107], [160, 102], [205, 105], [260, 104]], OPEN = 78, END = 130;
+const COASTLINE = [[-138, 47], [-125, 55], [-114, 65], [-105, 78], [-94, 90], [-76, 99], [-50, 103], [-20, 100], [14, 105], [55, 102], [105, 107], [160, 102], [205, 105], [260, 104], [315, 100], [370, 103], [430, 101], [490, 104]], OPEN = 78, END = 130;
 
 const smooth = (BAY) => {
   const out = [], n = BAY.length;
@@ -33,7 +33,7 @@ const smooth = (BAY) => {
   return out;
 };
 /** Đường bờ khép kín ngoài khơi; open: bao nhiêu cạnh cuối là chỗ khép, không phải bờ. */
-const HARBOUR = { curve: smooth(BAY), open: 1 }, SEASIDE = { curve: [...smooth(COASTLINE), [260, 400], [-460, 400], [-460, 47]], open: 4 };
+const HARBOUR = { curve: smooth(BAY), open: 1 }, SEASIDE = { curve: [...smooth(COASTLINE), [490, 400], [-460, 400], [-460, 47]], open: 4 };
 /** Khoảng cách từ mép cỏ của bờ: dương là phía nước, âm là trên bờ. */
 function depth({ curve, open }, x, z) {
   let best = 1e9, side = false;
@@ -52,8 +52,8 @@ export const bayDepth = (x, z) => depth(HARBOUR, x, z);
 export const seaside = (x, z) => (z < OPEN ? -1e3 : depth(SEASIDE, x, z));
 /** Các đỉnh lưới của vịnh và bãi cát quanh nó: gọi f(ix, iz, q) với mọi đỉnh có q > lo. */
 export function eachBay(cell, x0, lo, f) {
-  blocks(cell, [x0, 200, -20, 380], bayDepth, x0, lo, (ix, iz, q) => f(ix, back(iz * cell) / cell, q));
-  blocks(cell, [x0, OPEN, 206, END + 2], seaside, x0, lo, f);
+  blocks(cell, [x0, 200, -60, 380], bayDepth, x0, lo, (ix, iz, q) => f(ix, back(iz * cell) / cell, q));
+  blocks(cell, [x0, OPEN, 484, END + 2], seaside, x0, lo, f);
 }
 function blocks(cell, [ax, az, bx1, bz1], bayDepth, x0, lo, f) {
   const B = 8;         // đo thô từng khối trước: khối ở sâu trong đất hay giữa vịnh thì khỏi đo từng đỉnh

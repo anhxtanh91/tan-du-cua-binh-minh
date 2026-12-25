@@ -11,7 +11,7 @@ const NX = (WORLD.x1 - WORLD.x0) / CELL, NZ = (WORLD.z1 - WORLD.z0) / CELL;
 export const A = 104, B = 132;
 export const edge = (x, z) => { const f = Math.hypot(x / A, z / B); return f < 1e-6 ? -A : (f * (f - 1)) / Math.hypot(x / A / A, z / B / B); };
 export const DIRS = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
-export const GATES = { N: 'Cổng Rừng Thiêng', E: 'Cổng Biển Đông', S: 'Cổng Dawnlight', W: 'Cổng Aurelia' };
+export const GATES = { N: 'Cổng Rừng Thiêng', E: 'Cổng Biển Đông', S: 'Cổng Peacehaven', W: 'Cổng Dawnlight' };
 const RING = 25;
 /** Độ lệch của đại lộ so với trục thẳng, nối êm qua các mốc [khoảng cách dọc trục, độ lệch]; ở quảng trường và ở cổng bằng 0. */
 const sway = (K) => (t) => { if (t <= K[0][0] || t >= K[K.length - 1][0]) return 0; const i = K.findIndex((k) => k[0] > t), [a, p] = K[i - 1], [b, q] = K[i]; return p + ((q - p) * (1 - Math.cos((PI * (t - a)) / (b - a)))) / 2; };
