@@ -25,7 +25,8 @@ function straw(k, y0, r0, y1, r1, o = {}) {
   for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1));
   const mk = (p, u) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.computeVertexNormals(); return g; };
   const lit = (o.t ?? 1), span = Math.max(0.01, y1 - y0);
-  k.add('straw', mk(pos, uv), (x, y, z) => { const v = (y - y0) / span, s = lit * (0.8 - 0.52 * v * v + (rnd(Math.round(Math.atan2(x, z) * 9) + seed) - 0.5) * 0.24); return [s * 1.02, s * 0.93, s * 0.8]; });
+  const pre = o.pre ?? '';
+  k.add(pre + 'straw', mk(pos, uv), (x, y, z) => { const v = (y - y0) / span, s = lit * (0.8 - 0.52 * v * v + (rnd(Math.round(Math.atan2(x, z) * 9) + seed) - 0.5) * 0.24); return [s * 1.02, s * 0.93, s * 0.8]; });
   // tua rơm rủ ở chân mái và mặt dưới tối
   const fp = [], fu = [], up = [], uu = [];
   for (let i = 0; i < n; i++) {
@@ -34,8 +35,8 @@ function straw(k, y0, r0, y1, r1, o = {}) {
     const c = [0, y0 + 0.18, 0];
     for (const q of [B, A, c]) { up.push(...q); uu.push(q[0] / 2, q[2] / 2); }
   }
-  k.add('fringestraw', mk(fp, fu), [0.8 * lit, 0.72 * lit, 0.6 * lit]);
-  k.add('straw', mk(up, uu), 0.38);
+  k.add(pre + 'fringestraw', mk(fp, fu), [0.8 * lit, 0.72 * lit, 0.6 * lit]);
+  k.add(pre + 'straw', mk(up, uu), 0.38);
 }
 /** Chỏm mái: bó rơm buộc dây, mấy que tre bắt chéo. */
 function crown(k, y, r = 0.26) {
@@ -440,3 +441,5 @@ export const STILTS = {
   'thảm đỏ': (k) => rug(k, 0, 0.012, 0, 2.1, 1.2), 'thảm xanh': (k) => rug(k, 0, 0.012, 0, 2.1, 1.2, 'ruggreen'),
   'cây cọ': (k) => palm(k), 'bụi cọ': palmBush, 'gò cọ': islet,
 };
+/** Các mảnh ghép cho làng Bến Thuyền Gió (src/bengio). */
+export const PARTS = { bam, knot, straw, crown, hut, twinHut, vine, pennant, rug, rail, deck, steps, planks, seaLamp, pot, basket, fruitBasket, heap, ROPE, DEEP };

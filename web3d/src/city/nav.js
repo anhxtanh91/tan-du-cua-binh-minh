@@ -3,7 +3,7 @@ import { CELL, G } from './kit.js';
 import { NH, NW, NX, WORLD, height, site } from './site.js';
 
 const B = 8;                                 // cạnh ô băm khối chắn
-const COST = [0, 1.5, 1.15, 1.2, 1, 1, 1, 1, 2.4, 1.3, 1.8, 1, 1, 1.6];
+const COST = [0, 1.5, 1.15, 1.2, 1, 1, 1, 1, 2.4, 1.3, 1.8, 1, 1, 1.6, 1];
 
 export class CityWorld {
   constructor(plan) {

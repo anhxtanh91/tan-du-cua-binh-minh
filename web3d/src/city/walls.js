@@ -20,7 +20,7 @@ export const GATE = { half: 9.4, pass: 3.1, deep: 7 };
 const teeth = (k, x0, x1, y, z, d, m, trim) => { const n = Math.max(2, Math.round((x1 - x0) / 1.25)), s = (x1 - x0) / n; for (let i = 0; i < n; i++) { k.box(m, x0 + (i + 0.5) * s, y, z, s * 0.58, 0.95, d); k.box(trim, x0 + (i + 0.5) * s, y + 0.95, z, s * 0.66, 0.12, d + 0.12, { t: 0.92 }); } };
 /** Nắp đá đậy mặt cắt khi tường hạ xuống (batch.js nâng hạ theo mặt cắt); y: mức cao nhất, vẫn khuất trong lòng khối. */
 export const lid = (k, x, y, z, w, d) => { const g = new THREE.PlaneGeometry(w, d, Math.ceil(w * 2), Math.ceil(d * 2)).rotateX(-HALF), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + x) / 2, (p.getZ(i) + z) / 2); k.add('nắp', g.translate(x, y, z)); };
-const roundLid = (k, x, y, z, r) => { const g = new THREE.CircleGeometry(r, 18).rotateX(-HALF), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + x) / 2, (p.getZ(i) + z) / 2); k.add('nắp', g.translate(x, y, z)); };
+export const roundLid = (k, x, y, z, r) => { const g = new THREE.CircleGeometry(r, 18).rotateX(-HALF), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + x) / 2, (p.getZ(i) + z) / 2); k.add('nắp', g.translate(x, y, z)); };
 const segment = (q, v) => (k) => {
   const { H, T, wall, trim, flag } = KIND[q], f = T / 2;
   k.box(wall, 0, -1.5, 0, SEG, H + 1.5, T); lid(k, 0, H - 0.1, 0, SEG, T + 0.66); crest(k, 0, 0, SEG, T, { seed: v + 1, rim: trim });

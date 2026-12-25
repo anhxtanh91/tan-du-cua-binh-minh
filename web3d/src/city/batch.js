@@ -6,7 +6,7 @@ import { Props } from '../map/props.js';
 
 /** Vật liệu tự sáng: [độ sáng, luôn sáng]. Kính cửa sổ chỉ sáng khi trời tối và nhà có người thức. */
 const GLOW = { warm: 0.95, blue: 0.75, shop: 0.8, arched: 0.8, archwarm: 1, lancet: 0.8, rose: 0.9, wares: 0.7, potions: 0.8, books: 0.7, breadshelf: 0.7, jewels: 0.8, redpane: 1.1, redlamp: -1.2, lamp: -1.4, fire: -1.6, crystal: -0.75, paper: 0.8, 'kính lá': 0.95, 'kính tròn': 0.95, 'kính trăng': 0.7, 'dây sáng': -0.7, 'hoa chuông': -0.8, 'nấm sáng': -0.9, 'chữ elf': -1 };
-const TINTED = { roof: 1, slates: 1, wash: 2, clap: 2, 'nắp': 4, 'cụm lá': 1, 'cụm hoa': 1, 'mái lá': 1 };
+const TINTED = { roof: 1, slates: 1, wash: 2, clap: 2, 'nắp': 4, 'cụm lá': 1, 'cụm hoa': 1, 'mái lá': 1, straw: 1, fringestraw: 1 };
 
 export const night = { uNight: { value: 0 } };
 const PARS = 'varying vec3 vMat; varying vec3 vTint; varying vec3 vRoof; varying vec2 vMuv; varying float vLit; varying float vSign; varying float vHole; varying float vTop; varying vec3 vWp;';

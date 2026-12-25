@@ -22,7 +22,7 @@ const css = /* css */`
 #ct-map input { flex: 1; accent-color: #c9a24a; }
 #ct-map button { font: inherit; color: #ffe8b0; background: #3a2a1c; border: 1px solid #c9a24a; border-radius: 4px; padding: 3px 12px; cursor: pointer; }
 `;
-const COL = { [G.nước]: [52, 104, 132], [G.cỏ]: [126, 146, 84], [G.đất]: [158, 132, 92], [G.bùn]: [112, 110, 102], [G.cuộiCũ]: [150, 138, 120], [G.cuội]: [178, 172, 160], [G.đáLát]: [198, 188, 166], [G.đáTrắng]: [230, 222, 202], [G.vườn]: [104, 148, 84], [G.cát]: [218, 198, 144], [G.ruộng]: [196, 176, 88], [G.lát]: [160, 160, 162], [G.đáRêu]: [186, 192, 160], [G.rừng]: [82, 116, 66] };
+const COL = { [G.nước]: [52, 104, 132], [G.cỏ]: [126, 146, 84], [G.đất]: [158, 132, 92], [G.bùn]: [112, 110, 102], [G.cuộiCũ]: [150, 138, 120], [G.cuội]: [178, 172, 160], [G.đáLát]: [198, 188, 166], [G.đáTrắng]: [230, 222, 202], [G.vườn]: [104, 148, 84], [G.cát]: [218, 198, 144], [G.ruộng]: [196, 176, 88], [G.lát]: [160, 160, 162], [G.đáRêu]: [186, 192, 160], [G.rừng]: [82, 116, 66], [G.sàn]: [186, 150, 98] };
 const PHASE = (h) => (h < 5 ? 'Đêm khuya' : h < 7 ? 'Bình minh' : h < 11 ? 'Buổi sáng' : h < 13.5 ? 'Giữa trưa' : h < 17 ? 'Buổi chiều' : h < 19.5 ? 'Hoàng hôn' : h < 22 ? 'Buổi tối' : 'Đêm khuya');
 
 /** Lớp phủ có bong bóng lời dân. */

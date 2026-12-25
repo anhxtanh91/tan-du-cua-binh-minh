@@ -35,6 +35,7 @@ export const TRAILS = [
   [[-71, 74], [-68, 84], [-63, 92], [-60, 99]],
   [[854.5, -190], [862, -190.4], [880, -194], [902, -195], [926, -191]],      // cổng tây Aurelia, sang Dãy Iron-Soul
   [[610, -465.5], [610.4, -475], [614, -495], [612, -517], [606, -537]],      // cổng bắc Aurelia, lên Dãy Photonic
+  [[-229, -219.9], [-236, -226], [-241.6, -232.4], [-244.8, -237.2]],      // xuống bãi cát, tới chân cầu ván Bến Thuyền Gió
 ].map(curve);
 /** Lối đi trong làng sau khi đổi chỗ nghĩa trang với hai tiệm (village.js): lối cũ phủ cỏ, rồi vẽ lối mới. */
 export const LANES = {

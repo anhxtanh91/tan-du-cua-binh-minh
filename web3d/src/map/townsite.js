@@ -1,4 +1,4 @@
-// Các thành phố đứng trong bản đồ lớn của Chương 1 (Dawnlight, Sylvalen, Aurelia). Mọi thứ của một nơi (nhà, đất, dân, đèn, va chạm) tính theo toạ độ riêng, gốc ở tâm;
+// Các thành phố đứng trong bản đồ lớn của Chương 1 (Dawnlight, Sylvalen, Aurelia, Bến Thuyền Gió). Mọi thứ của một nơi (nhà, đất, dân, đèn, va chạm) tính theo toạ độ riêng, gốc ở tâm;
 // cả nơi đó là một THREE.Group nên dời đi đâu cũng được. Khung hình của Chương 1 soi gương trái phải (engine/mirror.js) nên nhóm này cũng lật x (SIDE = -1): hai lần lật thành ra đúng như trang riêng. Bộ dựng là src/city, chung với các trang riêng dawnlight.html, sylvalen.html.
 // src/city đọc số liệu của nơi đang mở (city/site.js), nên hàm nào của TownSite đụng tới nó cũng phải gọi open(this.site) trước.
 import * as THREE from 'three';
@@ -13,6 +13,7 @@ import { height, open, site } from '../city/site.js';
 import { TREES } from '../city/trees.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import { AURELIA } from '../aurelia/aurelia.js';
+import { BENGIO } from '../bengio/bengio.js';
 import { DAWNLIGHT } from '../dawnlight/dawnlight.js';
 import { SYLVALEN } from '../sylvalen/sylvalen.js';
 import { mirror } from '../engine/mirror.js';
@@ -30,6 +31,8 @@ const KINDS = {
   sylvalen: { site: SYLVALEN, strict: false, rim: 17, mine: (x, z, e) => e < 5 || (e < 19 && !onRoad('sylvalen', x, z, 5)) },
   // ruộng lúa, vườn cây, cối xay quanh tường đi theo cả khối
   aurelia: { site: AURELIA, strict: false, rim: 44, mine: (x, z, e) => e < 42 },
+  // sàn tre ngoài biển và bãi cát; đất và biển bên dưới là của bản đồ
+  bengio: { site: BENGIO, strict: false, rim: 6, mine: (x, z, e) => e < 8 },
 };
 
 export class TownSite {
@@ -48,8 +51,7 @@ export class TownSite {
     for (const it of P.items) b.add(it.id, it.x, it.z, it);
     b.build();
     t.world = new CityWorld(P);
-    t.ground = await buildGround(t.group, P, { rim: [A, B, KINDS[id].rim] });
-    t.ground.position.y = 0.02;
+    if (!site.water) { t.ground = await buildGround(t.group, P, { rim: [A, B, KINDS[id].rim] }); t.ground.position.y = 0.02; }
     return t;
   }
   constructor(id) {
@@ -80,7 +82,7 @@ export class TownSite {
 
   // ------------------------------------------------------------ va chạm (physics.js hỏi, toạ độ bản đồ)
   /** Mặt thềm phố, bậc đá tại (x, z); 0 là đất bằng, null nếu ở ngoài trấn. */
-  floor(x, z) { x = SIDE * (x - this.group.position.x); z -= this.group.position.z; if (Math.abs(x) > this.A || Math.abs(z) > this.B || this.edge(x, z) >= 0) return null; open(this.site); return height(x, z); }
+  floor(x, z) { x = SIDE * (x - this.group.position.x); z -= this.group.position.z; if (Math.abs(x) > this.A || Math.abs(z) > this.B || this.edge(x, z) >= 0) return null; open(this.site); return site.floor ? site.floor(x, z) : height(x, z); }
   blocked(x, z, y) {
     const u = SIDE * (x - this.group.position.x), w = z - this.group.position.z;
     if (!this.mayPass && !this.came && this.atGate(u, w)) return true;
