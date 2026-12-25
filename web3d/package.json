@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "assets": "node tools/copy-assets.mjs",
-    "dev": "node tools/copy-assets.mjs && vite",
-    "build": "node tools/copy-assets.mjs && vite build",
+    "assets": "node tools/manifest.mjs",
+    "dev": "node tools/manifest.mjs && vite",
+    "build": "node tools/manifest.mjs && vite build",
     "preview": "vite preview"
   },
   "dependencies": {

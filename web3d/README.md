@@ -1,9 +1,9 @@
 # Bản three.js
 
-Khúc dạo đầu và Chương 1 chạy trên web bằng three.js, dùng chung ảnh và âm thanh trong `../assets/`.
+Khúc dạo đầu và Chương 1 chạy trên web bằng three.js, ảnh và âm thanh nằm trong `public/assets/`.
 
 - Chạy thử: `npm install` rồi `npm run dev`, mở địa chỉ Vite in ra.
-- Dựng bản web: `npm run build` (ra `dist/`). Khi gộp vào main, GitHub Pages đưa bản này lên `/three/`, cạnh bản Godot.
+- Dựng bản web: `npm run build` (ra `dist/`). Khi gộp vào main, GitHub Pages đưa bản này lên `/three/`; địa chỉ gốc tự chuyển vào đó.
 - Xem thử `dist/`: dùng một máy chủ tĩnh đơn giản, ví dụ `python3 -m http.server` trong `dist/`. `vite preview` tự giải nén `world.bin.gz` nên game không đọc được.
 - Tham số URL khi thử: `?scene=prologue|chapter1|woods`, `?dpr=1`, `?resume` (tiếp tục bản lưu).
 
@@ -17,12 +17,8 @@ WASD đi, Shift chạy, F tương tác, J hoặc chuột trái chém, Q kiếm k
 - `src/gd/`: lớp nền nhỏ mô phỏng Godot (Node, Signal, Tween, Vector3, Sprite3D…) để logic trên chạy được.
 - `src/bake.js`, `src/physics.js`: đọc thế giới đã "nướng" từ Godot và va chạm.
 
-## Thế giới nướng từ Godot
-`public/bake/` do `tests/bake_world.gd` sinh ra: hình khối, vật liệu, đèn, va chạm và ảnh chụp trạng thái logic lúc mới chơi. Đổi bản đồ bên Godot thì chạy lại:
-
-    godot --headless --path . res://tests/bake_world.tscn -- --out=/tmp/bake
-    rm -rf web3d/public/bake/gen && cp -r /tmp/bake/gen /tmp/bake/world.json web3d/public/bake/
-    gzip -9nc /tmp/bake/world.bin > web3d/public/bake/world.bin.gz
+## Thế giới nướng sẵn
+`public/bake/` là hình khối, vật liệu, đèn, va chạm và ảnh chụp trạng thái logic lúc mới chơi của làng Peacehaven và rừng Chương 1, trước đây xuất ra từ bản Godot (`tests/bake_world.gd`, commit `f0b0e58`). Bản Godot đã bỏ, nên đây là bản gốc duy nhất: sửa bản đồ thì dùng F2, sửa vật có sẵn thì viết trong `src/` (`bake.js`, `map/village.js`).
 
 Bản đang có được nướng kèm hai sửa đổi của PR 16 (`village_levels.gd`, `woods_big.gd`): nhảy xuống được từ mép tầng làng, vá lỗ thủng lộ nước suối.
 
@@ -55,7 +51,7 @@ Bờ biển phía nam và Chương 2.
 - Cọ vẽ cây (tab "Vẽ cây"): `src/editor/treeBrush.js` rải cây thưa đều theo độ dày, chừa nước, vách, đường đã tô, nhà; xoá được cả cây có sẵn. Cây, đá đặt thêm vẽ gộp bằng InstancedMesh trong `src/map/grove.js`.
 - Chém bụi, cỏ: `src/map/mow.js` cắt cây quanh nhát kiếm và sóng kiếm Q rồi cho lá văng (hình lá vẽ tay trong `src/map/leafArt.js`). Cây mọc lại sau 3 phút khi Kael ở xa hơn 25 m; mở F2 thì hiện lại hết, không ghi vào bản đồ.
 - Xương: `src/map/bones.js` thay hộp trắng của bản nướng (hang sói, hầm mộ tầng hai) bằng sọ, lồng ngực, đốt sống, hàm, xương ống; giữ nguyên tâm và đáy nên bản đồ đã lưu vẫn khớp.
-- Chất liệu tô mặt đất: `SOILS` trong `src/map/terrain.js` (cỏ, đường đất, đá lát, cát, đá núi, sỏi, bùn, lá rụng, tuyết), ảnh lát sinh từ `tools/gen_ground.py`. Thêm loại mới thì nối vào cuối, nhiều nhất 10.
+- Chất liệu tô mặt đất: `SOILS` trong `src/map/terrain.js` (cỏ, đường đất, đá lát, cát, đá núi, sỏi, bùn, lá rụng, tuyết), ảnh lát sinh từ `tools/gen_ground.py` (công cụ Godot cũ, xem README ngoài cùng). Thêm loại mới thì nối vào cuối, nhiều nhất 10.
 - Biển: `src/map/sea.js` lo bãi cát, đáy thoải và sóng cho biển phía tây lẫn cọ "Biển có sóng" của F2. Đỉnh lưới biển lưu thêm khoảng cách tới bờ `q` (hàng nghìn của cột mực nước trong JSON); vẽ biển chạm mép tây thì hai bên tự nối liền.
 - Câu cá: `src/ch1/fishData.js` là bảng 80 loài và 4 món rác (chỗ câu, giờ, độ hiếm, giá, cỡ), hàm `odds()` tính tỉ lệ cắn câu; `Water.kind()` nhận ra sông, thượng nguồn, cửa sông, biển. Hình: `tools/gen_fish.py` (bút vẽ ở `tools/fish_pen.py`) vẽ ra `assets/hd2d/fish/fish.png`, thứ tự ô phải trùng thứ tự bảng. Sổ cá nằm trong menu game, số liệu lưu ở nhóm `ch01_side` (`bag_`, `all_`, `max_`). Kiểu quẫy riêng của từng loài: bảng `MOVES` trong `src/ch1/fishMotion.js`. Cảnh Kael cầm cần, giật cá lên rồi đỡ bằng hai tay: `src/ch1/catchScene.js`.
 - Thời tiết: `src/map/weather.js` tự đổi giữa trời quang, nhiều mây, mưa, giông khi chơi ngoài trời; ô "Thời tiết" trong F2 để xem thử (không lưu vào bản đồ). Tiếng mưa, sấm tạo bằng WebAudio trong `src/engine/audio.js`.
@@ -111,7 +107,7 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 
 - Khu phố đan vào nhau theo `SEEDS` trong `plan.js`; thềm cao và bậc thang ở `TERRACES`; hàng hoá, người trên cầu đá ở `port.js`; nhà ổ chuột ở `slum.js`, đặt xô lệch bằng `slum()`.
 - Biển khơi phía tây: `src/map/offing.js`. Đỉnh lưới ngoài khơi là đỉnh ảo (`Verts`), chỉ ghi vào bản đồ khi bị sửa, nên cọ địa hình dùng được cả ngoài khơi (đảo, cầu cảng). Đồng bằng phía nam (z 400 tới 940): `plantFar` trong `src/map/south.js`.
-- Thành phố trong bản đồ lớn: vị trí và đường nối bốn cổng ở `src/map/towns.js` (`TOWNS`; đường là `TRAILS` trong `turn.js`), khoá `towns` trong JSON. Bản đồ lưu theo hướng cũ thì `turnMap()` lật đất, đặt thành phố và vẽ đường khi mở, `src/map/reclaim.js` nối bờ vịnh cạnh rừng theo `COVE`. Thêm thành phố: khai ở `TOWNS`, `PLANS` (towns.js) và `KINDS` (townsite.js). `src/map/townsite.js` dựng từng nơi bằng bộ `src/city` ở toạ độ riêng rồi đặt cả nhóm vào chỗ; `physics.js` hỏi nó về mặt đất và va chạm. F2: tab "Chọn", giữ chuột lên thành phố rồi kéo cả khối (`townAt()`, `putTown()` trong `editor.js`); thả ra thì `moveTown()` vẽ lại đường và cầu nối vào cổng (`roads()`, `TIES` trong `towns.js`). Nút "Dời …" ở tab "Đặt vật" vẫn dùng được.
+- Thành phố trong bản đồ lớn: vị trí và đường nối bốn cổng ở `src/map/towns.js` (`TOWNS`; đường là `TRAILS` trong `turn.js`), khoá `towns` trong JSON. Bản đồ lưu theo hướng cũ thì `turnMap()` lật đất, đặt thành phố và vẽ đường khi mở, `src/map/reclaim.js` nối bờ vịnh cạnh rừng theo `COVE`. Thêm thành phố: khai ở `TOWNS`, `PLANS` (towns.js) và `KINDS` (townsite.js). `src/map/townsite.js` dựng từng nơi bằng bộ `src/city` ở toạ độ riêng rồi đặt cả nhóm vào chỗ; `physics.js` hỏi nó về mặt đất và va chạm. F2: tab "Chọn", giữ chuột lên thành phố rồi kéo cả khối (`townAt()`, `putTown()` trong `editor.js`); thả ra thì `moveTown()` dọn đất chỗ mới, còn đường và cầu đứng yên để người chơi tự nối. Nút "Dời …" ở tab "Đặt vật" vẫn dùng được.
 - Giấy thông hành: bốn cổng Dawnlight có lính chắn lối (`TownSite.guard()`, `papers()` trong `townsite.js`) tới khi Kael có `item_dawnlight_pass`. Lính đổi giấy lấy `item_caelor_letter` (thư của Vua Caelor); chưa có chỗ nhận thư: nhiệm vụ và nhân vật chính làm sau khi xong bản đồ. Chơi thử: F2, tab "Đặt vật", nút "Có giấy thông hành".
 - F2 lăn chuột ra xa tới 4300 m (`TOP` trong `editor.js`), thấy cả bản đồ; tầm vẽ, sương và vòm trời giãn theo độ cao.
 - Bản đồ trong menu và bản đồ tròn: `src/map/chart.js` chụp từ trên cao thế giới đang chơi, chụp lại khi thoát F2. Bản đồ tròn dùng một mảnh chụp gần nét hơn (`closeUp`), chụp lại khi Kael đi gần tới mép mảnh.

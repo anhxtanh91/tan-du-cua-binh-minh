@@ -32,20 +32,6 @@ export const onRoad = (id, u, w, d) => { const t = TOWNS.find((q) => q.id === id
 const nearby = {}, around = (t) => { const { A, B } = PLANS[t.id], out = []; for (const l of TRAILS) for (let i = 1; i < l.length; i++) if (Math.abs(l[i][0] - t.x) < A + 60 && Math.abs(l[i][1] - t.z) < B + 60) out.push([l[i - 1], l[i]]); return out; };
 /** Đầu và cuối mỗi đường của TRAILS buộc vào đâu: tên thành phố, hay số thứ tự của con đường mà nó rẽ ra. */
 const TIES = [[null, 'sylvalen'], [null, 'aurelia'], [1, 'dawnlight'], ['dawnlight', 0], ['dawnlight', 'sylvalen'], ['dawnlight', 'aurelia'], [0], [6], ['sylvalen'], ['sylvalen'], [], [], ['aurelia'], ['aurelia'], [6, 'bengio']];      // Aethelport chưa có đường: người chơi chọn chỗ đứng xong sẽ tự nối
-/** Đường cái khi các thành phố đứng ở T: đầu đường đi theo cổng thành, đoạn giữa uốn dần về chỗ cũ. */
-export function roads(T) {
-  if (T.every((t) => home(t))) return TRAILS;
-  const out = [], shift = (tie, p) => {
-    if (typeof tie === 'number') { const l = TRAILS[tie]; let b = 0, d = 1e9; l.forEach((q, i) => { const e = Math.hypot(q[0] - p[0], q[1] - p[1]); if (e < d) { d = e; b = i; } }); return [out[tie][b][0] - l[b][0], out[tie][b][1] - l[b][1]]; }
-    const t = T.find((q) => q.id === tie), o = TOWNS.find((q) => q.id === tie); return t && o ? [t.x - o.x, t.z - o.z] : [0, 0];
-  };
-  TRAILS.forEach((l, n) => {
-    const [a, b] = TIES[n] ?? [], A = shift(a, l[0]), B = shift(b, l[l.length - 1]), at = [0]; l.forEach((p, i) => { if (i) at.push(at[i - 1] + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1])); });
-    const L = at[at.length - 1], stay = Math.min(24, L * 0.2), w = (s) => { const t = Math.min(1, Math.max(0, (s - stay) / (L - stay))); return 1 - t * t * (3 - 2 * t); };
-    out.push(l.map((p, i) => { const u = w(at[i]), v = w(L - at[i]); return [p[0] + A[0] * u + B[0] * v, p[1] + A[1] * u + B[1] * v]; }));
-  });
-  return out;
-}
 /** Chỗ các đường gặp sông đào mới, để đặt cầu: [x, z, góc quay]. */
 const fords = (lines) => lines.flatMap((l) => { const o = []; for (let i = 1; i < l.length; i++) for (let j = 1; j < STREAM.length; j++) { const [a, b, c, d] = [l[i - 1], l[i], STREAM[j - 1], STREAM[j]], r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], k = r[0] * s[1] - r[1] * s[0]; if (!k) continue; const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / k, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / k; if (t >= 0 && t < 1 && u >= 0 && u < 1) o.push([a[0] + r[0] * t, a[1] + r[1] * t, Math.round((-Math.atan2(r[1], r[0]) * 180) / Math.PI / 5) * 5]); } return o; });
 const bridge = ([x, z, r]) => ({ p: 'xây:cầu đá 7', x, z, g: 0, dy: 0, r, s: 1.15 });
@@ -57,21 +43,14 @@ function moveBay(d, id, x, z) {
   if (!home(next)) { next.under = []; for (let i = 0; i < keep.length; i += 6) if (inBay(P, next, keep[i] * CELL, keep[i + 1] * CELL)) next.under.push(...keep.slice(i, i + 6)); }
   return { ...d, towns: d.towns.map((q) => (q === t ? { ...next, x: t.x, z: t.z } : q)), terrain: { ...d.terrain, a: keep } };
 }
-/** Dời thành phố id tới (x, z): dọn chỗ mới, xoá khúc đường cũ, kéo đường và cầu theo cổng. */
+/** Dời thành phố id tới (x, z) và dọn đất ở chỗ mới. Đường và cầu đứng yên: người chơi tự nối bằng cọ đường. */
 export function moveTown(d, id, x, z) {
   if (PLANS[id].shore) d = moveBay(d, id, x, z);
-  const towns = d.towns.map((t) => (t.id === id ? { ...t, x, z } : t)), was = roads(d.towns), now = roads(towns), changed = was.filter((l, i) => l.some((p, k) => Math.hypot(p[0] - now[i][k][0], p[1] - now[i][k][1]) > 0.05)), old = fords(was);
-  const o = fitTowns({ ...d, towns }, towns.filter((t) => t.id === id)), v = new Map(), a = o.terrain?.a ?? [];
-  for (let i = 0; i + 5 < a.length; i += 6) {
-    const e = a.slice(i, i + 6), c = read(e[5]);
-    if (c[1] && !e[2] && e[4] < 0 && onTrail(e[0] * CELL, e[1] * CELL, HALF + 0.9, changed, true)) { c[1] = 0; if (c.every((q) => q < 0.02)) continue; e[5] = write(c); }
-    v.set(key(e[0], e[1]), e);
-  }
-  const out = (q) => towns.some((t) => !PLANS[t.id].bay && within(t, q[0], q[1], 1)); pave(v, now.map((l) => l.filter((p) => !out(p))).filter((l) => l.length > 1));
-  return { ...o, objects: [...o.objects.filter((q) => !(q.p === 'xây:cầu đá 7' && old.some((b) => Math.hypot(b[0] - q.x, b[1] - q.z) < 6))), ...fords(now).filter((q) => !out(q)).map(bridge)], terrain: { ...o.terrain, a: [...v.values()].flat() } };
+  const towns = d.towns.map((t) => (t.id === id ? { ...t, x, z } : t));
+  return fitTowns({ ...d, towns }, towns.filter((t) => t.id === id));
 }
-/** Chỗ không để cây có sẵn đứng: trong thành phố, trên đường nối vào cổng (lines). */
-export const cleared = (T, lines, x, z) => T.some((t) => within(t, x, z)) || onTrail(x, z, 2.6, lines, true);
+/** Chỗ không để cây có sẵn đứng: trong thành phố, trên đường cái. */
+export const cleared = (T, x, z) => T.some((t) => within(t, x, z)) || onTrail(x, z, 2.6, TRAILS, true);
 
 /** Bản đồ d (JSON) với đất, đồi, vật và chỗ ra quái dưới chân các thành phố T đã dọn đi. */
 export function fitTowns(d, T = d.towns) {
@@ -136,8 +115,8 @@ function dig(v) {
 function newTowns(d) {
   const more = TOWNS.filter((t) => !d.towns.some((q) => q.id === t.id));
   if (!more.length || !d.terrain?.a) return d;
-  const towns = [...d.towns, ...more.map((t) => ({ ...t }))], o = fitTowns({ ...d, towns }, more), v = verts(o.terrain.a, [], TRAILS), now = roads(towns);
-  pave(v, now.filter((_, i) => TIES[i]?.some((k) => more.some((t) => t.id === k))));
+  const towns = [...d.towns, ...more.map((t) => ({ ...t }))], o = fitTowns({ ...d, towns }, more), v = verts(o.terrain.a, [], TRAILS);
+  pave(v, TRAILS.filter((_, i) => TIES[i]?.some((k) => more.some((t) => t.id === k))));
   return { ...o, terrain: { ...o.terrain, a: [...v.values()].flat() } };
 }
 /** Bản đồ lưu hồi còn đi từ bắc xuống nam: lật lại, rồi nối đường, sông, cầu ở chỗ giáp với vùng quanh làng. `shore`: các khúc bờ còn phải dời (worldMap.js). */
