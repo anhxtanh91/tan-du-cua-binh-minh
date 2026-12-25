@@ -1,10 +1,10 @@
 // Thành phố nằm trong bản đồ lớn: vị trí ghi ở khoá `towns` của JSON bản đồ [{id, x, z}], x và z là tâm thành phố.
 // File này chỉ lo dữ liệu bản đồ (dọn chỗ, nối đường); dựng hình là map/townsite.js.
 import { BARE, CELL, cover, key } from './terrain.js';
-import { COAST, WEST } from './frontier.js';
-import { HARBOR } from './south.js';
+import { COAST } from './frontier.js';
+import { HARBOR, west } from './south.js';
 import { inBay } from './shorefit.js';
-import { STREAM, TRAILS, off, onTrail, reach } from './turn.js';
+import { STREAM, TRAILS, off, onTrail } from './turn.js';
 import * as dawnlight from '../dawnlight/plan.js';
 import * as sylvalen from '../sylvalen/plan.js';
 import * as aurelia from '../aurelia/plan.js';
@@ -12,12 +12,12 @@ import * as aethelport from '../city/plan.js';
 import * as bengio from '../bengio/plan.js';
 
 /** Chỗ đứng mặc định: nơi người chơi đã đặt trong F2. Dời chỗ mặc định của Aethelport thì sửa cả bờ biển trong south.js; Bến Thuyền Gió ở đúng chỗ này thì khớp bờ có sẵn, chỗ khác thì khoét vịnh. */
-export const TOWNS = [{ id: 'dawnlight', x: 403, z: -516 }, { id: 'sylvalen', x: -94, z: -677 }, { id: 'aurelia', x: 949, z: -268 }, { id: 'bengio', x: -262, z: -276 }, { id: 'aethelport', ...HARBOR }];
+export const TOWNS = [{ id: 'dawnlight', x: 403, z: -516 }, { id: 'sylvalen', x: -94, z: -677 }, { id: 'aurelia', x: 949, z: -568 }, { id: 'bengio', x: -262, z: -276 }, { id: 'aethelport', ...HARBOR }];
 export const NAMES = { dawnlight: 'Trấn Dawnlight', sylvalen: 'Sylvalen', aurelia: 'Kinh đô Aurelia', bengio: 'Bến Thuyền Gió', aethelport: 'Cảng Aethelport' };
 /** Mặt bằng của từng nơi; clear: dọn đất, cây tới cách hàng rào chừng này (Sylvalen mang theo cả vòng cây ngoài tường, Aurelia mang theo ruộng lúa); bay: làng đứng trên biển, đất dưới chân để shorefit.js lo; port: thành phố trên đất liền có bến nhìn ra biển. */
 export const PLANS = { dawnlight: { ...pick(dawnlight), clear: 3.4 }, sylvalen: { ...pick(sylvalen), clear: 21 }, aurelia: { ...pick(aurelia), clear: 46 }, bengio: { ...pick(bengio), clear: 2, bay: true, shore: bengio.shore, sand: bengio.sand }, aethelport: { ...pick(aethelport), clear: 23, port: true, shore: aethelport.shore, QUAY: aethelport.QUAY } };
 /** Trên biển khơi, nơi đỉnh lưới không ghi gì nghĩa là nước. */
-const afloat = (x, z) => x <= COAST + CELL || (x >= WEST.x0 - CELL && z >= WEST.z0 - CELL);
+const afloat = (x, z) => x <= COAST + CELL || x >= Math.min(west(Math.floor((z - CELL) / 8)), west(Math.floor((z + CELL) / 8))) * 8 - CELL;
 function pick({ A, B, edge }) { return { A, B, edge }; }
 
 export const home = (t, T = TOWNS) => T.some((q) => q.id === t.id && q.x === t.x && q.z === t.z);
@@ -56,8 +56,6 @@ export function fitTowns(d, T = d.towns) {
   return { ...d, terrain: a ? { ...d.terrain, a: land } : d.terrain, mesa: keep(m, 4, grid), objects: (d.objects ?? []).filter((o) => !inTown(o.x, o.z)), spawns: (d.spawns ?? []).filter((s) => !inTown(s.x, s.z)) };
 }
 const write = (p) => p.reduce((n, v, i) => n + Math.round(v * 31) * 32 ** i, 0);
-/** Điểm nằm trên khúc sông STREAM. */
-export const onRiver = (x, z) => reach(x, z, [STREAM]) < 8;
 /** Đào sông theo STREAM vào v (khoá -> 6 số của JSON), chỉ ở những chỗ ok(x, z); lòng và bờ giống khúc sông có sẵn mà nó nối vào. */
 export function dig(v, ok) {
   const R = 4.8, seen = new Map();

@@ -85,7 +85,7 @@ export class WorldMap {
     d = settleTowns(wide(d) ? shrink(d) : d);
     this.towns = d.towns;
     this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && !(PLANS[t.id].port && home(t)) && within(t, x, z));
-    this.terrain.paved = (x, z) => this.towns.some((t) => within(t, x, z, 0) && (!PLANS[t.id].QUAY || Math.abs(z - t.z) <= PLANS[t.id].QUAY.z));
+    this.terrain.paved = (x, z) => this.towns.some((t) => within(t, x, z, 0) && !PLANS[t.id].QUAY || PLANS[t.id].QUAY && Math.abs(z - t.z) <= PLANS[t.id].QUAY.z && PLANS[t.id].edge(t.x - x, z - t.z) < 0);      // mặt bằng lật trái phải so với toạ độ bản đồ
     this.terrain.docked = this.towns.some((t) => PLANS[t.id].port && home(t));
     this.mow.reset();
     this.wild.clear();
