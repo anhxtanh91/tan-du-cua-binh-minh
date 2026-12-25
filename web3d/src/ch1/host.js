@@ -1,4 +1,5 @@
 // Cảnh Peacehaven chạy trên three.js: phần điều khiển riêng của bản web đặt lên logic chuyển từ Godot (peacehaven.js).
+import { Matrix4 } from 'three';
 import { Peacehaven } from './peacehaven.js';
 import {
   Camera3D, CharacterBody3D, Color, Environment, GdNode, InputEventKey, InputEventMouseButton, KEY_E, KEY_Q, Node3D, OmniLight3D, Sprite3D, Vector2, Vector3, $add, $sub, Dict, smoothstep,
@@ -218,11 +219,22 @@ export class Ch1Host extends Peacehaven {
     // tên và thanh máu của mọi quái cất đi trong lúc diễn
     const tags = [foe, ...(this._side?._enemies ?? []).map((e) => e.node)].flatMap((e) => [e._label, e._bar?.root]).filter((n) => n?.visible);
     for (const n of tags) n.visible = false;
+    this._p_hurt_t = 0;
+    // quái đứng sát trùm bị hất dạt ra, khỏi che cảnh
+    const at = foe.global_position;
+    for (const { node: n } of this._side?._enemies ?? []) {
+      if (n === foe || !n.visible || n.dead) continue;
+      const g = n.global_position, dx = g.x - at.x, dz = g.z - at.z, l = Math.hypot(dx, dz);
+      if (l < 3.4) this.create_tween().tween_property(n, 'position', $add(n.position, new Vector3((l > 0.1 ? dx / l : 1) * (3.6 - l), 0, (l > 0.1 ? dz / l : 0) * (3.6 - l))), 0.12);
+    }
     await this.finisher.play({
       pos: () => foe.global_position, tall: Math.min(4.2, (s.sheet_h ?? (s.texture?.t?.image?.height ?? 64) / s.vframes) * s.pixel_size * 0.8),
-      tint: (r, g, b) => { s.modulate = r === null ? col.copy() : new Color(r, g, b, col.a); }, shift: (d) => { s.position.x = x + d; }, spared: !!foe.spared, kneel: (k) => { s.scale = new Vector3(1 + 0.06 * k, 1 - 0.24 * k, 1); },
+      tint: (r, g, b) => { s.modulate = r === null ? col.copy() : new Color(r, g, b, col.a); }, shift: (d) => { s.position.x = x + d; }, spared: !!foe.spared, mesh: () => s._msh, hide: () => { s.visible = false; },
+      // hình nhân vật được kéo về phía máy quay một chút: xác thì nằm đúng chỗ chân đứng
+      base: () => { s._o3.updateWorldMatrix(true, false); const b = s._msh; return s.billboard ? b.matrixWorld : new Matrix4().multiplyMatrices(s._o3.matrixWorld, new Matrix4().makeRotationFromQuaternion(b.quaternion)); },
+      kneel: (k) => { s.scale = new Vector3(1 + 0.06 * k, 1 - 0.24 * k, 1); },
     });
-    for (const n of tags) n.visible = true;
+    for (const n of tags) n.visible = foe.spared || (n !== foe._label && n !== foe._bar?.root);
     this._p_combo = 0;
     this._cinematic_lock = lock;
   }

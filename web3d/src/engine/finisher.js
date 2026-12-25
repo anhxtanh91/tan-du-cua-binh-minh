@@ -1,10 +1,12 @@
-// Đòn kết liễu trùm, dùng chung cho Mở đầu và Chương 1: khựng hình, quay chậm, máy quay áp sát, Kael ra đòn cuối rồi thời gian chạy tiếp.
+// Đòn kết liễu trùm, dùng chung cho Mở đầu và Chương 1: khựng hình, quay chậm, máy quay áp sát, Kael ra đòn cuối.
+// Trùm bị cắt đôi theo đúng đường kiếm (cut.js): hai nửa đổ xuống và nằm lại đó, không nổ, không tan.
 // Các kiểu đòn nằm ở STYLES (cuối file), bốc xoay vòng như bốc thăm nên phải ra hết mọi kiểu mới lặp lại.
 // Trùm còn sống để nói chuyện (foe.spared) thì dùng kiểu "tha": Kael dừng lưỡi kiếm lại, trùm quỵ xuống, không nổ.
 // Mốc thời gian tính bằng giây THẬT (game.real), còn mọi thứ khác trong cảnh chạy theo game.slow.
 import * as THREE from 'three';
+import { Halves } from './cut.js';
 
-const TAIL = 0.45, BACK = [0.4, 1.05]; // sau khi trùm vỡ: bao lâu thì trả lại điều khiển, máy quay nhả ra lúc nào
+const TAIL = 1.15, BACK = [1.05, 1.75], CALM = 0.05, FAR = 80; // sau khi trùm đứt đôi (hai nửa đổ xong sau chừng 1,3 giây): bao lâu thì trả lại điều khiển, máy quay nhả ra lúc nào
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
 const part = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
 
@@ -17,9 +19,9 @@ export class Finisher {
    *  pose('dash' | 'slash' | null, k 0..1, hàng 1..3); lift(y): nhấc hình Kael lên; mesh(): lưới hình Kael để in bóng mờ
    *  slash(tâm, hướng, cỡ, ngả, xoay), burst(chỗ, cỡ, hạt), word(chỗ, chữ), sfx(tên, dB, cao độ), bars(bật)
    */
-  constructor(a) { this.a = a; this.fx = []; }
+  constructor(a) { this.a = a; this.fx = []; this.bodies = []; }
 
-  /** foe: { pos(): chân trùm, tall: chiều cao (m), spared, tint(r, g, b) hoặc null để trả màu cũ, shift(x), kneel(0..1) }. Xong khi thời gian chạy lại bình thường. */
+  /** foe: { pos(): chân trùm, tall: chiều cao (m), spared, mesh(): lưới hình trùm, base(): ma trận chỗ đứng thật của hình, hide(): cất hình trùm đi (thay bằng hai nửa), tint(r, g, b) hoặc null để trả màu cũ, shift(x), kneel(0..1) }. Xong khi thời gian chạy lại bình thường. */
   play(foe, style) {
     if (this.on) return Promise.resolve();
     const { a } = this, k = a.kael(), f = foe.pos(), d = V(f.x - k.x, 0, f.z - k.z);
@@ -54,13 +56,14 @@ export class Finisher {
   get mid() { return V(this.at.x, this.at.y + this.tall * 0.52, this.at.z); }
   /** Ánh loé trên lưỡi kiếm. */
   glint(t, size = 1.1) { if (this.once(`glint${t}`, t)) { const p = this.a.kael(), { d } = this; this.a.sfx('clang', -8, 2.1); this.star(V(p.x - d.x * 0.35, p.y + 1.5 + this.up, p.z + 0.3), size, 0.45); } }
-  /** Một nhát trúng: vệt sáng nghiêng góc ang (radian) qua thân trùm, giữ tới lúc vỡ. big: nhát quyết định. */
+  /** Một nhát trúng: vệt sáng nghiêng góc ang (radian) qua thân trùm, giữ tới lúc trùm đứt đôi. big: nhát quyết định. */
   hit(key, t, ang, big = true) {
     if (!this.once(key, t)) return;
     const { a, at, d, mid } = this;
     this.hurt ??= this.t;
+    if (big) this.ang = ang;
     this.line(mid, ang, this.foe.spared ? 0.55 : this.s.brk - this.t + 0.12, big ? 1 : 0.6);
-    a.burst(mid, big ? 3.4 : 1.7, big ? 22 : 7);
+    a.burst(mid, big ? 0.9 : 0.7, big ? 12 : 5); // vài tia lửa thép, không phải vụ nổ
     a.sfx('clang', big ? 1 : -5, big ? 0.5 : 1.1 + 0.25 * Math.random());
     this.sh = Math.max(this.sh, big ? 0.3 : 0.1);
     if (!big) return;
@@ -73,27 +76,31 @@ export class Finisher {
   /** Gọi đầu mỗi khung hình, trước khi cảnh chạy. real: giây thật. */
   update(real) {
     this.fade(real);
+    const k0 = this.a.kael();
+    this.bodies = this.bodies.filter((b) => { b.update(real); if (Math.hypot(b.at.x - k0.x, b.at.z - k0.z) < FAR) return true; b.free(); return false; });
     if (!this.on) return;
     const { a, foe, s } = this, t = (this.t += real), { brk } = s;
     this.sh = Math.max(0, this.sh - real * 0.5);
     let slow = 1;
-    for (const [q, v] of [[0, 0.03], [0.12, 0.25], ...s.slow, [brk, 0.45], [brk + 0.3, 1]]) if (t >= q) slow = v;
+    for (const [q, v] of [[0, 0.03], [0.12, 0.25], ...s.slow, [brk, foe.spared ? 0.45 : 0.4], [brk + (foe.spared ? 0.3 : 0.8), 1]]) if (t >= q) slow = v;
     a.game.slow = slow;
     if (this.did.end) { if (t >= brk + BACK[1]) this.on = false; return; }
     if (this.hurt === null) foe.tint(1.5, 1.2, 1.2);
     s.run(this, t, real);
-    if (this.hurt !== null && t < brk) { // trùm trúng đòn: trắng loé, tối sầm rồi rung lên quanh vệt chém
+    if (this.hurt !== null && t < brk - CALM) { // trùm trúng đòn: trắng loé, tối sầm rồi rung lên quanh vệt chém
       const e = t - this.hurt, k = part(e, 0.1, brk - this.hurt);
       if (e < 0.12) foe.tint(3, 3, 3); else if (foe.spared) foe.tint(1.15, 1.05, 1.1); else foe.tint(0.34 + k * 0.5, 0.26 + k * 0.3, 0.36 + k * 0.4);
       foe.shift(Math.sin(t * 95) * 0.035 * (foe.spared ? 1 - smooth(e, 0.1, 0.4) : k));
     }
-    if (!foe.spared && this.once('break', brk)) {
-      const { mid } = this;
-      foe.shift(0); foe.tint(2.4, 2.1, 2.2);
-      a.burst(mid, 4.4, 30); this.star(mid, 5, 0.5);
-      a.sfx('clang', 1, 0.42); a.sfx('horn', -8, 0.55);
-      this.flash('#fff', 0.6, 0.6);
-      this.sh = 0.34;
+    if (!foe.spared) {
+      if (this.once('calm', brk - CALM)) { foe.shift(0); foe.tint(null); } // trả màu thật trước khi cắt hình
+      if (this.once('split', brk)) {
+        const m = foe.mesh();
+        if (m?.material.map?.image?.width) this.bodies.push(new Halves(a.scene, m, foe.base?.() ?? m.matrixWorld, this.at, this.ang, this.d.x)); // ảnh chưa tải kịp thì thôi xác
+        foe.hide();
+        a.sfx('clang', -3, 0.8); a.sfx('hiss', -8, 0.8);
+      }
+      if (this.once('thud', brk + 1.0)) { a.sfx('clang', -12, 0.35); this.sh = 0.12; }
     }
     if (t >= brk + TAIL) {
       this.did.end = true;
@@ -140,7 +147,7 @@ export class Finisher {
     m.position.copy(p); m.renderOrder = 9; m.quaternion.copy(this.a.camera.quaternion);
     this.add(m, life, (o, k) => { const s = 0.3 + Math.sin(Math.min(1, k * 1.4) * Math.PI) * 0.9; o.scale.set(s, s, 1); o.material.opacity = 1 - k; });
   }
-  /** Vệt sáng mảnh nghiêng góc ang cắt qua thân trùm, giữ nguyên tới lúc vỡ. */
+  /** Vệt sáng mảnh nghiêng góc ang cắt qua thân trùm, giữ nguyên tới lúc trùm đứt đôi. */
   line(p, ang, life, k = 1) {
     const len = (3.6 + this.tall * 1.5) * k;
     for (const [h, a] of [[0.5 * k, 0.75], [0.13 * k, 1]]) {
@@ -181,7 +188,7 @@ export class Finisher {
     Object.assign(e.style, { background: '#04030a', pointerEvents: 'none', transition: `opacity ${k ? 0.3 : 0.1}s`, opacity: k }); e.className = 'fxl';
   }
   clean(on) { const { root, el } = this.a.game.ui; root.classList.toggle('finish', on); if (on) el.toast.innerHTML = ''; }
-  stop() { if (this.on) this.clean(false); this.el?.remove(); this.dark?.remove(); this.el = this.dark = null; this.a.game.slow = 1; this.on = false; }
+  stop() { for (const b of this.bodies) b.free(); this.bodies = []; if (this.on) this.clean(false); this.el?.remove(); this.dark?.remove(); this.el = this.dark = null; this.a.game.slow = 1; this.on = false; }
 }
 
 const cache = {};
@@ -198,7 +205,7 @@ const streak = () => glowTex('streak', 64, 16, (x, y) => (1 - Math.abs(x)) ** 0.
 const ray = () => glowTex('ray', 64, 64, (x, y) => { const r = Math.hypot(x, y); return Math.max(0, 1 - r) * (0.02 / (Math.abs(x) + 0.02) + 0.02 / (Math.abs(y) + 0.02) - 0.05 + 0.4 * Math.max(0, 1 - r * 3)); });
 
 // ------------------------------------------------------------ các kiểu đòn
-// brk: giây trùm vỡ ra; slow: [từ giây, tốc độ cảnh]; wide: máy quay lùi thêm mấy mét; run(f, t, dt) chạy mỗi khung cho tới lúc hết.
+// brk: giây trùm đứt đôi; slow: [từ giây, tốc độ cảnh]; wide: máy quay lùi thêm mấy mét; run(f, t, dt) chạy mỗi khung cho tới lúc hết.
 const STYLES = {
   /** Bật nhảy chém xuyên qua. */
   xuyên: { brk: 1.95, slow: [[1, 0.3], [1.14, 0.07]], run(f, t, dt) {

@@ -266,23 +266,9 @@ export class Boss extends Node3D {
       await this._yield();
       return;
     }
-    let me = this.global_position.copy();
-    this.host._play_sfx('hiss', 0, 0.6);
-    this.host._shake(0.5, 1.2);
-    for (let i = 0; i < 5; i++) {
-      this.host._spawn_hit_burst_3d($add(me, new Vector3(randf_range(-0.6, 0.6), randf_range(0.3, 1.6), 0.3)), new Color(1.4, 0.9, 1.7, 1), randf_range(1.6, 2.6), this.burst_color, 10);
-      this.host._play_sfx('clang', -6, 0.6 + 0.1 * i);
-      this._spr.modulate = new Color(2.2, 1.6, 2.4);
-      await this.get_tree().create_timer(0.16).timeout;
-      this._spr.modulate = new Color(1, 0.8, 1.2);
-      await this.get_tree().create_timer(0.12).timeout;
-    }
-    this.host._flash(new Color(0.95, 0.85, 1, 0.85), 0.9);
+    // xác đã đứt đôi nằm lại đó (engine/cut.js), chỉ còn vầng sáng tắt dần
     let tw = this.create_tween();
-    tw.set_parallel(true);
-    tw.tween_property(this._spr, 'modulate:a', 0, 0.9);
-    tw.tween_property(this._spr, 'scale', new Vector3(1.25, 0.3, 1), 0.9);
-    tw.tween_property(this._aura, 'light_energy', 0, 0.9);
+    tw.tween_property(this._aura, 'light_energy', 0, 0.6);
     await tw.finished;
   }
 

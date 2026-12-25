@@ -1,6 +1,6 @@
 // Mở đầu · Phế Tích Battlefield dưới chân Tháp Nhật Thực (500 năm trước) — chuyển từ scripts/hd2d/prologue_3d.gd.
 // Tranh mở màn có lời dẫn -> cảnh cắt trong game (Aelion bắn tên, Thrain dậm búa, ??? hô xung trận) ->
-// Đợt 1: 4 Quỷ Tro -> Đợt 2: 2 Quỷ Khiên Sắt -> Boss Quỷ Vương Malakor -> Malakor sáng rực rồi vỡ tung ->
+// Đợt 1: 4 Quỷ Tro -> Đợt 2: 2 Quỷ Khiên Sắt -> Boss Quỷ Vương Malakor -> Malakor bị chém đứt đôi, lõi ánh sáng trào ra khỏi xác ->
 // Tiên và Người Lùn hét lên -> trắng xoá -> Chương 1.
 import * as THREE from 'three';
 import { tex, preload, srgb } from '../materials.js';
@@ -54,7 +54,6 @@ export class Prologue {
     this.camLook = V3(0, 1.75, -2.4);
     this.shakeAmp = 0; this.shakeT = 0;
     this.enemies = [];
-    this.frags = [];
     this.torches = [];
     this.accent = [];
     this.p = {
@@ -956,43 +955,34 @@ export class Prologue {
       if (e.spr.root.visible) g.tween(e.spr.root, 'scale', V3(1.3, 0.05, 1), 0.35).then(() => { e.spr.root.visible = false; });
     }
     const root = this.malakor.root, home = root.position.x;
-    await this.finisher.play({ pos: () => root.position, tall: 2.5, tint: (r, g, b) => (r === null ? this.malakor.tint(1, 1, 1) : this.malakor.tint(r, g, b)), shift: (x) => { root.position.x = home + x; } });
+    await this.finisher.play({ pos: () => root.position, tall: 2.5, tint: (r, g, b) => (r === null ? this.malakor.tint(1, 1, 1) : this.malakor.tint(r, g, b)), shift: (x) => { root.position.x = home + x; }, mesh: () => this.malakor.mesh, hide: () => { root.visible = false; } });
     const mp = this.malakor.root.position;
     this.camTarget = mp.clone().add(V3(0, -0.95, 2.3));
     this.sfx('clang', 0, 0.6);
     this.shake(0.35, 1.5);
     this.heart.pitch = 1.38;
-    const col = [21, 22, 23];
+    // xác đứt đôi nằm yên; ánh sáng trong lõi trào ra từ vết cắt, mỗi lúc một gắt
     for (let step = 0; step < 9; step++) {
-      this.malakor.show(col[Math.min(Math.floor(step / 3), 2)]);
       const pct = (step + 1) / 9;
-      const gm = 1.1 + 0.65 * pct * pct;
-      this.malakor.tint(gm, gm * 0.92, gm * 1.1);
-      for (let c = 0; c < 3 + step; c++) this.fx.ember(mp.clone().add(V3(rand(-0.7, 0.7), rand(0.4, 2.0), 0.15)), Math.random() < 0.5 ? [0.86, 0.6, 1.0] : [1.0, 0.92, 0.7]);
+      for (let c = 0; c < 3 + step; c++) this.fx.ember(mp.clone().add(V3(rand(-1.1, 1.1), rand(0.1, 0.9), 0.15)), Math.random() < 0.5 ? [0.86, 0.6, 1.0] : [1.0, 0.92, 0.7]);
       this.chest.intensity = (2.8 + 13.2 * pct) * Math.PI * 0.5;
       this.chest.distance = 12 + 16 * pct;
       if (step % 2 === 0) {
         this.fx.ring(mp, 2 + 1.6 * pct, [0.92, 0.8, 1.0, 0.7], 0.45);
-        this.fx.burst(mp.clone().add(V3(0, 0.9, 0.2)), [1.15, 0.95, 1.3, 1], 0.9 + 0.6 * pct, [0.9, 0.7, 1.0], 6);
       }
       this.shake(0.2 + 0.38 * pct, 0.22);
       await g.wait(0.16);
     }
-    const blast = mp.clone().add(V3(0, 1.35, 0));
     this.sfx('hiss', 1.5, 0.68);
     this.sfx('clang', 1.5, 0.52);
     ui.flash('rgb(242,224,255)', 0.42, 0.5);
     this.shake(0.45, 0.9);
-    this.shatter();
-    this.malakor.root.visible = false;
-    this.chest.intensity = 0;
     this.fx.ring(mp, 7.5, [0.95, 0.85, 1.0, 0.85], 0.75);
-    this.fx.burst(blast, [1.3, 1.1, 1.45, 1], 2.2, [0.9, 0.75, 1.0], 18);
     await g.wait(1.6);
     this.camTarget = this.aelion.root.position.clone().add(V3(0.8, 0.6, 0));
     this.shake(0.32, 0.45);
     await g.wait(0.28);
-    await this.say([['Cung thủ Tiên Tộc', 'Không xong rồi! Lõi ánh sáng vỡ tung rồi— tránh ra mau!!']]);
+    await this.say([['Cung thủ Tiên Tộc', 'Không xong rồi! Lõi ánh sáng trào ra rồi— tránh ra mau!!']]);
     this.camTarget = this.thrain.root.position.clone().add(V3(-0.8, 0.6, 0));
     this.shake(0.4, 0.55);
     await g.wait(0.28);
@@ -1009,75 +999,6 @@ export class Prologue {
     this.sfx('drip', -2);
     await g.wait(1.15);
     this.onDone?.();
-  }
-
-  /** Cắt khung hình hiện tại của Malakor thành mảnh 3x3 điểm ảnh, vết nứt lan từ ngực ra; mảnh nóng trắng tím rồi nguội thành tro. */
-  shatter() {
-    const sp = this.malakor;
-    const img = sp.tex.image;
-    const c = document.createElement('canvas');
-    c.width = img.width; c.height = img.height;
-    const cx2 = c.getContext('2d');
-    cx2.drawImage(img, 0, 0);
-    const data = cx2.getImageData(0, 0, img.width, img.height).data;
-    const W = img.width, H = img.height, ps = sp.px, off = 34, flip = sp.flip;
-    const base = sp.root.position.clone();
-    const chest = { x: W * 0.5, y: H * 0.42 };
-    const maxD = Math.hypot(W, H) * 0.6;
-    const cs = 3;
-    const geo = new THREE.PlaneGeometry(cs * ps, cs * ps);
-    for (let py = 0; py < H; py += cs) for (let px = 0; px < W; px += cs) {
-      let op = 0;
-      for (let y = py; y < Math.min(py + cs, H); y++) for (let x = px; x < Math.min(px + cs, W); x++) if (data[(y * W + x) * 4 + 3] > 128) op++;
-      if (op < 3) continue;
-      const t = sp.tex.clone();
-      t.needsUpdate = true;
-      t.repeat.set((flip ? -cs : cs) / W, cs / H);
-      t.offset.set((flip ? px + cs : px) / W, 1 - (py + cs) / H);
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, transparent: true, side: THREE.DoubleSide }));
-      const cxp = px + cs * 0.5, cyp = py + cs * 0.5;
-      const lx = (flip ? W * 0.5 - cxp : cxp - W * 0.5) * ps;
-      const ly = (H * 0.5 - cyp + off) * ps;
-      m.position.copy(base).add(V3(lx, ly, 0.02));
-      this.scene.add(m);
-      const fc = { x: cxp - chest.x, y: cyp - chest.y };
-      const d = Math.hypot(fc.x, fc.y) / maxD;
-      const dir3 = V3(fc.x * (flip ? -1 : 1), -fc.y, rand(-6, 6)).normalize();
-      const heavy = Math.random() < 0.35;
-      const spd = heavy ? rand(1.2, 3.4) : rand(0.5, 1.6);
-      this.frags.push({
-        m, t: 0, delay: d * 0.55 + rand(0, 0.1), vel: dir3.multiplyScalar(spd).add(V3(0, heavy ? rand(0.6, 2.2) : rand(0.2, 0.7), 0)),
-        heavy, spin: rand(-7, 7), dur: heavy ? rand(1.1, 1.7) : rand(1.6, 2.6), home: m.position.clone(), phase: Math.random() * 6.28,
-      });
-    }
-  }
-
-  updateFrags(dt) {
-    const hot = new THREE.Color(2.1, 1.8, 2.4), mid = new THREE.Color(1.1, 0.95, 1.2), ash = new THREE.Color(0.4, 0.26, 0.55);
-    for (let i = this.frags.length - 1; i >= 0; i--) {
-      const f = this.frags[i];
-      f.t += dt;
-      const m = f.m;
-      if (f.t < f.delay) {
-        const k = f.t / Math.max(f.delay, 0.01);
-        m.position.copy(f.home).add(V3(rand(-0.012, 0.012), rand(-0.012, 0.012), 0).multiplyScalar(1 + k * 2));
-        const gg = 1.15 + 0.75 * k;
-        m.material.color.setRGB(gg, gg * 0.92, gg * 1.12);
-        continue;
-      }
-      const lt = f.t - f.delay, fr = Math.min(1, lt / f.dur);
-      if (f.heavy) { f.vel.y -= 9 * dt; f.vel.multiplyScalar(1 - 0.6 * dt); }
-      else { f.vel.y += 0.9 * dt; f.vel.x += Math.sin(lt * 3 + f.phase) * 0.8 * dt; f.vel.multiplyScalar(1 - 1.1 * dt); }
-      m.position.addScaledVector(f.vel, dt);
-      if (m.position.y < 0.03) { m.position.y = 0.03; f.vel.y = Math.abs(f.vel.y) * 0.25; f.vel.x *= 0.5; f.vel.z *= 0.5; }
-      m.rotation.z += f.spin * dt;
-      const col = fr < 0.12 ? hot.clone().lerp(mid, fr / 0.12) : mid.clone().lerp(ash, (fr - 0.12) / 0.88);
-      m.material.color.copy(col);
-      m.material.opacity = clamp(1 - Math.max(0, (fr - 0.6) / 0.4), 0, 1);
-      m.scale.setScalar(1 - 0.55 * fr);
-      if (Math.random() < 0.004) this.fx.ember(m.position, [0.86, 0.6, 1.0]);
-      if (fr >= 1) { this.scene.remove(m); m.material.map.dispose(); m.material.dispose(); this.frags.splice(i, 1); }
-    }
   }
 
   // ------------------------------------------------------------------ vòng lặp
@@ -1100,7 +1021,6 @@ export class Prologue {
       if (P.slashT > 0) P.slashT = Math.max(0, P.slashT - dt);
       this.fx.update(dt);
       this.comic.update(this.g.real);
-      this.updateFrags(dt);
       if (!this.lock) {
         this.updatePlayer(dt);
         this.updateEnemies(dt);
