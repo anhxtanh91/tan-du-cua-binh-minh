@@ -22,7 +22,7 @@ const css = /* css */`
 #ct-map input { flex: 1; accent-color: #c9a24a; }
 #ct-map button { font: inherit; color: #ffe8b0; background: #3a2a1c; border: 1px solid #c9a24a; border-radius: 4px; padding: 3px 12px; cursor: pointer; }
 `;
-const COL = { [G.nước]: [52, 104, 132], [G.cỏ]: [126, 146, 84], [G.đất]: [158, 132, 92], [G.bùn]: [112, 110, 102], [G.cuộiCũ]: [150, 138, 120], [G.cuội]: [178, 172, 160], [G.đáLát]: [198, 188, 166], [G.đáTrắng]: [230, 222, 202], [G.vườn]: [104, 148, 84], [G.cát]: [218, 198, 144], [G.ruộng]: [196, 176, 88], [G.lát]: [160, 160, 162] };
+const COL = { [G.nước]: [52, 104, 132], [G.cỏ]: [126, 146, 84], [G.đất]: [158, 132, 92], [G.bùn]: [112, 110, 102], [G.cuộiCũ]: [150, 138, 120], [G.cuội]: [178, 172, 160], [G.đáLát]: [198, 188, 166], [G.đáTrắng]: [230, 222, 202], [G.vườn]: [104, 148, 84], [G.cát]: [218, 198, 144], [G.ruộng]: [196, 176, 88], [G.lát]: [160, 160, 162], [G.đáRêu]: [186, 192, 160], [G.rừng]: [82, 116, 66] };
 const PHASE = (h) => (h < 5 ? 'Đêm khuya' : h < 7 ? 'Bình minh' : h < 11 ? 'Buổi sáng' : h < 13.5 ? 'Giữa trưa' : h < 17 ? 'Buổi chiều' : h < 19.5 ? 'Hoàng hôn' : h < 22 ? 'Buổi tối' : 'Đêm khuya');
 
 export class CityHud {
@@ -56,7 +56,9 @@ export class CityHud {
     for (const it of P.items) if (it.ship) { g.save(); g.translate(X(it.x), Z(it.z)); g.rotate(-it.ry); g.fillStyle = '#5c4028'; const L = /chiến|buôn|khơi/.test(it.id) ? 21 : /lớn/.test(it.id) ? 16 : 8; g.beginPath(); g.ellipse(0, 0, L, L * 0.3, 0, 0, 7); g.fill(); g.fillStyle = '#e8dcc0'; if (L > 12) for (const q of [-0.4, 0.1, 0.5]) g.fillRect(L * q, -L * 0.25, 2, L * 0.5); g.restore(); }
     for (const h of P.houses) { const w = h.w * k, e = h.d * k, x = -w / 2, z = -e / 2; g.save(); g.translate(X(h.x), Z(h.z)); g.rotate(-h.ry); g.fillStyle = 'rgba(30,20,10,0.35)'; g.fillRect(x + 1, z + 2, w, e); g.fillStyle = h.it.roof ?? '#7a6248'; g.fillRect(x, z, w, e); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x, z, w, e * 0.45); g.strokeStyle = 'rgba(30,18,10,0.7)'; g.strokeRect(x + 0.5, z + 0.5, w - 1, e - 1); g.restore(); }
     for (const it of P.items) if (it.id.startsWith('rào lụp xụp')) { const w = 2.6 * it.sx * k + 1; g.save(); g.translate(X(it.x), Z(it.z)); g.rotate(-it.ry); g.fillStyle = '#2c2118'; g.fillRect(-w / 2, -1.5, w, 3); g.fillStyle = '#a08a68'; g.fillRect(-w / 2, -0.75, w, 1.5); g.restore(); }
-    for (const it of P.items) if (it.wall !== undefined) { g.save(); g.translate(X(it.x), Z(it.z)); g.rotate(-it.ry); const wood = it.wall === 3, T = [4, 3, 2.6, 2.2][it.wall] * k; if (it.id.startsWith('tường')) { const w = 8 * it.sx * k + 1; g.fillStyle = '#4c4844'; g.fillRect(-w / 2, -T / 2 - 1, w, T + 2); g.fillStyle = ['#a49a8a', '#b0a898', '#cfc6b2', '#8f6a42'][it.wall]; g.fillRect(-w / 2, -T / 2, w, T); } else if (it.id.startsWith('tháp')) { g.fillStyle = '#4c4844'; g.beginPath(); g.arc(0, 0, T, 0, 7); g.fill(); g.fillStyle = wood ? '#6a4e34' : '#5f7390'; g.beginPath(); g.arc(0, 0, T - 1.5, 0, 7); g.fill(); } else { if (wood) g.scale(0.72, 0.62); g.fillStyle = '#4c4844'; g.fillRect(-9 * k, -3.6 * k, 18 * k, 7.2 * k); g.fillStyle = wood ? '#9c7448' : '#c0b49c'; g.fillRect(-8.6 * k, -3.2 * k, 17.2 * k, 6.4 * k); g.fillStyle = '#8a5a34'; g.fillRect(-3 * k, -3.6 * k, 6 * k, 7.2 * k); } g.restore(); }
+    for (const it of P.items) if (it.wall !== undefined) { g.save(); g.translate(X(it.x), Z(it.z)); g.rotate(-it.ry); const wood = it.wall >= 3, T = [4, 3, 2.6, 2.2, 3.4][it.wall] * k; if (it.id.startsWith('tường')) { const w = 8 * it.sx * k + 1; g.fillStyle = '#4c4844'; g.fillRect(-w / 2, -T / 2 - 1, w, T + 2); g.fillStyle = ['#a49a8a', '#b0a898', '#cfc6b2', '#8f6a42', '#4f7a3e'][it.wall]; g.fillRect(-w / 2, -T / 2, w, T); } else if (/^(tháp|cây canh)/.test(it.id)) { g.fillStyle = '#4c4844'; g.beginPath(); g.arc(0, 0, T, 0, 7); g.fill(); g.fillStyle = it.wall === 4 ? '#6f9a50' : wood ? '#6a4e34' : '#5f7390'; g.beginPath(); g.arc(0, 0, T - 1.5, 0, 7); g.fill(); } else { if (wood) g.scale(0.72, 0.62); g.fillStyle = '#4c4844'; g.fillRect(-9 * k, -3.6 * k, 18 * k, 7.2 * k); g.fillStyle = wood ? '#9c7448' : '#c0b49c'; g.fillRect(-8.6 * k, -3.2 * k, 17.2 * k, 6.4 * k); g.fillStyle = '#8a5a34'; g.fillRect(-3 * k, -3.6 * k, 6 * k, 7.2 * k); } g.restore(); }
+    // thành phố trong rừng: tán cây trải trên bản đồ, Đại Thụ to nhất
+    if (site.forest) for (const it of P.items) { const r = it.id === 'đại thụ' ? 11 : it.id.startsWith('cổ thụ') ? 2.6 : it.id.startsWith('cây rừng') ? 2.4 : it.id.startsWith('cây non') ? 1.4 : 0; if (r) { g.fillStyle = 'rgba(20,34,16,0.4)'; g.beginPath(); g.arc(X(it.x) + 1, Z(it.z) + 1.5, r * k, 0, 7); g.fill(); g.fillStyle = it.roof ?? '#6b9650'; g.beginPath(); g.arc(X(it.x), Z(it.z), r * k * 0.92, 0, 7); g.fill(); } }
     return c;
   }
   get open() { return this.big.style.display === 'block'; }
@@ -102,7 +104,7 @@ export class CityHud {
     this.el.appendChild(el); this.says.push({ p, el, left: secs });
   }
   bubbles(dt, project) {
-    this.says = this.says.filter((s) => { if ((s.left -= dt) <= 0 || s.p.hidden) { s.el.remove(); return false; } const q = project(s.p.x, s.p.y + 2 * (s.p.sheet === 'girl' || s.p.sheet === 'boy1' ? 0.72 : 1), s.p.z); s.el.style.left = q.x + 'px'; s.el.style.top = q.y + 'px'; s.el.style.opacity = Math.min(1, s.left * 4); return true; });
+    this.says = this.says.filter((s) => { if ((s.left -= dt) <= 0 || s.p.hidden) { s.el.remove(); return false; } const q = project(s.p.x, s.p.y + 2 * (/girl|boy/.test(s.p.sheet) ? 0.72 : 1), s.p.z); s.el.style.left = q.x + 'px'; s.el.style.top = q.y + 'px'; s.el.style.opacity = Math.min(1, s.left * 4); return true; });
   }
   dispose() { this.el.remove(); this.big.remove(); }
 }
