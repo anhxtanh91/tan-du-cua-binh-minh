@@ -16,7 +16,7 @@ import { grow, small } from './grow.js';
 import { reclaim } from './reclaim.js';
 import { fitShore } from './shorefit.js';
 import { BEACH } from './sea.js';
-import { PLANS, SHORES, cleared, home, roads, turnMap, within } from './towns.js';
+import { PLANS, SHORES, cleared, home, turnMap, within } from './towns.js';
 import { onTrail, turned } from './turn.js';
 
 const DRAFT = 'tdbm_map_ch1';
@@ -111,7 +111,7 @@ export class WorldMap {
   }
   /** Cây cỏ có sẵn dưới chân thành phố và trên đường vào cổng, và chỗ thành phố khoét ra làm biển, thì ẩn; dời thành phố đi thì mọc lại. */
   clearTowns() {
-    const back = [], gone = [], hid = this.townHid ??= new Set(), P = this.prefabs, lines = roads(this.towns), out = (e) => cleared(this.towns, lines, e.at.x, e.at.z) || (e.at.x > 50 && onTrail(e.at.x, e.at.z, 2.2, lines))
+    const back = [], gone = [], hid = this.townHid ??= new Set(), P = this.prefabs, out = (e) => cleared(this.towns, e.at.x, e.at.z) || (e.at.x > 50 && onTrail(e.at.x, e.at.z, 2.2))
       || this.terrain.get(Math.round(e.at.x / CELL), Math.round(e.at.z / CELL))?.q > BEACH;      // chỗ vừa khoét thành biển
     for (const e of hid) if (this.removed.has(e.ref) || !out(e)) { if (!this.removed.has(e.ref)) P.setHidden(e, false, { setRemoved: (l) => back.push(...l) }); hid.delete(e); }
     for (const e of P.ents.values()) if (e.sprite && !e.off && out(e)) { P.setHidden(e, true, { setRemoved: (l) => gone.push(...l) }); hid.add(e); }

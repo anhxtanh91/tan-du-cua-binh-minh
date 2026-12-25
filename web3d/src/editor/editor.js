@@ -273,7 +273,7 @@ export class Editor {
     const pass = h('button', SaveManager.has_item('item_dawnlight_pass') ? 'on' : '', 'Có giấy thông hành');
     pass.onclick = () => { pass.blur(); const on = !SaveManager.has_item('item_dawnlight_pass'); if (on) SaveManager.give_item('item_dawnlight_pass', true); else SaveManager.take_item('item_dawnlight_pass'); pass.classList.toggle('on', on); };
     towns.appendChild(pass);
-    b.append(towns, h('div', 'note', 'Cả thành phố là một khối: ở tab Chọn, giữ chuột vào thành phố rồi kéo, hoặc bấm nút trên. Đường và cầu tự nối theo cổng; cây, đất đã tô và đồ vật ở chỗ mới được dọn đi. Nút "Có giấy thông hành" chỉ để chơi thử: bật thì lính gác cho Kael vào trấn.'));
+    b.append(towns, h('div', 'note', 'Cả thành phố là một khối: ở tab Chọn, giữ chuột vào thành phố rồi kéo, hoặc bấm nút trên. Đường không tự nối, hãy tô bằng cọ đường ở tab Địa hình; cây, đất đã tô và đồ vật ở chỗ mới được dọn đi. Nút "Có giấy thông hành" chỉ để chơi thử: bật thì lính gác cho Kael vào trấn.'));
     b.appendChild(h('h4', '', 'Xoay vật sắp đặt'));
     this.angleBox(b);
     const v = h('div', 'row'), t = h('button', this.vary ? 'on' : '', 'Cây đá to nhỏ ngẫu nhiên');
@@ -341,8 +341,8 @@ export class Editor {
   putTown() {
     const { id } = this.townMove, { x, z } = this.ch.towns.get(id).group.position;
     this.townMove = null; this.hint.textContent = HINT[this.tab];
-    // nối lại đường mất vài giây: cho dòng báo kịp hiện ra trước
-    this.say('Đang đặt ' + NAMES[id] + ' và nối lại đường…');
+    // dọn đất chỗ mới mất vài giây: cho dòng báo kịp hiện ra trước
+    this.say('Đang đặt ' + NAMES[id] + '…');
     setTimeout(() => { this.swap(moveTown(JSON.parse(JSON.stringify(this.map)), id, x, z)); this.say('Đã dời ' + NAMES[id] + '. Quay lại (Ctrl+Z) để trả về chỗ cũ'); }, 60);
   }
   mobTab(b) {
