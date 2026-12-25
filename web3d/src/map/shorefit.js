@@ -8,7 +8,8 @@ const SAND = 3;
 export const inBay = ({ edge }, t, x, z) => edge(t.x - x, z - t.z) < FAR + 4;
 
 /** T: địa hình; t: {x, z, tâm làng}; plan: {A, B, edge, shore, sand}; home: đang ở chỗ mặc định. */
-export function fitShore(T, t, { A, B, edge, shore, sand }, home) {
+export function fitShore(T, t, { A, B, edge, shore, sand, QUAY }, home) {
+  if (QUAY && home) return;                 // bờ có sẵn đã uốn theo bến (south.js)
   const r = 6, box = [t.x - A - r, t.z - B - r, t.x + A + r, t.z + B + r].map((v) => Math.round(v / CELL)), full = BARE.map((_, i) => (i === SAND ? 1 : 0));
   for (let iz = box[1]; iz <= box[3]; iz++) for (let ix = box[0]; ix <= box[2]; ix++) {
     // mặt bằng của làng lật trái phải so với toạ độ bản đồ (townsite.js)
@@ -16,7 +17,7 @@ export function fitShore(T, t, { A, B, edge, shore, sand }, home) {
     if (e > r - 1 || ix * CELL < LAND.x0) continue;
     const s = shore(x, z), v = T.get(ix, iz), sea = v?.q !== undefined;
     if (!home && e < 0 && s > 0) { const q = Math.min(FAR, s); T.set(ix, iz, { d: -seaBed(q), b: 0, w: q > BEACH + 0.01, s: SEA, q, p: full }); continue; }
-    if (sea && (home || e >= 0)) continue;
+    if ((sea && (home || e >= 0)) || QUAY) continue;
     // cát thu hẹp dần về mép làng cho khớp bãi cũ
     const wide = 1.2 + (sand(x, z) - 1.2) * Math.min(1, Math.max(0, (r - 1 - e) / 14)), c = Math.min(1, cover(Math.max(0, -s), wide));
     if (sea) T.set(ix, iz, { d: 0, b: 0, w: false, s: WATER, p: coat(BARE, SAND, c) });
@@ -26,5 +27,7 @@ export function fitShore(T, t, { A, B, edge, shore, sand }, home) {
     }
   }
   if (!home) shapeSea(T, box, CELL, (ix) => ix * CELL < LAND.x0);
+  // chân bến đá: nước sâu ngay, không có bãi thoải
+  if (QUAY) for (let iz = box[1]; iz <= box[3]; iz++) for (let ix = box[0]; ix <= box[2]; ix++) { const x = t.x - ix * CELL, z = iz * CELL - t.z; if (x < QUAY.x + 0.8 && Math.abs(z) <= QUAY.z && edge(x, z) < 0) T.set(ix, iz, { d: -seaBed(FAR), b: 0, w: true, s: SEA, q: FAR, p: full }); }
   T.flush();
 }

@@ -11,7 +11,7 @@ const K = 2, X0 = LAND.x0, Z0 = LAND.z0 - 6, TILT = Math.PI / 3;       // 2 đi�
 export const CHART = { w: (LAND.x1 - X0) * K, h: (LAND.z1 + 6 - Z0) * K, img: null, version: 0, labels: [] };
 /** Tấm bản đồ soi gương trái phải như khung hình chơi: x nhỏ nằm bên phải. */
 export const chartAt = (x, z) => ({ x: (LAND.x1 - x) * K, y: (z - Z0) * K });
-const PLACES = [['Dãy Photonic', 260, -905, 1.1], ['Rừng Dawnlight', -84, 2, 1], ['Peacehaven', 0, -34, 1.15], ['Rừng Blackmist', 40, -300, 1], ['Sông Photonic', 128, -150, 0.8], ['Biển Đông', -330, -330, 1.2], ['Biển Nam', 100, 118, 1]];
+const PLACES = [['Dãy Photonic', 260, -905, 1.1], ['Rừng Dawnlight', -84, 2, 1], ['Peacehaven', 0, -34, 1.15], ['Rừng Blackmist', 40, -300, 1], ['Sông Photonic', 128, -150, 0.8], ['Biển Đông', -330, -330, 1.2], ['Biển Nam', 100, 118, 1], ['Biển Tây', 1560, -420, 1.1], ['Dãy Photonic', 1180, -905, 1.1]];
 
 /** Chụp lại bản đồ. Vẽ qua cùng loại đệm với khung hình chơi nên không phải biên dịch lại shader. */
 export function drawChart(ch) {

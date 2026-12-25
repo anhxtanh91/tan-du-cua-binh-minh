@@ -1,5 +1,5 @@
 // Lấn biển: dời bờ biển phía tây ra theo một đường cong, để chỗ đất sau bờ đủ rộng cho một thành phố.
-import { BARE, CELL, WATER, cover } from './terrain.js';
+import { BARE, CELL, WATER, cover, key } from './terrain.js';
 import { COAST, LAND } from './frontier.js';
 import { FAR, shapeSea } from './sea.js';
 
@@ -16,14 +16,14 @@ export function reclaim(T, line) {
     return best * s;
   };
   for (let iz = Math.ceil(z0 / CELL); iz * CELL <= z1; iz++) for (let ix = Math.ceil(x0 / CELL); ix * CELL <= x1; ix++) {
-    const e = T.v.get(ix + 2048 + (iz + 2400) * 4096);
+    const e = T.v.get(key(ix, iz));
     if (!e || (e.q === undefined && !(e.p[3] > 0))) continue;
     const s = side(ix * CELL, iz * CELL), end = Math.min(1, Math.min(iz * CELL - z0, z1 - iz * CELL) / 26), wide = 9 * (1 - end) ** 2;      // gần hai đầu bãi cát thu dần cho khớp bãi cũ
     const p = e.p.map((v, i) => (i === 3 ? Math.min(v, 1 - cover(s + wide, 0)) : v));
     if (s > 0) { if (e.q !== undefined && s < FAR + 1) T.set(ix, iz, { ...e, q: Math.min(e.q, s), p }); continue; }
     if (e.q === undefined) { T.set(ix, iz, { ...e, p }); continue; }
     // ngoài cột COAST không có mặt đất gốc nên đỉnh nào cũng phải ghi lại; phía trong thì trả về cỏ có sẵn
-    T.set(ix, iz, ix * CELL <= COAST + CELL || p[3] > 0.02 || T.native.has(ix + 2048 + (iz + 2400) * 4096) ? { d: 0, b: 0, w: false, s: WATER, p: BARE.map((_, i) => p[i] * (i === 3 ? 1 : 0)) } : null);
+    T.set(ix, iz, ix * CELL <= COAST + CELL || p[3] > 0.02 || T.native.has(key(ix, iz)) ? { d: 0, b: 0, w: false, s: WATER, p: BARE.map((_, i) => p[i] * (i === 3 ? 1 : 0)) } : null);
   }
   shapeSea(T, [Math.floor(x0 / CELL), Math.floor(z0 / CELL), Math.ceil(x1 / CELL), Math.ceil(z1 / CELL)], CELL, (ix) => ix * CELL < LAND.x0);
   T.flush();

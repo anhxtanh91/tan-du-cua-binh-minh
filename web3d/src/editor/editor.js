@@ -65,6 +65,7 @@ const HINT = {
   mobs: 'Bấm xuống đất để đặt chỗ ra quái. Bấm vào chỗ đã đặt để chọn, Delete để xoá',
 };
 
+const TOP = 1300;                            // máy quay của chế độ xây dựng lên cao tới đây: thấy trọn bản đồ
 export class Editor {
   constructor(ch) {
     this.ch = ch;
@@ -91,7 +92,7 @@ export class Editor {
     if (!this.el) this.buildUi();
     this.el.style.display = '';
     ch.g.ui.root.style.display = 'none';
-    this.old = { fov: c.fov, far: c.far };
+    this.old = { fov: c.fov, near: c.near, far: c.far };
     if (!this.seen) { this.seen = true; this.pos.set(p.x, p.y + 11, p.z + 11); }
     c.fov = 45; c.updateProjectionMatrix();
     this.map.clearMobs();
@@ -420,8 +421,10 @@ export class Editor {
     if (!k.has('ControlLeft') && !k.has('ControlRight')) { this.pos.x += (x * c + z * s) * v; this.pos.z += (z * c - x * s) * v; this.pos.y += y * v; }
     this.pos.x = THREE.MathUtils.clamp(this.pos.x, LAND.x0, LAND.x1); this.pos.z = THREE.MathUtils.clamp(this.pos.z, LAND.z0, LAND.z1 + 20);
     const g = this.map.terrain.sample(this.pos.x, this.pos.z)?.y ?? 0;
-    this.pos.y = THREE.MathUtils.clamp(this.pos.y, g + 0.8, 90);
-    const cam = this.ch.camera;
+    this.pos.y = THREE.MathUtils.clamp(this.pos.y, g + 0.8, TOP);
+    const cam = this.ch.camera, near = Math.max(this.old.near, this.pos.y * 0.02), far = Math.max(this.old.far, this.pos.y * 3.5);
+    // lên cao thì đẩy tầm nhìn ra xa, và đẩy mặt cắt gần theo để các lớp đất sát nhau không nhấp nháy
+    if (Math.abs(cam.near / near - 1) > 0.05 || Math.abs(cam.far / far - 1) > 0.05) { cam.near = near; cam.far = far; cam.updateProjectionMatrix(); }
     cam.position.copy(this.pos);
     cam.rotation.set(-this.pitch, this.yaw, 0, 'YXZ');
     cam.updateMatrixWorld();
@@ -441,7 +444,7 @@ export class Editor {
     ch.weather.update(dt, mid, true, true);
     ch.towns.survey(mid, this.clock);
     ch.light(true, mid, lights);
-    ch.fog.density *= 0.35;
+    ch.fog.density *= 0.35 * Math.min(1, 60 / this.pos.y) ** 1.5;
     const u = ch.g.post.uniforms;
     u.dof_strength.value = 0; u.vignette_strength.value = 0;
     shared.uPlayerScr.value.set(-1e5, -1e5);
@@ -454,10 +457,10 @@ export class Editor {
   /** Điểm chạm mặt đất của tia nhìn qua toạ độ màn hình m. */
   ground(m) {
     this.rc.setFromCamera(m, this.ch.camera);
-    const T = this.map.terrain, r = this.rc.ray, hit = T.bvh.raycastFirst(r, THREE.DoubleSide, 0, 400);
+    const T = this.map.terrain, r = this.rc.ray, hit = T.bvh.raycastFirst(r, THREE.DoubleSide, 0, 4000);
     if (T.empty) return hit?.point ?? null;
     const p = new THREE.Vector3(), end = (hit?.distance ?? 200) + 20;
-    for (let t = 0; t < end; t += 0.2) {
+    for (let t = Math.max(0, (r.origin.y - 45) / Math.max(1e-3, -r.direction.y)); t < end; t += 0.2) {      // cao hơn đỉnh núi thì chưa thể chạm gì
       const past = hit && t >= hit.distance;
       if (past) { const s = T.sample(hit.point.x, hit.point.z); if (!s || Math.abs(hit.point.y - s.b) > 0.6) return hit.point; }
       r.at(t, p);
@@ -490,7 +493,7 @@ export class Editor {
   /** Vật dưới con trỏ: vật đặt thêm hoặc vật có sẵn. */
   under() {
     this.rc.setFromCamera(this.mouse, this.ch.camera);
-    const r = this.rc.ray, v = new THREE.Vector3(), g = this.ground(this.mouse), max = g ? g.distanceTo(r.origin) + 1.5 : 300;
+    const r = this.rc.ray, v = new THREE.Vector3(), g = this.ground(this.mouse), max = g ? g.distanceTo(r.origin) + 1.5 : Math.max(300, this.pos.y * 3);
     let best = null, bd = max;
     const test = (box, res) => {
       if (!r.intersectBox(box, v)) return;

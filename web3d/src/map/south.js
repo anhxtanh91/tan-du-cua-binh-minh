@@ -1,12 +1,14 @@
 // Đất phía bắc Peacehaven: mũi đất và vịnh ở bờ đông, đường xuyên rừng Blackmist đi Sylvalen, đường đi kinh đô Aurelia; và bờ biển phía nam làng.
 // Số liệu bờ vịnh, đường, lùm rừng viết theo toạ độ của bản đồ cũ, hồi còn đi từ bắc xuống nam; back() đổi z qua lại giữa hai bản đồ.
 // Đường và nhà nằm trong public/map/ch1.json nên sửa được bằng F2; file này lo bờ vịnh và cây.
+import { QUAY as PORT, beach as westBeach } from '../city/coast.js';
+
 export const SOUTH = 170;
 /** z của bản đồ cũ <-> z bây giờ, cho phần đất phía bắc làng. */
 export const back = (z) => -10 - z;
 
 /** Tên vùng ở phần đất phía bắc và bờ biển nam, null nếu còn quanh làng. */
-export const southName = (x, z) => { const o = back(z); return z > 84 ? 'Bờ Biển Nam' : o < SOUTH - 60 ? (x > 120 ? 'Đường Đi Aurelia' : null) : x < -196 && !(x > -290 && o > 100 && o < 255) ? 'Biển Đông' : o > 610 ? 'Chân Núi Photonic' : x < -96 && o < 255 ? 'Mũi Đất Phía Đông' : x > 136 ? 'Đồng Cỏ Dawnlight' : o < 262 ? 'Đồng Cỏ Peacehaven' : 'Rừng Blackmist'; };
+export const southName = (x, z) => { const o = back(z); return x > 930 ? (z > 84 ? 'Bờ Biển Nam' : z < -700 ? 'Chân Núi Photonic' : 'Đồng Cỏ Phía Tây') : z > 84 ? 'Bờ Biển Nam' : o < SOUTH - 60 ? (x > 120 ? 'Đường Đi Aurelia' : null) : x < -196 && !(x > -290 && o > 100 && o < 255) ? 'Biển Đông' : o > 610 ? 'Chân Núi Photonic' : x < -96 && o < 255 ? 'Mũi Đất Phía Đông' : x > 136 ? 'Đồng Cỏ Dawnlight' : o < 262 ? 'Đồng Cỏ Peacehaven' : 'Rừng Blackmist'; };
 
 /** Bờ vịnh (mép cỏ), đi vòng quanh mặt nước; phía tây thông ra biển. */
 const BAY = [[-260, 226], [-205, 227], [-180, 229], [-155, 229.5], [-128, 229], [-106, 222], [-86, 211], [-62, 207], [-42, 214], [-30, 230], [-31, 250], [-44, 268], [-66, 284], [-94, 300], [-122, 322], [-150, 348], [-176, 366], [-205, 374], [-260, 376]];
@@ -21,7 +23,11 @@ export const ROADS = {
 const GROVES = [[25, 206, 13, 32], [-68, 178, 13, 26], [-168, 184, 11, 18], [120, 232, 15, 34], [92, 196, 11, 20], [70, 262, 13, 30], [150, 270, 13, 28], [-4, 268, 15, 44], [-32, 290, 18, 60], [14, 304, 18, 64], [-64, 316, 18, 60], [44, 332, 22, 84], [-14, 340, 22, 88], [-100, 346, 18, 58], [10, 376, 24, 100], [-52, 382, 20, 72], [72, 366, 24, 96], [120, 350, 20, 66], [120, 386, 18, 54], [-128, 378, 20, 60], [166, 356, 16, 40], [186, 384, 14, 30]];
 
 /** Mép cỏ của bờ biển nam, từ chỗ giáp bờ có sẵn đi về phía x lớn. Chỉ dùng cho z > OPEN. */
-const COASTLINE = [[-138, 47], [-125, 55], [-114, 65], [-105, 78], [-94, 90], [-76, 99], [-50, 103], [-20, 100], [14, 105], [55, 102], [105, 107], [160, 102], [205, 105], [260, 104], [315, 100], [370, 103], [430, 106], [490, 115], [550, 119], [610, 120], [670, 117], [730, 111], [790, 106], [850, 103], [910, 105], [1010, 103]], OPEN = 78, END = 130;
+const COASTLINE = [[-138, 47], [-125, 55], [-114, 65], [-105, 78], [-94, 90], [-76, 99], [-50, 103], [-20, 100], [14, 105], [55, 102], [105, 107], [160, 102], [205, 105], [260, 104], [315, 100], [370, 103], [430, 106], [490, 115], [550, 119], [610, 120], [670, 117], [730, 111], [790, 106], [850, 103], [910, 105], [1010, 103], [1080, 104], [1150, 108], [1220, 109], [1290, 108], [1350, 104], [1400, 95], [1438, 80], [1462, 58], [1474, 30],
+  // bờ tây, đi lên phía bắc; ngang cảng Aethelport thì mép bến đá thay (quay), dời cảng đi thì bờ cát hiện lại
+  ...Array.from({ length: 64 }, (_, i) => [1290 + westBeach(174 - i * 6), 14 - i * 6]), [1476, -384], [1486, -398], [1508, -412], [1545, -424], [1600, -431], [1700, -436]], OPEN = 78, END = 130, WESTERN = 1400;
+/** Trước bến đá của cảng Aethelport (tâm mặc định, xem towns.js) nước sâu ngay chân bến, không có bãi. */
+const quay = (x, z) => (x > 1450 && Math.abs(z + 160) <= PORT.z ? (x > 1290 - PORT.x - 0.8 ? 40 : -40) : null);
 
 const smooth = (BAY) => {
   const out = [], n = BAY.length;
@@ -33,7 +39,8 @@ const smooth = (BAY) => {
   return out;
 };
 /** Đường bờ khép kín ngoài khơi; open: bao nhiêu cạnh cuối là chỗ khép, không phải bờ. */
-const HARBOUR = { curve: smooth(BAY), open: 1 }, SEASIDE = { curve: [...smooth(COASTLINE), [1010, 400], [-460, 400], [-460, 47]], open: 4 };
+/** Khung khép ngoài khơi đi qua ba góc cuối. */
+const HARBOUR = { curve: smooth(BAY), open: 1 }, SEASIDE = { curve: [...smooth(COASTLINE), [1700, 400], [-460, 400], [-460, 47]], open: 4 };
 /** Khoảng cách từ mép cỏ của bờ: dương là phía nước, âm là trên bờ. */
 function depth({ curve, open }, x, z) {
   let best = 1e9, side = false;
@@ -41,6 +48,7 @@ function depth({ curve, open }, x, z) {
     const [ax, az] = curve[i], [bx, bz] = curve[(i + 1) % curve.length];
     if (az > z !== bz > z && x < ax + ((z - az) * (bx - ax)) / (bz - az)) side = !side;
     if (i + open >= curve.length) continue;
+    if (Math.max(ax < bx ? ax - x : bx - x, x - (ax < bx ? bx : ax)) ** 2 > best && (ax - x) * (bx - x) > 0) continue;      // cả khúc nằm xa hơn chỗ gần nhất đã biết
     const ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))), dx = ax + ex * t - x, dz = az + ez * t - z;
     best = Math.min(best, dx * dx + dz * dz);
   }
@@ -49,12 +57,22 @@ function depth({ curve, open }, x, z) {
 /** Bờ vịnh, theo toạ độ của bản đồ cũ. */
 export const bayDepth = (x, z) => depth(HARBOUR, x, z);
 /** Bờ biển nam, theo toạ độ bây giờ; phía bắc mốc OPEN thì bờ do bản đồ JSON lo. */
-export const seaside = (x, z) => (z < OPEN ? -1e3 : depth(SEASIDE, x, z));
+export const seaside = (x, z, docked = true) => (z < OPEN && x < WESTERN ? -1e3 : (docked ? quay(x, z) : null) ?? depth(SEASIDE, x, z));
 /** Các đỉnh lưới của vịnh và bãi cát quanh nó: gọi f(ix, iz, q) với mọi đỉnh có q > lo. */
 export function eachBay(cell, x0, lo, f) {
-  blocks(cell, [x0, 200, -60, 380], bayDepth, x0, lo, (ix, iz, q) => f(ix, back(iz * cell) / cell, q));
-  blocks(cell, [x0, OPEN, 1002, END + 2], seaside, x0, lo, f);
+  const l = SEEN.bay ??= keep((g) => {
+    blocks(cell, [x0, 200, -60, 380], bayDepth, x0, lo, (ix, iz, q) => g(ix, back(iz * cell) / cell, q));
+    blocks(cell, [x0, OPEN, 1464, END + 2], seaside, x0, lo, g); blocks(cell, [WESTERN, 32, 1464, OPEN], seaside, WESTERN, lo, g);
+  });
+  for (let i = 0; i < l.length; i += 3) f(l[i], l[i + 1], l[i + 2]);
 }
+/** Góc biển tây nam từ (x0, z0) tới (x1, z1): mọi đỉnh chưa ra tới khơi, kể cả đất liền. docked: cảng Aethelport đang đứng ở đó. */
+export function eachWest(cell, [x0, z0, x1, z1], docked, f) {
+  const l = SEEN[`tây ${docked}`] ??= keep((g) => blocks(cell, [x0, z0, x1, z1], (x, z) => seaside(x, z, docked), x0, -1e4, (ix, iz, q) => { if (q < 12) g(ix, iz, q); }));
+  for (let i = 0; i < l.length; i += 3) f(l[i], l[i + 1], l[i + 2]);
+}
+// đo một lần rồi nhớ: bờ gốc dựng lại mỗi lần nạp bản đồ
+const SEEN = {}, keep = (each) => { const o = []; each((...e) => o.push(...e)); return o; };
 function blocks(cell, [ax, az, bx1, bz1], bayDepth, x0, lo, f) {
   const B = 8;         // đo thô từng khối trước: khối ở sâu trong đất hay giữa vịnh thì khỏi đo từng đỉnh
   for (let bz = Math.floor(az / cell / B); bz * B * cell < bz1; bz++) for (let bx = Math.floor(ax / cell / B); bx * B * cell < bx1; bx++) {
@@ -63,7 +81,7 @@ function blocks(cell, [ax, az, bx1, bz1], bayDepth, x0, lo, f) {
     for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) {
       const ix = bx * B + i, iz = bz * B + j;
       if (ix * cell < x0) continue;
-      const q = mid > 12 + r ? 12 : bayDepth(ix * cell, iz * cell);
+      const q = mid > 12 + r ? 12 : mid < -12 - r ? mid : bayDepth(ix * cell, iz * cell);
       if (q > lo) f(ix, iz, q);
     }
   }

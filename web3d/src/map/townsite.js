@@ -1,10 +1,11 @@
-// Các thành phố đứng trong bản đồ lớn của Chương 1 (Dawnlight, Sylvalen, Aurelia, Bến Thuyền Gió). Mọi thứ của một nơi (nhà, đất, dân, đèn, va chạm) tính theo toạ độ riêng, gốc ở tâm;
+// Các thành phố đứng trong bản đồ lớn của Chương 1 (Dawnlight, Sylvalen, Aurelia, Bến Thuyền Gió, Aethelport). Mọi thứ của một nơi (nhà, đất, dân, đèn, va chạm) tính theo toạ độ riêng, gốc ở tâm;
 // cả nơi đó là một THREE.Group nên dời đi đâu cũng được. Khung hình của Chương 1 soi gương trái phải (engine/mirror.js) nên nhóm này cũng lật x (SIDE = -1): hai lần lật thành ra đúng như trang riêng. Bộ dựng là src/city, chung với các trang riêng dawnlight.html, sylvalen.html.
 // src/city đọc số liệu của nơi đang mở (city/site.js), nên hàm nào của TownSite đụng tới nó cũng phải gọi open(this.site) trước.
 import * as THREE from 'three';
 import { Batch, night } from '../city/batch.js';
 import { TexArray } from '../city/cityTex.js';
 import { Bubbles } from '../city/cityHud.js';
+import { G } from '../city/kit.js';
 import { Crowd, dir8 } from '../city/crowd.js';
 import { townFx } from '../city/fx.js';
 import { buildGround } from '../city/ground.js';
@@ -13,10 +14,12 @@ import { height, open, site } from '../city/site.js';
 import { TREES } from '../city/trees.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import { AURELIA } from '../aurelia/aurelia.js';
+import { AETHELPORT } from '../city/aethelport.js';
 import { BENGIO } from '../bengio/bengio.js';
 import { DAWNLIGHT } from '../dawnlight/dawnlight.js';
 import { SYLVALEN } from '../sylvalen/sylvalen.js';
 import { mirror } from '../engine/mirror.js';
+import { CELL as GRID } from './terrain.js';
 import { PLANS, onRoad } from './towns.js';
 
 const SIDE = -1;
@@ -33,6 +36,8 @@ const KINDS = {
   aurelia: { site: AURELIA, strict: false, rim: 44, mine: (x, z, e) => e < 42 },
   // sàn tre ngoài biển và bãi cát; đất và biển bên dưới là của bản đồ
   bengio: { site: BENGIO, strict: false, rim: 6, mine: (x, z, e) => e < 8 },
+  // hào nước, cầu qua hào và tàu đậu trước bến
+  aethelport: { site: AETHELPORT, strict: false, rim: 24, mine: (x, z, e) => e < 23 },
 };
 
 export class TownSite {
@@ -75,6 +80,14 @@ export class TownSite {
     this.place(at.x, at.z);
     ch.world.zoneGroup('').add(this.group);
     this.show(false);
+  }
+  /** Các ô lưới bản đồ [ix, iz] nằm trên hào nước, bến trong phố. */
+  moat() {
+    if (!this.site.moat) return [];
+    open(this.site);
+    const [x0, x1, half] = this.site.moat, { x: X, z: Z } = this.group.position, o = [];
+    for (let iz = Math.ceil((Z - half) / GRID); iz * GRID < Z + half; iz++) for (let ix = Math.ceil((X - x1) / GRID); ix * GRID < X - x0; ix++) if (this.world.kind(X - (ix + 0.5) * GRID, (iz + 0.5) * GRID - Z) === G.nước) o.push([ix, iz]);
+    return o;
   }
   place(x, z) { this.group.position.set(x, 0, z); this.group.scale.x = SIDE; this.group.updateMatrixWorld(true); this.seen = null; }
   local(p, out) { return out.set(SIDE * (p.x - this.group.position.x), p.y, p.z - this.group.position.z); }
@@ -211,7 +224,9 @@ export class Towns {
   /** ids nạp lần lượt chứ không cùng lúc, vì city/site.js chỉ mở được một nơi mỗi lúc. */
   static async load() { const t = new Towns(); t.list = []; for (const id in KINDS) t.list.push(await TownSite.load(id)); return t; }
   get(id) { return this.list.find((t) => t.id === id); }
-  start(ch, towns) { for (const t of towns) this.get(t.id)?.start(ch, t); }
+  start(ch, towns) { this.terrain = ch.map.terrain; for (const t of towns) this.get(t.id)?.start(ch, t); this.dig(); }
+  /** Khoét mặt đất của bản đồ ở chỗ có hào nước. Kéo thành phố bằng chuột thì chờ thả ra mới gọi. */
+  dig() { this.terrain.punch(this.list.flatMap((t) => t.moat())); }
   /** Bản đồ vừa nạp lại: đứng vào chỗ mới. */
   settle(towns) { for (const t of towns) this.get(t.id)?.place(t.x, t.z); }
   floor(x, z) { for (const t of this.list) { const y = t.floor(x, z); if (y !== null) return y; } return null; }

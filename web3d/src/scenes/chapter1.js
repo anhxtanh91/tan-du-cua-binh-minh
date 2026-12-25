@@ -101,7 +101,7 @@ export class Chapter1 {
     const towns = this.towns;
     towns.start(this, this.map.towns);
     host.towns = this.physics.towns = towns;
-    this.map.onTowns = (l) => towns.settle(l);
+    this.map.onTowns = (l) => { towns.settle(l); towns.dig(); };
     host.water = new Water(this.world, this.map.terrain);
     this.coast = buildFrontier(this.world, CELL);
     this.surf = new SeaSound(this.map.terrain, LAND.x0, CELL);
@@ -255,7 +255,7 @@ export class Chapter1 {
       applyLight(d, { sun, amb, hemi, fog, sky: this.skyMat, post: this.g.post, glow: this.glow, fogK: 0.8 });
       amb.intensity *= 1.3;
       u.mote_intensity.value *= clear;
-      this.sky.position.copy(this.camera.position);
+      this.sky.position.copy(this.camera.position); this.sky.scale.setScalar(this.camera.far / 500);
       this.scene.background.setRGB(0, 0, 0);
       // nắng vàng ban ngày, trăng xanh rất nhạt ban đêm (cộng sáng trong không gian tuyến tính nên đêm phải giảm mạnh)
       for (const { hue, a, mist } of this.world.airs) {

@@ -6,12 +6,13 @@ import { ROAD_TEX, customLambert } from '../bake.js';
 import { colliderGeometry } from '../physics.js';
 import { shared, tex } from '../materials.js';
 import { clearBanks } from './banks.js';
-import { COAST, LAND, SHORE } from './frontier.js';
+import { COAST, LAND, SHORE, WEST } from './frontier.js';
 import { Mesa } from './mesa.js';
 import { brackish, joinSea, stillness } from './mouth.js';
+import { key, unkey } from './gridkey.js';
 import { Verts, openSea } from './offing.js';
 import { BEACH, FAR, RIVER, SEA, brim, damp, seaBed, seaMaterial } from './sea.js';
-import { back, eachBay, inlet } from './south.js';
+import { back, eachBay, eachWest, inlet } from './south.js';
 import { Peaks } from './peaks.js';
 
 export const CELL = 0.5;
@@ -39,8 +40,7 @@ export function coat(p, m, c) {
   const rest = p.reduce((a, v, i) => a + (i === m ? 0 : v), 0), k = rest > 1 - c ? (1 - c) / rest : 1;
   return p.map((v, i) => (i === m ? c : v * k));
 }
-export const key = (ix, iz) => (iz + 2400) * 4096 + ix + 2048;
-export const unkey = (k) => [(k % 4096) - 2048, Math.floor(k / 4096) - 2400];
+export { key, unkey };
 const isGround = ({ n }) => !/RockSpur/.test(n.path) && (!!n.faces || /ground_body/.test(n.path) || (n.box && n.box[1] <= 0.21 && Math.min(n.box[0], n.box[2]) >= 2.5));
 
 function rep(path) {
@@ -127,10 +127,12 @@ export class Terrain {
     this.data = null;
     /** (x, z) có nằm dưới chân một thành phố không: vịnh có sẵn chừa chỗ ấy ra. */
     this.built = null;
+    /** Cảng Aethelport còn ở chỗ mặc định: bờ tây trước bến là mép đá, không phải bãi cát. */
+    this.docked = true;
     this.world = world;
     this.bedGeo = bed;
   }
-  verts() { return new Verts().span(EDGE, BANK, this.open); }
+  verts() { return new Verts().span(EDGE, BANK, this.open).rect(WEST.x0 / CELL, WEST.z0 / CELL); }
   /**
    * Bờ có sẵn: các vịnh, biển nam và bãi biển dọc cột BANK. rim: cột ấy ở từng hàng lưới (từ SHORE[0]) cách bờ bao xa vì người chơi đã tô biển
    * lấn vào đất liền, 0 là đất; ghi vào bản đồ để lần sau dựng lại y hệt.
@@ -175,6 +177,11 @@ export class Terrain {
       if (k <= 0) { const c = cover(-k, 1.2); if (c > 0.02) m.set(key(ix, iz), { d: 0, b: 0, w: false, s: WATER, p: BARE.map((_, i) => (i === 3 ? c : 0)) }); return; }
       const q = Math.min(FAR, k);
       m.set(key(ix, iz), { d: -seaBed(q), b: 0, w: q > BEACH + 0.01, s: SEA, q, p: P });
+    });
+    // góc tây nam (cảng Aethelport): ở đó đỉnh không ghi là biển khơi, nên đất liền cũng phải ghi ra
+    eachWest(CELL, [WEST.x0, WEST.z0, LAND.x1 + 60, SHORE[1]], this.docked !== false, (ix, iz, k) => {
+      if (k > 0) { m.set(key(ix, iz), { d: -seaBed(k), b: 0, w: k > BEACH + 0.01, s: SEA, q: k, p: P }); return; }
+      const c = cover(-k, 3); m.set(key(ix, iz), { d: 0, b: 0, w: false, s: WATER, p: c > 0.02 ? BARE.map((_, i) => (i === 3 ? c : 0)) : BARE });
     });
     return m;
   }
@@ -375,6 +382,8 @@ export class Terrain {
     this.data = new Uint16Array(NX * NZ * 4);
     // dải đất nướng sẵn thò ra ngoài mép biển phía tây: bỏ, để bãi cát của sea.js dốc xuống
     for (let j = 0; j < NZ; j++) this.data.set([half(2), 0, half(99)], (j * NX + (COAST - RECT.x) / CELL - 1) * 4);
+    // biển góc tây nam: đất gốc trải dưới đó cũng bỏ
+    for (let j = (WEST.z0 - RECT.z) / CELL; j < NZ; j++) for (let i = (WEST.x0 - RECT.x) / CELL; i < NX; i++) this.data.set([half(2), 0, half(99)], (j * NX + i) * 4);
     const t = new THREE.DataTexture(this.data, NX, NZ, THREE.RGBAFormat, THREE.HalfFloatType);
     t.needsUpdate = true;
     shared.uDig.value = t;
@@ -382,15 +391,34 @@ export class Terrain {
     return this.data;
   }
 
+  /** Hào nước, bến trong phố của thành phố khoét qua mặt đất: cells là các ô [ix, iz] không vẽ đất. */
+  punch(cells) {
+    const mask = this.mask(), was = this.holes ?? new Map(), now = new Map(), at = (ix, iz) => ((iz - RECT.z / CELL) * NX + (ix - RECT.x / CELL)) * 4, chunk = (ix, iz) => `${Math.floor(ix / CHUNK)},${Math.floor(iz / CHUNK)}`;
+    for (const [ix, iz] of cells) if (ix >= BANK && ix * CELL < RECT.x + RECT.w && iz * CELL >= RECT.z && iz * CELL < RECT.z + RECT.h) now.set(key(ix, iz), at(ix, iz));
+    this.holes = now;
+    const redo = new Set();
+    for (const l of [was, now]) for (const [k, n] of l) { const c = chunk(...unkey(k)); if (this.chunks.has(c)) redo.add(c); mask[n] = l === now ? half(9) : 0; mask[n + 1] = 0; mask[n + 2] = half(99); }
+    for (const c of redo) this.build(...c.split(',').map(Number), c);
+    shared.uDig.value.needsUpdate = true;
+  }
+
   /** Mảng lưới có đỉnh riêng nào không (kể cả hàng đỉnh chung với mảng kề). */
   touched(cx, cz) { for (let j = 0; j <= CHUNK; j++) for (let i = 0; i <= CHUNK; i++) if (this.v.own(key(cx * CHUNK + i, cz * CHUNK + j))) return true; return false; }
   build(cx, cz, id) {
+    const mask = this.mask();
     const old = this.chunks.get(id);
     if (old) { for (const m of old) { this.group.remove(m); m.geometry.dispose(); } this.chunks.delete(id); }
-    if ((cx + 1) * CHUNK <= BANK && !this.touched(cx, cz)) return;      // biển khơi còn nguyên: offing.js vẽ
-    const mask = this.mask(), pos = [], nrm = [], soil = [], soil2 = [], moss = [], wet = [], own = [], idx = [], wp = [], wd = [], wi = [], sp = [], sd = [], sq = [], sf = [], sc = [], si = [], vid = new Map();
+    if (((cx + 1) * CHUNK <= BANK || (cx * CHUNK * CELL >= WEST.x0 && cz * CHUNK * CELL >= WEST.z0)) && !this.touched(cx, cz)) {      // biển khơi còn nguyên: offing.js vẽ, đất gốc bên dưới bỏ hẳn
+      for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
+        const ix = cx * CHUNK + i, iz = cz * CHUNK + j;
+        if (ix >= BANK && ix * CELL < RECT.x + RECT.w && iz * CELL >= RECT.z && iz * CELL < RECT.z + RECT.h) mask.set([half(2), 0, half(99)], ((iz - RECT.z / CELL) * NX + (ix - RECT.x / CELL)) * 4);
+      }
+      return;
+    }
+    const pos = [], nrm = [], soil = [], soil2 = [], moss = [], wet = [], own = [], idx = [], wp = [], wd = [], wi = [], sp = [], sd = [], sq = [], sf = [], sc = [], si = [], vid = new Map();
     for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
       const ix = cx * CHUNK + i, iz = cz * CHUNK + j, b = this.cellRef(ix, iz);
+      if (this.holes?.has(key(ix, iz))) continue;
       const mk = ix < BANK || ix * CELL >= RECT.x + RECT.w ? -1 : ((iz - RECT.z / CELL) * NX + (ix - RECT.x / CELL)) * 4;
       // ô chỉ tô chất liệu thì giữ đất gốc bên dưới và phủ lớp tô lên, nhờ vậy liền với đường, cỏ cũ quanh nó
       const flat = b !== null && this.plain(ix, iz, b), low = b === null || flat ? 0 : b - Math.min(...QUAD.map(([p, q]) => this.corner(ix + p, iz + q, b)));

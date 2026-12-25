@@ -93,16 +93,23 @@ Bờ biển phía nam và Chương 2.
 - `src/city/more.js`: mẫu đồ đạc `MORE`, đồ gắn mặt nhà `adorn()`, và `enrich(P, o)` rải chúng sau khi quy hoạch xong (trước nhà, nép tường, mặt đường, trên tường thành), chừa sẵn lối đi và đường tuần tra. Mỗi thành phố khai bộ đồ từng khu trong hàm `more()` của mình; Sylvalen có mẫu riêng ở `src/sylvalen/more.js`.
 - `src/city/low.js`: phần lộ ra khi công trình hạ xuống để không che Kael (mái thấp, mặt tường phủ rêu). Vân có tiền tố `thấp:` đi theo mặt cắt, y = 0 là đúng mặt cắt.
 
-## Thành phố Cảng Aethelport (trang riêng)
+## Thành phố Cảng Aethelport
 
 Hai trang dùng chung bộ khung: `src/city/site.js` giữ nơi đang mở (kích thước, độ cao, tên), `kit.js` là đồ nghề xếp nhà, lấp chỗ trống, `cast.js` xếp lịch cho dân, `enter.js` mở trang.
 
-`city.html` là thành phố cảng ba lớp tường, chưa nối vào bản đồ lớn. Mã nằm ở `src/city/` và `src/scenes/city.js`:
+`city.html` là thành phố cảng ba lớp tường; cũng đứng trong bản đồ lớn ở góc tây nam (xem dưới). Mã nằm ở `src/city/` và `src/scenes/city.js`:
 `plan.js` là mặt bằng (tường, cổng, nhà, cầu cảng, điểm sinh hoạt), `garden.js` trồng cây và xếp đồ lấp chỗ trống, `people.js` là lịch giờ của dân và lính, `nav.js` là tìm đường.
 Phím M mở bản đồ: bấm vào để tới chỗ đó, kéo thanh giờ để đổi giờ trong ngày. Tham số xem nhanh: `?at=port|market|slum|palace|bank|red|scholar…&h=20`.
+
+Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
+- Chưa có đường nối: `TRAILS` và `TIES` không khai gì cho cảng, đường vẽ sau khi đã chốt vị trí.
+- Bờ tây ở chỗ mặc định nằm trong `COASTLINE` (`src/map/south.js`), trước bến là mép đá (`quay()`). Dời cảng đi thì bờ cát hiện lại (`terrain.docked`), còn chỗ mới được khoét vũng cảng (`shorefit.js`). `src/city/coast.js` giữ số liệu bến và bãi cho cả hai.
+- Hào nước khoét thủng mặt đất: `Towns.dig()` đưa các ô cho `Terrain.punch()`.
+- Đất rộng tới x 1620, góc biển tây nam là `WEST` (`src/map/frontier.js`). Khoá đỉnh lưới ở `src/map/gridkey.js`, đủ chỗ tới x khoảng 3000.
 
 - Khu phố đan vào nhau theo `SEEDS` trong `plan.js`; thềm cao và bậc thang ở `TERRACES`; hàng hoá, người trên cầu đá ở `port.js`; nhà ổ chuột ở `slum.js`, đặt xô lệch bằng `slum()`.
 - Biển khơi phía tây: `src/map/offing.js`. Đỉnh lưới ngoài khơi là đỉnh ảo (`Verts`), chỉ ghi vào bản đồ khi bị sửa, nên cọ địa hình dùng được cả ngoài khơi (đảo, cầu cảng). Đồng bằng phía nam (z 400 tới 940): `plantFar` trong `src/map/south.js`.
 - Thành phố trong bản đồ lớn: vị trí và đường nối bốn cổng ở `src/map/towns.js` (`TOWNS`; đường là `TRAILS` trong `turn.js`), khoá `towns` trong JSON. Bản đồ lưu theo hướng cũ thì `turnMap()` lật đất, đặt thành phố và vẽ đường khi mở, `src/map/reclaim.js` nối bờ vịnh cạnh rừng theo `COVE`. Thêm thành phố: khai ở `TOWNS`, `PLANS` (towns.js) và `KINDS` (townsite.js). `src/map/townsite.js` dựng từng nơi bằng bộ `src/city` ở toạ độ riêng rồi đặt cả nhóm vào chỗ; `physics.js` hỏi nó về mặt đất và va chạm. F2: tab "Chọn", giữ chuột lên thành phố rồi kéo cả khối (`townAt()`, `putTown()` trong `editor.js`); thả ra thì `moveTown()` vẽ lại đường và cầu nối vào cổng (`roads()`, `TIES` trong `towns.js`). Nút "Dời …" ở tab "Đặt vật" vẫn dùng được.
 - Giấy thông hành: bốn cổng Dawnlight có lính chắn lối (`TownSite.guard()`, `papers()` trong `townsite.js`) tới khi Kael có `item_dawnlight_pass`. Lính đổi giấy lấy `item_caelor_letter` (thư của Vua Caelor); chưa có chỗ nhận thư: nhiệm vụ và nhân vật chính làm sau khi xong bản đồ. Chơi thử: F2, tab "Đặt vật", nút "Có giấy thông hành".
+- F2 lăn chuột ra xa tới 1300 m (`TOP` trong `editor.js`), thấy cả bản đồ; tầm vẽ, sương và vòm trời giãn theo độ cao.
 - Bản đồ trong menu và bản đồ tròn: `src/map/chart.js` chụp từ trên cao thế giới đang chơi, chụp lại khi thoát F2.

@@ -1,19 +1,22 @@
 // Thành phố nằm trong bản đồ lớn: vị trí ghi ở khoá `towns` của JSON bản đồ [{id, x, z}], x và z là tâm thành phố.
 // File này chỉ lo dữ liệu bản đồ (dọn chỗ, nối đường); dựng hình là map/townsite.js.
 import { BARE, CELL, coat, cover, key } from './terrain.js';
-import { COAST } from './frontier.js';
+import { COAST, WEST } from './frontier.js';
 import { inBay } from './shorefit.js';
 import { BRIDGES, COVE, DEAD, LANES, STREAM, TRAILS, off, onTrail, reach, turnData } from './turn.js';
 import * as dawnlight from '../dawnlight/plan.js';
 import * as sylvalen from '../sylvalen/plan.js';
 import * as aurelia from '../aurelia/plan.js';
+import * as aethelport from '../city/plan.js';
 import * as bengio from '../bengio/plan.js';
 
-/** Chỗ đứng mặc định, theo sơ đồ lục địa người chơi chốt: Dawnlight phía tây sông, tây bắc làng, Sylvalen thẳng lên phía bắc, Aurelia phía tây Dawnlight, Bến Thuyền Gió ngoài vịnh bờ đông. */
-export const TOWNS = [{ id: 'dawnlight', x: 218, z: -205 }, { id: 'sylvalen', x: -15, z: -490 }, { id: 'aurelia', x: 610, z: -190 }, { id: 'bengio', x: -262, z: -276 }];
-export const NAMES = { dawnlight: 'Trấn Dawnlight', sylvalen: 'Sylvalen', aurelia: 'Kinh đô Aurelia', bengio: 'Bến Thuyền Gió' };
-/** Mặt bằng của từng nơi; clear: dọn đất, cây tới cách hàng rào chừng này (Sylvalen mang theo cả vòng cây ngoài tường, Aurelia mang theo ruộng lúa); bay: làng đứng trên biển, đất dưới chân để shorefit.js lo. */
-export const PLANS = { dawnlight: { ...pick(dawnlight), clear: 3.4 }, sylvalen: { ...pick(sylvalen), clear: 21 }, aurelia: { ...pick(aurelia), clear: 46 }, bengio: { ...pick(bengio), clear: 2, bay: true, shore: bengio.shore, sand: bengio.sand } };
+/** Chỗ đứng mặc định, theo sơ đồ lục địa người chơi chốt: Dawnlight phía tây sông, tây bắc làng, Sylvalen thẳng lên phía bắc, Aurelia phía tây Dawnlight, Bến Thuyền Gió ngoài vịnh bờ đông, Aethelport ở góc tây nam, chặn đường xuống của vùng quỷ. Dời chỗ mặc định của Aethelport thì sửa cả bờ biển trong south.js. */
+export const TOWNS = [{ id: 'dawnlight', x: 218, z: -205 }, { id: 'sylvalen', x: -15, z: -490 }, { id: 'aurelia', x: 610, z: -190 }, { id: 'bengio', x: -262, z: -276 }, { id: 'aethelport', x: 1290, z: -160 }];
+export const NAMES = { dawnlight: 'Trấn Dawnlight', sylvalen: 'Sylvalen', aurelia: 'Kinh đô Aurelia', bengio: 'Bến Thuyền Gió', aethelport: 'Cảng Aethelport' };
+/** Mặt bằng của từng nơi; clear: dọn đất, cây tới cách hàng rào chừng này (Sylvalen mang theo cả vòng cây ngoài tường, Aurelia mang theo ruộng lúa); bay: làng đứng trên biển, đất dưới chân để shorefit.js lo; port: thành phố trên đất liền có bến nhìn ra biển. */
+export const PLANS = { dawnlight: { ...pick(dawnlight), clear: 3.4 }, sylvalen: { ...pick(sylvalen), clear: 21 }, aurelia: { ...pick(aurelia), clear: 46 }, bengio: { ...pick(bengio), clear: 2, bay: true, shore: bengio.shore, sand: bengio.sand }, aethelport: { ...pick(aethelport), clear: 23, port: true, shore: aethelport.shore, QUAY: aethelport.QUAY } };
+/** Trên biển khơi, nơi đỉnh lưới không ghi gì nghĩa là nước. */
+const afloat = (x, z) => x <= COAST + CELL || (x >= WEST.x0 - CELL && z >= WEST.z0 - CELL);
 function pick({ A, B, edge }) { return { A, B, edge }; }
 const HALF = 1.85;
 
@@ -25,7 +28,7 @@ export const within = (t, x, z, d = PLANS[t.id].clear) => { const { A, B, edge, 
 /** Điểm (u, w) theo toạ độ riêng của thành phố id (x ngược với bản đồ, xem townsite.js) nằm trên đường nối vào cổng, chừa mỗi bên d mét. */
 export const onRoad = (id, u, w, d) => { const t = TOWNS.find((q) => q.id === id); return reach(t.x - u, w + t.z, TRAILS) < d; };
 /** Đầu và cuối mỗi đường của TRAILS buộc vào đâu: tên thành phố, hay số thứ tự của con đường mà nó rẽ ra. */
-const TIES = [[null, 'sylvalen'], [null, 'aurelia'], [1, 'dawnlight'], ['dawnlight', 0], ['dawnlight', 'sylvalen'], ['dawnlight', 'aurelia'], [0], [6], ['sylvalen'], ['sylvalen'], [], [], ['aurelia'], ['aurelia'], [6, 'bengio']];
+const TIES = [[null, 'sylvalen'], [null, 'aurelia'], [1, 'dawnlight'], ['dawnlight', 0], ['dawnlight', 'sylvalen'], ['dawnlight', 'aurelia'], [0], [6], ['sylvalen'], ['sylvalen'], [], [], ['aurelia'], ['aurelia'], [6, 'bengio']];      // Aethelport chưa có đường: người chơi chọn chỗ đứng xong sẽ tự nối
 /** Đường cái khi các thành phố đứng ở T: đầu đường đi theo cổng thành, đoạn giữa uốn dần về chỗ cũ. */
 export function roads(T) {
   if (T.every((t) => home(t))) return TRAILS;
@@ -53,7 +56,7 @@ function moveBay(d, id, x, z) {
 }
 /** Dời thành phố id tới (x, z): dọn chỗ mới, xoá khúc đường cũ, kéo đường và cầu theo cổng. */
 export function moveTown(d, id, x, z) {
-  if (PLANS[id].bay) d = moveBay(d, id, x, z);
+  if (PLANS[id].shore) d = moveBay(d, id, x, z);
   const towns = d.towns.map((t) => (t.id === id ? { ...t, x, z } : t)), was = roads(d.towns), now = roads(towns), changed = was.filter((l, i) => l.some((p, k) => Math.hypot(p[0] - now[i][k][0], p[1] - now[i][k][1]) > 0.05)), old = fords(was);
   const o = fitTowns({ ...d, towns }, towns.filter((t) => t.id === id)), v = new Map(), a = o.terrain?.a ?? [];
   for (let i = 0; i + 5 < a.length; i += 6) {
@@ -73,7 +76,7 @@ export function fitTowns(d, T = d.towns) {
   const grid = (l, i) => [l[i] * CELL, l[i + 1] * CELL];
   const land = a ? keep(a, 6, grid, onLand) : null;
   // ngoài bờ biển có sẵn, đỉnh nào không ghi là biển khơi: nền thành phố ở đó phải ghi rõ là đất
-  if (land) for (const t of onLand) { const { A, B, clear } = PLANS[t.id], r = Math.max(21, clear); for (let iz = Math.ceil((t.z - B - r) / CELL); iz * CELL <= t.z + B + r; iz++) for (let ix = Math.ceil((t.x - A - r) / CELL); ix * CELL <= Math.min(COAST + CELL, t.x + A + r); ix++) if (within(t, ix * CELL, iz * CELL)) land.push(ix, iz, 0, 0, -1, 0); }
+  if (land) for (const t of onLand) { const { A, B, clear } = PLANS[t.id], r = Math.max(21, clear); for (let iz = Math.ceil((t.z - B - r) / CELL); iz * CELL <= t.z + B + r; iz++) for (let ix = Math.ceil((t.x - A - r) / CELL); ix * CELL <= t.x + A + r; ix++) if (afloat(ix * CELL, iz * CELL) && !(PLANS[t.id].port && home(t)) && within(t, ix * CELL, iz * CELL)) land.push(ix, iz, 0, 0, -1, 0); }
   return { ...d, terrain: a ? { ...d.terrain, a: land } : d.terrain, mesa: keep(m, 4, grid), objects: (d.objects ?? []).filter((o) => !inTown(o.x, o.z)), spawns: (d.spawns ?? []).filter((s) => !inTown(s.x, s.z)) };
 }
 const read = (n) => BARE.map((_, i) => (Math.floor(n / 32 ** i) % 32) / 31), write = (p) => p.reduce((n, v, i) => n + Math.round(v * 31) * 32 ** i, 0);
@@ -125,8 +128,10 @@ function newTowns(d) {
   if (!more.length || !d.terrain?.a) return d;
   const towns = [...d.towns, ...more.map((t) => ({ ...t }))], o = fitTowns({ ...d, towns }, more), v = verts(o.terrain.a, [], TRAILS), now = roads(towns);
   pave(v, now.filter((_, i) => TIES[i]?.some((k) => more.some((t) => t.id === k))));
-  return { ...o, terrain: { ...o.terrain, a: [...v.values()].flat() } };
+  return { ...o, peaks: more.some((t) => t.id === 'aethelport') ? range(o.peaks) : o.peaks, terrain: { ...o.terrain, a: [...v.values()].flat() } };
 }
+/** Dãy Photonic kéo dài theo phần đất nới sang phía tây. */
+function range(p = []) { const o = [...p]; for (let i = 0; i + 5 <= p.length; i += 5) if (p[i] > 240 && p[i] <= 960 && p[i + 1] < -700) o.push(p[i] + 700, ...p.slice(i + 1, i + 5)); return o; }
 /** Bản đồ lưu hồi còn đi từ bắc xuống nam: lật lại, rồi nối đường, sông, cầu ở chỗ giáp với vùng quanh làng. `shore`: các khúc bờ còn phải dời (worldMap.js). */
 export function turnMap(d) {
   if (d.turned) return newTowns(d);
@@ -134,5 +139,5 @@ export function turnMap(d) {
   if (!d.terrain?.a) return d;
   const v = verts(d.terrain.a, DEAD, TRAILS);
   pave(v, TRAILS); pave(v, LANES.grass, 0, 1.45); pave(v, LANES.dirt, 1, 1.05); dig(v);
-  return { ...d, objects: [...d.objects, ...BRIDGES.map(bridge)], terrain: { ...d.terrain, a: [...v.values()].flat() } };
+  return { ...d, peaks: range(d.peaks), objects: [...d.objects, ...BRIDGES.map(bridge)], terrain: { ...d.terrain, a: [...v.values()].flat() } };
 }

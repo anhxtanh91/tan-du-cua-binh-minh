@@ -92,6 +92,7 @@ const plain = (d, filter) => { const t = new THREE.DataTexture(d, NX, NZ, THREE.
 
 /** rim: [A, B, d] chỉ vẽ trong vòng rào elip cộng thêm d mét, mép ngoài lởm chởm tan vào cỏ. */
 function groundMaterial(tiles, plan, { rim = null } = {}) {
+  const { water, skirt } = site, [nx, nz, cell] = [NX, NZ, CELL];      // shader dựng muộn, lúc đó site có thể đã là thành phố khác
   const m = new THREE.MeshLambertMaterial();
   const U = { tTiles: { value: tiles }, tKind: { value: plain(plan.ground, THREE.NearestFilter) }, tShade: { value: plain(plan.shade, THREE.LinearFilter) }, uSize: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) } };
   m.onBeforeCompile = (s) => {
@@ -101,7 +102,7 @@ function groundMaterial(tiles, plan, { rim = null } = {}) {
       precision highp sampler2DArray; uniform sampler2DArray tTiles; uniform sampler2D tKind, tShade; uniform vec4 uSize; uniform float uTime; varying vec3 vW;
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
-      float kind(vec2 c) { return floor(texelFetch(tKind, ivec2(clamp(c, vec2(0.0), vec2(${NX - 1}.0, ${NZ - 1}.0))), 0).r * 255.0 + 0.5); }
+      float kind(vec2 c) { return floor(texelFetch(tKind, ivec2(clamp(c, vec2(0.0), vec2(${nx - 1}.0, ${nz - 1}.0))), 0).r * 255.0 + 0.5); }
       vec3 tile(float k, vec2 p, vec2 dx, vec2 dy) {
         if (k > 3.5 && k < 8.0 || k > 10.5 && k < 12.5) return textureGrad(tTiles, vec3(p * 0.25, k), dx * 0.25, dy * 0.25).rgb;
         // đất, cỏ: hai lớp lệch hướng đan nhau theo mảng nên không thấy gạch lặp
@@ -110,16 +111,16 @@ function groundMaterial(tiles, plan, { rim = null } = {}) {
       }`)
       .replace('#include <map_fragment>', `
       vec2 w = vW.xz, dx = dFdx(w), dy = dFdy(w), pix = floor(w * 24.0) / 24.0;
-      vec2 here = (w - uSize.xy) / ${CELL.toFixed(2)};
+      vec2 here = (w - uSize.xy) / ${cell.toFixed(2)};
       float under = kind(floor(here));
       if (vW.y > -0.1 && (under < 0.5 || under > 13.5)) discard;
       float away = 0.0;
-      ${rim ? `{ vec2 A = vec2(${rim[0].toFixed(1)}, ${rim[1].toFixed(1)}); float f = length(w / A), e = f * (f - 1.0) / max(length(w / A / A), 1e-4); away = e; if (e > ${rim[2].toFixed(1)} + (vn(pix * 0.7) - 0.5) * 2.4 + (h21(pix) - 0.5) * 1.3) discard; }` : ''}
+      ${rim && skirt ? `{ ${skirt} away = e; if (e > 23.0 + (w.x < -157.0 && abs(w.y) < 151.0 ? 0.6 : (vn(pix * 0.7) - 0.5) * 2.4 + (h21(pix) - 0.5) * 1.3)) discard; }` : rim ? `{ vec2 A = vec2(${rim[0].toFixed(1)}, ${rim[1].toFixed(1)}); float f = length(w / A), e = f * (f - 1.0) / max(length(w / A / A), 1e-4); away = e; if (e > ${rim[2].toFixed(1)} + (vn(pix * 0.7) - 0.5) * 2.4 + (h21(pix) - 0.5) * 1.3) discard; }` : ''}
       // trộn bốn ô quanh điểm: mép đường mềm, hơi lởm chởm chứ không thẳng băng
-      vec2 g = (pix - uSize.xy) / ${CELL.toFixed(2)} - 0.5 + (vec2(vn(pix * 1.3), vn(pix * 1.3 + 40.0)) - 0.5) * 1.5 + (vec2(vn(pix * 6.0), vn(pix * 6.0 + 9.0)) - 0.5) * 0.7;
+      vec2 g = (pix - uSize.xy) / ${cell.toFixed(2)} - 0.5 + (vec2(vn(pix * 1.3), vn(pix * 1.3 + 40.0)) - 0.5) * 1.5 + (vec2(vn(pix * 6.0), vn(pix * 6.0 + 9.0)) - 0.5) * 0.7;
       vec2 b = floor(g), f = smoothstep(0.15, 0.85, g - b);
       float k0 = kind(b), k1 = kind(b + vec2(1, 0)), k2 = kind(b + vec2(0, 1)), k3 = kind(b + vec2(1, 1));
-      ${site.water ? '// dưới biển là cát\n      k0 = k0 < 0.5 || k0 > 13.5 ? 9.0 : k0; k1 = k1 < 0.5 || k1 > 13.5 ? 9.0 : k1; k2 = k2 < 0.5 || k2 > 13.5 ? 9.0 : k2; k3 = k3 < 0.5 || k3 > 13.5 ? 9.0 : k3;' : ''}
+      ${water ? '// dưới biển là cát\n      k0 = k0 < 0.5 || k0 > 13.5 ? 9.0 : k0; k1 = k1 < 0.5 || k1 > 13.5 ? 9.0 : k1; k2 = k2 < 0.5 || k2 > 13.5 ? 9.0 : k2; k3 = k3 < 0.5 || k3 > 13.5 ? 9.0 : k3;' : ''}
       vec3 c;
       if (k0 == k1 && k0 == k2 && k0 == k3) c = tile(k0, w, dx, dy);
       else c = mix(mix(tile(k0, w, dx, dy), tile(k1, w, dx, dy), f.x), mix(tile(k2, w, dx, dy), tile(k3, w, dx, dy), f.x), f.y);
@@ -135,7 +136,7 @@ function groundMaterial(tiles, plan, { rim = null } = {}) {
       if (vW.y < -0.6) c *= mix(1.0, 0.5, smoothstep(-0.6, -1.6, vW.y));
       diffuseColor.rgb = c;`);
   };
-  m.customProgramCacheKey = () => `nền ${NX} ${NZ} ${rim}`;      // các số trên nằm thẳng trong shader
+  m.customProgramCacheKey = () => `nền ${nx} ${nz} ${rim} ${!!skirt}`;      // các số trên nằm thẳng trong shader
   return m;
 }
 
@@ -160,18 +161,25 @@ export async function buildGround(scene, plan, opt = {}) {
   scene.add(grp);
   site.water?.(grp);
   if (!site.sea) return grp;
+  if (opt.rim) {
+    // trên bản đồ lớn chỉ còn hào nước là của thành phố, biển đã có sẵn
+    const [x0, x1, z] = site.moat, bed = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 2 * z).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, -2.4, 0), bedMaterial());
+    bed.receiveShadow = true; grp.add(bed, sea(x0, x1, 1, false, z));
+    return grp;
+  }
   // đáy biển và đáy hào
-  const bed = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2).translate(-60, -2.4, 0), customLambert({}, 'float n = vnoise(vWpos.xz * 0.8) * 0.6 + vnoise(vWpos.xz * 4.0) * 0.4; diffuseColor.rgb = vec3(0.035, 0.075, 0.075) * (0.7 + 0.6 * n);'));
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2).translate(-60, -2.4, 0), bedMaterial());
   bed.receiveShadow = true;
   grp.add(bed, sea(-330, -165, 66, true), sea(-165, 232, 1, false), sea(-560, -330, 1, false));
   return grp;
 }
+const bedMaterial = () => customLambert({}, 'float n = vnoise(vWpos.xz * 0.8) * 0.6 + vnoise(vWpos.xz * 4.0) * 0.4; diffuseColor.rgb = vec3(0.035, 0.075, 0.075) * (0.7 + 0.6 * n);');
 /** Mặt nước: trong cảng và hào lặng sóng, hai bãi cát có sóng vỗ. */
-function sea(x0, x1, nx, shore) {
+function sea(x0, x1, nx, shore, half = 360) {
   const { QUAY, SEA, coast } = site.sea;
   const nz = shore ? 288 : 1, pos = [], a = [], d = [], c = [], ix = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const x = x0 + ((x1 - x0) * i) / nx, z = -360 + (720 * j) / nz, beach = shore ? Math.min(1, Math.max(0, (Math.abs(z) - QUAY.z - 3) / 14)) : 0, q = coast(z) - x;
+    const x = x0 + ((x1 - x0) * i) / nx, z = -half + (2 * half * j) / nz, beach = shore ? Math.min(1, Math.max(0, (Math.abs(z) - QUAY.z - 3) / 14)) : 0, q = coast(z) - x;
     pos.push(x, -SEA, z); a.push(beach > 0 ? Math.max(0, Math.min(40, q + 2)) : 40); d.push(beach > 0 ? -height(x, z) - SEA : 1.2); c.push(1 - beach);
     if (i < nx && j < nz) { const n = j * (nx + 1) + i; ix.push(n, n + nx + 1, n + 1, n + 1, n + nx + 1, n + nx + 2); }
   }

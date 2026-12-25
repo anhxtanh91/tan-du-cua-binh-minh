@@ -128,7 +128,7 @@ export class Ch1Host extends Peacehaven {
     for (const k of Object.keys(to)) this.light[k] = mix(this.light[k], to[k]);
     this._street_light();
   }
-  // Đèn đường, cửa sổ sáng đèn và vòm kết giới của làng theo giờ (_apply_light_dict).
+  // Đèn đường, cửa sổ sáng đèn của làng theo giờ (_apply_light_dict).
   _street_light() {
     const burn = smoothstep(0.36, 2.4, this.light.lamp), v = this._zone_refs.village;
     for (const l of this.get_tree().get_nodes_in_group('outdoor_lanterns')) {
@@ -136,9 +136,8 @@ export class Ch1Host extends Peacehaven {
       l.get_meta('glass')?.set_shader_parameter('burn', burn);
     }
     for (const m of v.window_mats) { m.emission_energy_multiplier = this.light.win; m._sync(); }
-    const whole = SaveManager.g('peacehaven_state/barrier_integrity', 1);
-    for (const n of v.barrier_nodes) n.visible = whole > 0.05;
-    if (v.barrier_mats.length) v.barrier_mats[0].albedo_color.a = 0.085 * whole * (0.3 + 0.7 * this.light.day);
+    // người chơi yêu cầu bỏ hình vòm kết giới trùm làng; lời thoại và trạng thái kết giới của cốt truyện vẫn còn
+    for (const n of v.barrier_nodes) n.visible = false;
   }
 
   // Đứng cạnh nước ở đâu cũng câu được; người và đồ vật gần đó vẫn được ưu tiên phím F.
