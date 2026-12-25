@@ -94,9 +94,8 @@ export function makePlan(seed = 23) {
   for (const g of 'NESW') {
     const [dx, dz] = DIRS[g], x = dx * A, z = dz * B, m = (GATE.pass + GATE.half) / 2 + 0.1, hw = (GATE.half - GATE.pass) / 2 + 0.05;
     P.items.push({ id: `cổng 3${g}`, x, z, y: 0, ry: Math.atan2(dx, dz), roof: BROWN, wall: 3, block: { wall: 1, hw: dx ? 2.4 : GATE.half, hd: dx ? GATE.half : 2.4, low: 0.77 } });
-    P.gates.push({ r: 3, g, x, z, name: GATES[g] + (g === 'S' ? ' (đóng)' : ''), text: GATES[g].replace('Cổng ', 'Cổng|'), nx: dx, nz: dz, shut: g === 'S' });
+    P.gates.push({ r: 3, g, x, z, name: GATES[g], text: GATES[g].replace('Cổng ', 'Cổng|'), nx: dx, nz: dz });
     for (const e of [-1, 1]) solid(x + (dx ? 0 : e * m), z + (dz ? 0 : e * m), dx ? 2 : hw, dx ? hw : 2, 0, 8);
-    if (g === 'S') solid(0, B - 0.6, GATE.pass + 0.2, 1, 0, 4);
     for (const e of [-1, 1]) P.lamps.push([x + dx * 2.4 + (dx ? 0 : e * 2.8), z + dz * 2.4 + (dz ? 0 : e * 2.8), 2.6, 4.4]);
   }
 
@@ -185,7 +184,7 @@ export function makePlan(seed = 23) {
   put('thanh chắn', 2.4, -112, {}, 0); solid(4.3, -112, 2.1, 0.3); put('chòi lính', -5.6, -110.6, { roof: DARK }, [0.95, 0.9]); put('chậu lửa', -3.8, -108.6, {}, 0.35); P.lamps.push([-3.8, -108.6, 1.5, 4.5]); spot('chốt', -2, -110.4, { dir: 4 }); spot('chốt', 0.2, -113.4, { dir: 4 }); spot('chốt', -4, -107.4, { dir: 2 });
   P.marks.push({ id: 'chòi lính', x: -5.6, z: -110.6, w: 1.8, d: 1.8, front: -109.7, ry: 0, mark: true, it: P.items.find((q) => q.id === 'chòi lính'), ring: 0, zone: '', prop: 1 });
   put('bảng đón khách', -8, -B - 7.5, { ry: 0.1, roof: BROWN }, [2.4, 0.3]); put('bảng đón khách', A + 9, 7, { ry: -0.25, roof: BROWN }, [2.4, 0.3]);
-  put('xe gãy', 7, 104, { ry: 0.7 }, 1.4); put('xe gãy', -128, 6.5, { ry: -0.2 }, [1.8, 1]); put('gỗ cọc', 13, -B - 8, {}, [1.8, 0.7]); put('gỗ cọc', 17.5, -B - 6, {}, [1.8, 0.7]); put('ván mục', 4, 97, {}, 0); for (const [x, z] of [[-2.4, 99], [0, 101], [2, 98.4]]) put('bụi', x, z, {}, 0.4);
+  put('xe gãy', 7, 104, { ry: 0.7 }, 1.4); put('xe gãy', -128, 6.5, { ry: -0.2 }, [1.8, 1]); put('gỗ cọc', 13, -B - 8, {}, [1.8, 0.7]); put('gỗ cọc', 17.5, -B - 6, {}, [1.8, 0.7]);
   for (let i = 0; i < 3000; i++) { const x = -168 + rnd() * 336, z = -147 + rnd() * 294, d = edge(x, z), south = z > 60; if (d < (south ? 7 : 10) || (Math.abs(x) < 8 && z < 0) || Math.abs(z) < 8 || (Math.abs(x) < 4 && z < 112)) continue; const far = d > 20; put(pick(far || south ? ['cây thông to', 'cây thông', 'cây thông', 'cây sồi', 'cây thông to'] : ['cây sồi', 'bụi', 'khóm cỏ', 'khóm cỏ', 'cây dương']), x, z, { s: 0.8 + rnd() * 0.45 }, d > 10 ? 0.4 : 0); }
   for (let i = 0; i < 700; i++) { const q = rnd() * PI * 2, k = 1.05 + rnd() * 0.32, x = Math.cos(q) * A * k, z = Math.sin(q) * B * k; if (Math.abs(x) < 4.6 || Math.abs(z) < 4.6 || Math.abs(x) > 164 || Math.abs(z) > 140) continue; put(pick(['khóm cỏ', 'khóm cỏ', 'bụi', 'khóm bụi', 'khóm cỏ']), x, z, { s: 0.6 + rnd() * 0.6 }); }
   for (let i = 0; i < 4; i++) for (const e of [-1, 1]) { const x = A + 17 + i * 6.4, z = e * 14; put(i % 2 ? 'ruộng rau' : 'ruộng lúa', x, z); paint(x - 2.6, z - 2.6, x + 2.6, z + 2.6, G.ruộng); spot('ruộng', x, z + 3, { dir: 4 }); }

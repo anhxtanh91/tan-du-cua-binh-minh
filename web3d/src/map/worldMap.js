@@ -12,6 +12,7 @@ import { Grove } from './grove.js';
 import { Mow } from './mow.js';
 import { SOUTH } from './south.js';
 import { MAX_TIERS, TIER } from './mesa.js';
+import { cleared, joinTowns, within } from './towns.js';
 
 const DRAFT = 'tdbm_map_ch1';
 const RESPAWN = 90, FAR = 14;
@@ -26,9 +27,19 @@ export const MOBS = {
   alpha: { name: 'Sói Đầu Đàn', note: 'rất khó', sheet: 'wolf_silver', hp: 260, dmg: 16, speed: 3.4, aggro: 6.5, gold: 40, px: 0.056, bar: [0.8, 0.86, 1] },
 };
 
-export const readDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT)); } catch { return null; } };
+/** Bản nháp để trong IndexedDB: bản đồ nhiều nét vẽ dài quá 5 triệu ký tự, localStorage không chứa nổi. Bản nháp cũ ở localStorage vẫn đọc được. */
+const box = (mode, f) => new Promise((ok, bad) => {
+  const r = indexedDB.open('tdbm', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('map');
+  r.onerror = () => bad(r.error);
+  r.onsuccess = () => { const t = r.result.transaction('map', mode), q = f(t.objectStore('map')); t.oncomplete = () => { r.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { r.result.close(); bad(t.error); }; };
+});
+export async function readDraft() {
+  try { const s = await box('readonly', (o) => o.get(DRAFT)); if (s) return JSON.parse(s); } catch { /* trình duyệt chặn lưu */ }
+  try { return JSON.parse(localStorage.getItem(DRAFT)); } catch { return null; }
+}
 export async function loadMapData() {
-  const own = readDraft();
+  const own = await readDraft();
   try { base = await (await fetch('./map/ch1.json')).json(); } catch { base = {}; }
   return own ? widen(own) : base;
 }
@@ -69,6 +80,9 @@ export class WorldMap {
 
   // ------------------------------------------------------------ dữ liệu
   load(d = {}) {
+    d = joinTowns(d);
+    this.towns = d.towns;
+    this.terrain.built = (x, z) => this.towns.some((t) => within(t, x, z));
     this.mow.reset();
     for (const o of [...this.objects]) this.remove(o);
     for (const r of [...this.removed]) this.restore(r);
@@ -80,11 +94,21 @@ export class WorldMap {
     this.spawns = (d.spawns || []).filter((s) => MOBS[s.k]).map((s) => ({ ...s }));
     this.settle();
     this.rebuild();
+    this.clearTowns();
+    this.onTowns?.(this.towns);
+  }
+  /** Cây cỏ có sẵn dưới chân thành phố và trên đường vào cổng thì ẩn; dời thành phố đi thì mọc lại. */
+  clearTowns() {
+    const back = [], gone = [], hid = this.townHid ??= new Set(), P = this.prefabs, out = (e) => this.towns.some((t) => cleared(t, e.at.x, e.at.z));
+    for (const e of hid) if (this.removed.has(e.ref) || !out(e)) { if (!this.removed.has(e.ref)) P.setHidden(e, false, { setRemoved: (l) => back.push(...l) }); hid.delete(e); }
+    for (const e of P.ents.values()) if (e.sprite && !e.off && out(e)) { P.setHidden(e, true, { setRemoved: (l) => gone.push(...l) }); hid.add(e); }
+    this.physics.setRemoved(back, false); this.physics.setRemoved(gone, true);
   }
   toJSON() {
     const r = (v) => Math.round(v * 1000) / 1000;
     return {
       version: 3,
+      towns: this.towns,
       objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s) })),
       removed: [...this.removed],
       spawns: this.spawns.map((s) => ({ k: s.k, x: r(s.x), y: r(s.y), z: r(s.z), n: s.n, r: s.r })),
@@ -93,8 +117,13 @@ export class WorldMap {
       peaks: this.terrain.peaks.toJSON(),
     };
   }
-  save() { try { localStorage.setItem(DRAFT, JSON.stringify(this)); return true; } catch { return false; } }
-  dropDraft() { try { localStorage.removeItem(DRAFT); } catch { /* trình duyệt chặn lưu */ } }
+  /** Xong thì trả về true, hoặc false nếu trình duyệt không cho lưu. */
+  async save() {
+    const s = JSON.stringify(this);
+    try { await box('readwrite', (o) => o.put(s, DRAFT)); } catch { try { localStorage.setItem(DRAFT, s); return true; } catch { return false; } }
+    try { localStorage.removeItem(DRAFT); } catch { /* không có bản cũ */ }
+    return true;
+  }
 
   // ------------------------------------------------------------ vật thể
   /** Mặt đất (kể cả chỗ đã đắp) ở bậc đất có độ cao gốc g. */

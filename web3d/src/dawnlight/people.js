@@ -12,7 +12,7 @@ export const TALK = {
   thợ: { who: 'Thợ thủ công', bark: ['Vá được mái nào hay mái ấy.', 'Gỗ rào mục thêm ba cọc nữa.', 'Đưa tôi cái búa!'], say: ['Rào gỗ này năm nào cũng phải thay cọc. Hồi giàu người ta tính xây tường đá, tiền gom đủ rồi thì đường buôn đứt.', 'Tôi dỡ nhà hoang lấy ván vá nhà có người. Buồn, nhưng trấn còn thở được là nhờ vậy.'] },
   phu: { who: 'Phu khuân vác', bark: ['Kho rỗng, lưng nhẹ, bụng cũng nhẹ.', 'Hôm nay có chuyến nào không?'], say: ['Ba kho lớn bên khu tây, mỗi kho từng chất tới nóc. Giờ một kho là đủ cho cả trấn, hai kho kia để chuột ở.'] },
   ngựa: { who: 'Người khuân vác', bark: ['Ngoan nào, ăn đi.', 'Còn đúng hai con ngựa thôi.'], say: ['Trạm này từng thay hơn trăm ngựa một ngày. Bây giờ tôi thuộc tên từng con, vì có mấy con đâu.'] },
-  lính: { who: 'Lính gác', bark: ['Đứng lại, đi đâu?', 'Người lạ thì đi giữa đường.', 'Đêm qua có gì ngoài rừng.'], say: ['Cổng Sylvalen đóng ván từ khi Elf khép rừng. Đừng hỏi tôi bên kia có gì.', 'Trấn này đóng cửa sớm. Sau khi tối trời, ai còn lang thang ngoài đường là bị hỏi giấy.', 'Lên được mặt rào thì thấy đường phía bắc về Peacehaven. Dạo này chỉ có sương đi trên đó.'] },
+  lính: { who: 'Lính gác', bark: ['Đứng lại, đi đâu?', 'Người lạ thì đi giữa đường.', 'Đêm qua có gì ngoài rừng.'], say: ['Cổng Sylvalen mới gỡ ván mở lại. Xe thì chẳng thấy, mà lính gác vẫn phải đủ bốn phía.', 'Trấn này đóng cửa sớm. Sau khi tối trời, ai còn lang thang ngoài đường là bị hỏi giấy.', 'Lên được mặt rào thì thấy đường phía bắc về Peacehaven. Dạo này chỉ có sương đi trên đó.'] },
   chốt: { who: 'Lính gác', bark: ['Trạm kiểm soát! Mở hành lý ra.', 'Có giấy không?'], say: ['Lệnh của thị trưởng: ai từ hướng Peacehaven tới cũng phải khám. Dân ở đây không ưa người lạ, cậu liệu mà ăn nói.'] },
   say: { who: 'Phu khuân vác', bark: ['Hức… uống cho đường mau thông!', 'Rượu Dwarf thật cơ… hức… hết từ lâu rồi.'], say: ['Quán này trước tên là Bánh Xe Vàng… hức… giờ gọi Bánh Xe Gãy cho nó đúng.'] },
   tu: { who: 'Giáo sĩ Soren', bark: ['Cầu cho đường lại thông.', 'Chuông sắp điểm rồi.'], say: ['Người ta đến nhà nguyện nhiều hơn hồi giàu có. Âu cũng là một điều lành giữa chuyện buồn.'] },
@@ -60,7 +60,7 @@ export function makePeople(plan, world, doorOf) {
 
   // ---------------------------------------------------------------- lính: gác cổng hai ca, trạm ngoài cổng bắc, tuần đường và tuần mặt rào
   const post = [], hq = mark('đồn vệ binh');
-  for (const g of plan.gates) { const [dx, dz] = DIRS[g.g], out = g.shut ? -4 : 4.2; for (const e of [-1, 1]) post.push([near({ x: g.x + dx * out + (dx ? 0 : e * 2.2), z: g.z + dz * out + (dz ? 0 : e * 2.2) }, 0, 0, { N: 4, E: 6, S: 0, W: 2 }[g.g]), 'lính']); }
+  for (const g of plan.gates) { const [dx, dz] = DIRS[g.g], out = 4.2; for (const e of [-1, 1]) post.push([near({ x: g.x + dx * out + (dx ? 0 : e * 2.2), z: g.z + dz * out + (dz ? 0 : e * 2.2) }, 0, 0, { N: 4, E: 6, S: 0, W: 2 }[g.g]), 'lính']); }
   for (const q of S['chốt']) post.push([near(q, 0, 0, q.dir), 'chốt']);
   for (const e of [-1, 1]) post.push([near(hq, e * 1.8, 0.7, 0), 'lính'], [near(mark('toà thị chính'), e * 2.4, 0.7, 0), 'lính']);
   for (const [p, talk] of post) for (const night of [0, 1]) { const b = [hq, ...homes.filter((d) => d.h.n < 2)].reduce((m, q) => (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(m.x - p.x, m.z - p.z) ? q : m)); if (b.h) b.h.n++; add('guard', talk, T.nâu, { x: b.x, z: b.z, dir: 0 }, night ? [[0, 'idle', p], [6, 'nhà'], [18, 'idle', p]] : [[0, 'nhà'], [6, 'idle', p], [18, 'nhà']], { jit: 0.15, guard: 1 }); }

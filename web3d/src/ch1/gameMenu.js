@@ -5,6 +5,7 @@ import { GS, ITEMS } from './gameState.js';
 import { SaveManager, CODEX, ITEM_NAMES } from './saveManager.js';
 import { SHEET, STAGE, drawFish } from './fishMotion.js';
 import { CATCH, FISH, RARITY, caught, cm, hoursText, inBag, placesText, record } from './fishData.js';
+import { CHART, chartAt } from '../map/chart.js';
 
 const TABS = [
   ['map', 'Bản đồ thế giới', 'Xem lục địa Aethelgard và nơi Kael đang đứng.'],
@@ -22,14 +23,10 @@ const CONFIRM = {
 };
 const OPT_KEY = 'tan-du-cua-binh-minh/options';
 
-/** Bản đồ thế giới, toạ độ gốc 1887 x 2047; làng Peacehaven ở (746, 202), 0.62 m mỗi điểm. */
-export const ATLAS = { w: 1887, h: 2047, img: new Image() };
-ATLAS.img.src = BASE + 'ui/atlas.webp';
-const OLD = new Image();
+/** Chỗ Kael trên bản đồ (map/chart.js); đang ở trong nhà thì chỉ vào giữa làng. */
 export function mapCoord(host) {
-  const p = { x: 746, y: 202 };
-  if (host.OUTDOOR_ZONES.includes(host._cur_zone)) { p.x += host._player.position.x / 0.62; p.y += host._player.position.z / 0.62; }
-  return p;
+  const p = host._player.position, out = host.OUTDOOR_ZONES.includes(host._cur_zone);
+  return out ? chartAt(p.x, p.z) : chartAt(0, 0);
 }
 
 const css = /* css */`
@@ -79,7 +76,6 @@ export class GameMenu {
     this.host = hud.host;
     this.actions = actions;
     if (!document.getElementById('gm-css')) { const st = document.createElement('style'); st.id = 'gm-css'; st.textContent = css; document.head.appendChild(st); }
-    OLD.src ||= BASE + 'ui/aethelgard.webp';
     const U = BASE + 'ui/menu/', el = this.el = document.createElement('div');
     el.id = 'gm';
     const bar = (k, n, c, y) => `<div class="r s7 ol" style="left:8px;top:${y - 3}px">${n}</div><div class="r" style="left:24px;top:${y + 4}px;width:90px;height:3px;background:#000b"><div data-b="${k}" style="height:3px;background:${c}"></div></div><div class="r s7 ol" data-v="${k}" style="right:6px;top:${y - 5}px;color:#f2ebdb"></div>`;
@@ -264,14 +260,25 @@ export class GameMenu {
     this.live = { f, c, cx: c.getContext('2d'), t: this.t };
   }
 
+  /** Vẽ phần [x, y, sw, sh] của bản đồ kèm tên các vùng. */
+  chart(cv, x, y, sw, sh, zoom) {
+    const g = cv.getContext('2d'), k = cv.width / sw;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(CHART.img, x, y, sw, sh, 0, 0, cv.width, cv.height);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    for (const [t, u, v, s] of CHART.labels) {
+      const size = (zoom ? 34 : 25) * s;
+      g.font = `600 ${size}px "Segoe UI","Noto Sans",sans-serif`; g.lineWidth = size * 0.26; g.strokeStyle = '#1c120a'; g.fillStyle = '#ffe9b0';
+      g.strokeText(t, (u - x) * k, (v - y) * k); g.fillText(t, (u - x) * k, (v - y) * k);
+    }
+  }
   drawMap(on) {
-    const cv = this.$('.map'), zoom = on && this.zoom, c = mapCoord(this.host), sw = zoom ? 560 : ATLAS.w, sh = zoom ? 294 : ATLAS.h;
-    const x = Math.min(ATLAS.w - sw, Math.max(0, c.x - sw / 2)), y = Math.min(ATLAS.h - sh, Math.max(0, c.y - sh / 2));
-    const [px, py, w, h] = zoom ? [0, 0, 480, 252] : [129, 9, 226, 245];
+    const cv = this.$('.map'), zoom = on && this.zoom, c = mapCoord(this.host), sw = zoom ? 720 : CHART.w, sh = zoom ? 378 : CHART.h;
+    const x = Math.min(CHART.w - sw, Math.max(0, c.x - sw / 2)), y = Math.min(CHART.h - sh, Math.max(0, c.y - sh / 2));
+    const [px, py, w, h] = zoom ? [0, 0, 480, 252] : [242 - (245 * CHART.w) / CHART.h / 2, 4, (245 * CHART.w) / CHART.h, 245];
     cv.width = w * 4; cv.height = h * 4;
     Object.assign(cv.style, { left: px + 'px', top: py + 'px', width: w + 'px', height: h + 'px', zIndex: zoom ? 2 : 0 });
-    this.paper ??= paperMap();
-    if (this.paper) { const f = this.paper.width / ATLAS.w; cv.getContext('2d').drawImage(this.paper, x * f, y * f, sw * f, sh * f, 0, 0, cv.width, cv.height); }
+    if (CHART.img) this.chart(cv, x, y, sw, sh, zoom);
     const ax = px + ((c.x - x) * w) / sw, ay = py + ((c.y - y) * h) / sh, pin = this.$('.pin'), pl = this.$('.pinl');
     Object.assign(pin.style, { left: ax - 4 + 'px', top: ay - 12 + 'px', transformOrigin: '4px 12px', display: on ? '' : 'none', zIndex: zoom ? 3 : 0 });
     Object.assign(pl.style, { left: ax + 6 + 'px', top: ay - 14 + 'px', display: on ? '' : 'none', zIndex: zoom ? 3 : 0 });
@@ -317,38 +324,4 @@ export class GameMenu {
     this.hud.minimap.visible = this.opts.minimap;
     try { localStorage.setItem(OPT_KEY, JSON.stringify(this.opts)); } catch { /* thiếu quyền lưu */ }
   }
-}
-
-/** Bản đồ ngả màu giấy da (atlas_menu.gdshader), vẽ một lần khi mở menu lần đầu. */
-function paperMap() {
-  if (!ATLAS.img.naturalWidth || !OLD.naturalWidth) return null;
-  const W = 1200, H = Math.round((W * ATLAS.h) / ATLAS.w), cv = document.createElement('canvas');
-  cv.width = W; cv.height = H;
-  const cx = cv.getContext('2d', { willReadFrequently: true });
-  cx.drawImage(ATLAS.img, 0, 0, W, H);
-  const d = cx.getImageData(0, 0, W, H), ink = d.data;
-  // mảng giấy lấy từ bản đồ cũ (gốc 2048 x 1152)
-  const PW = 127, PH = 120, pc = document.createElement('canvas'), f = OLD.naturalWidth / 2048;
-  pc.width = PW; pc.height = PH;
-  const px = pc.getContext('2d');
-  px.drawImage(OLD, 49 * f, 610 * f, PW * f, PH * f, 0, 0, PW, PH);
-  const paper = px.getImageData(0, 0, PW, PH).data, smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
-    const u = 1 - Math.abs((((x / W) * 6) % 2) - 1), v = 1 - Math.abs((((y / H) * 4) % 2) - 1);
-    const p = (Math.min(PH - 1, (v * PH) | 0) * PW + Math.min(PW - 1, (u * PW) | 0)) * 4;
-    const r = ink[i], g = ink[i + 1], b = ink[i + 2], val = (r * 0.299 + g * 0.587 + b * 0.114) / 255, sea = b > r + 23, land = !sea && g > r + 9, s = smooth(0.22, 0.81, val) * 0.94;
-    const mx = (x / W) * 1887, my = (y / H) * 2047, blank = mx < 410 && my < 419;
-    for (let k = 0; k < 3; k++) {
-      let c = blank ? paper[p + k] : sea ? [41, 61, 61][k] * (1 - s) + paper[p + k] * s : paper[p + k] * (0.16 + 0.93 * val);
-      if (land && !blank) c *= [0.81, 1.08, 0.88][k];
-      ink[i + k] = c;
-    }
-  }
-  cx.putImageData(d, 0, 0);
-  // nhan đề và la bàn khắc trên bản đồ cũ, đặt ở vùng biển trống phía tây
-  const S = W / 1887;
-  cx.drawImage(OLD, 641 * f, 18 * f, 374 * 2.04 * f, 67 * 2.02 * f, 27 * S, 34 * S, 374 * S, 67 * S);
-  cx.drawImage(OLD, 45 * f, 54 * f, 300 * f, 280 * f, 53 * S, 115 * S, 300 * S, 280 * S);
-  cx.strokeStyle = '#382112'; cx.lineWidth = 8; cx.strokeRect(4, 4, W - 8, H - 8);
-  return cv;
 }

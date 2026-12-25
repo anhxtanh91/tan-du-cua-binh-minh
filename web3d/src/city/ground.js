@@ -76,12 +76,13 @@ export async function groundTiles() {
 
 const plain = (d, filter) => { const t = new THREE.DataTexture(d, NX, NZ, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = filter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
 
-function groundMaterial(tiles, plan) {
+/** at: gốc của thành phố trong bản đồ lớn; rim: [A, B, d] chỉ vẽ trong vòng rào elip cộng thêm d mét, mép ngoài lởm chởm tan vào cỏ. */
+function groundMaterial(tiles, plan, { at = new THREE.Vector3(), rim = null } = {}) {
   const m = new THREE.MeshLambertMaterial();
   const U = { tTiles: { value: tiles }, tKind: { value: plain(plan.ground, THREE.NearestFilter) }, tShade: { value: plain(plan.shade, THREE.LinearFilter) }, uSize: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) } };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, { uTime: shared.uTime });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;');
+    Object.assign(s.uniforms, U, { uTime: shared.uTime, uAt: { value: at } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform vec3 uAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz - uAt;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray; uniform sampler2DArray tTiles; uniform sampler2D tKind, tShade; uniform vec4 uSize; uniform float uTime; varying vec3 vW;
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
@@ -97,6 +98,7 @@ function groundMaterial(tiles, plan) {
       vec2 w = vW.xz, dx = dFdx(w), dy = dFdy(w), pix = floor(w * 24.0) / 24.0;
       vec2 here = (w - uSize.xy) / ${CELL.toFixed(2)};
       if (vW.y > -0.1 && kind(floor(here)) < 0.5) discard;
+      ${rim ? `{ vec2 A = vec2(${rim[0].toFixed(1)}, ${rim[1].toFixed(1)}); float f = length(w / A), e = f * (f - 1.0) / max(length(w / A / A), 1e-4); if (e > ${rim[2].toFixed(1)} + (vn(pix * 0.7) - 0.5) * 2.4 + (h21(pix) - 0.5) * 1.3) discard; }` : ''}
       // trộn bốn ô quanh điểm: mép đường mềm, hơi lởm chởm chứ không thẳng băng
       vec2 g = (pix - uSize.xy) / ${CELL.toFixed(2)} - 0.5 + (vec2(vn(pix * 1.3), vn(pix * 1.3 + 40.0)) - 0.5) * 1.5 + (vec2(vn(pix * 6.0), vn(pix * 6.0 + 9.0)) - 0.5) * 0.7;
       vec2 b = floor(g), f = smoothstep(0.15, 0.85, g - b);
@@ -119,9 +121,10 @@ function groundMaterial(tiles, plan) {
 }
 
 const CHUNK = 30, RIM = 90;                  // đất vẽ lố ra ngoài rìa đi được để không lộ mép bản đồ
-export async function buildGround(scene, plan) {
-  const mat = groundMaterial(await groundTiles(), plan), grp = new THREE.Group();
+export async function buildGround(scene, plan, opt = {}) {
+  const mat = groundMaterial(await groundTiles(), plan, opt), grp = new THREE.Group();
   for (let z0 = WORLD.z0 - RIM; z0 < WORLD.z1 + RIM; z0 += CHUNK) for (let x0 = WORLD.x0 - (site.sea ? 0 : RIM); x0 < WORLD.x1 + RIM; x0 += CHUNK) {
+    if (opt.rim && (Math.abs(x0 + CHUNK / 2) > opt.rim[0] + CHUNK / 2 + 6 || Math.abs(z0 + CHUNK / 2) > opt.rim[1] + CHUNK / 2 + 6)) continue;
     // ô 1 m, chèn thêm đường chia ở mép thềm phố và bậc thang để vách dựng thẳng đứng
     const cuts = (a, keys) => { const l = []; for (let i = 0; i <= CHUNK; i++) l.push(a + i); for (const t of site.TERRACES) for (const q of [t, ...t.steps]) for (const k of keys) for (const e of [-0.01, 0.01]) if (q[k] + e > a && q[k] + e < a + CHUNK) l.push(q[k] + e); return l.sort((p, q) => p - q); };
     let xs = cuts(x0, ['x0', 'x1']), zs = cuts(z0, ['z0', 'z1']), flat = true, wet = true;

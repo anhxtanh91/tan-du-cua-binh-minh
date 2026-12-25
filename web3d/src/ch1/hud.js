@@ -5,7 +5,8 @@ import { tree, Vector2 } from './gd.js';
 import { GS } from './gameState.js';
 import { SaveManager } from './saveManager.js';
 import { E_COOLDOWN, Q_COOLDOWN } from './skills.js';
-import { GameMenu, ATLAS, mapCoord } from './gameMenu.js';
+import { GameMenu, mapCoord } from './gameMenu.js';
+import { CHART } from '../map/chart.js';
 
 const css = /* css */`
 #c1 { position: absolute; inset: 0; }
@@ -180,13 +181,13 @@ export class Hud {
 
   // Bản đồ tròn: cắt từ bản đồ thế giới quanh chỗ Kael đứng.
   _map() {
-    const p = mapCoord(this.host), k = `${p.x.toFixed(0)},${p.y.toFixed(0)}`;
+    const p = mapCoord(this.host), k = `${p.x.toFixed(0)},${p.y.toFixed(0)},${CHART.version}`;
     this.mapTitle.text = this.host.menu_region().toUpperCase();
-    if (k === this._mk || !ATLAS.img.complete || !ATLAS.img.naturalWidth) return;
+    if (k === this._mk || !CHART.img) return;
     this._mk = k;
-    const c = this.mapCx, f = ATLAS.img.naturalWidth / ATLAS.w, R = 48;
+    const c = this.mapCx, R = 84;
     c.fillStyle = '#3d6e9e'; c.fillRect(0, 0, 200, 200);
-    c.drawImage(ATLAS.img, (p.x - R) * f, (p.y - R) * f, 2 * R * f, 2 * R * f, 0, 0, 200, 200);
+    c.drawImage(CHART.img, p.x - R, p.y - R, 2 * R, 2 * R, 0, 0, 200, 200);
     c.fillStyle = '#33598c'; c.beginPath(); c.arc(100, 100, 11, 0, 7); c.fill();
     c.fillStyle = '#d9f2ff'; c.beginPath(); c.arc(100, 100, 7, 0, 7); c.fill();
   }
