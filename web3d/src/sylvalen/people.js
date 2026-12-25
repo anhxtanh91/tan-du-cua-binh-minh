@@ -1,6 +1,6 @@
 // Dân Sylvalen: thợ thủ công, thư lại, trẻ con, Đội Tuần Rừng của Seraphina và Vua Caelor. Phần đông lạnh nhạt với loài người. Lịch: [giờ, việc, chỗ].
 import { castKit } from '../city/cast.js';
-import { A, B, DIRS } from './plan.js';
+import { A, B, DIRS, along } from './plan.js';
 
 const LEAFY = ['#5f8a4c', '#7a9a58', '#4a7a5c', '#8a8a4a', '#6a7a4a'], FINE = ['#6a8ab0', '#8a78b0', '#4f8f88', '#b09a58', '#a8b8b0', '#7a6a9a'], NOBLE = ['#c8d0d8', '#9a90c8', '#88b0b8', '#d0c8a8', '#a8c8b0'], RANGER = ['#4f7a48', '#5a7040', '#3f6a4c'];
 export const TALK = {
@@ -59,7 +59,7 @@ export function makePeople(plan, world, doorOf) {
   for (const p of post) for (const night of [0, 1]) { const b = [hq, ...homes.filter((d) => d.h.n < 3)].reduce((m, q) => (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(m.x - p.x, m.z - p.z) ? q : m)); if (b.h) b.h.n++; add('ranger', 'tuần', pick(RANGER), { x: b.x, z: b.z, dir: 0 }, night ? [[0, 'idle', p], [6, 'nhà'], [18, 'idle', p]] : [[0, 'nhà'], [6, 'idle', p], [18, 'nhà']], { jit: 0.15, guard: 1 }); }
   const look = () => ({ sheet: 'ranger', talk: 'tuần', tint: pick(RANGER) }), loop = Array.from({ length: 44 }, (_, i) => { const a = (i / 44) * Math.PI * 2, k = 1 - 5.9 / 116; return [Math.cos(a) * (A - 5.9), Math.sin(a) * B * k]; });
   cast.patrol(loop, true, [{ f: 0.1 }, { f: 0.45, dir: -1 }, { f: 0.75 }, { f: 0.3, hours: [18, 6], torch: 1 }], look);
-  cast.patrol([[-95, 1.6], [-29, 1.6]], false, [{ f: 0.3 }], look); cast.patrol([[29, 1.6], [95, 1.6]], false, [{ f: 0.6 }], look); cast.patrol([[1.6, -122], [1.6, -30]], false, [{ f: 0.4 }], look); cast.patrol([[1.6, 32], [1.6, 121]], false, [{ f: 0.5 }], look);
+  for (const [ns, a, b, f] of [[0, -95, -29, 0.3], [0, 29, 95, 0.6], [1, -122, -30, 0.4], [1, 32, 121, 0.5]]) cast.patrol(Array.from({ length: 34 }, (_, i) => along(ns, a + ((b - a) * i) / 33, 1.6).slice(0, 2)), false, [{ f }], look);
   plan.wallPaths.forEach(({ pts, y }, i) => cast.patrol(pts, true, [{ f: (i * 0.37) % 1, dir: i % 2 ? 1 : -1, pair: 1, y }], () => ({ ...look(), speed: 0.35 })));
 
   for (const [x, z] of [[-20, 40], [30, 60], [-60, 30], [60, -30], [10, 20], [-30, -50], [-50, 90]]) if (ok(x, z)) beast('cat', { x, z }, 9, 1, 1.3);
