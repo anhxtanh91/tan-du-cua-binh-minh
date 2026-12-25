@@ -118,3 +118,5 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 Làng trong bản nướng (`bake/world.json`) và toạ độ làng ghi trong mã (`src/ch1/schedule.js`, `HOOD_PATH`, `VILLAGE_BENCHES`…) là chỗ trước khi lật. `map/village.js` lật nhà, đường, dân làng lúc nạp; `map/flip.js` có `flipX`, `flip3`, `flipDir` để bọc toạ độ làng viết thêm trong mã; `map/villageLand.js` lật phần bản đồ JSON chưa có khoá `village`. Suối, Haldor và rừng đứng yên. Mã vật có sẵn (`village|x|y|z|n`) giữ theo chỗ cũ nên bản đồ đã lưu vẫn dùng được.
 
 Lối đất trước cổng Sylvalen (`map/apron.js`) tự dò đường đã tô quanh cổng rồi uốn cho khớp.
+
+`map/fallfix.js` sửa thác một lần cho bản đồ chưa có khoá `falls`: thác đầu suối trong rừng bị đồi đắp đè lên thì đặt lại trên vách ngoài, thác đứng giữa hai mặt nước bằng nhau thì bỏ.

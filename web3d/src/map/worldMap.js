@@ -8,6 +8,7 @@ import { colliderGeometry } from '../physics.js';
 import { Prefabs, TREE, TRUNK } from './prefabs.js';
 import { CELL, Terrain, WATER } from './terrain.js';
 import { fitFall } from './falls.js';
+import { fixFalls } from './fallfix.js';
 import { drape, foot } from './slides.js';
 import { Grove } from './grove.js';
 import { Mow } from './mow.js';
@@ -105,6 +106,7 @@ export class WorldMap {
     this.spawns = (d.spawns || []).filter((s) => MOBS[s.k]).map((s) => ({ ...s }));
     this.settle();
     this.rebuild();
+    if (!d.falls && fixFalls(this)) this.rebuild();
     this.clearTowns();
     this.wild.reset();
     this.onTowns?.(this.towns);
@@ -130,6 +132,7 @@ export class WorldMap {
       turned: 1,
       big: 2,
       village: 1,
+      falls: 1,
       towns: this.towns,
       objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s) })),
       removed: [...this.removed],
