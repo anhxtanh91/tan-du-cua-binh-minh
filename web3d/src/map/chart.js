@@ -40,12 +40,14 @@ const old = (cx, w, h) => { cx.fillStyle = 'rgba(120,84,40,0.13)'; cx.fillRect(0
 export function drawChart(ch) {
   const cv = CHART.img ?? document.createElement('canvas');
   cv.width = Math.round(CHART.w); cv.height = Math.round(CHART.h);
-  const cx = cv.getContext('2d');
+  const cx = cv.getContext('2d'), { map } = ch;
+  map.gather(null, true); map.flora.group.visible = false;        // chụp cả bản đồ: vật ở xa cũng phải có mặt, hoa cỏ quanh Kael thì không
   shoot(ch, K, (tile, W, H) => {
     cx.setTransform(-1, 0, 0, 1, cv.width, 0);
     for (let y = 0; y < CHART.h; y += H) for (let x = 0; x < CHART.w; x += W) tile(X0 + (x + W / 2) / K, Z0 + (y + H / 2) / K, cx, x, y);
     cx.setTransform(1, 0, 0, 1, 0, 0);
   });
+  map.near = null; map.flora.group.visible = true;
   old(cx, cv.width, cv.height);
   near.img = null;
   CHART.img = cv; CHART.version++;

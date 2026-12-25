@@ -6,7 +6,8 @@ import { COAST, LAND } from './frontier.js';
 import { bayDepth, back, inlet, seaside } from './south.js';
 import { within } from './towns.js';
 import { curve } from './turn.js';
-import { CRAGS, HAMLETS, HILLS, LAIRS, LAKES, RIVERS, ROADS, STOPS, WAYS } from './realm.js';
+import { CATALOG } from '../editor/catalog.js';
+import { CRAGS, FOLK, HAMLETS, HILLS, LAIRS, LAKES, PATHS, RIVERS, RUBBLE, SCENES, STOPS, TRACKS, WAYS } from './realm.js';
 
 const SAND = 3, ROAD = 1, B = 4;                 // B: cạnh ô (m) của lưới ghi chỗ đã bận
 const hash = (a, b, c = 0) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 2147483629); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -16,9 +17,13 @@ const wobble = (x, z) => 0.22 * Math.sin(x * 0.21 + z * 0.13) + 0.13 * Math.sin(
 /** (x, z) đã ra tới biển có sẵn, chưa kể nét người chơi vẽ. */
 const atSea = (x, z) => x < COAST + inlet(z) + 0.5 || seaside(x, z) > -0.5 || bayDepth(x, back(z)) > -0.5;
 
+/** Vài món lấy từ làng Peacehaven (editor/catalog.js), gọi bằng tên cho dễ đọc. */
+const wares = Object.fromEntries(CATALOG.flatMap(([, l]) => l)), BAKED = { 'hàng rào': wares['Hàng rào gỗ dài'], 'thùng ong': wares['Thùng ong'], 'ghế dài': wares['Ghế dài'], 'cột đèn': wares['Cột đèn'], 'dây phơi': wares['Dây phơi đồ'] };
 /** Vật to nhỏ ra sao, để xếp cho khỏi chồng nhau (nửa bề ngang, m). */
 const SIZE = { 'cối xay gió': 4, 'quán trọ': 5, 'quán rượu': 5, 'nhà kho': 5, 'nhà gạch': 4, 'nhà đá': 4, 'nhà hồi gỗ': 4.4, 'nhà tranh': 4, 'ruộng lúa': 3.6, 'ruộng rau': 3.2, 'giàn nho': 3.2, 'xe bò': 2.4, 'chuồng gà': 2, 'tháp canh': 2.4 };
 const size = (p) => SIZE[p] ?? 1.7, HOUSE = /nhà|quán|cối xay|tháp canh/;
+
+const WILDS = ['chỗ nghỉ chân', 'miếu ven đường', 'chỗ tiều phu', 'phế tích nhỏ', 'cổng đá đổ', 'mộ bên đường', 'đá tảng rêu', 'gốc anh đào', 'vòng nấm', 'vòng đá cổ', 'tổ thợ săn', 'cây đổ', 'chiến trường cũ', 'tháp canh bỏ không', 'cụm tinh thể'];
 
 export function decorate(d) {
   const a = [...(d.terrain?.a ?? [])], towns = d.towns ?? [], inTown = (x, z, r) => towns.some((t) => within(t, x, z, r));
@@ -39,8 +44,7 @@ export function decorate(d) {
   const water = (ix, iz, deep, sand) => put(ix, iz, (o) => { o.d = Math.min(o.d, -deep); o.sand = Math.max(o.sand, sand); });
 
   // ---------------------------------------------------------------- sông, hồ
-  const rivers = Object.values(RIVERS).map(([r, l]) => [r, curve(l)]), roads = Object.entries(ROADS).map(([id, [r, l]]) => ({ id, r, l: curve(l) }));
-  for (const l of LAIRS) if (l.trail.length) roads.push({ id: l.id, r: 1.7, l: curve(l.trail), trail: true });
+  const rivers = Object.values(RIVERS).map(([r, l]) => [r, curve(l)]), roads = [...PATHS, ...TRACKS];
   for (const [r, l] of rivers) along(l, r + 3, (ix, iz, e) => {
     const x = ix * CELL, z = iz * CELL, u = e + wobble(x, z);
     if (atSea(x, z) || inTown(x, z)) return;
@@ -63,12 +67,25 @@ export function decorate(d) {
   for (let i = 0; i + 3 < (d.mesa ?? []).length; i += 4) { mesa.add(key(d.mesa[i], d.mesa[i + 1])); busy.add(cell(d.mesa[i] * CELL, d.mesa[i + 1] * CELL)); }
   for (let i = 0; i + 4 < (d.peaks ?? []).length; i += 5) if (d.peaks[i + 3] > 0) { const [x, z, r] = d.peaks.slice(i, i + 3); for (let q = -r; q <= r; q += B) for (let s = -r; s <= r; s += B) if (Math.hypot(q, s) < r) busy.add(cell(x + q, z + s)); }
   for (const o of d.objects ?? []) busy.add(cell(o.x, o.z));
+  const rough = new Set(busy);                     // đồi núi, nước, nét vẽ có từ trước (chưa kể đường, sông vừa vạch)
   for (const o of near.values()) busy.add(cell(o.x * CELL, o.z * CELL));
 
   // ---------------------------------------------------------------- vật
-  const objects = [...(d.objects ?? [])], add = (p, x, z, r = 0, s = 1, more) => { objects.push({ p: p.includes('|') || p.startsWith('spr:') ? p : `xây:${p}`, x, z, g: 0, dy: 0, r, s, ...more }); };
+  const objects = [...(d.objects ?? [])], add = (p, x, z, r = 0, s = 1, more) => { objects.push({ p: BAKED[p] ?? (p.includes('|') || p.startsWith('spr:') ? p : `xây:${p}`), x, z, g: 0, dy: 0, r, s, ...more }); };
+  // từng khúc đường xếp theo ô 40 m để tìm khúc gần nhất cho nhanh
+  const S = 40, bins = new Map(), bin = (i, j) => j * 4096 + i;
+  for (const { l, trail } of roads) for (let i = 1; i < l.length; i++) { const k = bin(Math.floor((l[i][0] + l[i - 1][0]) / 2 / S), Math.floor((l[i][1] + l[i - 1][1]) / 2 / S)); if (!bins.has(k)) bins.set(k, []); bins.get(k).push([l[i - 1], l[i], trail]); }
   /** Chỗ trên đường gần (x, z) nhất: điểm và hướng đi. */
-  const spot = (x, z, trail = false) => { let best = null, m = 1e9; for (const { l, trail: t } of roads) if (!t || trail) for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], [bx, bz] = l[i], ex = bx - ax, ez = bz - az, L = Math.hypot(ex, ez) || 1, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (L * L))), px = ax + ex * t, pz = az + ez * t, e = Math.hypot(px - x, pz - z); if (e < m) { m = e; best = { x: px, z: pz, tx: ex / L, tz: ez / L, e }; } } return best; };
+  const spot = (x, z, trail = false) => {
+    const ci = Math.floor(x / S), cj = Math.floor(z / S);
+    let best = null, m = 1e9;
+    for (let n = 0; n < 90 && (n - 1) * S < m + 8; n++) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i += Math.abs(j) === n ? 1 : 2 * n || 1) for (const [[ax, az], [bx, bz], t] of bins.get(bin(ci + i, cj + j)) ?? []) {
+      if (t && !trail) continue;
+      const ex = bx - ax, ez = bz - az, L = Math.hypot(ex, ez) || 1, q = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (L * L))), px = ax + ex * q, pz = az + ez * q, e = Math.hypot(px - x, pz - z);
+      if (e < m) { m = e; best = { x: px, z: pz, tx: ex / L, tz: ez / L, e }; }
+    }
+    return best;
+  };
   const laid = [], clear = (x, z, r) => laid.every((q) => Math.hypot(q.x - x, q.z - z) > q.r + r) && spot(x, z, true).e > r + 2.6;
   const wet = (x, z, r) => { for (const [q, s] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const n = key(Math.round((x + q) / CELL), Math.round((z + s) / CELL)); if (near.get(n)?.d < -0.02 || near.get(n)?.sand > 0.3 || a[was.get(n) + 4] >= 0) return true; } return atSea(x, z) || inTown(x, z, r + 2); };
   /** Xếp các vật ids dọc hai bên đường quanh (x, z): nhà quay mặt ra đường, đồng ruộng phía sau. */
@@ -97,8 +114,66 @@ export function decorate(d) {
   }
   // biển gỗ trước, để nhà không chiếm chỗ
   for (const [w, , x, z, off] of WAYS) { const c = spot(x, z), far = c.e > 12, s = -c.tx > 0 ? 1 : -1, X = far ? x : c.x - c.tz * off * s, Z = far ? z + 3 : c.z + c.tx * off * s; add('biển gỗ', X, Z, 0, 1, { w }); laid.push({ x: X, z: Z, r: 1.6 }); mark(X, Z, 2); }
+  // chỗ người đi đường đứng cũng chừa ra
+  for (const f of FOLK) { const c = spot(...f.at); for (const s of [-1, 1]) laid.push({ x: c.x - c.tz * f.off * s, z: c.z + c.tx * f.off * s, r: 1.3 }); }
   for (const h of HAMLETS) settle(...h.at, [...h.homes, ...h.yard]);
   for (const [at, ids] of STOPS) settle(...at, ids);
+
+  // ---------------------------------------------------------------- cảnh nhỏ: dọc đường, quanh xóm, giữa đồng vắng
+  const lone = (x, z, r) => { for (let q = -r; q <= r; q += B) for (let s = -r; s <= r; s += B) if (rough.has(cell(x + q, z + s))) return false; return x - r > LAND.x0 + 6 && x + r < LAND.x1 - 6 && z - r > LAND.z0 + 6 && z + r < LAND.z1 - 6; };
+  const fits = (x, z, r) => lone(x, z, r) && clear(x, z, r) && !wet(x, z, r + 1) && !inTown(x, z, r + 8);
+  const names = Object.keys(SCENES), used = [];
+  /** Dựng một cảnh hợp vùng ở (x, z); cảnh vừa gặp gần đó thì chọn cảnh khác. */
+  const scene = (x, z, only) => {
+    const land = x > 1300 ? 'tây' : z < -700 && !(x > 850 && z > -900) ? 'rừng' : 'đồng', h = (n) => hash(Math.round(x), Math.round(z), n);
+    const list = names.filter((n) => { const [r, , , where] = SCENES[n]; return (!where || where === land || (land === 'tây' && where === 'rừng' && h(9) < 0.3)) && (!only || only.includes(n)) && fits(x, z, r) && !used.some((u) => u.n === n && Math.hypot(u.x - x, u.z - z) < 210); });
+    if (!list.length) return false;
+    const n = list[Math.floor(h(1) * list.length)], [r, soil, put] = SCENES[n], flip = h(2) < 0.5 ? -1 : 1;
+    used.push({ n, x, z });
+    if (soil) patch(x, z, r * 0.92, soil, 0.9);
+    for (const [p, dx, dz, a = 0, s = 1] of put) add(p, x + dx * flip, z + dz, p.startsWith('spr:') && h(dx * 7 + dz) < 0.5 ? a + 15 : a * flip, s);
+    laid.push({ x, z, r }); mark(x, z, r);
+    return true;
+  };
+  const side = (l, i, k) => { const [ax, az] = l[Math.max(0, i - 1)], [bx, bz] = l[Math.min(l.length - 1, i + 1)], e = Math.hypot(bx - ax, bz - az) || 1; return [l[i][0] - ((bz - az) / e) * k, l[i][1] + ((bx - ax) / e) * k]; };
+  for (const { l, r, trail } of roads) for (let i = 4, run = 20; i < l.length - 3; i++) {
+    run += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]);
+    const h = (n) => hash(Math.round(l[i][0] * 3), Math.round(l[i][1] * 3), n);
+    if (run < (trail ? 44 : 30)) continue;
+    // thử cả hai bên đường, gần trước xa sau
+    const s = h(11) < 0.5 ? -1 : 1;
+    for (const [q, k] of [[s, 7.5], [-s, 7.5], [s, 11], [-s, 11]]) if (scene(...side(l, i, q * (k + r)))) { run = h(12) * 10 - 5; break; }
+  }
+  // hàng rào gỗ chạy men đường từng quãng, vài tảng đá, bụi hoa bên vệ
+  for (const { l, r, trail } of roads) if (!trail) for (let i = 3, run = 0; i < l.length - 7; i++) {
+    run += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]);
+    const h = (n) => hash(Math.round(l[i][0] * 5), Math.round(l[i][1] * 5), n), s = h(21) < 0.5 ? -1 : 1;
+    const [x, z] = side(l, i, s * (r + 1.9 + h(22) * 0.8));
+    if (run > 58 && l[i][0] < 2300) {
+      let n = 0;
+      for (let q = 0; q < 3; q++) {
+        const j = i + q * 2 + 1, [u, w] = side(l, j, s * (r + 2.4)), [ax, az] = l[j - 1], [bx, bz] = l[j + 1];
+        if (!lone(u, w, 2) || wet(u, w, 4) || inTown(u, w, 6) || !laid.every((o) => Math.hypot(o.x - u, o.z - w) > o.r + 3.5) || spot(u, w, true).e < r + 1.6) continue;
+        add('hàng rào', u, w, Math.round((Math.atan2(-(bz - az), bx - ax) * 180) / Math.PI), Math.round((Math.hypot(bx - ax, bz - az) / 8.6) * 100) / 100); laid.push({ x: u, z: w, r: 1.5 }); n++;
+      }
+      if (n) { run = 0; continue; }
+    }
+    if (h(23) < 0.4 && lone(x, z, 1) && !wet(x, z, 1) && !inTown(x, z, 2) && laid.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + 1) && spot(x, z, true).e > r + 1.2) { const p = ['rock2', 'stone', 'bush', 'stone', 'log', 'bush', 'fern', 'rock'][Math.floor(h(24) * 8)]; add(`spr:env/${p}.png`, x, z, h(25) < 0.5 ? 15 : 0, Math.round((0.8 + h(26) * 0.4) * 100) / 100); }
+  }
+  // xóm: rào, đèn, đồ lặt vặt quanh nhà
+  for (const { at } of HAMLETS) settle(...at, ['cột đèn', 'dây phơi', 'bồn hoa', 'chồng thùng', 'ghế dài', 'đống củi', 'cột đèn', 'bồn hoa', 'cỏ khô', 'giá phơi vải', 'chồng hòm', 'cột đèn'], 8);
+  for (const { at: [X, Z] } of HAMLETS) for (let i = 0; i < 26; i++) { const t = i * 2.4 + X, k = 12 + i * 1.3, x = X + Math.cos(t) * k, z = Z + Math.sin(t) * k * 0.7, h = hash(i, Math.round(X), 3); if (fits(x, z, 1.4)) { add(`spr:env/${i % 5 === 0 ? 'tree_fruit' : ['bush', 'crates', 'flower', 'hay', 'bush', 'stump'][Math.floor(h * 6)]}.png`, x, z, h < 0.5 ? 15 : 0); laid.push({ x, z, r: 0.8 }); } }
+  // hang ổ: đá vụn, gỗ mục, bụi gai rắc quanh
+  for (const { x: X, z: Z, R, soil } of LAIRS) for (let i = 0; i < R * 1.7; i++) {
+    const t = i * 2.4 + X, k = R * (0.3 + 0.62 * hash(i, Math.round(X), 7)), x = X + Math.cos(t) * k, z = Z + Math.sin(t) * k * 0.85, h = hash(i, Math.round(Z), 8), l = RUBBLE[soil] ?? RUBBLE[9];
+    if (laid.every((o) => o.r > R * 0.7 || Math.hypot(o.x - x, o.z - z) > o.r + 1) && !wet(x, z, 1) && spot(x, z, true).e > 2.6) add(`spr:env/${l[Math.floor(h * l.length)]}.png`, x, z, h * 7 % 1 < 0.5 ? 15 : 0, Math.round((0.75 + h * 0.5) * 100) / 100);
+  }
+  // giữa đồng, trong rừng xa đường: cứ chừng trăm mét lại có thứ để gặp
+  for (let gz = LAND.z0 + 60; gz < LAND.z1 - 30; gz += 104) for (let gx = LAND.x0 + 60; gx < LAND.x1 - 40; gx += 104) {
+    if (gx < 230 && gz > -420) continue;                                      // quanh Peacehaven để nguyên
+    const h = (n) => hash(Math.round(gx), Math.round(gz), n);
+    for (let n = 0; n < 5; n++) if (scene(gx + (h(n) - 0.5) * 80, gz + (h(n + 9) - 0.5) * 80, WILDS)) break;
+  }
 
   // ---------------------------------------------------------------- cầu: chỗ nào đường gặp nước
   for (const { l, r } of roads) {

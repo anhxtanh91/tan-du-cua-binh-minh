@@ -1,6 +1,10 @@
 // Số liệu của miền đất ngoài làng: đường nối các nơi, sông hồ, đồi núi, xóm nhà ven đường, ổ cướp, trùm, người đi đường, biển dịch chuyển.
 // Toạ độ của bản đồ lớn: x tăng về phía tây, z tăng về phía nam. deco.js đặt chúng lên bản đồ một lần; wildBoss.js, roadFolk.js, ways.js dùng phần còn lại.
 
+import { curve, reach } from './turn.js';
+
+/** Đường nào phải lượn ít lại cho khỏi vướng đồi núi, bờ biển (1 là lượn hết cỡ). */
+const CALM = { 'nam Aurelia': 0.8 }, SHORE = 84;      // SHORE: đường men biển nam không xuống quá đây
 /** Đường đất [nửa bề rộng, các điểm]. Phần nằm trong thành phố tự bỏ. */
 export const ROADS = {
   // quanh Trấn Dawnlight
@@ -80,6 +84,40 @@ export const STOPS = [
   [[1660, -1520], ['nhà tranh', 'máng nước']], [[1850, -1276], ['nhà hồi gỗ', 'ruộng rau']], [[2008, -790], ['nhà tranh', 'cỏ khô']], [[2200, -380], ['nhà hồi gỗ', 'ruộng lúa']], [[2204, -140], ['nhà tranh', 'xe bò']],
   [[2500, -630], ['tháp canh', 'lều lính', 'lửa trại']], [[60, -560], ['nhà tranh', 'bồn hoa']], [[360, -510], ['nhà đá', 'giàn nho']], [[202, -940], ['nhà tranh', 'đống củi']],
 ];
+
+/**
+ * Cảnh nhỏ ven đường và giữa đồng: [bán kính, chất đất nền (0: để cỏ), các vật [vật, dx, dz, góc, cỡ], chỉ hợp vùng nào].
+ * Vùng: 'tây' là miền biên giới phía tây, 'rừng' là phía bắc và quanh Sylvalen, 'đồng' là quanh các thành phố; bỏ trống thì đâu cũng gặp.
+ */
+const T = 'spr:env/', O = 'spr:hd2d/octo/';
+export const SCENES = {
+  'chỗ nghỉ chân': [4, 1, [['lửa trại', 0, 0], [T + 'log.png', -2.2, 1.2, 0, 1.3], [T + 'log.png', 2.3, 0.9, 15, 1.3], [T + 'crates.png', 2.6, -1.8], ['lều lính', -2.2, -2.8]]],
+  'miếu ven đường': [3.4, 9, [[O + 'grove_shrine.png', 0, -1.2], ['bồn hoa', -2.4, 0.4], ['bồn hoa', 2.4, 0.4], [T + 'rock2.png', -3, -1.8], [T + 'stone.png', 1.2, 1.4], [T + 'bush.png', 3.2, -1.6]]],
+  'xe hàng hỏng': [3.6, 1, [[T + 'wagon.png', 0, -0.6], [T + 'crates.png', 2.6, 0.6], [T + 'hay.png', -2.7, 0.3], ['chồng thùng', -2.4, -2], [T + 'log.png', 1, 1.8, 15]]],
+  'chỗ tiều phu': [4.2, 7, [[T + 'stump.png', -2.6, 0.6, 0, 1.3], [T + 'stump.png', 2.4, 1.6, 15, 1.2], [T + 'stump.png', 0.4, 2.6], [T + 'stump.png', -1, -2.4, 0, 1.2], ['đống củi', 2.6, -1.4], [T + 'log.png', -0.6, 0.6, 0, 1.4], [T + 'log.png', -3, 2.4, 15, 1.4]], 'rừng'],
+  'phế tích nhỏ': [5, 9, [['cột đá', -3.2, -2.4], ['cột gãy', 3.2, -2.2], ['cột gãy', -3.4, 1.8], ['tượng vỡ', 0, -1.4], [T + 'rock2.png', 2.8, 1.8], [T + 'stone.png', -1, 2.4], [T + 'bush.png', 4, 0]]],
+  'cổng đá đổ': [4.4, 9, [['cổng đổ', 0, -1.4], ['cột gãy', -3.8, 0.6], [T + 'rock.png', 3.8, 0.4], [T + 'stone.png', 1.4, 1.6], [T + 'fern.png', -2, 1.4]]],
+  'mộ bên đường': [3.6, 0, [['mộ', -1.4, -0.8], ['mộ', 1.2, -1], [T + 'tree_dead.png', 3, -2.2], [T + 'flower.png', -1.3, 0.3], [T + 'flower.png', 1.3, 0.2], [T + 'thorns.png', -3.2, 0.2]]],
+  'vườn quả': [7, 0, [...[-4.4, 0, 4.4].flatMap((x) => [[T + 'tree_fruit.png', x, -4], [T + 'tree_fruit.png', x + 0.6, 0]]), [T + 'crates.png', -2.4, 2.4], [T + 'crates.png', 3, 2.2], ['xe bò', 6, 3.4, 20], ['hàng rào', -1.6, 5.4]], 'đồng'],
+  'ruộng lúa bên đường': [8, 0, [['ruộng lúa', -3.8, -2.4], ['ruộng lúa', 3.8, -2.4], ['bù nhìn', 0, 1.6], ['cỏ khô', 5.6, 2.6], ['cỏ khô', 4.2, 3.4, 40], ['hàng rào', -4.3, 5], ['hàng rào', 4.3, 5]], 'đồng'],
+  'vườn rau': [6, 0, [['ruộng rau', -2.8, -1.6], ['ruộng rau', 3.2, -1.6], ['chuồng gà', -3.6, 2.8], ['máng nước', 2.6, 2.4], ['hàng rào', 0, 4.6]], 'đồng'],
+  'vườn ong': [4.6, 0, [['thùng ong', -2.4, -0.8], ['thùng ong', 0, -1.6], ['thùng ong', 2.4, -0.8], [T + 'tree_fruit.png', 0.4, -4], ['bồn hoa', -3.6, 1.2], ['bồn hoa', 3.6, 1.2]], 'đồng'],
+  'đá tảng rêu': [4, 0, [['đá tảng rêu', -1.4, -1], ['đá tảng', 2.4, -1.4], [T + 'rock.png', 0.8, 1.2], [T + 'rock2.png', -3.4, 0.8], [T + 'fern.png', -0.6, 1.4], [T + 'fern.png', 3.4, 0.8]]],
+  'gốc anh đào': [4.6, 0, [[O + 'dawn_cherry.png', 0, -1.4], ['ghế dài', 0.2, 1.4], [T + 'flower.png', -2.6, 0.2], [T + 'flower.png', 2.8, 0.4], [T + 'bush.png', -3.4, -1.4]], 'đồng'],
+  'chòi nghỉ mát': [4.4, 2, [['chòi nghỉ', 0, -0.6], ['bồn hoa', -3.6, 1.6], ['bồn hoa', 3.6, 1.6], ['cột đèn', 3.6, -1.6]], 'đồng'],
+  'sạp ven đường': [4.6, 1, [['sạp rau', -1.6, -1], ['xe bò', 2.8, -1.2, 10], [T + 'crates.png', -4, 0.4], ['chồng thùng', 1, 1.6], ['đuốc', 4.4, 0.8]], 'đồng'],
+  'giếng bên đường': [3.8, 2, [['giếng mái', 0, -0.8], ['máng nước', 2.9, 0.4], ['ghế dài', -2.8, 0.8], [T + 'bush.png', -3, -1.6]], 'đồng'],
+  'vòng nấm': [4, 9, [...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => [T + 'mushroom.png', Math.cos(i * 0.785) * 2.6, Math.sin(i * 0.785) * 2, 0, 1.3]), ['tinh thể', 0, -0.2, 0, 0.6], [T + 'fern.png', -3.4, 1], [T + 'fern.png', 3.4, -1]], 'rừng'],
+  'vòng đá cổ': [5.6, 9, [['vòng đá', 0, -0.6], [T + 'thorns.png', 4.6, 1.6], [T + 'stone.png', -4.4, 2], [T + 'tree_dead.png', -5, -3]], 'rừng'],
+  'tổ thợ săn': [4.2, 7, [['lều lính', 0, -2], ['giá phơi vải', 2.8, -0.6], ['bia tập', -3, -0.8], ['lửa trại', 0.6, 1.4], [T + 'log.png', -1.6, 1.8]], 'rừng'],
+  'cây đổ': [4.6, 7, [['cây đổ', 0, -0.4, 12], [T + 'stump.png', -4, 0.8, 0, 1.4], [T + 'mushroom.png', 1.4, 1.2], [T + 'fern.png', -1.6, 1.6], [T + 'fern.png', 3.6, -1.6]], 'rừng'],
+  'chiến trường cũ': [6, 5, [['cọc nhọn', -3.8, -1.6, 20], ['cọc nhọn', 3.6, 1.6, -15], ['máy bắn đá', 2.2, -3, 0, 0.9], [T + 'weapon_rack.png', -1.8, 1.4], ['mộ', -4.6, 2.2], ['cột cờ', 0, -3.4], [T + 'tree_dead.png', 5, -1.4]], 'tây'],
+  'tháp canh bỏ không': [4.4, 5, [['tháp canh', 0, -1.4], ['tường ván', 3.4, 0.6, 30], [T + 'crates.png', -2.8, 0.6], ['đuốc', -1.6, 1.8], [T + 'rock2.png', 3.4, -2.2]], 'tây'],
+  'cũi bỏ hoang': [3.8, 6, [['cũi sắt', 0, -1], ['cọc nhọn', -3, 0.8, 30], [T + 'tree_dead.png', 3, -1.8], [T + 'thorns.png', 2.4, 1], ['mộ', -2.6, -2]], 'tây'],
+  'cụm tinh thể': [3.8, 5, [['tinh thể', 0, -1], ['tinh thể', 2.4, 0.6, 40, 0.7], [T + 'rock.png', -2.6, -0.6], [T + 'stone.png', 0.6, 1.6]], 'tây'],
+};
+/** Vật rắc thêm quanh hang ổ, hợp với chất đất ở đó. */
+export const RUBBLE = { 1: ['rock2', 'log', 'crates', 'stone'], 2: ['rock', 'rock2', 'stone', 'stone'], 3: ['log', 'crates', 'stone', 'rock2'], 5: ['rock', 'rock2', 'thorns', 'stone', 'stone'], 6: ['thorns', 'stump', 'rock2', 'log', 'stone'], 7: ['stump', 'log', 'fern', 'mushroom', 'bush'], 9: ['rock2', 'fern', 'bush', 'stone', 'mushroom'] };
 
 /**
  * Ổ cướp và hang ổ quái: đất nền (chất liệu, bán kính), lối mòn rẽ từ đường cái, vật bày quanh tâm [vật, dx, dz, góc, cỡ], quân canh [loại, số, bán kính, dx, dz].
@@ -193,3 +231,38 @@ export function placeAt({ x, z }) {
   for (const l of LAKES) if (Math.hypot((x - l.x) / (l.a + 14), (z - l.z) / (l.b + 14)) < 1) return l.name;
   return null;
 }
+
+const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Vuốt tròn các khúc gãy, hai đầu giữ nguyên. */
+const smooth = (l, n) => { for (; n > 0; n--) l = l.map((p, i) => (i && i < l.length - 1 ? [0, 1].map((k) => (l[i - 1][k] + 2 * p[k] + l[i + 1][k]) / 4) : p)); return l; };
+const twist = (l, n) => smooth(l.map(([x, z], i) => { const a = l[Math.max(0, i - 2)], b = l[Math.min(l.length - 1, i + 2)], dx = b[0] - a[0], dz = b[1] - a[1], e = Math.hypot(dx, dz) || 1, o = ramp(0, 7, i) * ramp(0, 7, l.length - 1 - i) * (14 * sway(i / 6, n) + 3 * sway(i / 2.6, n + 9)); return [x - (dz / e) * o, z + (dx / e) * o]; }), 2);
+/** Số ngẫu nhiên trơn trong khoảng -1 tới 1, đổi dần theo t; k: dãy nào. */
+const sway = (t, k) => { const i = Math.floor(t), u = t - i, at = (n) => { const s = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; }; return at(i) + (at(i + 1) - at(i)) * u * u * (3 - 2 * u); };
+/**
+ * Đường cái uốn lượn: từ các điểm ở ROADS, tim đường lượn qua lại hai bên theo nhịp dài ngắn khác nhau.
+ * Gần đầu đường, ngã rẽ, chỗ qua sông, bờ hồ, hang ổ thì thẳng lại để mọi thứ vẫn nối đúng chỗ. [{id, r, l}]
+ */
+export const PATHS = (() => {
+  const base = Object.entries(ROADS).map(([id, [r, l]]) => ({ id, r, l: curve(l) })), water = Object.values(RIVERS).map(([r, l]) => [r, curve(l)]);
+  const ends = Object.values(ROADS).flatMap(([, l]) => [l[0], l[l.length - 1]]);
+  return base.map(({ id, r, l }, n) => {
+    let run = 0;
+    const out = l.map(([x, z], i) => {
+      if (i) run += Math.hypot(x - l[i - 1][0], z - l[i - 1][1]);
+      const a = l[Math.max(0, i - 2)], b = l[Math.min(l.length - 1, i + 2)], dx = b[0] - a[0], dz = b[1] - a[1], e = Math.hypot(dx, dz) || 1;
+      let k = Math.min(...ends.map(([u, w]) => ramp(5, 34, Math.hypot(u - x, w - z))));
+      for (const [w, q] of water) k = Math.min(k, ramp(w + 7, w + 34, reach(x, z, [q])));
+      for (const q of LAKES) k = Math.min(k, ramp(1.15, 1.8, Math.hypot((x - q.x) / q.a, (z - q.z) / q.b)));
+      for (const q of LAIRS) k = Math.min(k, ramp(q.R + 5, q.R + 26, Math.hypot(x - q.x, z - q.z)));
+      const wide = 1 - 0.35 * sway(run / 120, n + 7), o = k * (CALM[id] ?? 1) * (34 * sway(run / 58, n) + 34 * wide * sway(run / 29, n + 31));
+      const Z = z + (dx / e) * o;
+      return [x - (dz / e) * o, Z > Math.max(SHORE, z) ? Math.max(SHORE, z) : Z];
+    });
+    return { id, r, l: smooth(out, 7) };
+  });
+})();
+/** Lối mòn vào hang ổ, nối vào đường cái ở chỗ gần nhất. */
+export const TRACKS = LAIRS.filter((l) => l.trail.length).map((q) => {
+  const [x, z] = q.trail[0], far = (p) => Math.hypot(p[0] - x, p[1] - z), foot = PATHS.flatMap((p) => p.l).reduce((a, b) => (far(b) < far(a) ? b : a));
+  return { id: q.id, r: 1.7, l: twist(curve(far(foot) < 60 ? [foot, ...q.trail.slice(1)] : q.trail), q.x), trail: true };
+});

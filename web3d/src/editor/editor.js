@@ -465,7 +465,7 @@ export class Editor {
     const mid = this.mid ??= new THREE.Vector3();
     const f = ch.camera.getWorldDirection(this.dir ??= new THREE.Vector3()), t = Math.min(28, f.y < -0.05 ? this.pos.y / -f.y : 28);
     mid.copy(this.pos).addScaledVector(f, t); mid.y = 0;
-    this.map.stream((this.gaze ??= new THREE.Vector3()).copy(this.pos).addScaledVector(f, f.y < -0.05 ? Math.min(this.pos.y / -f.y, 90 + this.pos.y) : 90), 8);
+    this.map.stream((this.gaze ??= new THREE.Vector3()).copy(this.pos).addScaledVector(f, f.y < -0.05 ? Math.min(this.pos.y / -f.y, 90 + this.pos.y) : 90), 8, true);
     ch.weather.update(dt, mid, true, true);
     ch.towns.survey(mid, this.clock);
     ch.light(true, mid, lights);

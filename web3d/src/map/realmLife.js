@@ -7,11 +7,11 @@ import { GS } from '../ch1/gameState.js';
 import { WildBosses, beaten } from '../ch1/wildBoss.js';
 import { Actor, dist } from './actor.js';
 import { RoadEvents } from './roadEvents.js';
-import { ROADS, BOSSES, FOLK, WAYS } from './realm.js';
-import { curve, off } from './turn.js';
+import { PATHS, BOSSES, FOLK, WAYS } from './realm.js';
+import { off } from './turn.js';
 
 const SHOW = 56, SIGN = 'xây:biển gỗ', PAGE = 7;
-const lines = Object.values(ROADS).map(([, l]) => curve(l));
+const lines = PATHS.map((p) => p.l);
 /** Chỗ trên đường gần (x, z) nhất: {x, z, tx, tz (hướng đường), d (cách bao xa)}. */
 export function onRoad(x, z) {
   let best = null, m = 1e9;

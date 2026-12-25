@@ -13,6 +13,7 @@ import { drape, foot } from './slides.js';
 import { Grove } from './grove.js';
 import { Mow } from './mow.js';
 import { WILD, Wild } from './wild.js';
+import { Flora } from './flora.js';
 import { MAX_TIERS, TIER } from './mesa.js';
 import { pack, unpack } from './pack.js';
 import { shrink, wide } from './shrink.js';
@@ -26,6 +27,7 @@ import { quiet } from '../ch1/wildBoss.js';
 
 const DRAFT = 'tdbm_map_ch1';
 const spot2 = (p) => `${Math.floor(p.x / 2)},${Math.floor(p.z / 2)}`;
+const VIEW = 170;                         // vật xa hơn chừng này (m) chìm trong sương, khỏi giữ trong cảnh
 const RESPAWN = 90, FAR = 14, WAKE = 64, SLEEP = 78;
 
 /** Loại quái đặt được. shift: 'day' chỉ ra ban ngày, 'night' chỉ ra ban đêm. */
@@ -82,6 +84,7 @@ export class WorldMap {
     this.mobs = [];
     this.mow = new Mow(this);
     this.wild = new Wild(this, world.zoneGroup(''));
+    this.flora = new Flora(this, world.zoneGroup(''));
     this.ray = new THREE.Ray();
     this.down = new THREE.Vector3(0, -1, 0);
     physics.map = this;
@@ -99,6 +102,7 @@ export class WorldMap {
     this.terrain.docked = this.towns.some((t) => PLANS[t.id].port && home(t));
     this.mow.reset();
     this.wild.clear();
+    this.flora.clear();
     for (const o of [...this.objects]) this.remove(o);
     this.physics.batch(() => {
       for (const r of [...this.removed]) this.restore(r);
@@ -158,8 +162,21 @@ export class WorldMap {
     return true;
   }
 
+  /** Vật ở xa Kael thì gỡ khỏi cảnh cho nhẹ (cả bản đồ có mấy nghìn vật); all: chế độ xây dựng cần thấy hết. */
+  gather(p, all) {
+    if (all) { if (this.near !== true) { for (const o of this.objects) if (!o.pre.inst) this.group.add(o.obj); this.grove.gather({ x: 0, z: 0 }, Infinity); } this.near = true; return; }
+    if (this.near && this.near !== true && this.near.n === this.objects.length && Math.hypot(p.x - this.near.x, p.z - this.near.z) < 12) return;
+    this.near = { x: p.x, z: p.z, n: this.objects.length };
+    this.grove.gather(p, VIEW + 20);
+    for (const o of this.objects) if (!o.pre.inst) { const on = Math.hypot(o.x - p.x, o.z - p.z) < VIEW; if (on !== (o.obj.parent === this.group)) { if (on) this.group.add(o.obj); else this.group.remove(o.obj); } }
+  }
   /** Người chơi (hay máy quay của F2) đang ở p: dựng dần đất, núi quanh đó. */
-  stream(p, ms = 4) { this.terrain.stream(p, ms); this.wild.stream(p, ms); }
+  stream(p, ms = 4, all = false) {
+    this.gather(p, all);
+    this.terrain.stream(p, ms);
+    this.wild.stream(p, ms);
+    this.flora.stream(p, ms > 50 ? ms : 2);
+  }
   /** Một ô cây hoang vừa mọc: bỏ cây đã xoá, cho đứng theo mặt đất, chặn người, chém được. */
   sprout({ ents, ims }) {
     for (const e of ents) if (this.removed.has(e.ref)) this.prefabs.setHidden(e, true, this.physics);
@@ -184,7 +201,7 @@ export class WorldMap {
     o.pre = pre;
     o.obj = this.body(pre);
     o.made = o.p;
-    this.group.add(o.obj);
+    if (!pre.inst) this.group.add(o.obj);           // cây đá do grove.js vẽ, obj chỉ giữ vị trí nên không cần nằm trong cảnh
     this.objects.push(o);
     this.place(o);
     return o;
@@ -298,6 +315,7 @@ export class WorldMap {
 
   /** Sau khi đổi địa hình: vật đứng trên đất nhấp nhô theo, cây cỏ gốc nằm giữa lòng nước thì ẩn. */
   settle(area) {
+    this.flora.redo(area);
     const inside = (x, z, r = 0) => !area || (x > area.min.x - r && x < area.max.x + r && z > area.min.y - r && z < area.max.y + r);
     for (const o of this.objects) if (inside(o.x, o.z, o.pre.drape ? 24 * o.s : 0)) this.place(o);
     if (this.terrain.empty && !this.shifted?.size) return;
@@ -334,6 +352,7 @@ export class WorldMap {
     }
     const g = colliderGeometry(list, this.world.d.bin);
     this.bvh = g && new MeshBVH(g);
+    this.flora.shade();
   }
 
   // ------------------------------------------------------------ va chạm (physics.js hỏi)
