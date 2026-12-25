@@ -15,9 +15,9 @@ const hash = (a, b, c = 0) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 6
 const noise = (x, z, s, k) => { x /= s; z /= s; const i = Math.floor(x), j = Math.floor(z), u = x - i, w = z - j, a = u * u * (3 - 2 * u), b = w * w * (3 - 2 * w), l = (p, q, t) => p + (q - p) * t; return l(l(hash(i, j, k), hash(i + 1, j, k), a), l(hash(i, j + 1, k), hash(i + 1, j + 1, k), a), b); };
 const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const inside = (x, z, [x0, z0, x1, z1], r) => ramp(0, r, x - x0) * ramp(0, r, x1 - x) * ramp(0, r, z - z0) * ramp(0, r, z1 - z);
-const BLACKMIST = [-260, -1680, 620, -560], PLAIN = [1150, -1050, 2800, 60];
+const BLACKMIST = [-260, -1680, 620, -760], PLAIN = [560, -900, 1500, 60];
 /** Rừng dày bao nhiêu ở (x, z), 0 là đồng cỏ, 1 là rừng rậm. */
-export const wood = (x, z) => ramp(0.53, 0.66, 0.62 * noise(x, z, 150, 1) + 0.38 * noise(x, z, 47, 2) + 0.15 * inside(x, z, BLACKMIST, 160) - 0.11 * inside(x, z, PLAIN, 200) + 0.1 * ramp(-2500, -2900, z));
+export const wood = (x, z) => ramp(0.53, 0.66, 0.62 * noise(x, z, 150, 1) + 0.38 * noise(x, z, 47, 2) + 0.15 * inside(x, z, BLACKMIST, 160) - 0.11 * inside(x, z, PLAIN, 200) + 0.1 * ramp(-1600, -2000, z));
 
 const E = 'spr:env/', O = 'spr:hd2d/octo/';
 const PINES = [0, 1, 2, 3].map((i) => `${O}pine_${i}.png`), BROAD = [`${E}tree_oak.png`, `${E}tree_oak.png`, `${E}tree_birch.png`], CLUMP = `${O}grass_clump.png`;
@@ -75,9 +75,9 @@ export class Wild {
       const h = (k) => hash(i * 4096 + n, j, k), x = i * TILE + ((n % GRID) + 0.5 + (h(3) - 0.5) * 0.8) * STEP, z = j * TILE + (Math.floor(n / GRID) + 0.5 + (h(4) - 0.5) * 0.8) * STEP, f = wood(x, z), r = h(5), big = r < 0.018 + f * 0.6;
       if (!big && r > 0.018 + f * 0.6 + 0.17 + 0.2 * noise(x, z, 26, 6)) continue;
       if (!this.soil(x, z, big, towns)) continue;
-      const pine = ramp(0.35, 0.65, noise(x, z, 210, 7) + 0.6 * inside(x, z, BLACKMIST, 160) + 0.5 * ramp(-2300, -2800, z)) > h(8);
+      const pine = ramp(0.35, 0.65, noise(x, z, 210, 7) + 0.6 * inside(x, z, BLACKMIST, 160) + 0.5 * ramp(-1400, -1900, z)) > h(8);
       let id = big ? pick(pine ? PINES : BROAD, h(9)) : pick(f > 0.45 ? FLOOR : MEADOW, h(9));
-      if (big && x > 3000 && h(11) < 0.14) id = `${E}tree_dead.png`;
+      if (big && x > 1950 && h(11) < 0.14) id = `${E}tree_dead.png`;
       const pre = P.get(id);
       if (!pre?.inst) continue;
       if (!kinds.has(id)) kinds.set(id, []);

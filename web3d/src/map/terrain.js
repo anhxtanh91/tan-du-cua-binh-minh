@@ -160,7 +160,7 @@ export class Terrain {
    */
   coastline(rim) {
     const m = this.bay(), sand = (c) => BARE.map((_, i) => (i === 3 ? c : 0)), full = sand(1), z0 = SHORE[0] / CELL, n = (SHORE[1] - SHORE[0]) / CELL, wob = (z) => 0.95 + 0.28 * Math.sin(z * 0.071) + 0.14 * Math.sin(z * 0.19 + 1);
-    if (this.built) for (const k of [...m.keys()]) { const [x, z] = unkey(k); if (this.built(x * CELL, z * CELL)) m.delete(k); }
+    this.sweep(m);
     const edge = Float32Array.from({ length: n + 1 }, (_, j) => Math.max(0, rim[j] ?? m.get(key(BANK, z0 + j))?.q ?? ((z0 + j) * CELL > LAND.z1 ? FAR : Math.min(FAR, inlet((z0 + j) * CELL) * 0.93))));
     for (let j = 0; j <= n; j++) {
       const z = (z0 + j) * CELL, k = wob(z);
@@ -179,8 +179,11 @@ export class Terrain {
         if (!m.has(o)) m.set(o, u > 0 ? { d: -seaBed(q), b: 0, w: q > BEACH + 0.01, s: SEA, q, p: full } : { d: 0, b: 0, w: false, s: WATER, p: sand(c) });
       }
     }
+    this.sweep(m);
     return m;
   }
+  /** Bỏ bờ có sẵn nằm dưới chân thành phố. */
+  sweep(m) { if (this.built) for (const k of [...m.keys()]) { const [x, z] = unkey(k); if (this.built(x * CELL, z * CELL)) m.delete(k); } }
   /** Bản đồ lưu trước khi có biển khơi: đọc rim từ các đỉnh nằm trên cột BANK. a: danh sách đỉnh của JSON. */
   static rimOf(a = []) {
     const rim = [];
@@ -580,8 +583,7 @@ export class Terrain {
     for (let j = 0; j < this.rim.length; j++) { const q = this.rim[j] ?? -1; if (rim.length && rim[rim.length - 1] === q) rim[rim.length - 2]++; else rim.push(1, q); }
     return { v: 2, m: 3, rim, a };
   }
-  /** under: lớp đất kèm theo game, chỉ lấp vào những đỉnh d không có. */
-  load(d = [], under = null) {
+  load(d = []) {
     this.stale = true;
     if (d.rim) { this.rim = []; for (let i = 0; i < d.rim.length; i += 2) for (let n = 0; n < d.rim[i]; n++) { if (d.rim[i + 1] >= 0) this.rim[this.rim.length] = d.rim[i + 1]; else this.rim.length++; } } else this.rim = Terrain.rimOf(d.a);
     this.native = this.coastline(this.rim);
@@ -595,12 +597,24 @@ export class Terrain {
       const n = Math.floor((a[i + 4] + 1) / 1000), s = a[i + 4] - n * 1000;      // hàng nghìn: khoảng cách tới bờ biển
       this.set(a[i], a[i + 1], { d: a[i + 2] / 100, b: a[i + 3] / 100, w: s >= 0, s: s >= 0 ? s / 100 : WATER, ...(n ? { q: (n - 1) / 20 } : {}), p: mix(a[i + 5]) });
     }
+    this.inland();
     if (this.hasSea && !(d.m > 1)) this.ebb();
-    const old = !under && this.v.size && !Array.isArray(d) && !(d.m > 1);      // lưu trước bản mouth.js này: nối lại cửa sông một lần
-    if (under) { const mine = new Map(this.v); this.load(under); for (const [k, e] of mine) if (this.native.get(k) !== e) this.set(...unkey(k), e); }
-    if (old || (under && !(d.m > 1))) joinSea(this, CELL, EDGE);
+    const old = this.v.size && !Array.isArray(d) && !(d.m > 1);      // lưu trước bản mouth.js này: nối lại cửa sông một lần
+    if (old) joinSea(this, CELL, EDGE);
     if (!Array.isArray(d) && !(d.m > 2)) this.tidyBanks([...this.v.keys()].map(unkey).filter(([x, z]) => this.baked(x * CELL, z * CELL)));      // lưu trước banks.js: dọn một lần các bậc bờ còn sót
     this.flush();
+  }
+  /** Chỗ người chơi đã lấp biển ngoài bờ có sẵn thành đất: bãi cát, mép nước của bờ cũ nằm kẹt bên trong thì bỏ. */
+  inland() {
+    const dry = (ix, iz) => { const e = this.v.own(key(ix, iz)) && this.v.get(key(ix, iz)); return e && e.q === undefined && !e.w; };
+    for (let iz = SHORE[0] / CELL; iz < LAND.z1 / CELL; iz++) {
+      if (![4, 8, 12].every((n) => dry(BANK - n, iz)) || [0, 4, 8, 12].some((n) => this.built?.((BANK - n) * CELL, iz * CELL))) continue;
+      for (let ix = BANK - 12; ix < BANK + 80; ix++) {
+        const k = key(ix, iz), e = this.v.get(k), was = this.native.get(k);
+        if (!was || e !== was) { if (ix > BANK + 12 && !was) break; if (ix >= BANK || this.v.own(k)) continue; }
+        this.native.delete(k); this.set(ix, iz, ix <= BANK ? { d: 0, b: 0, w: false, s: WATER, p: BARE } : null);
+      }
+    }
   }
   /** Bản đồ lưu khi mặt biển còn cao (thấp hơn đất 0,3 m): hạ đáy và mặt nước của các đỉnh biển theo mực mới. */
   ebb() {

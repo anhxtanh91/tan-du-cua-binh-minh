@@ -12,7 +12,7 @@ export const southName = (x, z) => {
   const o = back(z);
   if (z > 84) return 'Bờ Biển Nam';
   // miền ngoài: các thành phố cách nhau hàng cây số
-  if (x > 200 || z < -410) return x < -200 ? 'Biển Đông' : z < -2850 ? 'Chân Núi Photonic' : x > 2900 ? 'Đồng Cỏ Phía Tây' : x > 1200 && z > -1500 ? 'Đồng Bằng Aurelia' : x < 420 ? (z < -900 ? 'Rừng Blackmist' : 'Đồng Cỏ Peacehaven') : z > -1700 ? 'Đồng Cỏ Dawnlight' : 'Thảo Nguyên Photonic';
+  if (x > 200 || z < -410) return x < -200 ? 'Biển Đông' : z < -1850 ? 'Chân Núi Photonic' : x > 1480 && x < 1940 && z < -120 ? 'Dãy Iron-Soul' : x >= 1940 ? 'Đồng Cỏ Phía Tây' : x > 640 && z > -800 ? 'Đồng Bằng Aurelia' : x < 420 ? (z < -800 ? 'Rừng Blackmist' : 'Đồng Cỏ Peacehaven') : z > -1000 ? 'Đồng Cỏ Dawnlight' : 'Thảo Nguyên Photonic';
   return o < SOUTH - 60 ? (x > 120 ? 'Đường Đi Aurelia' : null) : x < -196 && !(x > -290 && o > 100 && o < 255) ? 'Biển Đông' : x < -96 && o < 255 ? 'Mũi Đất Phía Đông' : x > 136 ? 'Đồng Cỏ Dawnlight' : o < 262 ? 'Đồng Cỏ Peacehaven' : 'Rừng Blackmist';
 };
 
@@ -30,17 +30,17 @@ const GROVES = [[25, 206, 13, 32], [-68, 178, 13, 26], [-168, 184, 11, 18], [120
 
 /** Mép cỏ của bờ biển nam, từ chỗ giáp bờ có sẵn đi về phía x lớn. Chỉ dùng cho z > OPEN. */
 /** Tâm mặc định của cảng Aethelport (towns.js), bờ tây uốn theo nó. */
-export const HARBOR = { x: 3674, z: -160 };
+export const HARBOR = { x: 3042, z: -184 };
 const COASTLINE = [[-138, 47], [-125, 55], [-114, 65], [-105, 78], [-94, 90], [-76, 99], [-50, 103], [-20, 100], [14, 105], [55, 102], [105, 107], [160, 102], [205, 105], [260, 104], [315, 100], [370, 103], [430, 106], [490, 115], [550, 119], [610, 120], [670, 117], [730, 111], [790, 106], [850, 103], [910, 105], [1010, 103],
-  ...Array.from({ length: 38 }, (_, i) => { const x = 1075 + i * 70; return [x, 105 + 8 * Math.sin(x * 0.011) + 5 * Math.sin(x * 0.027 + 1)]; }), [3734, 104], [3784, 95], [3822, 80], [3846, 58], [3858, 30],
+  ...Array.from({ length: 28 }, (_, i) => { const x = 1075 + i * 70; return [x, 105 + 8 * Math.sin(x * 0.011) + 5 * Math.sin(x * 0.027 + 1)]; }), [3102, 104], [3152, 95], [3190, 80], [3214, 58], [3226, 30],
   // bờ tây, đi lên phía bắc; ngang cảng Aethelport thì mép bến đá thay (quay), dời cảng đi thì bờ cát hiện lại
-  ...Array.from({ length: 64 }, (_, i) => [HARBOR.x + westBeach(174 - i * 6), 14 - i * 6]), [3860, -384], [3870, -398], [3892, -412], [3929, -424], [3984, -431], [4084, -436],
-  [4300, -430], [4560, -412], [4800, -424], [5060, -438], [5300, -418], [5560, -410], [5800, -428], [6200, -436]], OPEN = 78, END = 130, WESTERN = 3784;
+  ...Array.from({ length: 64 }, (_, i) => [HARBOR.x + westBeach(174 - i * 6), HARBOR.z + 174 - i * 6]), [3228, -408], [3238, -422], [3260, -436], [3297, -448], [3352, -455], [3452, -460],
+  [3668, -454], [3928, -436], [6200, -460]], OPEN = 78, END = 130, WESTERN = 3152;
 /** Trước bến đá của cảng Aethelport (tâm mặc định, xem towns.js) nước sâu ngay chân bến, không có bãi. */
 const quay = (x, z) => (x > HARBOR.x + 160 && Math.abs(z - HARBOR.z) <= PORT.z ? (x > HARBOR.x - PORT.x - 0.8 ? 40 : -40) : null);
 
 /** Từ x này trở ra tây là góc biển tây nam (WEST trong frontier.js), eachWest lo. */
-export const SEACORNER = 3848;
+export const SEACORNER = 3216;
 const smooth = (BAY) => {
   const out = [], n = BAY.length;
   for (let i = 0; i + 1 < n; i++) {

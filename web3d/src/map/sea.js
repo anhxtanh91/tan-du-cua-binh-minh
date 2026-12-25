@@ -14,9 +14,9 @@ export const damp = (y) => Math.min(0.85, Math.max(0, (-SEA - y) * 0.8 + 0.16 * 
 
 /**
  * Đo lại khoảng cách tới bờ của các đỉnh biển quanh khung [x0, z0, x1, z1] (chỉ số đỉnh) rồi nặn lại đáy.
- * Đỉnh sát bờ giữ khoảng cách lẻ của nó (e.q) nên bờ cong mượt, không gợn theo ô lưới. open(ix): phía ngoài đó đã là biển sẵn.
+ * Đỉnh sát bờ giữ khoảng cách lẻ của nó (e.q) nên bờ cong mượt, không gợn theo ô lưới. open(ix): phía ngoài đó đã là biển sẵn; lệch chưa tới slack mét thì để yên.
  */
-export function shapeSea(T, [x0, z0, x1, z1], cell, open, before) {
+export function shapeSea(T, [x0, z0, x1, z1], cell, open, before, slack = 0.02) {
   const pad = Math.ceil(FAR / cell) + 2, ax = x0 - pad, az = z0 - pad, w = x1 - x0 + 2 * pad + 1, h = z1 - z0 + 2 * pad + 1, D = new Float32Array(w * h).fill(1e9), E = new Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) E[j * w + i] = T.get(ax + i, az + j);
   const shore = (i, j) => { const e = E[j * w + i]; return !(e ? e.q !== undefined || e.w : T.origin(ax + i, az + j, 0).w !== null) && !open(ax + i); };      // suối có sẵn cũng là nước: biển thông vào, không đắp bãi cát chắn ngang
@@ -40,7 +40,7 @@ export function shapeSea(T, [x0, z0, x1, z1], cell, open, before) {
     const e = E[j * w + i];
     if (e?.q === undefined) continue;
     const q = Math.min(FAR, D[j * w + i]), d = -seaBed(q);
-    if (Math.abs(q - e.q) < 0.02 && Math.abs(d - e.d) < 0.004 && e.w === q > BEACH + 0.01) continue;
+    if (Math.abs(q - e.q) < slack && Math.abs(d - e.d) < Math.max(0.004, slack * 0.5) && e.w === q > BEACH + 0.01) continue;
     before?.(ax + i, az + j, e);
     T.set(ax + i, az + j, { ...e, q, d, s: SEA, w: q > BEACH + 0.01 });
   }
