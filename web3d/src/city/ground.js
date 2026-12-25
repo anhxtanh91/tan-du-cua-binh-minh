@@ -32,6 +32,20 @@ function cobble(seed, cols, gap, { n = 9, m = n, jit = 0.34, round = 0.8, moss =
   }
   return d;
 }
+/** Cỏ xen đá: phiến đá dẹt mép lượn nằm rời nhau trên thảm cỏ, cỏ mọc kín khe và lấn lên mép đá. grass: ảnh cỏ S x S. */
+function stepping(seed, cols, grass, n = 5) {
+  const r = rng(seed), d = new Uint8ClampedArray(grass), stones = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (r() < 0.9) stones.push({ x: ((i + (j % 2) * 0.5 + 0.3 + (r() - 0.5) * 0.36) / n) * S, y: ((j + 0.5 + (r() - 0.5) * 0.36) / n) * S, a: (0.32 + r() * 0.11) / n * S, b: (0.27 + r() * 0.09) / n * S, t: (r() - 0.5) * 1.1, w: r() * 6, c: mixc(hex(cols[Math.floor(r() * cols.length)]), hex(cols[Math.floor(r() * cols.length)]), r()), k: 0.92 + r() * 0.14 });
+  for (let i = 0; i < n * n * 0.8; i++) { const s = (0.07 + r() * 0.06) / n * S * 1.3; stones.push({ x: r() * S, y: r() * S, a: s * 1.3, b: s, t: r() * 3, w: r() * 6, c: hex(cols[Math.floor(r() * cols.length)]), k: 0.9, small: 1 }); }
+  for (let y = 0; y < S; y += 2) for (let x = 0; x < S; x += 2) {
+    let e = 1e9, q = null, v = 0;
+    for (const p of stones) { let dx = x - p.x, dy = y - p.y; dx -= Math.round(dx / S) * S; dy -= Math.round(dy / S) * S; const c = Math.cos(p.t), s = Math.sin(p.t), a = Math.atan2(dy, dx), f = Math.hypot((dx * c + dy * s) / p.a, (dy * c - dx * s) / p.b) * (1 + 0.07 * Math.sin(a * 3 + p.w) + 0.05 * Math.sin(a * 5 + p.w * 2)); if (f < e) { e = f; q = p; v = dy / p.b; } }
+    const nz = r(), top = e < 0.93 + (nz - 0.5) * 0.12; let c = null;
+    if (top) { const l = q.k * (1 - v * 0.09 - (e > 0.76 ? (v > 0 ? 0.13 : -0.09) : 0)) * (0.96 + nz * 0.07); c = q.c.map((u) => u * l); if (nz > 0.975 && !q.small) c = mixc(c, [96, 124, 66], 0.55); }
+    for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const k = ((y + b) * S + x + a) * 4; if (c) { d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; } else if (e < 1.16) for (let u = 0; u < 3; u++) d[k + u] *= v > 0 ? 0.7 : 0.84; }
+  }
+  return d;
+}
 /** Đá lát chữ nhật xếp hàng so le. */
 function slabs(seed, cols, gap, rows, wmin, wmax, { bevel = 0.1, diamond = null } = {}) {
   const c = document.createElement('canvas'); c.width = c.height = S / 2;
@@ -66,7 +80,7 @@ export async function groundTiles() {
     slabs(23, ['bfb7a6', 'cac3b4', 'b4ac9b'], '8e8676', 4, 32, 32, { bevel: 0.05, diamond: '6f7f98' }),                                // đá trắng: hoàng thành
     lawn, sand, field,
     slabs(31, ['76777a', '828282', '6c6e72', '88857d'], '45484b', 5, 24, 44, { bevel: 0.12 }),                                        // phiến lớn của cầu cảng
-    ...(site.forest ? [cobble(41, ['a2a58e', 'b0b299', '959a83', 'aaa88c', '9fa892'], '55633e', { n: 6, m: 9, jit: 0.55, round: 0.55, moss: ['6f8c46', 0.55] }), await image('hd2d/octo/grass_top.png', [0.74, 0.9, 0.78])] : [])];      // đá phủ rêu, nền rừng
+    ...(site.forest ? [stepping(41, ['a9ab98', 'b8b9a4', '9a9e8b', 'b0ad95', 'a4ab98'], lawn), await image('hd2d/octo/grass_top.png', [0.74, 0.9, 0.78])] : [])];      // đá phủ rêu, nền rừng
   const data = new Uint8Array(S * S * 4 * list.length);
   list.forEach((d, i) => data.set(d, i * S * S * 4));
   const t = new THREE.DataArrayTexture(data, S, S, list.length);

@@ -12,7 +12,7 @@ import { Grove } from './grove.js';
 import { Mow } from './mow.js';
 import { MAX_TIERS, TIER } from './mesa.js';
 import { reclaim } from './reclaim.js';
-import { SHORES, cleared, turnMap, within } from './towns.js';
+import { SHORES, cleared, roads, turnMap, within } from './towns.js';
 import { onTrail, turned } from './turn.js';
 
 const DRAFT = 'tdbm_map_ch1';
@@ -97,7 +97,7 @@ export class WorldMap {
   }
   /** Cây cỏ có sẵn dưới chân thành phố và trên đường vào cổng thì ẩn; dời thành phố đi thì mọc lại. */
   clearTowns() {
-    const back = [], gone = [], hid = this.townHid ??= new Set(), P = this.prefabs, out = (e) => this.towns.some((t) => cleared(t, e.at.x, e.at.z)) || (e.at.x > 50 && onTrail(e.at.x, e.at.z, 2.2));
+    const back = [], gone = [], hid = this.townHid ??= new Set(), P = this.prefabs, lines = roads(this.towns), out = (e) => cleared(this.towns, lines, e.at.x, e.at.z) || (e.at.x > 50 && onTrail(e.at.x, e.at.z, 2.2, lines));
     for (const e of hid) if (this.removed.has(e.ref) || !out(e)) { if (!this.removed.has(e.ref)) P.setHidden(e, false, { setRemoved: (l) => back.push(...l) }); hid.delete(e); }
     for (const e of P.ents.values()) if (e.sprite && !e.off && out(e)) { P.setHidden(e, true, { setRemoved: (l) => gone.push(...l) }); hid.add(e); }
     this.physics.setRemoved(back, false); this.physics.setRemoved(gone, true);

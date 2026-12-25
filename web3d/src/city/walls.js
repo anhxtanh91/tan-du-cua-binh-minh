@@ -9,7 +9,11 @@ export const SEG = 8;
 export const KIND = {
   ngoài: { H: 10, T: 4, R: 3.6, wall: 'bigblock', trim: 'rock', roof: 'slates', flag: 'anchorflag' },
   giữa: { H: 8, T: 3, R: 2.9, wall: 'ashlar', trim: 'pale', roof: 'slates', flag: 'anchorflag' },
-  trong: { H: 7, T: 2.6, R: 2.5, wall: 'white', trim: 'sandstone', roof: 'slates', flag: 'crownflag' },
+  trong: { H: 7, T: 2.6, R: 2.5, wall: 'white', trim: 'sandstone', roof: 'slates', flag: 'crownflag', pen: '#8a2c4c' },
+  // kinh đô Aurelia (../aurelia): tường thành đá vàng, tường Hoàng Thành, tường cũ của Học Thành Veritas
+  dương: { H: 11, T: 4, R: 3.7, wall: 'sandstone', trim: 'white', roof: 'slates', flag: 'sunflag', pen: '#c8902c' },
+  nhật: { H: 7, T: 2.6, R: 2.5, wall: 'white', trim: 'sandstone', roof: 'slates', flag: 'sunflag', pen: '#c8902c' },
+  học: { H: 6.2, T: 2.4, R: 2.4, wall: 'ashlar', trim: 'blueblock', roof: 'slates', flag: 'owlflag', pen: '#35598c' },
 };
 export const GATE = { half: 9.4, pass: 3.1, deep: 7 };
 
@@ -30,7 +34,7 @@ const segment = (q, v) => (k) => {
     for (const x of [-SEG / 4, SEG / 4]) { k.box('dark', x, 3, f + 0.01, 0.18, 1.3, 0.04); k.box('dark', x, 3.5, f + 0.015, 0.55, 0.18, 0.04); k.box(trim, x, 2.75, f + 0.04, 0.8, 0.16, 0.12); }
     k.box(wall, -SEG / 2, 0, f + 0.35, 1, H - 1.6, 0.7, { t: 0.95 }); k.box(trim, -SEG / 2, H - 1.6, f + 0.28, 1.16, 0.2, 0.72); // trụ ốp
     if (v === 1) { k.box(IRON, 1.6 - SEG / 4 - 1.6, H - 1.35, f + 0.18, 1.5, 0.07, 0.07); k.card(flag, 0, H - 5.0, f + 0.2, 1.5, 3.6); }
-    if (v === 2 && q !== 'trong') { k.card('ivy', 0.9, 0.1, f + 0.4, 2.6, 5.2); k.card('ivy', 2.4, 0.1, f + 0.42, 1.6, 3.2); }
+    if (v === 2 && KIND[q].wall !== 'white') { k.card('ivy', 0.9, 0.1, f + 0.4, 2.6, 5.2); k.card('ivy', 2.4, 0.1, f + 0.42, 1.6, 3.2); }
   });
 };
 const tower = (q) => (k) => {
@@ -41,7 +45,7 @@ const tower = (q) => (k) => {
   const m = Math.round(R * 4);
   for (let i = 0; i < m; i++) { const a = (i / m) * PI * 2; k.at(Math.sin(a) * (R + 0.38), h, Math.cos(a) * (R + 0.38), a, () => { k.box(wall, 0, 0, 0, ((R + 0.38) * PI * 2) / m * 0.6, 1, 0.42); k.box(trim, 0, 1, 0, ((R + 0.38) * PI * 2) / m * 0.68, 0.12, 0.54, { t: 0.92 }); }); }
   for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2 + 0.3; k.at(0, 0, 0, a, () => { k.window(0, h - 3.1, R + 0.06, { frame: trim, glass: 'warm', w: 0.42, h: 0.95 }); k.box('dark', 0, 3.4, R + 0.2, 0.2, 1.4, 0.06); k.rod('beam', 0, h, R - 0.7, 0.1, 1.75, { n: 6 }); }); }
-  k.lathe(roof, 0, h + 1.7, 0, [[R + 0.35, 0], [R + 0.2, 0.2], [R * 0.45, 2.7], [0.1, 5], [0, 5]], { n: 16 }); k.rod('log', 0, h + 6.6, 0, 0.06, 2); k.slab('cloth', [[0, 0], [0, 0.8], [1.7, 0.4]], 0, 0.03, { x: 0.05, y: h + 7.7, t: q === 'trong' ? '#8a2c4c' : '#24508a' }); k.lump(GOLD, 0, h + 8.6, 0, 0.12);
+  k.lathe(roof, 0, h + 1.7, 0, [[R + 0.35, 0], [R + 0.2, 0.2], [R * 0.45, 2.7], [0.1, 5], [0, 5]], { n: 16 }); k.rod('log', 0, h + 6.6, 0, 0.06, 2); k.slab('cloth', [[0, 0], [0, 0.8], [1.7, 0.4]], 0, 0.03, { x: 0.05, y: h + 7.7, t: KIND[q].pen ?? '#24508a' }); k.lump(GOLD, 0, h + 8.6, 0, 0.12);
 };
 /** Cổng thành: hai tháp tròn kẹp lối vòm, lưới sắt kéo lên, cánh cửa mở áp vào vách, cờ và đuốc. text: tên cổng khắc trên biển. */
 export const gate = (q, text) => (k) => {
@@ -61,7 +65,7 @@ export const gate = (q, text) => (k) => {
       const R = 2.7, t = h + 2.4;
       k.lathe(trim, 0, -1.5, 0, [[R + 0.8, 0], [R + 0.45, 2.4], [R + 0.2, 2.6]], { n: 16, t: 0.82 }); k.lathe(wall, 0, 0, 0, [[R + 0.15, 0], [R, t - 1.2], [R + 0.5, t - 0.4], [R + 0.5, t], [0, t]], { n: 16 }); roundLid(k, 0, t - 0.1, 0, R + 0.45); k.lathe(trim, 0, t - 0.5, 0, [[R + 0.5, 0], [R + 0.62, 0.12], [R + 0.5, 0.26]], { n: 16 });
       for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2; k.at(Math.sin(a) * (R + 0.3), t, Math.cos(a) * (R + 0.3), a, () => { k.box(wall, 0, 0, 0, 1.12, 0.95, 0.4); k.box(trim, 0, 0.95, 0, 1.24, 0.12, 0.5); k.rod('beam', 0, 0, -0.9, 0.09, 1.6, { n: 6 }); }); }
-      k.lathe(roof, 0, t + 1.5, 0, [[R + 0.35, 0], [R + 0.2, 0.2], [R * 0.4, 2.6], [0.1, 4.8], [0, 4.8]], { n: 16 }); k.rod('log', 0, t + 6.2, 0, 0.06, 1.8); k.slab('cloth', [[0, 0], [0, 0.8], [1.6, 0.4]], 0, 0.03, { x: 0.05, y: t + 7.1, t: q === 'trong' ? '#8a2c4c' : '#24508a' });
+      k.lathe(roof, 0, t + 1.5, 0, [[R + 0.35, 0], [R + 0.2, 0.2], [R * 0.4, 2.6], [0.1, 4.8], [0, 4.8]], { n: 16 }); k.rod('log', 0, t + 6.2, 0, 0.06, 1.8); k.slab('cloth', [[0, 0], [0, 0.8], [1.6, 0.4]], 0, 0.03, { x: 0.05, y: t + 7.1, t: KIND[q].pen ?? '#24508a' });
       for (const y of [4.4, h - 0.6]) k.window(0, y, R + 0.03, { frame: trim, glass: 'warm', w: 0.46, h: 1.05 }); k.box('dark', 0, 2, R + 0.12, 0.2, 1.3, 0.06);
       k.box(IRON, 0, h - 1.2, R + 0.2, 1.7, 0.07, 0.07); if (h > 8) k.card(flag, 0, h - 5.1, R + 0.24, 1.55, 3.8);
     });

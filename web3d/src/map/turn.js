@@ -19,14 +19,14 @@ export const curve = (l) => {
 export const off = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
 export const reach = (x, z, lines) => { let e = 1e9; for (const l of lines) for (let i = 1; i < l.length; i++) e = Math.min(e, off(x, z, l[i - 1], l[i])); return e; };
 
-/** Đường ở phần đất quanh làng, theo toạ độ bây giờ (đường của bản đồ cũ ở đây bỏ hết). Cổng thành: Dawnlight tâm (262, -335), Sylvalen tâm (-15, -490), xem towns.js. */
+/** Đường ở phần đất quanh làng, theo toạ độ bây giờ (đường của bản đồ cũ ở đây bỏ hết). Cổng thành: Dawnlight tâm (218, -205), Sylvalen tâm (-15, -490), xem towns.js. */
 export const TRAILS = [
   [[61, 21.4], [65, 14], [67.5, 2], [69, -14], [70, -34], [69, -54], [66, -76], [60, -100], [52, -126], [44, -152], [38, -186], [33, -222], [27, -256], [16, -286], [2, -314], [-12, -334], [-15, -346]],       // làng lên cổng nam Sylvalen
   [[104, 35], [112, 35.4], [121, 37.6], [130, 39.6], [141, 40], [156, 37.6], [172, 35.6], [200, 33], [236, 27], [276, 22], [318, 24], [360, 19], [396, 12], [420, 9]],        // qua cầu đá rồi sang phía tây, đi Aurelia
-  [[172, 35.6], [186, 26], [196, 8], [203, -20], [208, -56], [218, -96], [230, -134], [236, -172], [246, -208], [258, -238], [262, -258], [262, -271.8]],       // rẽ lên cổng nam Dawnlight
-  [[182.6, -335], [170, -334], [156, -329], [142, -324.6], [128.7, -323.6], [114, -322], [96, -314], [74, -300], [50, -286], [18, -282]],        // cổng đông Dawnlight qua cầu, gặp đường làng đi Sylvalen
-  [[262, -398.2], [260, -412], [250, -430], [230, -446], [206, -458], [180, -466], [155, -470], [132, -474], [114, -484], [104, -490]],      // cổng bắc Dawnlight sang cổng tây Sylvalen
-  [[342, -335], [356, -334.4], [374, -329], [396, -322], [420, -320]],
+  [[172, 35.6], [186, 26], [196, 8], [203, -20], [207, -52], [212, -84], [217, -112], [218, -128], [218, -141.8]],       // rẽ lên cổng nam Dawnlight
+  [[138.6, -205], [131, -204.6], [124, -204], [116, -203.6], [102, -206], [84, -212], [64, -213], [48, -210], [35.4, -206]],        // cổng đông Dawnlight qua cầu, gặp đường làng đi Sylvalen
+  [[218, -268.2], [217, -284], [211, -310], [207, -340], [200, -372], [194, -404], [189, -432], [181, -455], [169, -467], [155, -470], [132, -474], [114, -484], [104, -490]],      // cổng bắc Dawnlight sang cổng tây Sylvalen
+  [[298, -205], [314, -204.4], [340, -199], [372, -190], [398, -186], [420, -185]],
   [[44, -152], [28, -166], [6, -182], [-18, -194], [-46, -199], [-76, -200], [-102, -201], [-124, -203], [-138, -212], [-150, -222], [-168, -219], [-192, -223], [-220, -222], [-248, -216], [-272, -210]],      // ra Bến Thuyền Gió
   [[-124, -203], [-138, -194], [-158, -182], [-184, -172], [-212, -166], [-246, -163], [-276, -164]],     // ra hải đăng
   [[-133, -490], [-142, -489.4], [-152, -490]],
@@ -51,12 +51,12 @@ export const DEAD = [[126, 46, 152, 90]];
 /** Sông từ chân Dãy Photonic chảy xuống giữa Dawnlight và Sylvalen, nối vào khúc sông có sẵn chảy qua Peacehaven. */
 export const STREAM = curve([[122, -80], [121.6, -90], [119, -104], [116, -122], [119, -142], [125, -162], [127, -184], [124, -204], [123, -222], [127, -244], [132, -266], [131, -288], [127, -306], [129, -326], [136, -344], [144, -366], [148, -394], [150, -424], [154, -452], [155.6, -476], [153, -500], [149, -526], [152, -554], [161, -578], [170, -600], [174, -622]]);
 /** Cầu đá ở chỗ đường gặp sông. */
-export const BRIDGES = [[128.7, -323.6, 0], [155.2, -470, 0]];
+export const BRIDGES = [[124, -204, 0], [155.2, -470, 0]];
 /** Bờ vịnh sát phía bắc rừng: nối bờ biển của phần đất đã lật với bờ biển cạnh làng. */
 export const COVE = curve([[-107, -118], [-108, -107], [-115, -100], [-129, -95.5], [-143, -90.5], [-151, -83], [-156, -73]]);
 
 /** Chỗ không để cây mọc: trên đường mới, dưới sông. */
-export const onTrail = (x, z, d) => near(x, z, TRAILS, d) || near(x, z, [STREAM], d + 3.4);
+export const onTrail = (x, z, d, lines = TRAILS, dry = false) => near(x, z, lines, d) || (!dry && near(x, z, [STREAM], d + 3.4));
 const near = (x, z, lines, d) => lines.some((l) => l.some((p, i) => i && Math.abs(p[0] - x) < d + 4 && Math.abs(p[1] - z) < d + 4 && off(x, z, l[i - 1], p) < d));
 
 const row = (iz) => { const z = iz * CELL; return z > FOOT ? Math.round(back(z) / CELL) : z < TOP ? null : iz; };
