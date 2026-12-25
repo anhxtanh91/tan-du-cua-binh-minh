@@ -52,30 +52,52 @@ function rockMaterial() {
   return seeThrough(m);
 }
 
+/** Lưới mịn 1 m chỉ dựng cho núi cách điểm nhìn chưa tới SHOW mét; xa hơn thì mỗi vùng ROOM mảng vẽ bằng một tấm lưới thô 5 m. */
+const SHOW = 200, ROOM = 8, LOW = 4;
+const tag = (cx, cz) => `${cx},${cz}`;
+
 export class Peaks {
   constructor(group) {
     this.group = group;
     this.list = [];             // {x, z, r, h, b}; h = 0 là nét xoá, h < 0 là nét hạ thấp |h| mét
-    this.v = new Map();         // key -> {h: độ cao trước khi gồ ghề, b: đất gốc}
+    this.v = new Map();         // key -> {h: độ cao trước khi gồ ghề, b: đất gốc}, chỉ gồm những mảng đã đắp (done)
+    this.by = new Map();        // mảng -> các nét chạm tới nó, theo thứ tự vẽ
+    this.done = new Set();
     this.chunks = new Map();
+    this.far = new Map();       // vùng -> lưới thô
     this.dirty = new Set();
+    this.focus = { x: 0, z: 0 };
   }
-  get empty() { return this.v.size === 0; }
+  get empty() { return !this.list.length; }
 
-  add(s) { this.list.push(s); this.raster(s); }
+  *over({ x, z, r }, pad = 0) { for (let cz = Math.floor((z - r - pad) / CHUNK); cz * CHUNK <= z + r + pad; cz++) for (let cx = Math.floor((x - r - pad) / CHUNK); cx * CHUNK <= x + r + pad; cx++) yield tag(cx, cz); }
+  add(s) {
+    this.list.push(s);
+    for (const k of this.over(s)) { if (!this.by.has(k)) this.by.set(k, []); this.by.get(k).push(s); }
+    this.raster(s);
+  }
   /** Hạ thêm n mét quanh nét hạ s; s là nét cuối cùng thì cộng dồn vào chính nó để danh sách không dài ra. Trả về nét vừa ghi. */
   sink(s, n) {
     const more = this.list.at(-1) === s, o = { ...s, h: Math.round(((more ? s.h : 0) - n) * 10) / 10 };
+    for (const k of this.over(s)) { this.fill(k); if (more) this.by.get(k)?.pop(); if (!this.by.has(k)) this.by.set(k, []); this.by.get(k).push(o); }
     if (more) this.list.pop();
     this.list.push(o);
     this.raster({ ...o, h: -n });
     return o;
   }
+  /** Đỉnh lưới (ix, iz) sau mọi nét vẽ; mảng chưa đắp thì đắp ngay. */
+  cell(ix, iz) { this.fill(tag(Math.floor(ix / CHUNK), Math.floor(iz / CHUNK))); return this.v.get(key(ix, iz)); }
+  fill(k) {
+    if (this.done.has(k)) return;
+    this.done.add(k);
+    const l = this.by.get(k);
+    if (l) for (const s of l) this.stamp(s, k);
+  }
   /** Độ cao đã đắp tại (x, z), chưa tính gồ ghề: cùng thước đo với thanh "Núi cao". */
-  height(x, z) { return this.v.get(key(Math.round(x), Math.round(z)))?.h ?? 0; }
+  height(x, z) { return this.cell(Math.round(x), Math.round(z))?.h ?? 0; }
   /** Có núi trong vòng tròn không. */
   near(x, z, r) {
-    for (let iz = Math.ceil(z - r); iz <= z + r; iz++) for (let ix = Math.ceil(x - r); ix <= x + r; ix++) if (this.v.has(key(ix, iz)) && Math.hypot(ix - x, iz - z) < r) return true;
+    for (let iz = Math.ceil(z - r); iz <= z + r; iz++) for (let ix = Math.ceil(x - r); ix <= x + r; ix++) if (this.cell(ix, iz) && Math.hypot(ix - x, iz - z) < r) return true;
     return false;
   }
   /** Thay cả danh sách (hoàn tác, nạp bản đồ): chỉ dựng lại quanh những nét khác nhau. */
@@ -83,59 +105,127 @@ export class Peaks {
     const old = this.list;
     let same = 0;
     while (same < old.length && same < list.length && old[same] === list[same]) same++;
-    this.v.clear();
+    this.v.clear(); this.by.clear(); this.done.clear();
     this.list = [];
     for (const s of list) this.add(s);
     for (const s of old.slice(same)) this.touch(s);
   }
-  touch({ x, z, r }) {
-    for (let cz = Math.floor((z - r - SOFT - 2) / CHUNK); cz * CHUNK <= z + r + SOFT + 1; cz++) for (let cx = Math.floor((x - r - SOFT - 2) / CHUNK); cx * CHUNK <= x + r + SOFT + 1; cx++) this.dirty.add(`${cx},${cz}`);
-  }
+  touch(s) { for (const k of this.over(s, SOFT + 2)) this.dirty.add(k); }
   raster(s) {
-    const { x, z, r, h, b } = s;
-    for (let iz = Math.ceil(z - r); iz <= z + r; iz++) for (let ix = Math.ceil(x - r); ix <= x + r; ix++) {
-      const d = Math.hypot(ix - x, iz - z) / r;
-      if (d >= 1) continue;
-      const k = key(ix, iz), e = this.v.get(k);
-      if (h <= 0) {
-        if (!e) continue;
-        // xoá: mép thoải xuống; hạ: giữa cọ hạ nhiều, ra mép ít dần nên núi thấp đi mà vẫn tròn dáng
-        const n = h ? e.h + h * (0.5 + 0.5 * Math.cos(d * Math.PI)) : (e.h * Math.max(0, d - 0.6)) / 0.4;
-        if (n < 0.3) this.v.delete(k); else this.v.set(k, { h: n, b: e.b });
-        continue;
-      }
-      const n = h * (1 - d) ** 1.15 * Math.min(1, (1 - d) * 4) ** 0.5;      // sườn thon lên đỉnh, chân thoải dần vào đất
-      if (!e || n > e.h) this.v.set(k, { h: n, b: e?.b ?? b });
-    }
-    for (let iz = Math.floor(z - r - SOFT); iz <= z + r + SOFT; iz++) for (let ix = Math.floor(x - r - SOFT); ix <= x + r + SOFT; ix++) { const e = this.v.get(key(ix, iz)); if (e) e.y = undefined; }
+    for (const k of this.over(s)) if (this.done.has(k)) this.stamp(s, k);
+    const { x, z, r } = s;
+    if (this.v.size) for (let iz = Math.floor(z - r - SOFT); iz <= z + r + SOFT; iz++) for (let ix = Math.floor(x - r - SOFT); ix <= x + r + SOFT; ix++) { const e = this.v.get(key(ix, iz)); if (e) e.y = undefined; }
     this.touch(s);
   }
+  /** Độ cao h đổi thành bao nhiêu sau nét s, ở chỗ cách tâm d (0 tâm, 1 mép). */
+  after(h, s, d) {
+    // xoá: mép thoải xuống; hạ: giữa cọ hạ nhiều, ra mép ít dần nên núi thấp đi mà vẫn tròn dáng
+    if (s.h <= 0) { const n = s.h ? h + s.h * (0.5 + 0.5 * Math.cos(d * Math.PI)) : (h * Math.max(0, d - 0.6)) / 0.4; return n < 0.3 ? 0 : n; }
+    return Math.max(h, s.h * (1 - d) ** 1.15 * Math.min(1, (1 - d) * 4) ** 0.5);      // sườn thon lên đỉnh, chân thoải dần vào đất
+  }
+  /** Ghi nét s vào mảng k. */
+  stamp(s, k) {
+    const { x, z, r, b } = s, [cx, cz] = k.split(',').map(Number);
+    for (let iz = Math.max(cz * CHUNK, Math.ceil(z - r)); iz <= Math.min(cz * CHUNK + CHUNK - 1, z + r); iz++) for (let ix = Math.max(cx * CHUNK, Math.ceil(x - r)); ix <= Math.min(cx * CHUNK + CHUNK - 1, x + r); ix++) {
+      const d = Math.hypot(ix - x, iz - z) / r;
+      if (d >= 1) continue;
+      const n = key(ix, iz), e = this.v.get(n);
+      if (!e && s.h <= 0) continue;
+      const h = this.after(e?.h ?? 0, s, d);
+      if (!h) this.v.delete(n); else if (h !== e?.h) this.v.set(n, { h, b: e?.b ?? b });
+    }
+  }
   /** Độ cao đã làm mịn: trung bình có trọng số quanh đỉnh lưới, nên chỗ hai ngọn giao nhau lượn cong chứ không gãy. */
-  smooth(ix, iz) { let a = 0; for (const [i, j, w] of KERNEL) a += w * (this.v.get(key(ix + i, iz + j))?.h ?? 0); return a / KSUM; }
+  smooth(ix, iz) { let a = 0; for (const [i, j, w] of KERNEL) a += w * (this.cell(ix + i, iz + j)?.h ?? 0); return a / KSUM; }
 
   /** Độ cao mặt núi trên đất gốc tại đỉnh lưới; 0 nếu không có núi. */
-  rise(ix, iz) { const e = this.v.get(key(ix, iz)); return e ? (e.y ??= this.smooth(ix, iz) * crag(ix, iz)) : 0; }
+  rise(ix, iz) { const e = this.cell(ix, iz); return e ? (e.y ??= this.smooth(ix, iz) * crag(ix, iz)) : 0; }
   /** Mặt núi tại (x, z): {y, b} hoặc null. */
   at(x, z) {
-    if (!this.v.size) return null;
+    if (!this.by.has(tag(Math.floor(x / CHUNK), Math.floor(z / CHUNK))) && !this.by.has(tag(Math.floor((x + 1) / CHUNK), Math.floor((z + 1) / CHUNK)))) return null;
     const ix = Math.floor(x), iz = Math.floor(z), u = x - ix, w = z - iz;
     let b = null;
-    for (const [i, j] of QUAD) b ??= this.v.get(key(ix + i, iz + j))?.b ?? null;
+    for (const [i, j] of QUAD) b ??= this.cell(ix + i, iz + j)?.b ?? null;
     if (b === null) return null;
     const p = this.rise(ix, iz), q = this.rise(ix + 1, iz), r = this.rise(ix, iz + 1), s = this.rise(ix + 1, iz + 1);
     const y = u + w < 1 ? p + (q - p) * u + (r - p) * w : s + (r - s) * (1 - u) + (q - s) * (1 - w);
     return y > 0.12 ? { y: b + y, b, slope: Math.hypot(q + s - p - r, r + s - p - q) / 2 } : null;
   }
 
+  // ------------------------------------------------------------ hình
+  gap(k) { const [cx, cz] = k.split(',').map(Number); return Math.max(Math.abs((cx + 0.5) * CHUNK - this.focus.x), Math.abs((cz + 0.5) * CHUNK - this.focus.z)); }
+  room(k) { const [cx, cz] = k.split(',').map(Number); return tag(Math.floor(cx / ROOM), Math.floor(cz / ROOM)); }
   flush() {
     if (!this.dirty.size) return false;
-    for (const id of this.dirty) this.build(id);
+    const rooms = new Set();
+    for (const k of this.dirty) { rooms.add(this.room(k)); if (this.gap(k) < SHOW) this.build(k); else this.drop(k); }
+    for (const k of rooms) this.rough(k);
     this.dirty.clear();
+    this.queue = null;
     return true;
   }
+  /** Điểm nhìn ở p: dựng lưới mịn gần đó, cất phần đã xa. */
+  stream(p, ms = 4) {
+    if (!this.queue || Math.hypot(p.x - this.focus.x, p.z - this.focus.z) > CHUNK / 2) {
+      this.focus.x = p.x; this.focus.z = p.z; this.queue = [];
+      for (const k of [...this.chunks.keys()]) if (this.gap(k) > SHOW + 60) { this.drop(k); this.trim(this.room(k)); }
+      const n = Math.ceil(SHOW / CHUNK), X = Math.floor(p.x / CHUNK), Z = Math.floor(p.z / CHUNK);
+      for (let z = Z - n; z <= Z + n; z++) for (let x = X - n; x <= X + n; x++) { const k = tag(x, z); if (this.by.has(k) && !this.chunks.has(k)) this.queue.push([this.gap(k), k]); }
+      this.queue.sort((a, b) => b[0] - a[0]);
+    }
+    const rooms = new Set();
+    for (const t = performance.now(); this.queue.length && (this.queue.at(-1)[0] < 60 || performance.now() - t < ms);) { const k = this.queue.pop()[1]; this.build(k); rooms.add(this.room(k)); }
+    for (const k of rooms) this.trim(k);
+  }
+  drop(k) { const old = this.chunks.get(k); if (old) { if (old.geometry) { this.group.remove(old); old.geometry.dispose(); } this.chunks.delete(k); } }
+  mesh(pos, nrm, rise, idx) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+    g.setAttribute('rise', new THREE.Float32BufferAttribute(rise, 1));
+    if (idx) g.setIndex(idx);
+    const m = new THREE.Mesh(g, this.mat ??= rockMaterial());
+    m.receiveShadow = true; m.matrixAutoUpdate = false;
+    this.group.add(m);
+    return m;
+  }
+  /** Lưới thô của một vùng: tính thẳng từ các nét, không phải đắp cả lưới 1 m. */
+  rough(id) {
+    const old = this.far.get(id);
+    if (old) { this.group.remove(old.m); old.m.geometry.dispose(); this.far.delete(id); }
+    const [rx, rz] = id.split(',').map(Number), X = rx * ROOM * CHUNK, Z = rz * ROOM * CHUNK, step = CHUNK / LOW, n = ROOM * LOW, w = n + 3, H = new Float32Array(w * w), pos = [], nrm = [], rise = [], M = new THREE.Vector3();
+    let any = false, base = 0;
+    for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
+      const x = X + (i - 1) * step, z = Z + (j - 1) * step;
+      let h = 0;
+      for (const s of this.by.get(tag(Math.floor(x / CHUNK), Math.floor(z / CHUNK))) ?? []) { const d = Math.hypot(x - s.x, z - s.z) / s.r; if (d < 1 && (h || s.h > 0)) { h = this.after(h, s, d); base = s.b; } }
+      if (h) any = true;
+      H[j * w + i] = h * crag(x, z);
+    }
+    if (!any) return;
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+      const k = (j + 1) * w + i + 1;
+      pos.push(X + i * step, base + (H[k] || -0.15), Z + j * step); rise.push(H[k]);
+      M.set(H[k - 1] - H[k + 1], 2 * step, H[k - w] - H[k + w]).normalize(); nrm.push(M.x, M.y, M.z);
+    }
+    this.far.set(id, { m: this.mesh(pos, nrm, rise, []), n });
+    this.trim(id);
+  }
+  /** Chỗ đã có lưới mịn thì lưới thô nhường. */
+  trim(id) {
+    const f = this.far.get(id);
+    if (!f) return;
+    const [rx, rz] = id.split(',').map(Number), idx = [], w = f.n + 1, y = f.m.geometry.attributes.rise;
+    for (let j = 0; j < f.n; j++) for (let i = 0; i < f.n; i++) {
+      const a = j * w + i;
+      if (this.chunks.has(tag(rx * ROOM + Math.floor(i / LOW), rz * ROOM + Math.floor(j / LOW))) || !(y.getX(a) || y.getX(a + 1) || y.getX(a + w) || y.getX(a + w + 1))) continue;
+      idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1);
+    }
+    f.m.geometry.setIndex(idx); f.m.visible = idx.length > 0;
+  }
   build(id) {
-    const old = this.chunks.get(id);
-    if (old) { this.group.remove(old); old.geometry.dispose(); this.chunks.delete(id); }
+    this.drop(id);
     const [cx, cz] = id.split(',').map(Number), pos = [], nrm = [], rise = [];
     const M = new THREE.Vector3();
     // pháp tuyến theo dốc quanh đỉnh, liền nhau giữa các tam giác nên mặt núi cong đều
@@ -143,7 +233,7 @@ export class Peaks {
     for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
       const x = cx * CHUNK + i, z = cz * CHUNK + j;
       let b = null;
-      for (const [p, q] of QUAD) b ??= this.v.get(key(x + p, z + q))?.b ?? null;
+      for (const [p, q] of QUAD) b ??= this.cell(x + p, z + q)?.b ?? null;
       if (b === null) continue;
       for (const tri of [[[0, 0], [0, 1], [1, 0]], [[1, 0], [0, 1], [1, 1]]]) {
         for (const [p, q] of tri) {
@@ -154,15 +244,9 @@ export class Peaks {
         }
       }
     }
-    if (!pos.length) return;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
-    g.setAttribute('rise', new THREE.Float32BufferAttribute(rise, 1));
-    const m = new THREE.Mesh(g, this.mat ??= rockMaterial());
-    m.castShadow = m.receiveShadow = true;
-    this.group.add(m);
+    if (!pos.length) { if (this.by.has(id)) this.chunks.set(id, {}); return; }
+    const m = this.mesh(pos, nrm, rise);
+    m.castShadow = true;
     this.chunks.set(id, m);
   }
 

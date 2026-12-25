@@ -21,10 +21,17 @@ function spread(seeds, far, cell, go) {
   }
   return D;
 }
+/** Bờ biển dài hàng chục cây số mà sông chỉ gặp nó vài chỗ: hàm trả về true nếu quanh đỉnh k có nước sông, hoặc k ở vùng nướng sẵn (có suối cũ). */
+function banksNear(T) {
+  const S = new Set();
+  for (const k of T.wets) { const [x, z] = un(k); for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) S.add(key((x >> 4) + a, (z >> 4) + b)); }
+  return (k) => { const [x, z] = un(k); return S.has(key(x >> 4, z >> 4)) || (x > -384 && x < 136 && z > -180 && z < 160); };
+}
 /** Đỉnh biển có nước nằm sát nước sông. */
 function* gates(T, wet) {
+  const near = banksNear(T);
   for (const [k, e] of T.v) {
-    if (e.q === undefined || !e.w) continue;
+    if (e.q === undefined || !e.w || !near(k)) continue;
     const [x, z] = un(k);
     if (NEXT.some(([a, b]) => T.get(x + a, z + b)?.q === undefined && wet(x + a, z + b, e.b))) yield k;
   }
@@ -32,9 +39,9 @@ function* gates(T, wet) {
 
 /** Bãi cát đắp ngang giữa biển và dòng sông (vẽ biển đè lên hay chạm vào sông): khơi thông đoạn ngắn nhất, rộng bằng lòng sông. */
 function breach(T, cell, before) {
-  const dry = (x, z) => { const e = T.get(x, z); return !!e && e.q !== undefined && !e.w; }, sea = [], river = [];
+  const dry = (x, z) => { const e = T.get(x, z); return !!e && e.q !== undefined && !e.w; }, sea = [], river = [], near = banksNear(T);
   for (const [k, e] of T.v) {
-    if (e.q === undefined || e.w) continue;
+    if (e.q === undefined || e.w || !near(k)) continue;
     const [x, z] = un(k);
     if (T.origin(x, z, e.b).w !== null) { river.push(k); continue; }
     for (const [a, b] of NEXT) {
@@ -133,7 +140,7 @@ export function joinSea(T, cell, x0, before) {
   }
 }
 /** Đỉnh sông vẽ tới sát cột x0: chảy thẳng ra biển phía tây dù chưa tô cọ "Biển" ở đó. */
-function* edge(T, x0) { for (const [k, e] of T.v) if (e.w && e.q === undefined && un(k)[0] === x0) yield k; }
+function* edge(T, x0) { for (const k of T.wets) if (un(k)[0] === x0) yield k; }
 /** Làm phẳng dần các giá trị trên lưới: mỗi vòng lấy trung bình với bốn đỉnh kề; free(k): đỉnh nào được đổi. */
 function relax(m, turns, free) {
   const ks = [...m.keys()].filter(free), side = [1, -1, SIDE, -SIDE], next = new Float64Array(ks.length);
@@ -150,8 +157,7 @@ function relax(m, turns, free) {
 export function brackish(T, cell, x0, calm) {
   const out = new Map(), wet = (x, z) => { const e = T.get(x, z); return !!e && e.w && e.q === undefined; }, sea = new Set(edge(T, x0));
   // chạy sau mỗi khung tô: dò từ phía sông vì đỉnh sông ít hơn đỉnh biển nhiều
-  if (T.hasSea) for (const [k, e] of T.v) {
-    if (!e.w || e.q !== undefined) continue;
+  if (T.hasSea) for (const k of T.wets) {
     const [x, z] = un(k);
     for (const [a, b] of NEXT) { const o = T.get(x + a, z + b); if (o?.q !== undefined && o.w) sea.add(at(x + a, z + b)); }
   }
@@ -172,10 +178,22 @@ export function brackish(T, cell, x0, calm) {
 
 /** Độ lặng sóng của các đỉnh biển: 0 ở chỗ thoáng, 1 trong lạch hẹp, nơi sóng ngoài khơi không vào tới. Chỉ ghi các đỉnh > 0. */
 export function stillness(T, x0) {
-  const out = new Map(), box = [1e9, 1e9, -1e9, -1e9], cell = [];
+  const out = new Map(), rooms = new Map(), R = 96;
   if (!T.hasSea) return out;
-  for (const [k, e] of T.v) if (e.q !== undefined && T.native.get(k) !== e) { const [x, z] = un(k); box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], z); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], z); }
-  if (box[0] > box[2]) return out;
+  // mỗi vùng biển người chơi đào tính riêng một khung: hai vịnh có khi cách nhau cả mấy cây số
+  for (const [k, e] of T.v) if (e.q !== undefined && T.native.get(k) !== e) {
+    const [x, z] = un(k), n = key(Math.floor(x / R), Math.floor(z / R)), b = rooms.get(n);
+    if (!b) rooms.set(n, [x, z, x, z]); else { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); }
+  }
+  while (rooms.size) {
+    const [[first, box]] = rooms, todo = [first]; rooms.delete(first);
+    while (todo.length) { const [i, j] = un(todo.pop()); for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) { const n = key(i + u, j + v), b = rooms.get(n); if (!b) continue; rooms.delete(n); todo.push(n); box[0] = Math.min(box[0], b[0]); box[1] = Math.min(box[1], b[1]); box[2] = Math.max(box[2], b[2]); box[3] = Math.max(box[3], b[3]); } }
+    still(T, x0, box, out);
+  }
+  return out;
+}
+function still(T, x0, box, out) {
+  const cell = [];
   const P = 24, ax = Math.max(x0, box[0] - P), az = box[1] - P, w = box[2] + P - ax + 1, h = box[3] + P - az + 1, M = new Float32Array(w * h).fill(-1e3);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const e = T.get(ax + i, az + j); if (e?.q !== undefined) { M[j * w + i] = ax + i === x0 && e.w ? Math.min(8.3, 6 + 0.4 * e.q) : e.q; cell.push(j * w + i); } }
   // chỗ xa bờ nhất quanh đó, trừ dần theo quãng đường đi trên mặt nước
@@ -187,5 +205,4 @@ export function stillness(T, x0) {
   };
   for (let r = 0; r < 2; r++) { for (let c = 0; c < cell.length; c++) sweep(cell[c], 1); for (let c = cell.length; c--;) sweep(cell[c], -1); }
   for (const n of cell) { const t = Math.min(1, Math.max(0, (9.2 - M[n]) / 1.2)); if (t > 0.01) out.set(at(ax + (n % w), az + ((n / w) | 0)), Math.round(t * t * (3 - 2 * t) * 50) / 50); }
-  return out;
 }

@@ -10,7 +10,9 @@ import { fitFall } from './falls.js';
 import { drape, foot } from './slides.js';
 import { Grove } from './grove.js';
 import { Mow } from './mow.js';
+import { WILD, Wild } from './wild.js';
 import { MAX_TIERS, TIER } from './mesa.js';
+import { grow, small } from './grow.js';
 import { reclaim } from './reclaim.js';
 import { fitShore } from './shorefit.js';
 import { BEACH } from './sea.js';
@@ -18,6 +20,7 @@ import { PLANS, SHORES, cleared, home, roads, turnMap, within } from './towns.js
 import { onTrail, turned } from './turn.js';
 
 const DRAFT = 'tdbm_map_ch1';
+const spot2 = (p) => `${Math.floor(p.x / 2)},${Math.floor(p.z / 2)}`;
 const RESPAWN = 90, FAR = 14;
 
 /** Loại quái đặt được. shift: 'day' chỉ ra ban ngày, 'night' chỉ ra ban đêm. */
@@ -44,6 +47,8 @@ export async function readDraft() {
 export async function loadMapData() {
   const own = await readDraft();
   try { base = await (await fetch('./map/ch1.json')).json(); } catch { base = {}; }
+  // giữ lại một bản của bản nháp hồi bản đồ còn nhỏ, phòng khi cần lấy lại
+  if (own && small(own)) await box('readwrite', (o) => o.put(JSON.stringify(own), DRAFT + '_nho')).catch(() => {});
   return own ? widen(own) : base;
 }
 let base = {};
@@ -71,6 +76,7 @@ export class WorldMap {
     this.removed = new Set();
     this.mobs = [];
     this.mow = new Mow(this);
+    this.wild = new Wild(this, world.zoneGroup(''));
     this.ray = new THREE.Ray();
     this.down = new THREE.Vector3(0, -1, 0);
     physics.map = this;
@@ -79,14 +85,17 @@ export class WorldMap {
 
   // ------------------------------------------------------------ dữ liệu
   load(d = {}) {
-    d = turnMap(d);
+    d = turnMap(small(d) ? grow(d, base) : d);
     this.towns = d.towns;
     this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && !(PLANS[t.id].port && home(t)) && within(t, x, z));
     this.terrain.docked = this.towns.some((t) => PLANS[t.id].port && home(t));
     this.mow.reset();
+    this.wild.clear();
     for (const o of [...this.objects]) this.remove(o);
-    for (const r of [...this.removed]) this.restore(r);
-    for (const r of d.removed || []) this.erase(r);
+    this.physics.batch(() => {
+      for (const r of [...this.removed]) this.restore(r);
+      for (const r of d.removed || []) this.erase(r);
+    });
     this.terrain.mesa.load(d.mesa);
     this.terrain.peaks.load(d.peaks);
     this.terrain.load(d.terrain, d.wide);
@@ -97,6 +106,7 @@ export class WorldMap {
     this.settle();
     this.rebuild();
     this.clearTowns();
+    this.wild.reset();
     this.onTowns?.(this.towns);
   }
   /** Cây cỏ có sẵn dưới chân thành phố và trên đường vào cổng, và chỗ thành phố khoét ra làm biển, thì ẩn; dời thành phố đi thì mọc lại. */
@@ -112,6 +122,7 @@ export class WorldMap {
     return {
       version: 3,
       turned: 1,
+      big: 1,
       towns: this.towns,
       objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s) })),
       removed: [...this.removed],
@@ -127,6 +138,20 @@ export class WorldMap {
     try { await box('readwrite', (o) => o.put(s, DRAFT)); } catch { try { localStorage.setItem(DRAFT, s); return true; } catch { return false; } }
     try { localStorage.removeItem(DRAFT); } catch { /* không có bản cũ */ }
     return true;
+  }
+
+  /** Người chơi (hay máy quay của F2) đang ở p: dựng dần đất, núi quanh đó. */
+  stream(p, ms = 4) { this.terrain.stream(p, ms); this.wild.stream(p, ms); }
+  /** Một ô cây hoang vừa mọc: bỏ cây đã xoá, cho đứng theo mặt đất, chặn người, chém được. */
+  sprout({ ents, ims }) {
+    for (const e of ents) if (this.removed.has(e.ref)) this.prefabs.setHidden(e, true, this.physics);
+    if (!this.terrain.empty) for (const e of ents) this.seat(e);
+    if (this.trunks) for (const e of ents) this.wall(e);
+    this.mow.plant(ims);
+  }
+  uproot({ ents, ims }) {
+    for (const e of ents) { this.shifted?.delete(e); this.townHid?.delete(e); if (this.trunks && TREE.test(e.sprite.tex)) { const k = spot2(e.at), l = this.trunks.get(k)?.filter((q) => q !== e); if (l?.length) this.trunks.set(k, l); else this.trunks.delete(k); } }
+    this.mow.uproot(new Set(ims));
   }
 
   // ------------------------------------------------------------ vật thể
@@ -239,8 +264,9 @@ export class WorldMap {
   }
   erase(ref) {
     const e = this.prefabs.find(ref);
-    if (!e) return null;
+    if (!e && !ref.startsWith(WILD)) return null;
     this.removed.add(ref);
+    if (!e) return null;
     this.prefabs.setHidden(e, true, this.physics);
     if (e.hill) this.terrain.reland();
     return e;
@@ -256,26 +282,26 @@ export class WorldMap {
     const inside = (x, z, r = 0) => !area || (x > area.min.x - r && x < area.max.x + r && z > area.min.y - r && z < area.max.y + r);
     for (const o of this.objects) if (inside(o.x, o.z, o.pre.drape ? 24 * o.s : 0)) this.place(o);
     if (this.terrain.empty && !this.shifted?.size) return;
-    this.shifted ??= new Map();
-    const M = new THREE.Matrix4();
-    for (const e of this.prefabs.ents.values()) {
-      if (!e.sprite || !inside(e.at.x, e.at.z)) continue;
-      const p = e.parts[0];
-      if (!p.im || this.prefabs.gone(e)) continue;
-      const s = this.terrain.sample(e.at.x, e.at.z), on = s && Math.abs(e.at.y - s.b) < 0.6;
-      // gốc cây sát chân vách: nhích ra trước để vách không che mất thân
-      const back = this.terrain.mesa.at(e.at.x, e.at.z - 0.4), foot = !!back && Math.abs(e.at.y - back.b) < 0.6 && back.y > (s?.y ?? back.b) + 0.5;
-      if (!on && !foot && !this.shifted.has(e)) continue;
-      const base = this.shifted.get(e) ?? (p.im.getMatrixAt(p.i, M), M.clone());
-      if (!on && !foot) { p.im.setMatrixAt(p.i, base); this.shifted.delete(e); } else {
-        this.shifted.set(e, base);
-        M.copy(base);
-        if (foot) M.elements[14] += 0.55;
-        if (on && s.wet) M.makeScale(0, 0, 0); else if (on) M.elements[13] += s.y - s.b;
-        p.im.setMatrixAt(p.i, M);
-      }
-      p.im.instanceMatrix.needsUpdate = true;
+    for (const e of this.prefabs.ents.values()) if (e.sprite && inside(e.at.x, e.at.z)) this.seat(e);
+  }
+  /** Cây e đứng theo mặt đất chỗ nó. */
+  seat(e) {
+    const shifted = this.shifted ??= new Map(), M = new THREE.Matrix4();
+    const p = e.parts[0];
+    if (!p.im || this.prefabs.gone(e)) return;
+    const s = this.terrain.sample(e.at.x, e.at.z), on = s && Math.abs(e.at.y - s.b) < 0.6;
+    // gốc cây sát chân vách: nhích ra trước để vách không che mất thân
+    const back = this.terrain.mesa.at(e.at.x, e.at.z - 0.4), foot = !!back && Math.abs(e.at.y - back.b) < 0.6 && back.y > (s?.y ?? back.b) + 0.5;
+    if (!on && !foot && !shifted.has(e)) return;
+    const base = shifted.get(e) ?? (p.im.getMatrixAt(p.i, M), M.clone());
+    if (!on && !foot) { p.im.setMatrixAt(p.i, base); shifted.delete(e); } else {
+      shifted.set(e, base);
+      M.copy(base);
+      if (foot) M.elements[14] += 0.55;
+      if (on && s.wet) M.makeScale(0, 0, 0); else if (on) M.elements[13] += s.y - s.b;
+      p.im.setMatrixAt(p.i, M);
     }
+    p.im.instanceMatrix.needsUpdate = true;
   }
 
   /** Dựng lại va chạm và đèn của các vật đặt thêm. */
@@ -319,16 +345,17 @@ export class WorldMap {
     return (p !== null && p > y - 1.9) || (!!s && !s.wet && s.y > s.b - 0.3);
   }
   touches(sphere) { return !!this.bvh?.intersectsSphere(sphere) || this.trunk(sphere); }
+  wall(e) {
+    if (!e.sprite || e.colIx.length || !TREE.test(e.sprite.tex)) return;
+    const k = spot2(e.at);
+    if (!this.trunks.has(k)) this.trunks.set(k, []);
+    this.trunks.get(k).push(e);
+  }
   /** Cây có sẵn mà bản nướng thiếu khối thân: chặn theo khoảng cách tới gốc. Ai đang đứng lọt trong thân (mở bản lưu cũ) thì vẫn bước ra được. */
   trunk({ center: c, radius }) {
     if (!this.trunks) {
       this.trunks = new Map();
-      for (const e of this.prefabs.ents.values()) {
-        if (!e.sprite || e.colIx.length || !TREE.test(e.sprite.tex)) continue;
-        const k = `${Math.floor(e.at.x / 2)},${Math.floor(e.at.z / 2)}`;
-        if (!this.trunks.has(k)) this.trunks.set(k, []);
-        this.trunks.get(k).push(e);
-      }
+      for (const e of this.prefabs.ents.values()) this.wall(e);
     }
     const R = TRUNK + radius, cx = Math.floor(c.x / 2), cz = Math.floor(c.z / 2), me = this.host._player.position;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const e of this.trunks.get(`${cx + i},${cz + j}`) ?? []) {

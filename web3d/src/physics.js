@@ -122,7 +122,13 @@ export class Physics {
       if (off) for (let k = at; k < at + c; k++) a.setXYZ(k, 0, -500, 0);
       else a.array.set(this.full.subarray(at * 3, (at + c) * 3), at * 3);
     }
-    if (list.length) this.bvh.refit();
+    if (!list.length) return;
+    if (this.held) this.late = true; else this.bvh.refit();
+  }
+  /** Bỏ, trả nhiều vật một lượt thì chỉ sắp lại cây va chạm một lần. */
+  batch(f) {
+    this.held = true;
+    try { f(); } finally { this.held = false; if (this.late) { this.late = false; this.bvh.refit(); } }
   }
 
   /** Mặt đất để Kael đứng (có thể thấp hơn nhiều: rơi xuống). */

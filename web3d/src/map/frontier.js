@@ -5,19 +5,21 @@
 import * as THREE from 'three';
 import { buildOffing } from './offing.js';
 import { buildCoast, buildFar } from './sea.js';
-import { SOUTH, plantFar, plantSouth, seaside } from './south.js';
+import { SEACORNER, SOUTH, plantFar, plantSouth, seaside } from './south.js';
 import { onTrail, turned } from './turn.js';
 
 /** Khung bản đồ đi được và sửa được bằng F2. Phía tây bờ COAST là biển khơi (offing.js), tô được đảo, bến, vịnh. */
-export const LAND = { x0: -416, x1: 1620, z0: -950, z1: 130 };
+export const LAND = { x0: -416, x1: 6024, z0: -3285, z1: 130 };
 /** Góc biển tây nam, nơi cảng Aethelport đứng: từ x0 sang tây, từ z0 xuống nam, đỉnh nào không ghi là biển khơi. Chẵn theo mảng lưới 8 m. */
-export const WEST = { x0: 1464, z0: -456 };
-const PLAIN = 940;                           // mép tây của đất trước khi có cảng Aethelport: cây tới đó sinh trước để mã không đổi
+export const WEST = { x0: SEACORNER, z0: -456 };
+/** Vùng quanh làng giữ nguyên từng gốc cây có sẵn (mã nằm trong bản đồ đã lưu); ngoài vùng này cây do wild.js rải dần theo bước chân người chơi. */
+export const CORE = { x1: 200, z0: -410 };
+export const inCore = (x, z) => x < CORE.x1 && z > CORE.z0;
 export const COAST = -189.5;                 // bờ biển phía tây có sẵn: cột đỉnh ngoài cùng của đất liền
 const WAS = { x0: COAST, x1: 200, z0: -170, z1: 400, far: 940 };          // khung của bản đồ cũ, cây sinh theo khung này
 const OLD = { x0: -189.8, x1: 65.2, z0: -88, z1: 78 };       // nền đất nướng sẵn (PeacehavenValley/ground_body)
 /** Biển và bãi cát được vẽ từ z nào tới z nào: quá khung đi được một quãng, chẵn theo mảng lưới 8 m. */
-export const SHORE = [-1008, 224];
+export const SHORE = [-3344, 224];
 const STRIPS = [[OLD.x1, LAND.z0, LAND.x1, LAND.z1], [COAST, LAND.z0, OLD.x1, OLD.z0], [COAST, OLD.z1, OLD.x1, LAND.z1], [LAND.x0, LAND.z0, COAST, LAND.z1]];
 
 /** Lùm rừng: tâm, bán kính, số cây (theo mảng rừng trên bản đồ lục địa). */
@@ -49,7 +51,7 @@ export function extendData(d) {
   /** (u, w): chỗ đứng theo toạ độ bản đồ cũ; here: đã là toạ độ bây giờ. */
   const put = (src, u, w, k, trunk, here) => {
     const [x, z] = here ? [u, w] : turned(u, w);
-    if (seaside(x, z) > -3 || onTrail(x, z, trunk ? 3.4 : 2.2)) { id++; return; }
+    if (!inCore(x, z) || seaside(x, z) > -3 || onTrail(x, z, trunk ? 3.4 : 2.2)) { id++; return; }
     const path = `Frontier/${trunk ? 'pine' : 'grass'}_${id++}`;
     add({ ...src, zone: '', name: path.slice(9), path, xf: [k, 0, 0, 0, k, 0, 0, 0, k, x, 0, z] });
     if (trunk) add({ t: 'col', body: 'StaticBody3D', layer: 1, name: 'col', path: `${path}/col`, cyl: [0.32, 3], xf: [...I, x, 1.5, z] });
@@ -73,20 +75,6 @@ export function extendData(d) {
   plantFar({ r, put, pines, clump: clumps[0], x0: COAST, x1: WAS.x1, z0: WAS.z1, z1: WAS.far });
   // chỗ dãy núi cũ để lại và dải đất sát biển nam
   for (const [cx, cz, R, n] of [[-88, 86, 8, 9], [-34, 89, 11, 16], [40, 88, 11, 15], [84, 92, 10, 14], [150, 82, 16, 34], [176, 20, 18, 44], [152, -20, 14, 26], [182, -58, 14, 30], [84, -112, 13, 26]]) for (let q = 0; q < n; q++) { const a = r() * Math.PI * 2, e = R * Math.sqrt(r()); put(pines[Math.floor(r() * pines.length)], cx + Math.cos(a) * e * 1.3, cz + Math.sin(a) * e, 0.9 + r() * 0.4, true, true); }
-  // đất nới sang phía tây (x > 200): đồng cỏ quanh Dawnlight và Aurelia
-  for (let gz = LAND.z0 + 190; gz < LAND.z1 - 40; gz += 58) for (let gx = WAS.x1 + 22; gx < PLAIN; gx += 66) {
-    const cx = gx + (r() - 0.5) * 40, cz = gz + (r() - 0.5) * 34, R = 9 + r() * 11, n = R * R * 0.16;
-    if (r() < 0.24) continue;
-    for (let q = 0; q < n; q++) { const a = r() * Math.PI * 2, e = R * Math.sqrt(r()), x = cx + Math.cos(a) * e * 1.3; if (x > WAS.x1 && x < PLAIN - 2) put(pines[Math.floor(r() * pines.length)], x, cz + Math.sin(a) * e, 0.9 + r() * 0.4, true, true); }
-  }
-  for (let q = 0; q < 1900; q++) put(clumps[0], WAS.x1 + r() * (PLAIN - WAS.x1 - 2), LAND.z0 + 150 + r() * (LAND.z1 - LAND.z0 - 190), 0.9 + r() * 0.35, false, true);
-  // miền tây (x > 940): đồng cỏ giữa Aurelia và cảng Aethelport, lên tới chân núi
-  for (let gz = LAND.z0 + 190; gz < LAND.z1 - 40; gz += 58) for (let gx = PLAIN + 20; gx < LAND.x1; gx += 66) {
-    const cx = gx + (r() - 0.5) * 40, cz = gz + (r() - 0.5) * 34, R = 9 + r() * 11, n = R * R * 0.16;
-    if (r() < 0.24) continue;
-    for (let q = 0; q < n; q++) { const a = r() * Math.PI * 2, e = R * Math.sqrt(r()), x = cx + Math.cos(a) * e * 1.3, z = cz + Math.sin(a) * e, k = 0.9 + r() * 0.4, p = pines[Math.floor(r() * pines.length)]; if (x > PLAIN && x < LAND.x1 - 2) put(p, x, z, k, true, true); }
-  }
-  for (let q = 0; q < 1700; q++) put(clumps[0], PLAIN + r() * (LAND.x1 - PLAIN - 2), LAND.z0 + 150 + r() * (LAND.z1 - LAND.z0 - 190), 0.9 + r() * 0.35, false, true);
 }
 
 /** Mặt cỏ nối liền với nền cũ (cùng vật liệu, vân theo toạ độ thế giới) và mặt biển phía tây. */

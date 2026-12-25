@@ -18,6 +18,7 @@ export class Prefabs {
     this.w = world;
     this.ents = new Map();
     this.cache = new Map();
+    this.wild = new Map();
     this.sprites = new Map();   // ảnh -> node mẫu
     for (const n of world.d.nodes) {
       if (!OUTDOOR.has(n.zone) || n.live !== undefined || n.path.startsWith('Kael3D') || n.t === 'multi') continue;
@@ -99,8 +100,13 @@ export class Prefabs {
     });
   }
 
+  /** Cây hoang của một ô (wild.js) mọc lên, dọn đi. */
+  join(list) { for (const e of list) { this.ents.set(e.key, e); this.wild.set(e.ref, e); } }
+  leave(list) { for (const e of list) { this.ents.delete(e.key); this.wild.delete(e.ref); } }
+
   /** Vật có sẵn theo ref (phần sau dấu ~ là cây trên đồi đã bị bỏ); chấp nhận lệch vị trí nhỏ sau khi nướng lại. */
   find(ref) {
+    if (ref.startsWith('wild|')) return this.wild.get(ref.split('~')[0]) ?? null;      // cây hoang: chỉ có khi ô của nó đang mọc
     if (!this.byRef) this.byRef = new Map([...this.pieces, ...this.ents.values()].map((e) => [e.ref, e]));
     [ref] = ref.split('~');
     const hit = this.byRef.get(ref);
@@ -142,7 +148,7 @@ export class Prefabs {
   /** Vật đang không hiện: đã xoá, hoặc đi theo quả đồi đã dời. */
   gone(e) { return !!e.off || e.parts[0].hid > 0; }
   /** Mã để đặt bản sao của vật có sẵn; cây trên đồi đã xoá thì ghi vào sau dấu ~. */
-  idOf(e) { const no = (e.kids ?? []).flatMap((k, i) => (k.off ? [i] : [])); return no.length ? `${e.ref}~${no.join(',')}` : e.ref; }
+  idOf(e) { if (e.wild) return `spr:${e.sprite.tex}`; const no = (e.kids ?? []).flatMap((k, i) => (k.off ? [i] : [])); return no.length ? `${e.ref}~${no.join(',')}` : e.ref; }
 
   /** Mẫu để đặt: {make() -> Object3D, cols: [{n, M}], lights, box, sprite}. id: "spr:ảnh", "rào:ref+ref…" hoặc ref của vật có sẵn. */
   get(id) {
