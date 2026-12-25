@@ -65,7 +65,7 @@ const HINT = {
   mobs: 'Bấm xuống đất để đặt chỗ ra quái. Bấm vào chỗ đã đặt để chọn, Delete để xoá',
 };
 
-const TOP = 1300;                            // máy quay của chế độ xây dựng lên cao tới đây: thấy trọn bản đồ
+const TOP = 4300;                            // máy quay của chế độ xây dựng lên cao tới đây: thấy trọn bản đồ
 export class Editor {
   constructor(ch) {
     this.ch = ch;
@@ -441,6 +441,7 @@ export class Editor {
     const mid = this.mid ??= new THREE.Vector3();
     const f = ch.camera.getWorldDirection(this.dir ??= new THREE.Vector3()), t = Math.min(28, f.y < -0.05 ? this.pos.y / -f.y : 28);
     mid.copy(this.pos).addScaledVector(f, t); mid.y = 0;
+    this.map.stream((this.gaze ??= new THREE.Vector3()).copy(this.pos).addScaledVector(f, f.y < -0.05 ? Math.min(this.pos.y / -f.y, 90 + this.pos.y) : 90), 8);
     ch.weather.update(dt, mid, true, true);
     ch.towns.survey(mid, this.clock);
     ch.light(true, mid, lights);
@@ -703,7 +704,7 @@ export class Editor {
   /** Vật có sẵn: xoá bản gốc rồi đặt bản sao cùng chỗ để dời, xoay được. Trả về thao tác để hoàn tác. */
   detach(e) {
     const g = this.map.terrain.sample(e.at.x, e.at.z)?.b ?? this.map.terrain.land(e.at.x, e.at.z, e.at.y + 0.6) ?? e.at.y;
-    const o = { p: this.map.prefabs.idOf(e), x: e.at.x, z: e.at.z, g, dy: e.at.y - g, r: 0, s: 1 };
+    const o = { p: this.map.prefabs.idOf(e), x: e.at.x, z: e.at.z, g, dy: e.at.y - g, r: 0, s: e.wild ?? 1 };
     let live = null;
     const op = {
       do: () => { this.map.erase(e.ref); if (live) { this.map.objects.push(live); this.map.group.add(live.obj); } else live = this.map.add(o); this.map.rebuild(); this.select({ t: 'obj', o: live }); },
@@ -776,7 +777,7 @@ export class Editor {
   duplicate() {
     const s = this.sel;
     if (!s || s.t === 'mob') return;
-    const src = s.t === 'obj' ? s.o : { p: this.map.prefabs.idOf(s.e), x: s.e.at.x, z: s.e.at.z, g: this.map.terrain.land(s.e.at.x, s.e.at.z, s.e.at.y + 0.6) ?? s.e.at.y, r: 0, s: 1, dy: 0 };
+    const src = s.t === 'obj' ? s.o : { p: this.map.prefabs.idOf(s.e), x: s.e.at.x, z: s.e.at.z, g: this.map.terrain.land(s.e.at.x, s.e.at.z, s.e.at.y + 0.6) ?? s.e.at.y, r: 0, s: s.e.wild ?? 1, dy: 0 };
     // nhịp rào thì nối tiếp theo hướng đang xoay, vật khác thì đặt sang bên cạnh
     const w = this.boxOf(s).getSize(new THREE.Vector3()).x, span = (src.pre?.span ?? 0) * src.s, a = THREE.MathUtils.degToRad(src.r);
     const o = this.addOp({ p: src.p, x: src.x + (span ? Math.cos(a) * span : w + 0.3), z: src.z - (span ? Math.sin(a) * span : 0), g: src.g, dy: src.dy, r: src.r, s: src.s });

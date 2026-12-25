@@ -1,4 +1,6 @@
 // Bậc đất hai bên suối có sẵn. Suối bị lấp thì bậc bờ của nó cũng phải lấp theo, nếu không sẽ sót từng mảnh vách đá giữa bãi cỏ.
+import { key } from './gridkey.js';
+
 const REACH = 7;          // bậc bờ xa nước suối cũ nhất chừng này (m)
 const SPARE = 1;          // khúc suối còn lại chỉ xa hơn chừng này (m) thì vẫn giữ bậc bờ
 const SAND = 3;           // số thứ tự "Cát" trong SOILS: cọ sông rải cát xuống lòng mới
@@ -8,7 +10,7 @@ const SAND = 3;           // số thứ tự "Cát" trong SOILS: cọ sông rả
  * seeds: [ix, iz] các đỉnh đã sửa; blank, level: lớp tô và mực nước của đỉnh khô chưa tô gì; note(ix, iz, e): báo giá trị cũ trước khi đổi. Trả về số đỉnh đã lấp.
  */
 export function clearBanks(T, cell, seeds, { blank, level }, note) {
-  const R = Math.round(REACH / cell), id = (x, z) => (z + 2400) * 4096 + x + 2048, seen = new Map();
+  const R = Math.round(REACH / cell), id = key, seen = new Map();
   /** Đỉnh nhìn từ mặt đất ref: 0 đất thường, 1 suối cũ còn nguyên, 2 suối cũ đã lấp, 3 bậc bờ. */
   const look = (x, z, ref) => {
     const k = id(x, z);

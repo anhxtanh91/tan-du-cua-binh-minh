@@ -1,5 +1,5 @@
 // Biển khơi phía tây: hàng triệu đỉnh lưới đều là một đỉnh OPEN dùng chung, không nằm trong bộ nhớ. Mặt nước ở đó là các ô lớn 8 m;
-// mảng lưới nào của terrain.js đã có người sửa (đảo, bến, vịnh) thì tự vẽ, ô lớn chỗ đó nhường.
+// mảng lưới nào của terrain.js đang dựng (đảo, bến, vịnh) thì tự vẽ, ô lớn chỗ đó nhường; mảng có bờ mà ở xa thì overview.js vẽ.
 import * as THREE from 'three';
 import { COL, ROW, SIDE } from './gridkey.js';
 import { FAR, SEA, seaBed, seaMaterial } from './sea.js';
@@ -30,20 +30,20 @@ export function buildOffing(zone, x0, x1, z0, z1) {
     const m = new THREE.Mesh(g, seaMaterial());
     m.receiveShadow = true; m.renderOrder = -1; m.name = 'ground';
     zone.add(m);
-    parts.push({ m, g, c, d, w, was: null });
+    parts.push({ m, g, c, d, w, old: true });
   }
-  let seen = -1;
-  return (T) => {
-    if (seen === T.version) return;
-    seen = T.version;
-    for (const p of parts) {
-      const ix = []; let sig = '';
-      for (let z = p.c; z < p.d; z++) for (let x = a; x < b; x++) {
-        if (T.chunks.has(`${x},${z}`)) { sig += `${x},${z};`; continue; }
-        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const n = ((z - p.c) * N + j) * p.w + (x - a) * N + i; ix.push(n, n + p.w, n + 1, n + 1, n + p.w, n + p.w + 1); }
-      }
-      if (sig === p.was) continue;
-      p.was = sig; p.g.setIndex(ix);
+  let on = false;
+  const draw = (T, p) => {
+    p.old = false;
+    const ix = [];
+    for (let z = p.c; z < p.d; z++) for (let x = a; x < b; x++) {
+      if (T.chunks.has(`${x},${z}`) || !T.vast(x, z)) continue;
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const n = ((z - p.c) * N + j) * p.w + (x - a) * N + i; ix.push(n, n + p.w, n + 1, n + 1, n + p.w, n + p.w + 1); }
     }
+    p.g.setIndex(ix);
+  };
+  return (T) => {
+    if (!on) { on = true; T.watch.push((x, z) => { if (x >= a && x < b) for (const p of parts) if (z >= p.c && z < p.d) p.old = true; }); }
+    for (const p of parts) if (p.old) draw(T, p);
   };
 }

@@ -25,7 +25,7 @@ import { CELL, SOIL_TEX } from '../map/terrain.js';
 import { SeaSound } from '../map/sea.js';
 import { Weather } from '../map/weather.js';
 import { Towns } from '../map/townsite.js';
-import { drawChart } from '../map/chart.js';
+import { closeUp, drawChart } from '../map/chart.js';
 import { Editor } from '../editor/editor.js';
 
 const N_LIGHTS = 8;
@@ -123,6 +123,7 @@ export class Chapter1 {
     this.save = SaveManager;
     SaveManager.frozen = !!this.args.edit;
     host.begin(!!(this.args.resume || this.args.edit));
+    this.map.stream(host._player.position);
     this.coast(this.map.terrain);
     drawChart(this);
     if (this.args.edit) this.editor.enter(); else this.map.spawnMobs();
@@ -193,6 +194,7 @@ export class Chapter1 {
 
   // ------------------------------------------------------------ mỗi khung hình
   update(dt) {
+    if (!this.editor.on && this.host.OUTDOOR_ZONES.includes(this.host._cur_zone)) { this.map.stream(this.host._player.position, 3); closeUp(this, this.host._player.position); }
     this.coast(this.map.terrain);
     if (this.editor.on) { this.editor.update(dt); return; }
     const h = this.host, p = h._player;

@@ -21,34 +21,45 @@ export class Mow {
   }
 
   // ------------------------------------------------------------ cây nào chém được
+  add(p, kind, mat, at) {
+    const k = `${Math.floor(p.x / 2)},${Math.floor(p.z / 2)}`;
+    if (!this.cells.has(k)) this.cells.set(k, []);
+    this.cells.get(k).push({ ...at, p, kind, mat });
+  }
+  /** Các cây vẽ gộp trong im. */
+  take(im) {
+    const tex = im.userData.node?.tex, kind = typeof tex === 'string' && kindOf(tex), M = new THREE.Matrix4();
+    if (!kind) return;
+    for (let i = 0; i < im.count; i++) {
+      im.getMatrixAt(i, M);
+      if (Math.abs(M.elements[5]) < 1e-3) continue;             // đã xoá trong bản đồ, hoặc nằm giữa lòng sông
+      M.premultiply(im.matrixWorld);
+      this.add(new THREE.Vector3().setFromMatrixPosition(M), kind, im.material, { im, i });
+    }
+  }
+  /** Một ô cây hoang (wild.js) mọc thêm, hoặc dọn đi (ims: Set). */
+  plant(ims) { if (this.cells) for (const im of ims) this.take(im); }
+  uproot(ims) {
+    if (!this.cells) return;
+    for (const [k, l] of this.cells) if (l.some((e) => ims.has(e.im))) { const left = l.filter((e) => !ims.has(e.im)); if (left.length) this.cells.set(k, left); else this.cells.delete(k); }
+    for (const e of this.gone) if (ims.has(e.im)) this.gone.delete(e);
+    this.queue = this.queue.filter((q) => !ims.has(q.e.im));
+  }
   /** Lưới 2 m chứa mọi bụi cỏ đang hiện: cây có sẵn {im, i} và cây đặt thêm {o}. */
   index() {
-    const { world, objects } = this.map, M = new THREE.Matrix4();
+    const { world, objects } = this.map;
     this.cells = new Map();
-    const add = (p, kind, mat, at) => {
-      const k = `${Math.floor(p.x / 2)},${Math.floor(p.z / 2)}`;
-      if (!this.cells.has(k)) this.cells.set(k, []);
-      this.cells.get(k).push({ ...at, p, kind, mat });
-    };
     const host = this.map.host;
     for (const [z, group] of Object.entries(world.zones)) {
       if (z !== '' && !host.OUTDOOR_ZONES.includes(z)) continue;
       group.updateMatrixWorld(true);
       group.traverse((im) => {
-        if (!im.isInstancedMesh || im.parent === this.map.group) return;
-        const tex = im.userData.node?.tex, kind = typeof tex === 'string' && kindOf(tex);
-        if (!kind) return;
-        for (let i = 0; i < im.count; i++) {
-          im.getMatrixAt(i, M);
-          if (Math.abs(M.elements[5]) < 1e-3) continue;             // đã xoá trong bản đồ, hoặc nằm giữa lòng sông
-          M.premultiply(im.matrixWorld);
-          add(new THREE.Vector3().setFromMatrixPosition(M), kind, im.material, { im, i });
-        }
+        if (im.isInstancedMesh && im.parent !== this.map.group) this.take(im);
       });
     }
     for (const o of objects) {
       const kind = o.pre.inst && kindOf(o.p);
-      if (kind) add(new THREE.Vector3(o.x, o.y, o.z), kind, o.pre.inst[0].src.material, { o });
+      if (kind) this.add(new THREE.Vector3(o.x, o.y, o.z), kind, o.pre.inst[0].src.material, { o });
     }
   }
 

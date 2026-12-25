@@ -5,8 +5,8 @@ import { tree, Vector2 } from './gd.js';
 import { GS } from './gameState.js';
 import { SaveManager } from './saveManager.js';
 import { E_COOLDOWN, Q_COOLDOWN } from './skills.js';
-import { GameMenu, mapCoord } from './gameMenu.js';
-import { CHART } from '../map/chart.js';
+import { GameMenu, mapCoord, mapSpot } from './gameMenu.js';
+import { CHART, nearAt } from '../map/chart.js';
 
 const css = /* css */`
 #c1 { position: absolute; inset: 0; }
@@ -181,13 +181,14 @@ export class Hud {
 
   // Bản đồ tròn: cắt từ bản đồ thế giới quanh chỗ Kael đứng.
   _map() {
-    const p = mapCoord(this.host), k = `${p.x.toFixed(0)},${p.y.toFixed(0)},${CHART.version}`;
+    const p = mapCoord(this.host), q = mapSpot(this.host), near = nearAt(q.x, q.z, 84), k = near ? `${near.x.toFixed(0)},${near.y.toFixed(0)},gần` : `${p.x.toFixed(0)},${p.y.toFixed(0)},${CHART.version}`;
     this.mapTitle.text = this.host.menu_region().toUpperCase();
     if (k === this._mk || !CHART.img) return;
     this._mk = k;
     const c = this.mapCx, R = 84;
     c.fillStyle = '#3d6e9e'; c.fillRect(0, 0, 200, 200);
-    c.drawImage(CHART.img, p.x - R, p.y - R, 2 * R, 2 * R, 0, 0, 200, 200);
+    const { img, x, y, r } = near ? { ...near, r: R } : { img: CHART.img, ...p, r: R * CHART.k };
+    c.drawImage(img, x - r, y - r, 2 * r, 2 * r, 0, 0, 200, 200);
     c.fillStyle = '#33598c'; c.beginPath(); c.arc(100, 100, 11, 0, 7); c.fill();
     c.fillStyle = '#d9f2ff'; c.beginPath(); c.arc(100, 100, 7, 0, 7); c.fill();
   }

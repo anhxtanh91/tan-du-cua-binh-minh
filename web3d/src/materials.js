@@ -18,18 +18,25 @@ export const shared = {
   uPlayerPos: { value: new THREE.Vector3() },
   // ô đất người chơi đã sửa trong chế độ xây dựng (map/terrain.js): mặt đất gốc ở các ô này không vẽ
   uDig: { value: Object.assign(new THREE.DataTexture(new Float32Array(2), 1, 1, THREE.RGFormat, THREE.FloatType), { needsUpdate: true }) },
-  uDigRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+  uDigPage: { value: Object.assign(new THREE.DataTexture(new Uint8Array(4), 1, 1), { needsUpdate: true }) },
+  uDigRect: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
-export const DIG_PARS = 'uniform sampler2D uDig; uniform vec4 uDigRect;';
+/** uDig: các trang 16 x 16 ô 0,5 m; uDigPage: mảng 8 m nào dùng trang nào (map/digmask.js). */
+export const DIG_PARS = `uniform sampler2D uDig; uniform sampler2D uDigPage; uniform vec4 uDigRect;
+vec4 dig_at(vec2 p) {
+  vec2 c = (p - uDigRect.xy) / 8.0;
+  if (c.x < 0.0 || c.y < 0.0 || c.x >= uDigRect.z || c.y >= uDigRect.w) return vec4(0.0);
+  vec2 t = texelFetch(uDigPage, ivec2(c), 0).rg * 255.0 + 0.5;
+  int n = int(t.x) + 256 * int(t.y);
+  if (n == 0) return vec4(0.0);
+  return texelFetch(uDig, ivec2(n % 128, n / 128) * 16 + ivec2(fract(c) * 16.0), 0);
+}`;
 /** GLSL: bỏ điểm mặt đất gốc tại toạ độ thế giới `p` nếu ô đó đã được đắp / đào. */
-export const digCut = (p) => `{ vec2 dq = (${p}.xz - uDigRect.xy) / uDigRect.zw;
-  if (dq.x > 0.0 && dq.y > 0.0 && dq.x < 1.0 && dq.y < 1.0) { vec2 dg = texture2D(uDig, dq).rg; if (dg.r > 0.5 && ${p}.y - dg.g < 0.6 && dg.g - ${p}.y < max(0.6, dg.r)) discard; } }`;
+export const digCut = (p) => `{ vec2 dg = dig_at(${p}.xz).rg; if (dg.r > 0.5 && ${p}.y - dg.g < 0.6 && dg.g - ${p}.y < max(0.6, dg.r)) discard; }`;
 /** Vách, mép cỏ và mặt nước của suối cũ: chỉ cắt phần nằm trong lòng sông vừa đào. */
-export const digCutLow = (p) => `{ vec2 dq = (${p}.xz - uDigRect.xy) / uDigRect.zw;
-  if (dq.x > 0.0 && dq.y > 0.0 && dq.x < 1.0 && dq.y < 1.0) { vec2 dg = texture2D(uDig, dq).rg; if (dg.r > 0.5 && ${p}.y - dg.g < 0.06 && dg.g - ${p}.y < dg.r) discard; } }`;
+export const digCutLow = (p) => `{ vec2 dg = dig_at(${p}.xz).rg; if (dg.r > 0.5 && ${p}.y - dg.g < 0.06 && dg.g - ${p}.y < dg.r) discard; }`;
 /** Mặt nước suối cũ: `dug` = 1 trong ô nước mới (để mép tan vào nước mới); nước mới thấp hơn thì bỏ hẳn. */
-export const digStream = (p) => `float dug = 0.0; { vec2 dq = (${p}.xz - uDigRect.xy) / uDigRect.zw;
-  if (dq.x > 0.0 && dq.y > 0.0 && dq.x < 1.0 && dq.y < 1.0) { vec4 dg = texture2D(uDig, dq); if (dg.r > 0.5) { if (${p}.y - dg.b > 0.04) discard; dug = 1.0; } } }`;
+export const digStream = (p) => `float dug = 0.0; { vec4 dg = dig_at(${p}.xz); if (dg.r > 0.5) { if (${p}.y - dg.b > 0.04) discard; dug = 1.0; } }`;
 
 export function srgb(r, g, b) { return new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace); }
 

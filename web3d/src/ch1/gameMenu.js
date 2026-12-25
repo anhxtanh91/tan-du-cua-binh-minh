@@ -24,10 +24,9 @@ const CONFIRM = {
 const OPT_KEY = 'tan-du-cua-binh-minh/options';
 
 /** Chỗ Kael trên bản đồ (map/chart.js); đang ở trong nhà thì chỉ vào giữa làng. */
-export function mapCoord(host) {
-  const p = host._player.position, out = host.OUTDOOR_ZONES.includes(host._cur_zone);
-  return out ? chartAt(p.x, p.z) : chartAt(0, 0);
-}
+/** Chỗ của Kael trên mặt đất; đang ở trong nhà thì tính là giữa làng. */
+export const mapSpot = (host) => (host.OUTDOOR_ZONES.includes(host._cur_zone) ? host._player.position : { x: 0, z: 0 });
+export function mapCoord(host) { const p = mapSpot(host); return chartAt(p.x, p.z); }
 
 const css = /* css */`
 #gm { position: absolute; inset: 0; background: #0d0905; box-shadow: 0 0 0 600px #0d0905; display: none; pointer-events: auto; }
@@ -268,10 +267,13 @@ export class GameMenu {
     g.imageSmoothingQuality = 'high';
     g.drawImage(CHART.img, x, y, sw, sh, 0, 0, cv.width, cv.height);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    for (const [t, u, v, s] of CHART.labels) {
+    for (const [t, a, b, s, close] of CHART.labels) {
+      if ((close && !zoom) || a < x || b < y || a > x + sw || b > y + sh) continue;
       const size = (zoom ? 34 : 25) * s;
       g.font = `600 ${size}px "Segoe UI","Noto Sans",sans-serif`; g.lineWidth = size * 0.26; g.strokeStyle = '#1c120a'; g.fillStyle = '#ffe9b0';
-      g.strokeText(t, (u - x) * k, (v - y) * k); g.fillText(t, (u - x) * k, (v - y) * k);
+      // tên ở sát mép thì đẩy vào cho khỏi mất chữ
+      const half = g.measureText(t).width / 2 + size * 0.3, u = Math.min(cv.width - half, Math.max(half, (a - x) * k)), v = Math.min(cv.height - size, Math.max(size, (b - y) * k));
+      g.strokeText(t, u, v); g.fillText(t, u, v);
     }
   }
   drawMap(on) {

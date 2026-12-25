@@ -140,7 +140,7 @@ export function seeThrough(m, ground = false) {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey, own = Object.hasOwn(m, 'customProgramCacheKey');
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
-    Object.assign(s.uniforms, { uPlayerScr: shared.uPlayerScr, uPlayerPos: shared.uPlayerPos, uCutR: shared.uCutR, uDig: shared.uDig, uDigRect: shared.uDigRect, uWet: shared.uWet });
+    Object.assign(s.uniforms, { uPlayerScr: shared.uPlayerScr, uPlayerPos: shared.uPlayerPos, uCutR: shared.uCutR, uDig: shared.uDig, uDigPage: shared.uDigPage, uDigRect: shared.uDigRect, uWet: shared.uWet });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOccP;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         #ifdef USE_INSTANCING
