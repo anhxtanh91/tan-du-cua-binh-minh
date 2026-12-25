@@ -34,7 +34,7 @@ export const height = (x, z) => { for (const t of TERRACES) if (inside(t, x, z))
 const DAIS = [[24, -80, 5.3, 3], [-36, 22.5, 5, 1]];
 /** Độ cao chỗ đặt chân: mặt đất cộng bệ đá. */
 export const floor = (x, z) => { let y = height(x, z); for (const [a, b, r, n] of DAIS) { const d = r - Math.hypot(x - a, z - b); if (d > 0) y += 0.16 * Math.min(n, 1 + Math.floor(d / 0.4)); } return y; };
-const zone = (x, z) => (z < -58 ? (z > -96 && Math.abs(x) < 61 ? 'thềm' : 'bắc') : Math.abs(x) < 33 && z < 38 && z > -46 ? 'tâm' : z > 38 ? 'nam' : z < -46 && Math.abs(x) < 50 ? 'bắc' : x < 0 ? 'tây' : 'đông');
+export const zone = (x, z) => (z < -58 ? (z > -96 && Math.abs(x) < 61 ? 'thềm' : 'bắc') : Math.abs(x) < 33 && z < 38 && z > -46 ? 'tâm' : z > 38 ? 'nam' : z < -46 && Math.abs(x) < 50 ? 'bắc' : x < 0 ? 'tây' : 'đông');
 export function district(x, z) {
   if (edge(x, z) > 0) return 'Rừng Blackmist';
   if (Math.hypot(x, z) < RING + 1) return 'Quảng Trường Đại Thụ';
@@ -175,7 +175,7 @@ export function makePlan(seed = 41) {
 
   // ------------------------------------------------------------ cầu treo và vòm lá trên đại lộ
   const cover = (a, w, d) => ({ hw: Math.abs(Math.cos(a)) * w + Math.abs(Math.sin(a)) * d, hd: Math.abs(Math.sin(a)) * w + Math.abs(Math.cos(a)) * d });
-  for (const [ns, t] of [[1, 44], [1, 68], [1, 91], [1, -45], [0, -79], [0, -39], [0, 39], [0, 79]]) { const [x, z, ry] = along(ns, t); P.items.push({ id: 'cầu treo 9', x, z, y: height(x, z), ry, block: { ...cover(ry, 4.5, 0.8), low: -9 } }); for (const e of [-1, 1]) { const [X, Z] = along(ns, t, e * 5.6); P.items.push({ id: 'cây trụ', x: X, z: Z, y: 0, ry: 0, roof: leafy(X, Z), block: { hw: 2.3, hd: 1, low: 0.3 } }); round(X, Z, 0.8); } }
+  for (const [ns, t] of [[1, 44], [1, 68], [1, 91], [1, -45], [0, -79], [0, -39], [0, 39], [0, 79]]) { const [x, z, ry] = along(ns, t); P.items.push({ id: 'cầu treo 9', x, z, y: height(x, z), ry, block: { ...cover(ry, 4.5, 0.8), low: -9 } }); for (const e of [-1, 1]) { const [X, Z] = along(ns, t, e * 5.6); P.items.push({ id: 'cây trụ', x: X, z: Z, y: 0, ry: 0, roof: leafy(X, Z), block: { hw: 2.3, hd: 1, low: 0.3, crown: 1 } }); round(X, Z, 0.8); } }
   for (const [ns, t] of [[1, 34], [1, -28], [0, 28], [0, -28], [1, 56], [1, 104], [1, -112], [0, -60], [0, 90], [0, -92]]) { const [x, z, ry] = along(ns, t); put('vòm lá 8', x, z, { ry, roof: leafy(x, z), block: { ...cover(ry, 5, 0.6), low: 0.3 } }); for (const e of [-1, 1]) { const [X, Z] = along(ns, t, e * 4.3); round(X, Z, 0.42); } P.lamps.push([x, z, 4.2, 5.5, WARM]); }
 
   // ------------------------------------------------------------ quảng trường Đại Thụ
@@ -228,7 +228,7 @@ function dress(P, { rnd: r, pick, put, disc, leafy, occ, over, trails }) {
   const under = (x, z, w, d, m) => { for (let i = 0; i < m; i++) put(pick(['dương xỉ', 'khóm cỏ', 'hoa rừng', 'dương xỉ', 'hoa chuông', 'nấm sáng', 'nấm đỏ', 'bụi lá']), x + (r() - 0.5) * w, z + (r() - 0.5) * d, { s: 0.55 + r() * 0.5, roof: leafy(x, z) }); };
   // cổ thụ không đứng chắn ngay trước mặt nhà
   const hides = (x, z) => P.houses.some((h) => { const a = x - h.x, b = z - h.z, c = Math.cos(h.ry), n = Math.sin(h.ry), v = a * n + b * c - h.d / 2; return v > 0 && v < 6.5 && Math.abs(a * c - b * n) < h.w / 2 + 0.8; });
-  const great = (x, z, zn) => { if (hides(x, z)) { under(x, z, 2.4, 1.6, 4); return; } put(zn === 'bắc' || zn === 'thềm' ? 'cổ thụ 1' : pick(['cổ thụ 0', 'cổ thụ 2']), x, z, { roof: leafy(x, z), s: 0.85 + r() * 0.3, block: { hw: 2.9, hd: 1.3, low: 0.3 } }, 1); disc(x, z, 2.2, G.vườn); under(x, z + 0.6, 4, 1.8, 5); };
+  const great = (x, z, zn) => { if (hides(x, z)) { under(x, z, 2.4, 1.6, 4); return; } put(zn === 'bắc' || zn === 'thềm' ? 'cổ thụ 1' : pick(['cổ thụ 0', 'cổ thụ 2']), x, z, { roof: leafy(x, z), s: 0.85 + r() * 0.3, block: { hw: 2.9, hd: 1.3, low: 0.3, crown: 1 } }, 1); disc(x, z, 2.2, G.vườn); under(x, z + 0.6, 4, 1.8, 5); };
   scatter(ALL, 4, 3, great, { gap: 0.3, far: 8.5 });
   scatter(ALL, 2.8, 2.2, great, { gap: 0.2, far: 10 });
   scatter(['tâm', 'tây', 'nam', 'đông'], 2.4, 1.6, (x, z) => { const id = pick(['vòng nấm', 'bàn trà', 'khung cửi', 'khúc gỗ', 'vòng nấm', 'gốc cây', 'bia cổ']); put(id, x, z, { ry: id === 'khúc gỗ' ? (r() - 0.5) * 0.6 : 0 }, id === 'vòng nấm' ? 0 : id === 'khúc gỗ' ? [1.5, 0.4] : 0.7); under(x, z, 2.6, 1.4, 2); }, { gap: 0.3, far: 7 });

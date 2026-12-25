@@ -8,6 +8,7 @@ import { loadStatues } from '../dawnlight/statue.js';
 import { BITS } from './bits.js';
 import { TOWN } from './great.js';
 import { HEDGE, gate } from './hedge.js';
+import { ELVEN, more } from './more.js';
 import { air } from './air.js';
 import { TALK, makePeople } from './people.js';
 import { A, B, TERRACES, WORLD, district, floor, height, makePlan } from './plan.js';
@@ -23,12 +24,12 @@ const ABOUT = {
 };
 const SPOTS = { square: [0, 24], north: [2, -B - 18], south: [2, B - 14], west: [-A - 14, 2], east: [A - 14, 2], palace: [-34.5, -66], moon: [24, -72], library: [45.5, -70], rangers: [56, -4], archery: [79, 27], village: [-10, 78], nursery: [-56, 72], forge: [-56, 19], council: [-36, 30], music: [36.5, 29] };
 function models(b, P) {
-  for (const T of [PROPS, WALLS, GARDEN, DETAILS, BITS, HEDGE]) for (const k in T) b.define(k, T[k]);
+  for (const T of [PROPS, WALLS, GARDEN, DETAILS, BITS, HEDGE, ELVEN]) for (const k in T) b.define(k, T[k]);
   for (const k in TOWN) b.define(k, TOWN[k][2]);
   for (const q of P.gates) b.define(`cổng ${q.r}${q.g}`, gate(q.text, q.shut));
 }
 export const SYLVALEN = {
-  WORLD, TERRACES, height: floor, level: height, district, makePlan, makePeople, models, load: loadStatues, TALK, ABOUT, NAMES, SPOTS, start: SPOTS.square, heart: [0, 26], sight: [0, 12], sea: null, forest: true, air,
+  WORLD, TERRACES, height: floor, level: height, district, makePlan, makePeople, models, more, load: loadStatues, TALK, ABOUT, NAMES, SPOTS, start: SPOTS.square, heart: [0, 26], sight: [0, 12], sea: null, forest: true, air,
   LABELS: [['THỀM CUNG BẠC', -34, -84], ['THỀM TRĂNG', 34, -90], ['KHU CÂY BẠC', 0, -106], ['KHU NGUYỆT QUẾ', -72, -14], ['KHU TUẦN RỪNG', 74, -18], ['LÀNG RỄ', 0, 92]],
   hint: 'Bấm M để mở bản đồ Sylvalen', F2: 'Sylvalen đang ở bản xem riêng, chưa nối chế độ xây dựng',
 };

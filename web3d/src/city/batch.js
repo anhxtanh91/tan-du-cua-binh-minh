@@ -20,7 +20,8 @@ export function bakeModel(fn, tex) {
   k.steam = (x, y, z) => smoke.push([x, y, z, 1]);
   fn(k);
   for (const { q, M } of k.spins) for (const [mat, list] of q.parts ?? []) for (const g of list) { g.applyMatrix4(M); if (!k.parts.has(mat)) k.parts.set(mat, []); k.parts.get(mat).push(g); }
-  for (const [mat, list] of k.parts) {
+  for (const [name, list] of k.parts) {
+    const low = name.startsWith('thấp:'), mat = low ? name.slice(5) : name;
     const plain = mat.startsWith('#') || mat === 'lamp', layer = tex.id(plain ? 'trắng' : mat === 'nắp' ? 'bigblock' : mat), base = plain ? new THREE.Color(mat === 'lamp' ? '#ffd88a' : mat) : null, glow = GLOW[mat] ?? 0;
     for (const g of list) {
       const n = g.attributes.position.count, C = g.attributes.color, N = g.attributes.normal, col = new Uint8Array(n * 4), nor = new Int8Array(n * 4), m = new Uint8Array(n * 4);
@@ -29,7 +30,7 @@ export function bakeModel(fn, tex) {
         if (base) { c[0] *= base.r; c[1] *= base.g; c[2] *= base.b; }
         for (let q = 0; q < 3; q++) col[i * 4 + q] = Math.min(255, Math.round(Math.sqrt(Math.max(0, c[q]) / 4) * 255));      // căn bậc hai để giữ nấc màu tối; tối đa gấp 4
         nor[i * 4] = Math.round(N.getX(i) * 127); nor[i * 4 + 1] = Math.round(N.getY(i) * 127); nor[i * 4 + 2] = Math.round(N.getZ(i) * 127);
-        m[i * 4] = layer; m[i * 4 + 1] = Math.round(Math.abs(glow) * 100); m[i * 4 + 2] = TINTED[mat] ?? (mat.startsWith('biển:') ? 3 : 0); m[i * 4 + 3] = glow < 0 ? 1 : 0;
+        m[i * 4] = layer; m[i * 4 + 1] = Math.round(Math.abs(glow) * 100); m[i * 4 + 2] = low ? (TINTED[mat] === 1 ? 5 : 6) : TINTED[mat] ?? (mat.startsWith('biển:') ? 3 : 0); m[i * 4 + 3] = glow < 0 ? 1 : 0;
       }
       const o = new THREE.BufferGeometry();
       o.setAttribute('position', g.attributes.position); o.setAttribute('uv', g.attributes.uv);
@@ -48,10 +49,14 @@ const VERT = (depth) => (s) => {
     .replace('#include <begin_vertex>', `#include <begin_vertex>
       vMat = vec3(aMat.x, aMat.y / 100.0, aMat.w); vMuv = uv; vCol2 = aCol.rgb * aCol.rgb * 4.0;
       vSign = step(2.5, aMat.z) * step(aMat.z, 3.5);
-      vTint = aMat.z > 1.5 && aMat.z < 2.5 ? iTint : vec3(1.0); vRoof = aMat.z > 0.5 && aMat.z < 1.5 ? iRoof : vec3(1.0);
+      vTint = aMat.z > 1.5 && aMat.z < 2.5 ? iTint : vec3(1.0); vRoof = (aMat.z > 0.5 && aMat.z < 1.5) || (aMat.z > 4.5 && aMat.z < 5.5) ? iRoof : vec3(1.0);
       vLit = step(fract(iMisc.x * 7.13 + floor(position.y * 0.45) * 0.37 + floor(position.x * 0.4) * 0.61), uNight);
       vTop = iMisc.z; vHole = step(9e3, iMisc.z) * step(iMisc.y, 0.0);
-      if (aMat.z > 3.5) transformed.y = min(position.y, (vTop - 0.02 - instanceMatrix[3].y) / length(instanceMatrix[1].xyz));   // nắp đá trồi theo mặt cắt, lúc thường khuất trong lòng khối
+      if (aMat.z > 3.5 && aMat.z < 4.5) transformed.y = min(position.y, (vTop - 0.02 - instanceMatrix[3].y) / length(instanceMatrix[1].xyz));   // nắp đá trồi theo mặt cắt, lúc thường khuất trong lòng khối
+      if (aMat.z > 4.5) {   // vân 'thấp:' (city/low.js): y = 0 là mặt cắt, chỉ hiện khi công trình hạ; sáng bù bóng của chính nó
+        transformed = vTop < 4e3 ? vec3(position.x, position.y + (vTop - instanceMatrix[3].y) / length(instanceMatrix[1].xyz), position.z) : vec3(0.0, -90.0, 0.0);
+        vTop = 1e5; vCol2 *= 1.3;
+      }
       if (iMisc.y > 0.0) {   // tàu thuyền nhấp nhô theo sóng, neo tại chỗ
         float ph = uTime * 0.9 + iMisc.x * 31.0, a = sin(ph) * 0.018 * iMisc.y, b = sin(ph * 0.73 + 1.0) * 0.010 * iMisc.y;
         transformed.y += sin(ph * 0.8) * 0.07 * iMisc.y + transformed.z * a + transformed.x * b; transformed.z -= transformed.y * a; transformed.x -= transformed.y * b;
@@ -157,7 +162,7 @@ export class Batch {
    */
   cutaway(dt, k, slope, half, snap) {
     for (const b of this.blocks) {
-      const near = Math.max(0, b.z - b.hd - k.z), on = !b.stay && b.z + b.hd > k.z + 0.3 && near < 30 && b.top - k.y > slope * near + 0.2 && half(near) > -1 && Math.abs(b.x - k.x) < b.hw + (b.wide ? Math.max(1.2, half(near)) : 0.6);
+      const near = Math.max(0, b.z - b.hd - k.z), on = !b.stay && b.z + b.hd > k.z + 0.3 && near < 30 && b.top - k.y > slope * near + 0.2 && half(near) > -1 && Math.abs(b.x - k.x) < b.hw + (b.wide ? Math.max(1.2, half(near)) : b.crown && near > 6 ? 2.6 + Math.max(0, half(near)) : 0.6);   // tán cây sát ống kính cũng hạ
       const q = snap ? +on : Math.min(1, Math.max(0, b.q + (on ? dt : -dt) * 3.5));
       if (q !== b.q) { b.q = q; this.raise(b); }
     }

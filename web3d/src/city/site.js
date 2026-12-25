@@ -3,7 +3,7 @@
 import { CELL } from './kit.js';
 
 /**
- * site: { WORLD: khung đất, height(x, z): chỗ đặt chân, level(x, z)?: mặt đất nếu khác chỗ đặt chân, district(x, z), makePlan(), makePeople(plan, world, doorOf), TALK, TERRACES, models(batch, plan),
+ * site: { WORLD: khung đất, height(x, z): chỗ đặt chân, level(x, z)?: mặt đất nếu khác chỗ đặt chân, district(x, z), makePlan(), makePeople(plan, world, doorOf), TALK, TERRACES, models(batch, plan), more(plan, cửa lệch của nhà)?: rải lớp chi tiết thứ hai,
  *   heart: [x, z] điểm chắc chắn đi được, deep(x, z): nước sâu, sea: biển hoặc null, SPOTS, start, ABOUT, NAMES, LABELS, wallColor, hint, F2,
  *   forest: có nền rừng, đá rêu và hình người Elf, air(scene): hạt bay trong không khí, trả về hàm (điểm nhìn, độ tối) gọi mỗi khung hình }
  */

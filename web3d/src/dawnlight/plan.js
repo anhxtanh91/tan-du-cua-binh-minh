@@ -27,7 +27,7 @@ export const TERRACES = [-1, 1].map((e) => {
 const inside = (q, x, z) => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1;
 export const height = (x, z) => { for (const t of TERRACES) if (inside(t, x, z)) { const q = t.steps.find((s) => inside(s, x, z)); return q ? t.h * Math.min(1, (q.dir === 'S' ? q.z1 - z : q.dir === 'E' ? q.x1 - x : x - q.x0) / q.L) : t.h; } return 0; };
 
-const zone = (x, z) => (z < -29 ? (Math.abs(x) < 59 && z > -68 ? 'thềm' : 'bắc') : x < -51 ? 'tây' : x > 51 ? 'đông' : z > 20 ? 'nam' : 'tâm');
+export const zone = (x, z) => (z < -29 ? (Math.abs(x) < 59 && z > -68 ? 'thềm' : 'bắc') : x < -51 ? 'tây' : x > 51 ? 'đông' : z > 20 ? 'nam' : 'tâm');
 export function district(x, z) {
   if (edge(x, z) > 0) return Math.abs(x) < 14 && z < -100 ? 'Trạm Kiểm Soát' : 'Ngoài trấn Dawnlight';
   if (Math.abs(x) < 26 && z > -16 && z < 21) return 'Quảng Trường Ba Ngả';

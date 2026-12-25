@@ -1,5 +1,6 @@
 // Vòng rào gỗ cao của trấn Dawnlight: cọc gỗ nguyên thân vót nhọn trên chân kè đá, đường tuần bên trong, chòi canh và cổng gỗ.
 // Mặt +z của mỗi mẫu quay ra NGOÀI trấn, gốc ở tim rào. Mọi khối đều cắt được ở độ cao CUT nên khi hạ xuống chỉ còn chân kè có nắp.
+import { crest } from '../city/low.js';
 import { IRON } from '../map/town.js';
 import { lid } from '../city/walls.js';
 import { hip, rnd } from '../city/homes.js';
@@ -17,7 +18,7 @@ function logs(k, x0, x1, z, y, h, seed, r = 0.2) {
     k.rod('log', x, y, z + d, r, top - y - 0.5, { t: tint, top: r * 0.94, n: 7 }); k.rod('log', x, top - 0.5, z + d, r * 0.94, 0.55, { t: t * 1.22, top: 0.015, n: 7 });
   }
 }
-const footing = (k, w, d, x = 0, z = 0) => { k.box('bigblock', x, -0.6, z, w, FOOT + 0.6, d); lid(k, x, FOOT - 0.05, z, w, d); };
+const footing = (k, w, d, x = 0, z = 0) => { k.box('bigblock', x, -0.6, z, w, FOOT + 0.6, d); lid(k, x, FOOT - 0.05, z, w, d); crest(k, x, z, w - 0.1, d - 0.1, { seed: w, rim: 'rock' }); };
 /** Đoạn rào dài SEG. v: 0 thường, 1 chống xiên bên trong, 2 dây leo và cọc vá. */
 const segment = (v) => (k) => {
   footing(k, SEG, 0.95);
