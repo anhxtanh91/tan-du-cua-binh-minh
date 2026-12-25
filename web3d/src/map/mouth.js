@@ -21,10 +21,17 @@ function spread(seeds, far, cell, go) {
   }
   return D;
 }
+/** Bờ biển dài hàng chục cây số mà sông chỉ gặp nó vài chỗ: hàm trả về true nếu quanh đỉnh k có nước sông, hoặc k ở vùng nướng sẵn (có suối cũ). */
+function banksNear(T) {
+  const S = new Set();
+  for (const k of T.wets) { const [x, z] = un(k); for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) S.add(key((x >> 4) + a, (z >> 4) + b)); }
+  return (k) => { const [x, z] = un(k); return S.has(key(x >> 4, z >> 4)) || (x > -384 && x < 136 && z > -180 && z < 160); };
+}
 /** Đỉnh biển có nước nằm sát nước sông. */
 function* gates(T, wet) {
+  const near = banksNear(T);
   for (const [k, e] of T.v) {
-    if (e.q === undefined || !e.w) continue;
+    if (e.q === undefined || !e.w || !near(k)) continue;
     const [x, z] = un(k);
     if (NEXT.some(([a, b]) => T.get(x + a, z + b)?.q === undefined && wet(x + a, z + b, e.b))) yield k;
   }
@@ -32,9 +39,9 @@ function* gates(T, wet) {
 
 /** Bãi cát đắp ngang giữa biển và dòng sông (vẽ biển đè lên hay chạm vào sông): khơi thông đoạn ngắn nhất, rộng bằng lòng sông. */
 function breach(T, cell, before) {
-  const dry = (x, z) => { const e = T.get(x, z); return !!e && e.q !== undefined && !e.w; }, sea = [], river = [];
+  const dry = (x, z) => { const e = T.get(x, z); return !!e && e.q !== undefined && !e.w; }, sea = [], river = [], near = banksNear(T);
   for (const [k, e] of T.v) {
-    if (e.q === undefined || e.w) continue;
+    if (e.q === undefined || e.w || !near(k)) continue;
     const [x, z] = un(k);
     if (T.origin(x, z, e.b).w !== null) { river.push(k); continue; }
     for (const [a, b] of NEXT) {

@@ -27,7 +27,9 @@ export const home = (t, T = TOWNS) => T.some((q) => q.id === t.id && q.x === t.x
 /** Điểm (x, z) nằm trong thành phố t. */
 export const within = (t, x, z, d = PLANS[t.id].clear) => { const { A, B, edge, clear } = PLANS[t.id], r = Math.max(21, clear); return Math.abs(x - t.x) < A + r && Math.abs(z - t.z) < B + r && edge(x - t.x, z - t.z) < d; };
 /** Điểm (u, w) theo toạ độ riêng của thành phố id (x ngược với bản đồ, xem townsite.js) nằm trên đường nối vào cổng, chừa mỗi bên d mét. */
-export const onRoad = (id, u, w, d) => { const t = TOWNS.find((q) => q.id === id); return reach(t.x - u, w + t.z, TRAILS) < d; };
+export const onRoad = (id, u, w, d) => { const t = TOWNS.find((q) => q.id === id); return reach(t.x - u, w + t.z, nearby[id] ??= around(t)) < d; };
+/** Những đoạn đường chạm vào vùng quanh thành phố t, để khỏi dò cả bản đồ. */
+const nearby = {}, around = (t) => { const { A, B } = PLANS[t.id], out = []; for (const l of TRAILS) for (let i = 1; i < l.length; i++) if (Math.abs(l[i][0] - t.x) < A + 60 && Math.abs(l[i][1] - t.z) < B + 60) out.push([l[i - 1], l[i]]); return out; };
 /** Đầu và cuối mỗi đường của TRAILS buộc vào đâu: tên thành phố, hay số thứ tự của con đường mà nó rẽ ra. */
 const TIES = [[null, 'sylvalen'], [null, 'aurelia'], [1, 'dawnlight'], ['dawnlight', 0], ['dawnlight', 'sylvalen'], ['dawnlight', 'aurelia'], [0], [6], ['sylvalen'], ['sylvalen'], [], [], ['aurelia'], ['aurelia'], [6, 'bengio']];      // Aethelport chưa có đường: người chơi chọn chỗ đứng xong sẽ tự nối
 /** Đường cái khi các thành phố đứng ở T: đầu đường đi theo cổng thành, đoạn giữa uốn dần về chỗ cũ. */

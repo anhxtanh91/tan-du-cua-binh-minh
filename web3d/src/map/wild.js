@@ -73,7 +73,7 @@ export class Wild {
     const { map } = this, P = map.prefabs, kinds = new Map(), towns = map.towns.filter((t) => { const { A, B } = PLANS[t.id]; return Math.abs((i + 0.5) * TILE - t.x) < A + TILE + 60 && Math.abs((j + 0.5) * TILE - t.z) < B + TILE + 60; });
     for (let n = 0; n < GRID * GRID; n++) {
       const h = (k) => hash(i * 4096 + n, j, k), x = i * TILE + ((n % GRID) + 0.5 + (h(3) - 0.5) * 0.8) * STEP, z = j * TILE + (Math.floor(n / GRID) + 0.5 + (h(4) - 0.5) * 0.8) * STEP, f = wood(x, z), r = h(5), big = r < 0.018 + f * 0.6;
-      if (!big && r > 0.018 + f * 0.6 + 0.12 + 0.14 * noise(x, z, 26, 6)) continue;
+      if (!big && r > 0.018 + f * 0.6 + 0.17 + 0.2 * noise(x, z, 26, 6)) continue;
       if (!this.soil(x, z, big, towns)) continue;
       const pine = ramp(0.35, 0.65, noise(x, z, 210, 7) + 0.6 * inside(x, z, BLACKMIST, 160) + 0.5 * ramp(-2300, -2800, z)) > h(8);
       let id = big ? pick(pine ? PINES : BROAD, h(9)) : pick(f > 0.45 ? FLOOR : MEADOW, h(9));

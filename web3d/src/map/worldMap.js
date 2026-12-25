@@ -92,8 +92,10 @@ export class WorldMap {
     this.mow.reset();
     this.wild.clear();
     for (const o of [...this.objects]) this.remove(o);
-    for (const r of [...this.removed]) this.restore(r);
-    for (const r of d.removed || []) this.erase(r);
+    this.physics.batch(() => {
+      for (const r of [...this.removed]) this.restore(r);
+      for (const r of d.removed || []) this.erase(r);
+    });
     this.terrain.mesa.load(d.mesa);
     this.terrain.peaks.load(d.peaks);
     this.terrain.load(d.terrain, d.wide);
