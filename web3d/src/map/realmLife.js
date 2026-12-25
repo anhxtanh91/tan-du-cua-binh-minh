@@ -99,6 +99,7 @@ export class RealmLife {
   update(dt, pos, out, busy) {
     this.near = null;
     this.bosses.update(dt, pos, out);
+    this.spared();
     const el = this.hud.el.style;
     if (!out) { el.display = 'none'; for (const a of this.folk) a.draw(0, false); this.events.update(0, pos, false, true); return; }
     let best = 2.1;
@@ -121,6 +122,15 @@ export class RealmLife {
     else if (dt && (this.chat -= dt) < 0) { this.chat = 5 + Math.random() * 5; const l = this.folk.filter((a) => dist(a, pos) < 11 && a !== this.near?.who); if (l.length) { const a = l[Math.floor(Math.random() * l.length)]; this.say(a, a.f.say[0].split(/(?<=[.!?])\s/)[0]); } }
     this.hud.bubbles(dt, (x, y, z) => this.project(x, y, z));
   }
+  /** Trùm đã chịu thua thì ở lại hang của mình như người thường, nói chuyện được. */
+  spared() {
+    for (const e of this.bosses.list) {
+      const { c } = e;
+      if (!c.spare || !beaten(c.id) || e.state !== 'xa' || this.folk.some((a) => a.f.id === c.id)) continue;
+      const at = e.left ?? { x: e.x, z: e.z }, f = { id: c.id, name: c.who, sheet: c.sheet, tint: c.tint, scale: c.px / 0.035, say: c.spare.say, ...at };
+      this.folk.push(Object.assign(new Actor(this.h, f), { f, home: at, ends: null }));
+    }
+  }
   say(a, text, secs) { a.hidden ??= false; this.hud.say(a, text, secs); }
   live(a, dt, d) {
     if (d < 2.6) { a.look(this.h._player.position); a.moving = false; return; }
@@ -141,7 +151,7 @@ export class RealmLife {
     const id = f.boss, foe = id && BOSSES.find((b) => b.id === id), paid = id && SaveManager.flag(`bounty_${id}`);
     if (id && beaten(id) && !paid) {
       SaveManager.set_flag(`bounty_${id}`, true);
-      await say([`${foe.who ?? 'Thứ đó'} chết thật rồi sao? Tôi nghe tiếng im hẳn từ phía đó.`, 'Cầm lấy, tôi đã hứa thì tôi trả. Đi đường bình an.']);
+      await say([foe.spare ? `${foe.who} chịu thua thật rồi sao? Hắn còn sống mà không phá ai nữa thì càng tốt.` : `${foe.who ?? 'Thứ đó'} chết thật rồi sao? Tôi nghe tiếng im hẳn từ phía đó.`, 'Cầm lấy, tôi đã hứa thì tôi trả. Đi đường bình an.']);
       SaveManager.add_gold(f.pay);
       h._toast(`Xong việc nhờ của ${f.name}: +${f.pay} vàng`);
       h._sync_hud();

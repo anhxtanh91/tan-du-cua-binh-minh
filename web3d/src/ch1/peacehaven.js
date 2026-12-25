@@ -1160,6 +1160,7 @@ export class Peacehaven extends Node3D {
     this._spawn_hit_burst_3d($add($add(zoff, this._lyra_crypt.position), new Vector3(0, 1, 0)), new Color(1.4, 0.8, 1.8, 1), 3.4, new Color(0.8, 0.35, 1), 20);
     this._lyra_crypt.visible = false;
     this._lyra_boss = new Boss();
+    this._lyra_boss.spared = this._lyra_boss.shed = true;
     this._zone_roots.crypt.add_child(this._lyra_boss);
     this._lyra_boss.setup(this);
     this._lyra_boss.position = new Vector3(-0.4, 0, 0.6);

@@ -25,6 +25,9 @@ const FLAT = 56, GLOW = 23;
 /** Chém vào thì lá văng kiểu nào (leafArt.js); đá, gỗ và thứ nằm bẹt thì chém không đứt. */
 const CUT = (id) => (id >= FLAT || id === 63 || (id >= 24 && id <= 31) || id === 37 || id === 39 || id === 55 ? null : id < 8 || (id >= 32 && id < 36) || id === 48 || id === 54 ? 'grass' : [21, 22, 45, 51, 52, 53].includes(id) ? 'bush' : id === 46 ? 'thorns' : id >= 16 && id < 24 ? 'fern' : 'flower');
 
+/** Giữ lại bao nhiêu phần: cỏ và hoa thưa (người chơi chê rậm), nấm, đá, lau sậy, hoa súng gần như đủ. */
+const keep = (id) => (id < 8 ? 0.3 : id < 16 || (id >= 40 && id < 48) ? 0.38 : id >= FLAT && id !== 56 && id !== 57 && id !== 63 ? 0.5 : id >= 16 && id < 24 ? 0.55 : 0.8);
+
 export class Flora {
   constructor(map, zone) {
     this.map = map;
@@ -161,7 +164,7 @@ export class Flora {
     if (inCore(i * TILE, (j + 0.5) * TILE) && inCore((i + 1) * TILE, (j + 0.5) * TILE)) return;
     for (let n = 0; n < N * N; n++) {
       const r = (k) => hash(i * 4096 + n, j, k + 40), x = i * TILE + ((n % N) + 0.5 + (r(3) - 0.5) * 0.95) * STEP, z = j * TILE + (Math.floor(n / N) + 0.5 + (r(4) - 0.5) * 0.95) * STEP, w = this.what(x, z, r, towns);
-      if (w) (w[0] >= FLAT ? low : up).push([w[0], x, w[2], z, w[1] * (0.8 + r(5) * 0.45), r(6), r(7)]);
+      if (w && r(8) < keep(w[0])) (w[0] >= FLAT ? low : up).push([w[0], x, w[2], z, w[1] * (0.8 + r(5) * 0.45), r(6), r(7)]);
     }
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), at = new THREE.Vector3(), k3 = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     for (const [list, src] of [[up, this.geo], [low, this.flat]]) {

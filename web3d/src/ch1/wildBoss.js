@@ -52,6 +52,7 @@ export class WildBosses {
       sheet: c.sheet, tint: c.tint, pace: c.speed, max_hp: c.hp, hp: c.hp, boss_name: c.name, px: c.px, dmg_mult: c.dmg, enrage_toast: c.mad, aura_color: rgb(c.glow), orb_albedo: rgb(c.orb), burst_color: rgb(c.glow), spike_modulate: rgb(c.spike ?? c.glow),
       min_x: -w, max_x: w, min_z: -w, max_z: w, hazard_clamp: new Rect2(-w - 6, -w - 6, 2 * w + 12, 2 * w + 12), orb_bounds: w + 8, home_pos: new Vector3(0, 0, 0), hit_range: 2.3 + (c.px > 0.045 ? 0.4 : 0), sweep_radius: 2.6,
     });
+    b.spared = !!c.spare;
     if (c.art) { b.tex_dir = `res://assets/${c.art}`; b.offset_y = c.offset; } else b.tex_dir = '';
     root.add_child(b);
     b.setup(this.h);
@@ -103,13 +104,21 @@ export class WildBosses {
     e.state = 'chết';
     SaveManager.set_flag(`wild_${c.id}`, true);
     h._side.boss = null;
+    if (c.spare) h._cinematic_lock = true;
     await e.foe.play_death();
+    if (c.spare) {
+      const { x, z } = e.foe.global_position;
+      e.left = { x, z }; // còn sống: từ giờ đứng ở đây (realmLife.js)
+      // chủ đã chịu thua thì đám tay chân quanh đó cũng thôi đánh
+      for (const { node: n } of h._side._enemies) if (n.visible && !n.dead && !(n._dying > 0) && Math.hypot(n.global_position.x - e.x, n.global_position.z - e.z) < e.R + 14) { n._dying = 0.5; n._bar.root.visible = false; }
+    }
     this.drop(e); e.state = 'xa';
     SaveManager.add_gold(gold);
     GS.items.potion = Number(GS.items.potion) + potion;
     if (extra === 'forge') SaveManager.s('ch01_side/forge_lvl', Number(SaveManager.g('ch01_side/forge_lvl', 0)) + 1);
     h._p_hp = Math.max(h._p_hp, 40);
-    h._toast(`Đã hạ ${c.who ?? c.name}! +${gold} vàng, +${potion} bình máu${extra ? ', vũ khí mạnh thêm (+3 sát thương)' : ''}`);
+    if (c.spare) { await h._say(c.spare.yield.map((t) => [c.who, t])); h._cinematic_lock = false; }
+    h._toast(`${c.spare ? `${c.who} chịu thua` : `Đã hạ ${c.who ?? c.name}`}! +${gold} vàng, +${potion} bình máu${extra ? ', vũ khí mạnh thêm (+3 sát thương)' : ''}`);
     h._sync_hud();
   }
   dispose() { for (const e of this.list) if (e.foe) this.drop(e); }

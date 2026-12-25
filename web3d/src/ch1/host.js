@@ -201,10 +201,10 @@ export class Ch1Host extends Peacehaven {
       kael: () => p().position,
       walk: (dx, dz) => { p().move(dx, dz); const { x, y, z } = p().position, g = p().physics.groundAt(x, z, y); if (g !== null && Math.abs(g - y) < 1.2) p().position.y = g; },
       dir: (x, z) => { const v = new Vector2(x, z); this._p_facing_vec = v; this._p_dir_idx = this._strike_dir = this._vec_to_dir8(v); this._p_face_left = x < 0; p().velocity = new Vector3(0, 0, 0); this._p_guarding = false; this._p_sitting = false; },
-      pose: (kind, k) => { this._p_dash_t = kind === 'dash' ? 0.22 * (1 - k) + 0.001 : 0; this._slash_t = kind === 'slash' ? 0.28 * (1 - k) + 0.001 : 0; this._slash_row = 3; },
+      pose: (kind, k, row) => { this._p_dash_t = kind === 'dash' ? 0.22 * (1 - k) + 0.001 : 0; this._slash_t = kind === 'slash' ? 0.28 * (1 - k) + 0.001 : 0; if (row) this._slash_row = row; },
       lift: (y) => { spr().position.y = (this._spr_y ??= spr().position.y) + y; },
       mesh: () => spr()._msh,
-      slash: (at, d, size) => { for (const [tilt, roll, c] of [[-14, 74, new Color(1.4, 1.2, 0.7, 0.9)], [-30, 40, new Color(0.6, 0.8, 1, 0.8)]]) this._spawn_slash_fx_3d(new Vector3(at.x - d.x * 0.5, at.y + 0.6, at.z - d.z * 0.5), new Vector2(d.x, d.z), this._slash_hero_tex, c, size, tilt, roll, warm); },
+      slash: (at, d, size, x, r) => { for (const [tilt, roll, c] of [[x, r, new Color(1.4, 1.2, 0.7, 0.9)], [x - 16, r - 34, new Color(0.6, 0.8, 1, 0.8)]]) this._spawn_slash_fx_3d(new Vector3(at.x - d.x * 0.5, at.y + 0.6, at.z - d.z * 0.5), new Vector2(d.x, d.z), this._slash_hero_tex, c, size, tilt, roll, warm); },
       burst: (at, size, n) => this._spawn_hit_burst_3d(v3(at), new Color(1.6, 1.35, 0.9, 1), size, warm, n),
       word: (at, s) => this.comic.shout(at, s),
       sfx: (...a) => this._play_sfx(...a),
@@ -215,12 +215,14 @@ export class Ch1Host extends Peacehaven {
   async finish(foe) {
     const lock = this._cinematic_lock, s = foe._spr, col = s.modulate.copy(), x = s.position.x;
     this._cinematic_lock = true;
-    if (foe._label) foe._label.visible = false;
+    // tên và thanh máu của mọi quái cất đi trong lúc diễn
+    const tags = [foe, ...(this._side?._enemies ?? []).map((e) => e.node)].flatMap((e) => [e._label, e._bar?.root]).filter((n) => n?.visible);
+    for (const n of tags) n.visible = false;
     await this.finisher.play({
       pos: () => foe.global_position, tall: Math.min(4.2, (s.sheet_h ?? (s.texture?.t?.image?.height ?? 64) / s.vframes) * s.pixel_size * 0.8),
-      tint: (r, g, b) => { s.modulate = r === null ? col.copy() : new Color(r, g, b, col.a); }, shift: (d) => { s.position.x = x + d; },
+      tint: (r, g, b) => { s.modulate = r === null ? col.copy() : new Color(r, g, b, col.a); }, shift: (d) => { s.position.x = x + d; }, spared: !!foe.spared, kneel: (k) => { s.scale = new Vector3(1 + 0.06 * k, 1 - 0.24 * k, 1); },
     });
-    if (foe._label) foe._label.visible = true;
+    for (const n of tags) n.visible = true;
     this._p_combo = 0;
     this._cinematic_lock = lock;
   }

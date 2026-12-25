@@ -42,6 +42,8 @@ export class Boss extends Node3D {
   hazard_clamp = new Rect2(-6.6, -0.3, 13.2, 6.9);
   orb_bounds = 6.9;
   home_pos = new Vector3(0, 0, 0.6); // chỗ boss đứng lại khi Kael gục và trận đấu bắt đầu lại
+  shed = false; // lớp vỏ quái vật tan đi, để lộ người bên trong
+  spared = false; // còn sống sau trận (để nói chuyện): quỵ xuống chứ không nổ tung
   host = null;
   active = false;
   hp = 520;
@@ -260,6 +262,10 @@ export class Boss extends Node3D {
     this._show_bar(false);
     this._clear_attacks();
     await this.host.finish(this);
+    if (this.spared) {
+      await this._yield();
+      return;
+    }
     let me = this.global_position.copy();
     this.host._play_sfx('hiss', 0, 0.6);
     this.host._shake(0.5, 1.2);
@@ -277,6 +283,20 @@ export class Boss extends Node3D {
     tw.tween_property(this._spr, 'modulate:a', 0, 0.9);
     tw.tween_property(this._spr, 'scale', new Vector3(1.25, 0.3, 1), 0.9);
     tw.tween_property(this._aura, 'light_energy', 0, 0.9);
+    await tw.finished;
+  }
+
+  /** Trùm chịu thua: vầng sáng tắt dần, bụi sáng rơi nhẹ quanh người; vỏ quái vật (nếu có) mờ đi (shed). */
+  async _yield() {
+    let tw = this.create_tween();
+    tw.set_parallel(true);
+    tw.tween_property(this._aura, 'light_energy', 0, 1.1);
+    if (this.shed) tw.tween_property(this._spr, 'modulate:a', 0, 1.1);
+    // ba đợt ngắn hơn tween, để còn kịp đợi tw.finished
+    for (let i = 0; i < 3; i++) {
+      this.host._spawn_hit_burst_3d($add(this.global_position, new Vector3(randf_range(-0.5, 0.5), 0.5 + 0.35 * i, 0.3)), new Color(1, 0.85, 1.2, 0.6), 0.8, this.burst_color, 5);
+      await this.get_tree().create_timer(0.28).timeout;
+    }
     await tw.finished;
   }
 
