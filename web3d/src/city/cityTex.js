@@ -119,18 +119,20 @@ function signCanvas(text) {
 /** Mọi ảnh vân xếp thành các lớp của một DataArrayTexture; id(tên) xin một lớp, done() mới tải lên máy. */
 export class TexArray {
   constructor() { this.list = []; this.map = new Map(); this.imgs = new Map(); }
-  /** Ảnh có sẵn của game (cây, bụi) làm lớp 'ảnh:đường dẫn'. */
+  /** Ảnh có sẵn của game (cây, bụi) làm lớp 'ảnh:đường dẫn'. Ảnh to 512 x 512 thì gọi từng phần tư, 'ảnh:đường dẫn#0' tới '#3' (trái trên, phải trên, trái dưới, phải dưới), để nét pixel còn nguyên. */
   async load(paths) { await Promise.all(paths.map((q) => new Promise((res, rej) => { const i = new Image(); i.onload = () => { this.imgs.set('ảnh:' + q, i); res(); }; i.onerror = rej; i.src = BASE + q; }))); }
   id(name) {
     if (this.map.has(name)) return this.map.get(name);
+    const [whole, part] = name.split('#'), quarter = part !== undefined && this.imgs.has(whole) ? this.imgs.get(whole) : null;
     let src;
-    if (name === 'trắng') { src = document.createElement('canvas'); src.width = src.height = 4; const g = src.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 4, 4); } else if (name.startsWith('biển:')) src = signCanvas(name.slice(5)); else if (this.imgs.has(name)) src = this.imgs.get(name); else if (hasTex(name)) src = drawTex(name); else throw new Error('thiếu ảnh vân ' + name);
+    if (name === 'trắng') { src = document.createElement('canvas'); src.width = src.height = 4; const g = src.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 4, 4); } else if (name.startsWith('biển:')) src = signCanvas(name.slice(5)); else if (quarter) src = quarter; else if (this.imgs.has(name)) src = this.imgs.get(name); else if (hasTex(name)) src = drawTex(name); else throw new Error('thiếu ảnh vân ' + name);
     const c = document.createElement('canvas');
     c.width = c.height = SIZE;
     const g = c.getContext('2d', { willReadFrequently: true });
     g.imageSmoothingEnabled = name.startsWith('biển:');
     // lật dọc: DataArrayTexture không có flipY
-    g.translate(0, SIZE); g.scale(1, -1); g.drawImage(src, 0, 0, SIZE, SIZE);
+    g.translate(0, SIZE); g.scale(1, -1);
+    if (quarter) g.drawImage(src, (part % 2) * SIZE, (part >> 1) * SIZE, SIZE, SIZE, 0, 0, SIZE, SIZE); else g.drawImage(src, 0, 0, SIZE, SIZE);
     const n = this.list.push(g.getImageData(0, 0, SIZE, SIZE).data) - 1;
     this.map.set(name, n);
     return n;

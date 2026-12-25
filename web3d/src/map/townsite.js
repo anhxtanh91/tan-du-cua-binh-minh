@@ -47,7 +47,7 @@ export class TownSite {
     open(t.site);
     t.group = new THREE.Group(); t.group.name = 'thành phố';
     t.tex = new TexArray(); t.crowd = new Crowd();
-    await Promise.all([t.tex.load(TREES), t.crowd.load(), site.load()]);
+    await Promise.all([t.tex.load([...TREES, ...(t.site.images ?? [])]), t.crowd.load(), site.load()]);
     const P = t.plan = site.makePlan(), b = t.batch = new Batch(t.group, t.tex);
     site.models(b, P);
     site.more(P, (h) => b.model(h.id).door * h.it.s);

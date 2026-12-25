@@ -45,7 +45,9 @@ export class Overview {
     const srgb = (c) => new THREE.Color().setRGB(...c.map((v) => v / 255), THREE.SRGBColorSpace);
     const o = new THREE.Mesh(m.geometry.clone().translate(0, -SEA - 0.06, 0), customLambert({ tSea: { value: s }, uBox: { value: new THREE.Vector4(X, Z, W, H) }, uLow: { value: srgb(SHALLOW) }, uDeep: { value: srgb(DEEP) } },
       'float s = texture2D(tSea, (vWpos.xz - uBox.xy) / uBox.zw).r; if (s < 0.15) discard; diffuseColor = vec4(mix(uLow, uDeep, clamp((s - 0.35) / 0.65, 0., 1.)), 1.);'));
-    for (const q of [m, o]) { q.receiveShadow = true; q.renderOrder = -2; q.name = 'ground'; q.frustumCulled = false; q.matrixAutoUpdate = false; group.add(q); }
+    // tấm đất cao hơn tấm biển 1,3 m, nhìn chếch thấy khe hở dưới mép bờ: lót một nền màu nước ở dưới cùng để khe không trắng
+    const under = new THREE.Mesh(m.geometry.clone().translate(0, -7, 0), customLambert({ uDeep: { value: srgb(DEEP) } }, 'diffuseColor = vec4(uDeep, 1.);'));
+    for (const q of [under, m, o]) { q.receiveShadow = true; q.renderOrder = -2; q.name = 'ground'; q.frustumCulled = false; q.matrixAutoUpdate = false; group.add(q); }
   }
   /** Vẽ mảng (cx, cz) theo các đỉnh của T; on = false: chừa trống vì ở đó có lưới thật; deep: cả mảng nằm dưới biển. */
   paint(T, cx, cz, on = true, deep = false) {
