@@ -5,12 +5,12 @@ import * as THREE from 'three';
 import { Batch, night } from '../city/batch.js';
 import { TexArray } from '../city/cityTex.js';
 import { Bubbles } from '../city/cityHud.js';
-import { G } from '../city/kit.js';
+import { CELL, G } from '../city/kit.js';
 import { Crowd, dir8 } from '../city/crowd.js';
 import { townFx } from '../city/fx.js';
 import { buildGround } from '../city/ground.js';
 import { CityWorld } from '../city/nav.js';
-import { height, open, site } from '../city/site.js';
+import { NX, WORLD, height, open, site } from '../city/site.js';
 import { TREES } from '../city/trees.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import { AURELIA } from '../aurelia/aurelia.js';
@@ -19,6 +19,7 @@ import { BENGIO } from '../bengio/bengio.js';
 import { DAWNLIGHT } from '../dawnlight/dawnlight.js';
 import { SYLVALEN } from '../sylvalen/sylvalen.js';
 import { mirror } from '../engine/mirror.js';
+import { Aprons } from './apron.js';
 import { CELL as GRID } from './terrain.js';
 import { PLANS } from './towns.js';
 
@@ -31,7 +32,7 @@ const KINDS = {
   // trong rào, sát rào và đống gỗ thay cọc cạnh cổng bắc
   dawnlight: { site: DAWNLIGHT, strict: true, rim: 2.2, mine: (x, z, e) => e < 1.5 || (e < 11 && Math.abs(x) > 4 && Math.abs(x) < 22 && z < 0) },
   // cả ba lớp cổ thụ ôm quanh, nền rừng đi theo tới hết vòng cây
-  sylvalen: { site: SYLVALEN, strict: false, rim: 17, mine: (x, z, e) => e < 5 || (e < 19 && Math.min(Math.abs(x), Math.abs(z)) > 5) },
+  sylvalen: { site: SYLVALEN, strict: false, rim: 17, apron: true, mine: (x, z, e) => e < 5 || (e < 19 && Math.min(Math.abs(x), Math.abs(z)) > 5) },
   // ruộng lúa, vườn cây, cối xay quanh tường đi theo cả khối
   aurelia: { site: AURELIA, strict: false, rim: 44, mine: (x, z, e) => e < 42 },
   // sàn tre ngoài biển và bãi cát; đất và biển bên dưới là của bản đồ
@@ -47,7 +48,7 @@ export class TownSite {
     open(t.site);
     t.group = new THREE.Group(); t.group.name = 'thành phố';
     t.tex = new TexArray(); t.crowd = new Crowd();
-    await Promise.all([t.tex.load(TREES), t.crowd.load(), site.load()]);
+    await Promise.all([t.tex.load([...TREES, ...(t.site.images ?? [])]), t.crowd.load(), site.load()]);
     const P = t.plan = site.makePlan(), b = t.batch = new Batch(t.group, t.tex);
     site.models(b, P);
     site.more(P, (h) => b.model(h.id).door * h.it.s);
@@ -56,7 +57,10 @@ export class TownSite {
     for (const it of P.items) b.add(it.id, it.x, it.z, it);
     b.build();
     t.world = new CityWorld(P);
+    // ngoài cổng: lối đất do apron.js vẽ, ăn theo đường đã tô trên bản đồ
+    if (KINDS[id].apron) P.ground.forEach((g, k) => { const x = WORLD.x0 + ((k % NX) + 0.5) * CELL, z = WORLD.z0 + (Math.floor(k / NX) + 0.5) * CELL; if ((g === G.đất || g === G.đáRêu) && t.edge(x, z) > 0.4) P.ground[k] = G.rừng; });
     if (!site.water) { t.ground = await buildGround(t.group, P, { rim: [A, B, KINDS[id].rim] }); t.ground.position.y = 0.02; }
+    if (KINDS[id].apron) t.aprons = new Aprons(t, t.ground.userData.tiles);
     return t;
   }
   constructor(id) {
@@ -89,7 +93,7 @@ export class TownSite {
     for (let iz = Math.ceil((Z - half) / GRID); iz * GRID < Z + half; iz++) for (let ix = Math.ceil((X - x1) / GRID); ix * GRID < X - x0; ix++) if (this.world.kind(X - (ix + 0.5) * GRID, (iz + 0.5) * GRID - Z) === G.nước) o.push([ix, iz]);
     return o;
   }
-  place(x, z) { this.group.position.set(x, 0, z); this.group.scale.x = SIDE; this.group.updateMatrixWorld(true); this.seen = null; }
+  place(x, z) { this.group.position.set(x, 0, z); this.group.scale.x = SIDE; this.group.updateMatrixWorld(true); this.seen = null; this.aprons?.fit(this.ch.map.terrain); }
   local(p, out) { return out.set(SIDE * (p.x - this.group.position.x), p.y, p.z - this.group.position.z); }
   show(on) { if (on !== this.shown) { this.shown = on; this.stale = true; } this.group.visible = on; if (!on) this.hud.el.style.display = 'none'; }
 
@@ -192,6 +196,7 @@ export class TownSite {
     if (!this.seen || this.seen[2] !== h || Math.hypot(this.seen[0] - m.x, this.seen[1] - m.z) > 3) { this.seen = [m.x, m.z, h]; this.batch.show(m.x, m.z + far, m.z - far, far, far); }
     this.batch.cutaway(0, { x: 0, y: 0, z: 1e5 }, 1, () => 0, true); this.was = false;
     if (this.stale) { this.crowd.settle(min); this.stale = false; }
+    this.aprons?.fit(this.ch.map.terrain, 20);
     this.crowd.update(0, min, m, { position: this.local(this.ch.camera.position, this.cam.position) }, this.me);
   }
   /** Cả trấn cùng lúc, để chụp từ trên cao. */

@@ -142,7 +142,8 @@ function groundMaterial(tiles, plan, { rim = null } = {}) {
 
 const CHUNK = 30, RIM = 90;                  // đất vẽ lố ra ngoài rìa đi được để không lộ mép bản đồ
 export async function buildGround(scene, plan, opt = {}) {
-  const mat = groundMaterial(await groundTiles(), plan, opt), grp = new THREE.Group();
+  const tiles = await groundTiles(), mat = groundMaterial(tiles, plan, opt), grp = new THREE.Group();
+  grp.userData.tiles = tiles;
   for (let z0 = WORLD.z0 - RIM; z0 < WORLD.z1 + RIM; z0 += CHUNK) for (let x0 = WORLD.x0 - (site.sea ? 0 : RIM); x0 < WORLD.x1 + RIM; x0 += CHUNK) {
     if (opt.rim && (Math.abs(x0 + CHUNK / 2) > opt.rim[0] + CHUNK / 2 + Math.max(6, opt.rim[2] + 3) || Math.abs(z0 + CHUNK / 2) > opt.rim[1] + CHUNK / 2 + Math.max(6, opt.rim[2] + 3))) continue;
     // ô 1 m, chèn thêm đường chia ở mép thềm phố và bậc thang để vách dựng thẳng đứng

@@ -15,6 +15,7 @@ import {
   TAU, Time, TorusMesh, Tween, Vector2, Vector2i, Vector3, clampf, clampi, floor, fmod, fposmod, 
   is_instance_valid, lerpf, move_toward, rad_to_deg, randf_range, randi, round, smoothstep,
 } from './gd.js';
+import { flipX } from '../map/flip.js';
 import { Woods } from './woodsMap.js';
 import { SideBuilders } from './sideBuilders.js';
 import { VillageLevels } from './villageLevels.js';
@@ -485,6 +486,7 @@ export class Peacehaven extends Node3D {
     }
     SaveManager.s('hd2d/zone', this.on_coast() ? 'south' : this._cur_zone);
     SaveManager.s('hd2d/region', this.menu_region());
+    SaveManager.s('hd2d/flip', true);
     SaveManager.s('hd2d/pos', [local.x, Math.max(local.y, 0.05), local.z]);
     SaveManager.s('hd2d/minutes', this._minutes);
     SaveManager.s('hd2d/day', GS.day);
@@ -1735,7 +1737,7 @@ export class Peacehaven extends Node3D {
       }
       if (this._cur_zone === 'village' && !this._maren_intro_done && this._npc_has_quest('maren') && $t(this._maren_village.is_visible_in_tree())) {
         let gap = this._player.position.distance_to(this._maren_village.global_position);
-        if (gap < 2.65 && this._player.position.length() < 5) {
+        if (gap < 2.65 && Math.hypot(this._player.position.x - flipX(0), this._player.position.z) < 5) {
           this._meet_maren();
         }
       }

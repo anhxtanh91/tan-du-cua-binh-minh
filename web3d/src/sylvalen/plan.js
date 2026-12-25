@@ -85,9 +85,9 @@ export function makePlan(seed = 41) {
   for (const g of 'NESW') { const [dx, dz] = DIRS[g]; P.gates.push({ r: 4, g, x: dx * A, z: dz * B, name: GATES[g], nx: dx, nz: dz }); for (const e of [-1, 1]) P.lamps.push([dx * (A + 2) + (dx ? 0 : e * 4), dz * (B + 2) + (dz ? 0 : e * 4), 2.6, 5.5, BLUE]); }
   /** Điểm trên elip ở góc a, đẩy ra ngoài e mét theo pháp tuyến. */
   const ring = (a, e) => { const c = Math.cos(a), s = Math.sin(a), n = Math.hypot(c / A, s / B); return [c * A + (c / A / n) * e, s * B + (s / B / n) * e]; }, elders = [];
-  const giant = (x, z, s) => { elders.push([x, z]); P.items.push({ id: `cổ thụ già ${Math.floor(rnd() * 3)}`, x, z, y: 0, ry: (rnd() - 0.5) * 0.8, s, roof: pick(['#5c8a4c', '#6b9650', '#4a7a46', '#7a9c54', '#527f58']), block: { hw: 5 * s, hd: 2.4 * s, low: 0.3, crown: 1 } }); solid(x, z, 1.75 * s, 1.75 * s, PI / 4, 9); };
+  const giant = (x, z, s) => { elders.push([x, z]); P.items.push({ id: `cổ thụ già ${Math.floor(rnd() * 3)}`, x, z, y: 0, ry: (rnd() - 0.5) * 0.2, s, roof: pick(['#5c8a4c', '#6b9650', '#4a7a46', '#7a9c54', '#527f58']), block: { hw: 5 * s, hd: 2.4 * s, low: 0.3, crown: 1 } }); solid(x, z, 1.75 * s, 1.75 * s, PI / 4, 9); };
   // hai cây to nhất đứng hai bên mỗi lối vào, tán chụm vào nhau thành vòm
-  for (const { x, z, nx } of P.gates) for (const e of [-1, 1]) giant(x + (nx ? 0 : e * 7.2), z + (nx ? e * 7.2 : 0), 1.2);
+  for (const { x, z, nx } of P.gates) for (const e of [-1, 1]) giant(x + (nx ? 0 : e * 10.4), z + (nx ? e * 10.4 : 0), 1.15);
   for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * PI * 2, [X, Z] = ring(a, -2.2); elders.push([X, Z]); P.items.push({ id: 'cây canh', x: X, z: Z, y: 0, ry: 0, roof: '#7ba258', block: { wall: 1, hw: 3, hd: 3, low: 0.3 } }); solid(X, Z, 1.6, 1.6, 0, 9); P.wallPaths.push({ pts: Array.from({ length: 10 }, (_, q) => [X + Math.sin(q * 0.628) * 2.15, Z + Math.cos(q * 0.628) * 2.15]), y: LOOKOUT + 0.02 }); P.lamps.push([X, Z + 2.8, LOOKOUT - 0.5, 6, BLUE]); }
   // ba lớp cây so le, càng ra ngoài càng thưa; lối vào để trống
   for (const [e, gap, near] of [[1.2, 6.6, 5.6], [8.2, 7.6, 6.4], [15.4, 9.5, 7.4]]) for (let a = rnd() * 0.05; a < PI * 2; ) {

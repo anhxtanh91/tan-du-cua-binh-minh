@@ -7,7 +7,7 @@ import '../dawnlight/worn.js';
 import { loadStatues } from '../dawnlight/statue.js';
 import { BITS } from './bits.js';
 import { TOWN } from './great.js';
-import { ANCIENT } from './ancient.js';
+import { ANCIENT, ELDERS } from './ancient.js';
 import { ELVEN, more } from './more.js';
 import { air } from './air.js';
 import { TALK, makePeople } from './people.js';
@@ -28,7 +28,7 @@ function models(b, P) {
   for (const k in TOWN) b.define(k, TOWN[k][2]);
 }
 export const SYLVALEN = {
-  WORLD, TERRACES, height: floor, level: height, district, makePlan, makePeople, models, more, load: loadStatues, TALK, ABOUT, NAMES, SPOTS, start: SPOTS.square, heart: [0, 26], sight: [0, 12], sea: null, forest: true, air,
+  WORLD, TERRACES, height: floor, level: height, district, makePlan, makePeople, models, more, images: ELDERS, load: loadStatues, TALK, ABOUT, NAMES, SPOTS, start: SPOTS.square, heart: [0, 26], sight: [0, 12], sea: null, forest: true, air,
   LABELS: [['THỀM CUNG BẠC', -34, -84], ['THỀM TRĂNG', 34, -90], ['KHU CÂY BẠC', 0, -106], ['KHU NGUYỆT QUẾ', -72, -14], ['KHU TUẦN RỪNG', 74, -18], ['LÀNG RỄ', 0, 92]],
   hint: 'Bấm M để mở bản đồ Sylvalen', F2: 'Sylvalen đang ở bản xem riêng, chưa nối chế độ xây dựng',
 };

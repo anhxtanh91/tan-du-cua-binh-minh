@@ -1,6 +1,7 @@
 // Bản đồ tự xây: vật đặt thêm, vật có sẵn bị xoá / dời, địa hình đắp đào, chỗ ra quái.
 // Dữ liệu là một JSON. Trò chơi nạp public/map/ch1.json; bản nháp của chế độ xây dựng (localStorage) được ưu tiên.
 import * as THREE from 'three';
+import { flipLand } from './villageLand.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Color, Dict, Rect2, Vector3 } from '../ch1/gd.js';
 import { colliderGeometry } from '../physics.js';
@@ -83,6 +84,7 @@ export class WorldMap {
   // ------------------------------------------------------------ dữ liệu
   load(d = {}) {
     d = settleTowns(wide(d) ? shrink(d) : d);
+    if (!d.village) d = flipLand(d);
     this.towns = d.towns;
     this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && !(PLANS[t.id].port && home(t)) && within(t, x, z));
     this.terrain.paved = (x, z) => this.towns.some((t) => within(t, x, z, 0) && !PLANS[t.id].QUAY || PLANS[t.id].QUAY && Math.abs(z - t.z) <= PLANS[t.id].QUAY.z && PLANS[t.id].edge(t.x - x, z - t.z) < 0);      // mặt bằng lật trái phải so với toạ độ bản đồ
@@ -127,6 +129,7 @@ export class WorldMap {
       version: 3,
       turned: 1,
       big: 2,
+      village: 1,
       towns: this.towns,
       objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s) })),
       removed: [...this.removed],

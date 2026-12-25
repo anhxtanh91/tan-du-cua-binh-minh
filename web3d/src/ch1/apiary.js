@@ -2,11 +2,12 @@ import {
   $add, $c, $consts, $int, BaseMaterial3D, Color, Dict, GdObject, Rect2, StandardMaterial3D, Vector2, Vector3, 
   fposmod,
 } from './gd.js';
+import { flip3 } from '../map/flip.js';
 import { Woods } from './woodsMap.js';
 import { SaveManager } from './saveManager.js';
 
 const OAK = Woods.ANCHORS.bee_oak;
-const HOME = new Vector3(34, 0, 26);
+const HOME = flip3(34, 0, 26);
 const KEY = 'sq05';
 
 export class Apiary extends GdObject {
@@ -50,7 +51,7 @@ export class Apiary extends GdObject {
   }
 
   relocate() {
-    this.orin.position = new Vector3(3, 0, 3);
+    this.orin.position = flip3(3, 0, 3);
     this.smoker.hide();
   }
 
@@ -75,7 +76,7 @@ export class Apiary extends GdObject {
           let point = this.flight[$int(at)].lerp(this.flight[$int(at) + 1], at - $int(at));
           p = new Vector3(point.x, 0, point.y);
         } else if (i >= 5) {
-          let path = [HOME.copy(), new Vector3(25, 0, 19), new Vector3(13, 0, 12), new Vector3(0, 0, 9), new Vector3(0, 0, 0), new Vector3(-12, 0, 0), new Vector3(-24, 0, 0)];
+          let path = [HOME.copy(), new Vector3(1.5, 0, 20), new Vector3(-2, 0, 13), new Vector3(-7, 0, 7), new Vector3(-12, 0, 1), new Vector3(-18, 0, 0), new Vector3(-24, 0, 0)];
           p = path[$int(u * 6)].lerp(path[$int(u * 6) + 1], fposmod(u * 6, 1));
         }
       }
