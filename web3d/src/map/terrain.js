@@ -5,6 +5,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { ROAD_TEX, customLambert } from '../bake.js';
 import { colliderGeometry } from '../physics.js';
 import { shared, tex } from '../materials.js';
+import { clearBanks } from './banks.js';
 import { COAST, LAND, SHORE } from './frontier.js';
 import { Mesa } from './mesa.js';
 import { brackish, joinSea, stillness } from './mouth.js';
@@ -297,11 +298,12 @@ export class Terrain {
     }
     return true;
   }
-  /** Đỉnh khô còn nguyên độ cao ở rìa chỗ đào, giáp ô chỉ tô chất liệu: nâng lên như lớp tô bên cạnh, nếu không cỏ gốc lộ thành vạch. */
+  /** Đỉnh khô còn nguyên độ cao ở rìa chỗ đào thì nhích lên bao nhiêu: giáp ô chỉ tô chất liệu thì bằng lớp tô bên cạnh, giáp đất gốc thì vừa quá mặt cỏ gốc; nếu không mép hở thành vạch sẫm. */
   hem(ix, iz, ref) {
-    if (this.v.get(key(ix, iz))?.w || Math.abs(this.corner(ix, iz, ref) - ref) > 0.02) return false;
-    for (const [a, b] of QUAD) { const r = this.cellRef(ix - a, iz - b); if (r !== null && this.plain(ix - a, iz - b, r)) return true; }
-    return false;
+    if (this.v.get(key(ix, iz))?.w || Math.abs(this.corner(ix, iz, ref) - ref) > 0.02) return 0;
+    let up = 0;
+    for (const [a, b] of QUAD) { const r = this.cellRef(ix - a, iz - b); if (r === null) up = 0.025; else if (this.plain(ix - a, iz - b, r)) return 0.05; }
+    return up;
   }
   cellRef(ix, iz) {
     if (ix * CELL < LAND.x0) return null;      // từ đó ra là biển của frontier.js
@@ -348,8 +350,11 @@ export class Terrain {
     if (val?.q !== undefined) this.hasSea = true;
     val ??= this.native.get(k) ?? null;
     if (val && val !== this.open) this.v.set(k, val); else this.v.delete(k);
-    for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1], [1, 1], [1, 0], [0, 1]]) (this.dirty ??= new Set()).add(`${Math.floor((ix + a) / CHUNK)},${Math.floor((iz + b) / CHUNK)}`);
+    // độ nghiêng và mực nước của một đỉnh tính theo cả đỉnh kề bên, nên ô cách hai cột cũng đổi theo; sót thì mép mảng lưới còn vệt vách cũ
+    for (const a of [-2, 1]) for (const b of [-2, 1]) (this.dirty ??= new Set()).add(`${Math.floor((ix + a) / CHUNK)},${Math.floor((iz + b) / CHUNK)}`);
   }
+  /** Lấp các bậc bờ mồ côi của khúc suối cũ đã bị xoá, xem banks.js. */
+  tidyBanks(seeds, note) { return clearBanks(this, CELL, seeds, { blank: BARE, level: WATER }, note); }
   /** Dựng lại các mảng lưới có đỉnh vừa đổi. live: đang kéo cọ, chưa cần tính lại chỗ lặng sóng. */
   flush(live = false) {
     if (this.mesa.dirty) { this.mesa.flush(); this.version = (this.version ?? 0) + 1; }
@@ -395,7 +400,7 @@ export class Terrain {
       const at = (a, c) => {
         const x = ix + a, z = iz + c, k = key(x, z), id = flat ? -k : k;
         if (vid.has(id)) return vid.get(id);
-        const e = this.v.get(k), y0 = this.corner(x, z, b), y = y0 + (flat || this.hem(x, z, b) ? 0.05 : 0), lv = this.surf(x, z, b), n = pos.length / 3;
+        const e = this.v.get(k), y0 = this.corner(x, z, b), y = y0 + (flat ? 0.05 : this.hem(x, z, b)), lv = this.surf(x, z, b), n = pos.length / 3;
         const gx = this.corner(Math.max(EDGE, x - 1), z, b) * (x === EDGE ? 2 : 1) - this.corner(x + 1, z, b) * (x === EDGE ? 2 : 1), gz = this.corner(x, z - 1, b) - this.corner(x, z + 1, b), l = Math.hypot(gx, 2 * CELL, gz);
         pos.push(x * CELL, y, z * CELL);
         nrm.push(gx / l, (2 * CELL) / l, gz / l);
@@ -471,7 +476,7 @@ export class Terrain {
     for (const [k, e] of this.v) { if (this.native.get(k) === e) continue; const [x, z] = unkey(k); a.push(x, z, Math.round(e.d * 100), Math.round(e.b * 100), (e.w ? Math.round(e.s * 100) : -1) + (e.q === undefined ? 0 : 1000 * (1 + Math.round(e.q * 20))), e.p.reduce((n, v, i) => n + Math.round(v * 31) * 32 ** i, 0)); }
     const rim = [];      // nén: [số hàng liền nhau, giá trị, …]
     for (let j = 0; j < this.rim.length; j++) { const q = this.rim[j] ?? -1; if (rim.length && rim[rim.length - 1] === q) rim[rim.length - 2]++; else rim.push(1, q); }
-    return { v: 2, m: 2, rim, a };
+    return { v: 2, m: 3, rim, a };
   }
   /** under: lớp đất kèm theo game, chỉ lấp vào những đỉnh d không có. */
   load(d = [], under = null) {
@@ -491,6 +496,7 @@ export class Terrain {
     const old = !under && this.v.size && !Array.isArray(d) && !(d.m > 1);      // lưu trước bản mouth.js này: nối lại cửa sông một lần
     if (under) { const mine = new Map(this.v); this.load(under); for (const [k, e] of mine) if (this.native.get(k) !== e) this.set(...unkey(k), e); }
     if (old || (under && !(d.m > 1))) joinSea(this, CELL, EDGE);
+    if (!Array.isArray(d) && !(d.m > 2)) this.tidyBanks([...this.v.keys()].map(unkey));      // lưu trước banks.js: dọn một lần các bậc bờ còn sót
     this.flush();
   }
   /** Bản đồ lưu khi mặt biển còn cao (thấp hơn đất 0,3 m): hạ đáy và mặt nước của các đỉnh biển theo mực mới. */

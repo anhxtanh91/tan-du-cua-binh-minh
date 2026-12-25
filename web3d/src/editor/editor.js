@@ -601,6 +601,9 @@ export class Editor {
     if (d.k === 'land' && (this.brush === 'river' || this.brush === 'sea') && d.before.size) {
       joinSea(this.map.terrain, CELL, EDGE, (ix, iz, e) => { const k = key(ix, iz); if (!d.before.has(k)) d.before.set(k, e); d.box.expandByPoint(new THREE.Vector2(ix * CELL, iz * CELL)); });
     }
+    if (d.k === 'land' && this.brush === 'fill' && d.before.size) {
+      this.map.terrain.tidyBanks([...d.before.keys()].map(unkey), (ix, iz, e) => { const k = key(ix, iz); if (!d.before.has(k)) d.before.set(k, e); d.box.expandByPoint(new THREE.Vector2(ix * CELL, iz * CELL)); });
+    }
     if (d.k === 'land' && (d.before.size || d.hills.size || d.peaks.length !== this.map.terrain.peaks.list.length)) {
       const T = this.map.terrain, after = new Map([...d.before.keys()].map((k) => [k, T.v.get(k) ?? null])), before = d.before, box = d.box.expandByScalar(1);
       const hillsBefore = d.hills, hillsAfter = new Map([...d.hills.keys()].map((k) => [k, T.mesa.v.get(k) ?? null]));
