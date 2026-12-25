@@ -8,6 +8,7 @@ import { GS } from './gameState.js';
 import { KaelDiagonal } from './kaelDiagonal.js';
 import { Skills } from './skills.js';
 import { lightAt } from '../daylight.js';
+import { mirror } from '../engine/mirror.js';
 import * as audio from '../engine/audio.js';
 import { LAND } from '../map/frontier.js';
 import { southName } from '../map/south.js';
@@ -172,7 +173,7 @@ export class Ch1Host extends Peacehaven {
   // Nhà, cây, vách che Kael tự thủng một lỗ quanh cậu ngay trong shader (bake.js), nên không cần làm mờ từng khối.
   _update_house_occlusion() {}
   /** Bản đồ đã nới rộng: ra khỏi vùng cũ vẫn đi tiếp được tới mép đất (map/frontier.js). */
-  menu_region() { const p = this._player.position; return (this.OUTDOOR_ZONES.includes(this._cur_zone) && this.town?.region(p)) || (['village', 'woods'].includes(this._cur_zone) && southName(p.x, p.z)) || super.menu_region(); }
+  menu_region() { const p = this._player.position; return (this.OUTDOOR_ZONES.includes(this._cur_zone) && this.towns?.region(p)) || (['village', 'woods'].includes(this._cur_zone) && southName(p.x, p.z)) || super.menu_region(); }
   _off_land() { return outside(this._player.position); }
   _off_spawn(zid, v) { return outside($add(this.ZONE_OFFSETS[zid], v)); }
   _update_tree_occlusion() {}
@@ -198,7 +199,7 @@ export class Ch1Host extends Peacehaven {
     const v = this._p_facing_vec, axis = KaelDiagonal.input_axis(), { x, y, z } = this._player.position;
     const cut = this.mow(x, y, z, this._p_combo === 3 ? 2.6 : 2.2, (axis.length() > 0 ? axis : v).normalized(), true);
     if (!this._hits && !cut) {
-      this.comic.miss($add(this._player.position, new Vector3(v.x * 1.2, 1.4, v.y * 1.2)), v.x < 0 ? -1 : 1);
+      this.comic.miss($add(this._player.position, new Vector3(v.x * 1.2, 1.4, v.y * 1.2)), v.x * mirror.k < 0 ? -1 : 1);
     }
   }
 

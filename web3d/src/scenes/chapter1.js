@@ -7,6 +7,7 @@ import { Physics } from '../physics.js';
 import { applyLight } from '../daylight.js';
 import { Q } from '../engine/game.js';
 import { Comic } from '../engine/comic.js';
+import { setMirror } from '../engine/mirror.js';
 import { loadSounds } from '../engine/audio.js';
 import { Zoo, ANIMAL_SHEETS } from '../animals.js';
 import { CollisionShape3D, Input, InputEventKey, InputEventMouseButton, manifest, syncTree, tree } from '../ch1/gd.js';
@@ -23,7 +24,7 @@ import { LAND, buildFrontier, extendData } from '../map/frontier.js';
 import { CELL, SOIL_TEX } from '../map/terrain.js';
 import { SeaSound } from '../map/sea.js';
 import { Weather } from '../map/weather.js';
-import { TownSite } from '../map/townsite.js';
+import { Towns } from '../map/townsite.js';
 import { drawChart } from '../map/chart.js';
 import { Editor } from '../editor/editor.js';
 
@@ -55,8 +56,8 @@ export class Chapter1 {
   }
 
   async load() {
-    const [data, names, map, town] = await Promise.all([loadBake(), fetch(BASE + 'manifest.json').then((r) => r.json()), loadMapData(), TownSite.load(), loadSounds(SFX)]);
-    this.town = town;
+    const [data, names, map, towns] = await Promise.all([loadBake(), fetch(BASE + 'manifest.json').then((r) => r.json()), loadMapData(), Towns.load(), loadSounds(SFX)]);
+    this.towns = towns;
     this.mapData = map;
     this.data = data;
     names.forEach((n) => manifest.add(n));
@@ -97,10 +98,10 @@ export class Chapter1 {
     host.add_child(fishing);
 
     this.map = host.map = new WorldMap(this.world, this.physics, host, this.mapData);
-    const town = this.town;
-    town.start(this, this.map.towns[0]);
-    host.town = this.physics.town = town;
-    this.map.onTowns = ([t]) => { town.at = t; town.place(t.x, t.z); };
+    const towns = this.towns;
+    towns.start(this, this.map.towns);
+    host.towns = this.physics.towns = towns;
+    this.map.onTowns = (l) => towns.settle(l);
     host.water = new Water(this.world, this.map.terrain);
     this.coast = buildFrontier(this.world, CELL);
     this.surf = new SeaSound(this.map.terrain, LAND.x0, CELL);
@@ -117,6 +118,7 @@ export class Chapter1 {
     this.tmp = new THREE.Vector3();
     addEventListener('keydown', this.onKey = (e) => this.key(e));
     g.renderer.domElement.addEventListener('mousedown', this.onMouse = (e) => this.input(new InputEventMouseButton(e.button)));
+    setMirror(g.renderer.domElement, true);
     window.__ch1 = this;
     this.save = SaveManager;
     SaveManager.frozen = !!this.args.edit;
@@ -163,7 +165,7 @@ export class Chapter1 {
     if (e.repeat) return;
     const h = this.host, free = this.free();
     if (free && (e.code === 'Escape' || e.code === 'KeyM')) { this.hud.open_game_menu('map'); return; }
-    if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.town.near) { e.stopImmediatePropagation(); this.town.act(); return; }
+    if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.towns.near) { e.stopImmediatePropagation(); this.towns.act(); return; }
     this.input(new InputEventKey(e.code));
   }
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
@@ -214,13 +216,13 @@ export class Chapter1 {
     this.surf.update(dt, pos, out);
     for (const [z, grp] of Object.entries(this.world.zones)) grp.visible = z === '' ? out : !!h._zone_roots[z]?.visible;
     const lights = syncTree(h, this.camera);
-    this.town.update(tree.paused ? 0 : dt, pos, h._minutes, out, !this.free());
+    this.towns.update(tree.paused ? 0 : dt, pos, h._minutes, out, !this.free());
     this.light(out, pos, lights);
     h.view.update(dt, pos);
     this.comic.update(dt);
     this.hud.update(dt);
-    if (!this.hud.head_prompt.visible) this.town.prompt();
-    const where = out ? this.town.region(pos) : null;
+    if (!this.hud.head_prompt.visible) this.towns.prompt();
+    const where = out ? this.towns.region(pos) : null;
     if (where && where !== this.where) this.g.ui.showRegion(where);
     this.where = where;
   }
@@ -292,7 +294,7 @@ export class Chapter1 {
       const g = o.global_position, c = o.light_color, q = this.tmp.set(g.x, g.y, g.z);
       list.push([q.distanceToSquared(pos) - o.omni_range ** 2, q.clone(), [c.r, c.g, c.b], o.light_energy, o.omni_range, o.omni_attenuation]);
     }
-    if (out && h.light) this.town.light(list, pos, h.light.day, h._minutes, fog.color);
+    if (out && h.light) this.towns.light(list, pos, h.light.day, h._minutes, fog.color);
     list.sort((a, b) => a[0] - b[0]);
     this.pool.forEach((pl, i) => {
       const it = list[i];
@@ -308,10 +310,11 @@ export class Chapter1 {
 
   dispose() {
     this.editor?.dispose();
-    this.town?.dispose();
+    this.towns?.dispose();
     this.weather?.dispose();
     this.surf?.stop();
     SaveManager.frozen = false;
+    setMirror(this.g.renderer.domElement, false);
     removeEventListener('keydown', this.onKey);
     this.g.renderer.domElement.removeEventListener('mousedown', this.onMouse);
     this.hud?.dispose();

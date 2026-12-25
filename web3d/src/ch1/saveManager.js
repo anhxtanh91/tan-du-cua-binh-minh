@@ -44,7 +44,7 @@ export const ITEM_NAMES = {
   "item_iron_compass": "La Bàn Hắc Thiết",
   "item_voyage_log": "Nhật Ký Hải Trình",
   "item_silver_hook": "Móc Câu Bạc (+15% sát thương quái thủy sinh)",
-  "item_west_treasure_map": "Bản Đồ Kho Báu Bờ Tây",
+  "item_west_treasure_map": "Bản Đồ Kho Báu Bờ Đông",
   "item_tainted_oil": "Dầu Đèn Xanh Lam",
   "item_old_bronze_lantern": "Đèn Lồng Đồng Cổ",
   "item_fleet_manifest": "Sổ Điểm Danh Hạm Đội",

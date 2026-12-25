@@ -89,18 +89,13 @@ const brokenWagon = (k) => {
 };
 /** Cột đèn sắt đã nghiêng, chao đèn vỡ, không còn thắp. */
 const deadLamp = (k) => k.turn(0.09, () => { k.lathe(IRON, 0, 0, 0, [[0.24, 0], [0.22, 0.22], [0.12, 0.34], [0.07, 0.6]], { n: 8 }); k.rod(IRON, 0, 0.5, 0, 0.06, 2.5, { top: 0.045 }); k.bar(IRON, [-0.3, 2.75, 0], [0.3, 2.68, 0], 0.025); k.box(IRON, 0, 3, 0, 0.3, 0.05, 0.3); for (const a of [-1, 1]) k.box(IRON, a * 0.13, 3.05, 0.1, 0.03, 0.42, 0.03); k.rod(IRON, 0.05, 3.45, 0, 0.22, 0.2, { top: 0.03, n: 4 }); k.card('ivy', 0, 0, 0.1, 0.6, 1.6); });
-/** Thanh chắn của đội tuần: hai cọc, xà sơn trắng đỏ, biển cấm. */
-const barrier = (k) => { for (const s of [-1, 1]) { k.box('beam', s * 3, 0, 0, 0.32, 1.5, 0.32, { grain: 1 }); k.lump('rock', s * 3.2, 0.1, 0.2, 0.34, 0.22, 0.28, { rough: 0.5 }); } for (let i = 0; i < 10; i++) k.box('plank', -2.7 + i * 0.6, 1.02, 0.02, 0.6, 0.2, 0.16, { t: i % 2 ? [1.7, 0.6, 0.5] : [1.9, 1.95, 2] }); k.box('rock', -3.6, 0.9, 0, 0.6, 0.5, 0.5, { t: 0.7 }); k.box('beam', -3.1, 1.05, 0, 1.2, 0.14, 0.14, { grain: 1 }); sign(k, 'Trạm Kiểm Soát', 1, 1.35, 0.1, 2.1, 0.6); };
-const booth = (k) => { k.box('plank', 0, 0, 0, 1.7, 2.3, 1.6, { grain: 1, t: 0.85 }); k.box('dark', 0, 0.1, 0.81, 0.85, 1.85, 0.03); for (const s of [-1, 1]) k.box('beam', s * 0.8, 0, 0.8, 0.16, 2.3, 0.14, { grain: 1 }); hip(k, 'roof', 0, 2.3, 0, 2.3, 2.2, 1.1); k.lantern(0.65, 1.5, 0.84); };
-/** Bảng gỗ đón khách thời thịnh, chữ đã bạc. */
-const welcome = (k) => { for (const s of [-1, 1]) { k.box('beam', s * 2.1, -0.1, 0, 0.3, 3.5, 0.3, { grain: 1 }); k.lump('rock', s * 2.1, 0.1, 0.1, 0.4, 0.25, 0.35, { rough: 0.5 }); } k.at(0, 0, 0, 0, () => k.turn(0.035, () => { k.box('beam', 0, 1.5, 0, 4.5, 1.6, 0.12, { grain: 1, t: 0.85 }); k.card('biển:Dawnlight|Nơi Ba Ngả Gặp Nhau', 0, 1.56, 0.08, 4.3, 1.45); })); k.gable('roof', 0, 3.3, 0, 1, 4.6, 0.5, { over: 0.15, ends: 0.1 }); k.card('ivy', -2.05, 0, 0.2, 0.9, 2.5); };
 const forSale = (k) => { k.box('beam', 0, 0, 0, 0.1, 1.35, 0.1, { grain: 1 }); k.box('plank', 0, 0.85, 0.06, 1.15, 0.5, 0.05, { grain: 1, rz: 0.06, t: 1.1 }); k.card('biển:Bán Nhà', 0, 0.86, 0.1, 1.05, 0.46, { rz: 0.06 }); };
 const planks = (k) => { for (let i = 0; i < 7; i++) k.box(i % 2 ? 'greyplank' : 'driftwood', (rnd(i) - 0.5) * 0.4, 0.02 + i * 0.05, (rnd(i * 3) - 0.5) * 0.5, 1.7, 0.05, 0.2, { grain: 1, ry: (rnd(i * 7) - 0.5) * 0.7, t: 0.8 + rnd(i) * 0.4 }); };
 const pilings = (k) => { for (let i = 0; i < 6; i++) k.bar('log', [-1.7, 0.2 + (i > 2 ? 0.34 : 0), (i % 3) * 0.38 - 0.38 + (i > 2 ? 0.18 : 0)], [1.7, 0.2 + (i > 2 ? 0.34 : 0), (i % 3) * 0.38 - 0.38 + (i > 2 ? 0.18 : 0)], 0.19, { n: 7, t: 0.8 + rnd(i) * 0.3 }); };
 export const BITS = {
   ...DETAILS,
   'đài ba tộc': fountain, 'sạp trống 0': bareStall('rách đỏ', 0), 'sạp trống 1': bareStall('rách xanh', 1), 'sạp trống 2': bareStall('rách nâu', 3), 'sạp sập': brokenStall, 'xe gãy': brokenWagon, 'đèn tắt': deadLamp,
-  'thanh chắn': barrier, 'chòi lính': booth, 'bảng đón khách': welcome, 'bán nhà': forSale, 'ván mục': planks, 'gỗ cọc': pilings,
+  'bán nhà': forSale, 'ván mục': planks, 'gỗ cọc': pilings,
   'cột cờ': (k) => { k.box('ashlar', 0, 0, 0, 0.8, 0.5, 0.8); k.rod('log', 0, 0.4, 0, 0.09, 5.2, { top: 0.06 }); k.box('beam', 0.45, 5.2, 0, 1.1, 0.07, 0.07, { grain: 1 }); k.card('cờ phai', 0.5, 2.7, 0.02, 1, 2.4); },
 };
 export const SIZE = (id) => TOWN[id] ?? [5, 5];

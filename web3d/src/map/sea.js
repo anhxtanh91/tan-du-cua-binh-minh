@@ -208,6 +208,15 @@ export function buildCoast(zone, x0, cell, z0, z1) {
   };
 }
 
+/** Mặt biển phẳng ngoài khung sửa được, để nhìn ra không thấy khoảng trống. */
+export function buildFar(zone, x0, z0, x1, z1) {
+  const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, -SEA, (z0 + z1) / 2);
+  for (const [k, v] of [['shore', 40], ['deepness', 1.3], ['calm', 0], ['fresh', 0]]) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(4).fill(v), 1));
+  const m = new THREE.Mesh(g, seaMaterial());
+  m.receiveShadow = true; m.name = 'ground'; m.renderOrder = -1;
+  zone.add(m);
+}
+
 /** Tiếng sóng: to dần khi Kael tới gần bờ. */
 export class SeaSound {
   constructor(terrain, x0, cell) { this.T = terrain; this.x0 = x0; this.cell = cell; this.sound = new SurfSound(); this.wait = 0; this.k = 0; }

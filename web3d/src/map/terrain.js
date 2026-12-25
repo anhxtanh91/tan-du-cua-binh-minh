@@ -11,12 +11,12 @@ import { Mesa } from './mesa.js';
 import { brackish, joinSea, stillness } from './mouth.js';
 import { Verts, openSea } from './offing.js';
 import { BEACH, FAR, RIVER, SEA, brim, damp, seaBed, seaMaterial } from './sea.js';
-import { eachBay, inlet } from './south.js';
+import { back, eachBay, inlet } from './south.js';
 import { Peaks } from './peaks.js';
 
 export const CELL = 0.5;
 const CHUNK = 16;                                   // ô mỗi cạnh của một mảng lưới
-const RECT = { x: -200, z: -172, w: 404, h: LAND.z1 + 174 };  // vùng có mặt đất gốc cần che (m); biển khơi phía tây không có mặt đất gốc
+const RECT = { x: -200, z: LAND.z0 - 2, w: LAND.x1 + 260, h: LAND.z1 - LAND.z0 + 4 };  // vùng có mặt đất gốc cần che (m); biển khơi phía tây không có mặt đất gốc
 const BANK = COAST / CELL;                         // cột đỉnh ngoài cùng của đất liền, từ đó ra là biển khơi (offing.js)
 export const EDGE = LAND.x0 / CELL;                         // cột đỉnh ngoài cùng, từ đó ra là biển của frontier.js
 const NX = RECT.w / CELL, NZ = RECT.h / CELL;
@@ -39,8 +39,8 @@ export function coat(p, m, c) {
   const rest = p.reduce((a, v, i) => a + (i === m ? 0 : v), 0), k = rest > 1 - c ? (1 - c) / rest : 1;
   return p.map((v, i) => (i === m ? c : v * k));
 }
-export const key = (ix, iz) => (iz + 1000) * 4096 + ix + 2048;
-export const unkey = (k) => [(k % 4096) - 2048, Math.floor(k / 4096) - 1000];
+export const key = (ix, iz) => (iz + 2400) * 4096 + ix + 2048;
+export const unkey = (k) => [(k % 4096) - 2048, Math.floor(k / 4096) - 2400];
 const isGround = ({ n }) => !/RockSpur/.test(n.path) && (!!n.faces || /ground_body/.test(n.path) || (n.box && n.box[1] <= 0.21 && Math.min(n.box[0], n.box[2]) >= 2.5));
 
 function rep(path) {
@@ -132,13 +132,13 @@ export class Terrain {
   }
   verts() { return new Verts().span(EDGE, BANK, this.open); }
   /**
-   * Bờ có sẵn: vịnh phía nam và bãi biển dọc cột BANK. rim: cột ấy ở từng hàng lưới (từ SHORE[0]) cách bờ bao xa vì người chơi đã tô biển
+   * Bờ có sẵn: các vịnh, biển nam và bãi biển dọc cột BANK. rim: cột ấy ở từng hàng lưới (từ SHORE[0]) cách bờ bao xa vì người chơi đã tô biển
    * lấn vào đất liền, 0 là đất; ghi vào bản đồ để lần sau dựng lại y hệt.
    */
   coastline(rim) {
     const m = this.bay(), sand = (c) => BARE.map((_, i) => (i === 3 ? c : 0)), full = sand(1), z0 = SHORE[0] / CELL, n = (SHORE[1] - SHORE[0]) / CELL, wob = (z) => 0.95 + 0.28 * Math.sin(z * 0.071) + 0.14 * Math.sin(z * 0.19 + 1);
     if (this.built) for (const k of [...m.keys()]) { const [x, z] = unkey(k); if (this.built(x * CELL, z * CELL)) m.delete(k); }
-    const edge = Float32Array.from({ length: n + 1 }, (_, j) => Math.max(0, rim[j] ?? m.get(key(BANK, z0 + j))?.q ?? Math.min(FAR, inlet((z0 + j) * CELL) * 0.93)));
+    const edge = Float32Array.from({ length: n + 1 }, (_, j) => Math.max(0, rim[j] ?? m.get(key(BANK, z0 + j))?.q ?? ((z0 + j) * CELL > LAND.z1 ? FAR : Math.min(FAR, inlet((z0 + j) * CELL) * 0.93))));
     for (let j = 0; j <= n; j++) {
       const z = (z0 + j) * CELL, k = wob(z);
       let near = 1e9;
@@ -148,7 +148,7 @@ export class Terrain {
         for (let a = -2 * FAR; a <= 2 * FAR; a++) q = Math.min(q, (edge[j + a] ?? FAR) + Math.hypot(i * CELL * k, a * CELL));
         if (q < FAR) m.set(key(BANK - i, z0 + j), { d: -seaBed(q), b: 0, w: q > BEACH + 0.01, s: SEA, q, p: full });
       }
-      const f = inlet(z), wide = 1.2 + (1.4 + 1.6 * k) * THREE.MathUtils.smoothstep(z, 390, 420);
+      const f = inlet(z), wide = 1.2 + (1.4 + 1.6 * k) * THREE.MathUtils.smoothstep(back(z), 390, 420);
       if (edge[j] && !f) continue;
       for (let i = 0; ; i++) {
         const u = (f - i * CELL) * 0.93, o = key(BANK + i, z0 + j), q = Math.min(FAR, u), c = u > 0 ? 1 : cover(-u, wide);
@@ -168,7 +168,7 @@ export class Terrain {
     }
     return rim;
   }
-  /** Vịnh có sẵn ở phía nam: các đỉnh biển như thể đã tô bằng cọ "Biển". Không ghi vào bản đồ, chỉ ghi chỗ người chơi sửa. */
+  /** Vịnh có sẵn và biển phía nam: các đỉnh biển như thể đã tô bằng cọ "Biển". Không ghi vào bản đồ, chỉ ghi chỗ người chơi sửa. */
   bay() {
     const m = this.verts(), P = BARE.map((_, i) => (i === 3 ? 1 : 0));
     eachBay(CELL, COAST, -1.9, (ix, iz, k) => {
@@ -391,7 +391,7 @@ export class Terrain {
     const mask = this.mask(), pos = [], nrm = [], soil = [], soil2 = [], moss = [], wet = [], own = [], idx = [], wp = [], wd = [], wi = [], sp = [], sd = [], sq = [], sf = [], sc = [], si = [], vid = new Map();
     for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
       const ix = cx * CHUNK + i, iz = cz * CHUNK + j, b = this.cellRef(ix, iz);
-      const mk = ix < BANK ? -1 : ((iz - RECT.z / CELL) * NX + (ix - RECT.x / CELL)) * 4;
+      const mk = ix < BANK || ix * CELL >= RECT.x + RECT.w ? -1 : ((iz - RECT.z / CELL) * NX + (ix - RECT.x / CELL)) * 4;
       // ô chỉ tô chất liệu thì giữ đất gốc bên dưới và phủ lớp tô lên, nhờ vậy liền với đường, cỏ cũ quanh nó
       const flat = b !== null && this.plain(ix, iz, b), low = b === null || flat ? 0 : b - Math.min(...QUAD.map(([p, q]) => this.corner(ix + p, iz + q, b)));
       if (mk >= 0 && mk < mask.length) { mask[mk] = b === null || flat ? 0 : half(Math.max(1, low + 0.4)); mask[mk + 1] = half(b ?? 0); mask[mk + 2] = half(99); }

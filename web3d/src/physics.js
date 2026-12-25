@@ -52,8 +52,8 @@ export class Physics {
     }
     /** Bản đồ tự xây (map/worldMap.js): đất đắp, nước đào, vật đặt thêm. */
     this.map = null;
-    /** Thành phố đứng trong bản đồ (map/townsite.js): thềm phố, tường nhà. */
-    this.town = null;
+    /** Các thành phố đứng trong bản đồ (map/townsite.js): thềm phố, tường nhà. */
+    this.towns = null;
     this.v = new THREE.Vector3();
     this.d = new THREE.Vector3();
   }
@@ -91,13 +91,13 @@ export class Physics {
     const hit = this.bvh.raycastFirst(this.ray, this.side, 0, 40);
     const b = this.boxes.length ? this.boxTop(x, z, y + from) : null;
     const g = !hit ? b : b === null ? hit.point.y : Math.max(b, hit.point.y);
-    const h = this.map ? this.map.groundAt(x, z, y + from, g) : g, t = this.town?.floor(x, z) ?? null;
+    const h = this.map ? this.map.groundAt(x, z, y + from, g) : g, t = this.towns?.floor(x, z) ?? null;
     return t !== null && t <= y + from && (h === null || t > h) ? t : h;
   }
 
   /** Có chắn ở (x,z) với độ cao hiện tại curY không (vách, hàng rào, bậc quá cao). */
   blocked(p) {
-    if (this.town?.blocked(p.x, p.y, this.curY)) return true;
+    if (this.towns?.blocked(p.x, p.y, this.curY)) return true;
     const h = this.groundAt(p.x, p.y, this.curY);
     if (h === null || this.map?.blocked(p.x, p.y, this.curY, h)) return true;
     // bãi biển, cầu cảng thấp hơn mặt đất cũ (y = 0) còn nằm trong lưới gốc: dò lưới gốc từ trên mặt đó

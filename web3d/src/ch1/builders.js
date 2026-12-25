@@ -11,8 +11,8 @@ import {
 } from './gd.js';
 
 const CHURCH_FRONT = new Vector3(-14.6, 0, -15.4);
-const GRAVEYARD = new Vector3(15, 0, -26.65);
-const VILLAGE_BENCHES = [new Vector2(-3.4, -2.1), new Vector2(14, 27), new Vector2(39, 3), new Vector2(24, -9), new Vector2(17.35, -8.05), new Vector2(-21.28, 9.93), new Vector2(7.2, 24.4), new Vector2(31.7, 8), new Vector2(-2.65, -16.45), new Vector2(41.85, -9.15)];
+const GRAVEYARD = new Vector3(22, 0, 43);     // chỗ mới sau khi lật bản đồ (map/village.js)
+const VILLAGE_BENCHES = [new Vector2(-3.4, -2.1), new Vector2(14, 27), new Vector2(39, 3), new Vector2(24, -9), new Vector2(17.35, -8.05), new Vector2(-21.28, 9.93), new Vector2(12.4, -24.9), new Vector2(31.7, 8), new Vector2(-2.65, -16.45), new Vector2(41.85, -9.15)];
 
 export class Builders extends GdObject {
 

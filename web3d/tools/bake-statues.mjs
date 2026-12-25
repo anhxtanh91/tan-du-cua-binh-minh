@@ -1,11 +1,11 @@
-// Tạc sẵn các bức tượng ở Dawnlight và Sylvalen ra public/map/statues.bin. Chạy lại sau khi sửa tools/statues: node tools/bake-statues.mjs
+// Tạc sẵn các bức tượng ở Dawnlight, Sylvalen và Aurelia ra public/map/statues.bin. Chạy lại sau khi sửa tools/statues: node tools/bake-statues.mjs
 import { writeFileSync } from 'node:fs';
 import * as LIST from './statues/statues.js';
 
 const head = {}, body = [];
 let at = 0;
 const push = (a) => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), pad = Buffer.alloc((4 - (b.length % 4)) % 4); body.push(b, pad); const o = at; at += b.length + pad.length; return o; };
-for (const id of ['human', 'elf', 'dwarf', 'lion', 'aelion']) {
+for (const id of ['human', 'elf', 'dwarf', 'lion', 'aelion', 'guardian']) {
   head[id] = LIST[id]().map(({ P, N, C, F }) => {
     if (P.length > 65535) throw new Error(`${id}: ${P.length} đỉnh, vượt 65535`);
     const lo = [0, 1, 2].map((q) => Math.min(...P.map((p) => p[q]))), size = [0, 1, 2].map((q) => Math.max(...P.map((p) => p[q])) - lo[q]);

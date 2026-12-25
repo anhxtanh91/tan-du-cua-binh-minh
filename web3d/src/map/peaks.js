@@ -6,7 +6,7 @@ import { tex } from '../materials.js';
 
 export const MAX_PEAK = 40;
 const CHUNK = 20;                                    // ô 1 m mỗi cạnh của một mảng lưới
-const key = (ix, iz) => (iz + 1000) * 4096 + ix + 2048;
+const key = (ix, iz) => (iz + 2400) * 4096 + ix + 2048;
 const QUAD = [[0, 0], [1, 0], [0, 1], [1, 1]];
 
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };

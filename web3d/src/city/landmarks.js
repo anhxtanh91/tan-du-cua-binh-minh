@@ -6,11 +6,11 @@ import { propFn } from '../map/props.js';
 import { colonnade, hip, house, pediment, rnd, sign } from './homes.js';
 
 const PI = Math.PI, HALF = PI / 2;
-const steps = (k, w, z, n = 4, h = 0.16, mat = 'ashlar') => { for (let i = 0; i < n; i++) k.box(mat, 0, 0, z + (n - i) * 0.17, w + (n - i) * 0.34, h * (i + 1), (n - i) * 0.34, { t: 0.96 + i * 0.03 }); };
-const dome = (k, mat, x, y, z, r, h = r, o = {}) => { const pts = []; for (let i = 0; i <= 9; i++) { const a = (i / 9) * HALF; pts.push([Math.cos(a) * r, Math.sin(a) * h]); } k.lathe(mat, x, y, z, pts, { n: o.n ?? 18 }); k.rod(GOLD, x, y + h - 0.05, z, 0.05 + r * 0.02, r * 0.3); k.lump(GOLD, x, y + h + r * 0.3, z, 0.09 + r * 0.03); };
-const spire = (k, x, y, z, r, h, mat = 'slates', n = 8) => { k.lathe(mat, x, y, z, [[r, 0], [r * 0.5, h * 0.42], [0.06, h], [0, h]], { n }); k.rod(GOLD, x, y + h - 0.1, z, 0.05, 1); k.box(GOLD, x, y + h + 0.45, z, 0.5, 0.09, 0.09); };
-const windowsRow = (k, xs, y, z, o) => { for (const x of xs) k.window(x, y, z, typeof o === 'function' ? o(x) : o); };
-const span = (n, w) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * (w / n));
+export const steps = (k, w, z, n = 4, h = 0.16, mat = 'ashlar') => { for (let i = 0; i < n; i++) k.box(mat, 0, 0, z + (n - i) * 0.17, w + (n - i) * 0.34, h * (i + 1), (n - i) * 0.34, { t: 0.96 + i * 0.03 }); };
+export const dome = (k, mat, x, y, z, r, h = r, o = {}) => { const pts = []; for (let i = 0; i <= 9; i++) { const a = (i / 9) * HALF; pts.push([Math.cos(a) * r, Math.sin(a) * h]); } k.lathe(mat, x, y, z, pts, { n: o.n ?? 18 }); k.rod(GOLD, x, y + h - 0.05, z, 0.05 + r * 0.02, r * 0.3); k.lump(GOLD, x, y + h + r * 0.3, z, 0.09 + r * 0.03); };
+export const spire = (k, x, y, z, r, h, mat = 'slates', n = 8) => { k.lathe(mat, x, y, z, [[r, 0], [r * 0.5, h * 0.42], [0.06, h], [0, h]], { n }); k.rod(GOLD, x, y + h - 0.1, z, 0.05, 1); k.box(GOLD, x, y + h + 0.45, z, 0.5, 0.09, 0.09); };
+export const windowsRow = (k, xs, y, z, o) => { for (const x of xs) k.window(x, y, z, typeof o === 'function' ? o(x) : o); };
+export const span = (n, w) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * (w / n));
 
 // ------------------------------------------------------------------ vòng ngoài
 /** Lầu Đèn Đỏ: ba tầng gỗ sơn son, hiên cột, đèn lồng, rèm. */

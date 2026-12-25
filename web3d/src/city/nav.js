@@ -1,14 +1,12 @@
 // Va chạm và đường đi trong thành phố: khối chắn băm theo ô cho Kael, lưới 1 m có giá đi lại cho dân (A* chạy rải ra nhiều khung hình).
 import { CELL, G } from './kit.js';
-import { NX, WORLD, height, site } from './site.js';
+import { NH, NW, NX, WORLD, height, site } from './site.js';
 
 const B = 8;                                 // cạnh ô băm khối chắn
-let NW = 0, NH = 0;                           // số ô 1 m của lưới đi lại
 const COST = [0, 1.5, 1.15, 1.2, 1, 1, 1, 1, 2.4, 1.3, 1.8, 1, 1, 1.6];
 
 export class CityWorld {
   constructor(plan) {
-    NW = WORLD.x1 - WORLD.x0; NH = WORLD.z1 - WORLD.z0;
     this.plan = plan;
     this.cells = new Map();
     for (const s of plan.solids) {

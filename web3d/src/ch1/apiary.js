@@ -129,9 +129,9 @@ export class Apiary extends GdObject {
       }
       side.set_st(KEY, 1);
       this.spawn();
-      this.h._toast('Mật Đen • Theo đàn ong qua cổng Tây');
+      this.h._toast('Mật Đen • Theo đàn ong qua cổng Đông');
     } else if (m1 === 1) {
-      await this.h._say([['Orin', 'Qua cổng Tây rồi băng qua cầu. Từ ngã tư trong rừng, đi về phía Rừng Thiêng. Đàn ong sẽ rẽ lên phía bắc, chỗ gốc sồi mục. Cẩn thận cái ngòi của ong chúa đấy.']]);
+      await this.h._say([['Orin', 'Qua cổng Đông rồi băng qua cầu. Từ ngã tư trong rừng, đi về phía Rừng Thiêng. Đàn ong sẽ rẽ lên phía bắc, chỗ gốc sồi mục. Cẩn thận cái ngòi của ong chúa đấy.']]);
     } else if (m1 === 2) {
       await this.h._say([['Orin', 'Về rồi à? Lạ thật... tiếng vo ve quanh chòi ta bỗng nhiên im bặt. Ngươi tìm thấy gì ngoài đó?']]);
       let n = await side._choose(['Đốt tổ ong nhiễm bệnh', 'Đưa Orin xem Hũ Mật Đen', 'Khuyên Orin dọn vào làng']);
@@ -144,7 +144,7 @@ export class Apiary extends GdObject {
       this.reward(n);
     } else if (m1 === 3) {
       if (side.sq(KEY) === 'MOVE' && $int(SaveManager.g('kael_status/current_chapter', 1)) >= 2) {
-        await this.h._say([['Kael', 'Ông nghe tin gì về lính tuần tra không?'], ['Orin', 'Nghe bảo họ chặn cả xe chở mật trước cổng Dawnlight. Cứ men bìa rừng về tây nam. Dân chài vẫn dùng lối ấy để lên đây đổi muối lấy sáp.']]);
+        await this.h._say([['Kael', 'Ông nghe tin gì về lính tuần tra không?'], ['Orin', 'Nghe bảo họ chặn cả xe chở mật trước cổng Dawnlight. Cứ men bìa rừng về đông bắc. Dân chài vẫn dùng lối ấy để lên đây đổi muối lấy sáp.']]);
       } else {
         await this.h._say([['Orin', 'Khi nào hoa nở lại, ta sẽ để dành cho ngươi hũ mật đầu mùa.']]);
       }

@@ -3,7 +3,7 @@ import { SEA, brim } from './sea.js';
 
 const REACH = 260, BLEND = 14, MELD = 8;      // mét: đi ngược dòng xa tới đâu; màu biển tan vào sông; san đáy hai bên cửa
 const NEXT = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
-const at = (ix, iz) => (iz + 1000) * 4096 + ix + 2048, un = (k) => [(k % 4096) - 2048, Math.floor(k / 4096) - 1000];
+const at = (ix, iz) => (iz + 2400) * 4096 + ix + 2048, un = (k) => [(k % 4096) - 2048, Math.floor(k / 4096) - 2400];
 
 /** Loang từ các đỉnh gieo theo khoảng cách (m). go(ix, iz, d): có đi tiếp vào đỉnh này không. */
 function spread(seeds, far, cell, go) {

@@ -5,8 +5,8 @@ import * as THREE from 'three';
 export const TIER = 1.4;                           // cao một tầng, bằng một thềm làng (vừa bậc thang gỗ)
 export const MAX_TIERS = 6;
 const CELL = 0.5;
-const key = (ix, iz) => (iz + 1000) * 4096 + ix + 2048;
-const unkey = (k) => [(k % 4096) - 2048, Math.floor(k / 4096) - 1000];
+const key = (ix, iz) => (iz + 2400) * 4096 + ix + 2048;
+const unkey = (k) => [(k % 4096) - 2048, Math.floor(k / 4096) - 2400];
 const W3 = [1, 2, 1];
 
 export class Mesa {
