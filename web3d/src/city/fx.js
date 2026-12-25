@@ -1,0 +1,29 @@
+// Quầng sáng đèn trên mặt đường, khói bếp và hơi nước nhà tắm của một thành phố; toạ độ tính theo gốc của parent.
+import * as THREE from 'three';
+import { shared } from '../materials.js';
+import { height } from './site.js';
+
+export function townFx(parent, plan, batch) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c), L = plan.lamps, m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false }), L.length);
+  const halo = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false }), L.length);
+  L.forEach(([x, z, y, r, col, wall], i) => { const h = height(x, z); pools.setMatrixAt(i, m.compose(new THREE.Vector3(x, h + 0.05, z), q, new THREE.Vector3(r * 2, 1, r * 1.7))); const e = r > 12 ? 9 : wall ? 0.001 : 1.5, c = new THREE.Color(col ?? '#ff9c3c'); pools.setColorAt(i, c); halo.setColorAt(i, c); halo.setMatrixAt(i, m.compose(new THREE.Vector3(x, y - 0.25, z + 0.3), q, new THREE.Vector3(e, e, e))); });
+  pools.frustumCulled = halo.frustumCulled = false; pools.renderOrder = 1; halo.renderOrder = 4;
+  // khói: mỗi ống khói một cột cụm khói bay lên, vẽ bằng shader nên không tốn CPU
+  const src = [];
+  for (const h of plan.houses) { const k = batch.model(h.id); for (const [x, y, z, kind] of k.smoke) if ((h.x * 7.3 + h.z * 3.1) % 1 < (kind ? 9 : 0.5)) src.push([h.x + x, h.it.y + y, h.z + z, kind ?? 0]); }
+  const N = 6, geo = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1), at = new Float32Array(src.length * N * 4), ph = new Float32Array(src.length * N * 2);
+  src.forEach(([x, y, z, k], i) => { for (let n = 0; n < N; n++) { at.set([x, y, z, n / N], (i * N + n) * 4); ph.set([(i * 0.37) % 1, k], (i * N + n) * 2); } });
+  geo.setIndex(pl.index); geo.setAttribute('position', pl.attributes.position); geo.setAttribute('uv', pl.attributes.uv); geo.setAttribute('iAt', new THREE.InstancedBufferAttribute(at, 4)); geo.setAttribute('iPh', new THREE.InstancedBufferAttribute(ph, 2)); geo.instanceCount = src.length * N;
+  const smokeMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: shared.uTime, tone: { value: new THREE.Color() }, map: { value: tex }, view: { value: new THREE.Vector2() }, kael: shared.uPlayerPos },
+    vertexShader: `attribute vec4 iAt; attribute vec2 iPh; uniform float uTime; uniform vec2 view; uniform vec3 kael; varying vec2 vUv; varying float vA;
+      void main() { float t = fract(uTime * 0.13 + iAt.w + iPh.x), big = 1.0 + iPh.y; vec3 p = iAt.xyz + vec3(sin(uTime * 0.5 + iPh.x * 30.0 + t * 3.0) * 0.25 * t + t * 1.1, t * 3.2, 0.0);
+        vA = step(max(abs(iAt.x - view.x) - 14.0, abs(iAt.z - view.y)), 60.0) * step((modelMatrix * vec4(iAt.xyz, 1.0)).z, kael.z + 1.0) * smoothstep(0.0, 0.12, t) * (1.0 - t) * 0.42; vUv = uv;
+        gl_Position = projectionMatrix * (modelViewMatrix * vec4(p, 1.0) + vec4(position.xy * (0.45 + t * 1.5) * big, 0.0, 0.0)); if (vA <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+    fragmentShader: 'uniform sampler2D map; uniform vec3 tone; varying vec2 vUv; varying float vA; void main() { vec2 q = floor(vUv * 14.0) / 14.0 + 0.035; float a = floor(texture2D(map, q).r * texture2D(map, q).a * 5.0 + 0.5) / 5.0; gl_FragColor = vec4(tone, a * vA); if (gl_FragColor.a < 0.01) discard; }' });
+  const smoke = new THREE.Mesh(geo, smokeMat); smoke.frustumCulled = false; smoke.renderOrder = 5;
+  parent.add(pools, halo, smoke);
+  return { pools, halo, smoke, smokeMat };
+}

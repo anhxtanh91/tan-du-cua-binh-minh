@@ -25,16 +25,33 @@ const css = /* css */`
 const COL = { [G.nước]: [52, 104, 132], [G.cỏ]: [126, 146, 84], [G.đất]: [158, 132, 92], [G.bùn]: [112, 110, 102], [G.cuộiCũ]: [150, 138, 120], [G.cuội]: [178, 172, 160], [G.đáLát]: [198, 188, 166], [G.đáTrắng]: [230, 222, 202], [G.vườn]: [104, 148, 84], [G.cát]: [218, 198, 144], [G.ruộng]: [196, 176, 88], [G.lát]: [160, 160, 162], [G.đáRêu]: [186, 192, 160], [G.rừng]: [82, 116, 66] };
 const PHASE = (h) => (h < 5 ? 'Đêm khuya' : h < 7 ? 'Bình minh' : h < 11 ? 'Buổi sáng' : h < 13.5 ? 'Giữa trưa' : h < 17 ? 'Buổi chiều' : h < 19.5 ? 'Hoàng hôn' : h < 22 ? 'Buổi tối' : 'Đêm khuya');
 
-export class CityHud {
-  constructor(ui, plan, { travel, setTime }) {
-    this.ui = ui; this.plan = plan; this.travel = travel;
+/** Lớp phủ có bong bóng lời dân. */
+export class Bubbles {
+  constructor(ui) {
+    this.ui = ui; this.says = [];
     if (!document.getElementById('ct-css')) { const st = document.createElement('style'); st.id = 'ct-css'; st.textContent = css; document.head.appendChild(st); }
-    const el = this.el = document.createElement('div');
-    el.id = 'ct';
+    this.el = document.createElement('div'); this.el.id = 'ct';
+    ui.root.appendChild(this.el);
+  }
+  /** Bong bóng lời nói trên đầu một người, sống secs giây. */
+  say(p, text, secs = 3.6) {
+    const old = this.says.find((s) => s.p === p);
+    if (old) { old.el.remove(); this.says.splice(this.says.indexOf(old), 1); }
+    const el = document.createElement('div'); el.className = 'ct-say'; el.textContent = text; el.style.width = 'max-content';
+    this.el.appendChild(el); this.says.push({ p, el, left: secs });
+  }
+  bubbles(dt, project) {
+    this.says = this.says.filter((s) => { if ((s.left -= dt) <= 0 || s.p.hidden) { s.el.remove(); return false; } const q = project(s.p.x, s.p.y + 2 * (/girl|boy/.test(s.p.sheet) ? 0.72 : 1), s.p.z); s.el.style.left = q.x + 'px'; s.el.style.top = q.y + 'px'; s.el.style.opacity = Math.min(1, s.left * 4); return true; });
+  }
+  dispose() { this.el.remove(); }
+}
+export class CityHud extends Bubbles {
+  constructor(ui, plan, { travel, setTime }) {
+    super(ui);
+    this.plan = plan; this.travel = travel;
+    const el = this.el;
     el.innerHTML = '<div id="ct-clock"><canvas width="224" height="244"></canvas><div class="t ol"></div><div class="d ol"></div></div><div id="ct-mini"><div class="n ol"></div><canvas width="186" height="186"></canvas></div>';
-    ui.root.appendChild(el);
     this.t = el.querySelector('.t'); this.d = el.querySelector('.d'); this.n = el.querySelector('.n'); this.mini = el.querySelector('#ct-mini canvas'); this.dialCx = el.querySelector('#ct-clock canvas').getContext('2d'); this.dial = new Image(); this.dial.src = BASE + 'ui/ref/clock_dial.png';
-    this.says = [];
     this.base = this.paint();
     const big = this.big = document.createElement('div');
     big.id = 'ct-map';
@@ -96,15 +113,5 @@ export class CityHud {
       g.fillStyle = '#e8402c'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(93, 93, 5, 0, 7); g.fill(); g.stroke();
     }
   }
-  /** Bong bóng lời nói trên đầu một người, sống secs giây. */
-  say(p, text, secs = 3.6) {
-    const old = this.says.find((s) => s.p === p);
-    if (old) { old.el.remove(); this.says.splice(this.says.indexOf(old), 1); }
-    const el = document.createElement('div'); el.className = 'ct-say'; el.textContent = text; el.style.width = 'max-content';
-    this.el.appendChild(el); this.says.push({ p, el, left: secs });
-  }
-  bubbles(dt, project) {
-    this.says = this.says.filter((s) => { if ((s.left -= dt) <= 0 || s.p.hidden) { s.el.remove(); return false; } const q = project(s.p.x, s.p.y + 2 * (/girl|boy/.test(s.p.sheet) ? 0.72 : 1), s.p.z); s.el.style.left = q.x + 'px'; s.el.style.top = q.y + 'px'; s.el.style.opacity = Math.min(1, s.left * 4); return true; });
-  }
-  dispose() { this.el.remove(); this.big.remove(); }
+  dispose() { super.dispose(); this.big.remove(); }
 }

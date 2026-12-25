@@ -1,35 +1,35 @@
-// Mặt bằng trấn Dawnlight: vòng rào gỗ gần tròn rộng gấp bốn làng Peacehaven (89 x 89 m), bốn cổng gỗ, hai con đường thẳng cắt nhau
+// Mặt bằng trấn Dawnlight: vòng rào gỗ gần tròn rộng gấp đôi làng Peacehaven (89 x 89 m), bốn cổng gỗ, hai con đường thẳng cắt nhau
 // ở quảng trường Ba Ngả. Từng là nơi Human, Elf, Dwarf đổi hàng; nay kho rỗng, nửa số nhà đóng ván. x sang đông, z xuống nam, mét.
 import { CELL, G, fillKit, planKit } from '../city/kit.js';
 import { SIZE } from './buildings.js';
 import { GATE, SEG, WALK } from './palisade.js';
 
 const PI = Math.PI, HALF = PI / 2;
-export const WORLD = { x0: -172, x1: 172, z0: -150, z1: 150 };
+export const WORLD = { x0: -140, x1: 140, z0: -123, z1: 123 };
 const NX = (WORLD.x1 - WORLD.x0) / CELL, NZ = (WORLD.z1 - WORLD.z0) / CELL;
-/** Vòng rào: nửa rộng A, nửa sâu B. Diện tích PI * A * B = 31.700 m2, Peacehaven là 7.921 m2. */
-export const A = 112, B = 90;
+/** Vòng rào: nửa rộng A, nửa sâu B. Diện tích PI * A * B = 15.800 m2, Peacehaven là 7.921 m2. */
+export const A = 80, B = 63;
 /** Khoảng cách (gần đúng) có dấu tới hàng rào: âm là bên trong. */
 export const edge = (x, z) => { const f = Math.hypot(x / A, z / B); return f < 1e-6 ? -B : (f * (f - 1)) / Math.hypot(x / A / A, z / B / B); };
 export const DIRS = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 export const GATES = { N: 'Cổng Peacehaven', E: 'Cổng Aurelia', S: 'Cổng Sylvalen', W: 'Cổng Bến Cảng' };
 /** Hẻm dọc. */
-const LANES = [-98, -74, -50, -26, 26, 50, 74, 98];
+const LANES = [-50, -26, 26, 50];
 
 /** Hai thềm đá trắng của các nhà buôn giàu ở phía bắc, bậc xuống đường cái và đường ngang. */
 const H = 1.4, L = H * 2;
 export const TERRACES = [-1, 1].map((e) => {
-  const [x0, x1] = e < 0 ? [-58, -8] : [8, 58], t = { x0, x1, z0: -66, z1: -30, h: H, side: 'giữa', south: 1 }, m = (x0 + x1) / 2;
+  const [x0, x1] = e < 0 ? [-42, -8] : [8, 42], t = { x0, x1, z0: -47, z1: -30, h: H, side: 'giữa', south: 1 }, m = (x0 + x1) / 2;
   t.steps = [{ x0: m - 3, x1: m + 3, z0: t.z1 - L, z1: t.z1, w: 3, L, dir: 'S' }];
-  for (const s of [-1, 1]) t.steps.push({ x0: s < 0 ? x0 : x1 - L, x1: s < 0 ? x0 + L : x1, z0: -51.9, z1: -48.5, w: 1.7, L, dir: s < 0 ? 'W' : 'E' });
+  for (const s of [-1, 1]) t.steps.push({ x0: s < 0 ? x0 : x1 - L, x1: s < 0 ? x0 + L : x1, z0: -36.2, z1: -32.8, w: 1.7, L, dir: s < 0 ? 'W' : 'E' });
   return t;
 });
 const inside = (q, x, z) => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1;
 export const height = (x, z) => { for (const t of TERRACES) if (inside(t, x, z)) { const q = t.steps.find((s) => inside(s, x, z)); return q ? t.h * Math.min(1, (q.dir === 'S' ? q.z1 - z : q.dir === 'E' ? q.x1 - x : x - q.x0) / q.L) : t.h; } return 0; };
 
-export const zone = (x, z) => (z < -29 ? (Math.abs(x) < 59 && z > -68 ? 'thềm' : 'bắc') : x < -51 ? 'tây' : x > 51 ? 'đông' : z > 20 ? 'nam' : 'tâm');
+export const zone = (x, z) => (z < -29 ? (Math.abs(x) < 44.5 && z > -49 ? 'thềm' : 'bắc') : x < -51 ? 'tây' : x > 51 ? 'đông' : z > 20 ? 'nam' : 'tâm');
 export function district(x, z) {
-  if (edge(x, z) > 0) return Math.abs(x) < 14 && z < -100 ? 'Trạm Kiểm Soát' : 'Ngoài trấn Dawnlight';
+  if (edge(x, z) > 0) return 'Ngoài trấn Dawnlight';
   if (Math.abs(x) < 26 && z > -16 && z < 21) return 'Quảng Trường Ba Ngả';
   return { thềm: 'Thềm Nhà Buôn', bắc: 'Xóm Cổng Bắc', tây: 'Khu Kho Bãi', đông: 'Phố Thợ', nam: 'Xóm Nam', tâm: 'Phố Chợ Cũ' }[zone(x, z)];
 }
@@ -39,10 +39,10 @@ const RED = '#8a5546', SLATE = '#5f6a78', BROWN = '#765c46', DARK = '#5c5652', M
 const PLACED = [
   ['thương hội', -13.6, -15, { roof: RED, front: 3 }], ['toà thị chính', 14.4, -15, { roof: SLATE, front: 3 }], ['ngân hàng', -38, -6, { roof: SLATE, front: 1.5 }], ['nhà hát', 38, -6, { roof: RED, front: 1.5 }],
   ['trọ', -38, 12.2, { roof: BROWN, front: 6 }], ['nhà nguyện', 33.6, 14.4, { roof: SLATE, front: 5 }], ['đồn vệ binh', 43.4, 13, { roof: SLATE, front: 5, size: [11.4, 7] }],
-  ['kho lông thú', -61.6, -6, { roof: BROWN, front: 1.5 }], ['kho quặng', -84.6, -6, { roof: RED, front: 1.5 }], ['kho chung', -61.6, -20.6, { roof: DARK, front: 4 }], ['chuồng ngựa', -61.6, 11.5, { roof: BROWN, front: 5 }], ['quán rượu', -86, 12.5, { roof: BROWN, front: 5 }],
-  ['nhà buôn dwarf', 61.8, -6, { front: 1.5 }], ['lò rèn', 62, 12, { roof: SLATE, front: 5 }], ['nhà buôn elf', 14, 63, { front: 5 }],
+  ['kho lông thú', -61.6, -6, { roof: BROWN, front: 1.5 }], ['kho chung', -40, 34, { roof: DARK, front: 4 }], ['chuồng ngựa', -61.6, 11.5, { roof: BROWN, front: 5 }], ['quán rượu', -14.5, 35, { roof: BROWN, front: 5 }],
+  ['nhà buôn dwarf', 61.8, -6, { front: 1.5 }], ['lò rèn', 62, 12, { roof: SLATE, front: 5 }], ['nhà buôn elf', 14, 46.5, { front: 4 }],
   // dinh thự trên thềm
-  ...[-1, 1].flatMap((e) => [['dinh thự 1', 48.6], ['dinh thự 2', 32.2], ['dinh thự 3', 15.6]].flatMap(([id, x], i) => [[id + (['hoang', 'cũ', 'hoang'][(i + (e > 0 ? 1 : 0)) % 3] === 'cũ' ? ' cũ' : ' hoang'), e * x, -53.6], [['dinh thự 3', 'dinh thự 1', 'dinh thự 2'][i] + ((i + (e > 0 ? 2 : 0)) % 3 === 2 ? ' cũ' : ' hoang'), e * [48.8, 33.2, 17][i], -37.6]]).map(([id, x, f]) => [id, x, f, { roof: [BLUE, SLATE, MOSS][Math.abs(Math.round(x)) % 3], front: 4.6, manor: 1 }])),
+  ...[['dinh thự 3 cũ', -17.4], ['dinh thự 1 hoang', -34], ['dinh thự 2 hoang', 17.6], ['dinh thự 1 cũ', 34.2]].map(([id, x], i) => [id, x, -37.2, { roof: [BLUE, SLATE, MOSS][i % 3], front: 4, manor: 1 }]),
 ];
 const WASH = ['#c9b996', '#bda98a', '#b4b2a2', '#c4a792', '#a9b0ae', '#c2b48c'], ROOFS = [RED, BROWN, DARK, MOSS, SLATE, '#80604a'];
 /** Nhà của từng khu và phần nhà bỏ hoang. */
@@ -54,8 +54,8 @@ const MIX = {
   nam: { gone: 0.36, live: ['nhà thợ 1', 'nhà thợ 4', 'nhà thợ 2', 'phố 9', 'nhà thợ 5', 'nhà thợ 3'], dead: ['phố 2', 'nhà thợ 1', 'phố 5', 'nhà thợ 4', 'phố 3'] },
 };
 /** Mặt trước của các dãy nhà; đường cái đông tây chạy ở z = 0. */
-const ROWS = [-76.5, -65, -53.5, -42, -30.5, -18, -6, 12, 23.5, 35, 46.5, 58, 69.5, 80];
-const WELLS = [[-3.2, 40], [-86, 33], [86, 33], [-70, -38], [72, -38]];
+const ROWS = [-42, -30.5, -18, -6, 12, 23.5, 35, 46.5];
+const WELLS = [[-3.2, 40], [-57, 28], [57, 28], [-48, -37], [48, -37]];
 
 export function makePlan(seed = 23) {
   const kit = planKit({ WORLD, NX, NZ, height, seed, sizeOf: SIZE, ringOf: () => 0 }), { P, rnd, pick, spot, keep, built, none, free, solid, round, put, paint, disc, terrace, house } = kit;
@@ -66,9 +66,9 @@ export function makePlan(seed = 23) {
     const x = WORLD.x0 + (i + 0.5) * CELL, z = WORLD.z0 + (j + 0.5) * CELL, d = edge(x, z), q = zone(x, z);
     P.ground[j * NX + i] = d > 2.4 ? G.cỏ : d > -7 ? G.đất : q === 'thềm' ? G.vườn : q === 'tây' || q === 'nam' ? G.đất : G.cỏ;
   }
-  paint(-3.6, -150, 3.6, -B, G.đất); paint(-3, B, 3, 150, G.đất, (x, z) => Math.abs(x + Math.sin(z * 0.3)) < 2.4); paint(-172, -3.6, -A, 3.6, G.đất); paint(A, -3.6, 172, 3.6, G.đất);
-  paint(-4.2, -B - 3, 4.2, B + 3, G.cuộiCũ); paint(-A - 3, -4.2, A + 3, 4.2, G.cuộiCũ); paint(-59, -28.8, 59, -24.4, G.cuộiCũ);
-  keep(-4.8, -B - 12, 4.8, B + 12); keep(-A - 12, -4.4, A + 12, 4.4); keep(-59, -29, 59, -24.2);
+  paint(-3.6, WORLD.z0, 3.6, -B, G.đất); paint(-3, B, 3, WORLD.z1, G.đất, (x, z) => Math.abs(x + Math.sin(z * 0.3)) < 2.4); paint(WORLD.x0, -3.6, -A, 3.6, G.đất); paint(A, -3.6, WORLD.x1, 3.6, G.đất);
+  paint(-4.2, -B - 3, 4.2, B + 3, G.cuộiCũ); paint(-A - 3, -4.2, A + 3, 4.2, G.cuộiCũ); paint(-55, -28.8, 55, -24.4, G.cuộiCũ);
+  keep(-4.8, -B - 12, 4.8, B + 12); keep(-A - 12, -4.4, A + 12, 4.4); keep(-55, -29, 55, -24.2);
   paint(-25, -15, 25, 20, G.đáLát); keep(-25, -15, 25, 20.4);
   for (const g of 'NESW') { const [dx, dz] = DIRS[g], x = dx * A, z = dz * B; keep(x - (dx ? 12 : 10), z - (dz ? 11 : 9), x + (dx ? 12 : 10), z + (dz ? 11 : 9)); }
 
@@ -94,9 +94,8 @@ export function makePlan(seed = 23) {
   for (const g of 'NESW') {
     const [dx, dz] = DIRS[g], x = dx * A, z = dz * B, m = (GATE.pass + GATE.half) / 2 + 0.1, hw = (GATE.half - GATE.pass) / 2 + 0.05;
     P.items.push({ id: `cổng 3${g}`, x, z, y: 0, ry: Math.atan2(dx, dz), roof: BROWN, wall: 3, block: { wall: 1, hw: dx ? 2.4 : GATE.half, hd: dx ? GATE.half : 2.4, low: 0.77 } });
-    P.gates.push({ r: 3, g, x, z, name: GATES[g] + (g === 'S' ? ' (đóng)' : ''), text: GATES[g].replace('Cổng ', 'Cổng|'), nx: dx, nz: dz, shut: g === 'S' });
+    P.gates.push({ r: 3, g, x, z, name: GATES[g], text: GATES[g].replace('Cổng ', 'Cổng|'), nx: dx, nz: dz });
     for (const e of [-1, 1]) solid(x + (dx ? 0 : e * m), z + (dz ? 0 : e * m), dx ? 2 : hw, dx ? hw : 2, 0, 8);
-    if (g === 'S') solid(0, B - 0.6, GATE.pass + 0.2, 1, 0, 4);
     for (const e of [-1, 1]) P.lamps.push([x + dx * 2.4 + (dx ? 0 : e * 2.8), z + dz * 2.4 + (dz ? 0 : e * 2.8), 2.6, 4.4]);
   }
 
@@ -108,9 +107,9 @@ export function makePlan(seed = 23) {
     h.manor = !!o.manor;
     if (o.manor) { P.houses.pop(); P.houses.push(h); h.mark = false; } else P.marks.push(h);
   }
-  TERRACES.forEach((t) => { terrace(t); for (const z of [-50.2, -34.2]) paint(t.x0 + 1, z - 1.6, t.x1 - 1, z + 1.6, G.đáLát); paint((t.x0 + t.x1) / 2 - 3, -36, (t.x0 + t.x1) / 2 + 3, -30, G.đáLát); for (const q of t.steps) if (q.dir !== 'S') paint(q.x0, q.z0, q.x1, q.z1, G.đáLát); keep(t.x0, t.z0, t.x1, t.z1); });
+  TERRACES.forEach((t) => { terrace(t); paint(t.x0 + 1, -36.2, t.x1 - 1, -32.8, G.đáLát); paint((t.x0 + t.x1) / 2 - 3, -36, (t.x0 + t.x1) / 2 + 3, -30, G.đáLát); for (const q of t.steps) if (q.dir !== 'S') paint(q.x0, q.z0, q.x1, q.z1, G.đáLát); keep(t.x0, t.z0, t.x1, t.z1); });
   for (const [x, z] of WELLS) keep(x - 3.2, z - 2.6, x + 3.2, z + 4.4);
-  keep(-93, 17.5, -53, 30);          // bãi xe của các đoàn buôn, nay vắng
+  keep(-66, 17.5, -53, 25);          // bãi xe của các đoàn buôn, nay vắng
 
   // ------------------------------------------------------------ các dãy nhà liền vách
   const ok = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].every(([x, z]) => edge(x, z) < -7.6), STREET = { tâm: G.cuộiCũ, bắc: G.cuộiCũ, đông: G.cuộiCũ, tây: G.đất, nam: G.đất };
@@ -171,23 +170,21 @@ export function makePlan(seed = 23) {
   for (const [x, z] of [[-10.6, 0.4], [10.6, 6], [0.8, 16.6], [-20, -13.4], [20, -13.2]]) put('nắp cống', x, z, {}, 0);
 
   // ------------------------------------------------------------ khu kho bãi, phố thợ, xóm
-  for (const [x, z, id, b] of [[-88, 21, 'xe gãy', [1.8, 1]], [-79, 25, 'xe mui', [1.7, 0.8]], [-70, 21, 'xe gãy', [1.8, 1]], [-61, 26, 'xe ngựa', [2.9, 0.75]], [-83, 28, 'xe bò', [1.6, 0.8]], [-57, 20.5, 'cỏ khô', 0.9], [-74, 28.4, 'chồng hòm', 0.8], [-92, 27, 'gỗ cọc', [1.8, 0.7]], [-66, 28.6, 'máng nước', [1, 0.4]]]) put(id, x, z, {}, b);
-  for (const [x, z] of [[-79, 27.4], [-61, 24], [-66, 25], [-73, 23.4]]) spot('bãi', x, z, { dir: 4 });
-  for (const [x, z] of [[-55.4, -18.6], [-68.4, -18.4]]) spot('kho', x, z, { dir: 4 }); put('đống hàng', -57.5, -17.4, {}, [1.9, 0.7]); put('chồng thùng', -65.6, -17.6, {}, 0.8);
-  for (const [x, z, id] of [[-57.8, -4.9, 'chồng hòm'], [-90, -4.9, 'ván mục'], [57.6, -4.9, 'ván mục']]) put(id, x, z, {}, 0.7);
+  for (const [x, z, id, b] of [[-63.4, 19.4, 'xe gãy', [1.8, 1]], [-56.4, 19.4, 'xe mui', [1.7, 0.8]], [-60.6, 23.8, 'xe ngựa', [2.9, 0.75]], [-54.6, 23.4, 'cỏ khô', 0.9]]) put(id, x, z, {}, b);
+  for (const [x, z] of [[-60, 20.6], [-60.6, 21.9], [-57, 21.6], [-56.8, 23.4]]) spot('bãi', x, z, { dir: 4 });
+  for (const [x, z] of [[-34.6, 36], [-45.6, 36.2]]) spot('kho', x, z, { dir: 4 }); put('đống hàng', -36, 37.2, {}, [1.9, 0.7]); put('chồng thùng', -44, 37, {}, 0.8);
+  for (const [x, z, id] of [[-57.8, -4.9, 'chồng hòm'], [57.6, -4.9, 'ván mục']]) put(id, x, z, {}, 0.7);
   for (const [x, z] of WELLS) { put('giếng mái', x, z, {}, 0.9); for (const [dx, dz, dir] of [[1.5, 0.5, 2], [-1.5, 0.5, 6], [0.4, 1.7, 4]]) spot('giếng', x + dx, z + dz, { dir }); spot('dạo', x, z + 3); }
-  for (const x of [-94, -80, -66, -52, -40, 40, 52, 66, 80, 94]) for (const e of [-1, 1]) if (e > 0 || Math.abs(x) > 90) lamp(x + (e < 0 ? 5 : 0), e * 4.8);
-  for (const z of [-80, -70, -46, -34, 28, 40, 52, 66, 80]) for (const e of [-1, 1]) if (e * z % 4 || e > 0) lamp(e * 5, z);
-  for (const c of LANES) for (const z of [-36, -12, 28.6, 51.6]) if (edge(c, z) < -9 && free(c + 0.8, z - 0.6, c + 2, z + 0.6) && none(built, c + 0.8, z - 0.8, c + 2.2, z + 0.8)) lamp(c + 1.4, z);
+  for (const x of [-66, -52, -40, 40, 52, 66]) lamp(x, 4.8);
+  for (const z of [-50, -42, -34, 28, 36, 52]) for (const e of [-1, 1]) if (e * z % 4 || e > 0) lamp(e * 5, z);
+  for (const c of LANES) for (const z of [-12, 28.6, 41]) if (edge(c, z) < -9 && free(c + 0.8, z - 0.6, c + 2, z + 0.6) && none(built, c + 0.8, z - 0.8, c + 2.2, z + 0.8)) lamp(c + 1.4, z);
   for (const [x, z] of P.stairLamps) lamp(x, z);
 
-  // ------------------------------------------------------------ ngoài rào: trạm kiểm soát, xe đổ, rừng thông
-  put('thanh chắn', 2.4, -112, {}, 0); solid(4.3, -112, 2.1, 0.3); put('chòi lính', -5.6, -110.6, { roof: DARK }, [0.95, 0.9]); put('chậu lửa', -3.8, -108.6, {}, 0.35); P.lamps.push([-3.8, -108.6, 1.5, 4.5]); spot('chốt', -2, -110.4, { dir: 4 }); spot('chốt', 0.2, -113.4, { dir: 4 }); spot('chốt', -4, -107.4, { dir: 2 });
-  P.marks.push({ id: 'chòi lính', x: -5.6, z: -110.6, w: 1.8, d: 1.8, front: -109.7, ry: 0, mark: true, it: P.items.find((q) => q.id === 'chòi lính'), ring: 0, zone: '', prop: 1 });
-  put('bảng đón khách', -8, -B - 7.5, { ry: 0.1, roof: BROWN }, [2.4, 0.3]); put('bảng đón khách', A + 9, 7, { ry: -0.25, roof: BROWN }, [2.4, 0.3]);
-  put('xe gãy', 7, 104, { ry: 0.7 }, 1.4); put('xe gãy', -128, 6.5, { ry: -0.2 }, [1.8, 1]); put('gỗ cọc', 13, -B - 8, {}, [1.8, 0.7]); put('gỗ cọc', 17.5, -B - 6, {}, [1.8, 0.7]); put('ván mục', 4, 97, {}, 0); for (const [x, z] of [[-2.4, 99], [0, 101], [2, 98.4]]) put('bụi', x, z, {}, 0.4);
-  for (let i = 0; i < 3000; i++) { const x = -168 + rnd() * 336, z = -147 + rnd() * 294, d = edge(x, z), south = z > 60; if (d < (south ? 7 : 10) || (Math.abs(x) < 8 && z < 0) || Math.abs(z) < 8 || (Math.abs(x) < 4 && z < 112)) continue; const far = d > 20; put(pick(far || south ? ['cây thông to', 'cây thông', 'cây thông', 'cây sồi', 'cây thông to'] : ['cây sồi', 'bụi', 'khóm cỏ', 'khóm cỏ', 'cây dương']), x, z, { s: 0.8 + rnd() * 0.45 }, d > 10 ? 0.4 : 0); }
-  for (let i = 0; i < 700; i++) { const q = rnd() * PI * 2, k = 1.05 + rnd() * 0.32, x = Math.cos(q) * A * k, z = Math.sin(q) * B * k; if (Math.abs(x) < 4.6 || Math.abs(z) < 4.6 || Math.abs(x) > 164 || Math.abs(z) > 140) continue; put(pick(['khóm cỏ', 'khóm cỏ', 'bụi', 'khóm bụi', 'khóm cỏ']), x, z, { s: 0.6 + rnd() * 0.6 }); }
+  // ------------------------------------------------------------ ngoài rào: bảng đón khách, xe đổ, rừng thông
+  put('bảng đón khách', 8.5, -B - 7.5, { ry: -0.1, roof: BROWN }, [2.4, 0.3]); put('bảng đón khách', A + 9, 7, { ry: -0.25, roof: BROWN }, [2.4, 0.3]);
+  put('xe gãy', 7, B + 14, { ry: 0.7 }, 1.4); put('xe gãy', -A - 16, 6.5, { ry: -0.2 }, [1.8, 1]); put('gỗ cọc', 14.5, -B - 8, {}, [1.8, 0.7]); put('gỗ cọc', 18.5, -B - 5, {}, [1.8, 0.7]);
+  for (let i = 0; i < 2000; i++) { const x = -136 + rnd() * 272, z = -120 + rnd() * 240, d = edge(x, z), south = z > 42; if (d < (south ? 7 : 10) || (Math.abs(x) < 8 && z < 0) || Math.abs(z) < 8 || (Math.abs(x) < 4 && z < B + 22)) continue; const far = d > 20; put(pick(far || south ? ['cây thông to', 'cây thông', 'cây thông', 'cây sồi', 'cây thông to'] : ['cây sồi', 'bụi', 'khóm cỏ', 'khóm cỏ', 'cây dương']), x, z, { s: 0.8 + rnd() * 0.45 }, d > 10 ? 0.4 : 0); }
+  for (let i = 0; i < 500; i++) { const q = rnd() * PI * 2, k = 1.05 + rnd() * 0.32, x = Math.cos(q) * A * k, z = Math.sin(q) * B * k; if (Math.abs(x) < 4.6 || Math.abs(z) < 4.6 || Math.abs(x) > 134 || Math.abs(z) > 118) continue; put(pick(['khóm cỏ', 'khóm cỏ', 'bụi', 'khóm bụi', 'khóm cỏ']), x, z, { s: 0.6 + rnd() * 0.6 }); }
   for (let i = 0; i < 4; i++) for (const e of [-1, 1]) { const x = A + 17 + i * 6.4, z = e * 14; put(i % 2 ? 'ruộng rau' : 'ruộng lúa', x, z); paint(x - 2.6, z - 2.6, x + 2.6, z + 2.6, G.ruộng); spot('ruộng', x, z + 3, { dir: 4 }); }
 
   dress(P, { rnd, pick, put, paint, disc, arches });
@@ -199,12 +196,12 @@ export function makePlan(seed = 23) {
 /** Lấp mọi khoảng trống: vườn rau trên nền nhà cũ, bồn hoa bỏ hoang, cỏ dại, hàng hỏng, dây leo. */
 function dress(P, { rnd: r, pick, put, paint, disc }) {
   const { busy, mark, reserve, load, scatter } = fillKit(P, { WORLD, NX, NZ, rnd: r });
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = WORLD.x0 + (i + 0.5) * CELL, z = WORLD.z0 + (j + 0.5) * CELL, d = edge(x, z); if (d > -2.6 || (d > -5.8 && d < -3.6) || Math.abs(x) < 4.4 || Math.abs(z) < 4.4 || (z > -28.6 && z < -25 && Math.abs(x) < 59) || LANES.some((l) => Math.abs(l - x) < 1.2)) busy[j * NX + i] = 1; }
-  for (const q of TERRACES) { mark(q.x0 - 0.8, q.z1 - 0.8, q.x1 + 0.8, q.z1 + 0.8); mark(q.x0 - 0.8, q.z0 - 2.6, q.x1 + 0.8, q.z0 + 0.8); for (const x of [q.x0, q.x1]) mark(x - 0.8, q.z0, x + 0.8, q.z1); for (const z of [-50.2, -34.2]) mark(q.x0, z - 1.3, q.x1, z + 1.3); for (const b of q.steps) mark(b.x0 - (b.dir === 'S' ? 0.6 : 3), b.z0 - (b.dir === 'S' ? 3 : 0.6), b.x1 + (b.dir === 'S' ? 0.6 : 3), b.z1 + (b.dir === 'S' ? 3 : 0.6)); }
-  reserve(); mark(-25, -15, 25, 20.4); mark(-93, 18, -53, 29.6);
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = WORLD.x0 + (i + 0.5) * CELL, z = WORLD.z0 + (j + 0.5) * CELL, d = edge(x, z); if (d > -2.6 || (d > -6.2 && d < -4) || Math.abs(x) < 4.4 || Math.abs(z) < 4.4 || (z > -28.6 && z < -25 && Math.abs(x) < 55) || LANES.some((l) => Math.abs(l - x) < 1.2)) busy[j * NX + i] = 1; }
+  for (const q of TERRACES) { mark(q.x0 - 0.8, q.z1 - 0.8, q.x1 + 0.8, q.z1 + 0.8); mark(q.x0 - 0.8, q.z0 - 2.6, q.x1 + 0.8, q.z0 + 0.8); for (const x of [q.x0, q.x1]) mark(x - 0.8, q.z0, x + 0.8, q.z1); mark(q.x0, -35.8, q.x1, -33.2); for (const b of q.steps) mark(b.x0 - (b.dir === 'S' ? 0.6 : 3), b.z0 - (b.dir === 'S' ? 3 : 0.6), b.x1 + (b.dir === 'S' ? 0.6 : 3), b.z1 + (b.dir === 'S' ? 3 : 0.6)); }
+  reserve(); mark(-25, -15, 25, 20.4); mark(-66, 18, -53, 24.6);
   for (const h of P.houses) mark(h.x - h.w / 2 - 0.4, h.front, h.x + h.w / 2 + 0.4, h.front + (h.manor ? 2 : h.mark ? 3 : 3.6));
   const zoneAt = (x, z) => { const d = edge(x, z); return d < -2.6 ? zone(x, z) : ''; }, ALL = ['tâm', 'bắc', 'tây', 'đông', 'nam'];
-  load(zoneAt, [-111, -89, 111, 89]);
+  load(zoneAt, [1 - A, 1 - B, A - 1, B - 1]);
   const lawn = (x, z, w, d, t = G.vườn) => paint(x - w / 2, z - d / 2, x + w / 2, z + d / 2, t, (a, b) => (Math.abs(a - x) / (w / 2)) ** 4 + (Math.abs(b - z) / (d / 2)) ** 4 < 1.05);
   const weeds = (x, z, w, d, n) => { for (let i = 0; i < n; i++) put(pick(['khóm cỏ', 'khóm cỏ', 'bụi', 'khóm cỏ']), x + (r() - 0.5) * w, z + (r() - 0.5) * d, { s: 0.55 + r() * 0.5 }); };
 
@@ -227,7 +224,7 @@ function dress(P, { rnd: r, pick, put, paint, disc }) {
   for (let i = 0; i < 90; i++) { const x = (r() - 0.5) * 48, z = -14 + r() * 33; if (!P.solids.some((o) => Math.abs(o.x - x) < (o.r ?? o.hw) + 0.3 && Math.abs(o.z - z) < (o.r ?? o.hd) + 0.3)) put('khóm cỏ', x, z, { s: 0.35 + r() * 0.35 }); }
   // ---- lòng đường: lá khô dồn thành đám, nắp cống, xe đẩy và thùng hoa sát mép
   for (const z of ROWS) for (let x = -A + 6; x < A - 6; x += 5 + r() * 5) { const q = z + 2.3 + r() * 1.6; if (edge(x, q) > -6 || P.solids.some((o) => Math.abs(o.x - x) < (o.r ?? o.hw) + 0.8 && Math.abs(o.z - q) < (o.r ?? o.hd) + 0.8)) continue; const n = r(); put(n < 0.75 ? `lá rụng ${n < 0.4 ? 0 : 1}` : 'nắp cống', x, q, { ry: n < 0.75 ? r() * 6 : 0, s: 0.75 + r() * 0.5 }, 0); }
-  for (const e of [-1, 1]) for (let z = -76; z < 80; z += 6 + r() * 5) if (Math.abs(z) > 22) put(`lá rụng ${r() < 0.5 ? 0 : 1}`, e * (2.6 + r() * 1.2), z, { ry: r() * 6 }, 0);
+  for (const e of [-1, 1]) for (let z = 14 - B; z < B - 10; z += 6 + r() * 5) if (Math.abs(z) > 22) put(`lá rụng ${r() < 0.5 ? 0 : 1}`, e * (2.6 + r() * 1.2), z, { ry: r() * 6 }, 0);
   // ---- mặt nhà
   for (const h of P.houses) {
     const first = P.items.length, big = h.mark || h.manor;
@@ -236,5 +233,5 @@ function dress(P, { rnd: r, pick, put, paint, disc }) {
   }
   for (const q of TERRACES) for (let x = q.x0 + 1.5; x < q.x1 - 1; x += 1.4 + r() * 2) if (!q.steps.some((b) => b.dir === 'S' && x > b.x0 - 1.4 && x < b.x1 + 1.4)) put(pick(['khóm bụi', 'khóm cỏ', 'bụi']), x, q.z1 + 0.55, { s: 0.6 + r() * 0.35 });
   // ---- hai bên chân rào gỗ
-  for (let i = 0; i < 420; i++) { const a = r() * PI * 2, out = r() < 0.5, k = out ? 1 + (1.6 + r() * 2.4) / 100 : 1 - (2.6 + r() * 1) / 100, x = Math.cos(a) * A * k, z = Math.sin(a) * B * k; if (Math.abs(x) < 8 || Math.abs(z) < 8 || P.solids.some((o) => o.hw === 2.15 && Math.abs(o.x - x) < 2.6 && Math.abs(o.z - z) < 2.6)) continue; put(pick(['khóm cỏ', 'bụi', 'khóm cỏ', 'khóm bụi']), x, z, { s: 0.6 + r() * 0.5 }); }
+  for (let i = 0; i < 300; i++) { const a = r() * PI * 2, out = r() < 0.5, k = out ? 1 + (1.6 + r() * 2.4) / 70 : 1 - (2.6 + r() * 1) / 70, x = Math.cos(a) * A * k, z = Math.sin(a) * B * k; if (Math.abs(x) < 8 || Math.abs(z) < 8 || P.solids.some((o) => o.hw === 2.15 && Math.abs(o.x - x) < 2.6 && Math.abs(o.z - z) < 2.6)) continue; put(pick(['khóm cỏ', 'bụi', 'khóm cỏ', 'khóm bụi']), x, z, { s: 0.6 + r() * 0.5 }); }
 }

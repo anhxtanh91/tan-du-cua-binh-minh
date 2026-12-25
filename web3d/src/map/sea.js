@@ -113,7 +113,7 @@ export function seaMaterial() {
   return water = m;
 }
 /** Cát của bãi biển phía tây; mép trong lởm chởm tan vào cỏ. */
-function sandMaterial(x0, ground) {
+function sandMaterial(x0) {
   return customLambert({ tSand: { value: tex('hd2d/ground/sand.png', true) }, uCoast: { value: x0 } }, /* glsl */`
     vec2 ws = vWpos.xz;
     float j = (vnoise(ws * 0.35) - 0.5) * 3.2 + (vnoise(ws * 1.7) - 0.5) * 1.2 + (hsh(floor(ws * 56.0)) - 0.5) * 0.5;
@@ -122,7 +122,7 @@ function sandMaterial(x0, ground) {
     vec3 c = texture2D(tSand, vec2(ws.x, -ws.y) * 0.25).rgb * mix(0.74, 1.0, 1.0 - smoothstep(4.6, 5.2, inland) * 0.9);
     // ẩm và sẫm dần theo độ sâu, cùng công thức với damp() để chỗ nối không lộ vệt
     float wet = clamp((-${SEA.toFixed(2)} - vWpos.y) * 0.8 + 0.16 * smoothstep(${(SEA * 0.5).toFixed(2)}, ${(SEA * 0.72).toFixed(2)}, -vWpos.y), 0.0, 0.85);
-    diffuseColor.rgb = mix(c, c * vec3(0.12, 0.26, 0.28), wet) * forest_shadow(ws);`, { ground });
+    diffuseColor.rgb = mix(c, c * vec3(0.12, 0.26, 0.28), wet) * forest_shadow(ws);`);
 }
 
 /**
@@ -172,8 +172,6 @@ export function buildCoast(zone, x0, cell, z0, z1) {
     });
     return m;
   };
-  // bãi cát phủ lên cỏ 8 m trong bờ, rồi dốc xuống đáy
-  grid(x0, x0 + 8, 1, z0, z1, 1, () => ({ y: 0.03 }), sandMaterial(x0, true), true);
   // 8 m sát mép chia dày bằng lưới địa hình để khớp từng đỉnh; đỉnh ngoài cùng của dải dày nằm đúng trên cạnh của dải thưa
   const HEM = x0 - 8, thin = rows(260), step = (z1 - z0) / thin;
   const hem = (f) => (x, z) => {
@@ -183,8 +181,8 @@ export function buildCoast(zone, x0, cell, z0, z1) {
     return o;
   };
   const sand = (x, z) => { const o = q(x, z), d = bed(x, z, o); return { y: 0.03 * (x === x0 && d < 0.01) - d }; };
-  grid(x0 - 24, HEM, 22, z0, z1, thin, sand, sandMaterial(x0, false), true);
-  grid(HEM, x0, 12, z0, z1, N, hem(sand), sandMaterial(x0, false), true);
+  grid(x0 - 24, HEM, 22, z0, z1, thin, sand, sandMaterial(x0), true);
+  grid(HEM, x0, 12, z0, z1, N, hem(sand), sandMaterial(x0), true);
   const s = (x, z) => { const o = q(x, z); return { y: -SEA, shore: o, deep: bed(x, z, o) - SEA, calm: mouth && x > HEM ? still[Math.min(N, Math.max(0, Math.round((z + Z) / cell)))] * (1 - (x0 - x) / 8) : 0 }; };
   grid(x0 - 40, HEM, 58, z0, z1, thin, s, seaMaterial()).renderOrder = -1;
   grid(HEM, x0, 14, z0, z1, N, hem(s), seaMaterial()).renderOrder = -1;

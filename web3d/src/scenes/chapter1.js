@@ -23,6 +23,8 @@ import { LAND, buildFrontier, extendData } from '../map/frontier.js';
 import { CELL, SOIL_TEX } from '../map/terrain.js';
 import { SeaSound } from '../map/sea.js';
 import { Weather } from '../map/weather.js';
+import { TownSite } from '../map/townsite.js';
+import { drawChart } from '../map/chart.js';
 import { Editor } from '../editor/editor.js';
 
 const N_LIGHTS = 8;
@@ -53,7 +55,8 @@ export class Chapter1 {
   }
 
   async load() {
-    const [data, names, map] = await Promise.all([loadBake(), fetch(BASE + 'manifest.json').then((r) => r.json()), loadMapData(), loadSounds(SFX)]);
+    const [data, names, map, town] = await Promise.all([loadBake(), fetch(BASE + 'manifest.json').then((r) => r.json()), loadMapData(), TownSite.load(), loadSounds(SFX)]);
+    this.town = town;
     this.mapData = map;
     this.data = data;
     names.forEach((n) => manifest.add(n));
@@ -94,6 +97,10 @@ export class Chapter1 {
     host.add_child(fishing);
 
     this.map = host.map = new WorldMap(this.world, this.physics, host, this.mapData);
+    const town = this.town;
+    town.start(this, this.map.towns[0]);
+    host.town = this.physics.town = town;
+    this.map.onTowns = ([t]) => { town.at = t; town.place(t.x, t.z); };
     host.water = new Water(this.world, this.map.terrain);
     this.coast = buildFrontier(this.world, CELL);
     this.surf = new SeaSound(this.map.terrain, LAND.x0, CELL);
@@ -114,6 +121,8 @@ export class Chapter1 {
     this.save = SaveManager;
     SaveManager.frozen = !!this.args.edit;
     host.begin(!!(this.args.resume || this.args.edit));
+    this.coast(this.map.terrain);
+    drawChart(this);
     if (this.args.edit) this.editor.enter(); else this.map.spawnMobs();
     // ảnh boss khá nặng và chỉ cần về sau: tải ngầm khi đã vào game
     setTimeout(() => preload([...manifest].filter((n) => BOSS_ART.test(n))).catch(() => {}), 4000);
@@ -152,10 +161,12 @@ export class Chapter1 {
     if (e.code === 'F2') { e.preventDefault(); if (!e.repeat) this.openEditor(); return; }
     if (this.hud.menu.key(e)) { e.preventDefault(); return; }
     if (e.repeat) return;
-    const h = this.host, free = !this.fishing.visible && !this.hud.is_busy() && !h._cinematic_lock && !tree.paused;
+    const h = this.host, free = this.free();
     if (free && (e.code === 'Escape' || e.code === 'KeyM')) { this.hud.open_game_menu('map'); return; }
+    if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.town.near) { e.stopImmediatePropagation(); this.town.act(); return; }
     this.input(new InputEventKey(e.code));
   }
+  free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
   openEditor() {
     const h = this.host, out = h.OUTDOOR_ZONES.includes(h._cur_zone);
     if (out && !h._cinematic_lock && !this.hud.is_busy() && !this.fishing.visible && !tree.paused) { this.editor.enter(); return; }
@@ -203,10 +214,15 @@ export class Chapter1 {
     this.surf.update(dt, pos, out);
     for (const [z, grp] of Object.entries(this.world.zones)) grp.visible = z === '' ? out : !!h._zone_roots[z]?.visible;
     const lights = syncTree(h, this.camera);
+    this.town.update(tree.paused ? 0 : dt, pos, h._minutes, out, !this.free());
     this.light(out, pos, lights);
     h.view.update(dt, pos);
     this.comic.update(dt);
     this.hud.update(dt);
+    if (!this.hud.head_prompt.visible) this.town.prompt();
+    const where = out ? this.town.region(pos) : null;
+    if (where && where !== this.where) this.g.ui.showRegion(where);
+    this.where = where;
   }
 
   /** Khối va chạm bật/tắt được: cập nhật ma trận mỗi khung vì chúng có thể đang nghiêng / dịch chuyển. */
@@ -276,6 +292,7 @@ export class Chapter1 {
       const g = o.global_position, c = o.light_color, q = this.tmp.set(g.x, g.y, g.z);
       list.push([q.distanceToSquared(pos) - o.omni_range ** 2, q.clone(), [c.r, c.g, c.b], o.light_energy, o.omni_range, o.omni_attenuation]);
     }
+    if (out && h.light) this.town.light(list, pos, h.light.day, h._minutes, fog.color);
     list.sort((a, b) => a[0] - b[0]);
     this.pool.forEach((pl, i) => {
       const it = list[i];
@@ -291,6 +308,7 @@ export class Chapter1 {
 
   dispose() {
     this.editor?.dispose();
+    this.town?.dispose();
     this.weather?.dispose();
     this.surf?.stop();
     SaveManager.frozen = false;

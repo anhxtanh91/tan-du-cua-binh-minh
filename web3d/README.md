@@ -32,14 +32,14 @@ Bờ biển phía nam và Chương 2.
 ## Chế độ xây dựng (F2)
 
 - Mở bằng F2 khi đang ở ngoài trời, F2 ở màn hình đầu, hoặc `?scene=chapter1&edit`. Mã ở `src/editor/` (giao diện) và `src/map/` (vật thể, địa hình, quái, lưu).
-- Bản đồ là JSON: bản nháp nằm trong localStorage `tdbm_map_ch1`, bản đi kèm game là `public/map/ch1.json`. File người dùng tải về chép đè vào đó là thành bản đồ chung.
+- Bản đồ là JSON: bản nháp nằm trong IndexedDB `tdbm`/`map` (bản nháp cũ trong localStorage `tdbm_map_ch1` vẫn đọc được), bản đi kèm game là `public/map/ch1.json`. File người dùng tải về chép đè vào đó là thành bản đồ chung.
 - Vật có sẵn được gọi bằng vị trí (`vùng|x|y|z|số mảnh`), không theo tên nút, vì tên đổi mỗi lần nướng lại. Danh mục đặt được: `src/editor/catalog.js`.
 - Đồi là từng mảng cỏ phẳng, vách đứng, cao 1,4 m mỗi tầng (bằng một thềm làng), tối đa 6 tầng: `src/map/mesa.js`, lưu ở khoá `mesa`. Số tầng chọn bằng thanh "Đồi cao" (mặc định 1); tô lên đồi có sẵn thì đồi đổi về đúng số tầng đó. Suối, hồ và chất liệu mặt đất nằm ở `src/map/terrain.js`.
 - Suối, hồ: mỗi đỉnh nước có mực nước riêng (thanh "Nước thấp hơn bờ"). Nét suối mới gần nước có sẵn thì dốc dần về mực nước đó; cọ "Nâng hạ mực nước" chỉnh và cọ "Xoá sông" lấp được cả suối nướng sẵn. Lòng suối nướng sẵn đọc từ lưới `stream_water` và `ravine_ledges`.
 - Xoá sông: `src/map/banks.js` lấp luôn các bậc bờ của khúc suối có sẵn đã bị lấp, và nặn mượt bờ nếu sông mới đào đè lên. Chạy khi buông cọ "Xoá sông", và một lần với bản lưu cũ (cờ `m` < 3 trong `terrain`).
 - Tô mặt đất: mỗi đỉnh lưu độ phủ 0..1 của từng chất liệu theo khoảng cách tới mép cọ, nên mép cong mượt; ô chỉ tô thì phủ lên nền gốc. "Đường đất" dùng đúng ảnh và toạ độ của đường trong làng nên chạm nhau là liền.
 - Núi đá: `src/map/peaks.js`, lưu ở khoá `peaks` dưới dạng danh sách nét (x, z, bán kính, độ cao, đất gốc); nét có độ cao 0 là xoá.
-- Đất mở rộng: `src/map/frontier.js` (nền cỏ, cây, biển) theo bản đồ lục địa `assets/ui/atlas.webp`: Dãy Photonic ở bắc và đông bắc, sông đổ từ núi về suối làng, đường đông nam đi Trấn Dawnlight, đường tây nam đi Bến Cảng. Núi, sông, đường, cầu nằm trong `public/map/ch1.json` (`version: 2`). Bản nháp cũ (`version: 1`) được ghép thêm phần này khi mở.
+- Đất mở rộng: `src/map/frontier.js` (nền cỏ, cây, biển; khung đất là `LAND`): Dãy Photonic ở bắc và đông bắc, sông đổ từ núi về suối làng, đường đông nam đi Trấn Dawnlight, đường tây nam đi Bến Cảng. Núi, sông, đường, cầu nằm trong `public/map/ch1.json` (`version: 2`). Bản nháp cũ (`version: 1`) được ghép thêm phần này khi mở.
 - Đồi có sẵn sửa được bằng cọ "Đắp mảng đồi", "Bỏ một tầng": cọ chạm vào thì khối cũ được đọc thành lưới mảng đồi (`WorldMap.hillGrid()`, làm tròn theo tầng 1,4 m), cây trên đồi thành vật rời.
 - Thác nước: `src/map/falls.js`. Mã vật `thác:rộng|t,y;…` chứa luôn hình dòng nước, tính theo vách tại chỗ trỏ (đồi, núi, bờ sông cao); chân thác khô thì khơi thêm một vũng nước. "Đồi có thác" (`núi:ref`) là đồi có sẵn kèm thác từng tầng.
 - Dời vật có sẵn: kéo chuột, nút "Dời" (G) hoặc phím mũi tên. Hàng rào, đồi cũ, thác trong rừng nằm rời từng mảnh trong bản nướng, `Prefabs.bundle()` gom lại để đi nguyên khối; cây trên đồi đi theo đồi (`ref~i,j` là các cây đã bỏ).
@@ -64,7 +64,7 @@ Bờ biển phía nam và Chương 2.
 
 ## Trấn Dawnlight (trang riêng)
 
-`dawnlight.html` là trấn ngã ba thương lộ, rộng gấp 4 Peacehaven, rào gỗ cao và bốn cổng gỗ, từng giàu nay vắng khách; chưa nối vào bản đồ lớn. Mã nằm ở `src/dawnlight/`:
+`dawnlight.html` là trấn ngã ba thương lộ, rộng gấp đôi Peacehaven, rào gỗ cao và bốn cổng gỗ, từng giàu nay vắng khách; cũng đứng trong bản đồ lớn (xem trên). Mã nằm ở `src/dawnlight/`:
 `plan.js` là mặt bằng, `palisade.js` là rào, tháp canh và cổng, `worn.js` phủ lớp xuống cấp lên mẫu nhà của Aethelport (đuôi ` cũ` là còn người ở, ` hoang` là bỏ không), `buildings.js` là công trình riêng của trấn, `people.js` là dân và lịch giờ, `detail.js` gắn chi tiết nhỏ lên mặt nhà và giữ đồ vật quanh quảng trường. Tượng ở quảng trường tạc bằng mã trong `tools/statues/`; sửa xong chạy `node tools/bake-statues.mjs` để sinh lại `public/map/statues.bin`. Phím M và tham số `?h=` dùng như thành phố cảng.
 
 ## Sylvalen, thành phố Elf (trang riêng)
@@ -89,3 +89,7 @@ Hai trang dùng chung bộ khung: `src/city/site.js` giữ nơi đang mở (kíc
 Phím M mở bản đồ: bấm vào để tới chỗ đó, kéo thanh giờ để đổi giờ trong ngày. Tham số xem nhanh: `?at=port|market|slum|palace|bank|red|scholar…&h=20`.
 
 - Khu phố đan vào nhau theo `SEEDS` trong `plan.js`; thềm cao và bậc thang ở `TERRACES`; hàng hoá, người trên cầu đá ở `port.js`; nhà ổ chuột ở `slum.js`, đặt xô lệch bằng `slum()`.
+- Biển khơi phía tây: `src/map/offing.js`. Đỉnh lưới ngoài khơi là đỉnh ảo (`Verts`), chỉ ghi vào bản đồ khi bị sửa, nên cọ địa hình dùng được cả ngoài khơi (đảo, cầu cảng). Đồng bằng phía nam (z 400 tới 940): `plantFar` trong `src/map/south.js`.
+- Thành phố trong bản đồ lớn: vị trí và đường nối bốn cổng ở `src/map/towns.js` (`TOWNS`, `ROADS`), khoá `towns` trong JSON. Bản đồ chưa có khoá này thì `joinTowns()` dọn đất, dời vật và vẽ đường khi mở. `src/map/townsite.js` dựng trấn bằng bộ `src/city` ở toạ độ riêng rồi đặt cả nhóm vào chỗ; `physics.js` hỏi nó về mặt đất và va chạm. F2: tab "Đặt vật", nút "Dời Trấn Dawnlight".
+- Giấy thông hành: bốn cổng Dawnlight có lính chắn lối (`TownSite.guard()`, `papers()` trong `townsite.js`) tới khi Kael có `item_dawnlight_pass`. Lính đổi giấy lấy `item_caelor_letter` (thư của Vua Caelor); chưa có chỗ nhận thư vì Sylvalen chưa vào bản đồ lớn. Chơi thử: F2, tab "Đặt vật", nút "Có giấy thông hành".
+- Bản đồ trong menu và bản đồ tròn: `src/map/chart.js` chụp từ trên cao thế giới đang chơi, chụp lại khi thoát F2.

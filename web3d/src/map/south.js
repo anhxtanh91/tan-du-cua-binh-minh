@@ -3,7 +3,7 @@
 export const SOUTH = 170;
 
 /** Tên vùng ở phần đất phía nam, null nếu còn ở phía trên. */
-export const southName = (x, z) => (z < SOUTH + 10 ? null : x < -96 && z < 255 ? 'Bến Cảng' : z < 262 ? 'Đồng Cỏ Phía Nam' : x < 145 ? 'Rừng Blackmist' : 'Đường Đi Aurelia');
+export const southName = (x, z) => (z < SOUTH + 10 ? null : x < -196 ? 'Biển Tây' : z > 430 ? 'Đồng Bằng Phía Nam' : x < -96 && z < 255 ? 'Bến Cảng' : z < 262 ? 'Đồng Cỏ Phía Nam' : x < 145 ? 'Rừng Blackmist' : 'Đường Đi Aurelia');
 
 /** Bờ vịnh (mép cỏ), đi vòng quanh mặt nước; phía tây thông ra biển. */
 const BAY = [[-260, 226], [-205, 227], [-180, 229], [-155, 229.5], [-128, 229], [-106, 222], [-86, 211], [-62, 207], [-42, 214], [-30, 230], [-31, 250], [-44, 268], [-66, 284], [-94, 300], [-122, 322], [-150, 348], [-176, 366], [-205, 374], [-260, 376]];
@@ -68,4 +68,18 @@ export function plantSouth({ r, away, put, pines, clump, x0, x1, z1 }) {
     if (!free(x, z, big ? 4 : 2.2) || (big && near(x, z, 2.5))) continue;
     if (big) tree(x, z); else put(clump, x, z, 0.9 + r() * 0.35, false);
   }
+}
+
+/** Bờ biển phía nam (z > 400) lượn vào đất liền bao nhiêu mét so với bờ thẳng. */
+export const inlet = (z) => { const t = Math.min(1, Math.max(0, (z - 398) / 60)); return t * t * (3 - 2 * t) * (15 + 9 * Math.sin(z * 0.023 + 2.2) + 5 * Math.sin(z * 0.057) + 1.5 * Math.sin(z * 0.16)); };
+/** Cây ở phần đất nới xuống nam (z 400 tới 940): từng cánh rừng thưa cách nhau những khoảng đồng trống để còn chỗ dựng thành. */
+export function plantFar({ r, put, pines, clump, x0, x1, z0, z1 }) {
+  const seen = new Map(), near = (x, z, d) => { const X = Math.floor(x / 3), Z = Math.floor(z / 3); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const [a, b] of seen.get(`${X + i},${Z + j}`) ?? []) if (Math.hypot(a - x, b - z) < d) return true; return false; };
+  const tree = (x, z) => { if (x < x0 + 9 + inlet(z) || x > x1 - 2 || z < z0 + 2 || z > z1 - 2 || near(x, z, 2.5)) return; const k = `${Math.floor(x / 3)},${Math.floor(z / 3)}`; seen.set(k, [...(seen.get(k) ?? []), [x, z]]); put(pines[Math.floor(r() * pines.length)], x, z, 0.9 + r() * 0.4, true); };
+  for (let gz = z0 + 34; gz < z1; gz += 62) for (let gx = x0 + 40; gx < x1; gx += 74) {
+    const cx = gx + (r() - 0.5) * 46, cz = gz + (r() - 0.5) * 38, R = 10 + r() * 12, n = R * R * 0.16;
+    if (r() < 0.22) continue;
+    for (let q = 0; q < n; q++) { const a = r() * Math.PI * 2, e = R * Math.sqrt(r()); tree(cx + Math.cos(a) * e * 1.3, cz + Math.sin(a) * e); }
+  }
+  for (let q = 0; q < 1700; q++) { const x = x0 + 9 + r() * (x1 - x0 - 11), z = z0 + 2 + r() * (z1 - z0 - 4); if (q % 12 === 0) tree(x, z); else if (x > x0 + 7 + inlet(z)) put(clump, x, z, 0.9 + r() * 0.35, false); }
 }

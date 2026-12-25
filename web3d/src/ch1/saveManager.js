@@ -70,6 +70,9 @@ export const ITEM_NAMES = {
   // Nhiệm vụ chính Chương 1 kéo dài
   "item_void_shard": "Mảnh Pha Lê Tím",
   "item_void_shard_wrapped": "Mảnh Pha Lê Tím (Garan bọc trong vải dầu)",
+  // Giấy tờ vào Trấn Dawnlight (map/townsite.js): thư của vua Elf đổi lấy giấy ở cổng
+  "item_caelor_letter": "Thư giới thiệu của Vua Caelor (đưa cho lính gác cổng Trấn Dawnlight)",
+  "item_dawnlight_pass": "Giấy thông hành Trấn Dawnlight",
   "key_crypt_iron": "Chìa Khóa Sắt Khắc Mặt Trời",
 };
 

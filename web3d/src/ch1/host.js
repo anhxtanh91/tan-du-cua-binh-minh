@@ -172,7 +172,7 @@ export class Ch1Host extends Peacehaven {
   // Nhà, cây, vách che Kael tự thủng một lỗ quanh cậu ngay trong shader (bake.js), nên không cần làm mờ từng khối.
   _update_house_occlusion() {}
   /** Bản đồ đã nới rộng: ra khỏi vùng cũ vẫn đi tiếp được tới mép đất (map/frontier.js). */
-  menu_region() { const p = this._player.position; return (['village', 'woods'].includes(this._cur_zone) && southName(p.x, p.z)) || super.menu_region(); }
+  menu_region() { const p = this._player.position; return (this.OUTDOOR_ZONES.includes(this._cur_zone) && this.town?.region(p)) || (['village', 'woods'].includes(this._cur_zone) && southName(p.x, p.z)) || super.menu_region(); }
   _off_land() { return outside(this._player.position); }
   _off_spawn(zid, v) { return outside($add(this.ZONE_OFFSETS[zid], v)); }
   _update_tree_occlusion() {}
