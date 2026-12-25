@@ -12,7 +12,8 @@ import { Grove } from './grove.js';
 import { Mow } from './mow.js';
 import { MAX_TIERS, TIER } from './mesa.js';
 import { reclaim } from './reclaim.js';
-import { SHORES, cleared, roads, turnMap, within } from './towns.js';
+import { fitShore } from './shorefit.js';
+import { PLANS, SHORES, cleared, home, roads, turnMap, within } from './towns.js';
 import { onTrail, turned } from './turn.js';
 
 const DRAFT = 'tdbm_map_ch1';
@@ -79,7 +80,7 @@ export class WorldMap {
   load(d = {}) {
     d = turnMap(d);
     this.towns = d.towns;
-    this.terrain.built = (x, z) => this.towns.some((t) => within(t, x, z));
+    this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && within(t, x, z));
     this.mow.reset();
     for (const o of [...this.objects]) this.remove(o);
     for (const r of [...this.removed]) this.restore(r);
@@ -88,6 +89,7 @@ export class WorldMap {
     this.terrain.peaks.load(d.peaks);
     this.terrain.load(d.terrain, d.wide);
     if (d.shore) for (const l of SHORES) reclaim(this.terrain, l);
+    for (const t of this.towns) if (PLANS[t.id].bay) fitShore(this.terrain, t, PLANS[t.id], home(t));
     for (const o of d.objects || []) this.add({ ...o });
     this.spawns = (d.spawns || []).filter((s) => MOBS[s.k]).map((s) => ({ ...s }));
     this.settle();

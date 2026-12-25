@@ -1,0 +1,30 @@
+// Làng đứng trên mặt biển (Bến Thuyền Gió) mang theo bờ của nó. Ở chỗ mặc định bờ có sẵn đã khớp, chỉ rải thêm cát; dời đi nơi khác thì khoét vịnh, đắp bãi ngay chỗ đó.
+import { BARE, CELL, WATER, coat, cover } from './terrain.js';
+import { LAND } from './frontier.js';
+import { BEACH, FAR, SEA, seaBed, shapeSea } from './sea.js';
+
+const SAND = 3;
+/** Vùng bờ biển do làng chiếm: các hàng số `a` của JSON bản đồ nằm trong đó. */
+export const inBay = ({ edge }, t, x, z) => edge(t.x - x, z - t.z) < FAR + 4;
+
+/** T: địa hình; t: {x, z, tâm làng}; plan: {A, B, edge, shore, sand}; home: đang ở chỗ mặc định. */
+export function fitShore(T, t, { A, B, edge, shore, sand }, home) {
+  const r = 6, box = [t.x - A - r, t.z - B - r, t.x + A + r, t.z + B + r].map((v) => Math.round(v / CELL)), full = BARE.map((_, i) => (i === SAND ? 1 : 0));
+  for (let iz = box[1]; iz <= box[3]; iz++) for (let ix = box[0]; ix <= box[2]; ix++) {
+    // mặt bằng của làng lật trái phải so với toạ độ bản đồ (townsite.js)
+    const x = t.x - ix * CELL, z = iz * CELL - t.z, e = edge(x, z);
+    if (e > r - 1 || ix * CELL < LAND.x0) continue;
+    const s = shore(x, z), v = T.get(ix, iz), sea = v?.q !== undefined;
+    if (!home && e < 0 && s > 0) { const q = Math.min(FAR, s); T.set(ix, iz, { d: -seaBed(q), b: 0, w: q > BEACH + 0.01, s: SEA, q, p: full }); continue; }
+    if (sea && (home || e >= 0)) continue;
+    // cát thu hẹp dần về mép làng cho khớp bãi cũ
+    const wide = 1.2 + (sand(x, z) - 1.2) * Math.min(1, Math.max(0, (r - 1 - e) / 14)), c = Math.min(1, cover(Math.max(0, -s), wide));
+    if (sea) T.set(ix, iz, { d: 0, b: 0, w: false, s: WATER, p: coat(BARE, SAND, c) });
+    else if (!(v?.d || v?.w)) {
+      const had = v?.p[SAND] ?? 0;      // nạp lại bản đồ đã lưu thì cát có sẵn, không rải chồng
+      if (c > had + 0.04) T.set(ix, iz, { ...(v ?? { d: 0, b: 0, w: false, s: WATER }), p: coat(v?.p ?? BARE, SAND, (c - had) / (1 - had)) });
+    }
+  }
+  if (!home) shapeSea(T, box, CELL, (ix) => ix * CELL < LAND.x0);
+  T.flush();
+}

@@ -82,6 +82,12 @@ Bờ biển phía nam và Chương 2.
 - Thành phố Veritas nhập vào đây: Archivum, tháp pháp sư, đài thiên văn, hầm cấm, giảng đường, ký túc xá, nhà in, vườn dược nằm trong vòng tường riêng ở phía đông nam.
 - Tượng sư tử ngồi: `guardian()` trong `tools/statues/statues.js`, sửa xong chạy lại `node tools/bake-statues.mjs`.
 
+## Bến Thuyền Gió, làng chài trên biển
+- Đứng ở vịnh bờ đông của bản đồ lớn, phía bắc mũi hải đăng; đường nhánh (`TRAILS` cuối trong `turn.js`) xuống bãi cát rồi lên cầu ván. Trang riêng: `bengio.html`.
+- Mã ở `src/bengio/`: `plan.js` (bờ biển `SHORE`, sàn tre `DECKS` bốn độ cao, thang, lối ván, chỗ đặt nhà), `models.js` (sàn, nhà tròn mái rơm, sạp, chòi canh, thuyền), `people.js` (dân làng, lịch giờ, lời thoại), `bengio.js` (tên và khai báo). `floor(x, z)` là mặt sàn; trên nước, ngoài mép sàn thì không bước ra được.
+- `src/map/shorefit.js` khớp làng với biển: ở chỗ mặc định chỉ rải thêm cát; kéo làng đi nơi khác trong F2 thì khoét vịnh và đắp bãi ngay tại đó. Đất cũ cất trong khoá `under` của làng (`moveBay()` ở `towns.js`) để trả lại khi dời đi tiếp. Thành phố nào đứng trên biển thì khai `bay: true` trong `PLANS`.
+- Bản đồ người chơi lưu từ trước chưa có làng thì được thêm khi mở (`newTowns()`).
+
 ### Lớp chi tiết thứ hai (cả ba thành phố)
 
 - `src/city/more.js`: mẫu đồ đạc `MORE`, đồ gắn mặt nhà `adorn()`, và `enrich(P, o)` rải chúng sau khi quy hoạch xong (trước nhà, nép tường, mặt đường, trên tường thành), chừa sẵn lối đi và đường tuần tra. Mỗi thành phố khai bộ đồ từng khu trong hàm `more()` của mình; Sylvalen có mẫu riêng ở `src/sylvalen/more.js`.

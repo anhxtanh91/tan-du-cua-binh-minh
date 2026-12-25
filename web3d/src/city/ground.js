@@ -111,13 +111,15 @@ function groundMaterial(tiles, plan, { rim = null } = {}) {
       .replace('#include <map_fragment>', `
       vec2 w = vW.xz, dx = dFdx(w), dy = dFdy(w), pix = floor(w * 24.0) / 24.0;
       vec2 here = (w - uSize.xy) / ${CELL.toFixed(2)};
-      if (vW.y > -0.1 && kind(floor(here)) < 0.5) discard;
+      float under = kind(floor(here));
+      if (vW.y > -0.1 && (under < 0.5 || under > 13.5)) discard;
       float away = 0.0;
       ${rim ? `{ vec2 A = vec2(${rim[0].toFixed(1)}, ${rim[1].toFixed(1)}); float f = length(w / A), e = f * (f - 1.0) / max(length(w / A / A), 1e-4); away = e; if (e > ${rim[2].toFixed(1)} + (vn(pix * 0.7) - 0.5) * 2.4 + (h21(pix) - 0.5) * 1.3) discard; }` : ''}
       // trộn bốn ô quanh điểm: mép đường mềm, hơi lởm chởm chứ không thẳng băng
       vec2 g = (pix - uSize.xy) / ${CELL.toFixed(2)} - 0.5 + (vec2(vn(pix * 1.3), vn(pix * 1.3 + 40.0)) - 0.5) * 1.5 + (vec2(vn(pix * 6.0), vn(pix * 6.0 + 9.0)) - 0.5) * 0.7;
       vec2 b = floor(g), f = smoothstep(0.15, 0.85, g - b);
       float k0 = kind(b), k1 = kind(b + vec2(1, 0)), k2 = kind(b + vec2(0, 1)), k3 = kind(b + vec2(1, 1));
+      ${site.water ? '// dưới biển là cát\n      k0 = k0 < 0.5 || k0 > 13.5 ? 9.0 : k0; k1 = k1 < 0.5 || k1 > 13.5 ? 9.0 : k1; k2 = k2 < 0.5 || k2 > 13.5 ? 9.0 : k2; k3 = k3 < 0.5 || k3 > 13.5 ? 9.0 : k3;' : ''}
       vec3 c;
       if (k0 == k1 && k0 == k2 && k0 == k3) c = tile(k0, w, dx, dy);
       else c = mix(mix(tile(k0, w, dx, dy), tile(k1, w, dx, dy), f.x), mix(tile(k2, w, dx, dy), tile(k3, w, dx, dy), f.x), f.y);
@@ -147,7 +149,7 @@ export async function buildGround(scene, plan, opt = {}) {
     let xs = cuts(x0, ['x0', 'x1']), zs = cuts(z0, ['z0', 'z1']), flat = true, wet = true;
     const pos = [], ix = [], hs = [];
     for (const z of zs) for (const x of xs) { const h = (site.level ?? height)(x, z); hs.push(h); if (h !== hs[0]) flat = false; if (wet && plan.ground[Math.min(NZ - 1, Math.max(0, Math.floor((z - WORLD.z0) / CELL))) * NX + Math.min(NX - 1, Math.max(0, Math.floor((x - WORLD.x0) / CELL)))] !== G.nước) wet = false; }
-    if (wet) continue;
+    if (wet && !site.water) continue;
     if (flat) { xs = [x0, x0 + CHUNK]; zs = [z0, z0 + CHUNK]; }
     const n = xs.length;
     zs.forEach((z, j) => xs.forEach((x, i) => { pos.push(x, flat ? hs[0] : hs[j * n + i], z); if (i < n - 1 && j < zs.length - 1) { const k = j * n + i; ix.push(k, k + n, k + 1, k + 1, k + n, k + n + 1); } }));
@@ -156,6 +158,7 @@ export async function buildGround(scene, plan, opt = {}) {
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; grp.add(m);
   }
   scene.add(grp);
+  site.water?.(grp);
   if (!site.sea) return grp;
   // đáy biển và đáy hào
   const bed = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2).translate(-60, -2.4, 0), customLambert({}, 'float n = vnoise(vWpos.xz * 0.8) * 0.6 + vnoise(vWpos.xz * 4.0) * 0.4; diffuseColor.rgb = vec3(0.035, 0.075, 0.075) * (0.7 + 0.6 * n);'));

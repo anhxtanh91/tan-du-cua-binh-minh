@@ -166,7 +166,7 @@ export class Ch1Host extends Peacehaven {
     if (!m) return false;
     const s = m.terrain.sample(p.x, p.z);
     if (p.y > (s?.wet ? 0.6 : 0.05)) return false;      // sàn trên nước cao hơn mặt đất gốc một chút cũng là chỗ đứng được
-    const g = m.placedTop(p.x, p.z, p.y + 0.4) ?? -99;
+    const g = m.placedTop(p.x, p.z, p.y + 0.4) ?? this.towns?.floor(p.x, p.z) ?? -99;
     return g > -2.5 && Math.abs(p.y - g) < 0.4 && !(s?.wet && g < s.lev) || !!s && !s.wet && Math.abs(p.y - s.y) < 0.4;
   }
 
