@@ -108,7 +108,7 @@ export const SLUM_YARD = [[-148.8, -147.6], [-141.4, -154.6], [-130.6, -166], [-
 export const SLUM_GAPS = [[-86.4, -158.8, 'cổng'], [-131.5, -131.4, 'cổng'], [-100.5, -130.8, 'cổng'], [-119, -177, 'cổng'], [-149, -139.5, 'lỗ'], [-86, -184.8, 'lỗ'], [-114, -131.5, 'lỗ']];
 const inYard = (x, z) => { if (x < -150 || x > -84 || z < -202 || z > -129) return false; let c = false; SLUM_YARD.forEach(([a, b], i) => { const [p, q] = SLUM_YARD[(i + 1) % SLUM_YARD.length]; if (b > z !== q > z && x < a + ((p - a) * (z - b)) / (q - b)) c = !c; }); return c; };
 const FRINGE = [[CX + 152, -182], [CX + 152, 182], [CX - 152, 182]];
-const quarter = (x, z) => {
+export const quarter = (x, z) => {
   const u = x + 7 * Math.sin(z * 0.11 + 1) + 4 * Math.sin(z * 0.27), v = z + 7 * Math.sin(x * 0.1 + 2) + 4 * Math.sin(x * 0.23 + 1);
   if (inYard(x, z)) return 'ổ';
   if (FRINGE.some(([a, c]) => Math.hypot(u - a, v - c) < 25) && ringDist(0, x, z) > -21 - 3 * Math.sin(x * 0.2)) return 'ổ';
@@ -189,20 +189,20 @@ export function makePlan(seed = 11) {
   // ------------------------------------------------------------ tường thành
   RINGS.forEach((R, r) => {
     const { a, b, c, kind } = R, K = KIND[kind], V = [[a - c, -b], [a, -b + c], [a, b - c], [a - c, b], [-a + c, b], [-a, b - c], [-a, -b + c], [-a + c, -b]].map(([x, z]) => [x + CX, z]);
-    const y = R.base, ring = [];
+    const y = R.base, ring = [], stump = R.high + (r ? 0.15 : 0.75);   // tường phía nam hạ tới ngang nền cao bên trong, không để lộ mép đất
     V.forEach((p, i) => {
       const q = V[(i + 1) % 8], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, nx = uz, nz = -ux, ry = Math.atan2(nx, nz);
       const g = { 1: 'E', 3: 'S', 5: 'W', 7: 'N' }[i], has = g && R.gates[g];
       ring.push(p);
       const run = (t0, t1) => {
         const n = Math.max(1, Math.round((t1 - t0) / SEG)), l = (t1 - t0) / n;
-        for (let k = 0; k < n; k++) { const t = t0 + (k + 0.5) * l; P.items.push({ id: `tường ${kind} ${k % 4 === 2 ? 1 : (k * 7 + i) % 5 === 1 ? 2 : 0}`, x: p[0] + ux * t, z: p[1] + uz * t, y, ry, sx: l / SEG, wall: r, block: { wall: 1, wide: 1, stay: Math.abs(nx) > 0.9, hw: (Math.abs(ux) * l + Math.abs(nx) * (K.T + 0.7)) / 2, hd: (Math.abs(uz) * l + Math.abs(nz) * (K.T + 0.7)) / 2, low: 0.75 - y } }); }
+        for (let k = 0; k < n; k++) { const t = t0 + (k + 0.5) * l; P.items.push({ id: `tường ${kind} ${k % 4 === 2 ? 1 : (k * 7 + i) % 5 === 1 ? 2 : 0}`, x: p[0] + ux * t, z: p[1] + uz * t, y, ry, sx: l / SEG, wall: r, block: { wall: 1, wide: 1, stay: Math.abs(nx) > 0.9, hw: (Math.abs(ux) * l + Math.abs(nx) * (K.T + 0.7)) / 2, hd: (Math.abs(uz) * l + Math.abs(nz) * (K.T + 0.7)) / 2, low: (nz > 0.1 ? stump : R.low + 0.75) - y } }); }
         solid(p[0] + ux * (t0 + t1) / 2, p[1] + uz * (t0 + t1) / 2, (t1 - t0) / 2 + 0.2, K.T / 2 + 0.45, ry, K.H);
         const m = Math.round((t1 - t0) / 34); for (let k = 1; k < m; k++) tow(p[0] + ux * (t0 + ((t1 - t0) * k) / m), p[1] + uz * (t0 + ((t1 - t0) * k) / m));
       };
       if (has) { run(0, L / 2 - GATE.half); run(L / 2 + GATE.half, L); const [gx, gz] = gatePos(r, g); P.items.push({ id: `cổng ${r}${g}`, x: gx, z: gz, y: R.high, ry, wall: r, block: { wall: 1, hw: dx ? GATE.half : 6, hd: dx ? 6 : GATE.half, low: 0.7 } }); P.gates ??= []; P.gates.push({ r, g, x: gx, z: gz, name: R.gates[g], text: R.gates[g], nx, nz, kind }); for (const e of [-1, 1]) { const m = (GATE.pass + GATE.half) / 2; solid(gx + ux * e * m, gz + uz * e * m, (GATE.half - GATE.pass) / 2, GATE.deep / 2 + 0.2, ry, 10); for (const f of [-1, 1]) round(gx + ux * e * 6.1 + nx * f * 2.8, gz + uz * e * 6.1 + nz * f * 2.8, 3); } } else run(0, L);
     });
-    function tow(x, z) { P.items.push({ id: `tháp ${kind}`, x, z, y, ry: 0, roof: SLATE, wall: r, block: { wall: 1, hw: K.R + 0.9, hd: K.R + 0.9, low: 0.75 - y } }); round(x, z, K.R + 0.5); }
+    function tow(x, z) { P.items.push({ id: `tháp ${kind}`, x, z, y, ry: 0, roof: SLATE, wall: r, block: { wall: 1, hw: K.R + 0.9, hd: K.R + 0.9, low: (z > 0 ? stump : R.low + 0.75) - y } }); round(x, z, K.R + 0.5); }
     V.forEach(([x, z]) => tow(x, z));
     P.wallPaths.push({ pts: ring, y: y + K.H + 0.12 });
     // dốc lên cổng của hai vòng trong

@@ -30,6 +30,7 @@ export class City {
     await Promise.all([preload(['anim8/kael.png']), this.tex.load(TREES), this.crowd.load(), site.load?.(), document.fonts?.ready]);
     const P = this.plan = site.makePlan(), b = this.batch = new Batch(this.scene, this.tex);
     site.models(b, P);
+    site.more?.(P, (h) => b.model(h.id).door * h.it.s);
     for (const it of P.items) b.add(it.id, it.x, it.z, it);
     b.build();
     this.world = new CityWorld(P);

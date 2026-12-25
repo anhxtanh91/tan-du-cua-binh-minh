@@ -74,6 +74,11 @@ Bờ biển phía nam và Chương 2.
 - `wood.js` thân, cành, tán, mái lá; `homes.js` nhà ở và tiệm; `great.js` Đại Thụ Mẹ, cung, đền, thư viện; `hedge.js` tường cây và cổng; `bits.js` cầu treo, đèn hoa, sạp; `leafTex.js` vân gỗ và lá.
 - `people.js`: lịch sinh hoạt và lời thoại; hình người Elf được vẽ thêm tai nhọn, tóc dài từ hình có sẵn (`elven()` trong `src/city/crowd.js`). `air.js`: lá rơi ban ngày, đom đóm ban đêm.
 
+### Lớp chi tiết thứ hai (cả ba thành phố)
+
+- `src/city/more.js`: mẫu đồ đạc `MORE`, đồ gắn mặt nhà `adorn()`, và `enrich(P, o)` rải chúng sau khi quy hoạch xong (trước nhà, nép tường, mặt đường, trên tường thành), chừa sẵn lối đi và đường tuần tra. Mỗi thành phố khai bộ đồ từng khu trong hàm `more()` của mình; Sylvalen có mẫu riêng ở `src/sylvalen/more.js`.
+- `src/city/low.js`: phần lộ ra khi công trình hạ xuống để không che Kael (mái thấp, mặt tường phủ rêu). Vân có tiền tố `thấp:` đi theo mặt cắt, y = 0 là đúng mặt cắt.
+
 ## Thành phố Cảng Aethelport (trang riêng)
 
 Hai trang dùng chung bộ khung: `src/city/site.js` giữ nơi đang mở (kích thước, độ cao, tên), `kit.js` là đồ nghề xếp nhà, lấp chỗ trống, `cast.js` xếp lịch cho dân, `enter.js` mở trang.

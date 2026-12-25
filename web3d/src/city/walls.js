@@ -1,4 +1,5 @@
 // Ba lớp tường thành, tháp và cổng. Mặt +z của mỗi mẫu quay ra NGOÀI thành. Đoạn tường dài SEG, gốc ở tim tường.
+import { crest } from './low.js';
 import * as THREE from 'three';
 import { GOLD, IRON } from '../map/town.js';
 
@@ -18,7 +19,7 @@ export const lid = (k, x, y, z, w, d) => { const g = new THREE.PlaneGeometry(w, 
 const roundLid = (k, x, y, z, r) => { const g = new THREE.CircleGeometry(r, 18).rotateX(-HALF), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + x) / 2, (p.getZ(i) + z) / 2); k.add('nắp', g.translate(x, y, z)); };
 const segment = (q, v) => (k) => {
   const { H, T, wall, trim, flag } = KIND[q], f = T / 2;
-  k.box(wall, 0, -1.5, 0, SEG, H + 1.5, T); lid(k, 0, H - 0.1, 0, SEG, T + 0.66);
+  k.box(wall, 0, -1.5, 0, SEG, H + 1.5, T); lid(k, 0, H - 0.1, 0, SEG, T + 0.66); crest(k, 0, 0, SEG, T, { seed: v + 1, rim: trim });
   // chân tường choãi ra, gờ đá, đường đi trên mặt tường
   k.box(trim, 0, -1.5, 0, SEG, 2.3, T + 0.7, { t: 0.82 }); k.box(trim, 0, 0.8, 0, SEG, 0.18, T + 0.9, { t: 0.95 });
   k.box(trim, 0, H * 0.62, 0, SEG, 0.2, T + 0.24, { t: 0.92 }); k.box(trim, 0, H - 0.22, 0, SEG, 0.34, T + 0.7, { t: 0.96 });
@@ -45,7 +46,7 @@ const tower = (q) => (k) => {
 /** Cổng thành: hai tháp tròn kẹp lối vòm, lưới sắt kéo lên, cánh cửa mở áp vào vách, cờ và đuốc. text: tên cổng khắc trên biển. */
 export const gate = (q, text) => (k) => {
   const { H, wall, trim, roof, flag } = KIND[q], P = GATE.pass, D = GATE.deep, W = GATE.half, h = H + 1.6, y0 = 3.1, L = P + 0.4;
-  for (const s of [-1, 1]) { k.box(wall, s * ((P + W) / 2), -1.5, 0, W - P, h + 1.5, D); lid(k, s * ((P + W) / 2), h - 0.1, 0, W - P, D); }
+  for (const s of [-1, 1]) { k.box(wall, s * ((P + W) / 2), -1.5, 0, W - P, h + 1.5, D); lid(k, s * ((P + W) / 2), h - 0.1, 0, W - P, D); crest(k, s * ((P + W) / 2), 0, W - P, D, { seed: s + 3, rim: trim }); }
   const v = new THREE.Shape(); v.moveTo(-P, 0); v.lineTo(-P, h - y0); v.lineTo(P, h - y0); v.lineTo(P, 0); v.absellipse(0, 0, P, 2.5, 0, PI, false); v.closePath();
   k.slab(wall, v, -D / 2, D, { y: y0 });
   k.box(trim, 0, h - 0.2, 0, W * 2, 0.34, D + 0.6, { t: 0.95 });
