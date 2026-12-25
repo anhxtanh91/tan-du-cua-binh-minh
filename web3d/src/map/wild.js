@@ -17,7 +17,7 @@ const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))
 const inside = (x, z, [x0, z0, x1, z1], r) => ramp(0, r, x - x0) * ramp(0, r, x1 - x) * ramp(0, r, z - z0) * ramp(0, r, z1 - z);
 const BLACKMIST = [-260, -1680, 620, -760], PLAIN = [560, -1000, 1300, 60];
 /** Rừng dày bao nhiêu ở (x, z), 0 là đồng cỏ, 1 là rừng rậm. */
-export const wood = (x, z) => ramp(0.53, 0.66, 0.62 * noise(x, z, 150, 1) + 0.38 * noise(x, z, 47, 2) + 0.15 * inside(x, z, BLACKMIST, 160) - 0.11 * inside(x, z, PLAIN, 200) + 0.1 * ramp(-1350, -1750, z));
+export const wood = (x, z) => ramp(0.5, 0.63, 0.62 * noise(x, z, 150, 1) + 0.38 * noise(x, z, 47, 2) + 0.15 * inside(x, z, BLACKMIST, 160) - 0.11 * inside(x, z, PLAIN, 200) + 0.1 * ramp(-1350, -1750, z));
 
 const E = 'spr:env/', O = 'spr:hd2d/octo/';
 const PINES = [0, 1, 2, 3].map((i) => `${O}pine_${i}.png`), BROAD = [`${E}tree_oak.png`, `${E}tree_oak.png`, `${E}tree_birch.png`], CLUMP = `${O}grass_clump.png`;

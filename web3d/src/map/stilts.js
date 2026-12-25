@@ -235,37 +235,15 @@ function fishLine(k, y = 0) {
   bam(k, [-1.35, y + 1.62, 0], [1.35, y + 1.62, 0], 0.045);
   for (let i = 0; i < 6; i++) { const x = -0.83 + i * 0.33, d = 0.1 + rnd(i) * 0.12; k.bar(ROPE, [x, y + 1.6, 0], [x, y + 1.6 - d, 0], 0.01, { n: 4 }); k.card('fish', x, y + 1.12 - d, 0.01, 0.23, 0.5, { t: [1.15, 0.95, 0.72] }); }
 }
-/** Một tàu lá cọ cong xuống: hướng a, dài L, gốc (x, y, z). */
-function frond(k, x, y, z, a, L, rise, drop, w = 0.62, t = 1) {
-  const n = 6, pos = [], uv = [], C = (u) => [Math.sin(a) * L * u * (1 - 0.12 * u), rise * Math.sin(u * 1.9) - drop * u * u, Math.cos(a) * L * u * (1 - 0.12 * u)], sx = Math.cos(a), sz = -Math.sin(a);
-  for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
-    const A = C(i / n), B = C((i + 1) / n), e = (q, u) => [q[0] + s * sx * w * 0.5, q[1] - 0.16 * w - 0.12 * u * w, q[2] + s * sz * w * 0.5], q = [[A, i / n, 0.5], [B, (i + 1) / n, 0.5], [e(B, (i + 1) / n), (i + 1) / n, s > 0 ? 1 : 0], [e(A, i / n), i / n, s > 0 ? 1 : 0]];
-    for (const j of s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { pos.push(...q[j][0]); uv.push(q[j][1], q[j][2]); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
-  k.add('palmleaf', g.translate(x, y, z), t);
-}
-/** Cây cọ thân cong, cao H. */
-function palm(k, H = 4.2, lean = 0.7) {
-  const P = (u) => [lean * u * u, H * u, 0], n = 11;
-  for (let i = 0; i < n; i++) { const r = 0.17 - 0.07 * (i / n); k.bar('log', P(i / n), P((i + 1) / n), r * 1.12, { top: r * 0.9, n: 8, t: 0.95 + (i % 2) * 0.16 }); }
-  k.lathe('log', 0, -0.1, 0, [[0.3, 0], [0.24, 0.12], [0.17, 0.4]], { n: 8, t: 0.85 });
-  const [x, y] = P(1);
-  for (let i = 0; i < 11; i++) frond(k, x, y, 0, (i / 11) * PI * 2 + rnd(i) * 0.3, 1.75 + rnd(i + 4) * 0.5, 0.75 + rnd(i + 8) * 0.35, 1.15 + rnd(i + 2) * 0.5, 0.66, 0.86 + rnd(i + 6) * 0.3);
-  for (let i = 0; i < 4; i++) frond(k, x, y, 0, (i / 4) * PI * 2 + 0.6, 1.2, 1.25, 0.5, 0.5, 1.15);
-  for (let i = 0; i < 4; i++) k.lump('cloth', x + Math.sin(i * 1.7) * 0.17, y - 0.14, Math.cos(i * 1.7) * 0.17, 0.12, 0.13, 0.12, { t: i % 2 ? '#6b4a2a' : '#7d8f3a' });
-  k.solidRod(0.05, 0, 0, 0.2, 3);
-}
-function palmBush(k) {
-  for (let i = 0; i < 14; i++) frond(k, Math.sin(i) * 0.12, 0.05, Math.cos(i) * 0.12, (i / 14) * PI * 2 + rnd(i) * 0.4, 1 + rnd(i + 3) * 0.6, 0.85 + rnd(i + 7) * 0.5, 0.75 + rnd(i) * 0.4, 0.5, 0.8 + rnd(i + 6) * 0.36);
-  k.solidRod(0, 0, 0, 0.35, 1);
-}
+/** Cây cọ, bụi cọ là hình pixel 2D đứng quay mặt về máy quay như mọi cây khác. Ảnh 256 x 256, gốc cây ở giữa mép dưới. */
+export const PALMS = ['palm_0', 'palm_1', 'palm_2', 'palm_bush'].map((n) => `hd2d/octo/${n}.png`);
+const palm = (v, foot = 0.12) => (k) => { k.face = true; k.card(`ảnh:${PALMS[v]}`, 0, -foot, 0, 256 * 0.032, 256 * 0.032); k.solidRod(0, 0, 0, v === 3 ? 0.35 : 0.2, v === 3 ? 1 : 3); };
+const palmBush = palm(3, 0.05);
 /** Gò đất nhỏ nhô khỏi mặt nước, có bụi cọ và đá. */
 function islet(k) {
   k.float = true;
   k.lump('soil', 0, -0.32, 0, 1.75, 0.62, 1.25, { n: 2, rough: 0.12 }); k.lump('#6f8a3c', 0, -0.17, 0, 1.45, 0.56, 1, { n: 2, rough: 0.14, seed: 4 });
-  k.at(-0.2, 0.3, 0, 0, () => palmBush(k)); k.at(0.75, 0.2, 0.2, 1, () => { for (let i = 0; i < 7; i++) frond(k, 0, 0, 0, (i / 7) * PI * 2, 0.7, 0.6, 0.5, 0.36); });
+  k.at(-0.2, 0.3, 0, 0, () => palmBush(k));
   for (const [x, z, s] of [[1.3, 0.5, 0.26], [-1.35, 0.35, 0.3], [0.35, 1, 0.2], [1, -0.7, 0.3]]) k.lump('rock', x, 0, z, s, s * 0.75, s, { rough: 0.35, seed: x * 9 });
   k.solid(0, -0.6, 0, 2.4, 1.5, 1.6);
 }
@@ -439,7 +417,7 @@ export const STILTS = {
   'thuyền trái cây': fruitBoat(true), 'xuồng con': fruitBoat(false), 'dây phơi': (k) => washline(k), 'giá phơi vải': (k) => clothRack(k), 'dây cá khô': (k) => fishLine(k), 'cờ làng chài': (k) => flag(k), 'cột đèn tre': (k) => lampPost(k),
   'thùng trái cây': solo((k) => fruitBarrel(k, 0, 0, 0), 0.36), 'giỏ trái cây': solo((k) => { fruitBasket('táo')(k, -0.34, 0, 0, 0.3); fruitBasket('chuối')(k, 0.34, 0, 0.05, 0.3); fruitBasket('dừa')(k, 0, 0, 0.5, 0.26); }, 0.5), 'bình gốm': solo((k) => clutter(k, -0.15, 0, -0.15), 0.35),
   'thảm đỏ': (k) => rug(k, 0, 0.012, 0, 2.1, 1.2), 'thảm xanh': (k) => rug(k, 0, 0.012, 0, 2.1, 1.2, 'ruggreen'),
-  'cây cọ': (k) => palm(k), 'bụi cọ': palmBush, 'gò cọ': islet,
+  'cây cọ': palm(0), 'cây cọ nghiêng': palm(1), 'cây cọ cao': palm(2), 'bụi cọ': palmBush, 'gò cọ': islet,
 };
 /** Các mảnh ghép cho làng Bến Thuyền Gió (src/bengio). */
 export const PARTS = { bam, knot, straw, crown, hut, twinHut, vine, pennant, rug, rail, deck, steps, planks, seaLamp, pot, basket, fruitBasket, heap, ROPE, DEEP };

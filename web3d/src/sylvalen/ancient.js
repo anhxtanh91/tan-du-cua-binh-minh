@@ -11,6 +11,7 @@ const PX = 0.035, HALF = 256 * PX, FOOT = 0.25;
 const elder = (k, v, w = 1, z = 0) => { for (let i = 0; i < 4; i++) k.card(`ảnh:${ELDERS[v]}#${i}`, (i % 2 ? 0.5 : -0.5) * HALF * w, (i < 2 ? HALF : 0) - FOOT, z, HALF * w, HALF); };
 /** Cổ thụ già: tán rộng 14 m, cao chừng 14 m. */
 const giant = (v) => (k) => {
+  k.face = true;
   elder(k, v);
   for (let i = 0; i < 3; i++) k.card(i % 2 ? 'dương xỉ' : 'nấm sáng', -2.6 + i * 2.5 + rnd(i + v), 0, 0.35 + rnd(i * 2 + v) * 0.5, 1.1, 0.8);
 };

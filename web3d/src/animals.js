@@ -1,16 +1,19 @@
 // Thú nhỏ sống trong thế giới mở: chó, mèo trong làng; chim sẻ trên đường (bay đi khi có người tới);
 // sóc quanh gốc cây trong rừng (thấy người thì chạy tới thân cây và leo lên).
+// Ngoài đồng (Wildlife): chim, quạ, sóc, thỏ, nai, vịt trời, bướm mọc ra quanh chỗ Kael đi tới và dọn đi khi đã xa.
 // Sprite 2D pixel: assets/hd2d/animals/*.png, 3 hướng nhìn (chó chỉ có góc ngang), và bảng khung hình animalSheets.json (tools/gen_animals.py).
 import * as THREE from 'three';
 import { SheetSprite } from './engine/sprite.js';
 import SHEETS from './animalSheets.json';
+import { LAIRS, placeAt } from './map/realm.js';
+import { within } from './map/towns.js';
 
 const DOGS = ['tan', 'collie', 'grey'];
 export const ANIMAL_SHEETS = [
   ...DOGS.map((c) => `hd2d/animals/dog_${c}.png`), 'hd2d/animals/cat_grey.png', 'hd2d/animals/cat_orange.png',
-  'hd2d/animals/squirrel.png', 'hd2d/animals/sparrow.png',
+  'hd2d/animals/squirrel.png', 'hd2d/animals/sparrow.png', ...['rabbit', 'deer', 'stag', 'duck', 'butterfly'].map((n) => `hd2d/animals/${n}.png`),
 ];
-const PX = { dog: 0.019, cat: 0.035, squirrel: 0.03, sparrow: 0.028 }; // dân làng là 0.035
+const PX = { dog: 0.019, cat: 0.035, squirrel: 0.03, sparrow: 0.028, rabbit: 0.026, deer: 0.036, duck: 0.03, butterfly: 0.02 }; // dân làng là 0.035
 // hàng của sheet theo góc nhìn: S (mặt về người chơi), E, N; hướng tây lật ngang
 const DIR_E = 1;
 
@@ -62,7 +65,7 @@ class Critter {
     const nx = this.pos.x + (dx / d) * s, nz = this.pos.z + (dz / d) * s;
     const h = this.zoo.ground(nx, nz, this.pos.y);
     // không trèo bậc cao, không rơi xuống vực: đổi hướng
-    if (h === null || Math.abs(h - this.pos.y) > 0.45) { this.target = null; return true; }
+    if (h === null || Math.abs(h - this.pos.y) > 0.45 || (this.shy && this.zoo.wet(nx, nz) !== null)) { this.target = null; return true; }
     this.pos.set(nx, h, nz);
     this.face(dx, dz);
     return false;
@@ -227,12 +230,17 @@ class Squirrel extends Critter {
 
 /** Đàn chim sẻ trên đường: mổ thóc, nhảy lò cò; người tới gần thì cả đàn bay tán loạn, lát sau bay về. */
 class Flock {
-  constructor(zoo, x, z, n = 5) {
+  /** kind: loài (bảng animalSheets), tint: nhuộm màu lông, big: to hơn chim sẻ bao nhiêu, shy: người tới gần chừng này thì bay. */
+  constructor(zoo, x, z, n = 5, { kind = 'sparrow', tint = null, big = 1, shy = 2.6, wide = 1 } = {}) {
+    this.shy = shy;
     this.zoo = zoo;
     this.c = new THREE.Vector2(x, z);
     this.birds = [];
     for (let i = 0; i < n; i++) {
-      const b = new Critter(zoo, 'sparrow', 'hd2d/animals/sparrow.png', x + rnd(-0.9, 0.9), z + rnd(-0.6, 0.6));
+      const b = new Critter(zoo, kind, `hd2d/animals/${kind}.png`, x + rnd(-0.9, 0.9) * wide, z + rnd(-0.6, 0.6) * wide);
+      b.spr.root.scale.setScalar(big);
+      if (tint) b.spr.modulate.setRGB(...tint);
+      if (kind === 'duck') b.pos.y = zoo.wet(b.pos.x, b.pos.z) ?? b.pos.y;
       b.spot = new THREE.Vector3().copy(b.pos);
       b.vel = new THREE.Vector3();
       b.set('peck', rnd(0.5, 3));
@@ -251,7 +259,7 @@ class Flock {
   }
   update(dt) {
     const night = this.zoo.night;
-    if (!this.gone && (this.near(2.6) || night)) {
+    if (!this.gone && (this.near(this.shy) || night)) {
       this.gone = true;
       this.away = 0;
       const k = this.zoo.kael;
@@ -327,6 +335,62 @@ const VILLAGE_DOGS = [[-3.2, 4.6], [7.5, 9.5], [-9, 15]];
 const VILLAGE_CATS = [[4.6, -3.6, 'grey'], [-6.5, 9.8, 'orange'], [10.5, 2.5, 'orange'], [-2, -6.2, 'grey']];
 const VILLAGE_FLOCKS = [[1.6, 8.4], [-4.8, 1.6], [0.5, 15.5], [6.2, 4.2], [-8.5, 7.5]];
 
+/** Thỏ, nai: gặm cỏ, đi quanh; người tới gần thì chạy vụt đi rồi mất hút. */
+class Runner extends Critter {
+  constructor(zoo, x, z, kind, sheet = kind) { super(zoo, kind, `hd2d/animals/${sheet}.png`, x, z); this.shy = true; this.rabbit = kind === 'rabbit'; this.set('rest', rnd(1, 4)); }
+  update(dt) {
+    this.t -= dt;
+    const dk = this.distKael(), k = this.zoo.kael, { rabbit } = this;
+    if (dk < (rabbit ? 5.5 : 10.5) && this.state !== 'flee') { this.set('flee', 9); this.target = null; }
+    if (this.state === 'flee') {
+      if (!this.target) { const a = Math.atan2(this.pos.z - k.z, this.pos.x - k.x) + rnd(-0.7, 0.7) + (this.stuck ? rnd(-1.6, 1.6) : 0), d = rabbit ? rnd(3, 6) : 14; this.target = new THREE.Vector2(this.pos.x + Math.cos(a) * d, this.pos.z + Math.sin(a) * d); }
+      this.play(rabbit ? 'hop' : 'run');
+      const x = this.pos.x, z = this.pos.z;
+      if (this.moveTo(dt, rabbit ? 6.4 : 8.6, 0.3)) this.target = null;
+      this.stuck = Math.hypot(this.pos.x - x, this.pos.z - z) < 0.01;
+      if (dk > 30 || this.t < 0) this.gone = dk > 26;
+      if (this.t < 0) this.set('rest', 2);
+    } else if (this.state === 'walk') {
+      this.target ??= this.wanderTarget(rabbit ? 2.5 : 5);
+      this.play(rabbit ? 'hop' : 'walk');
+      if (this.moveTo(dt, rabbit ? 2 : 1.1) || this.t < 0) { this.target = null; this.set('rest', rnd(1.5, 5)); }
+    } else {
+      this.play(rabbit ? 'sit' : this.up ? 'stand' : 'graze');
+      if (this.t < 0) { this.up = !this.up; this.set(Math.random() < 0.45 ? 'walk' : 'rest', rnd(2, 5)); }
+    }
+    this.draw(dt);
+  }
+}
+/** Bướm bay chập chờn trên hoa cỏ. */
+class Butterfly extends Critter {
+  constructor(zoo, x, z) { super(zoo, 'butterfly', 'hd2d/animals/butterfly.png', x, z); this.spr.mesh.castShadow = false; this.spr.modulate.setRGB(...pick([[1.1, 0.95, 0.5], [0.65, 0.8, 1.3], [1.3, 0.7, 0.55], [1.2, 1.2, 1.2]])); this.age = rnd(0, 9); this.base = this.pos.y; }
+  update(dt) { this.age += dt; const a = this.age; this.pos.set(this.home.x + Math.sin(a * 0.7) * 2.2 + Math.sin(a * 2.3) * 0.4, this.base + 0.8 + Math.sin(a * 3.1) * 0.25, this.home.y + Math.cos(a * 0.53) * 1.6); this.play('flap'); this.face(Math.cos(a * 0.7), 0); this.draw(dt); }
+}
+
+/** Thú hoang ngoài đồng: quanh Kael luôn có vài con, chọn theo chỗ (hồ có vịt, rừng có sóc, đồng cỏ có thỏ và nai, phế tích có quạ). */
+class Wildlife {
+  constructor(zoo) { this.zoo = zoo; this.list = []; this.t = 0; }
+  drop(e) { for (const c of e.a.birds ?? [e.a]) { this.zoo.group.remove(c.spr.root); } }
+  clear() { for (const e of this.list) this.drop(e); this.list = []; }
+  update(dt, map) {
+    const { zoo } = this, k = zoo.kael;
+    this.list = this.list.filter((e) => { const p = e.a.pos; if (!e.a.gone || e.a instanceof Flock) if (Math.hypot(p.x - k.x, p.z - k.z) < 58) { if (e.a instanceof Squirrel && zoo.night) { e.a.spr.root.visible = false; return true; } if (e.a.spr) e.a.spr.root.visible = true; e.a.update(dt); return true; } this.drop(e); return false; });
+    if ((this.t -= dt) > 0 || this.list.length >= 11 || !(k.x > 60 || k.z < -110)) return;
+    this.t = 0.35;
+    // phía trước mặt, ngoài tầm nhìn gần
+    const a = Math.random() * 6.283, d = rnd(this.list.length < 4 ? 14 : 24, 38), x = k.x + Math.cos(a) * d, z = k.z + Math.sin(a) * d, s = map.terrain.sample(x, z), n = (f) => this.list.filter((e) => e.k === f).length;
+    if (map.towns.some((t) => within(t, x, z, 12)) || s?.hill || map.terrain.peaks.height(x, z) > 0.2) return;
+    const add = (kind, c) => this.list.push({ k: kind, a: c });
+    if (s?.wet) { if (n('vịt') < 2 && s.lev - s.y > 0.3 && [[3, 0], [-3, 0], [0, 3], [0, -3]].every(([u, v]) => map.terrain.sample(x + u, z + v)?.wet)) add('vịt', new Flock(zoo, x, z, 3 + Math.floor(Math.random() * 3), { kind: 'duck', shy: 7, wide: 2 })); return; }
+    const r = Math.random(), place = placeAt({ x, z }), ruin = place && LAIRS.some((l) => l.name === place);
+    if (ruin) { if (n('quạ') < 2) add('quạ', new Flock(zoo, x, z, 3 + Math.floor(Math.random() * 3), { tint: [0.17, 0.16, 0.2], big: 1.7, shy: 5, wide: 1.8 })); return; }
+    if (r < 0.3 && !zoo.night) { const t = this.tree(map, x, z); if (t && n('sóc') < 4) { add('sóc', new Squirrel(zoo, t)); return; } }
+    if (r < 0.55) { if (n('chim') < 3 && !zoo.night) add('chim', new Flock(zoo, x, z, 4 + Math.floor(Math.random() * 4), { shy: 3.4 })); } else if (r < 0.75) { if (n('thỏ') < 3) add('thỏ', new Runner(zoo, x, z, 'rabbit')); } else if (r < 0.86) { if (!n('nai') && !place && !map.host._is_night) { add('nai', new Runner(zoo, x, z, 'deer', 'stag')); for (let i = 0; i < 2; i++) add('nai', new Runner(zoo, x + rnd(-3, 3), z + rnd(-3, 3), 'deer')); } } else if (!zoo.night && n('bướm') < 3) add('bướm', new Butterfly(zoo, x, z));
+  }
+  /** Cây to gần (x, z) nhất trong 7 m. */
+  tree(map, x, z) { let b = null, m = 7; for (const e of map.prefabs.wild.values()) if (!e.off && /pine|oak|birch/.test(e.sprite.tex)) { const d = Math.hypot(e.at.x - x, e.at.z - z); if (d < m) { m = d; b = e.at; } } return b && { x: b.x, z: b.z }; }
+}
+
 export class Zoo {
   /**
    * @param physics Physics (groundAt) ; @param trees danh sách {x, z} gốc cây; @param zoneOffsets bake zone_offsets
@@ -339,6 +403,7 @@ export class Zoo {
     this.people = [];
     this.night = false;
     this.all = [];
+    this.out = new Wildlife(this);
     VILLAGE_DOGS.forEach(([x, z], i) => this.all.push(new Dog(this, x, z, DOGS[i % DOGS.length])));
     for (const [x, z, c] of VILLAGE_CATS) this.all.push(new Cat(this, x, z, c));
     for (const [x, z] of VILLAGE_FLOCKS) this.all.push(new Flock(this, x, z, 4 + Math.floor(Math.random() * 3)));
@@ -348,6 +413,8 @@ export class Zoo {
     trees.forEach((t, i) => { if (i % 6 === 0) this.all.push(new Squirrel(this, t)); });
   }
 
+  /** Mặt nước ở (x, z), hoặc null nếu là đất. */
+  wet(x, z) { const s = this.physics.map?.terrain.sample(x, z); return s?.wet ? s.lev : null; }
   ground(x, z, y) {
     const ph = this.physics, cy = ph.curY;
     const h = ph.groundAt(x, z, y, 0.6);
@@ -359,6 +426,7 @@ export class Zoo {
     this.kael.copy(kaelPos);
     const hr = (minutes / 60) % 24;
     this.night = hr >= 21 || hr < 5.5;
+    if (this.physics.map) this.out.update(dt, this.physics.map);
     for (const a of this.all) {
       const p = a.pos;
       const far = Math.hypot(p.x - kaelPos.x, p.z - kaelPos.z) > 40;

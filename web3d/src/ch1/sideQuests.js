@@ -1360,7 +1360,7 @@ export class SideQuests extends GdObject {
       let s = this.st(k);
       let state = 'chưa nhận';
       if (k === 'sq01' && s === 0 && $t(SaveManager.g('ch01_side/forge_lead', false))) {
-        state = 'Gặp Garan ban ngày ở nhà mái xanh phía đông lò rèn';
+        state = 'Gặp Garan ban ngày ở nhà mái xanh phía tây lò rèn';
       }
       if (s >= $int(done_at[k])) {
         state = 'xong';
@@ -1460,10 +1460,10 @@ export class SideQuests extends GdObject {
     if (this.st('sq01') === 0) {
       let reason = blade ? 'Cậu cần kiếm à? Thanh cuối cùng ta bán cho đội tuần đêm rồi. Từ hôm Garan ngừng rèn, chẳng có lưỡi mới nào về cả.' : 'Áo giáp hết sạch rồi. Vải thì ta còn, nhưng Garan ngừng làm việc, lấy đâu ra khoen thép với khóa cài?';
       let favor = blade ? 'Sáng nào ta cũng nghe tiếng búa từ bên ấy. Mấy hôm nay im ắng quá. Cậu ghé hỏi thăm ông ấy giúp ta nhé?' : 'Hôm trước ông ấy còn hẹn sang đo lại bộ giáp. Giờ lò tắt ngấm… Cậu qua xem ông ấy có chuyện gì giúp ta được không?';
-      await this.h._say([[who, reason], [who, favor], [who, 'Nhà ông ấy mái xanh, ngay phía đông lò rèn. Cậu nhớ đến ban ngày nhé.']]);
+      await this.h._say([[who, reason], [who, favor], [who, 'Nhà ông ấy mái xanh, ngay phía tây lò rèn. Cậu nhớ đến ban ngày nhé.']]);
       if (!$t(SaveManager.g('ch01_side/forge_lead', false))) {
         SaveManager.s('ch01_side/forge_lead', true);
-        this.h._toast('Gặp Garan tại nhà phía đông lò rèn vào ban ngày.');
+        this.h._toast('Gặp Garan tại nhà phía tây lò rèn vào ban ngày.');
         this.h._sync_hud();
       }
       return;

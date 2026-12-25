@@ -32,6 +32,7 @@ export class Boss extends Node3D {
   hit_range = 2.3;
   sweep_radius = 2.4;
   dmg_mult = 1;
+  pace = 1; // nhân tốc độ đuổi theo
   enrage_toast = 'Lyra gào thét — Pha Lê Kết Giới đổ sức mạnh vào cô ta!';
   // Biên di chuyển (toạ độ cục bộ trong khu; mặc định: phía trước bệ hiến tế Hầm Mộ)
   min_x = -5.6;
@@ -194,7 +195,7 @@ export class Boss extends Node3D {
       }
       // Trôi chậm về phía Kael
       if (dist > 1.8) {
-        let spd = this.phase === 2 ? 1.8 : 1.25;
+        let spd = (this.phase === 2 ? 1.8 : 1.25) * this.pace;
         let mv = $mul($mul(to_p.normalized(), spd), delta);
         this.position.x = clampf(this.position.x + mv.x, this.min_x, this.max_x);
         this.position.z = clampf(this.position.z + mv.y, this.min_z, this.max_z);

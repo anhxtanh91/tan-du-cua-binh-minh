@@ -21,16 +21,22 @@ import { BEACH, shapeSea } from './sea.js';
 import { LAND } from './frontier.js';
 import { PLANS, cleared, home, settleTowns, within } from './towns.js';
 import { onTrail } from './turn.js';
+import { decorate } from './deco.js';
+import { quiet } from '../ch1/wildBoss.js';
 
 const DRAFT = 'tdbm_map_ch1';
 const spot2 = (p) => `${Math.floor(p.x / 2)},${Math.floor(p.z / 2)}`;
-const RESPAWN = 90, FAR = 14;
+const RESPAWN = 90, FAR = 14, WAKE = 64, SLEEP = 78;
 
 /** Loại quái đặt được. shift: 'day' chỉ ra ban ngày, 'night' chỉ ra ban đêm. */
 export const MOBS = {
   wolf: { name: 'Sói Rừng', note: 'chỉ ra ban ngày', shift: 'day', sheet: 'wolf_grey', hp: 45, dmg: 8, speed: 3.1, aggro: 6, gold: 5, bar: [0.95, 0.24, 0.28] },
   ghost: { name: 'Bóng Ma Không Mặt', note: 'chỉ ra ban đêm', shift: 'night', sheet: 'ghost', hp: 50, dmg: 9, speed: 2.4, aggro: 6.5, gold: 6, glow: true, tint: [0.62, 0.78, 1], bar: [0.55, 0.8, 1] },
   bandit: { name: 'Tên cướp rừng', sheet: 'ranger', hp: 55, dmg: 9, speed: 2.7, aggro: 7.5, gold: 6, tint: [0.78, 0.7, 0.66], bar: [0.95, 0.24, 0.28] },
+  raider: { name: 'Cướp Đường', sheet: 'vex', hp: 75, dmg: 11, speed: 3, aggro: 8, gold: 9, tint: [0.92, 0.72, 0.66], bar: [0.95, 0.24, 0.28] },
+  brute: { name: 'Gã Đồ Tể', note: 'trâu bò, đánh đau', sheet: 'smith', hp: 140, dmg: 15, speed: 2.1, aggro: 7, gold: 16, px: 0.042, tint: [0.95, 0.76, 0.7], bar: [0.95, 0.24, 0.28] },
+  deserter: { name: 'Lính Đào Ngũ', sheet: 'guard2', hp: 95, dmg: 12, speed: 2.5, aggro: 8, gold: 12, tint: [0.72, 0.72, 0.78], bar: [0.8, 0.8, 0.9] },
+  slime: { name: 'Nhớt Đầm Lầy', sheet: 'slime', hp: 40, dmg: 7, speed: 1.9, aggro: 6, gold: 4, px: 0.045, bar: [0.4, 0.85, 1] },
   thrall: { name: 'Xác Sống', sheet: 'thrall', hp: 70, dmg: 10, speed: 2.4, aggro: 7, gold: 6, tint: [0.72, 0.66, 0.86], bar: [0.7, 0.35, 0.95] },
   knight: { name: 'Kẻ Canh Mộ', note: 'khó', sheet: 'knight', hp: 170, dmg: 15, speed: 2.2, aggro: 8, gold: 25, tint: [0.62, 0.52, 0.78], bar: [0.85, 0.4, 1] },
   alpha: { name: 'Sói Đầu Đàn', note: 'rất khó', sheet: 'wolf_silver', hp: 260, dmg: 16, speed: 3.4, aggro: 6.5, gold: 40, px: 0.056, bar: [0.8, 0.86, 1] },
@@ -86,6 +92,7 @@ export class WorldMap {
   load(d = {}) {
     d = settleTowns(wide(d) ? shrink(d) : d);
     if (!d.village) d = flipLand(d);
+    if (!d.deco) d = decorate(d);
     this.towns = d.towns;
     this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && !(PLANS[t.id].port && home(t)) && within(t, x, z));
     this.terrain.paved = (x, z) => this.towns.some((t) => within(t, x, z, 0) && !PLANS[t.id].QUAY || PLANS[t.id].QUAY && Math.abs(z - t.z) <= PLANS[t.id].QUAY.z && PLANS[t.id].edge(t.x - x, z - t.z) < 0);      // mặt bằng lật trái phải so với toạ độ bản đồ
@@ -133,10 +140,11 @@ export class WorldMap {
       big: 2,
       village: 1,
       falls: 1,
+      deco: 1,
       towns: this.towns,
-      objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s) })),
+      objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s), ...(o.w ? { w: o.w } : {}) })),
       removed: [...this.removed],
-      spawns: this.spawns.map((s) => ({ k: s.k, x: r(s.x), y: r(s.y), z: r(s.z), n: s.n, r: s.r })),
+      spawns: this.spawns.map((s) => ({ k: s.k, x: r(s.x), y: r(s.y), z: r(s.z), n: s.n, r: s.r, ...(s.l ? { l: s.l } : {}) })),
       terrain: this.terrain.toJSON(),
       mesa: this.terrain.mesa.toJSON(),
       peaks: this.terrain.peaks.toJSON(),
@@ -201,6 +209,7 @@ export class WorldMap {
   /** Đồ đạc thì đứng được trên sàn; thuyền, cầu, sàn, thác, đất lở thì không. */
   stands(pre) { return !pre.float && !pre.bridge && !pre.fall && !pre.drape && !pre.hill && !pre.inst && !pre.decks; }
   place(o) {
+    if (o.town) { o.town.place(o); return; }      // một món trong thành phố đã phá nhóm (townEdit.js)
     // thác đổi hình theo vách: mã vật đổi thì dựng lại
     if (o.made !== o.p) {
       o.obj.removeFromParent();
@@ -217,8 +226,8 @@ export class WorldMap {
     o.decked = deck;
     o.obj.position.set(o.x, o.y, o.z);
     // cây, đá là hình đứng quay về máy quay: xoay tức là lật ngang
-    const flip = o.pre.sprite && Math.round(o.r / 15) % 2 !== 0;
-    o.obj.rotation.y = o.pre.sprite ? 0 : THREE.MathUtils.degToRad(o.r);
+    const flip = (o.pre.sprite || o.pre.face) && Math.round(o.r / 15) % 2 !== 0;
+    o.obj.rotation.y = o.pre.sprite || o.pre.face ? 0 : THREE.MathUtils.degToRad(o.r);
     o.obj.scale.set(flip ? -o.s : o.s, o.s, o.s);
     // cây trên đồi vẫn quay mặt về máy quay khi đồi xoay
     if (o.pre.hill) for (const m of o.obj.children) if (m.userData.face) {
@@ -387,44 +396,50 @@ export class WorldMap {
     return best;
   }
   clearMobs() {
-    const list = this.host._side._enemies;
-    for (const m of this.mobs) {
-      const i = list.findIndex((e) => e.node === m.node);
-      if (i >= 0) list.splice(i, 1);
-      m.node.queue_free();
-    }
+    for (const m of this.mobs) this.unhire(m);
     this.mobs = [];
   }
-  /** Thả quái theo các điểm đã đặt. */
+  unhire(m) {
+    if (!m.node) return;
+    const list = this.host._side._enemies, i = list.findIndex((e) => e.node === m.node);
+    if (i >= 0) list.splice(i, 1);
+    m.node.queue_free();
+    m.node = null;
+  }
+  /** Thả quái theo các điểm đã đặt. Mỗi con chỉ là một dòng ghi chỗ đứng; Kael tới gần (WAKE mét) mới dựng ra, đi xa (SLEEP) thì cất. */
   spawnMobs() {
     this.clearMobs();
-    const h = this.host;
-    for (const s of this.spawns) {
-      const k = MOBS[s.k], zone = this.zoneOf(s.x, s.z), o = h.ZONE_OFFSETS[zone];
-      for (let i = 0; i < s.n; i++) {
-        const a = (i / s.n) * Math.PI * 2 + s.x, d = s.n > 1 ? s.r * (0.45 + 0.4 * ((i * 0.618) % 1)) : 0, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d;
-        const cfg = new Dict({
-          display_name: k.name, sheet_path: `res://assets/anim8/${k.sheet}.png`, tint: new Color(...(k.tint ?? [1, 1, 1])), max_hp: k.hp, dmg: k.dmg, speed: k.speed,
-          aggro: k.aggro, gold_drop: k.gold, px: k.px ?? 0.035, glow: !!k.glow, bar_color: new Color(...k.bar), leash: s.r + 7,
-          bounds: new Rect2(s.x - o.x - s.r - 7, s.z - o.z - s.r - 7, 2 * s.r + 14, 2 * s.r + 14),
-        });
-        const node = h._side._spawn_enemy(zone, 'ed_' + s.k, cfg, new Vector3(x - o.x, s.y - o.y, z - o.z));
-        const rec = { node, dead: -1, shift: k.shift, y: s.y };
-        node.died.connect(() => { rec.dead = 0; });
-        this.mobs.push(rec);
-      }
+    for (const s of this.spawns) for (let i = 0; i < s.n; i++) {
+      const a = (i / s.n) * Math.PI * 2 + s.x, d = s.n > 1 ? s.r * (0.45 + 0.4 * ((i * 0.618) % 1)) : 0;
+      this.mobs.push({ s, node: null, x: s.x + Math.cos(a) * d, z: s.z + Math.sin(a) * d, dead: -1, shift: MOBS[s.k].shift });
     }
     this.shiftNow = true;
   }
+  /** Dựng con quái m. Quái đánh theo khu Kael đang đứng (cur_zone), nên gắn nó vào khu đó. */
+  hire(m) {
+    const h = this.host, { s } = m, k = MOBS[s.k], zone = h._cur_zone, o = h.ZONE_OFFSETS[zone];
+    const cfg = new Dict({
+      display_name: k.name, sheet_path: `res://assets/anim8/${k.sheet}.png`, tint: new Color(...(k.tint ?? [1, 1, 1])), max_hp: k.hp, dmg: k.dmg, speed: k.speed,
+      aggro: k.aggro, gold_drop: k.gold, px: k.px ?? 0.035, glow: !!k.glow, bar_color: new Color(...k.bar), leash: s.r + 7,
+      bounds: new Rect2(s.x - o.x - s.r - 7, s.z - o.z - s.r - 7, 2 * s.r + 14, 2 * s.r + 14),
+    });
+    m.node = h._side._spawn_enemy(zone, 'ed_' + s.k, cfg, new Vector3(m.x - o.x, s.y - o.y, m.z - o.z));
+    m.node.died.connect(() => { m.dead = 0; });
+  }
   update(dt) {
-    const h = this.host, p = h._player.position, live = h._side.world;
+    const h = this.host, p = h._player.position, live = h._side.world, out = h.OUTDOOR_ZONES.includes(h._cur_zone), list = h._side._enemies;
     for (const m of this.mobs) {
-      const e = m.node, g = e.global_position, on = !m.shift || (m.shift === 'night') === !!h._is_night;
-      const far = this.shiftNow || Math.hypot(g.x - p.x, g.z - p.z) > FAR;
-      if (e.dead) {
-        m.dead += dt;
-        if (on && m.dead > RESPAWN && far) live._revive(e);
-      } else if (e._dying <= 0 && e.visible !== on && far) { if (on) live._revive(e); else e.visible = false; }
+      const away = Math.hypot(m.x - p.x, m.z - p.z), on = !m.shift || (m.shift === 'night') === !!h._is_night;
+      if (m.dead >= 0) m.dead += dt;
+      if (!m.node) {
+        if (out && on && away < WAKE && !(m.dead >= 0 && m.dead < RESPAWN) && (this.shiftNow || away > FAR || m.dead < 0) && !(m.s.l && quiet(m.s.l))) { m.dead = -1; this.hire(m); m.node.visible = true; } else continue;
+      }
+      const e = m.node, g = e.global_position, far = this.shiftNow || Math.hypot(g.x - p.x, g.z - p.z) > FAR;
+      if (!out) continue;
+      if (away > SLEEP || (far && !on) || (e.dead && m.s.l && quiet(m.s.l))) { this.unhire(m); continue; }
+      if (e.dead) { if (on && m.dead > RESPAWN && far) { live._revive(e); m.dead = -1; } }
+      const row = m.row?.node === e ? m.row : (m.row = list.find((q) => q.node === e));
+      if (row) row.zone = h._cur_zone;
       const y = this.physics.groundAt(g.x, g.z, g.y, 1.2);
       if (y !== null) e.position.y += y - g.y;
     }

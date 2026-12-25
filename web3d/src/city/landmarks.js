@@ -212,7 +212,7 @@ function topiary(k) { k.box('white', 0, 0, 0, 0.85, 0.55, 0.85); k.rod('bark', 0
 function ironFence(k) { k.box('ashlar', 0, 0, 0, 4, 0.3, 0.3); k.card('irons', 0, 0.3, 0, 4, 1.15, { rep: 4 }); k.box('ashlar', -2, 0, 0, 0.4, 1.6, 0.4); k.box('pale', -2, 1.6, 0, 0.5, 0.12, 0.5); }
 function woodFence(k) { for (let i = 0; i < 9; i++) k.box('greyplank', -1.6 + i * 0.4, 0, 0, 0.3, 1.05 + rnd(i) * 0.3, 0.06, { grain: 1, t: 0.85 + rnd(i + 2) * 0.3 }); for (const y of [0.3, 0.85]) k.box('driftwood', 0, y, -0.06, 3.6, 0.1, 0.07, { grain: 1 }); }
 function bollard(k) { k.lathe(IRON, 0, 0, 0, [[0.26, 0], [0.18, 0.14], [0.16, 0.5], [0.26, 0.62], [0.22, 0.74], [0, 0.76]], { n: 10 }); k.card('ropecoil', 0.55, 0.03, 0, 0.7, 0.7, { rx: -HALF }); }
-const tree = (img, w, h, foot = 0) => (k) => { k.card('ảnh:' + img, 0, -foot, 0, w, h); };
+const tree = (img, w, h, foot = 0) => (k) => { k.face = true; k.card('ảnh:' + img, 0, -foot, 0, w, h); };
 const boatRack = (k) => { k.at(0, 0.55, 0, 0, () => propFn('thuyền chèo')(k)); k.float = false; for (const x of [-0.9, 0.9]) { k.box('beam', x, 0, 0, 0.14, 0.3, 1.4); } };
 function cargoStack(k) { for (const [x, y, z, s, r] of [[-0.9, 0, 0, 0.95, 0.05], [0.12, 0, 0.05, 0.9, -0.08], [-0.45, 0.95, 0, 0.85, 0.2], [1.1, 0, 0.1, 0.7, 0.3]]) k.crate(x, y, z, s, r); k.sack(0.4, 0.9, 0); k.sack(-1.7, 0, 0.35); k.sack(-1.5, 0, 0.75, 0.9); k.barrel(1.75, 0.2); }
 function planterBox(k) { propFn('bồn hoa')(k); }

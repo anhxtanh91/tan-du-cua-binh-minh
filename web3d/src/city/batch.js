@@ -40,7 +40,7 @@ export function bakeModel(fn, tex) {
   }
   const geo = mergeGeometries(geos);
   geo.computeBoundingBox();
-  return { geo, cols: k.cols, lights: k.lights, box: geo.boundingBox, door: k.doorAt ?? 0, smoke };
+  return { geo, cols: k.cols, lights: k.lights, box: geo.boundingBox, door: k.doorAt ?? 0, smoke, face: !!k.face };
 }
 
 const VERT = (depth) => (s) => {
@@ -121,34 +121,39 @@ export class Batch {
   build() {
     for (const K of this.kinds.values()) if (K.items.length) this.model([...this.kinds].find(([, v]) => v === K)[0]);
     this.mats = cityMaterial(this.tex.done());
-    const o = new THREE.Object3D(), c = new THREE.Color();
-    for (const [id, K] of this.kinds) {
-      if (!K.items.length) continue;
-      const { geo, box } = K.mod, n = K.items.length, r = Math.hypot(Math.max(-box.min.x, box.max.x), Math.max(-box.min.z, box.max.z));
-      K.n = n;
-      // sắp theo ô để nạp nhanh: ma trận và màu của từng chỗ tính sẵn một lần
-      K.M = new Float32Array(n * 16); K.C = new Float32Array(n * 9);
-      K.items.forEach((it, i) => {
-        o.position.set(it.x, it.y, it.z); o.rotation.set(0, it.ry, 0); o.scale.set(it.s * it.sx, it.s, it.s); o.updateMatrix();
-        o.matrix.toArray(K.M, i * 16);
-        c.set(it.tint ?? '#ffffff').toArray(K.C, i * 9); c.set(it.roof ?? '#ffffff').toArray(K.C, i * 9 + 3); K.C[i * 9 + 6] = it.seed; K.C[i * 9 + 7] = it.bob; K.C[i * 9 + 8] = 1e4; it.K = K; it.i = i;
-        it.r = r * it.s; it.h = box.max.y * it.s;
-      });
-      const g = new THREE.InstancedBufferGeometry();
-      for (const [a, b] of Object.entries(geo.attributes)) g.setAttribute(a, b);
-      const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(n * 9), 9);
-      g.setAttribute('iTint', new THREE.InterleavedBufferAttribute(buf, 3, 0)); g.setAttribute('iRoof', new THREE.InterleavedBufferAttribute(buf, 3, 3)); g.setAttribute('iMisc', new THREE.InterleavedBufferAttribute(buf, 3, 6));
-      const im = new THREE.InstancedMesh(g, this.mats.m, n);
-      im.name = id; im.customDepthMaterial = this.mats.d; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.visible = false;
-      K.im = im; K.buf = buf;
-      this.scene.add(im);
-    }
+    for (const [id, K] of this.kinds) if (K.items.length) this.mesh(id, K);
     // công trình đặc và những vật gắn trên nó
     const all = [...this.kinds.values()].flatMap((K) => K.items), by = new Map(all.map((it) => [it.src, it]));
     this.blocks = all.filter((it) => it.src.block).map((it) => ({ ...it.src.block, it, x: it.x, z: it.z, top: it.y + it.h, low: it.y + it.src.block.low * it.s, q: 0, with: [] }));
     const of = new Map(this.blocks.map((b) => [b.it, b]));
     for (const it of all) if (it.src.on) of.get(by.get(it.src.on))?.with.push(it);
     for (const b of this.blocks) this.raise(b);
+  }
+  /** Lưới vẽ lặp của một mẫu, vừa đủ cho số chỗ đang có. */
+  mesh(id, K) {
+    const n = K.n = K.items.length, c = new THREE.Color(), old = K.C;
+    // sắp theo ô để nạp nhanh: ma trận và màu của từng chỗ tính sẵn một lần
+    K.M = new Float32Array(n * 16); K.C = new Float32Array(n * 9);
+    K.items.forEach((it, i) => {
+      c.set(it.tint ?? '#ffffff').toArray(K.C, i * 9); c.set(it.roof ?? '#ffffff').toArray(K.C, i * 9 + 3); K.C[i * 9 + 6] = it.seed; K.C[i * 9 + 7] = it.bob; K.C[i * 9 + 8] = old?.[i * 9 + 8] ?? 1e4; it.K = K; it.i = i;
+      this.stand(it);
+    });
+    const g = new THREE.InstancedBufferGeometry();
+    for (const [a, b] of Object.entries(K.mod.geo.attributes)) g.setAttribute(a, b);
+    const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(n * 9), 9);
+    g.setAttribute('iTint', new THREE.InterleavedBufferAttribute(buf, 3, 0)); g.setAttribute('iRoof', new THREE.InterleavedBufferAttribute(buf, 3, 3)); g.setAttribute('iMisc', new THREE.InterleavedBufferAttribute(buf, 3, 6));
+    const im = new THREE.InstancedMesh(g, this.mats.m, n);
+    im.name = id; im.customDepthMaterial = this.mats.d; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.visible = false;
+    if (K.im) { K.im.removeFromParent(); K.im.dispose(); }
+    K.im = im; K.buf = buf;
+    this.scene.add(im);
+  }
+  /** Ghi lại chỗ đứng của một vật sau khi x, y, z, ry, s của nó đổi; lần show() sau mới thấy. */
+  stand(it) {
+    const { box } = it.K.mod, o = this.o3 ??= new THREE.Object3D();
+    o.position.set(it.x, it.y, it.z); o.rotation.set(0, it.ry, 0); o.scale.set(it.s * it.sx, it.s, it.s); o.updateMatrix();
+    o.matrix.toArray(it.K.M, it.i * 16);
+    it.r = Math.hypot(Math.max(-box.min.x, box.max.x), Math.max(-box.min.z, box.max.z)) * it.s; it.h = box.max.y * it.s;
   }
   /** Ghi mặt cắt của một công trình vào bộ đệm vẽ. */
   raise(b) {
@@ -162,6 +167,7 @@ export class Batch {
    */
   cutaway(dt, k, slope, half, snap) {
     for (const b of this.blocks) {
+      if (b.it.off) continue;
       const near = Math.max(0, b.z - b.hd - k.z), on = !b.stay && b.z + b.hd > k.z + 0.3 && near < 30 && b.top - k.y > slope * near + 0.2 && half(near) > -1 && Math.abs(b.x - k.x) < b.hw + (b.wide ? Math.max(1.2, half(near)) : b.crown && near > 6 ? 2.6 + Math.max(0, half(near)) : 0.6);   // tán cây sát ống kính cũng hạ
       const q = snap ? +on : Math.min(1, Math.max(0, b.q + (on ? dt : -dt) * 3.5));
       if (q !== b.q) { b.q = q; this.raise(b); }

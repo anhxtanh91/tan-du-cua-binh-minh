@@ -176,7 +176,7 @@ export class GameMenu {
     const side = this.host._side, s = side.st(k), q = side.sq(k);
     if (k === 'sq06') return ['', 'Nhặt ba mảnh giáp có huy hiệu lạ dọc bờ suối phía đông Haldor.', 'Hạ Sinh Vật Rìa Suối ở mảnh giáp cuối.', 'Quay lại chỗ Haldor gần ao phía đông nam.'][s]
       || (q === 'SHARE' ? 'Men bờ suối trước cổng trấn về đông, qua cầu tới cảng. Hải đăng phía đông. ' : '') + 'Câu cá ở suối và biển. Bán cá cho Haldor.';
-    if (k === 'sq05') return ['', 'Qua cầu trong Rừng Dawnlight, đi tiếp về phía đông theo lối Rừng Thiêng. Theo đàn ong rẽ lên phía bắc để tìm gốc sồi mục và hạ Ong Chúa.', 'Mang mật đen và sáp sạch về chòi Orin ở vườn ong phía tây nam.'][s]
+    if (k === 'sq05') return ['', 'Qua cầu trong Rừng Dawnlight, đi tiếp về phía đông theo lối Rừng Thiêng. Theo đàn ong rẽ lên phía bắc để tìm gốc sồi mục và hạ Ong Chúa.', 'Mang mật đen và sáp sạch về chòi Orin ở vườn ong phía đông nam.'][s]
       || { BURN: 'Đã đốt tổ ong. Kháng Độc +5% vĩnh viễn.', KEEP: 'Đã giữ mật đen. Mục rữa +1.', MOVE: 'Orin đã chuyển về gần quảng trường.' }[q] || '';
     return side.objective?.() || 'Ghé lại người giao nhiệm vụ để biết thêm.';
   }

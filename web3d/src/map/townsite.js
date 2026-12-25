@@ -22,6 +22,7 @@ import { mirror } from '../engine/mirror.js';
 import { Aprons } from './apron.js';
 import { CELL as GRID } from './terrain.js';
 import { PLANS } from './towns.js';
+import { Loose } from './townEdit.js';
 
 const SIDE = -1;
 const SEE = 70, NEAR = 78;                   // nhìn xa về phía bắc; cách hàng rào hơn NEAR mét thì trấn không vẽ, dân đứng yên
@@ -74,10 +75,12 @@ export class TownSite {
   start(ch, at) {
     open(this.site);
     this.ch = ch;
+    this.loose = new Loose(this, SIDE);
+    this.loose.apply(at.edits);
     this.crowd.build(this.group, this.plan, this.world, (h) => this.doorOf(h));
     this.guards = this.crowd.people.filter((p) => p.gate); this.mayPass = this.strict ? null : true;
     this.crowd.sunk = (x, z) => this.batch.sunk(x, z);
-    this.doors = this.plan.marks.filter((h) => site.ABOUT[h.id]).map((h) => ({ ...this.doorOf(h), id: h.id }));
+    this.hang();
     Object.assign(this, townFx(this.group, this.plan, this.batch));
     this.air = site.air?.(this.group);
     this.hud = new Bubbles(ch.g.ui);
@@ -85,6 +88,8 @@ export class TownSite {
     ch.world.zoneGroup('').add(this.group);
     this.show(false);
   }
+  /** Các cửa hiệu bấm F xem được. */
+  hang() { this.doors = this.plan.marks.filter((h) => site.ABOUT[h.id] && !h.it.off).map((h) => ({ ...this.doorOf(h), id: h.id })); }
   /** Các ô lưới bản đồ [ix, iz] nằm trên hào nước, bến trong phố. */
   moat() {
     if (!this.site.moat) return [];
@@ -234,6 +239,8 @@ export class Towns {
   dig() { this.terrain.punch(this.list.flatMap((t) => t.moat())); }
   /** Bản đồ vừa nạp lại: đứng vào chỗ mới. */
   settle(towns) { for (const t of towns) this.get(t.id)?.place(t.x, t.z); }
+  /** Bản đồ vừa nạp lại: từng món trong phố cũng về đúng chỗ bản đồ ghi. */
+  sync(towns) { for (const t of towns) this.get(t.id)?.loose.apply(t.edits); }
   floor(x, z) { for (const t of this.list) { const y = t.floor(x, z); if (y !== null) return y; } return null; }
   blocked(x, z, y) { return this.list.some((t) => t.blocked(x, z, y)); }
   region(p) { for (const t of this.list) { const r = t.region(p); if (r) return r; } return null; }

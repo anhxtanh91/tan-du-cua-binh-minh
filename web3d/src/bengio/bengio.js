@@ -1,4 +1,5 @@
 // Bến Thuyền Gió: làng chài nhà sàn trên vịnh phía đông. Gom mặt bằng, dân, mẫu nhà, tên gọi thành một nơi cho city/site.js.
+import { PALMS } from '../map/stilts.js';
 import * as THREE from 'three';
 import { customLambert } from '../bake.js';
 import { FAR, seaMaterial } from '../map/sea.js';
@@ -29,7 +30,7 @@ function water(grp) {
   grp.add(m, bed);
 }
 export const BENGIO = {
-  WORLD, TERRACES, height, level, floor, deep, district, makePlan, makePeople, models, more() {}, load() {}, TALK, ABOUT, NAMES, SPOTS, start: SPOTS.beach, heart: [-19, 40], sea: null, water,
+  WORLD, TERRACES, height, level, floor, deep, district, makePlan, makePeople, models, more() {}, load() {}, TALK, ABOUT, NAMES, SPOTS, images: PALMS, start: SPOTS.beach, heart: [-19, 40], sea: null, water,
   LABELS: [['CHỢ NỔI', 0, 10], ['SÀN GIỮA', 1, -4], ['XÓM SÀN CAO', 0, -30], ['XÓM ĐÔNG', 29, -6], ['XÓM TÂY', -26, -6], ['BẾN CÁ', 28, 20], ['BÃI THUYỀN', -26, 38]],
   hint: 'Bấm M để mở bản đồ làng', F2: 'Trang này chỉ để xem riêng làng, chế độ xây dựng nằm ở bản đồ lớn',
 };

@@ -13,6 +13,7 @@ import { mirror } from '../engine/mirror.js';
 import * as audio from '../engine/audio.js';
 import { LAND } from '../map/frontier.js';
 import { southName } from '../map/south.js';
+import { placeAt } from '../map/realm.js';
 
 const outside = (p) => p.x < LAND.x0 - 12 || p.x > LAND.x1 || p.z < LAND.z0 || p.z > LAND.z1;
 
@@ -175,7 +176,9 @@ export class Ch1Host extends Peacehaven {
   // Nhà, cây, vách che Kael tự thủng một lỗ quanh cậu ngay trong shader (bake.js), nên không cần làm mờ từng khối.
   _update_house_occlusion() {}
   /** Bản đồ đã nới rộng: ra khỏi vùng cũ vẫn đi tiếp được tới mép đất (map/frontier.js). */
-  menu_region() { const p = this._player.position; return (this.OUTDOOR_ZONES.includes(this._cur_zone) && this.towns?.region(p)) || (['village', 'woods'].includes(this._cur_zone) && southName(p.x, p.z)) || super.menu_region(); }
+  menu_region() { const p = this._player.position; return (this.OUTDOOR_ZONES.includes(this._cur_zone) && (this.towns?.region(p) ?? placeAt(p))) || (['village', 'woods'].includes(this._cur_zone) && southName(p.x, p.z)) || super.menu_region(); }
+  /** Tên vùng ở (x, z), cho biển gỗ người chơi tự đặt. */
+  region_at({ x, z }) { return this.towns?.region({ x, z }) ?? placeAt({ x, z }) ?? southName(x, z) ?? 'Peacehaven'; }
   _off_land() { return outside(this._player.position); }
   _off_spawn(zid, v) { return outside($add(this.ZONE_OFFSETS[zid], v)); }
   _update_tree_occlusion() {}
