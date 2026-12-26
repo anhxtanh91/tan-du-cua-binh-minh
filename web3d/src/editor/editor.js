@@ -438,7 +438,7 @@ export class Editor {
     const r = h('div', 'grid'), all = [];
     for (const [id, k] of Object.entries(MOBS)) {
       const c = h('div', 'card' + (this.mob === id ? ' on' : '')), im = h('div');
-      im.style.cssText = `width:74px;height:74px;margin:0 auto;image-rendering:pixelated;background:url(${BASE}anim8/${k.sheet}.png) 0 0 / ${74 * 12}px ${74 * 16}px`;
+      im.style.cssText = `width:74px;height:74px;margin:0 auto;image-rendering:pixelated;background:url(${BASE}anim8/${k.sheet}.png) 0 0 / ${74 * 12}px ${74 * (k.rows ?? 16)}px`;
       c.append(im, k.name);
       if (k.note) c.appendChild(h('div', 'note', k.note));
       c.onclick = () => { this.mob = id; all.forEach((x) => x.classList.toggle('on', x === c)); if (this.sel?.t === 'mob') this.editMob({ k: id }); };

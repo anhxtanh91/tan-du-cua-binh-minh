@@ -10,7 +10,7 @@ import { buildProp } from './props.js';
 import { spot, spots } from './spots.js';
 import { ROADS, mask, openZone, ready, setMask, setStep, step, zoneOpen } from './roads.js';
 import { TOWN } from './town.js';
-import { MOBS } from './worldMap.js';
+import { MOBS, mobCfg } from './mobs.js';
 import { ZONES, freed, zoneAt } from './zones.js';
 
 const FAR = 150, FREE = 'tdbm_mo_het_vung';
@@ -155,7 +155,7 @@ export class Gates {
       const id = q.piece + q.x; if (!q.foes || dist(q, pos) > 24 || this.foes.some((f) => f.q === id)) continue;
       for (const [kind, dx, dz] of q.foes) {
         const k = MOBS[kind], { x, z } = this.land(q.x + dx, q.z + dz);
-        const node = h._side._spawn_enemy(zone, 'mở đường', new Dict({ display_name: k.name, sheet_path: `res://assets/anim8/${k.sheet}.png`, tint: new Color(...(k.tint ?? [1, 1, 1])), max_hp: k.hp, dmg: k.dmg, speed: k.speed, aggro: 11, gold_drop: k.gold, px: k.px ?? 0.035, bar_color: new Color(...k.bar), leash: 26, bounds: new Rect2(x - o.x - 26, z - o.z - 26, 52, 52) }), new Vector3(x - o.x, this.ground(x, z), z - o.z));
+        const node = h._side._spawn_enemy(zone, 'mở đường', new Dict({ ...mobCfg(k), aggro: 11, leash: 26, bounds: new Rect2(x - o.x - 26, z - o.z - 26, 52, 52) }), new Vector3(x - o.x, this.ground(x, z), z - o.z));
         this.foes.push({ q: id, x: q.x, z: q.z, node, row: list[list.length - 1] });
       }
     }

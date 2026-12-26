@@ -7,6 +7,7 @@ import { Actor, dist } from './actor.js';
 import { onRoad } from './realmLife.js';
 import { HAMLETS, LAIRS, WAYS } from './realm.js';
 import { within } from './towns.js';
+import { MOBS, mobCfg } from './mobs.js';
 
 /** Đi bao nhiêu mét trên đường thì có một chuyện. */
 const GAP = [110, 210], FIRST = 60, LEAVE = 46;
@@ -82,7 +83,7 @@ export class RoadEvents {
   at(c, t, s) { return { x: c.x + c.tx * c.way * t - c.tz * s, z: c.z + c.tz * c.way * t + c.tx * s }; }
   person(o, c, t, s) { const a = new Actor(this.h, { ...o, ...this.at(c, t, s) }); a.look(this.h._player.position); this.now.people.push(a); return a; }
   foe(kind, c, t, s, wake = 7.5) {
-    const h = this.h, { sheet, tint, ...k } = FOES[kind], zone = h._cur_zone, o = h.ZONE_OFFSETS[zone], { x, z } = this.at(c, t, s);
+    const h = this.h, { sheet, tint, ...k } = FOES[kind] ?? { ...mobCfg(MOBS[kind]), sheet: MOBS[kind].sheet, tint: MOBS[kind].tint }, zone = h._cur_zone, o = h.ZONE_OFFSETS[zone], { x, z } = this.at(c, t, s);
     const node = h._side._spawn_enemy(zone, 'sự kiện', new Dict({ ...k, sheet_path: `res://assets/anim8/${sheet}.png`, tint: new Color(...(tint ?? [1, 1, 1])), aggro: wake, leash: 40, bounds: new Rect2(c.x - o.x - 40, c.z - o.z - 40, 80, 80) }), new Vector3(x - o.x, 0, z - o.z));
     const list = h._side._enemies, f = { node, row: list[list.length - 1] };
     node._dir = h._vec_to_dir8(new Vector2(c.x - x, c.z - z));
@@ -176,6 +177,9 @@ export const EVENTS = {
     } };
   } },
   'bầy sói phục kích': { odds: 2, when: 'ngày', run: ambush('Bụi cỏ hai bên đường động đậy. Bầy sói lao ra!', () => ['sói', 'sói', 'sói', ...(Math.random() < 0.4 ? ['sói'] : [])], 'Bầy sói tan tác. Bạn nhặt được một bình máu trong túi hành lý bị chúng tha tới.') },
+  'goblin vây xe hàng': { odds: 3, run: siege({ name: 'Lái buôn Nerys', sheet: 'merchant' }, ['goblin', 'goblin', 'goblin_spear', 'goblin_bow'], { cart: true, cry: ['Lũ tai dài kia, bỏ thùng táo xuống!', 'Chúng nó ném lao đấy, cẩn thận!', 'Ai cứu xe hàng của tôi với!'], thanks: 'Goblin mà cũng biết chọn xe chở táo. Anh cầm lấy, coi như tiền công hộ tống.', pay: 45 }) },
+  'goblin phục kích': { odds: 2, run: ambush('Có tiếng cười khúc khích trong bụi. Goblin nhảy ra từ bốn phía!', () => ['goblin', 'goblin', Math.random() < 0.5 ? 'goblin_bow' : 'goblin_spear', ...(Math.random() < 0.4 ? ['goblin_bomb'] : [])], 'Lũ goblin bỏ lại một túi đồ ăn trộm, trong đó có bình máu.') },
+  'bộ xương thức giấc': { odds: 2, when: 'đêm', run: ambush('Những mảnh xương bên đường tự ráp lại rồi đứng dậy.', () => ['skeleton', 'skeleton', 'skeleton_bow'], 'Xương rơi lả tả xuống đất. Trong đống giáp gỉ còn một bình máu nguyên vẹn.') },
   'xác sống trồi lên': { odds: 3, when: 'đêm', run: ambush('Mặt đường nứt ra. Xác sống trồi lên quanh bạn!', () => ['xác', 'xác', 'xác'], 'Đất khép lại. Trên một cái xác có bình máu còn nguyên.') },
   'bóng ma đi đường': { odds: 2, when: 'đêm', run: ambush('Có tiếng bước chân nhưng không thấy ai. Rồi tất cả cùng quay lại nhìn bạn.', () => ['ma', 'ma', 'ma'], 'Những bóng ma tan như sương, để lại một bình máu cũ.') },
 

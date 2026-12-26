@@ -7,7 +7,8 @@ import { mirror } from '../engine/mirror.js';
 const ART = { 'chính?': '_main_offer_tex', 'chính!': '_quest_excl_tex', 'phụ?': '_side_offer_tex', 'phụ!': '_side_excl_tex' };
 /** Người đứng trong nhà thì dấu trên bản đồ nằm ở cửa nhà ấy. */
 const DOOR = { church: 'enter_church', backroom: 'enter_church', crypt: 'enter_church', crypt_f1: 'enter_church', crypt_f2: 'enter_church', blades: 'sq_enter_blades', coats: 'sq_enter_coats', garan_house: 'sq_garan_door' };
-const FAR = 62, TALL = 0.72;
+/** TALL: dấu cao bao nhiêu mét; HEAD: đỉnh đầu người lớn cao bao nhiêu mét khi nhìn chếch từ trên xuống. */
+const FAR = 62, TALL = 0.72, HEAD = 1.17;
 
 export class QuestMarks {
   constructor(ch) {
@@ -35,7 +36,7 @@ export class QuestMarks {
     on.forEach((q, i) => {
       const s = this.pool[i] ??= this.sprite(), a = q.who;
       if (s.mark !== q.mark) { s.mark = q.mark; s.material.map = this.tex(q.mark); s.material.needsUpdate = true; }
-      s.position.set(a.x, (a.y ?? 0) + 2.55 + Math.sin(t * 5 + i) * 0.08, a.z);
+      s.position.set(a.x, (a.y ?? 0) + HEAD * (a.big ?? 1) + TALL / 2 + 0.06 + Math.sin(t * 5 + i) * 0.05, a.z);
     });
     this.pool.forEach((s, i) => { s.visible = i < on.length; });
   }

@@ -34,25 +34,14 @@ import { onTrail } from './turn.js';
 import { decorate } from './deco.js';
 import { stableYard } from '../horse/data.js';
 import { quiet } from '../ch1/wildBoss.js';
+import { MOBS, mobCfg } from './mobs.js';
+import { settleBands } from './warbands.js';
 
 const DRAFT = 'tdbm_map_ch1';
 const spot2 = (p) => `${Math.floor(p.x / 2)},${Math.floor(p.z / 2)}`;
 const VIEW = 170;                         // vật xa hơn chừng này (m) chìm trong sương, khỏi giữ trong cảnh
+export { MOBS };
 const RESPAWN = 90, FAR = 14, WAKE = 64, SLEEP = 78;
-
-/** Loại quái đặt được. shift: 'day' chỉ ra ban ngày, 'night' chỉ ra ban đêm. */
-export const MOBS = {
-  wolf: { name: 'Sói Rừng', note: 'chỉ ra ban ngày', shift: 'day', sheet: 'wolf_grey', hp: 45, dmg: 8, speed: 3.1, aggro: 6, gold: 5, bar: [0.95, 0.24, 0.28] },
-  ghost: { name: 'Bóng Ma Không Mặt', note: 'chỉ ra ban đêm', shift: 'night', sheet: 'ghost', hp: 50, dmg: 9, speed: 2.4, aggro: 6.5, gold: 6, glow: true, tint: [0.62, 0.78, 1], bar: [0.55, 0.8, 1] },
-  bandit: { name: 'Tên cướp rừng', sheet: 'ranger', hp: 55, dmg: 9, speed: 2.7, aggro: 7.5, gold: 6, tint: [0.78, 0.7, 0.66], bar: [0.95, 0.24, 0.28] },
-  raider: { name: 'Cướp Đường', sheet: 'vex', hp: 75, dmg: 11, speed: 3, aggro: 8, gold: 9, tint: [0.92, 0.72, 0.66], bar: [0.95, 0.24, 0.28] },
-  brute: { name: 'Gã Đồ Tể', note: 'trâu bò, đánh đau', sheet: 'smith', hp: 140, dmg: 15, speed: 2.1, aggro: 7, gold: 16, px: 0.042, tint: [0.95, 0.76, 0.7], bar: [0.95, 0.24, 0.28] },
-  deserter: { name: 'Lính Đào Ngũ', sheet: 'guard2', hp: 95, dmg: 12, speed: 2.5, aggro: 8, gold: 12, tint: [0.72, 0.72, 0.78], bar: [0.8, 0.8, 0.9] },
-  slime: { name: 'Nhớt Đầm Lầy', sheet: 'slime', hp: 40, dmg: 7, speed: 1.9, aggro: 6, gold: 4, px: 0.045, bar: [0.4, 0.85, 1] },
-  thrall: { name: 'Xác Sống', sheet: 'thrall', hp: 70, dmg: 10, speed: 2.4, aggro: 7, gold: 6, tint: [0.72, 0.66, 0.86], bar: [0.7, 0.35, 0.95] },
-  knight: { name: 'Kẻ Canh Mộ', note: 'khó', sheet: 'knight', hp: 170, dmg: 15, speed: 2.2, aggro: 8, gold: 25, tint: [0.62, 0.52, 0.78], bar: [0.85, 0.4, 1] },
-  alpha: { name: 'Sói Đầu Đàn', note: 'rất khó', sheet: 'wolf_silver', hp: 260, dmg: 16, speed: 3.4, aggro: 6.5, gold: 40, px: 0.056, bar: [0.8, 0.86, 1] },
-};
 
 /** Bản nháp để trong IndexedDB: bản đồ nhiều nét vẽ dài quá 5 triệu ký tự, localStorage không chứa nổi. Bản nháp cũ ở localStorage vẫn đọc được. */
 const box = (mode, f) => new Promise((ok, bad) => {
@@ -111,6 +100,7 @@ export class WorldMap {
     if (!d.grave) d = freshGrave(d);
     if (!(d.race >= RACE)) d = settleRace(d, base);
     if (!d.xom) d = settleHamlets(d);
+    if (!d.quai) d = settleBands(d);
     loadZones(d.zones); loadSpots(d.spots);
     if (!d.gates) d = settleGates(d);
     if (!d.isles) d = settleIsles(d);
@@ -161,7 +151,7 @@ export class WorldMap {
       turned: 1,
       big: 2,
       village: 1,
-      falls: 1, beach: 1, farm: 1, grave: 1, race: RACE, xom: 1, gates: 1, isles: 1,
+      falls: 1, beach: 1, farm: 1, grave: 1, race: RACE, xom: 1, gates: 1, isles: 1, quai: 1,
       ...saveZones(), ...saveSpots(),
       deco: 1,
       towns: this.towns,
@@ -476,11 +466,7 @@ export class WorldMap {
   /** Dựng con quái m. Quái đánh theo khu Kael đang đứng (cur_zone), nên gắn nó vào khu đó. */
   hire(m) {
     const h = this.host, { s } = m, k = MOBS[s.k], zone = h._cur_zone, o = h.ZONE_OFFSETS[zone];
-    const cfg = new Dict({
-      display_name: k.name, sheet_path: `res://assets/anim8/${k.sheet}.png`, tint: new Color(...(k.tint ?? [1, 1, 1])), max_hp: k.hp, dmg: k.dmg, speed: k.speed,
-      aggro: k.aggro, gold_drop: k.gold, px: k.px ?? 0.035, glow: !!k.glow, bar_color: new Color(...k.bar), leash: s.r + 7,
-      bounds: new Rect2(s.x - o.x - s.r - 7, s.z - o.z - s.r - 7, 2 * s.r + 14, 2 * s.r + 14),
-    });
+    const cfg = new Dict({ ...mobCfg(k), aggro: k.aggro, leash: s.r + (k.leash ?? 7), bounds: new Rect2(s.x - o.x - s.r - 7, s.z - o.z - s.r - 7, 2 * s.r + 14, 2 * s.r + 14) });
     m.node = h._side._spawn_enemy(zone, 'ed_' + s.k, cfg, new Vector3(m.x - o.x, s.y - o.y, m.z - o.z));
     m.node.died.connect(() => { m.dead = 0; });
   }

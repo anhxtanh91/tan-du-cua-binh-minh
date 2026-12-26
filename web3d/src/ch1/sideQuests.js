@@ -1228,6 +1228,7 @@ export class SideQuests extends GdObject {
       }
       n.tick(delta);
     }
+    this.h.shots?.tick(delta);
     if (this.world != null) {
       this.world.tick(delta);
     }

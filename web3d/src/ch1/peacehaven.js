@@ -118,6 +118,7 @@ export class Peacehaven extends Node3D {
   _p_dash_dir = Vector2.ZERO;
   _p_parry_t = 0;
   _p_guarding = false;
+  _p_slow_t = 0;
   _p_hurt_t = 0;
   // Dynamic NPCs, interactables, enemies & VFX
   _npcs = [];
@@ -1905,6 +1906,10 @@ export class Peacehaven extends Node3D {
       }
       this._p_sprinting = Input.is_key_pressed(KEY_SHIFT) && !this._p_guarding;
       let spd = this._p_sprinting ? 5.6 : 3.6;
+      if (this._p_slow_t > 0) { // dính tơ nhện
+        this._p_slow_t -= delta;
+        spd *= 0.5;
+      }
       if (mv.length_squared() > 0.01) {
         if (!this._woke_moved && this._cur_zone === 'backroom') {
           this._trigger_first_movement_pain();
@@ -2269,7 +2274,9 @@ export class Peacehaven extends Node3D {
       let marker = this._quest_texture($str(n.id));
       let has_q = marker != null;
       let is_near = (node === near_node);
-      bub.position.y = $float(n.bub_y) + Math.sin(this._time_acc * (has_q ? 5 : 3) + ph) * (has_q ? 0.08 : 0.04);
+      // dấu nhiệm vụ nằm sát đỉnh đầu (cao như questMarks.js), bóng thoại thì ở chỗ cũ
+      let bub_y = has_q ? 1.17 * $float(spr.pixel_size) / 0.035 + 0.42 : $float(n.bub_y);
+      bub.position.y = bub_y + Math.sin(this._time_acc * (has_q ? 5 : 3) + ph) * (has_q ? 0.05 : 0.04);
       if (has_q) {
         bub.texture = marker;
         bub.pixel_size = 0.024;

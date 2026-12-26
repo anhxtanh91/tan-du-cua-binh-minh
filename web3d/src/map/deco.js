@@ -11,7 +11,7 @@ import { CATALOG } from '../editor/catalog.js';
 import { CRAGS, FOLK, HAMLETS, HILLS, LAIRS, LAKES, PATHS, RIVERS, RUBBLE, SCENES, STOPS, TRACKS, WAYS } from './realm.js';
 
 const SAND = 3, ROAD = 1, B = 4;                 // B: cạnh ô (m) của lưới ghi chỗ đã bận
-const hash = (a, b, c = 0) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 2147483629); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export const hash = (a, b, c = 0) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 2147483629); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const read = (n) => (n ? BARE.map((_, i) => (Math.floor(n / 32 ** i) % 32) / 31) : BARE);
 const write = (p) => p.reduce((n, v, i) => n + Math.round(v * 31) * 32 ** i, 0);
 const wobble = (x, z) => 0.22 * Math.sin(x * 0.21 + z * 0.13) + 0.13 * Math.sin(z * 0.47 - x * 0.31);
