@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { preload, shared } from '../materials.js';
 import { applyLight, lightAt } from '../daylight.js';
 import { Player } from '../player.js';
+import { KAEL_IMGS } from '../engine/kael.js';
 import { Q } from '../engine/game.js';
 import { SurfSound } from '../engine/audio.js';
 import { TexArray } from '../city/cityTex.js';
@@ -28,7 +29,7 @@ export class City {
   async load() {
     this.tex = new TexArray();
     this.crowd = new Crowd();
-    await Promise.all([preload(['anim8/kael.png']), this.tex.load([...TREES, ...(site.images ?? [])]), this.crowd.load(), site.load?.(), document.fonts?.ready]);
+    await Promise.all([preload([...KAEL_IMGS]), this.tex.load([...TREES, ...(site.images ?? [])]), this.crowd.load(), site.load?.(), document.fonts?.ready]);
     const P = this.plan = site.makePlan(), b = this.batch = new Batch(this.scene, this.tex);
     site.models(b, P);
     site.more?.(P, (h) => b.model(h.id).door * h.it.s);

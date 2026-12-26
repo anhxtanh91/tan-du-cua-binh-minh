@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { preload, shared } from '../materials.js';
 import { buildWoods, ANCHORS, RECT } from '../woods.js';
 import { Player } from '../player.js';
+import { KAEL_IMGS } from '../engine/kael.js';
 import { lightAt, applyLight } from '../daylight.js';
 import { Q } from '../engine/game.js';
 
@@ -10,7 +11,7 @@ const CLOCK_SPEED = 2.0;
 const CAM_OFFSET = new THREE.Vector3(0, 7.2, 13.8);
 const CAM_LOOK = new THREE.Vector3(0, 1.1, -1.5);
 const IMAGES = [
-  'anim8/kael.png', 'env/bush.png', 'env/fern.png', 'env/flower.png', 'env/rock.png', 'env/rock2.png', 'env/stone.png', 'env/sign.png',
+  ...KAEL_IMGS, 'env/bush.png', 'env/fern.png', 'env/flower.png', 'env/rock.png', 'env/rock2.png', 'env/stone.png', 'env/sign.png',
   'hd2d/octo/pine_0.png', 'hd2d/octo/pine_1.png', 'hd2d/octo/pine_2.png', 'hd2d/octo/pine_3.png', 'hd2d/octo/grass_clump.png',
   'hd2d/octo/tower_ruin.png', 'hd2d/octo/patrol_corpse.png',
 ];

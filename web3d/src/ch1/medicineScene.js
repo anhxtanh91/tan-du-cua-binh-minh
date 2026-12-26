@@ -3,11 +3,13 @@ import {
   $add, $bind, $c, $consts, $float, $int, $mul, $sub, $t, Color, GdNode, Image, ImageTexture, Rect2i, Sprite3D, 
   Vector2, Vector2i, Vector3,
 } from './gd.js';
+import BOWL from './bowl.json';
+import { drawKael } from '../engine/kael.js';
 
 // Coordinates in Kael's 64px west-facing frame. Elbow, palm, rim centre,
 // rim height, tilt, drained, duration. Duplicate contact poses lock the rim
 // while fingers close or open. The east-facing sheet is mirrored as a unit.
-const POSES = [[32, 44, 32, 49, 21, 45, 0, 0, 0.12], [31, 44, 28, 49, 21, 45, 0, 0, 0.10], [30, 44, 25, 48, 21, 45, 0, 0, 0.12], [29, 44, 23, 48, 21, 45, 0, 0, 0.24], [29, 44, 24, 47, 22, 44, 0, 0, 0.10], [29, 44, 25, 46, 23, 43, 0, 0, 0.19], [29, 44, 24, 44, 22, 41, 0, 0, 0.10], [29, 43, 24, 42, 22, 39, 0, 0, 0.10], [29, 42, 24, 40, 22, 37, 0, 0, 0.10], [29, 41, 24, 38, 22, 35, 0, 0, 0.18], [29, 40, 24, 37, 22, 34, 1, 0, 0.23], [29, 39, 24, 36, 22, 33, 2, 0, 0.22], [29, 39, 24, 36, 22, 33, 2, 1, 0.23], [29, 40, 24, 37, 22, 34, 1, 1, 0.14], [29, 41, 24, 38, 22, 35, 0, 1, 0.10], [29, 42, 24, 40, 22, 37, 0, 1, 0.10], [29, 43, 24, 42, 22, 39, 0, 1, 0.10], [29, 44, 24, 44, 22, 41, 0, 1, 0.10], [29, 44, 25, 46, 23, 43, 0, 1, 0.32], [29, 44, 24, 47, 22, 44, 0, 1, 0.12], [29, 44, 23, 48, 21, 45, 0, 1, 0.25], [30, 44, 25, 48, 21, 45, 0, 1, 0.12], [31, 44, 28, 49, 21, 45, 0, 1, 0.12], [32, 44, 32, 49, 21, 45, 0, 1, 0.10]];
+const POSES = BOWL;      // bowl.json: tools/kael/gen_kael.py vẽ cánh tay Kael theo cùng bảng này
 
 // Bảng màu lấy từ chính hình của Lyra. k viền, L/M/D vải xanh sáng/vừa/tối, c/C cổ tay áo, s/S/t da, b/B thắt lưng.
 const INKS = { k: '2d1f22', L: '8e8f6e', M: '7b7f60', D: '5f6049', c: 'ead9bb', C: 'bfa88a', s: 'f5c49b', S: 'cb8b66', t: 'ffd6ac', b: '8a6c4c', B: '694e3b', g: '7f8f5f', G: '6a7750', h: '564f3e', w: 'd3bd98', W: 'a68c6b' };
@@ -146,39 +148,14 @@ export class MedicineScene extends GdNode {
     }
   }
 
-  _pose(base, p, index) {
-    let img = base.duplicate();
-    let elbow = new Vector2i(p[0], p[1]);
-    let grip = new Vector2i(p[2], p[3]);
-    let shoulder = new Vector2i(32, 39);
-    let ink = new Color('302020');
-    // Replace the hanging vambrace with the tunic beneath it.
-    if (index > 0 && index < POSES.size() - 1) {
-      img.fill_rect(new Rect2i(30, 41, 5, 9), new Color('492f26'));
-      img.fill_rect(new Rect2i(33, 41, 2, 9), new Color('372321'));
-      img.fill_rect(new Rect2i(30, 44, 5, 1), new Color('71503b'));
-      // cánh tay trên là áo da, cẳng tay mang giáp bạc như hình gốc
-      this._stroke(img, shoulder, elbow, 5, ink);
-      this._stroke(img, shoulder, elbow, 3, new Color('5c3a30'));
-      this._stroke(img, elbow, grip, 5, ink);
-      this._stroke(img, elbow, grip, 3, new Color('65605f'));
-      this._stroke(img, $sub(elbow, Vector2i.DOWN), $sub(grip, Vector2i.DOWN), 1, new Color('9a9893'));
-      img.blit_rect(base, new Rect2i(29, 36, 6, 6), new Vector2i(29, 36));
-    }
-    if ([10, 11, 12, 13].includes(index)) {
-      img.fill_rect(new Rect2i(26, 31, 2, 1), new Color('683c30'));
-      img.set_pixel(27, 30, new Color('cb8b62'));
-    }
-    this._draw_bowl(img, p, index);
-    if (index > 0 && index < POSES.size() - 1) {
-      img.fill_rect(new Rect2i(grip.x - 2, grip.y - 1, 4, 3), ink);
-      img.fill_rect(new Rect2i(grip.x - 1, grip.y - 1, 3, 2), new Color('b77351'));
-      img.set_pixel(grip.x - 1, grip.y - 1, new Color('f7bd87'));
-      if (index >= 3 && index <= 20) {
-        img.set_pixel(grip.x, grip.y - 2, new Color('eaa977'));
-      }
-    }
-    return img;
+  /** Khung thứ i: Kael đưa tay trái đỡ bát (hình vẽ sẵn), chồng bát lên rồi các ngón tay ôm thành bát. */
+  _pose(cx, p, i) {
+    const x0 = i * 128;
+    drawKael(cx, 'drink', 2, i, x0, 0, 128);
+    const bowl = Image.create(64, 64, false, Image.FORMAT_RGBA8);
+    this._draw_bowl(bowl, p, i);
+    cx.drawImage(bowl.cv, x0, 0, 128, 128);
+    if (i > 0 && i < POSES.length - 1) for (const [x, y, w, h, c] of [[-4, -2, 7, 5, '#2a1a1e'], [-3, -2, 5, 4, '#65412d'], [-3, -2, 5, 1, '#80553a'], [-3, 0, 5, 1, '#3d261d']]) { cx.fillStyle = c; cx.fillRect(x0 + p[2] * 2 + x, p[3] * 2 + y, w, h); }
   }
 
   _draw_bowl(img, p, index) {
@@ -205,19 +182,12 @@ export class MedicineScene extends GdNode {
 
   async serve() {
     let actor = this._actor;
-    let source = actor.texture.get_image();
-    if ($t(source.is_compressed())) {
-      source.decompress();
-    }
-    source.convert(Image.FORMAT_RGBA8);
-    let base = source.get_region(new Rect2i(0, 128, 64, 64));
-    let sheet = Image.create(64 * POSES.size(), 64, false, Image.FORMAT_RGBA8);
-    for (let i = 0, n1 = POSES.size(); i < n1; i++) {
-      sheet.blit_rect(this._pose(base, POSES[i], i), new Rect2i(0, 0, 64, 64), new Vector2i(i * 64, 0));
-    }
+    const cv = Object.assign(document.createElement('canvas'), { width: 128 * POSES.length, height: 128 }), cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.imageSmoothingEnabled = false;
+    POSES.forEach((p, i) => this._pose(cx, p, i));
     let action = new Sprite3D();
-    action.texture = ImageTexture.create_from_image(sheet);
-    action.hframes = POSES.size();
+    action.texture = ImageTexture.from_canvas(cv);
+    action.hframes = POSES.length;
     action.pixel_size = actor.pixel_size;
     action.offset = $c(actor.offset);
     action.shaded = $c(actor.shaded);
@@ -231,7 +201,7 @@ export class MedicineScene extends GdNode {
     actor.hide();
     this._transfer_frame(action, 0);
     let tw = this.create_tween();
-    for (let i = 0, n2 = POSES.size(); i < n2; i++) {
+    for (let i = 0, n2 = POSES.length; i < n2; i++) {
       tw.tween_callback($bind((...a) => this._transfer_frame(...a), action, i));
       tw.tween_interval(POSES[i][8]);
     }
