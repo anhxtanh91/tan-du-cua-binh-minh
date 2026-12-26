@@ -76,7 +76,7 @@ export function buildPerson(id) {
 // ------------------------------------------------------------ đặt sẵn lên bản đồ
 /** Chốt ở đầu cầu: [chỗ gần cây cầu, vùng bị chặn, vật chắn, người canh, cầu gãy nhịp giữa]. Vật chắn đứng ở đầu cầu phía vùng thấp hơn. */
 const BRIDGES = [
-  [92.5, 33.1, 3, ['tường ván'], '', true],
+  [92.5, 33.1, 3, [], '', true],
   ...[[596, -558], [607, -631], [472, 84], [1028, -963], [1056, -975]].map(([x, z]) => [x, z, 5, ['tường ván', 'cọc nhọn'], 'aurelia']),
   [1302, -1521, 6, ['sạt lở 9']], [2661, -959, 7, ['tường ván', 'cọc nhọn'], 'aethelport'],
 ];
@@ -102,7 +102,7 @@ export function settleGates(d) {
     if (!o) continue;
     const r = o.r ?? 0, s = o.s ?? 1, a = r / DEG, dx = Math.cos(a), dz = -Math.sin(a), k = zoneAt(o.x + dx * 9 * s, o.z + dz * 9 * s) === n ? -1 : 1, L = 3.7 * s, at = (l, side = 0) => [o.x + dx * k * l - dz * side, o.z + dz * k * l + dx * side];
     if (broken) put('cầu gãy', o.x, o.z, r, n, { s, dy: o.dy ?? 0 });
-    put(stuff[0], ...at(L + 0.6), r + 90, n); if (stuff[1]) put(stuff[1], ...at(L + 2.2), r + 90, n);
+    if (stuff[0]) put(stuff[0], ...at(L + 0.6), r + 90, n); if (stuff[1]) put(stuff[1], ...at(L + 2.2), r + 90, n);
     if (who) for (const e of [-1, 1]) put(`${PERSON}guard${e < 0 ? 1 : 2}`, ...at(L + 3.8, e * 2.2 * s), Math.atan2(dx * k, dz * k) * DEG, n, { w: who });
   }
   for (const [x0, z0, x1, z1, n] of ROCKS) { const L = Math.hypot(x1 - x0, z1 - z0), k = Math.ceil(L / 8.4), r = -Math.atan2(z1 - z0, x1 - x0) * DEG; for (let i = 0; i < k; i++) put(i % 3 === 1 ? 'sạt lở 9' : 'dãy đá 8', x0 + ((x1 - x0) * (i + 0.5)) / k, z0 + ((z1 - z0) * (i + 0.5)) / k, r, n); }

@@ -90,7 +90,7 @@ export class Gates {
       if (o.pre.person) {
         const p = POSTS[o.w] ?? POST, shut = o.n && locked(o.n), say = shut ? p.no : p.yes, a = say && man(p.name, o.pre.person, o.x, o.z, say, [Math.sin(o.r * DEG), Math.cos(o.r * DEG)], o.s);
         if (a) a.gate = shut ? o.n : 0;
-      } else if (o.n && locked(o.n) && o.pre.cols.length) {
+      } else if (o.n && locked(o.n) && (o.pre.cols.length || o.p === BROKEN)) {      // cầu gãy: mặt cầu lành bên dưới vẫn đỡ chân, nên phải chắn cả cây cầu
         const b = o.pre.box, w = (b.max.x - b.min.x) * o.s, d = (b.max.z - b.min.z) * o.s, m = new THREE.Vector3((b.min.x + b.max.x) / 2, 0, (b.min.z + b.max.z) / 2).applyMatrix4(o.obj.matrixWorld);
         this.walls.push(Object.assign(box(m.x, m.z, o.r * DEG, w, d, 6, o.y), { n: o.n }));
       }
