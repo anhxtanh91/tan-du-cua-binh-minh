@@ -24,14 +24,14 @@ export function ch2Objective() {
     APPROACH: 'Rời Peacehaven theo đường phía bắc, hỏi đường xuống biển ở chốt lính',
     STOPPED: 'Rẽ phải ở cành cây mắc lưới, theo lối mòn xuống Bến Thuyền Gió',
     FOREST_EDGE: 'Theo lối mòn xuống Bến Thuyền Gió',
-    HARBOR: 'Tìm Trưởng bến cảng Bram trên sàn tre đầu làng chài',
+    HARBOR: 'Tìm Trưởng bến cảng Corwin trên sàn tre đầu làng chài',
   }[route()];
 }
 
 const SIDE = {
   chuông: ['Tiếng Chuông Dưới Lòng Biển', ['', 'Tìm hòm sắt trong xác tàu của lão Tide, ở vũng cát phía nam xưởng tàu.', 'Mang la bàn và cuốn nhật ký về gặp lão Tide ở cầu tàu thấp phía đông làng chài.'], { EXPOSED_CAPTAIN: 'Cuốn nhật ký đã tới tay gia đình sáu thủy thủ trẻ. Lão Tide bị thả trôi trên bè.', COVERED_CAPTAIN: 'Cuốn nhật ký đã cháy. Chỉ Kael và lão Tide biết chuyện sáu thủy thủ trẻ.' }],
-  dầu: ['Ngọn Lửa Trong Đèn Dầu Cá Voi', ['', 'Lấy thùng dầu xanh lam trong kho ngầm dưới chân dốc hải đăng.', 'Về tiệm đèn trên sàn chợ gặp Hanna.'], { DESTROYED_TAINTED_OIL: 'Thùng dầu tủy người đã đổ xuống cống đá. Tiệm đèn đóng cửa.', DELIVERED_TO_HANNA: 'Hanna đã nhận thùng dầu. Cô không biết nó làm từ gì.' }],
-  sổ: ['Mảnh Vỡ Của Con Tàu Đắm', ['', 'Tìm hộp chì trong hang ven biển, đi theo bãi cát về phía nam làng chài.', 'Đưa sổ điểm danh cho Trưởng bến cảng Bram, hoặc quay lại chòi của Doran.'], { RETURNED_MANIFEST_PUBLIC: 'Bram đã công bố lệnh chuyển tiền. Doran bị đuổi khỏi bến.', BLACKMAILED_DORAN: 'Doran đã đốt cuốn sổ và mua sự im lặng của Kael.' }],
+  dầu: ['Ngọn Lửa Trong Đèn Dầu Cá Voi', ['', 'Lấy thùng dầu xanh lam trong kho ngầm dưới chân dốc hải đăng.', 'Về tiệm đèn trên sàn chợ gặp Isolde.'], { DESTROYED_TAINTED_OIL: 'Thùng dầu tủy người đã đổ xuống cống đá. Tiệm đèn đóng cửa.', DELIVERED_TO_HANNA: 'Isolde đã nhận thùng dầu. Cô không biết nó làm từ gì.' }],
+  sổ: ['Mảnh Vỡ Của Con Tàu Đắm', ['', 'Tìm hộp chì trong hang ven biển, đi theo bãi cát về phía nam làng chài.', 'Đưa sổ điểm danh cho Trưởng bến cảng Corwin, hoặc quay lại chòi của Doran.'], { RETURNED_MANIFEST_PUBLIC: 'Corwin đã công bố lệnh chuyển tiền. Doran bị đuổi khỏi bến.', BLACKMAILED_DORAN: 'Doran đã đốt cuốn sổ và mua sự im lặng của Kael.' }],
   hứa: ['Lời Hứa Với Biển Sâu', ['', 'Tìm mặt dây chuyền san hô trắng ở bãi đá chân hải đăng.', 'Mang mặt dây chuyền về cho Lena. Có tiếng xúc xắc sau đống hàng cạnh lối vào làng chài.', 'Gặp Lena ở mỏm đá trên đường lên hải đăng.'], { TOLD_TRUTH_TO_LENA: 'Lena đã biết sự thật về lễ cầu siêu và nhận lại 100 vàng.', KEPT_ILLUSION: 'Aldous đã làm lại lễ cầu siêu tử tế. Lena không biết gì.' }],
 };
 /** Các dòng cho nhật ký (ch1/gameMenu.js): [tên, loại, xong chưa, chi tiết]. */

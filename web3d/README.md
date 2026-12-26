@@ -127,7 +127,7 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 
 ## Chương 2, Ngọn Hải Đăng Mù
 Theo `docs/chapter2/03.Chuong-2.md`, mở khi xong nhiệm vụ chính Chương 1. Mã ở `src/ch2/`:
-- `quest.js`: khoá lưu (`ch2/…`), dòng mục tiêu, nhật ký. `chapter2.js`: dàn cảnh, nhân vật, phím F, quái san hô. `mainline.js`: chốt lính, bến cảng, hải đăng, 3 kết cục. `sides.js`: 4 nhiệm vụ phụ (Tide, Hanna, Doran, Lena), mỗi nhiệm vụ 2 kết cục. `rooms.js`: đỉnh tháp, phòng lưu trữ, kho ngầm, hang biển.
+- `quest.js`: khoá lưu (`ch2/…`), dòng mục tiêu, nhật ký. `chapter2.js`: dàn cảnh, nhân vật, phím F, quái san hô. `mainline.js`: chốt lính, bến cảng, hải đăng, 3 kết cục. `sides.js`: 4 nhiệm vụ phụ (Tide, Isolde, Doran, Lena), mỗi nhiệm vụ 2 kết cục. `rooms.js`: đỉnh tháp, phòng lưu trữ, kho ngầm, hang biển.
 - `places.js`: các chỗ diễn cảnh ngoài trời. `wild.js` và `frontier.js` không trồng cây to ở đó; dời một cảnh thì sửa cả ở đây.
 - Phòng trong nhà nằm trong `ZONE_OFFSETS` (peacehaven.js), đặt ở x 28 và 56. Đừng đặt ở x 84, sườn đồi bên dưới sẽ nâng Kael lên.
 - Nhân vật và đồ vật khai trong các bảng `*_CAST`, `*_THINGS`: chỗ đứng (`at`), lúc nào hiện (`when`), lúc nào có dấu nhiệm vụ (`goal`), ấn F làm gì (`act`).

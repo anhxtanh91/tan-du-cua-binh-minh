@@ -168,9 +168,8 @@ export class Chapter2 {
   /** Lời thoại; mỗi dòng [người nói, câu]. */
   say(...l) { return this.h._say(l); }
   /** Câu Kael chọn nói, trả về số thứ tự. */
+  /** Bảng lựa chọn y như Chương 1: tên Kael, nằm dưới màn hình, mỗi dòng là một câu Kael nói. Trả về số thứ tự. */
   ask(...opts) { return this.h._side._choose(opts); }
-  /** Bảng chọn lớn của các quyết định quan trọng. */
-  decide(title, desc, opts) { return new Promise((r) => this.ch.hud.show_menu(title, desc, opts.map((text, i) => ({ text, cb: () => r(i) })))); }
   anim(dur, f) { return new Promise((done) => this.anims.push({ t: 0, dur, f, done })); }
   wait(t) { return this.anim(t, () => {}); }
   sfx(k, db = -6, pitch = 1) { this.h._play_sfx(k, db, pitch); }

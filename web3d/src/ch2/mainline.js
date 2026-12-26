@@ -5,7 +5,7 @@ import { dist } from '../map/actor.js';
 import { MQ, at, g, outcome, route, s } from './quest.js';
 import { publish } from './sides.js';
 
-const CAP = 'Đội trưởng tuần tra', YOUNG = 'Lính trẻ', FISH = 'Người bán cá', BRAM = 'Trưởng bến cảng Bram', ORIN = 'Lão gác tháp Orin', GHOST = 'Bóng Ma Non', K = 'Kael';
+const CAP = 'Đội trưởng tuần tra', YOUNG = 'Lính trẻ', FISH = 'Người bán cá', BRAM = 'Trưởng bến cảng Corwin', ORIN = 'Lão gác tháp Wystan', GHOST = 'Bóng Ma Non', K = 'Kael';
 const ch1 = () => S.flag('mq01_outcome'), broke = () => ch1() === 'DESTROYED_CRYSTAL', stage = () => S.stage(MQ);
 /** Chốt lính trên đường phía bắc Peacehaven, ngay sau ngã rẽ xuống biển (31, -124). */
 const p = (x, z, more) => () => ({ x, z, ...more }), before = () => route() === 'APPROACH';
@@ -93,25 +93,25 @@ function harbour(c) {
       await c.walk('ref_m', c.who('ref_m').x - 1.2, c.who('ref_m').z + 0.4, 2.6); c.who('ref_m').look(c.pos);
       await c.say(['Người tị nạn nam', 'Là hắn! Đúng là thằng mang thẻ tên KAEL đó! Hắn đập vỡ pha lê kết giới ở Làng Peacehaven, cả nửa làng bị quái cắn nát rồi!'], ['Người tị nạn nữ', 'Cút đi! Đừng mang cái thứ xui xẻo của ngươi tới dìm chết cả cái cảng này nữa!'], ['Dân chài', 'Coi chừng thằng đó. Rút dao ra.']);
     } else { c.who('porter').look(c.pos); await c.say(['Gã khuân vác', 'Từ ngoài khơi lại dạt thêm mấy con tàu chở người bệnh. Nếu không có việc gấp thì rời khỏi đây trước khi sương dày lên đi, người lạ.']); }
-    c.h._toast('Tìm Trưởng bến cảng Bram trên sàn tre đầu làng chài.');
+    c.h._toast('Tìm Trưởng bến cảng Corwin trên sàn tre đầu làng chài.');
   });
 }
 
 async function bram(c) {
   if (c.live) return;
-  if (at('sổ') === 2 && await c.ask('Đưa Sổ Điểm Danh Hạm Đội cho Bram công bố.', 'Chuyện khác.') === 0) return publish(c);
+  if (at('sổ') === 2 && await c.ask('Đưa Sổ Điểm Danh Hạm Đội cho Corwin công bố.', 'Chuyện khác.') === 0) return publish(c);
   if (stage() === 0) return c.scene(async () => {
     s('route', 'HARBOR');
     await c.say([BRAM, 'Lại một kẻ lang thang dính mùi từ Vết Nứt Balance. Nếu là người bình thường thì ta đã đuổi đi ngay rồi... nhưng giờ cả cái cảng này chẳng còn ai dám bước chân lên vách đá nữa.']);
     if (await c.ask('Tiếng gì vừa vọng xuống từ ngọn tháp kia?', 'Ta cần đi dọc bờ biển tới Cảng Aethelport. Có tàu nào rời bến không?') === 1) await c.say([BRAM, 'Không có con tàu nào dám nhổ neo đâu. Ngoài khơi, lũ Cướp Biển Hư Không chặn hết lối ra Cảng Aethelport.']);
     else await c.say([BRAM, 'Từ Tháp Canh Bình Minh trên đỉnh vách đá. Không ai biết nó là tiếng gì.']);
-    await c.say([BRAM, 'Còn trong sương thì ngọn hải đăng trên Tháp Canh Bình Minh tắt lịm ba đêm nay rồi. Từ khi ánh sáng tắt, mỗi đêm lại có tiếng còi báo động rợn người rít lên như tiếng người bị xé xác.'], [BRAM, 'Lão gác tháp mù Orin vẫn cố bám trụ trên đó. Ngươi mang kiếm, lại chẳng giống kẻ dễ chết... leo lên kiểm tra xem lão còn sống không, và vì sao ngọn hải đăng lại tắt.'], [BRAM, 'Chỉ cần tàu bè còn đường tránh đá ngầm đêm nay, ta sẽ trả công xứng đáng. Đi vòng theo bờ vịnh lên mỏm phía bắc là thấy cổng đá. Chìa khóa đây.']);
+    await c.say([BRAM, 'Còn trong sương thì ngọn hải đăng trên Tháp Canh Bình Minh tắt lịm ba đêm nay rồi. Từ khi ánh sáng tắt, mỗi đêm lại có tiếng còi báo động rợn người rít lên như tiếng người bị xé xác.'], [BRAM, 'Lão gác tháp mù Wystan vẫn cố bám trụ trên đó. Ngươi mang kiếm, lại chẳng giống kẻ dễ chết... leo lên kiểm tra xem lão còn sống không, và vì sao ngọn hải đăng lại tắt.'], [BRAM, 'Chỉ cần tàu bè còn đường tránh đá ngầm đêm nay, ta sẽ trả công xứng đáng. Đi vòng theo bờ vịnh lên mỏm phía bắc là thấy cổng đá. Chìa khóa đây.']);
     S.give_item('item_watchtower_gate_key'); to(1);
   });
   if (stage() < 3) return c.say([BRAM, 'Đi vòng theo bờ vịnh lên mỏm phía bắc. Cổng đá nằm ngay chân tháp. Nhanh lên, trời tối rồi.']);
   const o = outcome('mq');
   if (!g('paid')) return c.scene(async () => {
-    if (o === 'FREED_WRAITH') await c.say([BRAM, 'Tiếng còi tắt rồi. Ta đứng ở đây nghe gỗ vỡ ngoài đá ngầm. Nghe cả tiếng người.'], [K, 'Trong tháp là một linh hồn trẻ con. Orin đã xích nó.'], [BRAM, 'Ta không hỏi ngươi có lý do hay không. Ta chỉ đếm số người dạt vào sáng nay.']);
+    if (o === 'FREED_WRAITH') await c.say([BRAM, 'Tiếng còi tắt rồi. Ta đứng ở đây nghe gỗ vỡ ngoài đá ngầm. Nghe cả tiếng người.'], [K, 'Trong tháp là một linh hồn trẻ con. Wystan đã xích nó.'], [BRAM, 'Ta không hỏi ngươi có lý do hay không. Ta chỉ đếm số người dạt vào sáng nay.']);
     else if (o === 'KEPT_TORTURE_BEACON') { await c.say([BRAM, 'Tàu vào được rồi. Ta giữ lời, đây là tiền công của ngươi.'], [BRAM, 'Nhưng ngươi thấy họ chưa? Da xám, ho ra nước đen. Ta vừa cứu một con tàu hay vừa rước dịch bệnh vào bến?'], [K, 'Cả hai.']); c.gold(200); }
     else { await c.say([BRAM, 'Cả con tàu bám theo thứ ánh sáng tím đó mà vào. Không thiếu một ai.'], [BRAM, 'Tay ngươi... Thôi, ta không hỏi. Cầm lấy, dân bến góp lại đấy.']); c.gold(200); }
     s('paid', true);
@@ -137,7 +137,7 @@ function orin(c) {
       old.look({ x: old.x - 1.6, z: old.z - 2 });
       await shot(0.6, 1, -0.4, 0.9); c.sfx('clang', -16, 0.4); await c.wait(0.4);
       old.look(c.pos); await c.wait(0.3);
-      await c.say([ORIN, 'Đứng yên! Ta nghe thấy mùi máu khô và... mùi tro của Vết Nứt Balance trên tay ngươi. Lũ Cướp Biển Hư Không cử ngươi tới đập nát cái tháp cuối cùng này à?'], [K, 'Ta không phải cướp biển. Bram ở Bến Thuyền Gió nhờ ta lên xem vì sao hải đăng tắt.'], [ORIN, 'Bram còn nhớ tới cái tháp này sao? Thế thì giỏi hơn lũ quan lại rồi! Kinh Đô Aurelia, Giáo Hội, cả đám quý tộc giàu nứt đố đổ vách ở Cảng Aethelport... từ ngày Lời Thề Sun & Tide bị vứt vào sọt rác, bọn chúng cắt sạch ngân sách bảo trì. Dầu quang năng không còn một giọt, đá sáng thì vỡ nát!']);
+      await c.say([ORIN, 'Đứng yên! Ta nghe thấy mùi máu khô và... mùi tro của Vết Nứt Balance trên tay ngươi. Lũ Cướp Biển Hư Không cử ngươi tới đập nát cái tháp cuối cùng này à?'], [K, 'Ta không phải cướp biển. Corwin ở Bến Thuyền Gió nhờ ta lên xem vì sao hải đăng tắt.'], [ORIN, 'Corwin còn nhớ tới cái tháp này sao? Thế thì giỏi hơn lũ quan lại rồi! Kinh Đô Aurelia, Giáo Hội, cả đám quý tộc giàu nứt đố đổ vách ở Cảng Aethelport... từ ngày Lời Thề Sun & Tide bị vứt vào sọt rác, bọn chúng cắt sạch ngân sách bảo trì. Dầu quang năng không còn một giọt, đá sáng thì vỡ nát!']);
       S.add_codex('ORAL_HARBOR_SUN_AND_TIDE');
       // cần gạt: xích siết, tiếng thét
       await c.walk('orin', o.x + 2.3, o.z + 0.2, 1.6); old.look({ x: o.x, z: o.z - 1.3 });
@@ -154,7 +154,7 @@ function orin(c) {
       await c.say(['Người trên tàu', 'Cứu với! Chúng tôi trốn thoát từ rìa Đồng Hoang Triumph và đám Cướp Biển Hư Không! Trên tàu toàn người bệnh, chúng tôi không thấy đá ngầm!']);
       await sail; to(2);
       c.burst({ x: c.pos.x, y: c.pos.y + 0.7, z: c.pos.z }, [0.35, 0.08, 0.6], 10, 1.2);
-      const i = await c.decide('Con tàu đang lao vào đá ngầm', 'Mảnh vỡ trên cánh tay trái nóng rực, dịch đen nhỏ xuống sàn đá bốc khói.', ['Chém đứt xích, giải thoát Bóng Ma Non và tắt còi báo động', 'Thu kiếm lại, để Orin kéo cần gạt hết cỡ', 'Chém đứt xích, rồi áp vết rách Hắc Thiết vào chảo lửa để thắp hải đăng']);
+      const i = await c.ask('Không ai được sống nhờ tiếng khóc của nó. Ta sẽ chém đứt xích!', 'Trên tàu còn hàng chục mạng người. Wystan, kéo cần đi.', 'Ta sẽ thả nó ra, rồi lấy chính cánh tay này thắp hải đăng!');
       const steer = (x0, z0, x1, z1, t) => c.anim(t, (u) => { const e = u * u * (3 - 2 * u); ship.position.x = x0 + (x1 - x0) * e; ship.position.z = z0 + (z1 - z0) * e; ship.rotation.z = Math.sin(u * 16) * 0.06; });
       const free = async () => {
         await shot(0, 1.3, -1, 0.6); c.sfx('clang', 0, 0.9); h._shake(0.35, 0.4); h._flash(new Color(0.8, 0.9, 1, 0.7), 0.5);
