@@ -136,6 +136,15 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 - Trùm ở hang ngoài khơi xa (`LAIRS`), hạ xong `LAIR_WAIT` phút thật mới trở lại và khoẻ hơn (`angrier`).
 - Dữ liệu lưu nằm dưới `sea/` trong bản lưu (bước, tàu đã mua, nâng cấp, linh kiện `sea/part/`, lần hạ trùm `sea/boss/`, độ bền).
 
+## Ngựa hoang và trường đua
+
+- Bảy bầy ngựa hoang (`HERDS` trong `src/horse/data.js`) gặm cỏ ngoài đồng. Ngựa cúi xuống ăn thì bước lại, nó ngẩng nhìn thì đứng im; chìa cà rốt, táo thì nó tự lại gần. Nhảy lên lưng rồi giữ thăng bằng bằng A/D (`src/horse/herds.js`). Bầy khó có con đầu đàn riêng, Nguyệt Ảnh chỉ hiện ban đêm.
+- Mỗi con có tốc độ, thể lực, thân thiết, một nết riêng và mức trần luyện tới được. R huýt sáo gọi ngựa, F lên xuống, Shift phi (tốn thể lực), Space nhảy; điều khiển ở `src/horse/riding.js`. Thân thiết càng cao thì càng được cổ vũ nhiều lần khi đua (E).
+- Bốn trường đua là đường riêng ngoài đồng, trong rừng, không chạy qua phố: danh sách `TRACKS` trong `src/horse/data.js`. `src/map/raceGround.js` dựng đường, rào, khán đài lên bản đồ đúng một lần (khoá JSON `race`), sau đó sửa bằng F2 như mọi vật; kéo rào đi thì đường chạy tính điểm vẫn theo `TRACKS`.
+- Phí ghi danh, thưởng, sức đối thủ ba hạng: `TIERS`. Đối thủ dùng cùng luật thể lực với người chơi (`src/horse/race.js`).
+- Hình ngựa vẽ bằng `tools/horse/gen_horse.py`; màu lông, áo yên, người cưỡi ghép lúc chạy ở `src/horse/sprite.js`.
+- Thử nhanh trong console: `__ch1.horses.open()` mở bảng ngựa, `__ch1.horses.herds.focus` là con ngựa hoang gần nhất, tiến độ nằm trong bản lưu khoá `horse/`.
+
 ## Đòn kết liễu trùm
 - `src/engine/finisher.js`: khựng hình, quay chậm (`game.slow`), máy quay áp sát, Kael bật nhảy chém xuyên qua trùm. Mốc giây thật nằm ở đầu file. Chương 1 nối vào ở `ch1/host.js`, `finish()`.
 - Sáu kiểu đòn ở `STYLES`, bốc xoay vòng (nhớ trong localStorage `tdbm_ket_lieu`), ra hết mới lặp lại. Thêm kiểu mới chỉ cần thêm một mục. Thử: `__ch1.host.finisher.play(foe, 'xoáy')`.

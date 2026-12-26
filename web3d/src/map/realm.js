@@ -3,6 +3,7 @@
 
 import { curve, reach } from './turn.js';
 import { FARM, FARMERS } from './farmVillage.js';
+import { GROUNDS, SIGNS } from './raceGround.js';
 
 /** Đường nào phải lượn ít lại cho khỏi vướng đồi núi, bờ biển (1 là lượn hết cỡ). */
 const CALM = { 'nam Aurelia': 0.8 }, SHORE = 84;      // SHORE: đường men biển nam không xuống quá đây
@@ -184,6 +185,7 @@ export const WAYS = [
   ['peacehaven', 'Làng Peacehaven', 62, 17, 3.6], ['bengio', 'Bến Thuyền Gió', -84, -178, 3.6], ['dawnlight', 'Trấn Dawnlight', 308, -304, 4], ['cau_dawnlight', 'Xóm Cầu Đá', 236, -480, 4], ['sylvalen', 'Sylvalen', 124, -787, 4], ['tho_san', 'Xóm Thợ Săn', 362, -789, 4],
   ['coi_xay', 'Xóm Cối Xay', 494, -516, 4], ['nga_ba', 'Quán Ngã Ba', 654, -581, 4.6], ['aurelia', 'Kinh đô Aurelia', 1012, -894, 4.4], ['nam_aurelia', 'Cổng Nam Aurelia', 1013, -306, 4.4], ['bo_nam', 'Xóm Muối Bờ Nam', 650, 84, 4.2], ['ho_guong', 'Hồ Gương', 1056, -1040, 4.4], ['ho_suong', 'Hồ Sương', 180, -1070, 4],
   ['khaz', 'Ngã Rẽ Khaz-Rûn', 1462, -1580, 4.6], ['thao_nguyen', 'Xóm Thảo Nguyên', 1996, -915, 4.6], ['cau_say', 'Xóm Cầu Sậy', 2150, -500, 4.6], ['aethelport', 'Cảng Aethelport', 2230, -262, 4.6], ['cua_say', 'Xóm Chài Cửa Sậy', 2220, -14, 4], ['lua_vang', 'Làng Lúa Vàng', 355.5, 51, 4], ['bien_ai', 'Chốt Lính Aethelport', 2566, -846, 4.6],
+  ...SIGNS,
 ];
 
 /**
@@ -234,6 +236,7 @@ export function placeAt({ x, z }) {
   for (const l of LAIRS) if (Math.hypot(x - l.x, z - l.z) < l.R + 6) return l.name;
   for (const h of HAMLETS) if (Math.hypot(x - h.at[0], z - h.at[1]) < 38) return h.name;
   if (Math.hypot(x - FARM.x, z - FARM.z) < FARM.r) return FARM.name;
+  for (const q of GROUNDS) if (Math.hypot(x - q.x, z - q.z) < q.r) return q.name;
   for (const l of LAKES) if (Math.hypot((x - l.x) / (l.a + 14), (z - l.z) / (l.b + 14)) < 1) return l.name;
   return null;
 }

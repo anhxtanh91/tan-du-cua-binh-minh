@@ -31,6 +31,9 @@ import { Towns } from '../map/townsite.js';
 import { closeUp, drawChart } from '../map/chart.js';
 import { Voyage } from '../sea/voyage.js';
 import { Harbour } from '../sea/harbour.js';
+import { Horses } from '../horse/horses.js';
+import { HORSE_IMG } from '../horse/sprite.js';
+import { RIDER_SHEETS } from '../horse/data.js';
 import { Editor } from '../editor/editor.js';
 
 const N_LIGHTS = 8;
@@ -38,7 +41,7 @@ const AMBIENT = 1.3 * 1.05 * Math.PI;
 const BOSS_ART = /^(boss_lyra|boss_guardian|boss_clara)\//;
 
 const texList = (data) => {
-  const paths = new Set(['anim8/kael.png', ...REALM_SHEETS.map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...SOIL_TEX]);
+  const paths = new Set(['anim8/kael.png', ...[...REALM_SHEETS, ...RIDER_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, HORSE_IMG, ...SOIL_TEX]);
   const add = (t) => { if (typeof t === 'string') paths.add(t.startsWith('gen/') ? '../bake/' + t : t); else if (t?.atlas) add(t.atlas); };
   for (const m of data.materials) { add(m.tex); add(m.emission_tex); add(m.normal_tex); for (const v of Object.values(m.params || {})) add(v); }
   for (const n of data.nodes) if (n.t === 'sprite') add(n.tex);
@@ -117,6 +120,7 @@ export class Chapter1 {
     this.editor = new Editor(this);
     this.realm = new RealmLife(this);
     this.harbour = new Harbour(this);
+    this.horses = host.horses = new Horses(this);
     this.graveyard = new Graveyard(host, this.map);
 
     const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')
@@ -176,8 +180,12 @@ export class Chapter1 {
     if (e.repeat) return;
     if (sea) { if (!tree.paused && !this.hud.is_busy()) { if (e.code === 'Escape' || e.code === 'KeyM') this.hud.open_game_menu('map'); else if (e.code === 'KeyF') this.harbour.act(); } return; }
     const h = this.host, free = this.free();
+    if (free && this.horses.race && (e.code === 'Escape' || e.code === 'KeyM')) return;      // đang đua thì không mở menu
     if (free && (e.code === 'Escape' || e.code === 'KeyM')) { this.hud.open_game_menu('map'); return; }
     if (e.code === 'KeyF' && free && this.harbour.near) { e.stopImmediatePropagation(); this.harbour.act(); return; }
+    if (free && this.horses.busy && this.horses.key(e.code)) { e.stopImmediatePropagation(); return; }
+    if (e.code === 'KeyR' && free && h.OUTDOOR_ZONES.includes(h._cur_zone)) { this.horses.key(e.code); return; }
+    if (e.code === 'KeyF' && free && this.horses.near) { e.stopImmediatePropagation(); this.horses.act(); return; }
     if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.towns.near) { e.stopImmediatePropagation(); this.towns.act(); return; }
     if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.realm.near) { e.stopImmediatePropagation(); this.realm.act(); return; }
     this.input(new InputEventKey(e.code));
@@ -185,13 +193,13 @@ export class Chapter1 {
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
   openEditor() {
     const h = this.host, out = h.OUTDOOR_ZONES.includes(h._cur_zone);
-    if (out && !h._cinematic_lock && !this.hud.is_busy() && !this.fishing.visible && !tree.paused) { Voyage.field = null; this.editor.enter(); return; }
+    if (out && !h._cinematic_lock && !this.hud.is_busy() && !this.fishing.visible && !tree.paused) { if (this.horses.busy) { this.g.ui.toast('Xuống ngựa rồi ấn F2 để vào chế độ xây dựng'); return; } Voyage.field = null; this.editor.enter(); return; }
     // chưa vào truyện (đang xem mở đầu) thì mở thẳng làng để xây; đang chơi dở thì không bỏ ngang
     if (SaveManager.quest('MQ_01_ROTTING_PRAYER') === 'LOCKED' && !out) { this.g.edit(); return; }
     this.g.ui.toast(out ? 'Xong cảnh này rồi ấn F2 để vào chế độ xây dựng' : 'Ra ngoài trời rồi ấn F2 để vào chế độ xây dựng');
   }
   input(ev) {
-    if (this.editor.on || this.harbour.voyage) return;
+    if (this.editor.on || this.harbour.voyage || this.horses.race || this.horses.taming) return;
     tree.handled = false;
     if (this.fishing.visible) this.fishing._input(ev);
     if (!tree.handled) this.host._unhandled_input(ev);
@@ -238,13 +246,14 @@ export class Chapter1 {
     this.graveyard.update(dt);
     this.realm.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.harbour.update(tree.paused ? 0 : dt, pos, out, !this.free());
+    this.horses.update(tree.paused || this.harbour.voyage ? 0 : dt, pos, out && !this.harbour.voyage, !this.free());
     this.light(out, pos, lights);
     h.view.update(dt, pos);
     this.comic.update(this.g.real);
     this.hud.update(dt);
     // việc ở xưởng tàu đứng trước nhãn câu cá: chỗ nào gần nước cũng câu được
-    const ask = [this.harbour, this.towns, this.realm].find((q) => q.near);
-    if (ask && (ask === this.harbour || !this.hud.head_prompt.visible)) ask.prompt();
+    const ask = [this.harbour, this.horses, this.towns, this.realm].find((q) => q.near);
+    if (ask && (ask === this.harbour || ask === this.horses || !this.hud.head_prompt.visible)) ask.prompt();
     const where = out && !this.harbour.voyage ? this.towns.region(pos) ?? placeAt(pos) : null;
     if (where && where !== this.where) this.g.ui.showRegion(where);
     this.where = where;
@@ -339,6 +348,7 @@ export class Chapter1 {
     this.towns?.dispose();
     this.realm?.dispose();
     this.harbour?.dispose();
+    this.horses?.dispose();
     this.weather?.dispose();
     this.surf?.stop();
     SaveManager.frozen = false;

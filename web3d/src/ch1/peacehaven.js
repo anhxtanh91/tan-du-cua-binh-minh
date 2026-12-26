@@ -1914,6 +1914,12 @@ export class Peacehaven extends Node3D {
     }
     this._player.velocity.y = $t(this._player.is_on_floor()) ? -0.1 : (this._player.velocity.y - 18 * delta);
     this._player.move_and_slide();
+    this._keep_on_ground();
+    this._update_player_anim(delta);
+  }
+
+  /** Rơi khỏi thềm, ra khỏi đất liền thì về chỗ đứng chắc gần nhất. */
+  _keep_on_ground() {
     if (this._safe_zone === this._cur_zone) {
       let origin = $c(ZONE_OFFSETS[this._cur_zone]);
       let local = $sub(this._player.position, origin);
@@ -1933,7 +1939,6 @@ export class Peacehaven extends Node3D {
         this._safe_floor = this._player.position.copy();
       }
     }
-    this._update_player_anim(delta);
   }
 
   _vec_to_dir8(v) {
