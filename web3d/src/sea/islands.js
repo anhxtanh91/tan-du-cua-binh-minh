@@ -15,19 +15,16 @@ const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i,
 
 /** kind: cliff vách đá có nhà, palm đảo cát có cọ, rock rạn đá. [x, z, bán kính, kind, dẹt theo z] */
 export const ISLES = [
-  [528, -208, 27, 'cliff', 1.25], [648, -174, 23, 'palm', 0.75], [626, -282, 12, 'rock', 0.8], [560, -338, 30, 'palm', 0.8],
-  [718, -254, 32, 'cliff', 0.9], [780, -128, 24, 'palm', 0.9], [422, -296, 34, 'cliff', 1.1], [404, -136, 22, 'palm', 1],
-  [494, -52, 14, 'rock', 1], [656, -44, 30, 'cliff', 0.85], [710, -400, 26, 'palm', 0.8], [478, -434, 16, 'rock', 0.9],
-  [816, -352, 18, 'rock', 1.1], [352, -416, 26, 'palm', 1], [804, 6, 20, 'rock', 1], [364, -6, 28, 'cliff', 1], [608, -450, 20, 'cliff', 0.9],
-  [440, 106, 20, 'palm', 0.8], [600, 112, 24, 'cliff', 0.9], [306, -556, 18, 'rock', 1], [664, -566, 26, 'palm', 0.8], [430, -560, 20, 'cliff', 0.9],
+  [528, -208, 27, 'cliff', 1.25], [718, -254, 32, 'cliff', 0.9], [404, -136, 22, 'palm', 1], [656, -44, 30, 'cliff', 0.85],
+  [560, -390, 28, 'palm', 0.8], [352, -416, 14, 'rock', 1], [430, 100, 24, 'palm', 0.8], [820, -470, 16, 'rock', 1.1],
 ].concat(outer()).map(([x, z, r, kind, flat], n) => ({ x, z, r, kind, flat, n }));
 /** Đảo ở khơi xa: rải theo hạt giống cố định, cách nhau và cách chỗ cướp tụ tập một quãng cho tàu xoay trở. */
 function outer() {
   const out = [], busy = [...ROAM, ...REVENGE.map((r) => r.at)];
-  for (let i = 0; i < 900 && out.length < 56; i++) {
+  for (let i = 0; i < 900 && out.length < 15; i++) {
     const x = 330 + rnd(i + 0.3) * 1300, z = -1310 + rnd(i + 0.7) * 1500, kind = ['cliff', 'palm', 'rock', 'cliff', 'palm'][i % 5], r = kind === 'rock' ? 12 + rnd(i + 0.5) * 8 : 20 + rnd(i + 0.5) * 20;
     if (x < 920 && z > -640) continue;
-    if (out.some((s) => Math.hypot(s[0] - x, s[1] - z) < s[2] + r + 62) || busy.some(([a, b]) => Math.hypot(a - x, b - z) < r + 26)) continue;
+    if (out.some((s) => Math.hypot(s[0] - x, s[1] - z) < s[2] + r + 190) || busy.some(([a, b]) => Math.hypot(a - x, b - z) < r + 26)) continue;
     out.push([Math.round(x), Math.round(z), Math.round(r), kind, 0.8 + Math.round(rnd(i + 0.9) * 4) / 10]);
   }
   return out;

@@ -52,7 +52,7 @@ export const TRIPS = [
 /** Các toán cướp lảng vảng, càng xa bến càng mạnh: [x, z, các tàu]. */
 export const ROAM = [
   [300, -262, ['xuong']], [322, -88, ['xuong', 'xuong']], [330, -346, ['xuong']], [470, -250, ['mui']], [452, -372, ['xuong', 'mui']], [560, -128, ['xuong', 'xuong']], [420, 52, ['mui', 'xuong']],
-  [580, -396, ['mui', 'mui']], [550, -4, ['buomdo']], [664, -338, ['buomdo']], [636, -56, ['mui', 'xuong']], [772, -198, ['coi', 'xuong']], [842, -262, ['buomdo']], [300, -490, ['buomdo']],
+  [640, -400, ['mui', 'mui']], [550, -4, ['buomdo']], [664, -338, ['buomdo']], [690, -140, ['mui', 'xuong']], [772, -198, ['coi', 'xuong']], [842, -262, ['buomdo']], [300, -490, ['buomdo']],
   [552, -524, ['coi', 'mui']], [640, -478, ['buomdo', 'buomdo']], [852, -20, ['buomdo', 'xuong']], [716, 58, ['coi', 'buomdo']],
 ];
 /** Vùng khơi xa: cướp ở đó dày dạn hơn, chở nhiều vàng và linh kiện hơn. */
