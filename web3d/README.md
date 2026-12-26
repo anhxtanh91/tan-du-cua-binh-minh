@@ -138,11 +138,14 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 
 ## Ngựa hoang và trường đua
 
-- Bảy bầy ngựa hoang (`HERDS` trong `src/horse/data.js`) gặm cỏ ngoài đồng. Ngựa cúi xuống ăn thì bước lại, nó ngẩng nhìn thì đứng im; chìa cà rốt, táo thì nó tự lại gần. Nhảy lên lưng rồi giữ thăng bằng bằng A/D (`src/horse/herds.js`). Bầy khó có con đầu đàn riêng, Nguyệt Ảnh chỉ hiện ban đêm.
-- Mỗi con có tốc độ, thể lực, thân thiết, một nết riêng và mức trần luyện tới được. R huýt sáo gọi ngựa, F lên xuống, Shift phi (tốn thể lực), Space nhảy; điều khiển ở `src/horse/riding.js`. Thân thiết càng cao thì càng được cổ vũ nhiều lần khi đua (E).
+- Sáu bầy ngựa hoang (`HERDS` trong `src/horse/data.js`) gặm cỏ ngoài đồng. Ngựa cúi xuống ăn thì bước lại, nó ngẩng nhìn thì đứng im; chìa cà rốt, táo thì nó tự lại gần. Nhảy lên lưng rồi giữ thăng bằng bằng A/D (`src/horse/herds.js`). Bầy khó có con đầu đàn riêng.
+- Bảy con ngựa hiếm (`RARES`), mỗi con có một trên đời: hoa văn và đốm sáng riêng (`PATTERNS`, `Sparks` trong `sprite.js`), chỉ ăn táo, có con chỉ ra lúc đêm, sáng sớm hay trời mưa. Làm nó hoảng thì nó bỏ sang chỗ kế tiếp trong `spots`; người giữ ngựa biết nó đang ở đâu. `hard`: nhát tới đâu, `buck`: quật khoẻ tới đâu (quá 2,1 thì gần như không thuần nổi).
+- Bảy khu chuồng (`STABLES`), mỗi thành, trấn, làng một khu, là nơi duy nhất đổi và thả ngựa. Nhà, rào, lối đi do `src/map/raceGround.js` dựng một lần cùng trường đua; ngựa gửi ở chuồng đi lại trong bãi quây (`src/horse/pen.js`). Giữ tối đa `MAX_OWN` con, bắt thêm thì chọn một con để thả.
+- Mỗi con có tốc độ, thể lực, thân thiết, một nết riêng và mức trần luyện tới được. R huýt sáo gọi ngựa, F lên xuống, Shift phi (tốn thể lực), Space nhảy; điều khiển ở `src/horse/riding.js`. Thân thiết tăng nhờ cho ăn, chải lông, cưỡi nhiều; tối đa thêm 15 tốc độ, 15 thể lực (`bonus`) và được cổ vũ nhiều lần hơn khi đua (E). Cà rốt mua ở chuồng, trường đua hoặc nhổ ngoài đồng (`src/horse/carrots.js`).
+- Ngựa sợ quái (`src/horse/fear.js`, số ở `FEAR`, `nerve`): quái càng đông càng gần càng sợ, đi xa thì nguôi, thân thiết cao thì sợ chậm. Đầy thanh thì nó hất Kael xuống rồi chạy mất, nguôi rồi mới gọi lại được. Quái ở trong 9 m thì không lên ngựa được.
 - Bốn trường đua là đường riêng ngoài đồng, trong rừng, không chạy qua phố: danh sách `TRACKS` trong `src/horse/data.js`. `src/map/raceGround.js` dựng đường, rào, khán đài lên bản đồ đúng một lần (khoá JSON `race`), sau đó sửa bằng F2 như mọi vật; kéo rào đi thì đường chạy tính điểm vẫn theo `TRACKS`.
 - Phí ghi danh, thưởng, sức đối thủ ba hạng: `TIERS`. Đối thủ dùng cùng luật thể lực với người chơi (`src/horse/race.js`).
-- Hình ngựa vẽ bằng `tools/horse/gen_horse.py`; màu lông, áo yên, người cưỡi ghép lúc chạy ở `src/horse/sprite.js`.
+- Hình ngựa vẽ bằng `tools/horse/gen_horse.py` (mịn gấp đôi nhân vật; mỗi bộ một ảnh mã `horse_*.png`, các động tác ở `SETS`); màu lông, áo yên, người cưỡi ghép lúc chạy ở `src/horse/sprite.js`. Tấm ảnh đã tô nặng hơn chục MB nên được đếm số con đang dùng rồi tự bỏ.
 - Thử nhanh trong console: `__ch1.horses.open()` mở bảng ngựa, `__ch1.horses.herds.focus` là con ngựa hoang gần nhất, tiến độ nằm trong bản lưu khoá `horse/`.
 
 ## Đòn kết liễu trùm

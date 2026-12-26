@@ -4,7 +4,7 @@ import { Input, KEY_SHIFT, Vector2, Vector3 } from '../ch1/gd.js';
 import { KaelDiagonal } from '../ch1/kaelDiagonal.js';
 import { horseSound } from '../engine/audio.js';
 import { CANTER, DRAIN, REST, TRAITS, pool, topSpeed } from './data.js';
-import { HorseSprite } from './sprite.js';
+import { HorseSprite, gait } from './sprite.js';
 import { addBond, current, save, train } from './store.js';
 
 const LEAP = 0.62, KAEL = 'kael';
@@ -12,12 +12,13 @@ const turnTo = (a, b, k) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.co
 
 /** Bụi dưới vó: các chấm vuông bay lên rồi tan. */
 export class Dust {
-  constructor(parent, n = 70) {
+  constructor(parent, n = 150) {
     this.n = n; this.i = 0; this.list = Array.from({ length: n }, () => ({ t: 9, life: 1, p: new THREE.Vector3(), v: new THREE.Vector3(), s: 0 }));
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xc9ab7c, transparent: true, opacity: 0.62, depthWrite: false }), n);
     this.mesh.frustumCulled = false; this.m = new THREE.Matrix4(); parent.add(this.mesh); this.update(0);
   }
-  puff(x, y, z, vx, vz, k = 1) { const o = this.list[this.i = (this.i + 1) % this.n]; o.t = 0; o.life = 0.45 + Math.random() * 0.4; o.p.set(x + (Math.random() - 0.5) * 0.5, y + 0.06, z + (Math.random() - 0.5) * 0.3); o.v.set(-vx * 0.12 + (Math.random() - 0.5), 0.7 + Math.random() * 0.8, -vz * 0.12 + (Math.random() - 0.5) * 0.6); o.s = (0.12 + Math.random() * 0.14) * k; }
+  puff(x, y, z, vx, vz, k = 1) { for (let i = 0; i < 2; i++) this.grain(x, y, z, vx, vz, k); }
+  grain(x, y, z, vx, vz, k) { const o = this.list[this.i = (this.i + 1) % this.n]; o.t = 0; o.life = 0.45 + Math.random() * 0.4; o.p.set(x + (Math.random() - 0.5) * 0.5, y + 0.06, z + (Math.random() - 0.5) * 0.3); o.v.set(-vx * 0.12 + (Math.random() - 0.5), 0.7 + Math.random() * 0.8, -vz * 0.12 + (Math.random() - 0.5) * 0.6); o.s = (0.06 + Math.random() * 0.09) * k; }
   update(dt) {
     this.list.forEach((o, i) => {
       o.t += dt;
@@ -63,11 +64,22 @@ export class Riding {
   /** Đặt con ngựa đứng chờ. */
   put(rec, x, y, z) { this.sendAway(); this.pet = { rec, spr: new HorseSprite(this.H.root, rec.coat, { set: 'gear' }), x, y, z, state: 'đứng', t: 4, breath: 0 }; }
   sendAway() { if (this.pet) { this.pet.rec.breath = Math.min(pool(this.pet.rec), (this.pet.rec.breath ?? pool(this.pet.rec)) + this.pet.breath); this.pet.spr.free(); this.pet = null; } }
+  /** Sợ quá sức: hất Kael xuống nếu đang cưỡi rồi chạy khỏi chỗ from cho tới khi khuất. */
+  bolt(from) {
+    const { h, H } = this, rec = this.on ? this.rec : this.pet?.rec, rode = this.on;
+    if (!rec) return;
+    if (rode) { this.dismount(); h._shake_t = 0.25; h._shake_amp = 0.12; h._p_hurt_t = 0.35; for (let i = 0; i < 10; i++) H.dust.puff(this.pos.x, this.pos.y, this.pos.z, 0, 0, 1.4); }
+    const q = this.pet; q.state = 'sợ'; q.t = 7; q.up = 0.55; q.spr.play('rear'); q.a = Math.atan2(q.z - from.z, q.x - from.x);
+    horseSound('neigh', 1, 1.2); h._toast(rode ? `${rec.name} sợ quá, hất bạn xuống rồi chạy mất! Đợi nó nguôi rồi hãy gọi.` : `${rec.name} sợ lũ quái, chạy mất rồi! Đợi nó nguôi rồi hãy gọi.`);
+  }
   /** Huýt sáo: ngựa chạy tới từ ngoài khung hình (đang ở gần thì chạy lại). */
   whistle() {
     const rec = current(), { h } = this, p = this.pos;
     if (!rec) { h._toast('Bạn chưa có ngựa. Tìm bầy ngựa hoang ngoài đồng cỏ mà bắt.'); return; }
     horseSound('whistle', 0.9);
+    const { fear } = this.H;
+    if (fear.fled || this.pet?.state === 'sợ') { h._toast(`${rec.name} còn đang sợ, chưa dám quay lại.`); return; }
+    if (fear.fight(p)) { h._toast(`Quái ở ngay đây, ${rec.name} không dám tới.`); return; }
     if (this.pet?.rec !== rec || Math.hypot(this.pet.x - p.x, this.pet.z - p.z) > 26) {
       const old = rec.breath; let at = null;
       for (let i = 0; i < 14 && !at; i++) { const a = Math.random() * 6.28, r = 17 - i * 0.7, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, y = this.H.stand(x, z, p.y); if (y !== null) at = { x, y, z }; }
@@ -135,15 +147,14 @@ export class Riding {
     if (this.H.race) return;
     rec.ran = (rec.ran ?? 0) + d; this.trot = (this.trot ?? 0) + d;
     if (run) this.hard = (this.hard ?? 0) + d;
-    if (this.trot > 260) { this.trot = 0; if (rec.bond < 60 && addBond(rec, 1)) this.H.hud.note(`Thân thiết +1`); }
+    if (this.trot > 200 + rec.bond * 4) { this.trot = 0; if (addBond(rec, 1)) this.H.hud.note(`Thân thiết +1`); }      // càng thân càng phải đi xa mới thân thêm
     if (this.hard > 420) { this.hard = 0; if (train(rec, 'stam', 1)) this.H.hud.note('Thể lực +1'); }
   }
   pose(dt, f, max) {
     const { spr } = this, p = this.pos, run = this.v > max * 0.52;
     spr.face(f.x, f.y);
     if (this.air > 0) { const q = 1 - this.air / LEAP; spr.play('leap'); spr.lift = Math.sin(q * Math.PI) * 0.75; spr.draw(dt, p.x, p.y, p.z, 1, q); } else {
-      spr.lift = 0; spr.play(this.v < 0.4 ? 'stand' : run ? 'run' : 'walk');
-      spr.draw(dt, p.x, p.y, p.z, this.v < 0.4 ? 1 : run ? 0.55 + (this.v / max) * 0.5 : 0.35 + this.v * 0.2);
+      const [way, pace] = gait(this.v, max); spr.lift = 0; spr.play(way); spr.draw(dt, p.x, p.y, p.z, pace);
     }
     this.hoof -= dt * (this.v < 0.4 || this.air > 0 ? 0 : run ? 1 : 0.6 + this.v * 0.06);
     if (this.hoof <= 0) { this.beat = ((this.beat ?? 0) + 1) % 3; this.hoof = run ? (this.beat ? 0.085 : 0.2) : 0.2; horseSound('hoof', run ? 0.5 : 0.28); if (run) this.H.dust.puff(p.x - f.x * 0.5, p.y, p.z - f.y * 0.5, f.x * this.v, f.y * this.v, 0.8 + this.v / 14); }
@@ -164,11 +175,19 @@ export class Riding {
     const d = Math.hypot(pos.x - q.x, pos.z - q.z);
     if (d > 95) { this.sendAway(); return; }
     q.breath += REST.stand * dt;
+    if (q.state === 'sợ') {
+      if ((q.up -= dt) > 0) { q.spr.draw(dt, q.x, q.y, q.z); return; }      // chồm lên rồi mới chạy
+      const v = 12.5 * dt; let y = null;
+      for (const w of [0, 0.6, -0.6, 1.2, -1.2, 2, -2]) { const x = q.x + Math.cos(q.a + w) * v, z = q.z + Math.sin(q.a + w) * v; if ((y = this.H.stand(x, z, q.y)) !== null) { q.x = x; q.z = z; q.y = y; q.spr.face(Math.cos(q.a + w), Math.sin(q.a + w)); break; } }
+      q.spr.play('run'); q.spr.draw(dt, q.x, q.y, q.z, 1.05); if (Math.random() < dt * 16) this.H.dust.puff(q.x, q.y, q.z, 0, 0);
+      if ((q.t -= dt) < 0 || d > 42) this.sendAway();
+      return;
+    }
     if (q.state === 'tới') {
       if (d < 1.7) { q.state = 'đứng'; q.t = 6; } else {
         const v = Math.min(9, 2.4 + d * 1.1), s = Math.min(d, v * dt), x = q.x + ((pos.x - q.x) / d) * s, z = q.z + ((pos.z - q.z) / d) * s, y = this.H.ground(x, z, q.y);
         q.x = x; q.z = z; if (y !== null) q.y = y;
-        q.spr.play(v > 5 ? 'run' : 'walk'); q.spr.face(pos.x - q.x, pos.z - q.z); q.spr.draw(dt, q.x, q.y, q.z, v > 5 ? 0.9 : 1);
+        q.spr.play(v > 7 ? 'run' : v > 3 ? 'trot' : 'walk'); q.spr.face(pos.x - q.x, pos.z - q.z); q.spr.draw(dt, q.x, q.y, q.z, v > 5 ? 0.9 : 1);
         if (v > 5 && Math.random() < dt * 14) this.H.dust.puff(q.x, q.y, q.z, 0, 0);
         return;
       }

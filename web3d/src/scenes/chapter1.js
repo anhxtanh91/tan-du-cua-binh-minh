@@ -32,7 +32,7 @@ import { closeUp, drawChart } from '../map/chart.js';
 import { Voyage } from '../sea/voyage.js';
 import { Harbour } from '../sea/harbour.js';
 import { Horses } from '../horse/horses.js';
-import { HORSE_IMG } from '../horse/sprite.js';
+import { HORSE_IMGS } from '../horse/sprite.js';
 import { RIDER_SHEETS } from '../horse/data.js';
 import { Editor } from '../editor/editor.js';
 
@@ -41,7 +41,7 @@ const AMBIENT = 1.3 * 1.05 * Math.PI;
 const BOSS_ART = /^(boss_lyra|boss_guardian|boss_clara)\//;
 
 const texList = (data) => {
-  const paths = new Set(['anim8/kael.png', ...[...REALM_SHEETS, ...RIDER_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, HORSE_IMG, ...SOIL_TEX]);
+  const paths = new Set(['anim8/kael.png', ...[...REALM_SHEETS, ...RIDER_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, ...SOIL_TEX]);
   const add = (t) => { if (typeof t === 'string') paths.add(t.startsWith('gen/') ? '../bake/' + t : t); else if (t?.atlas) add(t.atlas); };
   for (const m of data.materials) { add(m.tex); add(m.emission_tex); add(m.normal_tex); for (const v of Object.values(m.params || {})) add(v); }
   for (const n of data.nodes) if (n.t === 'sprite') add(n.tex);

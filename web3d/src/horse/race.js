@@ -7,7 +7,7 @@ import { TOWN } from '../map/town.js';
 import { buildProp } from '../map/props.js';
 import { CANTER, DRAIN, REST, RIVALS, TIERS, TRAITS, cheers, pool, topSpeed } from './data.js';
 import { STEP } from './course.js';
-import { HorseSprite } from './sprite.js';
+import { HorseSprite, gait } from './sprite.js';
 import { addBond, champion, g, s, save, train, wonAt } from './store.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -54,7 +54,7 @@ class Rival {
     const q = this.race.course.at(this.d, this.lane), { spr } = this, H = this.race.H; this.x = q.x; this.z = q.z;
     this.y = H.ground(q.x, q.z, this.y) ?? this.y; spr.face(q.tx, q.tz);
     if (this.air > 0) { this.air -= dt; const p = 1 - Math.max(0, this.air) / 0.62; spr.play('leap'); spr.lift = Math.sin(p * Math.PI) * 0.75; spr.draw(dt, q.x, this.y, q.z, 1, p); return; }
-    const run = this.v > max * 0.52; spr.lift = 0; spr.play(this.v < 0.4 ? 'stand' : run ? 'run' : 'walk'); spr.draw(dt, q.x, this.y, q.z, run ? 0.55 + (this.v / max) * 0.5 : 0.35 + this.v * 0.2);
+    const run = this.v > max * 0.52, [way, pace] = gait(this.v, max); spr.lift = 0; spr.play(way); spr.draw(dt, q.x, this.y, q.z, pace);
     if (run && Math.random() < dt * 9) H.dust.puff(q.x - q.tx * 0.5, this.y, q.z - q.tz * 0.5, q.tx * this.v, q.tz * this.v);
   }
 }

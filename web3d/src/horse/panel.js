@@ -1,13 +1,14 @@
 // Bảng ngựa, cùng khung với menu game (ch1/gameMenu.js): thẻ gỗ bên trái, giấy da giữa màn, cột phải là con ngựa đang xem.
-// Mở từ mục Ngựa trong menu, từ người ghi danh ở trường đua, và để đọc kết quả sau cuộc đua.
+// Mở từ mục Ngựa trong menu, từ người giữ ngựa ở các khu chuồng (chỉ ở đó mới đổi, thả ngựa), từ người ghi danh ở trường đua, và để đọc kết quả sau cuộc đua.
 import { tree } from '../ch1/gd.js';
 import { menuCss } from '../ch1/gameMenu.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import { BASE } from '../materials.js';
-import { COATS, FEED, MAX_OWN, TIERS, TRACKS, TRAITS, bondName, cheers } from './data.js';
+import { BRUSH, COATS, FEED, MAX_OWN, RARES, STABLES, TIERS, TRACKS, TRAITS, WHEN, bondName, bonus, cheers } from './data.js';
+import { spotOf } from './herds.js';
 import { clock } from './race.js';
 import { portrait } from './sprite.js';
-import { addBond, addFeed, ateOne, current, feed, feedsLeft, find, freshNames, g, release, s, save, stable, wonAt } from './store.js';
+import { addBond, addFeed, ateOne, brush, brushLeft, current, feed, feedsLeft, find, freshNames, g, release, s, save, stable, wonAt } from './store.js';
 
 const U = `${BASE}ui/menu/`, CSS = menuCss.replaceAll('#gm', '#horses') + /* css */`
 #horses { display: block; background: linear-gradient(90deg, #0d0905c0, #0d090590); box-shadow: 0 0 0 600px #0d0905a8; }
@@ -21,15 +22,17 @@ const U = `${BASE}ui/menu/`, CSS = menuCss.replaceAll('#gm', '#horses') + /* css
 const bar = (y, name, v, top, c, text) => `<div class="r gauge ol" style="top:${y}px">${name}<b>${text ?? Math.floor(v)}</b></div><div class="r meter" style="top:${y + 10}px"><div class="top" style="width:${top}%"></div><div style="width:${v}%;background:${c}"></div></div>`;
 
 export class Panel {
-  /** track: đang ở bàn ghi danh; race: cuộc đua vừa xong, chờ xem kết quả. */
-  constructor(H, { track = null, race = null }) {
-    this.H = H; this.track = track; this.race = race; this.row = 0; this.said = ''; tree.paused = true;
+  /** track: đang ở bàn ghi danh; stable: đang ở khu chuồng ngựa; race: cuộc đua vừa xong, chờ xem kết quả. */
+  constructor(H, { track = null, race = null, stable: at = null }) {
+    this.H = H; this.track = track; this.at = at; this.race = race; this.row = 0; this.said = ''; tree.paused = true;
     this.seen = current()?.id ?? null;
-    this.tabs = race ? [['kết quả', 'Kết quả'], ['lại', 'Đua lại'], ['đóng', 'Rời đường đua']] : [...(track ? [['đua', 'Ghi danh']] : []), ['ngựa', 'Ngựa của tôi'], ...(track ? [['chợ', 'Đồ ăn']] : [['sử', 'Trường đua']]), ['đóng', track ? 'Rời quầy' : 'Đóng']];
+    this.tabs = race ? [['kết quả', 'Kết quả'], ['lại', 'Đua lại'], ['đóng', 'Rời đường đua']] : at ? [['ngựa', 'Đổi ngựa'], ['chợ', 'Đồ ăn'], ['hiếm', 'Ngựa hiếm'], ['đóng', 'Rời chuồng']]
+      : track ? [['đua', 'Ghi danh'], ['ngựa', 'Ngựa của tôi'], ['chợ', 'Đồ ăn'], ['đóng', 'Rời quầy']]
+        : [['ngựa', 'Ngựa của tôi'], ['chuồng', 'Khu chuồng'], ['hiếm', 'Ngựa hiếm'], ['sử', 'Trường đua'], ['đóng', 'Đóng']];
     this.tab = 0;
     if (!document.getElementById('horses-css')) { const st = document.createElement('style'); st.id = 'horses-css'; st.textContent = CSS; document.head.appendChild(st); }
     const ui = H.ch.hud.ui, el = this.el = document.createElement('div'); el.id = 'horses';
-    el.innerHTML = `<div class="r left"><div class="r ol" style="left:10px;top:3px;font-size:11px;color:#f2d48c">${race || track ? 'Trường đua' : 'Ngựa'}</div><div class="line" style="left:6px;top:19px;width:110px;height:1px"></div>
+    el.innerHTML = `<div class="r left"><div class="r ol" style="left:10px;top:3px;font-size:11px;color:#f2d48c">${at ? 'Chuồng ngựa' : race || track ? 'Trường đua' : 'Ngựa'}</div><div class="line" style="left:6px;top:19px;width:110px;height:1px"></div>
         ${this.tabs.map(([, n], i) => `<div class="tab" data-i="${i}" style="top:${26 + i * 21}px"><img src="${U}tab.png"><span class="ol">${n}</span></div>`).join('')}</div>
       <div class="r right"><img src="${U}coin.png" style="left:9px;top:12px"><div class="r s9 ol gold" style="left:22px;top:9px;white-space:nowrap"></div><div class="line" style="left:6px;top:27px;width:110px;height:1px"></div><div class="side"></div></div>
       <div class="pane">${[[0, 0, 1, 1], [224, 0, -1, 1], [0, 224, 1, -1], [224, 224, -1, -1]].map(([x, y, a, b]) => `<img src="${U}corner.png" style="left:${x}px;top:${y}px;transform-origin:0 0;transform:scale(${a},${b})">`).join('')}
@@ -49,7 +52,7 @@ export class Panel {
   go(i) { const id = this.tabs[i][0]; if (id === 'đóng') { this.quit(); return; } if (id === 'lại') { this.close(); this.H.leave(true); return; } this.tab = i; this.row = 0; this.said = ''; this.draw(); }
 
   // ------------------------------------------------------------ nội dung từng mục: {title, rows: [{a, b, on, act, note, cut, me}]}
-  build() { return { đua: () => this.desk(), ngựa: () => this.mine(), chợ: () => this.shop(), sử: () => this.record(), 'kết quả': () => this.result() }[this.id](); }
+  build() { return { đua: () => this.desk(), ngựa: () => this.mine(), chợ: () => this.shop(), sử: () => this.record(), chuồng: () => this.places(), hiếm: () => this.rumours(), 'kết quả': () => this.result() }[this.id](); }
   desk() {
     const t = this.track, h = current(), gold = SaveManager.gold(), best = g(`best/${t.id}`, 0);
     return { title: t.name, rows: TIERS.map((q, i) => {
@@ -60,17 +63,28 @@ export class Panel {
     }) };
   }
   mine() {
-    const l = stable(), cur = current(), h = find(this.seen) ?? cur, out = [];
-    for (const q of l) out.push({ a: q.name, b: q === cur ? 'đang dùng' : `${Math.floor(q.speed)} / ${Math.floor(q.stam)}`, see: q.id, on: q !== cur, can: q === cur, act: () => { s('cur', q.id); this.H.riding.sendAway(); this.said = `Từ giờ cưỡi ${q.name}.`; this.draw(); }, note: `<b>${q.name}</b>, ngựa ${COATS[q.coat].name.toLowerCase()}. ${TRAITS[q.trait].name}: ${TRAITS[q.trait].note}.\nĐã đua ${q.races} trận, thắng ${q.wins}. Đã đi cùng nhau ${((q.ran ?? 0) / 1000).toFixed(1).replace('.', ',')} km.`, say: q === cur ? 'Ngoài đường ấn R để gọi nó tới' : 'F: Cưỡi con này' });
+    const l = stable(), cur = current(), h = find(this.seen) ?? cur, { at } = this, out = [], near = !!h && (!!at || h === cur);      // ở ngoài thì chỉ con đang dùng ở bên cạnh
+    for (const q of l) out.push({ a: q.name, b: q === cur ? 'đang dùng' : at ? `${Math.floor(q.speed)} / ${Math.floor(q.stam)}` : 'ở chuồng', see: q.id, on: !!at && q !== cur, can: q === cur, act: () => { this.H.swap(at, q); this.said = `${at.keeper.name} dắt ${q.name} ra cho bạn.`; this.draw(); }, note: `<b>${q.name}</b>, ngựa ${COATS[q.coat].name.toLowerCase()}. ${TRAITS[q.trait].name}: ${TRAITS[q.trait].note}.\nĐã đua ${q.races} trận, thắng ${q.wins}. Đã đi cùng nhau ${((q.ran ?? 0) / 1000).toFixed(1).replace('.', ',')} km.`, say: q === cur ? 'Ngoài đường ấn R để gọi nó tới' : at ? 'F: Đổi sang con này' : 'Muốn đổi ngựa thì tới khu chuồng của thành, trấn, làng gần nhất.' });
     if (h) {
-      for (const [k, f] of Object.entries(FEED)) out.push({ cut: k === 'carrot', a: `Cho ${h.name} ăn ${f.name.toLowerCase()}`, b: `còn ${feed(k)}`, on: feed(k) > 0 && feedsLeft(h) > 0 && h.bond < 100, act: () => { addFeed(k, -1); ateOne(h); const n = addBond(h, f.bond); this.said = `${h.name} nhai rau ráu. Thân thiết +${n}.`; this.draw(); }, note: `Mỗi con ăn được ba lần một ngày, hôm nay còn ${feedsLeft(h)} lần.\nCà rốt, táo bán ở quầy của các trường đua.`, say: !feed(k) ? 'Hết rồi.' : feedsLeft(h) ? 'F: Cho ăn' : 'Hôm nay nó no rồi.' });
+      for (const [k, f] of Object.entries(FEED)) out.push({ cut: k === 'carrot', a: `Cho ${h.name} ăn ${f.name.toLowerCase()}`, b: `còn ${feed(k)}`, on: near && feed(k) > 0 && feedsLeft(h) > 0 && h.bond < 100, act: () => { addFeed(k, -1); ateOne(h); const n = addBond(h, f.bond); this.said = `${h.name} nhai rau ráu. Thân thiết +${n}.`; this.draw(); }, note: `Mỗi con ăn được ba lần một ngày, hôm nay còn ${feedsLeft(h)} lần.\nCà rốt mọc ngoài đồng, quanh ruộng rau; chuồng ngựa và trường đua có bán.`, say: !near ? `${h.name} đang ở chuồng.` : !feed(k) ? 'Hết rồi.' : feedsLeft(h) ? 'F: Cho ăn' : 'Hôm nay nó no rồi.' });
+      out.push({ a: `Chải lông cho ${h.name}`, b: `còn ${brushLeft(h)} lần`, on: near && brushLeft(h) > 0 && h.bond < 100, act: () => { const n = brush(h); this.said = `${h.name} lim dim mắt. Thân thiết +${n}.`; this.draw(); }, note: `Mỗi ngày chải được ${BRUSH.day} lần. Cưỡi nó đi nhiều cũng thân thêm.\nCàng thân thì tốc độ, thể lực càng tăng, gặp quái cũng sợ chậm hơn.`, say: !near ? `${h.name} đang ở chuồng.` : brushLeft(h) ? 'F: Chải lông' : 'Hôm nay lông nó mượt rồi.' });
       out.push({ a: 'Đổi tên', b: '', on: true, act: () => { h.name = freshNames(1)[0] ?? h.name; save(); this.said = `Từ nay gọi nó là ${h.name}.`; this.draw(); }, note: 'Mỗi lần ấn là một tên khác.', say: 'F: Đổi tên khác' });
-      out.push({ a: this.sure === h.id ? `Thả ${h.name} thật chứ?` : 'Thả về đồng cỏ', b: '', on: true, act: () => { if (this.sure !== h.id) { this.sure = h.id; this.said = 'Ấn F lần nữa để thả.'; this.draw(); return; } if (this.H.riding.on && this.H.riding.rec === h) this.H.riding.dismount(true); this.H.riding.sendAway(); release(h.id); this.seen = null; this.row = 0; this.said = `${h.name} ngoái lại nhìn rồi phi về phía đồng cỏ.`; this.draw(); }, note: 'Thả đi là không lấy lại được.', say: 'F: Thả' });
+      if (at) out.push({ a: this.sure === h.id ? `Thả ${h.name} thật chứ?` : 'Thả về đồng cỏ', b: '', on: true, act: () => { if (this.sure !== h.id) { this.sure = h.id; this.said = 'Ấn F lần nữa để thả.'; this.draw(); return; } if (this.H.riding.on && this.H.riding.rec === h) this.H.riding.dismount(true); this.H.riding.sendAway(); release(h.id); this.seen = null; this.row = 0; this.said = `${h.name} ngoái lại nhìn rồi phi về phía đồng cỏ.`; this.draw(); }, note: h.lead ? 'Nó sẽ về lại chỗ cũ. Muốn có nó thì phải bắt lại từ đầu.' : 'Thả đi là không lấy lại được.', say: 'F: Thả' });
     }
-    return { title: `Ngựa của tôi · ${l.length}/${MAX_OWN}`, rows: out, empty: 'Bạn chưa có con ngựa nào.\n\nNgựa hoang gặm cỏ ngoài các đồng cỏ, gần nhất là Đồi Cỏ phía bắc Peacehaven. Lại gần thật nhẹ: nó cúi xuống ăn thì bước, nó ngẩng đầu nhìn thì đứng im. Sát bên rồi thì nhảy lên lưng.' };
+    return { title: `${at ? at.name : 'Ngựa của tôi'} · ${l.length}/${MAX_OWN}`, rows: out, empty: 'Bạn chưa có con ngựa nào.\n\nNgựa hoang gặm cỏ ngoài các đồng cỏ, gần nhất là Đồi Cỏ phía bắc Peacehaven. Lại gần thật nhẹ: nó cúi xuống ăn thì bước, nó ngẩng đầu nhìn thì đứng im. Sát bên rồi thì nhảy lên lưng.' };
   }
   shop() { return { title: 'Đồ ăn cho ngựa', rows: Object.entries(FEED).map(([k, f]) => ({ a: f.name, b: `${f.price} vàng`, on: SaveManager.gold() >= f.price, act: () => { SaveManager.add_gold(-f.price); addFeed(k, 1); this.H.h._play_sfx('clang', -10, 1.4); this.H.h._sync_hud(); this.said = `Đã mua. Trong túi có ${feed(k)}.`; this.draw(); }, note: `<b>${f.name}</b> · trong túi có ${feed(k)}\nThân thiết <em>+${f.bond}</em> khi cho ngựa nhà ăn.\nChìa ra trước mặt ngựa hoang thì nó bớt sợ và tự lại gần, lúc thuần cũng ${k === 'apple' ? 'dễ hơn nhiều' : 'dễ hơn'}.`, say: SaveManager.gold() >= f.price ? 'F: Mua một' : 'Không đủ vàng.' })) }; }
   record() { return { title: 'Các trường đua', rows: TRACKS.map((t) => { const w = wonAt(t.id), b = g(`best/${t.id}`, 0); return { a: t.name, b: w ? '★'.repeat(w) : 'chưa thắng', on: false, plain: true, note: `<b>${t.name}</b>\nỞ ${t.where}. ${t.laps} vòng${t.logs ? ', có thân cây phải nhảy' : ''}.\n${w ? `Đã thắng ${TIERS[w - 1].name}.` : 'Chưa thắng hạng nào.'}${b ? ` Kỷ lục: ${clock(b)}.` : ''}`, say: '' }; }) }; }
+  places() { return { title: 'Các khu chuồng ngựa', rows: STABLES.map((t) => ({ a: t.name.replace('Chuồng Ngựa ', ''), b: g(`stay/${t.id}`, false) ? 'đã ghé' : 'chưa ghé', on: false, plain: true, note: `<b>${t.name}</b>\nỞ ${t.where}.\nChỗ gửi và đổi ngựa, có bán cà rốt với táo. Cả ${MAX_OWN} con của bạn gửi ở chuồng nào cũng lấy ra được.`, say: '' })) }; }
+  /** Tin ngựa hiếm: người giữ ngựa biết nó đang ở đâu, ra ngoài thì chỉ nhớ tin nghe được lần cuối. */
+  rumours() {
+    return { title: 'Ngựa hiếm', rows: RARES.map((r) => {
+      const mine = stable().find((h) => h.herd === r.id), now = g(`at/${r.id}`, 0), [, , where] = spotOf(r), { coat, speed, stam } = r.lead;
+      if (this.at) s(`heard/${r.id}`, now);
+      const heard = g(`heard/${r.id}`, -1), news = heard < 0 ? 'Hỏi người giữ ngựa ở các khu chuồng xem nó hay về đâu.' : heard !== now ? '<i>Nó đã bỏ chỗ cũ. Hỏi lại người giữ ngựa.</i>' : `Người ta thấy nó ở <em>${where}</em>.`;
+      return { a: r.name, b: mine ? 'của bạn' : `${speed} / ${stam}`, me: !!mine, coat, on: false, plain: true, note: `<b>${r.name}</b>, ngựa ${COATS[coat].name.toLowerCase()}. ${r.tale}\n${mine ? '<em>Đang ở trong chuồng của bạn.</em>' : `${news}${r.when ? ` Nó ${WHEN[r.when]}.` : ''}\nChỉ ăn táo. Làm nó hoảng là nó bỏ đi chỗ khác.`}`, say: '' };
+    }) };
+  }
   result() {
     const { race } = this, G = race.gain, l = race.table(), n = race.place_;
     const gain = [G.money ? `<em>+${G.money} vàng</em>` : 'Không có thưởng', G.speed && `tốc độ <em>+${G.speed}</em>`, G.stam && `thể lực <em>+${G.stam}</em>`, G.bond && `thân thiết <em>+${G.bond}</em>`].filter(Boolean).join(', ');
@@ -89,13 +103,15 @@ export class Panel {
     if (sel) box.scrollTop = Math.max(0, sel.offsetTop - 100);
     if (r?.see) this.seen = r.see;
     this.$('.pane > .detail').innerHTML = note ?? r?.note ?? ''; this.$('.foot .d').textContent = this.said || r?.say || '';
-    this.side();
+    this.side(r);
   }
   /** Cột phải: hình và ba chỉ số; phần mờ của thanh là mức cao nhất luyện tới được. */
-  side() {
+  side(r) {
+    const more = (v, n) => `${Math.floor(v)}${n ? ` <em style="font-style:normal;color:#9fe07a">+${n}</em>` : ''}`;
     const h = (this.id === 'ngựa' && find(this.seen)) || this.race?.rec || current(), box = this.$('.side');
+    if (r?.coat) { box.innerHTML = `<div class="r pic"></div><div class="r who ol">${r.a}</div><div class="r sub ol">${COATS[r.coat].name}</div>`; this.$('.pic').append(portrait(r.coat, false)); return; }
     if (!h) { box.innerHTML = '<div class="r sub ol" style="top:36px">Chưa có ngựa.</div>'; return; }
-    box.innerHTML = `<div class="r pic"></div><div class="r who ol">${h.name}</div><div class="r sub ol">${COATS[h.coat].name} · ${TRAITS[h.trait].name}</div>${bar(153, 'Tốc độ', h.speed, h.maxSpeed, '#e0a83c')}${bar(172, 'Thể lực', h.stam, h.maxStam, '#5cc75c')}${bar(191, 'Thân thiết', h.bond, 100, '#e2574a', `${Math.floor(h.bond)} · ${bondName(h.bond)}`)}<div class="r sub ol" style="top:213px">Cổ vũ được ${cheers(h)} lần mỗi cuộc đua</div>`;
+    box.innerHTML = `<div class="r pic"></div><div class="r who ol">${h.name}</div><div class="r sub ol">${COATS[h.coat].name} · ${TRAITS[h.trait].name}</div>${bar(153, 'Tốc độ', h.speed, h.maxSpeed, '#e0a83c', more(h.speed, bonus(h)))}${bar(172, 'Thể lực', h.stam, h.maxStam, '#5cc75c', more(h.stam, bonus(h)))}${bar(191, 'Thân thiết', h.bond, 100, '#e2574a', `${Math.floor(h.bond)} · ${bondName(h.bond)}`)}<div class="r sub ol" style="top:213px">Cổ vũ được ${cheers(h)} lần mỗi cuộc đua</div>`;
     this.$('.pic').append(portrait(h.coat));
   }
   act() { const r = this.items[this.row]; if (this.id === 'kết quả') { this.quit(); return; } if (r?.on) r.act(); }

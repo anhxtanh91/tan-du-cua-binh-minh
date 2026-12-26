@@ -12,7 +12,14 @@ export const COATS = {
   bạch: coat('Bạch', 'f6f1e6 dcd6cb b4aeaa 86828a', 'fffdf6 e8e4dc c0bcbc 929098', { muzzle: 'd2aca0 ac8780 846462 5e484a' }),
   huyết: coat('Huyết hồng', 'b04a34 8a3428 66241f 451818', BLACK, { low: '7a3428 5c2520 44191a 2e1214', sock: 1, star: 1 }),
   ô: coat('Ô', '5c5664 423d4c 2e2a38 1f1c27', '4a4454 332f3e 24212c 18161f', { sock: 1, star: 1 }),
-  nguyệt: coat('Ánh trăng', 'dfe9ff b4c4ec 8695c8 5d6a9c', 'f4fbff c6e6f6 90bfe0 6490bc', { muzzle: 'a3b2dc 7d8abc 5c6796 434c72', hoof: 'b8cbe8 8b9ec4 65749c 485478' }),
+  nguyệt: coat('Ánh trăng', 'dfe9ff b4c4ec 8695c8 5d6a9c', 'f4fbff c6e6f6 90bfe0 6490bc', { muzzle: 'a3b2dc 7d8abc 5c6796 434c72', hoof: 'b8cbe8 8b9ec4 65749c 485478', glow: 'cfe4ff' }),
+  // ngựa hiếm: glow là màu đốm sáng bay quanh mình, pattern là hoa văn trên lông (sprite.js PATTERNS)
+  lửa: coat('Than lửa', '5a3a36 3c2627 281a1c 1a1013', 'ffd45c ff9628 e65416 a02612', { muzzle: '4a3030 302022 21161a 161013', hoof: 'ffd070 f28c2e ba4a1e 702616', glow: 'ff9a34' }),
+  ngọc: coat('Ngọc bích', 'd4f8e2 8cd8b4 4ca488 2c6a62', 'f8fff0 c4f6cc 70d2a4 34917a', { muzzle: 'a8dcc4 74b49c 46806f 2c5650', hoof: 'f4d888 c89c48 8c682c 5c421e', pattern: 'đốm', glow: 'a8ffd0' }),
+  kim: coat('Hoàng kim', 'fff0a8 f4c04c c4862a 84521e', 'fffdf0 fff0bc ecca70 b08432', { muzzle: 'e0aa58 b07c38 7c5426 523618', sock: 1, blaze: 1, glow: 'ffe27a' }),
+  sao: coat('Trời sao', '4c52a4 303378 201f54 151338', 'e8bcff a878f4 6e48c4 442c86', { muzzle: '3c3c80 28285c 1b1a42 12112e', hoof: 'c8d4ff 90a0e0 5c68a8 3c4478', pattern: 'sao', glow: 'c4ccff' }),
+  đào: coat('Hoa đào', 'fff4f6 fad2dc dc9cb0 a66a84', 'ffa4c6 ee709f ba487b 803058', { muzzle: 'f0b8c4 c88898 945c70 663e50', sock: 1, pattern: 'hoa', glow: 'ffb0cc' }),
+  lôi: coat('Mây giông', '8e9cb4 64728c 444e68 2c334a', 'feffb4 f6e64c cca828 84681a', { muzzle: '5c6880 434c62 2f3548 202434', hoof: 'fff08c dcb83c 98781f 5e4a16', pattern: 'chớp', glow: 'fff27a' }),
 };
 
 /** Tính nết: nhân với gia tốc, hao sức, độ nhát, tốc độ thân thiết. */
@@ -25,20 +32,28 @@ export const TRAITS = {
 };
 export const NAMES = ['Bình Minh', 'Gió Nam', 'Hạt Dẻ', 'Sương Sớm', 'Lửa Rơm', 'Mật Ong', 'Bụi Đường', 'Vó Mây', 'Sao Mai', 'Lúa Mới', 'Cỏ Mật', 'Tro Ấm', 'Nắng Hạ', 'Suối Đá', 'Kẹo Gừng', 'Tia Chớp', 'Lá Phong', 'Đốm Trăng', 'Quế Chi', 'Than Hồng'];
 
-/** Phi nước đại, m/s; bond 0..100 thêm tối đa 4%. */
-export const topSpeed = (h) => (8.6 + h.speed * 0.05) * (1 + h.bond * 0.0004);
+/** Thân thiết 100 thì tốc độ và thể lực mỗi thứ được thêm 15. */
+export const bonus = (h) => Math.floor(h.bond * 0.15);
+/** Phi nước đại, m/s. */
+export const topSpeed = (h) => 8.6 + (h.speed + bonus(h)) * 0.05;
 export const CANTER = 0.62;                          // nước kiệu so với phi
-export const pool = (h) => 50 + h.stam * 0.9;
+export const pool = (h) => 50 + (h.stam + bonus(h)) * 0.9;
 export const DRAIN = 7, REST = { stand: 13, walk: 9, canter: 2.6 };
 /** Thân tới đâu thì cổ vũ được bấy nhiêu lần trong một cuộc đua. */
 export const cheers = (h) => 1 + Math.floor(h.bond / 30);
 export const bondName = (b) => (b < 20 ? 'còn lạ' : b < 45 ? 'quen hơi' : b < 70 ? 'tin cậy' : b < 90 ? 'thân thiết' : 'tri kỷ');
-export const MAX_OWN = 8;
+export const MAX_OWN = 5;
+/** Nỗi sợ 0..1, mỗi giây: up nhân với số quái và độ gần trong tầm reach, ease lúc còn quái quanh đó, calm lúc không còn; back: nguôi tới đây thì chịu quay lại; fight: quái gần chừng này là đang đánh nhau. */
+export const FEAR = { reach: 18, up: 0.2, ease: 0.035, calm: 0.13, back: 0.35, fight: 9 };
+/** Sợ nhanh hay chậm: ngựa lạ 1,15, tri kỷ 0,4; ngựa gan lì, điềm tĩnh thì vững hơn. */
+export const nerve = (h) => (1.15 - h.bond * 0.0075) * (h.trait === 'gan' || h.trait === 'điềm' ? 0.8 : 1);
+/** Chải lông: mỗi con hai lần một ngày. */
+export const BRUSH = { bond: 3, day: 2 };
 
 export const FEED = { carrot: { name: 'Cà rốt', price: 5, bond: 4, calm: 1 }, apple: { name: 'Táo đỏ', price: 12, bond: 8, calm: 2 } };
 
 /**
- * Bầy ngựa hoang. n: số con, speed/stam: khoảng chỉ số, hard: khó thuần (1 dễ), lead: con đầu đàn (bắt được một lần duy nhất). night: chỉ ra ban đêm.
+ * Bầy ngựa hoang. n: số con, speed/stam: khoảng chỉ số, hard: khó thuần (1 dễ), lead: con đầu đàn (bắt được một lần duy nhất).
  */
 export const HERDS = [
   { id: 'lang', name: 'Đồi Cỏ Peacehaven', x: 46, z: -92, n: 4, coats: ['hồng', 'hạt_dẻ', 'nâu_đen'], speed: [24, 36], stam: [28, 40], hard: 0.8 },
@@ -47,8 +62,23 @@ export const HERDS = [
   { id: 'ho', name: 'Đồng Cỏ Ven Hồ', x: 560, z: -350, n: 4, coats: ['xám', 'nâu_đen', 'vàng'], speed: [38, 52], stam: [34, 50], hard: 1.15, lead: { name: 'Kim Sa', coat: 'vàng', speed: 58, stam: 50, trait: 'quấn' } },
   { id: 'aurelia', name: 'Bình Nguyên Aurelia', x: 1130, z: -290, n: 5, coats: ['bạch', 'xám', 'huyết'], speed: [44, 58], stam: [40, 56], hard: 1.3, lead: { name: 'Xích Vân', coat: 'huyết', speed: 68, stam: 54, trait: 'nóng' } },
   { id: 'thao_nguyen', name: 'Thảo Nguyên Gió', x: 1920, z: -980, n: 5, coats: ['nâu_đen', 'ô', 'huyết'], speed: [50, 64], stam: [50, 66], hard: 1.5, lead: { name: 'Hắc Phong', coat: 'ô', speed: 76, stam: 68, trait: 'gan' } },
-  { id: 'suong', name: 'Bãi Trăng Hồ Sương', x: 270, z: -1180, n: 1, coats: ['nguyệt'], speed: [70, 70], stam: [70, 70], hard: 1.6, night: true, lead: { name: 'Nguyệt Ảnh', coat: 'nguyệt', speed: 74, stam: 78, trait: 'điềm' } },
 ];
+
+/**
+ * Ngựa hiếm: mỗi con chỉ có một trên đời, đi lẻ. spots: những chỗ nó hay về [x, z, nói sao cho người ta tìm ra]; làm nó hoảng thì nó bỏ sang chỗ kế tiếp.
+ * hard: nhát tới đâu, buck: quật khoẻ tới đâu; when: chỉ ra lúc đêm, sớm hay mưa; chỉ ăn táo.
+ */
+const rare = (id, coat, name, speed, stam, trait, hard, buck, when, tale, spots) => ({ id, name, rare: true, n: 1, hard, buck, when, tale, spots, lead: { name, coat, speed, stam, trait, rare: true } });
+export const RARES = [
+  rare('dao', 'đào', 'Anh Đào', 76, 74, 'quấn', 1.7, 1.6, null, 'Lông trắng hồng, đi tới đâu cánh hoa rơi tới đó.', [[96, -912, 'bìa rừng tây bắc Sylvalen'], [-30, -1010, 'đồng cỏ phía bắc Sylvalen'], [292, -996, 'bờ tây Hồ Sương']]),
+  rare('suong', 'nguyệt', 'Nguyệt Ảnh', 78, 82, 'điềm', 1.75, 1.65, 'đêm', 'Lông màu ánh trăng, mặt trời lên là tan như sương.', [[270, -1180, 'Bãi Trăng, tây bắc Hồ Sương'], [52, -1202, 'đồng cỏ đông bắc Hồ Sương'], [430, -1314, 'chân núi, xa về phía tây bắc Hồ Sương']]),
+  rare('ngoc', 'ngọc', 'Thanh Ngọc', 78, 86, 'ham', 1.8, 1.7, null, 'Uống nước Hồ Gương lâu năm nên lông xanh như ngọc, chạy mãi không mệt.', [[1132, -922, 'phía tây bắc kinh đô Aurelia'], [1188, -1132, 'bờ tây bắc Hồ Gương'], [922, -894, 'ngoài cổng bắc kinh đô, về phía Dawnlight']]),
+  rare('kim', 'kim', 'Kim Dương', 84, 76, 'gan', 1.85, 1.75, 'sớm', 'Bộ lông vàng ròng chỉ thấy trong nắng sớm, trước chín giờ.', [[548, -748, 'đồng cỏ đông bắc Quán Ngã Ba'], [730, -706, 'giữa Quán Ngã Ba và Aurelia'], [674, -468, 'phía nam Quán Ngã Ba']]),
+  rare('loi', 'lôi', 'Lôi Vũ', 88, 74, 'nóng', 1.95, 1.8, 'mưa', 'Trời đổ mưa nó mới ra khỏi mây, bờm sáng như chớp.', [[412, -114, 'đồng cỏ phía bắc Làng Lúa Vàng'], [496, 40, 'phía tây Làng Lúa Vàng'], [664, -296, 'đồng cỏ giữa Dawnlight và Aurelia']]),
+  rare('hoa', 'lửa', 'Hỏa Vân', 90, 80, 'nóng', 2.05, 1.88, null, 'Mình đen như than, bờm cháy rực, vó chạm đâu cỏ xém tới đó.', [[1462, -1482, 'phía nam Ngã Rẽ Khaz-Rûn'], [1280, -1552, 'phía đông Ngã Rẽ Khaz-Rûn'], [1644, -1412, 'phía tây nam Ngã Rẽ Khaz-Rûn']]),
+  rare('sao', 'sao', 'Tinh Vân', 90, 88, 'điềm', 2.15, 1.95, 'đêm', 'Cả bầu trời sao nằm trên lưng nó. Chưa ai chạm được tay vào.', [[2454, -842, 'phía đông Chốt Lính Aethelport'], [2580, -954, 'phía bắc Chốt Lính Aethelport'], [2300, -1108, 'thảo nguyên đông bắc Chốt Lính Aethelport']]),
+];
+export const WHEN = { đêm: 'chỉ ra ban đêm', sớm: 'chỉ ra từ 5 tới 9 giờ sáng', mưa: 'chỉ ra lúc trời mưa' };
 
 /** Hạng đua: phí, thưởng ba người đầu, chỉ số đối thủ. */
 export const TIERS = [
@@ -88,6 +118,21 @@ export const RIVALS = [
   { name: 'Wim', sheet: 'farmer', coat: 'nâu_đen', way: 'đều' }, { name: 'Tilda', sheet: 'hanna', coat: 'vàng', way: 'cuối' }, { name: 'Rolan', sheet: 'guard1', coat: 'xám', way: 'sớm' }, { name: 'Gus', sheet: 'porter', coat: 'hạt_dẻ', way: 'sớm' }, { name: 'Tibb', sheet: 'bard', coat: 'hồng', way: 'đều' },
   { name: 'Ilys', sheet: 'aelion', coat: 'bạch', way: 'cuối' }, { name: 'Vex', sheet: 'vex', coat: 'ô', way: 'sớm' }, { name: 'Phu nhân Odile', sheet: 'lady', coat: 'huyết', way: 'đều' }, { name: 'Hiệp sĩ Bran', sheet: 'knight', coat: 'ô', way: 'cuối' }, { name: 'Dagna', sheet: 'thrain', coat: 'nâu_đen', way: 'đều' },
 ];
-/** Cậu bé chăn ngựa mở đầu câu chuyện, đứng cạnh đường lên bắc, gần bầy đầu tiên. */
-export const HERDER = { name: 'Bé chăn ngựa Pip', sheet: 'boy1', x: 63.4, z: -72 };
-export const RIDER_SHEETS = [...new Set([...RIVALS.map((r) => r.sheet), ...TRACKS.map((t) => t.host.sheet), HERDER.sheet])];
+/**
+ * Khu chuồng ngựa của mỗi thành, trấn, làng: nơi duy nhất đổi được ngựa cưỡi. (x, z): giữa khu, chiếm 21 x 15 m; map/raceGround.js dựng nhà, rào, lối đi.
+ * keeper: người giữ ngựa; own: màu những con ngựa nhà trong bãi quây.
+ */
+export const STABLES = [
+  { id: 'peacehaven', name: 'Chuồng Ngựa Peacehaven', where: 'bên đường lên phía bắc làng', x: 58.5, z: -55, own: ['hồng'], keeper: { name: 'Bé chăn ngựa Pip', sheet: 'boy1', say: 'Em trông chuồng giúp cả làng đấy! Ngựa của anh em cho ăn no hết rồi.' } },
+  { id: 'lua', name: 'Chuồng Ngựa Lúa Vàng', where: 'cạnh ruộng lúa, sát đường bờ nam', x: 408, z: 62, own: ['vàng', 'hạt_dẻ'], keeper: { name: 'Bác giữ ngựa Hob', sheet: 'oldman2', say: 'Rơm ở đây thì khỏi lo, cả cánh đồng kia là của tụi nó.' } },
+  { id: 'bengio', name: 'Chuồng Ngựa Bến Gió', where: 'trên bờ, trước cầu vào bến', x: -58, z: -157, own: ['xám'], keeper: { name: 'Cô giữ ngựa Marta', sheet: 'hanna', say: 'Ngựa không chịu đi trên cầu ván, ai vào bến cũng gửi lại đây cả.' } },
+  { id: 'dawnlight', name: 'Chuồng Ngựa Dawnlight', where: 'trước cổng nam', x: 297, z: -291, own: ['nâu_đen', 'hồng'], keeper: { name: 'Người giữ ngựa Osric', sheet: 'farmer', say: 'Ngày trước trạm này có mười hai con chạy thư. Giờ vắng rồi, chuồng còn rộng lắm.' } },
+  { id: 'sylvalen', name: 'Chuồng Ngựa Sylvalen', where: 'ngoài cổng phía tây', x: 128, z: -813, own: ['bạch'], keeper: { name: 'Người giữ ngựa Elowen', sheet: 'ranger', say: 'Tộc Elf không nhốt ngựa. Chúng ở lại vì chúng muốn thế.' } },
+  { id: 'aurelia', name: 'Chuồng Ngựa Aurelia', where: 'trước Cổng Nam kinh đô', x: 998, z: -298, own: ['bạch', 'huyết'], keeper: { name: 'Mã phu Bertil', sheet: 'porter', say: 'Chuồng của kinh đô, yên cương ngày nào cũng lau. Mời ngài chọn ngựa.' } },
+  { id: 'aethelport', name: 'Chuồng Ngựa Aethelport', where: 'bên đường vào cảng', x: 2212, z: -256, own: ['ô', 'nâu_đen'], keeper: { name: 'Lão giữ ngựa Garrick', sheet: 'oldman1', say: 'Xuống tàu mà cần ngựa, lên ngựa mà cần tàu, ai cũng phải qua chỗ lão.' } },
+];
+for (const t of STABLES) { t.keeper.x = t.x - 1.4; t.keeper.z = t.z + 0.4; t.pen = [t.x + 2.4, t.z - 6, t.x + 10.4, t.z + 2]; }
+export const byStable = (x, z, pad = 0) => STABLES.some((t) => Math.abs(x - t.x) < 11 + pad && Math.abs(z - t.z) < 8 + pad);
+/** Cậu bé giữ chuồng ở Peacehaven mở đầu câu chuyện. */
+export const HERDER = STABLES[0].keeper;
+export const RIDER_SHEETS = [...new Set([...RIVALS.map((r) => r.sheet), ...TRACKS.map((t) => t.host.sheet), ...STABLES.map((t) => t.keeper.sheet)])];

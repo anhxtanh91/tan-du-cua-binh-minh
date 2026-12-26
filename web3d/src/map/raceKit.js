@@ -66,8 +66,17 @@ function arrowPost(k) {
   k.box('beam', 0, 0, 0, 0.14, 1.5, 0.14, { grain: 1 }); k.lump(GOLD, 0, 1.56, 0, 0.08);
   k.slab(RED, [[-0.62, 0.9], [0.3, 0.9], [0.72, 1.17], [0.3, 1.44], [-0.62, 1.44]], 0.07, 0.05); k.slab(WHITE, [[-0.46, 1.08], [0.22, 1.08], [0.22, 0.98], [0.54, 1.17], [0.22, 1.36], [0.22, 1.26], [-0.46, 1.26]], 0.12, 0.02);
 }
+/** Biển của khu chuồng ngựa: móng ngựa vàng trên tấm gỗ treo. */
+function stableSign(k) {
+  for (const e of [-1, 1]) { k.box('beam', e * 0.72, 0, 0, 0.14, 2.35, 0.14, { grain: 1 }); k.lump(GOLD, e * 0.72, 2.4, 0, 0.08); }
+  k.box('beam', 0, 2.16, 0, 1.8, 0.12, 0.12, { grain: 1 }); for (const e of [-0.4, 0.4]) k.rod(IRON, e, 2, 0, 0.02, 0.18, { n: 5 });
+  k.box('plank', 0, 0.98, 0, 1.16, 1.04, 0.1, { t: 1.12 }); for (const y of [0.98, 1.94]) k.box('beam', 0, y, 0, 1.24, 0.09, 0.14, { grain: 1 });
+  const at = (i) => { const a = -0.75 + (i / 9) * (Math.PI + 1.5); return [Math.cos(a) * 0.31, 1.55 + Math.sin(a) * 0.33]; };
+  for (const s of [1, -1]) for (let i = 0; i < 9; i++) { const [x, y] = at(i), [u, v] = at(i + 1); k.bar(GOLD, [x, y, 0.07 * s], [u, v, 0.07 * s], 0.055, { top: 0.055, n: 5 }); }
+  k.solid(0, 0, 0, 1.5, 2, 0.2);
+}
 export const RACE_KIT = {
-  'rào đua 4': rail(4), 'rào đua 8': rail(8), 'khán đài': stand, 'cổng đua': gate(10.6), 'cổng đua hẹp': gate(7.6), 'chuồng ngựa': barnStable, 'cây chắn đua': logBar, 'mũi tên đua': arrowPost,
+  'rào đua 4': rail(4), 'rào đua 8': rail(8), 'khán đài': stand, 'cổng đua': gate(10.6), 'cổng đua hẹp': gate(7.6), 'chuồng ngựa': barnStable, 'biển chuồng ngựa': stableSign, 'cây chắn đua': logBar, 'mũi tên đua': arrowPost,
   'vạch đích': (k) => { for (let i = 0; i < 2; i++) k.add('ca rô', new THREE.PlaneGeometry(4.6, 1.15).rotateX(-PI / 2).translate(i * 4.6 - 2.3, 0.05, 0)); },
   'cột cờ đua': (k) => { k.lathe('rock', 0, 0, 0, [[0.26, 0], [0.2, 0.22], [0, 0.22]], { n: 7 }); k.rod(WHITE, 0, 0.1, 0, 0.05, 3.3, { n: 6 }); k.lump(GOLD, 0, 3.45, 0, 0.09); flag(k, 0, 2.7, 0, RED, 1.15, 0.62); k.solidRod(0, 0, 0, 0.14, 2); },
 };

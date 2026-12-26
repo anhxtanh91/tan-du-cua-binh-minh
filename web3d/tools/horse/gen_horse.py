@@ -1,31 +1,41 @@
-"""Vẽ con ngựa pixel cho game: dựng khung xương bằng các quả cầu, chiếu xuống lưới điểm ảnh ở năm hướng nhìn, tô bốn sắc phẳng và viền sẫm như dân làng.
+"""Vẽ con ngựa pixel cho game: dựng khung xương bằng các quả cầu, chiếu xuống lưới điểm ảnh ở năm hướng nhìn, tô sáu sắc phẳng và viền sẫm.
 
-Ảnh ra không phải màu thật mà là mã: R = vùng * 12, G = sắc (0 sáng .. 3 tối) * 60, B = 255 nếu điểm đó che trước người cưỡi.
+Lưới mịn gấp đôi nhân vật (K = 2) để có chỗ cho bắp thịt, từng lọn bờm, mắt, yên cương.
+Ảnh ra không phải màu thật mà là mã một kênh xám: 0 trống, còn lại 1 + vùng * 12 + sắc (0 sáng .. 5 tối) * 2 + (1 nếu điểm đó che trước người cưỡi).
 Game tô màu lông, yên cương và ghép người cưỡi lúc chạy (src/horse/sprite.js), nên một ảnh này ra mọi màu lông và mọi người cưỡi.
-Hàng: năm hướng S, SE, E, NE, N của từng bộ; hướng tây do game lật ngang.
+Mỗi bộ (bare, gear, ride, wild) một ảnh, năm hàng S, SE, E, NE, N; hướng tây do game lật ngang.
 
-Chạy: python3 tools/horse/gen_horse.py  ->  public/assets/hd2d/animals/horse.png, src/horse/sheet.json
+Chạy: python3 tools/horse/gen_horse.py  ->  public/assets/hd2d/animals/horse_*.png, src/horse/sheet.json
 """
 import json
 import math
 import os
+from multiprocessing import Pool
 
 import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
-W, H, FOOT = 76, 72, 66          # ô ảnh; FOOT: hàng chân
+K = 2                            # điểm ảnh mỗi đơn vị khung xương
+W, H, FOOT = 88 * K, 84 * K, 74 * K          # khung vẽ nháp; ảnh ra được cắt sát theo từng bộ
 PITCH = math.radians(24)
-ZONES = ["coat", "low", "mane", "hoof", "sock", "muzzle", "blaze", "patch", "saddle", "cloth", "strap", "pants", "boot", "eye", "ear", "ink", "star", "tail"]
-Z = {k: i + 1 for i, k in enumerate(ZONES)}
+ZONES = ["coat", "low", "mane", "hoof", "sock", "muzzle", "blaze", "saddle", "cloth", "strap", "pants", "boot", "eye", "ear", "ink", "star", "tail", "shine", "trim", "steel"]
+Z = {k: i for i, k in enumerate(ZONES)}
 YAW = [90, 45, 0, -45, -90]      # S, SE, E, NE, N: hướng mũi ngựa so với bên phải
 LIGHT = np.array([-0.42, 0.78, 0.46])
 LIGHT = LIGHT / np.linalg.norm(LIGHT)
+STEPS = (0.86, 0.66, 0.42, 0.18, -0.08)
+TAU = 2 * math.pi
 
 
 def lerp(a, b, t):
     return tuple(p + (q - p) * t for p, q in zip(a, b))
+
+
+def noise(i, k=0):
+    s = math.sin(i * 127.1 + k * 311.7) * 43758.5453
+    return s - math.floor(s)
 
 
 def ik(a, b, l1, l2, bend):
@@ -35,139 +45,223 @@ def ik(a, b, l1, l2, bend):
     k = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
     h = math.sqrt(max(0, l1 * l1 - k * k))
     ux, uy = dx / d, dy / d
-    return (a[0] + ux * k - uy * h * bend * -1 * -1, a[1] + uy * k + ux * h * bend, (a[2] + b[2]) / 2)
+    return (a[0] + ux * k - uy * h * bend, a[1] + uy * k + ux * h * bend, (a[2] + b[2]) / 2)
 
 
 class Rig:
     def __init__(self):
-        self.balls = []          # x, y, z, r, vùng, thứ tự mảnh
+        self.balls = []          # x, y, z, r, vùng, mảnh, nhấc lên trước, sáng thêm
 
-    def ball(self, p, r, zone, part=0, lift=0.0):
-        self.balls.append((p[0], p[1], p[2], r, zone, part, lift))
+    def ball(self, p, r, zone, part=0, lift=0.0, glow=0.0):
+        self.balls.append((p[0], p[1], p[2], r, zone, part, lift, glow))
 
-    def limb(self, a, b, ra, rb, zone, part=0, step=0.6, lift=0.0):
+    def limb(self, a, b, ra, rb, zone, part=0, step=0.45, lift=0.0, glow=0.0):
         n = max(1, int(math.dist(a, b) / step))
         for i in range(n + 1):
             t = i / n
-            self.ball(lerp(a, b, t), ra + (rb - ra) * t, zone(t) if callable(zone) else zone, part, lift)
+            self.ball(lerp(a, b, t), ra + (rb - ra) * t, zone(t) if callable(zone) else zone, part, lift, glow)
+
+    def chain(self, pts, zone, part=0, step=0.45, lift=0.0, glow=0.0):
+        """Đoạn cong qua nhiều điểm (x, y, z, r), vuốt trơn kiểu Catmull-Rom."""
+        for i in range(len(pts) - 1):
+            p0, p1, p2, p3 = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(len(pts) - 1, i + 2)]
+            n = max(1, int(math.dist(p1[:3], p2[:3]) / step))
+            for j in range(n + (i == len(pts) - 2)):
+                t = j / n
+                q = [0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(p0, p1, p2, p3)]
+                self.ball(q[:3], max(0.3, q[3]), zone, part, lift, glow)
 
 
 def horse(pose):
-    """pose: dict các góc và chỗ đặt chân. Trả về Rig, x về phía mũi, y lên, z sang trái."""
+    """pose: dict các góc và chỗ đặt chân. Trả về Rig và chỗ ngồi; x về phía mũi, y lên, z sang trái."""
     R = Rig()
-    P = dict(bob=0, pitch=0, neck=52, nod=-38, tail=(-5, -11), sway=0, feet=[(0, 0)] * 4, gear=0, rider=0, ears=0, twist=0)
+    P = dict(bob=0, pitch=0, neck=52, nod=-38, tail=(-5, -11), sway=0, lash=0, wind=0, feet=[(0, 0)] * 4, gear=0, rider=0, ears=0, ear2=None, twist=0, breath=0, jaw=0, blink=0, wave=0, long=1)
     P.update(pose)
     P["bob"] += 2
     pitch = math.radians(P["pitch"])
     piv = P.get("pivot", (0, 22))
+    br = P["breath"] * 0.35
 
-    def B(x, y, z=0):            # điểm trên thân, xoay theo độ chồm của thân
+    def B(x, y, z=0, r=None):    # điểm trên thân, xoay theo độ chồm của thân
         dx, dy = x - piv[0], y - piv[1]
         c, s = math.cos(pitch), math.sin(pitch)
-        return (piv[0] + dx * c - dy * s, piv[1] + dx * s + dy * c + P["bob"], z)
-    coat = "coat"
-    # thân: mông, bụng, ngực
-    R.limb(B(-9, 24.2), B(0, 22.8), 6.6, 6.1, coat)
-    R.limb(B(0, 22.8), B(9.5, 23.6), 6.1, 6.5, coat)
-    R.limb(B(-10.5, 23), B(-9, 24.5), 6.2, 6.6, coat)
-    R.limb(B(10, 22), B(12, 24.5), 5.6, 5.0, coat)
-    R.limb(B(-4, 19.5), B(6, 19.4), 4.6, 4.8, "low")
-    # cổ và đầu
+        p = (piv[0] + dx * c - dy * s, piv[1] + dx * s + dy * c + P["bob"], z)
+        return p if r is None else (*p, r)
+    # ---------------------------------------------------------------- thân: mông tròn, lưng hơi võng, vai cao, ngực nở
+    R.chain([B(-14.0, 23.6, 0, 4.0), B(-10.6, 24.0, 0, 6.3), B(-5.4, 24.1, 0, 6.1), B(0, 23.0, 0, 6.0 + br), B(5.4, 23.0, 0, 6.2 + br), B(10.0, 23.8, 0, 6.2), B(13.2, 24.0, 0, 4.8)], "coat")
+    R.chain([B(-8, 20.4, 0, 3.8), B(-2, 18.7, 0, 4.3 + br), B(4, 18.4, 0, 4.7 + br), B(9.4, 19.6, 0, 4.2)], "low")
+    R.chain([B(3.6, 28.0, 0, 1.6), B(7.6, 29.4, 0, 1.9), B(11.0, 29.2, 0, 2.2)], "coat")      # u vai
+    for s in (-1, 1):            # bắp thịt nổi hai bên
+        R.chain([B(-13.2, 25.4, s * 2.6, 3.0), B(-10.4, 23.6, s * 3.4, 4.2), B(-8.2, 19.8, s * 3.4, 3.5)], "coat", 0, 0.45, 0, 0.05)
+        R.chain([B(10.8, 27.6, s * 2.8, 2.4), B(9.8, 23.4, s * 3.7, 3.1), B(10.6, 19.4, s * 3.0, 3.0)], "coat", 0, 0.45, 0, 0.05)
+        R.chain([B(13.8, 24.6, s * 1.8, 2.7), B(14.0, 21.6, s * 1.9, 2.5)], "coat", 0)
+        for i in range(3):       # xương sườn mờ
+            x = -0.8 + i * 1.9
+            R.chain([B(x, 25.6, s * 5.5, 0.75), B(x - 0.6, 22.4, s * 6.0, 0.75), B(x - 0.2, 19.8, s * 5.0, 0.6)], "coat", 0, 0.5, 0.0, -0.03)
+    # ---------------------------------------------------------------- cổ và đầu
     na = math.radians(P["neck"]) + pitch * 0.6
-    base = B(11.5, 26)
-    top = (base[0] + math.cos(na) * 12.5, base[1] + math.sin(na) * 12.5, P["twist"])
-    R.limb(base, top, 5.3, 3.3, coat, 1)
+    base = B(11.3, 25.8)
+    cs, sn = math.cos(na), math.sin(na)
+    top = (base[0] + cs * 12.6 * P["long"], base[1] + sn * 12.6 * P["long"], P["twist"])
+    nx, ny = -sn, cs
+    arch = 0.9 if P["neck"] > 0 else -0.4
+    mid = lerp(base, top, 0.52)
+    mid = (mid[0] + nx * arch, mid[1] + ny * arch, mid[2])
+    R.chain([(*base, 5.5), (*lerp(base, mid, 0.55), 4.9), (*mid, 4.05), (*lerp(mid, top, 0.6), 3.45), (*top, 3.2)], "coat", 1)
+    R.chain([(base[0] - nx * 2.4, base[1] - ny * 2.4, base[2], 3.4), (mid[0] - nx * 1.7, mid[1] - ny * 1.7, mid[2], 2.6), (top[0] - nx * 0.6, top[1] - ny * 0.6, top[2], 2.3)], "coat", 1, 0.5, 0, -0.05)
     ha = math.radians(P["nod"]) + pitch * 0.35
     dx, dy = math.cos(ha), math.sin(ha)
+    ux, uy = -dy, dx             # phía trên sống mũi
     poll = (top[0] + 0.6, top[1] + 0.6, top[2])
-    nose = (poll[0] + dx * 11.6, poll[1] + dy * 11.6, poll[2] + P["twist"] * 0.35)
-    R.limb(poll, lerp(poll, nose, 0.55), 4.2, 3.4, coat, 2)
-    R.limb(lerp(poll, nose, 0.5), lerp(poll, nose, 0.82), 3.2, 2.6, coat, 2)
-    R.limb(lerp(poll, nose, 0.82), nose, 2.7, 2.4, "muzzle", 2)
-    up = (-dy, dx)
-    for i in range(7):           # vệt trắng dọc sống mũi
-        q = lerp(poll, nose, 0.18 + i * 0.1)
-        r = 4.0 - i * 0.26
-        R.ball((q[0] + up[0] * r * 0.72, q[1] + up[1] * r * 0.72, q[2]), 1.15, "blaze" if i else "star", 2)
+    turn = P["twist"] * 0.35
+
+    def F(along, up=0.0, side=0.0):          # điểm trên đầu: dọc mặt, lên phía trán, sang bên
+        return (poll[0] + dx * along + ux * up, poll[1] + dy * along + uy * up, poll[2] + turn * along / 11.6 + side)
+    R.chain([(*F(-0.4, 0.2), 3.5), (*F(2.4, 0.1), 3.7), (*F(5.4, 0.3), 3.0), (*F(8.4, 0.25), 2.35)], "coat", 2)
+    R.chain([(*F(8.2, 0.2), 2.45), (*F(10.4, 0.1), 2.45), (*F(11.8, -0.1), 2.2)], "muzzle", 2)
+    j = P["jaw"]
+    R.chain([(*F(7.4, -1.3 - j * 0.3), 1.7), (*F(9.6, -1.7 - j * 0.7), 1.45), (*F(11.0, -1.7 - j), 1.2)], "muzzle", 2, 0.45, 0, -0.12)
     for s in (-1, 1):
-        e = lerp(poll, nose, 0.3)
-        R.ball((e[0] + up[0] * 1.0, e[1] + up[1] * 1.0, e[2] + s * 3.4), 1.05, "eye", 2, 0.6)
-        n = lerp(poll, nose, 1.0)
-        R.ball((n[0] + up[0] * 0.6 + dx * 1.2, n[1] + up[1] * 0.6 + dy * 1.2, n[2] + s * 1.3), 0.6, "eye", 2, 0.7)
-        ea = math.radians(P["ears"])
-        r0 = (poll[0] - 0.6, poll[1] + 2.6, poll[2] + s * 2.2)
-        r1 = (r0[0] - 1.0 * math.sin(ea) * 4 + 0.4, r0[1] + 4.4 * math.cos(ea), r0[2] + s * 0.5)
-        R.limb(r0, r1, 1.35, 0.5, coat, 3, 0.4)
-    # bờm dọc gáy, chỏm tóc trước trán
-    nx, ny = -math.sin(na), math.cos(na)
-    for i in range(12):
+        R.chain([(*F(1.4, -1.6, s * 1.5), 2.3), (*F(3.4, -1.7, s * 1.5), 2.2)], "coat", 2, 0.45, 0, 0.03)          # má
+        R.chain([(*F(4.6, 0.9, s * 1.7), 0.8), (*F(8.0, 0.7, s * 1.5), 0.6)], "coat", 2, 0.45, 0.1, 0.12)       # gò má dọc mặt
+        R.ball(F(3.0, 1.55, s * 2.85), 1.15, "coat", 2, 0.1, 0.16)
+        if P["blink"]:
+            R.limb(F(2.5, 1.1, s * 3.5), F(3.9, 0.9, s * 3.4), 0.42, 0.42, "ink", 2, 0.3, 0.9)
+        else:
+            R.ball(F(3.2, 1.05, s * 3.05), 0.98, "eye", 2, 0.7)
+            R.limb(F(2.3, 1.75, s * 3.3), F(3.9, 1.7, s * 3.2), 0.36, 0.36, "ink", 2, 0.3, 1.0)
+            R.ball(F(3.05, 1.45, s * 3.45), 0.36, "shine", 2, 0.95)
+        R.limb(F(10.9, 0.7, s * 1.75), F(11.7, 0.3, s * 1.55), 0.55, 0.5, "ink", 2, 0.3, 0.7)               # lỗ mũi
+        R.limb(F(9.3, -1.0, s * 2.1), F(11.6, -1.15 - j * 0.3, s * 1.6), 0.3, 0.3, "ink", 2, 0.3, 0.45)       # miệng
+        ea = math.radians(P["ears"] if s > 0 or P["ear2"] is None else P["ear2"])
+        r0 = (poll[0] - 0.4, poll[1] + 2.5, poll[2] + s * 1.9)
+        r1 = (r0[0] - 4.6 * math.sin(ea) + 0.5, r0[1] + 5.0 * math.cos(ea), r0[2] + s * 0.7)
+        q = lerp(r0, r1, 0.45)
+        R.chain([(*r0, 1.05), (*q, 1.25), (*r1, 0.42)], "coat", 3, 0.4, 0.3)
+        R.limb((q[0] + 0.45, q[1] - 0.4, q[2]), (*lerp(q, r1, 0.55)[:2], q[2]), 0.62, 0.34, "ear", 3, 0.35, 1.0)
+    for i in range(12):          # vệt trắng dọc sống mũi, đốm giữa trán
         t = i / 11
-        q = lerp(base, top, t * 1.04)
-        r = 5.0 - 1.9 * t
-        fl = P["sway"] * (0.6 + 0.4 * math.sin(i * 1.7))
-        R.limb((q[0] + nx * r, q[1] + ny * r, q[2]), (q[0] + nx * (r + 0.4) - 1.6 - fl, q[1] + ny * r - 2.4, q[2] + 1.8), 1.7, 1.0, "mane", 1, 0.5)
-    R.limb((poll[0] + 0.4, poll[1] + 3.4, poll[2]), (poll[0] + 2.7, poll[1] + 1.8, poll[2]), 1.3, 0.8, "mane", 2, 0.4)
-    # đuôi
-    t0 = B(-15.6, 26.5)
+        R.ball(F(2.2 + t * 7.0, 2.9 - t * 1.3), 1.15 - 0.35 * t, "star" if i < 3 else "blaze", 2)
+    # ---------------------------------------------------------------- bờm: từng lọn rủ một bên cổ, gió thổi ngược về sau
+    wv, wd = P["wave"], P["wind"]
+    for i in range(17):
+        t = i / 16
+        c = lerp(base, top, -0.05 + t * 1.08)
+        r = 4.9 - 1.75 * t + arch * 0.8 * math.sin(t * math.pi)
+        root = (c[0] + nx * r, c[1] + ny * r, c[2] - 0.4)
+        ln = 6.6 + 1.7 * noise(i, 3) - 1.4 * abs(t - 0.45)
+        fl = math.sin(wv * TAU - i * 0.55) * (0.5 + 0.7 * wd) + P["sway"] * 0.35
+        # gió 0: rủ xuống bên cổ phía người xem; gió 1: tung về sau
+        fx, fy, fz = -0.12 - 0.95 * wd, -0.86 + 0.72 * wd + fl * 0.10, -0.62 + 0.25 * wd
+        a1 = (root[0] + fx * ln * 0.45 - fl * 0.25, root[1] + fy * ln * 0.34 + 0.4, root[2] + fz * ln * 0.8)
+        a2 = (root[0] + fx * ln - fl * 0.65, root[1] + fy * ln, root[2] + fz * ln * 0.95)
+        R.chain([(*root, 1.25), (*a1, 1.15), (*a2, 0.35)], "mane", 1, 0.4, 0.7, (0.16, -0.14, 0.02)[i % 3])
+        R.ball((root[0], root[1] + 0.2, root[2] + 0.5), 1.2, "mane", 1, 0.3, (0.08, -0.1)[i % 2])
+    for i in range(4):           # chỏm tóc trước trán
+        s = i - 1.5
+        q0, q1 = F(-0.6, 3.3, s * 0.5), F(3.2 + 0.7 * (i % 2) - wd, 3.4 - 0.5 * abs(s) + wd * 0.9, s * 0.95 + 0.4 * math.sin(wv * TAU))
+        R.chain([(*q0, 1.0), (*lerp(q0, (q1[0], q1[1] + 0.8, q1[2]), 0.55), 0.8), (*q1, 0.35)], "mane", 2, 0.4, 0.8, (0.12, -0.12)[i % 2])
+    # ---------------------------------------------------------------- đuôi: chùm lông dài, ngọn trễ hơn gốc
+    t0 = B(-16.6, 26.6)
     tx, ty = P["tail"]
-    t1 = (t0[0] + tx * 0.6 - 1.4, t0[1] + ty * 0.35 + 0.8, 0)
-    t2 = (t0[0] + tx, t0[1] + ty, P["sway"] * 0.5)
-    t3 = (t0[0] + tx * 1.25, t0[1] + ty * 1.5, P["sway"])
-    R.limb(t0, t1, 1.4, 2.0, "tail", 4)
-    R.limb(t1, t2, 2.0, 2.2, "tail", 4)
-    R.limb(t2, t3, 2.2, 0.8, "tail", 4)
-    # chân: 0 sau trái, 1 sau phải, 2 trước trái, 3 trước phải; feet: (lệch dọc, nhấc)
+    R.chain([(*B(-15.2, 26.2), 1.7), (*t0, 1.45), (t0[0] + tx * 0.35 - 0.8, t0[1] + ty * 0.10 + 0.6, 0, 1.4)], "tail", 4)
+    for i in range(13):
+        a = i / 13 * TAU
+        k = 0.35 + 0.65 * noise(i, 9)
+        ox, oz = math.cos(a) * 1.35 * k, math.sin(a) * 1.5 * k
+        lag = math.sin(wv * TAU - 0.9) * (0.7 + wd)
+        sw, ls = P["sway"], P["lash"]
+        ln = 0.82 + 0.3 * noise(i, 5)
+        pts = [(t0[0] - 0.3, t0[1] + 0.2, 0, 1.0),
+               (t0[0] + tx * 0.55 - 0.9 + ox * 0.6, t0[1] + ty * 0.30 + 0.5, oz * 0.6 + ls * 2.2, 1.15),
+               (t0[0] + tx * 0.98 + ox, t0[1] + ty * 0.88 + lag * 0.5, oz + sw * 0.5 + ls * 6.0, 1.15),
+               (t0[0] + tx * (0.98 + 0.42 * ln) + ox * 1.1 - lag * 0.35, t0[1] + ty * (0.88 + 0.72 * ln) + lag, oz * 0.7 + sw + ls * 8.5, 0.38)]
+        R.chain(pts, "tail", 4, 0.45, 0.0, (0.15, -0.13, 0.03)[i % 3])
+    # ---------------------------------------------------------------- chân: 0 sau trái, 1 sau phải, 2 trước trái, 3 trước phải; feet: (lệch dọc, nhấc)
     for i, (fx, fy) in enumerate(P["feet"]):
         s = 1 if i % 2 == 0 else -1
         hind = i < 2
         part = 10 + i
-        hip = B(-9.5 if hind else 9.8, 20.5 if hind else 19.5, s * 3.3)
-        x0 = (-11.4 if hind else 10.0)
-        foot = P.get("abs", {}).get(i) or (x0 + fx, 1.4 + fy, s * 3.0)
-        fet = (foot[0] - 0.7, foot[1] + 2.2, foot[2])
-        l1, l2 = (10.0, 9.5) if hind else (9.3, 9.0)
+        hip = B(-9.8 if hind else 10.0, 20.8 if hind else 19.6, s * 3.2)
+        x0 = -11.6 if hind else 10.2
+        foot = P.get("abs", {}).get(i) or (x0 + fx, 1.3 + fy, s * 3.0)
+        # cổ chân: chân nhấc càng cao thì móng càng gập ra sau
+        curl = min(1.0, fy / 7.0) if i not in P.get("abs", {}) else 0.55
+        ax, ay = 1.35 - 2.5 * curl, 2.7 - 0.9 * curl
+        fet = (foot[0] - ax, foot[1] + ay, foot[2])
+        l1, l2 = (10.0, 9.4) if hind else (9.2, 8.8)
         d = math.dist(hip[:2], fet[:2])
         if d > l1 + l2:          # với không tới thì co bàn chân lên
             k = (l1 + l2) / d
             fet = (hip[0] + (fet[0] - hip[0]) * k, hip[1] + (fet[1] - hip[1]) * k, fet[2])
-            foot = (fet[0] + 0.7, fet[1] - 2.2, fet[2])
-        mid = ik(hip, fet, l1, l2, -1 if hind else 1)
-        R.limb(hip, mid, 4.9 if hind else 3.5, 2.0 if hind else 1.8, coat, part)
-        R.limb(mid, fet, 1.75, 1.35, lambda t: "sock" if t > 0.42 else coat, part)
-        R.ball(fet, 1.5, "sock", part)
-        R.limb((foot[0] - 0.1, foot[1] + 0.9, foot[2]), (foot[0] + 0.5, foot[1] - 0.1, foot[2]), 1.5, 1.75, "hoof", part, 0.4)
+            foot = (fet[0] + ax, fet[1] - ay, fet[2])
+        m = ik(hip, fet, l1, l2, -1 if hind else 1)
+        R.chain([(*hip, 4.7 if hind else 3.4), (*lerp(hip, m, 0.45), 3.7 if hind else 2.75), (*lerp(hip, m, 0.85), 2.05 if hind else 1.75), (*m, 1.75 if hind else 1.7)], "coat", part)
+        if hind:                 # gót khuỷu nhô ra sau
+            R.ball((m[0] - 0.8, m[1] + 0.55, m[2]), 1.25, "coat", part, 0, 0.04)
+        else:
+            R.ball((m[0] + 0.35, m[1], m[2]), 1.5, "coat", part, 0, 0.08)
+        cut = lerp(m, fet, 0.46)
+        R.chain([(*m, 1.65), (*lerp(m, cut, 0.6), 1.22), (*cut, 1.12)], "coat", part)
+        R.limb((cut[0] - 0.55, cut[1], cut[2]), (fet[0] - 0.5, fet[1] + 0.6, fet[2]), 0.72, 0.85, "sock", part, 0.45, 0, -0.18)      # gân sau
+        R.chain([(*cut, 1.12), (*lerp(cut, fet, 0.6), 1.08), (*fet, 1.5)], "sock", part)
+        R.limb((fet[0] - 0.7, fet[1] - 0.2, fet[2]), (fet[0] - 1.35, fet[1] - 1.0, fet[2]), 0.8, 0.4, "sock", part, 0.4, 0, -0.1)       # túm lông cổ chân
+        cor = lerp(fet, foot, 0.62)
+        R.limb(fet, cor, 1.3, 1.45, "sock", part, 0.4)
+        tip = 1.0 - 1.5 * curl
+        for z in (-0.35, 0.35):
+            R.limb((cor[0], cor[1] - 0.3, cor[2] + z), (foot[0] + 0.7 * tip, foot[1] - 0.35, foot[2] + z), 1.35, 1.25, "hoof", part, 0.35, 0.4)
+            R.limb((cor[0] - 0.5, cor[1] - 0.6, cor[2] + z), (foot[0] - 1.0 * tip, foot[1] - 0.45 + 0.9 * curl, foot[2] + z), 1.1, 1.15, "hoof", part, 0.35, 0.4, -0.12)
+    # ---------------------------------------------------------------- yên cương
     if P["gear"]:
-        for a in range(-7, 8):   # tấm lót và yên
-            t = a / 7 * 1.25
-            for x in np.arange(-5.4, 4.3, 0.7):
-                yy, zz = 22.9 + math.cos(t) * 6.55, math.sin(t) * 6.5
-                R.ball(B(x, yy, zz), 0.95, "cloth", 5, 0.5)
-            if abs(t) < 0.95:
-                for x in np.arange(-3.6, 2.6, 0.7):
-                    R.ball(B(x, 23.2 + math.cos(t) * 7.0, math.sin(t) * 6.6), 1.0, "saddle", 5, 0.9)
-        R.limb(B(-4.0, 30.6, -2.2), B(-4.0, 30.6, 2.2), 1.3, 1.3, "saddle", 5, 0.5, 0.9)
-        R.limb(B(2.6, 30.4, -1), B(2.6, 30.4, 1), 1.2, 1.2, "saddle", 5, 0.5, 0.9)
-        for a in range(-14, 15):  # đai bụng
-            t = a / 14 * math.pi
-            R.ball(B(1.6, 21.6 + math.cos(t) * 7.0, math.sin(t) * 6.4), 0.6, "strap", 5, 0.4)
-        # dây cương trên đầu, dây kéo về yên
-        for a in range(12):
-            t = a / 12 * 2 * math.pi
-            for k, r in ((0.68, 3.2), (0.1, 4.4)):
-                q = lerp(poll, nose, k)
-                R.ball((q[0] + up[0] * math.cos(t) * r, q[1] + up[1] * math.cos(t) * r, q[2] + math.sin(t) * r), 0.5, "strap", 2, 0.4)
+        for a in range(-13, 14):
+            t = a / 13 * 1.28
+            for x in np.arange(-6.0, 4.9, 0.5):
+                rim = abs(a) >= 12 or x < -5.6 or x > 4.3
+                R.ball(B(x, 22.9 + math.cos(t) * 6.6, math.sin(t) * 6.55), 0.72, "trim" if rim else "cloth", 5, 0.5, 0.0 if rim else 0.07 * math.sin(x * 2.4))
+            if abs(t) < 0.98:
+                for x in np.arange(-3.8, 2.9, 0.5):
+                    dip = 0.55 * math.cos((x + 0.4) / 3.3 * math.pi)
+                    R.ball(B(x, 23.4 + math.cos(t) * (7.2 - dip * 0.6), math.sin(t) * 6.75), 0.82, "saddle", 5, 0.95, -0.12 if abs(t) > 0.8 else 0.02)
+        R.chain([B(-4.5, 29.4, -2.8, 0.9), B(-4.9, 31.3, -1.5, 1.05), B(-5.0, 31.7, 0, 1.1), B(-4.9, 31.3, 1.5, 1.05), B(-4.5, 29.4, 2.8, 0.9)], "saddle", 5, 0.4, 1.0, 0.1)
+        R.chain([B(2.9, 29.8, -1.7, 0.85), B(3.5, 31.6, 0, 1.0), B(2.9, 29.8, 1.7, 0.85)], "saddle", 5, 0.4, 1.0, 0.1)
+        for a in range(-26, 27):  # đai bụng
+            t = a / 26 * math.pi
+            R.ball(B(1.4, 21.7 + math.cos(t) * 7.0, math.sin(t) * 6.45), 0.55, "strap", 5, 0.4)
         for s in (-1, 1):
-            q = lerp(poll, nose, 0.68)
-            e = lerp(poll, nose, 0.12)
-            R.limb((q[0], q[1], q[2] + s * 3.3), (e[0], e[1], e[2] + s * 4.2), 0.5, 0.5, "strap", 2, 0.5, 0.4)
-            R.limb((q[0], q[1], q[2] + s * 3.0), B(5.4, 31.6, s * 1.6), 0.45, 0.45, "strap", 6, 0.6, 0.3)
+            R.chain([B(6.2, 25.6, s * 5.6, 0.45), B(11.4, 23.0, s * 5.4, 0.45), B(15.6, 21.8, s * 2.4, 0.45), B(16.8, 21.7, 0, 0.45)], "strap", 5, 0.4, 0.8)      # đai ngực
+            R.chain([B(-5.4, 25.6, s * 6.0, 0.4), B(-11, 26.0, s * 5.3, 0.4), B(-15.8, 25.6, s * 2.4, 0.4)], "strap", 5, 0.4, 0.8)
+            R.ball(B(10.9, 23.1, s * 5.9), 0.75, "steel", 5, 1.2)
+            if not P["rider"]:   # bàn đạp treo không
+                R.limb(B(0.2, 26.5, s * 6.9), B(0.6, 19.6, s * 7.1), 0.4, 0.4, "strap", 5, 0.4, 1.0)
+                R.chain([B(0.6, 19.4, s * 7.2, 0.4), B(-0.5, 17.6, s * 7.2, 0.4), B(1.7, 17.5, s * 7.2, 0.4), B(0.6, 19.4, s * 7.2, 0.4)], "steel", 5, 0.35, 1.1)
+        for a in range(26):      # dây cương trên đầu
+            t = a / 26 * TAU
+            for k, r in ((7.4, 2.75), (0.6, 3.95)):
+                R.ball(F(k, 0.2 + math.cos(t) * r, math.sin(t) * r), 0.42, "strap", 2, 0.45)
+        for s in (-1, 1):
+            R.limb(F(7.4, -0.4, s * 2.9), F(1.0, -0.2, s * 4.0), 0.4, 0.4, "strap", 2, 0.4, 0.55)
+            R.ball(F(7.5, -0.6, s * 3.0), 0.72, "steel", 2, 1.1)
+            e, h0 = F(7.4, -0.7, s * 3.1), B(5.0, 31.2, s * 1.5)
+            q = lerp(e, h0, 0.55)
+            R.chain([(*e, 0.36), (q[0], q[1] - 1.7, q[2] + s * 1.3, 0.36), (*h0, 0.36)], "strap", 6, 0.35, 0.5)
     if P["rider"]:
         for s in (-1, 1):
-            hip, knee, heel = B(-0.6, 30.2, s * 3.0), B(3.6, 25.0, s * 7.0), B(0.8, 18.8, s * 7.2)
-            R.limb(hip, knee, 2.7, 2.3, "pants", 7, 0.5, 0.8)
-            R.limb(knee, heel, 2.1, 1.7, "boot", 7, 0.5, 0.8)
-            R.limb(heel, (heel[0] + 2.9, heel[1] - 0.2, heel[2]), 1.55, 1.2, "boot", 7, 0.5, 0.8)
+            hip, knee, heel = B(-0.6, 30.2, s * 3.0), B(3.7, 25.2, s * 7.0), B(0.9, 18.6, s * 7.3)
+            R.chain([(*hip, 2.7), (*lerp(hip, knee, 0.5), 2.6), (*knee, 2.15)], "pants", 7, 0.45, 0.8)
+            R.chain([(*lerp(knee, heel, 0.12), 2.15), (*lerp(knee, heel, 0.5), 2.0), (*heel, 1.5)], "boot", 7, 0.45, 0.85)
+            R.limb(lerp(knee, heel, 0.13), lerp(knee, heel, 0.2), 2.35, 2.3, "saddle", 7, 0.3, 0.9, 0.12)
+            R.limb(heel, (heel[0] + 3.1, heel[1] - 0.35, heel[2]), 1.45, 1.05, "boot", 7, 0.4, 0.85)
+            R.limb((heel[0] - 0.6, heel[1] - 1.55, heel[2]), (heel[0] + 3.4, heel[1] - 1.5, heel[2]), 0.42, 0.42, "ink", 7, 0.35, 0.95)
+            R.limb((heel[0] + 1.6, heel[1] + 1.5, heel[2]), (heel[0] + 1.6, heel[1] - 1.6, heel[2]), 0.42, 0.42, "steel", 7, 0.35, 1.5)
     return R, B(-0.8, 30.0)
+
+
+def shift(a, dj, di):
+    return np.roll(np.roll(a, dj, 0), di, 1)
+
+
+SIDES = ((0, 1), (0, -1), (1, 0), (-1, 0))
 
 
 def render(rig, d, seat):
@@ -176,7 +270,7 @@ def render(rig, d, seat):
     c, s = math.cos(yaw), math.sin(yaw)
     cp, sp = math.cos(PITCH), math.sin(PITCH)
     depth = np.full((H, W), -1e9)
-    zone = np.zeros((H, W), int)
+    zone = np.full((H, W), -1, int)
     part = np.zeros((H, W), int)
     light = np.zeros((H, W))
     X = np.arange(W) + 0.5
@@ -188,9 +282,10 @@ def render(rig, d, seat):
     def proj(x, y, z):
         wx, wz = x * c + z * s, x * s - z * c
         # z của khung xương là bên trái ngựa: quay mũi về người xem thì bên trái nằm bên phải màn hình
-        return cx + wx, FOOT - (y * cp - (wz - ahead) * sp * 0.62), wz * cp + y * sp
-    for x, y, z, r, k, pt, lift in rig.balls:
+        return cx + wx * K, FOOT - (y * cp - (wz - ahead) * sp * 0.62) * K, (wz * cp + y * sp) * K
+    for x, y, z, r, k, pt, lift, glow in rig.balls:
         u, v, q = proj(x, y, z)
+        r = max(r * K, 0.72)
         i0, i1 = max(0, int(u - r - 1)), min(W, int(u + r + 2))
         j0, j1 = max(0, int(v - r - 1)), min(H, int(v + r + 2))
         if i0 >= i1 or j0 >= j1:
@@ -199,151 +294,218 @@ def render(rig, d, seat):
         dy = (v - Y[j0:j1][:, None]) / r
         rr = dx * dx + dy * dy
         nz = np.sqrt(np.clip(1 - rr, 0, 1))
-        dep = q + nz * r + lift
+        dep = q + nz * r + lift * K
         sub = depth[j0:j1, i0:i1]
         hit = (rr <= 1) & (dep > sub)
         # pháp tuyến trong hệ máy quay (nghiêng xuống)
-        lit = dx * LIGHT[0] + (dy * cp + nz * sp) * LIGHT[1] + (nz * cp - dy * sp) * LIGHT[2]
+        lit = dx * LIGHT[0] + (dy * cp + nz * sp) * LIGHT[1] + (nz * cp - dy * sp) * LIGHT[2] + glow
         sub[hit] = dep[hit]
         zone[j0:j1, i0:i1][hit] = Z[k]
         part[j0:j1, i0:i1][hit] = pt
-        light[j0:j1, i0:i1][hit] = lit[hit] if lit.shape == hit.shape else np.broadcast_to(lit, hit.shape)[hit]
-    on = zone > 0
-    # làm mượt ánh sáng để mảng sắc liền nhau, không lốm đốm theo từng quả cầu
+        light[j0:j1, i0:i1][hit] = lit[hit]
+    on = zone >= 0
+    # làm mượt ánh sáng trên da để mảng sắc liền nhau; bờm, đuôi giữ nguyên cho thấy từng lọn
+    hair = np.isin(zone, (Z["mane"], Z["tail"]))
     acc, cnt = np.zeros_like(light), np.zeros_like(light)
-    for dj in (-1, 0, 1):
-        for di in (-1, 0, 1):
-            m = np.roll(np.roll(on & (light > -9), dj, 0), di, 1)
-            same = m & (np.roll(np.roll(part, dj, 0), di, 1) == part)
-            acc += np.where(same, np.roll(np.roll(light, dj, 0), di, 1), 0)
-            cnt += same
-    sm = np.where(cnt > 0, acc / np.maximum(cnt, 1), 0)
-    shade = np.where(sm > 0.80, 0, np.where(sm > 0.42, 1, np.where(sm > 0.10, 2, 3)))
-    # chân bên kia tối đi một sắc cho tách khỏi chân bên này
+    for dj in range(-2, 3):
+        for di in range(-2, 3):
+            w = 1.0 / (1 + dj * dj + di * di)
+            same = on & (shift(on, dj, di)) & (shift(part, dj, di) == part) & (shift(zone, dj, di) == zone)
+            acc += np.where(same, shift(light, dj, di) * w, 0)
+            cnt += same * w
+    sm = np.where(cnt > 0, acc / np.maximum(cnt, 1e-6), 0)
+    sm = np.where(hair, light * 0.65 + sm * 0.35, sm)
+    shade = np.zeros((H, W), int)
+    for q in STEPS:
+        shade += sm <= q
+    # chân bên kia tối đi cho tách khỏi chân bên này
     if d in (1, 2, 3):
-        far = np.isin(part, (10, 12)) if d != 2 else np.isin(part, (10, 12))
-        shade = np.where(far, np.minimum(3, shade + 1), shade)
-    zone2 = zone.copy()
+        shade = np.where(np.isin(part, (10, 12)), np.minimum(5, shade + 1), shade)
+    # bụng và chân ngay dưới thân có bóng đổ của thân
     # viền trong: mép của mảnh nằm trước đè lên mảnh phía sau
-    for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-        nb = np.roll(np.roll(depth, dj, 0), di, 1)
-        nbz = np.roll(np.roll(zone, dj, 0), di, 1)
-        nbp = np.roll(np.roll(part, dj, 0), di, 1)
-        edge = on & (nbz > 0) & (nbp != part) & (nb - depth > 2.4) & (zone != Z["eye"])
-        shade[edge] = 3
-    out = np.zeros((H, W, 4), np.uint8)
+    solid = ~np.isin(zone, (Z["eye"], Z["shine"], Z["ink"], Z["steel"]))
+    for dj, di in SIDES:
+        nb, nbz, nbp = shift(depth, dj, di), shift(zone, dj, di), shift(part, dj, di)
+        shade[on & solid & (nbz >= 0) & (nbp != part) & (nb - depth > 2.0 * K)] = 5
+        gear = np.isin(nbz, (Z["cloth"], Z["saddle"], Z["trim"], Z["strap"], Z["pants"], Z["boot"]))
+        soft = on & solid & gear & ~np.isin(zone, (Z["cloth"], Z["saddle"], Z["trim"], Z["strap"], Z["pants"], Z["boot"]))
+        shade[soft] = np.minimum(5, shade[soft] + 1)
+        lock = on & hair & (nbz == zone) & (nb - depth > 0.9 * K)
+        shade[lock] = np.minimum(5, shade[lock] + 1)
     front = np.zeros((H, W), bool)
     if d in (0, 1):              # quay mặt về người xem: cổ và đầu ngựa che trước người cưỡi
-        front = on & np.isin(part, (1, 2, 3)) & (depth > proj(*seat)[2] + 2)
-    out[..., 0] = np.where(on, zone2 * 12, 0)
-    out[..., 1] = np.where(on, shade * 60, 0)
-    out[..., 2] = np.where(front, 255, 0)
-    out[..., 3] = np.where(on, 255, 0)
-    # viền ngoài
-    ring = np.zeros_like(on)
-    fr = np.zeros_like(on)
-    for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-        ring |= np.roll(np.roll(on, dj, 0), di, 1)
-        fr |= np.roll(np.roll(front, dj, 0), di, 1)
+        front = on & np.isin(part, (1, 2, 3)) & (depth > proj(*seat)[2] + 2 * K)
+    out = np.where(on, 1 + zone * 12 + shade * 2 + front, 0)
+    ring, fr = np.zeros_like(on), np.zeros_like(on)
+    for dj, di in SIDES:
+        ring |= shift(on, dj, di)
+        fr |= shift(front, dj, di)
     ring &= ~on
-    out[ring] = (Z["ink"] * 12, 0, 0, 255)
-    out[ring & fr] = (Z["ink"] * 12, 0, 255, 255)
+    out[ring] = 1 + Z["ink"] * 12
+    out[ring & fr] = 2 + Z["ink"] * 12
     u, v, _ = proj(*seat)
-    return out, (round(u), round(v))
+    return out.astype(np.uint8), (round(u), round(v))
 
 
-# ------------------------------------------------------------------ các dáng
-def walk(t, n, reach=5.2, lift=3.2):
-    feet = []
-    for ph in (0.0, 0.5, 0.25, 0.75):
-        p = (t / n + ph) % 1
-        if p < 0.62:
-            feet.append((reach * (1 - 2 * p / 0.62), 0))
-        else:
-            q = (p - 0.62) / 0.38
-            feet.append((reach * (-1 + 2 * q), math.sin(q * math.pi) * lift))
-    b = math.sin(t / n * 4 * math.pi)
-    return dict(feet=feet, bob=0.35 * b, neck=48 + 3 * b, nod=-42 + 3 * b, sway=math.sin(t / n * 2 * math.pi) * 1.4, tail=(-3.5, -12))
+# ------------------------------------------------------------------ các dáng; t chạy 0..1 trong một vòng
+def ease(q):
+    return q * q * (3 - 2 * q)
 
 
-def gallop(t, n):
+def step(p, duty, a, b, lift, late=1.0):
+    """Một bàn chân: chạm đất quãng duty rồi vung lên; trả về (dọc, cao)."""
+    p %= 1
+    if p < duty:
+        return (a + (b - a) * p / duty, 0)
+    q = (p - duty) / (1 - duty)
+    return (b + (a - b) * ease(q), math.sin(min(1, q * late) * math.pi) ** 0.85 * lift)
+
+
+def walk(t):
+    feet = [step(t + ph, 0.62, 5.4, -5.4, 3.4) for ph in (0.0, 0.5, 0.25, 0.75)]
+    b = math.sin(t * 2 * TAU)
+    return dict(feet=feet, bob=0.4 * b, neck=48 + 3.5 * b, nod=-42 + 4 * math.sin(t * 2 * TAU - 0.6), sway=math.sin(t * TAU) * 1.7, tail=(-3.6, -12), wave=t, wind=0.08, ears=8 * math.sin(t * TAU))
+
+
+def trot(t):
+    """Nước kiệu: hai chân chéo nhau cùng nhịp, thân nảy lên giữa hai nhịp."""
+    feet = [step(t + ph, 0.44, 7.0, -6.8, 5.8 if i > 1 else 4.8) for i, ph in enumerate((0.0, 0.5, 0.5, 0.0))]
+    b = math.sin(t * 2 * TAU + 2.1)
+    return dict(feet=feet, bob=0.7 + 1.0 * b, neck=54 + 1.5 * b, nod=-46, sway=math.sin(t * TAU) * 1.2, tail=(-6.0, -9.5 - b), wave=t * 2, wind=0.32, ears=12)
+
+
+def canter(t):
+    """Nước rảo: ba nhịp, thân đung đưa như con thuyền."""
+    feet = [step(t - ph, 0.36, a, b, l, 1.05) for ph, a, b, l in ((0.0, 9.0, -9.0, 6.0), (0.28, 9.0, -8.5, 6.0), (0.31, 9.5, -8.0, 7.2), (0.56, 10.0, -8.0, 7.8))]
+    w = math.sin((t + 0.02) * TAU)
+    return dict(feet=feet, bob=0.9 + 1.2 * math.sin((t - 0.55) * TAU), pitch=5.5 * w, neck=44 + 7 * w, nod=-38 + 6 * w, sway=1.4 * math.sin(t * TAU), tail=(-8.6, -6.4 - 1.6 * w), wave=t, wind=0.55 + 0.1 * w, ears=18)
+
+
+def gallop(t):
     """Phi nước đại: hai chân sau đạp, thân vươn, hai chân trước quạt, rồi cả bốn chân co dưới bụng."""
     feet = []
-    p0 = t / n
-    for i, ph in enumerate((0.0, 0.09, 0.40, 0.52)):
-        p = (p0 - ph) % 1
+    for i, ph in enumerate((0.0, 0.10, 0.40, 0.52)):
         hind = i < 2
-        st = 0.30
-        a, b = (12.5, -12.0) if hind else (12.5, -11.0)
-        if p < st:
-            q = p / st
-            feet.append((a + (b - a) * q, 0))
-        else:
-            q = (p - st) / (1 - st)
-            e = q * q * (3 - 2 * q)
-            x = b + (a - b) * e
-            y = math.sin(min(1, q * 1.08) * math.pi) ** 0.8 * (8.2 if hind else 9.8)
-            feet.append((x, y))
-    w = math.sin((p0 + 0.02) * 2 * math.pi)
-    bob = 1.0 + 1.5 * math.sin((p0 - 0.52) * 2 * math.pi)
-    return dict(feet=feet, bob=bob, pitch=5.5 * w, neck=33 + 9 * w, nod=-30 + 6 * w, sway=2.2 + math.sin(p0 * 4 * math.pi), tail=(-10.5, -3 - 2.2 * w), ears=35)
+        feet.append(step(t - ph, 0.27, 13.2, -12.6 if hind else -11.6, 8.6 if hind else 10.4, 1.07))
+    w = math.sin((t + 0.02) * TAU)
+    return dict(feet=feet, bob=1.1 + 1.7 * math.sin((t - 0.52) * TAU), pitch=6.0 * w, neck=31 + 10 * w, nod=-28 + 7 * w, sway=1.6 * math.sin(t * TAU), tail=(-11.0, -2.6 - 2.6 * w), wave=t, wind=0.95 + 0.12 * w, ears=42, jaw=0.4)
 
 
 def rear(k, kick=0.0):
     """Chồm hai chân trước: k 0..1."""
-    a = 38 * k
+    a = 40 * k
     r = math.radians(a)
     px, py = -9.0, 20.0
     f = {}
-    for i, (rx, ry) in ((2, (17 + 3 * kick, 13 - 3 * kick)), (3, (18 - 3 * kick, 9 + 4 * kick))):
-        x, y = rx, ry
-        f[i] = (px + (x) * math.cos(r) - (y - 14) * math.sin(r) + 2, py + x * math.sin(r) + (y - 14) * math.cos(r) + 0, 3.0 if i == 2 else -3.0)
-    return dict(pitch=a, pivot=(px, py), feet=[(2.5 * k, 0), (0.5 * k, 0), (0, 0), (0, 0)], abs=f if k > 0.12 else {}, neck=60 - 10 * k, nod=-34 - 14 * k, tail=(-6, -9), sway=2.5 * kick + 1, ears=60 * k)
+    for i, (rx, ry) in ((2, (17 + 3.5 * kick, 13 - 4 * kick)), (3, (18 - 3.5 * kick, 8 + 5 * kick))):
+        f[i] = (px + rx * math.cos(r) - (ry - 14) * math.sin(r) + 2, py + rx * math.sin(r) + (ry - 14) * math.cos(r), 3.0 if i == 2 else -3.0)
+    return dict(pitch=a, pivot=(px, py), feet=[(2.5 * k, 0), (0.5 * k, 0), (0, 0), (0, 0)], abs=f if k > 0.12 else {}, neck=60 - 8 * k, nod=-34 - 16 * k + 6 * kick, tail=(-6, -9), sway=2.5 * kick + 1, wave=kick * 0.5, wind=0.35 * k, ears=62 * k, jaw=1.2 * k)
 
 
-def buck(k):
+def buck(k, w=0.0):
     """Đá hậu: chổng mông, hai chân sau tung ra sau."""
-    a = -26 * k
     f = {0: (-25 * k - 11 * (1 - k), 21 * k + 1.4 * (1 - k), 3.0), 1: (-23 * k - 11 * (1 - k), 25 * k + 1.4 * (1 - k), -3.0)}
-    return dict(pitch=a, pivot=(9.0, 19.0), feet=[(0, 0)] * 2 + [(1.5, 0), (-1, 0)], abs=f if k > 0.12 else {}, neck=30, nod=-62, tail=(-6, 5), sway=3, ears=70)
+    return dict(pitch=-27 * k, pivot=(9.0, 19.0), feet=[(0, 0)] * 2 + [(1.5, 0), (-1, 0)], abs=f if k > 0.12 else {}, neck=32 - 6 * k, nod=-58 - 6 * k, tail=(-6 - 2 * k, -4 + 9 * k), sway=3, wave=w, wind=0.7 * k, ears=70, jaw=0.8)
 
 
-STAND = [dict(sway=0), dict(sway=1.4, neck=54, nod=-36, tail=(-3.4, -12), ears=12)]
-GRAZE = [dict(neck=-34, nod=-68, sway=0.4, feet=[(0, 0), (1, 0), (2.5, 0), (-1.5, 0)]), dict(neck=-31, nod=-74, sway=1.2, tail=(-4.5, -11), feet=[(0, 0), (1, 0), (2.5, 0), (-1.5, 0)])]
-WALK = [walk(t, 6) for t in range(6)]
-RUN = [gallop(t, 8) for t in range(8)]
-LEAP = [dict(gallop(3, 8), pitch=15, bob=3), dict(gallop(3, 8), pitch=1, bob=4.5, feet=[(-9, 7), (-7, 8), (10, 13), (12, 12)]), dict(gallop(3, 8), pitch=-13, bob=3, feet=[(-3, 14), (-1, 14), (12, 5), (9, 7)])]
+def leap(q):
+    """Nhảy rào, q 0..1: nhún, bật, co chân qua rào, vươn chân trước chạm đất."""
+    keys = [(0.0, 13, [(3, 0), (1, 0), (9, 6), (7, 9)], 1.5), (0.25, 19, [(-9, 0), (-11, 1), (11, 14), (9, 12)], 3.0), (0.5, 3, [(-9, 9), (-7, 11), (9, 14), (11, 13)], 4.6), (0.75, -9, [(-7, 14), (-5, 15), (13, 8), (12, 10)], 4.0), (1.0, -15, [(-2, 13), (0, 12), (11, 1), (8, 4)], 2.2)]
+    i = min(3, int(q * 4))
+    (a, pa, fa, ba), (b, pb, fb, bb) = keys[i], keys[i + 1]
+    k = ease((q - a) / (b - a))
+    mix = lambda u, v: u + (v - u) * k
+    return dict(feet=[(mix(u[0], v[0]), mix(u[1], v[1])) for u, v in zip(fa, fb)], bob=mix(ba, bb), pitch=mix(pa, pb), neck=40 + 8 * math.sin(q * math.pi), nod=-32 - 10 * q, tail=(-10, -4 + 5 * q), sway=1, wave=q * 0.6, wind=0.8, ears=10)
+
+
+def rest(t, **o):
+    """Đứng thở, đuôi đưa nhẹ, một chân sau chùng."""
+    b = math.sin(t * TAU)
+    return dict(dict(breath=b, bob=0.12 * b, neck=53 + 1.2 * b, nod=-38 - 1.4 * b, sway=1.5 * math.sin(t * TAU + 0.7), wave=t, tail=(-3.8, -12), ears=6, feet=[(0, 0), (1.6, 0.5), (0, 0), (0.6, 0)]), **o)
+
+
+CHEW = [(0, 0), (1, 0), (3.2, 0), (-1.8, 0)]
+
+
+def graze(t):
+    b = math.sin(t * TAU)
+    return dict(neck=-49 + 2.0 * math.sin(t * TAU + 1), nod=-66 - 4 * b, long=1.3, pitch=-4, jaw=1.2 * max(0, math.sin(t * 2 * TAU)), sway=1.0 * b, lash=0.25 * b, wave=t, breath=b, tail=(-4.0, -11.6), feet=CHEW, ears=14 + 10 * b)
+
+
+def dip(q):
+    """Từ đứng cúi xuống gặm cỏ."""
+    k = ease(q)
+    mix = lambda u, v: u + (v - u) * k
+    return dict(neck=mix(53, -49), nod=mix(-38, -66), long=mix(1, 1.3), pitch=mix(0, -4), feet=[(0, 0), (mix(1.6, 1), mix(0.5, 0)), (mix(0, 3.2), 0), (mix(0.6, -1.8), 0)], tail=(-3.9, -12), ears=mix(6, 14), wave=q * 0.5)
+
+
+def flick(t):
+    """Vẫy đuôi đuổi ruồi, ve tai, chớp mắt."""
+    e = math.sin(t * math.pi)
+    return rest(t * 0.5, lash=math.sin(t * TAU) * 1.0, tail=(-3.8 - 1.6 * e, -12 + 4.5 * e), ears=6 + 34 * e, ear2=6 - 14 * e, blink=0.3 < t < 0.6)
+
+
+def shake(t):
+    """Hất đầu, rũ bờm."""
+    e, b = math.sin(t * math.pi), math.sin(t * 2 * TAU)
+    return rest(t * 0.5, neck=53 + 9 * e, nod=-38 + 16 * b * e, twist=2.4 * b * e, wave=t * 2, wind=0.45 * e, ears=30 * e, jaw=0.6 * e)
+
+
+def loop(f, n):
+    return [f(i / n) for i in range(n)]
+
+
+def once(f, n):
+    return [f(i / (n - 1)) for i in range(n)]
+
+
 SETS = {
-    "bare": [("stand", 1.1, STAND), ("graze", 1.3, GRAZE), ("walk", 8, WALK), ("run", 15, RUN), ("rear", 6, [rear(0.45), rear(1, 0), rear(1, 1)])],
-    "gear": [("stand", 1.1, STAND), ("graze", 1.3, GRAZE), ("walk", 8, WALK), ("run", 15, RUN)],
-    "ride": [("stand", 1.1, STAND), ("walk", 8, WALK), ("run", 15, RUN), ("leap", 1, LEAP), ("rear", 6, [rear(0.45), rear(1, 0), rear(1, 1)])],
-    "wild": [("buck", 7, [rear(0.5), rear(1, 0), rear(0.4), buck(0.4), buck(1), buck(0.5)])],
+    "bare": [("stand", 2.2, loop(rest, 4)), ("flick", 9, once(flick, 6)), ("shake", 10, once(shake, 6)), ("dip", 9, [dip(0.25), dip(0.5), dip(0.75)]), ("graze", 3.2, loop(graze, 5)), ("walk", 10.6, loop(walk, 8)), ("trot", 14, loop(trot, 8)), ("run", 19, loop(gallop, 10))],
+    "gear": [("stand", 2.2, loop(rest, 4)), ("flick", 9, once(flick, 6)), ("dip", 9, [dip(0.25), dip(0.5), dip(0.75)]), ("graze", 3.2, loop(graze, 5)), ("walk", 10.6, loop(walk, 8)), ("trot", 14, loop(trot, 8)), ("run", 19, loop(gallop, 10))],
+    "ride": [("stand", 2.2, loop(rest, 4)), ("walk", 10.6, loop(walk, 8)), ("trot", 14, loop(trot, 8)), ("canter", 13.5, loop(canter, 8)), ("run", 19, loop(gallop, 10)), ("leap", 1, once(leap, 5))],
+    "wild": [("buck", 12, [rear(0.45), rear(0.85, 0.2), rear(1, 0), rear(1, 1), rear(0.8, 0.5), rear(0.35), buck(0.45), buck(0.85, 0.3), buck(1, 0.6), buck(0.5, 0.9)]), ("rear", 9, [rear(0.45), rear(0.85, 0.2), rear(1, 0), rear(1, 1), rear(1, 0), rear(0.6)])],
 }
+# ngựa trần, ngựa có yên chồm lên (không có người)
+for k in ("bare", "gear"):
+    SETS[k].append(("rear", 9, [rear(0.45), rear(0.9, 0.2), rear(1, 0), rear(1, 1), rear(0.6)]))
+
+
+def shot(job):
+    f, d = job
+    rig, seat = horse(f)
+    return render(rig, d, seat)
 
 
 def main():
-    wide = max(sum(len(f) for _, _, f in a) for a in SETS.values())
-    sheet = np.zeros((len(SETS) * 5 * H, wide * W, 4), np.uint8)
-    info = {"w": W, "h": H, "foot": FOOT, "zones": ZONES, "sets": {}}
-    for si, (name, anims) in enumerate(SETS.items()):
-        col, table, seats = 0, {}, [[] for _ in YAW]
-        for an, fps, frames in anims:
-            table[an] = [col, len(frames), fps]
-            for f in frames:
-                f = dict(f, gear=name in ("gear", "ride"), rider=name in ("ride", "wild"))
-                rig, seat = horse(f)
-                for d in range(5):
-                    im, at = render(rig, d, seat)
-                    y = (si * 5 + d) * H
-                    sheet[y:y + H, col * W:(col + 1) * W] = im
-                    seats[d].append(at)
-                col += 1
-        info["sets"][name] = {"row": si * 5, "cols": col, "anims": table, **({"seat": seats} if name in ("ride", "wild") else {})}
-    Image.fromarray(sheet).save(os.path.join(ROOT, "public", "assets", "hd2d", "animals", "horse.png"))
+    info = {"k": K, "zones": ZONES, "shades": len(STEPS) + 1, "sets": {}}
     os.makedirs(os.path.join(ROOT, "src", "horse"), exist_ok=True)
+    with Pool() as pool:
+        for name, anims in SETS.items():
+            frames, table = [], {}
+            for an, fps, l in anims:
+                table[an] = [len(frames), len(l), fps]
+                frames += [dict(f, gear=name in ("gear", "ride"), rider=name in ("ride", "wild")) for f in l]
+            shots = pool.map(shot, [(f, d) for d in range(5) for f in frames], 8)
+            # khung chung sát nhất cho cả bộ, giữ tâm ở giữa; bộ có người cưỡi chừa chỗ cho nửa người trên
+            box = np.max([im for im, _ in shots], 0) > 0
+            if name in ("ride", "wild"):
+                for _, (u, v) in shots:
+                    box[max(0, v - 46 * K):v, max(0, u - 15 * K):u + 15 * K] = True
+            xs, ys = np.where(box.any(0))[0], np.where(box.any(1))[0]
+            half = max(W // 2 - xs[0], xs[-1] + 1 - W // 2) + 1
+            y0, y1, x0 = max(0, ys[0] - 1), ys[-1] + 2, W // 2 - half
+            w, h, n = 2 * half, y1 - y0, len(frames)
+            sheet = np.zeros((5 * h, n * w), np.uint8)
+            for i, (im, _) in enumerate(shots):
+                r, c = divmod(i, n)
+                sheet[r * h:(r + 1) * h, c * w:(c + 1) * w] = im[y0:y1, x0:x0 + w]
+            Image.fromarray(sheet).save(os.path.join(ROOT, "public", "assets", "hd2d", "animals", f"horse_{name}.png"), optimize=True)
+            info["sets"][name] = {"w": int(w), "h": int(h), "foot": int(FOOT - y0), "cols": n, "anims": table}
+            if name in ("ride", "wild"):
+                info["sets"][name]["seat"] = [[[int(u - x0), int(v - y0)] for _, (u, v) in shots[d * n:(d + 1) * n]] for d in range(5)]
+            print(name, sheet.shape, w, h)
     with open(os.path.join(ROOT, "src", "horse", "sheet.json"), "w") as f:
         json.dump(info, f, separators=(",", ":"))
-    print(sheet.shape)
 
 
 if __name__ == "__main__":

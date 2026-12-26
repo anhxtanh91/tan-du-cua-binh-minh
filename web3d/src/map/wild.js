@@ -7,7 +7,7 @@ import { LAND, inCore } from './frontier.js';
 import { CELL } from './terrain.js';
 import { BEACH } from './sea.js';
 import { PLANS, within } from './towns.js';
-import { HERDS, inYard } from '../horse/data.js';
+import { HERDS, RARES, byStable, inYard } from '../horse/data.js';
 
 const TILE = 48, GRID = 12, STEP = TILE / GRID, SHOW = 168, KEEP = 226, MUST = 60;
 export const WILD = 'wild|';
@@ -20,8 +20,8 @@ const BLACKMIST = [-260, -1680, 620, -760], PLAIN = [560, -1000, 1300, 60];
 /** Rừng dày bao nhiêu ở (x, z), 0 là đồng cỏ, 1 là rừng rậm. */
 export const wood = (x, z) => ramp(0.5, 0.63, 0.62 * noise(x, z, 150, 1) + 0.38 * noise(x, z, 47, 2) + 0.15 * inside(x, z, BLACKMIST, 160) - 0.11 * inside(x, z, PLAIN, 200) + 0.1 * ramp(-1350, -1750, z));
 
-/** Đồng cỏ của các bầy ngựa hoang và lòng các trường đua: chỉ có cỏ hoa, không có cây to che mắt. */
-const openField = (x, z) => HERDS.some((h) => Math.hypot(h.x - x, h.z - z) < 25) || inYard(x, z, 3);
+/** Đồng cỏ của các bầy ngựa hoang, chỗ ngựa hiếm hay về, lòng các trường đua và khu chuồng ngựa: chỉ có cỏ hoa, không có cây to che mắt. */
+const openField = (x, z) => HERDS.some((h) => Math.hypot(h.x - x, h.z - z) < 25) || RARES.some((h) => h.spots.some(([u, v]) => Math.hypot(u - x, v - z) < 16)) || inYard(x, z, 3) || byStable(x, z, 3);
 
 const E = 'spr:env/', O = 'spr:hd2d/octo/';
 const PINES = [0, 1, 2, 3].map((i) => `${O}pine_${i}.png`), BROAD = [`${E}tree_oak.png`, `${E}tree_oak.png`, `${E}tree_birch.png`], CLUMP = `${O}grass_clump.png`;

@@ -1,26 +1,29 @@
-// Ngựa: bầy hoang, cưỡi, trường đua, người ghi danh. chapter1.js gọi update, prompt, act, key; host.js nhường quyền điều khiển Kael cho drive() khi đang cưỡi hoặc đang thuần.
+// Ngựa: bầy hoang, cưỡi, khu chuồng, trường đua, người giữ ngựa, người ghi danh. chapter1.js gọi update, prompt, act, key; host.js nhường quyền điều khiển Kael cho drive() khi đang cưỡi hoặc đang thuần.
 // Tiến độ nằm trong bản lưu, khoá horse/ (store.js).
 import * as THREE from 'three';
 import { SaveManager } from '../ch1/saveManager.js';
 import { horseSound } from '../engine/audio.js';
 import { Actor, dist } from '../map/actor.js';
-import { HERDER, MAX_OWN, TRACKS, TRAITS } from './data.js';
+import { HERDER, MAX_OWN, STABLES, TRACKS, TRAITS, pool } from './data.js';
 import { Herds } from './herds.js';
+import { Carrots } from './carrots.js';
+import { Fear } from './fear.js';
 import { HorseHud } from './hud.js';
 import { Panel } from './panel.js';
+import { Pens } from './pen.js';
 import { courseOf } from './course.js';
 import { Race, across, put } from './race.js';
 import { Dust, Riding } from './riding.js';
-import { clearPaint } from './sprite.js';
-import { TALE, addFeed, current, freshNames, g, own, s, save, stable, wonAt } from './store.js';
+import { HorseSprite, Sparks, clearPaint } from './sprite.js';
+import { TALE, addFeed, current, freshNames, g, own, release, s, save, stable, wonAt } from './store.js';
 
 const RIDE_TIP = 'Shift: phi · Space: nhảy<br>F: xuống ngựa · R: gọi ngựa';
 export class Horses {
   constructor(ch) {
     this.ch = ch; this.h = ch.host; this.near = null; this.taming = null; this.race = null; this.courses = new Map(); this.dress = new Map(); this.crowd = null; this.bark = 6;
     this.root = new THREE.Group(); this.root.name = 'ngựa'; ch.world.zoneGroup('').add(this.root);
-    this.dust = new Dust(this.root); this.hud = new HorseHud(this); this.riding = new Riding(this); this.herds = new Herds(this);
-    this.pip = new Actor(this.h, HERDER); this.pip.home = { x: HERDER.x, z: HERDER.z };
+    this.dust = new Dust(this.root); this.sparks = HorseSprite.sparks = new Sparks(this.root); this.pens = new Pens(this); this.fear = new Fear(this); this.carrots = new Carrots(this); this.hud = new HorseHud(this); this.riding = new Riding(this); this.herds = new Herds(this);
+    this.keepers = STABLES.map((t) => ({ t, a: new Actor(this.h, t.keeper) }));
     this.hosts = TRACKS.map((t) => ({ t, a: new Actor(this.h, t.host) }));
   }
   course(t) { if (!this.courses.has(t)) this.courses.set(t, courseOf(t)); return this.courses.get(t); }
@@ -44,20 +47,24 @@ export class Horses {
     const { riding: R, hud, h } = this;
     this.root.visible = out; hud.el.style.display = out && !h._cinematic_lock ? '' : 'none';
     if (!out || (h._cinematic_lock && !this.race)) { if (R.on) R.dismount(); if (this.taming) { this.taming.done = -1; this.taming.end(false); } }
-    if (!out) { this.herds.clear(); R.sendAway(); for (const { a } of this.hosts) a.draw(0, false); this.pip.draw(0, false); return; }
+    if (!out) { this.herds.clear(); R.sendAway(); this.pens.clear(); this.carrots.clear(); for (const { a } of [...this.hosts, ...this.keepers]) a.draw(0, false); return; }
     if (R.on && !R.rec) R.dismount(true);
-    this.dust.update(dt); if (dt) R.camera(dt);
+    HorseSprite.night = this.ch.zoo?.night ? 1 : 0;
+    this.dust.update(dt); this.sparks.update(dt); this.pens.update(dt, pos); if (dt) R.camera(dt);
     if (this.race && dt) this.race.update(dt);
     let best = 2.4;
     const offer = (o, text, act, reach = 2.4, up = 1.9, who = null) => { const d = dist(o, pos); if (d < reach && (d < best || reach > 2.4 && !this.near)) { best = Math.min(best, d); this.near = { x: o.x, y: (o.y ?? 0) + up, z: o.z, text, act, who }; } };
-    if (dt) R.wait(dt, pos);
+    if (dt) { this.fear.update(dt); R.wait(dt, pos); }
+    this.carrots.update(dt, pos, offer);
     this.herds.update(dt, pos, out, busy || !!this.taming, offer);
     this.people(dt, pos, offer);
-    if (R.pet && !R.on && !this.taming) offer(R.pet, `Cưỡi ${R.pet.rec.name}`, () => this.ride(), 2.2, 2.4);
+    if (R.pet && R.pet.state !== 'sợ' && !R.on && !this.taming) offer(R.pet, `Cưỡi ${R.pet.rec.name}`, () => this.ride(), 2.2, 2.4);
     this.scenery(pos); this.fans(dt, pos);
     const w = this.herds.focus;
     hud.wary(w && !busy && !this.taming && !R.on && dist(w, pos) < 15 ? w : null, w && this.project(w.x, w.y + 2.45, w.z));
-    hud.ride(R.on && !this.taming ? { name: R.rec.name, k: R.st / (50 + R.rec.stam * 0.9), tired: R.tired, boost: R.boost > 0 } : null);
+    hud.ride(R.on && !this.taming ? { name: R.rec.name, k: R.st / pool(R.rec), tired: R.tired, boost: R.boost > 0 } : null);
+    const { fear, race } = this, q = R.pet, wait = !R.on && q && q.state !== 'sợ' ? this.project(q.x, q.y + 2.7, q.z) : null;
+    hud.fear(!race && !this.taming && fear.v > 0.03 && (R.on || wait) ? fear.v : null, wait);
     if (this.race) hud.names(this.race.foes.map((f) => ({ name: f.name, at: this.project(f.x, f.y + 2.75, f.z) })));
     if (busy || this.race || this.taming) this.near = null;
   }
@@ -76,7 +83,11 @@ export class Horses {
     if (code === 'KeyJ' || code === 'KeyQ' || code === 'KeyE' || code === 'KeyL') { R.dismount(); return code === 'KeyE'; }      // rút kiếm thì xuống ngựa đã
     return false;
   }
-  ride() { const { pet } = this.riding; this.riding.mount(pet.rec, { x: pet.x, y: pet.y, z: pet.z }); horseSound('snort', 0.6); this.hud.tip(RIDE_TIP); }
+  ride() {
+    const { pet } = this.riding;
+    if (this.fear.fight(pet)) { this.h._toast(`Đang đánh quái, không cưỡi được. ${pet.rec.name} sợ lắm rồi.`); return; }
+    this.riding.mount(pet.rec, { x: pet.x, y: pet.y, z: pet.z }); horseSound('snort', 0.6); this.hud.tip(RIDE_TIP);
+  }
 
   // ------------------------------------------------------------ cảnh trường đua
   /** Thân cây chắn đường đứng sẵn khi Kael tới gần. */
@@ -105,19 +116,34 @@ export class Horses {
   // ------------------------------------------------------------ người
   people(dt, pos, offer) {
     const talk = (a, text, act) => { const d = dist(a, pos); if (d < 4 && dt) a.look(pos); a.draw(dt, d < 60); if (d < 60) offer(a, text, act, 2.4, 2.05 * a.big, a); return d; };
-    const d = talk(this.pip, 'Nói chuyện', () => this.herder());
+    for (const { t, a } of this.keepers) {
+      const pip = t.keeper === HERDER && !g('step'), d = talk(a, pip ? 'Nói chuyện' : 'Chuồng ngựa', () => this.barn(t));
+      if (pip) { this.pipAway = d; this.pip = a; }
+    }
     for (const { t, a } of this.hosts) { talk(a, 'Đua ngựa', () => this.desk(t, a)); }
-    if (dt && (this.bark -= dt) < 0) { this.bark = 9 + Math.random() * 7; if (d < 14 && !g('step') && !this.busy) this.ch.realm.say(this.pip, 'Anh ơi! Anh có thích ngựa không?'); }
+    if (dt && (this.bark -= dt) < 0) { this.bark = 9 + Math.random() * 7; if (this.pipAway < 14 && !g('step') && !this.busy) this.ch.realm.say(this.pip, 'Anh ơi! Anh có thích ngựa không?'); }
   }
   async herder() {
     const { h } = this, n = HERDER.name;
-    if (!g('step')) {
-      await h._say([[n, 'Anh thấy bầy ngựa trên đồi cỏ kia không? Ngựa hoang đấy. Cả làng chẳng ai lại gần được.'], ['Kael', 'Em thì sao?'], [n, 'Em lại được tới ba bước! Bí quyết là lúc nó cúi xuống gặm cỏ thì đi nhẹ, nó ngẩng đầu lên nhìn thì đứng im re. Chìa cà rốt ra nó còn tự lại.'], [n, 'Nhảy lên lưng rồi thì nó quật dữ lắm, quật bên nào mình ghì sang bên kia. Em cho anh mấy củ cà rốt nè.'], [n, 'Bắt được ngựa thì lên Trường Đua Dawnlight mà đua, giải thưởng to lắm!']]);
-      s('step', 1); addFeed('carrot', 4); h._toast(`Nhận 4 củ cà rốt. Nhật ký: ${TALE}`);
-      return;
+    await h._say([[n, 'Anh thấy bầy ngựa trên đồi cỏ kia không? Ngựa hoang đấy. Cả làng chẳng ai lại gần được.'], ['Kael', 'Em thì sao?'], [n, 'Em lại được tới ba bước! Bí quyết là lúc nó cúi xuống gặm cỏ thì đi nhẹ, nó ngẩng đầu lên nhìn thì đứng im re. Chìa cà rốt ra nó còn tự lại.'], [n, 'Nhảy lên lưng rồi thì nó quật dữ lắm, quật bên nào mình ghì sang bên kia. Em cho anh mấy củ cà rốt nè.'], [n, 'Bắt được ngựa thì lên Trường Đua Dawnlight mà đua, giải thưởng to lắm!']]);
+    s('step', 1); addFeed('carrot', 4); h._toast(`Nhận 4 củ cà rốt. Nhật ký: ${TALE}`);
+  }
+  /** Chuồng ngựa t: đổi ngựa, mua đồ ăn, hỏi tin ngựa hiếm. */
+  async barn(t) {
+    const { keeper: k } = t, c = current();
+    if (k === HERDER && !g('step')) { await this.herder(); return; }
+    if (!g(`stay/${t.id}`, false)) {
+      s(`stay/${t.id}`, true); if (!g('step')) s('step', 1);
+      const known = STABLES.some((q) => q !== t && g(`stay/${q.id}`, false));
+      await this.h._say([[k.name, c ? k.say : k === HERDER ? 'Đồi cỏ ngay phía trên kia kìa. Đi nhẹ thôi nhé, đừng có chạy.' : k.say], ...(known ? [] : [[k.name, `Thành nào, làng nào cũng có một khu chuồng như thế này. Gửi được ${MAX_OWN} con, muốn đổi con nào thì cứ tới chuồng gần nhất.`]])]);
     }
-    const c = current();
-    await h._say([[n, !c ? 'Đồi cỏ ngay phía trên kia kìa. Đi nhẹ thôi nhé, đừng có chạy.' : c.wins ? `${c.name} thắng cuộc đua rồi hả? Em kể cho cả làng nghe rồi!` : `Oa, ${c.name} đẹp quá! Cho nó ăn mỗi ngày là nó quấn anh liền.`]]);
+    this.panel = new Panel(this, { stable: t });
+  }
+  /** Dắt con ngựa rec ra khỏi chuồng t, từ giờ cưỡi nó. */
+  swap(t, rec) {
+    if (this.riding.on) this.riding.dismount(true);
+    s('cur', rec.id);
+    const x = t.x - 3.2, z = t.z + 1.8; this.riding.put(rec, x, this.ground(x, z, 0, 2) ?? 0, z); horseSound('neigh', 0.5, 1.05);
   }
   /** Bàn ghi danh của trường đua t. */
   async desk(t, a) {
@@ -128,21 +154,25 @@ export class Horses {
 
   // ------------------------------------------------------------ thuần xong
   async tamed(rec, at) {
-    const { h } = this, first = !stable().length;
+    const { h } = this, first = !stable().length, was = this.riding.pet?.rec, old = was !== rec && was;
     horseSound('neigh', 0.8, 0.95); this.riding.put(rec, at.x, at.y, at.z);
     h._play_sfx('clang', -10, 1.5);
-    if (stable().length >= MAX_OWN) {
-      await h._say([['Kael', `Chuồng đã đủ ${MAX_OWN} con rồi. Về với bầy đi, bạn hiền.`]]);
-      this.riding.sendAway(); h._toast('Thả bớt một con trong mục Ngựa rồi hãy bắt con mới.');
-      return;
-    }
+    if (stable().length >= MAX_OWN) { this.crammed(rec, at); return; }
     const done = (name) => {
       rec.name = name; own(rec); save(); this.ch.g.ui.showRegion(`Đã thuần ${name}`);
-      h._toast(`${name}: tốc độ ${rec.speed}, thể lực ${rec.stam}, tính ${TRAITS[rec.trait].name.toLowerCase()} (${TRAITS[rec.trait].note}).`);
+      h._toast(`${name}: tốc độ ${rec.speed}, thể lực ${rec.stam}, tính ${TRAITS[rec.trait].name.toLowerCase()} (${TRAITS[rec.trait].note}).${old ? ` ${old.name} tự về chuồng.` : ''}`);
       if (first) { if (!g('step')) s('step', 1); this.hud.tip('F: lên ngựa · R: huýt sáo gọi ngựa<br>Xem ngựa trong menu (Esc), mục Ngựa'); }
     };
     if (rec.name) { await h._say([['Kael', `Cả vùng này gọi mày là ${rec.name}. Từ nay đi với ta.`]]); done(rec.name); return; }
     const ask = () => { const l = freshNames(3); this.ch.hud.show_menu('Đặt tên cho ngựa', `Tốc độ ${rec.speed} · Thể lực ${rec.stam} · ${TRAITS[rec.trait].name}`, [...l.map((n) => ({ text: n, cb: () => done(n) })), { text: 'Nghĩ tên khác', cb: ask }]); };
+    ask();
+  }
+
+  /** Chuồng đầy: chọn một con thả về đồng cỏ, hoặc thôi con mới. */
+  crammed(rec, at) {
+    const no = () => { this.riding.sendAway(); if (rec.lead) s(`took/${rec.herd}`, false); this.h._toast(`${rec.name || 'Con ngựa mới'} quay về với đồng cỏ.`); };
+    const sure = (q) => this.ch.hud.show_menu(`Thả ${q.name}?`, `${q.name} sẽ về đồng cỏ, không lấy lại được.`, [{ text: `Thả ${q.name}`, cb: () => { release(q.id); this.tamed(rec, at); } }, { text: 'Chọn lại', cb: ask }]);
+    const ask = () => this.ch.hud.show_menu(`Chuồng đã đủ ${MAX_OWN} con`, `${rec.name || 'Ngựa mới'}: tốc độ ${rec.speed}, thể lực ${rec.stam}. Thả con nào để nhận nó?`, [...stable().map((q) => ({ text: `${q.name} · ${Math.floor(q.speed)} / ${Math.floor(q.stam)}`, cb: () => sure(q) })), { text: 'Thả con mới bắt', cb: no }]);
     ask();
   }
 
@@ -177,5 +207,5 @@ export class Horses {
     await h.create_tween().tween_property(h._fade_rect, 'color:a', 0, 0.55).finished;
     h._cinematic_lock = false;
   }
-  dispose() { this.race?.free(); this.herds.clear(); this.riding.sendAway(); for (const a of [this.pip, ...this.hosts.map((q) => q.a), ...(this.crowd ?? [])]) a.free(); this.hud.dispose(); this.panel?.close?.(); clearPaint(); }
+  dispose() { this.race?.free(); this.herds.clear(); this.riding.sendAway(); this.pens.clear(); this.carrots.clear(); for (const a of [...[...this.hosts, ...this.keepers].map((q) => q.a), ...(this.crowd ?? [])]) a.free(); this.hud.dispose(); this.panel?.close?.(); clearPaint(); }
 }

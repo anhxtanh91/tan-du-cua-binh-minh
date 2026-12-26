@@ -1,7 +1,7 @@
 // Ngựa của Kael trong bản lưu, khoá horse/: list, cur (đang cưỡi con nào), feed, step (nhật ký), won (hạng cao nhất đã thắng ở từng trường đua), took (bầy nào đã bắt đầu đàn).
 import { SaveManager } from '../ch1/saveManager.js';
 import { GS } from '../ch1/gameState.js';
-import { TIERS, TRACKS, TRAITS, NAMES } from './data.js';
+import { BRUSH, TIERS, TRACKS, TRAITS, NAMES } from './data.js';
 
 export const g = (k, d = 0) => SaveManager.g(`horse/${k}`, d), s = (k, v) => SaveManager.s(`horse/${k}`, v);
 export const stable = () => g('list', []);
@@ -12,12 +12,14 @@ export const between = ([a, b]) => Math.round(a + Math.random() * (b - a));
 export const pick = (l) => l[Math.floor(Math.random() * l.length)];
 
 /** Ngựa mới bắt: chỉ số bây giờ và mức cao nhất luyện tới được. */
-export function newHorse({ name, coat, speed, stam, trait = pick(Object.keys(TRAITS)), herd }) {
-  return { id: `n${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`, name: name ?? '', coat, speed, stam, maxSpeed: Math.min(98, speed + 14 + Math.floor(Math.random() * 10)), maxStam: Math.min(98, stam + 14 + Math.floor(Math.random() * 10)), bond: 10, trait, herd, races: 0, wins: 0, ran: 0 };
+export function newHorse({ name, coat, speed, stam, trait = pick(Object.keys(TRAITS)), herd, lead = false, rare = false }) {
+  const top = rare ? 100 : 98, more = () => 14 + Math.floor(Math.random() * 10);
+  return { id: `n${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`, name: name ?? '', coat, speed, stam, maxSpeed: Math.min(top, speed + more()), maxStam: Math.min(top, stam + more()), bond: 10, trait, herd, ...(lead ? { lead } : {}), races: 0, wins: 0, ran: 0 };
 }
 export const freshNames = (n) => { const used = new Set(stable().map((h) => h.name)); return NAMES.filter((x) => !used.has(x)).sort(() => Math.random() - 0.5).slice(0, n); };
 export function own(h) { s('list', [...stable(), h]); s('cur', h.id); }
-export function release(id) { s('list', stable().filter((h) => h.id !== id)); if (g('cur', '') === id) s('cur', stable()[0]?.id ?? ''); }
+/** Thả về đồng cỏ; con đầu đàn, con hiếm thì về lại chỗ cũ, sau này bắt lại được. */
+export function release(id) { const h = find(id); if (h?.lead) s(`took/${h.herd}`, false); s('list', stable().filter((h) => h.id !== id)); if (g('cur', '') === id) s('cur', stable()[0]?.id ?? ''); }
 /** Thêm thân thiết; trả về số thực cộng được. */
 export function addBond(h, n) { const b = h.bond; h.bond = Math.max(0, Math.min(100, b + n * (n > 0 ? TRAITS[h.trait]?.bond ?? 1 : 1))); save(); return Math.round(h.bond) - Math.round(b); }
 /** Luyện một chỉ số ('speed' hoặc 'stam') tới mức trần của con ngựa. */
@@ -26,6 +28,9 @@ export const feed = (k) => g(`feed/${k}`, 0), addFeed = (k, n) => s(`feed/${k}`,
 /** Mỗi con ăn no sau ba lần một ngày. */
 export function feedsLeft(h) { return h.ate?.day === GS.day ? Math.max(0, 3 - h.ate.n) : 3; }
 export function ateOne(h) { h.ate = { day: GS.day, n: 3 - feedsLeft(h) + 1 }; save(); }
+/** Chải lông: còn mấy lần trong ngày. */
+export const brushLeft = (h) => Math.max(0, BRUSH.day - (h.care?.day === GS.day ? h.care.n : 0));
+export function brush(h) { h.care = { day: GS.day, n: BRUSH.day - brushLeft(h) + 1 }; return addBond(h, BRUSH.bond); }
 export const wonAt = (id) => g(`won/${id}`, 0);
 export const champion = () => TRACKS.every((t) => wonAt(t.id) >= TIERS.length);
 

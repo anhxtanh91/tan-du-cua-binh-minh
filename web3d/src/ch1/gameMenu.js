@@ -1,6 +1,7 @@
 // Menu game kiểu Octopath (chuyển từ scripts/ui/game_menu.gd): Bản đồ · Nhật ký · Vật phẩm · Lưu game · Tuỳ chọn · Thoát.
 import { seaQuest } from '../sea/quest.js';
-import { current, horseQuest, stable } from '../horse/store.js';
+import { FEED } from '../horse/data.js';
+import { current, feed, horseQuest, stable } from '../horse/store.js';
 import { BASE } from '../materials.js';
 import { setVolume } from '../engine/audio.js';
 import { GS, ITEMS } from './gameState.js';
@@ -14,7 +15,7 @@ const TABS = [
   ['journal', 'Nhật ký', 'Nhiệm vụ chính, nhiệm vụ phụ và Codex đã ghi lại.'],
   ['items', 'Vật phẩm', 'Thuốc, đồ dùng và vật phẩm quan trọng đang mang theo.'],
   ['fish', 'Sổ cá', 'Các loài đã câu được, nơi ở và giờ kiếm ăn của chúng.'],
-  ['horses', 'Ngựa', 'Xem chỉ số, chọn ngựa cưỡi, cho ăn và đổi tên.'],
+  ['horses', 'Ngựa', 'Xem chỉ số, cho ăn, tìm khu chuồng và tin ngựa hiếm.'],
   ['save', 'Lưu game', 'Lưu hoặc tải lại hành trình.'],
   ['options', 'Tuỳ chọn', 'Âm lượng, màn hình và giao diện.'],
   ['quit', 'Thoát', 'Rời khỏi hành trình.'],
@@ -150,6 +151,7 @@ export class GameMenu {
       case 'items': {
         for (const k of Object.keys(ITEMS)) { const n = GS.items[k]; if (n > 0) out.push({ text: ITEMS[k].name, right: '×' + n, desc: 'Đồ dùng' + (k === 'potion' ? ' · F: dùng' : ''), detail: ITEMS[k].desc, cb: k === 'potion' ? () => side.use_item(1) : null }); }
         for (const f of CATCH) { const n = inBag(f); if (n > 0) out.push({ text: f.name, right: '×' + n, desc: f.trash ? 'Rác câu được' : 'Cá trong giỏ', detail: `Haldor mua với giá ${f.price} vàng mỗi ${f.trash ? 'món' : 'con'}.`, fish: f }); }
+        for (const [k, f] of Object.entries(FEED)) if (feed(k)) out.push({ text: f.name, right: '×' + feed(k), desc: 'Đồ ăn cho ngựa', detail: `Thân thiết +${f.bond} khi cho ngựa ăn (mục Ngựa). Chìa ra thì ngựa hoang bớt sợ.` });
         if (st('honey')) out.push({ text: 'Lọ Mật Đen', right: '×' + st('honey'), desc: 'Phím 3 khi chơi', detail: 'Hồi 60% thể lực trong 5 giây. Giảm 10% HP tối đa trong cùng thời gian.' });
         if (st('medium')) out.push({ text: 'Bình Máu vừa', right: '×' + st('medium'), desc: 'Phím 4 khi chơi', detail: 'Hồi 60 HP.' });
         if (st('salve')) out.push({ text: 'Thuốc Mỡ Tử Thi', right: '×' + st('salve'), desc: 'Đồ dùng · F: dùng', detail: 'Hồi đầy máu nhưng tăng 2% Mục rữa.', cb: () => side.use_item(2) });
@@ -160,7 +162,7 @@ export class GameMenu {
         for (const f of CATCH) out.push({ fish: f, cell: true, desc: caught(f) ? f.name : 'Chưa câu được', detail: fishNote(f) });
         break;
       case 'horses':
-        out.push({ text: stable().length ? `Mở chuồng ngựa (${stable().length} con)` : 'Mở chuồng ngựa', desc: 'F: mở', detail: current() ? `Đang dùng ${current().name}. Ngoài trời ấn R để gọi ngựa tới.` : 'Chưa có ngựa. Ngựa hoang gặm cỏ ngoài các đồng cỏ.', cb: () => { this.close(); this.host.horses.open(); } });
+        out.push({ text: stable().length ? `Xem ngựa (${stable().length} con)` : 'Xem ngựa', desc: 'F: mở', detail: current() ? `Đang dùng ${current().name}. Ngoài trời ấn R để gọi ngựa tới, đổi con khác thì tới khu chuồng.` : 'Chưa có ngựa. Ngựa hoang gặm cỏ ngoài các đồng cỏ.', cb: () => { this.close(); this.host.horses.open(); } });
         break;
       case 'save': {
         const no = this.cannotSave();

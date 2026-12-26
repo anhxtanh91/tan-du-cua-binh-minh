@@ -1,4 +1,5 @@
 // Bản đồ trong game (phím M và bản đồ tròn) chụp thẳng từ thế giới thật, nhìn từ trên xuống giữa trưa: đúng với mọi thứ người chơi đã sửa bằng F2.
+import { STABLES } from '../horse/data.js';
 import * as THREE from 'three';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { applyLight, lightAt } from '../daylight.js';
@@ -14,7 +15,7 @@ export const CHART = { w: (LAND.x1 - X0) * K, h: (LAND.z1 + 6 - Z0) * K, k: K / 
 export const chartAt = (x, z) => ({ x: (LAND.x1 - x) * K, y: (z - Z0) * K });
 /** [tên, x, z, cỡ, chỉ hiện khi phóng to]. */
 const PLACES = [['Dãy Photonic', 860, -1560, 1.1], ['Dãy Photonic', 2500, -1850, 1.1], ['Dãy Iron-Soul', 1540, -600, 1.1], ['Rừng Dawnlight', -84, 2, 1, true], ['Peacehaven', 18.5, -40, 1.15], ['Rừng Blackmist', 90, -1200, 1], ['Sông Photonic', 340, -1000, 0.9], ['Biển Đông', -330, -1300, 1.2], ['Biển Nam', 100, 118, 1, true], ['Biển Tây', 3240, -400, 1.2],
-  ...HAMLETS.map((h) => [h.name, h.at[0], h.at[1] - 16, 0.8, true]), ...LAIRS.map((l) => [l.name, l.x, l.z - l.R, 0.8, true]), ...LAKES.map((l) => [l.name, l.x, l.z, 0.8, true])];
+  ...HAMLETS.map((h) => [h.name, h.at[0], h.at[1] - 16, 0.8, true]), ...LAIRS.map((l) => [l.name, l.x, l.z - l.R, 0.8, true]), ...LAKES.map((l) => [l.name, l.x, l.z, 0.8, true]), ...STABLES.map((t) => [t.name, t.x, t.z, 0.8, true])];
 
 /** Mảnh chụp gần quanh người chơi cho bản đồ tròn: tâm (x, z), nửa cạnh w x h mét. */
 const near = { img: null, x: 0, z: 0, w: 0, h: 0 };

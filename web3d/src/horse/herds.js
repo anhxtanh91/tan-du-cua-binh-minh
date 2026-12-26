@@ -5,11 +5,15 @@ import { Vector3 } from '../ch1/gd.js';
 import { GS } from '../ch1/gameState.js';
 import { horseSound } from '../engine/audio.js';
 import { mirror } from '../engine/mirror.js';
-import { FEED, HERDS } from './data.js';
+import { FEED, HERDS, RARES } from './data.js';
 import { HorseSprite } from './sprite.js';
 import { addFeed, between, feed, g, newHorse, pick, s } from './store.js';
 
-const SEEN = 72, GONE = 100, rnd = (a, b) => a + Math.random() * (b - a), gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const SEEN = 72, GONE = 100, ALL = [...HERDS, ...RARES], rnd = (a, b) => a + Math.random() * (b - a), gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** Ngựa hiếm đang ở chỗ thứ mấy trong spots; bị làm hoảng thì sang chỗ kế tiếp. */
+export const spotOf = (def) => def.spots[g(`at/${def.id}`, 0) % def.spots.length];
+const place = (def) => { if (!def.rare) return def; const [x, z] = spotOf(def); return { x, z }; };
 
 class WildHorse {
   constructor(H, herd, info, at) {
@@ -30,15 +34,16 @@ class WildHorse {
   }
   flee(from) {
     const a = Math.atan2(this.z - from.z, this.x - from.x) + rnd(-0.5, 0.5);
-    this.state = 'chạy'; this.t = rnd(3.4, 5); this.alarm = 0.35; this.calm = 0; this.out = a; this.goal = null;
+    this.state = 'chạy'; this.t = this.herd.lost ? 99 : rnd(3.4, 5); this.alarm = 0.35; this.calm = 0; this.out = a; this.goal = null; this.up = Math.random() < 0.45 ? 0.5 : 0;
   }
   /** noise: Kael đang đi nhanh cỡ nào, m/s. */
   update(dt, pos, noise, focus) {
     const d = gap(this, pos);
     this.t -= dt;
     if (this.state === 'chạy') {
+      if ((this.up -= dt) > 0) { this.spr.play('rear'); this.spr.draw(dt, this.x, this.y, this.z); return; }      // giật mình chồm lên rồi mới chạy
       if (!this.goal) { for (const w of [0, 0.7, -0.7, 1.5, -1.5]) { const a = this.out + w, x = this.x + Math.cos(a) * 9, z = this.z + Math.sin(a) * 9; if (this.H.stand(x, z, this.y) !== null) { this.goal = { x, z }; break; } } this.goal ??= { x: this.home.x, z: this.home.z }; }
-      this.step(dt, 10.5); this.spr.play('run'); this.spr.draw(dt, this.x, this.y, this.z, 1);
+      this.step(dt, this.herd.lost ? 14 : 10.5); this.spr.play('run'); this.spr.draw(dt, this.x, this.y, this.z, 1);
       if (Math.random() < dt * 12) this.H.dust.puff(this.x, this.y, this.z, Math.cos(this.out) * 9, Math.sin(this.out) * 9);
       if (this.t < 0) { this.state = 'về'; this.t = rnd(5, 9); this.goal = null; }
       return;
@@ -50,7 +55,7 @@ class WildHorse {
       this.spr.draw(dt, this.x, this.y, this.z); return;
     }
     // cảnh giác
-    const look = this.state === 'nhìn', near = Math.max(0, 1 - d / 19), k = this.herd.def.hard;
+    const look = this.state === 'nhìn', near = Math.max(0, 1 - d / (this.herd.def.rare ? 23 : 19)), k = this.herd.def.hard;
     let up = -0.16;
     if (near > 0) { if (noise > 4.5) up = (look ? 2 : 1.1) * near * 1.5; else if (noise > 0.6) up = look ? 1.05 * near * 1.4 : d < 4 ? 0.1 : 0.05; else up = look ? -0.05 : -0.3; }
     this.alarm = Math.max(0, Math.min(1, this.alarm + up * (up > 0 ? k : 1) * dt));
@@ -60,13 +65,13 @@ class WildHorse {
     } else if (this.state === 'về' || this.state === 'đi') {
       if (!this.goal) { const a = rnd(0, 6.28), r = rnd(2, this.state === 'về' ? 6 : 8); this.goal = { x: this.home.x + Math.cos(a) * r, z: this.home.z + Math.sin(a) * r }; }
       if (this.step(dt, this.state === 'về' && gap(this, this.home) > 12 ? 5 : 1.3) || this.t < -14) { this.state = 'gặm'; this.t = rnd(3, 8); this.goal = null; }
-      this.spr.play(this.state === 'về' && gap(this, this.home) > 12 ? 'run' : 'walk');
+      this.spr.play(this.state === 'về' && gap(this, this.home) > 12 ? 'trot' : 'walk');
       if (focus && d < 14) { this.state = 'nhìn'; this.t = 1.6; this.goal = null; }
     } else {
       this.spr.play('graze');
       if (this.t < 0) { if (d < 17) { this.state = 'nhìn'; this.t = rnd(1.3, 2.3) * Math.sqrt(k); if (focus) horseSound('snort', 0.35); } else { this.state = 'đi'; this.t = 10; } }
     }
-    this.spr.draw(dt, this.x, this.y, this.z, this.spr.anim === 'run' ? 0.7 : 1);
+    this.spr.draw(dt, this.x, this.y, this.z, this.spr.anim === 'trot' ? 0.95 : 1);
   }
   free() { this.spr.free(); }
 }
@@ -74,7 +79,7 @@ class WildHorse {
 class Herd {
   constructor(H, def) {
     this.H = H; this.def = def; this.list = [];
-    const { x, z, n, lead } = def, hasLead = lead && !g(`took/${def.id}`, false), count = Math.max(hasLead ? 1 : 0, n - (g(`day/${def.id}`, -1) === GS.day ? g(`gone/${def.id}`, 0) : 0));
+    const { n, lead } = def, { x, z } = place(def), hasLead = lead && !g(`took/${def.id}`, false), count = Math.max(hasLead ? 1 : 0, n - (g(`day/${def.id}`, -1) === GS.day ? g(`gone/${def.id}`, 0) : 0));
     for (let i = 0; i < count; i++) {
       const boss = hasLead && i === 0, a = (i / n) * 6.28 + rnd(-0.4, 0.4), r = boss ? 1 : rnd(4, 9), at = this.spot(x + Math.cos(a) * r, z + Math.sin(a) * r);
       this.list.push(new WildHorse(H, this, boss ? { ...lead, lead: true } : { coat: pick(def.coats), speed: between(def.speed), stam: between(def.stam) }, at));
@@ -82,6 +87,8 @@ class Herd {
   }
   spot(x, z) { for (let r = 0; r < 14; r += 1) for (let i = 0; i < 6; i++) { const u = x + Math.cos(i) * r, v = z + Math.sin(i) * r, y = this.H.stand(u, v, 0.3, 2); if (y !== null) return { x: u, y, z: v }; } return { x, y: 0, z }; }
   took(w) { this.list.splice(this.list.indexOf(w), 1); const { id } = this.def; if (w.info.lead) s(`took/${id}`, true); else { s(`gone/${id}`, (g(`day/${id}`, -1) === GS.day ? g(`gone/${id}`, 0) : 0) + 1); s(`day/${id}`, GS.day); } }
+  /** Ngựa hiếm bị làm hoảng: bỏ đi hẳn, lần sau phải tìm ở chỗ khác. */
+  leave(pos) { const { id, spots, name } = this.def; this.lost = 7; s(`at/${id}`, (g(`at/${id}`, 0) + 1) % spots.length); for (const w of this.list) w.flee(pos); this.H.h._toast(`${name} bỏ đi nơi khác rồi. Hỏi người giữ ngựa ở các chuồng xem nó về đâu.`); }
   free() { for (const w of this.list) w.free(); this.list = []; }
 }
 
@@ -90,12 +97,18 @@ export class Herds {
   clear() { for (const q of this.live.values()) q.free(); this.live.clear(); this.focus = null; }
   /** Bầy ngựa gần (x, z) nhất mà bây giờ có mặt. */
   update(dt, pos, out, busy, offer) {
-    const night = this.H.ch.zoo?.night ?? false;
+    const { ch, h } = this.H, hour = h._minutes / 60, sky = ch.weather?.kind, now = { đêm: ch.zoo?.night ?? false, sớm: hour >= 5 && hour < 9, mưa: sky === 'rain' || sky === 'storm' };
     this.focus = null;
     if (!out) { this.clear(); return; }
-    for (const def of HERDS) {
-      const d = gap(def, pos), q = this.live.get(def.id), up = !def.night || night;
-      if (!q && up && d < SEEN && !(def.night && g(`took/${def.id}`, false))) { this.live.set(def.id, new Herd(this.H, def)); if (dt && !g(`met/${def.id}`, false) && d < SEEN) { s(`met/${def.id}`, true); this.H.h._toast(`${def.name}: có ngựa hoang quanh đây.`); } } else if (q && (d > GONE || !up)) { q.free(); this.live.delete(def.id); }
+    for (const def of ALL) {
+      const d = gap(place(def), pos), q = this.live.get(def.id), up = !def.when || now[def.when];
+      if (q?.lost) { if ((q.lost -= dt) < 0 || !q.list.length || gap(q.list[0], pos) > 48) { q.free(); this.live.delete(def.id); } continue; }
+      if (q && this.H.taming?.w.herd === q) continue;
+      if (q) { if (d > GONE || (!up && !(q.list[0] && gap(q.list[0], pos) < 14))) { q.free(); this.live.delete(def.id); } continue; }
+      if (!up || d > SEEN || (def.rare && g(`took/${def.id}`, false))) continue;
+      this.live.set(def.id, new Herd(this.H, def));
+      if (dt && def.rare) h._toast(`${def.name} đang ở quanh đây. Xuống ngựa, đi thật khẽ.`);
+      else if (dt && !g(`met/${def.id}`, false)) { s(`met/${def.id}`, true); h._toast(`${def.name}: có ngựa hoang quanh đây.`); }
     }
     if (!dt) return;
     const riding = this.H.riding.on, vel = this.H.h._player.velocity, noise = riding ? 9 : Math.hypot(vel.x, vel.z);
@@ -105,10 +118,10 @@ export class Herds {
     for (const q of this.live.values()) {
       for (const w of q.list) w.update(dt, pos, noise, w === near);
       const hot = q.list.find((w) => w.alarm >= 1);
-      if (hot) { horseSound('neigh', 0.7); for (const w of q.list) w.flee(pos); this.H.hud.note('Bầy ngựa hoảng chạy mất!'); }
+      if (hot && q.def.rare) { horseSound('neigh', 0.8, 1.15); q.leave(pos); this.H.hud.note(`${q.def.name} hoảng chạy mất!`); } else if (hot) { horseSound('neigh', 0.7); for (const w of q.list) w.flee(pos); this.H.hud.note('Bầy ngựa hoảng chạy mất!'); }
     }
     if (!near || busy || riding) return;
-    const d = gap(near, pos), food = feed('apple') ? 'apple' : feed('carrot') ? 'carrot' : null;
+    const d = gap(near, pos), food = feed('apple') ? 'apple' : feed('carrot') && !near.info.rare ? 'carrot' : null;      // ngựa hiếm chê cà rốt
     if (d < 2.3) offer({ x: near.x, y: near.y, z: near.z }, 'Nhảy lên lưng ngựa', () => this.jump(near), 2.3, 2.4);
     else if (d < 7.5 && food && near.state !== 'lại' && near.calm < 2) offer({ x: near.x, y: near.y, z: near.z }, `Chìa ${FEED[food].name.toLowerCase()}`, () => this.lure(near, food), 7.5, 2.4);
   }
@@ -124,7 +137,7 @@ export class Herds {
 export class Taming {
   constructor(H, w) {
     this.H = H; this.w = w; this.t = 0; this.lean = 0; this.dv = 0; this.push = 0; this.next = 0.9; this.side = Math.random() < 0.5 ? 1 : -1;
-    this.hard = Math.max(0.55, w.herd.def.hard * (w.info.lead ? 1.12 : 1) - w.calm * 0.14); this.done = 0; this.x = w.x; this.z = w.z; this.turn = 1.2; this.a = rnd(0, 6.28); this.v = 2;
+    this.hard = Math.max(0.55, (w.herd.def.buck ?? w.herd.def.hard) * (w.info.lead ? 1.12 : 1) - w.calm * 0.14); this.done = 0; this.x = w.x; this.z = w.z; this.turn = 1.2; this.a = rnd(0, 6.28); this.v = 2;
     this.spr = new HorseSprite(H.root, w.info.coat, { set: 'wild', rider: 'kael', scale: w.info.lead ? 1.08 : 1 });
     const { h } = H, p = h._player.position;
     p.x = w.x; p.y = w.y; p.z = w.z; h._player_spr.visible = false; h._player.velocity = new Vector3(0, 0, 0);
