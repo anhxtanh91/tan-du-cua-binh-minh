@@ -40,7 +40,7 @@ export class Voyage {
     for (const b of this.bands) this.muster(b);
     this.stage(o.left);
     for (let i = 0; i < 16; i++) { const p = this.open(MID.x, MID.z, 0, 370); if (p) this.drop('crate', p.x, p.z, { gold: 10 + Math.round(Math.random() * 14), keep: 1 }); }
-    this.lane = this.makeLane(0x56e0c4);
+    this.lane = this.makeLane(0x56e0c4); this.spot = this.fx.disc(0x8af5dc);
     this.hud = new SeaHud(this);
     this.look = this.me.pos.clone(); this.lead = new THREE.Vector3(); this.cam = { p: new THREE.Vector3(), q: new THREE.Quaternion(), v: new THREE.Vector3(), m: new THREE.Matrix4() };
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), SEA); this.mouse = new THREE.Vector2(); this.point = new THREE.Vector3();
@@ -92,15 +92,28 @@ export class Voyage {
   }
   drop(kind, x, z, o = {}) { const m = floating(kind); m.position.set(x, -2.4, z); m.rotation.y = kind === 'chest' ? Math.random() * 0.8 - 0.4 : Math.random() * 6; if (kind === 'chest') m.scale.setScalar(o.big ? 3.2 : 2.5); else if (kind === 'wreck') m.scale.setScalar(1.4); this.scene.add(m); this.loot.push({ m, kind, t: this.t, p: Math.random() * 6, ...o }); }
   makeLane(color) {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 32;
-    const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 128, 0);
-    gr.addColorStop(0, '#fff0'); gr.addColorStop(0.08, '#fff9'); gr.addColorStop(0.8, '#fff7'); gr.addColorStop(1, '#fff0');
-    x.fillStyle = gr; x.fillRect(0, 0, 128, 32); x.globalAlpha = 0.9; x.fillRect(0, 0, 128, 2); x.fillRect(0, 30, 128, 2);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ map: Voyage.laneTex ??= new THREE.CanvasTexture(c), color, transparent: true, depthWrite: false, opacity: 0.8 }));
-    m.position.y = 0.3; m.renderOrder = 2; m.visible = false; this.scene.add(m);
+    const m = new THREE.Mesh(Voyage.laneGeo ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uTime: shared.uTime, tint: { value: new THREE.Color(color) }, size: { value: new THREE.Vector2(1, 1) }, load: { value: 1 }, on: { value: 1 } },
+      vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      // đo bằng mét: x dọc làn từ mạn tàu ra, y ngang làn. load 0..1: pháo nạp tới đâu làn sáng tới đó
+      fragmentShader: /* glsl */`uniform float uTime, load, on; uniform vec3 tint; uniform vec2 size; varying vec2 vU;
+        void main(){
+          vec2 p = vec2(vU.x * size.x, abs(vU.y - 0.5) * size.y); float half_w = size.y * 0.5, rim = half_w - p.y, far = size.x - p.x;
+          float inn = smoothstep(0.0, 5.0, p.x), out_ = smoothstep(0.0, 3.2, far), ready = 1.0 - smoothstep(load - 0.02, load + 0.02, vU.x);
+          float fill = 0.12 + 0.2 * vU.x, line = 1.0 - smoothstep(0.1, 0.24, abs(rim - 0.2)), halo = exp(-rim * 1.6) * 0.3;
+          // mũi tên mảnh trôi dần về phía đích
+          float v = fract((p.x + p.y * 0.55) / 7.0 - uTime * 0.85), arrow = smoothstep(0.86, 0.95, v) * (1.0 - smoothstep(0.96, 1.0, v)) * smoothstep(0.5, 1.4, rim) * (0.25 + 0.4 * vU.x);
+          float a = (fill + halo + line * 0.75 + arrow * ready) * inn * out_ * mix(0.45, 1.0, ready) * on;
+          gl_FragColor = vec4(mix(tint, vec3(1.0), line * 0.35 + arrow * 0.4) * (0.75 + 0.35 * line), clamp(a, 0.0, 0.95));
+        }`,
+    }));
+    m.renderOrder = 2; m.visible = false; this.scene.add(m);
     return m;
   }
-  setLane(m, from, a, len, w) { m.position.set(from.x, 0.45, from.z); m.rotation.y = -a; m.scale.set(len, 1, w); }
+  setLane(m, from, a, len, w, load = 1, on = 1) { const u = m.material.uniforms; m.position.set(from.x, 0.45, from.z); m.rotation.y = -a; m.scale.set(len, 1, w); u.size.value.set(len, w); u.load.value = load; u.on.value = on; }
+  /** Chỗ loạt đạn sẽ rơi: vành ngắm dẹt theo bề ngang làn. */
+  setSpot(x, z, a, w, on) { const m = this.spot; m.position.set(x, 0.5, z); m.rotation.y = -a; m.scale.set(2.6, 1, Math.max(2.6, w * 0.5)); m.material.opacity = on; }
 
   // ------------------------------------------------------------ bắn
   /** Hướng a so với mạn tàu v: bao nhiêu khẩu với tới, làn đạn rộng bao nhiêu. */
@@ -109,7 +122,7 @@ export class Voyage {
     const { n, w } = this.broad(v, a), c = Math.cos(a), s = Math.sin(a), T = Math.max(0.35, dist / BALL), ex = v.W * 0.5;
     for (let i = 0; i < n; i++) {
       const o = n > 1 ? (i / (n - 1) - 0.5) * w : 0, x = v.pos.x - s * o + c * ex, z = v.pos.z + c * o + s * ex, y = v.H * 0.75, m = new THREE.Mesh(this.fx.ballGeo, foe ? this.fx.hotMat : this.fx.ballMat), sc = foe ? 0.03 : 0.012;
-      const b = { m, foe, own: v, dmg: v.k.dmg * (0.85 + Math.random() * 0.3), wait: i * 0.055, p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(c * BALL + (Math.random() - 0.5) * BALL * sc * 2, (GRAV * T) / 2 - (y - 1) / T, s * BALL + (Math.random() - 0.5) * BALL * sc * 2), t: 0 };
+      const b = { m, foe, own: v, dmg: v.k.dmg * (0.85 + Math.random() * 0.3), wait: 0.001 + i * 0.055, p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(c * BALL + (Math.random() - 0.5) * BALL * sc * 2, (GRAV * T) / 2 - (y - 1) / T, s * BALL + (Math.random() - 0.5) * BALL * sc * 2), t: 0 };
       m.position.copy(b.p); m.visible = false; m.castShadow = true; this.scene.add(m); this.balls.push(b);
     }
     v.kick = (Math.sin(wrap(a - v.h)) > 0 ? -1 : 1) * 0.05 * Math.min(1.6, n / 3);
@@ -160,7 +173,7 @@ export class Voyage {
   /** Tàu cướp cuối vừa chìm mà Kael đã rời biển thì việc vẫn tính là xong. */
   claim() { if (this.job && !this.lost && !this.crew(this.gang).length) this.won(); }
   sunk() {
-    this.claim(); this.over = true; this.lane.visible = false; for (const f of this.foes) f.lane.visible = false;
+    this.claim(); this.over = true; this.lane.visible = this.spot.visible = false; for (const f of this.foes) f.lane.visible = false;
     this.hud.big('Tàu chìm!', 'Dân chài vớt cậu lên và kéo tàu về bến.', 4);
     this.after(3.4, () => this.o.onEnd({ how: 'sunk', hp: 0, ...this.log() }));
   }
@@ -170,7 +183,7 @@ export class Voyage {
   dock() {
     if (this.over) return;
     this.claim();
-    this.over = this.docking = true; this.lane.visible = false; this.near = null; this.hud.hide(); this.from = { x: this.me.pos.x, z: this.me.pos.z, h: wrap(this.me.h), t: 0 };
+    this.over = this.docking = true; this.lane.visible = this.spot.visible = false; this.near = null; this.hud.hide(); this.from = { x: this.me.pos.x, z: this.me.pos.z, h: wrap(this.me.h), t: 0 };
     if (this.from.h > 1.57) this.from.h -= 6.283;        // xoay mũi ra phía nước, không quét qua bãi cát
   }
 
@@ -226,7 +239,8 @@ export class Voyage {
     const a = Math.atan2(to.z - me.pos.z, to.x - me.pos.x), dist = Math.min(70, Math.max(9, Math.hypot(to.z - me.pos.z, to.x - me.pos.x))), { w } = this.broad(me, a);
     // trong vịnh toàn nhà và thuyền dân: cất pháo
     this.lane.visible = !port && this.k > 0.9;
-    this.setLane(this.lane, me.pos, a, dist + 5, w + 1.6); this.lane.material.opacity = me.wait > 0 ? 0.3 : 0.75;
+    this.setLane(this.lane, me.pos, a, dist + 5, w + 1.6, me.wait > 0 ? 1 - me.wait / this.stat.reload : 1.1);
+    this.spot.visible = this.lane.visible; this.setSpot(me.pos.x + Math.cos(a) * dist, me.pos.z + Math.sin(a) * dist, a, w + 1.6, me.wait > 0 ? 0.35 : 0.85);
     if (this.lane.visible && me.wait <= 0 && (g.mouse.left || g.down('Space'))) { me.wait = this.stat.reload; this.volley(me, a, dist, false); }
   }
   think(f, dt) {
@@ -259,7 +273,7 @@ export class Voyage {
     // báo trước: làn đỏ hiện nửa giây rồi mới khai hoả
     if (f.aim) {
       f.aim.t -= dt;
-      this.setLane(f.lane, f.pos, f.aim.a, f.aim.d + 4, f.aim.w + 1); f.lane.visible = true; f.lane.material.opacity = 0.35 + 0.35 * Math.sin(f.aim.t * 26) ** 2;
+      this.setLane(f.lane, f.pos, f.aim.a, f.aim.d + 4, f.aim.w + 1, 1.1 - f.aim.t / 0.6, 0.8 + 0.2 * Math.sin(f.aim.t * 26)); f.lane.visible = true;
       if (f.aim.t <= 0) { this.volley(f, f.aim.a, f.aim.d, true); f.aim = null; f.lane.visible = false; f.wait = k.reload * (0.9 + Math.random() * 0.35); }
     } else if (f.wait <= 0 && d < k.range && Math.abs(Math.sin(wrap(to - f.h))) > (k.guns === 1 ? 0.1 : 0.55)) {
       const T = d / BALL + 0.6, miss = 2.5 + Math.random() * 3.5, x = prey.pos.x + prey.vel.x * T * 0.8 + (Math.random() - 0.5) * miss * 2, z = prey.pos.z + prey.vel.z * T * 0.8 + (Math.random() - 0.5) * miss * 2, a = Math.atan2(z - f.pos.z, x - f.pos.x);
@@ -297,7 +311,7 @@ export class Voyage {
   fly(dt) {
     for (let i = this.balls.length - 1; i >= 0; i--) {
       const b = this.balls[i];
-      if (b.wait > 0) { if ((b.wait -= dt) > 0) continue; b.m.visible = true; const a = Math.atan2(b.v.z, b.v.x); this.fx.muzzle(b.p.x, b.p.y, b.p.z, a, 0.9); seaShot('gun', this.loud(b.p) * 0.9); }
+      if (b.wait > 0) { if ((b.wait -= dt) > 0) continue; b.m.visible = true; b.tail = this.fx.trail(b.foe); b.tail.add(b.p); const a = Math.atan2(b.v.z, b.v.x); this.fx.muzzle(b.p.x, b.p.y, b.p.z, a, 0.9); seaShot('gun', this.loud(b.p) * 0.9); }
       // chia nhỏ bước để đạn không xuyên qua tàu nhỏ
       let gone = false;
       for (let n = 0; n < 3 && !gone; n++) {
@@ -306,18 +320,19 @@ export class Voyage {
         if (!gone && b.p.y < 0.1) { gone = true; if (shoreAt(b.p.x, b.p.z) > 0) { this.fx.splash(b.p.x, b.p.z); seaShot('splash', this.loud(b.p) * 0.5); } else this.fx.puff('dark', b.p.x, 1, b.p.z, { s1: 2.4, life: 0.6 }); }
         if (!gone && b.p.y < 4 && shoreAt(b.p.x, b.p.z) < -2) { gone = true; this.fx.puff('white', b.p.x, b.p.y, b.p.z, { s1: 3, life: 0.6 }); }
       }
-      if (gone) { b.m.removeFromParent(); this.balls.splice(i, 1); } else b.m.position.copy(b.p);
+      b.tail.add(b.p);
+      if (gone) { b.tail.end(); b.m.removeFromParent(); this.balls.splice(i, 1); } else b.m.position.copy(b.p);
     }
   }
   /** Đạn cối: vòng đỏ hiện trên mặt nước chỗ đạn sắp rơi. */
   mortar(dt) {
     for (let i = this.bombs.length - 1; i >= 0; i--) {
       const b = this.bombs[i];
-      if (!b.m) { b.m = new THREE.Mesh(this.fx.ballGeo, this.fx.hotMat); b.m.scale.setScalar(1.9); this.scene.add(b.m); this.fx.ripple(b.x, b.z, 7, 5.5, b.T, 0xff5a3c, true); this.fx.muzzle(b.from.x, 4, b.from.z, 0, 1.2); seaShot('gun', this.loud(b.from)); }
+      if (!b.m) { b.m = new THREE.Mesh(this.fx.ballGeo, this.fx.hotMat); b.m.scale.setScalar(1.9); this.scene.add(b.m); b.tail = this.fx.trail(true); this.fx.ripple(b.x, b.z, 7, 5.5, b.T, 0xff5a3c, true); this.fx.muzzle(b.from.x, 4, b.from.z, 0, 1.2); seaShot('gun', this.loud(b.from)); }
       b.t += dt; const k = Math.min(1, b.t / b.T);
-      b.m.position.set(b.from.x + (b.x - b.from.x) * k, 3 + Math.sin(k * Math.PI) * 24, b.from.z + (b.z - b.from.z) * k);
+      b.m.position.set(b.from.x + (b.x - b.from.x) * k, 3 + Math.sin(k * Math.PI) * 24, b.from.z + (b.z - b.from.z) * k); b.tail.add(b.m.position);
       if (k < 1) continue;
-      this.fx.splash(b.x, b.z, 2.1); this.fx.blast(b.x, 1, b.z, 1.4); seaShot('hit', this.loud(b.m.position)); b.m.removeFromParent(); this.bombs.splice(i, 1);
+      this.fx.splash(b.x, b.z, 2.1); this.fx.blast(b.x, 1, b.z, 1.4); seaShot('hit', this.loud(b.m.position)); b.tail.end(); b.m.removeFromParent(); this.bombs.splice(i, 1);
       for (const v of [this.me, this.ally]) if (v && v.inside(b.x, b.z, 4)) this.hurt(v, b.dmg, v.at(0, 0, 4));
     }
   }
@@ -411,6 +426,7 @@ export class Voyage {
     this.hud.free(); this.field.dispose();
     isles().removeFromParent();
     // hình tàu, đồ trôi dùng chung với chỗ khác bị dọn ở đây thì lần vẽ sau tự nạp lại lên card
+    for (const q of this.fx.spare) q.m.geometry.dispose();
     this.scene.traverse((o) => o.geometry?.dispose()); this.scene.removeFromParent();
     g.resize();
   }

@@ -18,12 +18,25 @@ const arts = () => art ??= {
   fire: puffTex('#f59a2e', '#ffe98a', '#a8361c', 31),
   star: draw(96, 96, (c) => { c.translate(48, 48); for (const [col, R, r] of [['#ffb03a', 46, 20], ['#fff4b8', 32, 14]]) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 20; i++) { const a = (i / 20) * PI * 2, q = i % 2 ? r : R * (0.75 + 0.25 * Math.cos(i * 2.3)); c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.fill(); } }),
   drop: draw(64, 96, (c) => { for (const [col, k] of [['#bfe6ea', 1], ['#f4ffff', 0.6]]) { c.fillStyle = col; for (let i = -3; i <= 3; i++) { const h = (88 - Math.abs(i) * 17) * k; c.beginPath(); c.ellipse(32 + i * 7.5, 94 - h / 2, 4.5 * k + 1.5, h / 2, i * 0.09, 0, 7); c.fill(); } } }),
-  ring: draw(96, 96, (c) => { c.strokeStyle = '#eafcfb'; c.lineWidth = 7; c.beginPath(); c.arc(48, 48, 39, 0, 7); c.stroke(); c.lineWidth = 2; c.beginPath(); c.arc(48, 48, 28, 0, 7); c.stroke(); }),
+  // vòng nước loang: nét đứt, dày mỏng khác nhau, hai mép mềm
+  ring: draw(256, 256, (c) => { c.lineCap = 'round'; for (const [r, w, a, n] of [[106, 20, 0.12, 1], [106, 9, 0.55, 9], [104, 4, 0.95, 13], [80, 5, 0.3, 7]]) for (let i = 0; i < n; i++) { const t = (i / n) * PI * 2 + r; c.strokeStyle = `rgba(236,252,250,${a * (0.55 + 0.45 * Math.sin(i * 4.7))})`; c.lineWidth = w * (0.7 + 0.3 * Math.sin(i * 2.9)); c.beginPath(); c.arc(128, 128, r + Math.sin(i * 3.1) * 2, t, t + (PI * 2 / n) * (n > 1 ? 0.72 : 1)); c.stroke(); } }),
+  // vòng báo đạn cối: hai vành và bốn vạch ngắm
+  mark: draw(256, 256, (c) => { const g = c.createRadialGradient(128, 128, 20, 128, 128, 112); g.addColorStop(0, 'rgba(255,255,255,.05)'); g.addColorStop(1, 'rgba(255,255,255,.45)'); c.fillStyle = g; c.beginPath(); c.arc(128, 128, 112, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 7; c.beginPath(); c.arc(128, 128, 112, 0, 7); c.stroke(); c.lineWidth = 3; c.setLineDash([16, 10]); c.beginPath(); c.arc(128, 128, 92, 0, 7); c.stroke(); c.setLineDash([]); c.lineWidth = 7; for (let i = 0; i < 4; i++) { const x = Math.cos(i * PI / 2), y = Math.sin(i * PI / 2); c.beginPath(); c.moveTo(128 + x * 74, 128 + y * 74); c.lineTo(128 + x * 122, 128 + y * 122); c.stroke(); } }),
+  glow: draw(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.25, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }),
 };
+
+const TRAIL = 26, TAIL = 0.42;
+const trailGeo = () => { const g = new THREE.BufferGeometry(), n = TRAIL * 2, ix = [], e = new Float32Array(n); for (let i = 0; i < n; i++) e[i] = i % 2 ? 1 : -1; for (let i = 0; i < TRAIL - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); for (const [k, m] of [['position', 3], ['dir', 3], ['age', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * m), m).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('side', new THREE.BufferAttribute(e, 1)); g.setIndex(ix); return g; };
+/** Vệt đạn: dải thon luôn quay mặt về máy quay, đầu rực lửa, đuôi hoá khói mỏng. */
+const trailMat = (foe) => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { hot: { value: new THREE.Color(...(foe ? [2.2, 0.32, 0.1] : [2, 1.15, 0.38])) }, wide: { value: foe ? 0.5 : 0.46 } },
+  vertexShader: 'attribute vec3 dir; attribute float age, side; uniform float wide; varying vec2 vT; void main(){ vT = vec2(age, side); vec4 v = modelViewMatrix * vec4(position, 1.0); vec3 d = normalize((modelViewMatrix * vec4(dir, 0.0)).xyz + 1e-5), n = normalize(cross(d, normalize(v.xyz))); v.xyz += n * side * wide * (age < 0.12 ? 0.55 + age * 3.75 : 1.0 - (age - 0.12) * 0.55); gl_Position = projectionMatrix * v; }',
+  fragmentShader: 'uniform vec3 hot; varying vec2 vT; void main(){ float a = vT.x, x = abs(vT.y), core = 1.0 - smoothstep(0.0, 0.55, x), fire = 1.0 - smoothstep(0.0, 0.5, a); vec3 c = mix(vec3(0.55, 0.6, 0.62), mix(hot, vec3(2.4, 2.1, 1.5), core * fire), fire); gl_FragColor = vec4(c, (1.0 - smoothstep(0.35, 1.0, x)) * (1.0 - a) * (0.35 + 0.65 * fire)); }',
+});
 
 export class Fx {
   constructor(scene) {
-    this.scene = scene; this.live = []; this.pool = []; this.flat = [];
+    this.scene = scene; this.live = []; this.pool = []; this.flat = []; this.trails = []; this.spare = [];
     this.ballGeo = new THREE.IcosahedronGeometry(0.42, 1);
     this.ballMat = new THREE.MeshStandardMaterial({ color: 0x1c1a20, roughness: 0.5 });
     this.hotMat = new THREE.MeshStandardMaterial({ color: 0x2a1512, emissive: 0xc8401a, emissiveIntensity: 1.2 });
@@ -38,6 +51,22 @@ export class Fx {
     s.material.map = arts()[kind]; s.material.rotation = o.rot ?? Math.random() * 6; s.visible = false;
     s.position.set(x, y, z); s.renderOrder = 5;
     this.live.push({ s, t: -(o.wait ?? 0), life: o.life ?? 1, s0: o.s0 ?? 1, s1: o.s1 ?? 3, v: o.v ?? [0, 1, 0], a: o.a ?? 1, spin: o.spin ?? 0, tall: o.tall ?? 1 });
+  }
+  /** Vệt bay của một viên đạn: gọi add(vị trí) mỗi khung, end() khi đạn chạm đích thì vệt tự tan. */
+  trail(foe) {
+    const q = this.spare.pop() ?? { m: new THREE.Mesh(trailGeo()), g: new THREE.Sprite(), pts: [] }, col = foe ? 0xff5a22 : 0xffb84a;
+    q.m.material = Fx[foe ? 'trailFoe' : 'trailMine'] ??= trailMat(foe); q.g.material = Fx[foe ? 'glowFoe' : 'glowMine'] ??= new THREE.SpriteMaterial({ map: arts().glow, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    q.m.frustumCulled = false; q.m.renderOrder = 4; q.g.renderOrder = 4; q.g.scale.setScalar(foe ? 2.8 : 2.4); q.g.visible = false; q.pts.length = 0; q.done = false;
+    q.add = (p) => { q.pts.unshift({ x: p.x, y: p.y, z: p.z, t: 0 }); if (q.pts.length > TRAIL) q.pts.pop(); q.g.position.copy(p); q.g.visible = true; };
+    q.end = () => { q.done = true; q.g.visible = false; };
+    this.scene.add(q.m, q.g); this.trails.push(q);
+    return q;
+  }
+  comet(q, dt) {
+    const { position: P, dir: D, age: A } = q.m.geometry.attributes, n = q.pts.length;
+    for (const p of q.pts) p.t += dt;
+    for (let i = 0; i < TRAIL; i++) { const p = q.pts[Math.min(i, n - 1)], a = q.pts[Math.max(0, Math.min(i, n - 1) - 1)], b = q.pts[Math.min(i + 1, n - 1)]; for (const j of [i * 2, i * 2 + 1]) { P.setXYZ(j, p.x, p.y, p.z); D.setXYZ(j, a.x - b.x, a.y - b.y, a.z - b.z); A.setX(j, i >= n ? 1 : Math.min(1, p.t / TAIL)); } }
+    P.needsUpdate = D.needsUpdate = A.needsUpdate = true;
   }
   muzzle(x, y, z, a, k = 1) {
     const c = Math.cos(a), s = Math.sin(a);
@@ -63,10 +92,12 @@ export class Fx {
   }
   /** Vòng sóng loang trên mặt nước; col: vòng báo trước chỗ đạn cối rơi. */
   ripple(x, z, r0, r1, life, col, inner) {
-    const m = new THREE.Mesh(Fx.disc ??= new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: arts().ring, transparent: true, depthWrite: false, color: col ?? 0xffffff }));
+    const m = new THREE.Mesh(Fx.disc ??= new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: inner ? arts().mark : arts().ring, transparent: true, depthWrite: false, color: col ?? 0xffffff }));
     m.position.set(x, 0.38, z); m.renderOrder = 1; this.scene.add(m);
     this.flat.push({ m, t: 0, r0, r1, life, keep: !!inner });
   }
+  /** Vành ngắm nằm trên mặt nước. */
+  disc(col) { const m = new THREE.Mesh(Fx.disc ??= new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: arts().mark, transparent: true, depthWrite: false, color: col })); m.renderOrder = 2; m.visible = false; this.scene.add(m); return m; }
   /** Chim hải âu lượn vòng quanh điểm nhìn. */
   flock(n) {
     const wing = (up) => draw(48, 24, (c) => { c.strokeStyle = '#59646e'; c.lineCap = 'round'; const w = (l, col) => { c.strokeStyle = col; c.lineWidth = l; c.beginPath(); c.moveTo(3, up ? 4 : 15); c.quadraticCurveTo(14, up ? 9 : 5, 24, 14); c.quadraticCurveTo(34, up ? 9 : 5, 45, up ? 4 : 15); c.stroke(); }; w(6, '#6c7780'); w(4, '#fbfdfc'); c.fillStyle = '#fbfdfc'; c.beginPath(); c.ellipse(24, 15, 3, 5, 0, 0, 7); c.fill(); c.fillStyle = '#e8a33a'; c.fillRect(23, 19, 2, 3); });
@@ -74,6 +105,10 @@ export class Fx {
     return Array.from({ length: n }, (_, i) => { const s = new THREE.Sprite(mats[0]); s.scale.set(2.5, 1.25, 1); s.renderOrder = 7; this.scene.add(s); return { s, mats, a: Math.random() * 6.28, r: 14 + Math.random() * 42, w: (0.12 + Math.random() * 0.14) * (i % 2 ? 1 : -1), h: 13 + Math.random() * 7, ox: (Math.random() - 0.5) * 70, oz: (Math.random() - 0.5) * 50, x: null, z: 0 }; });
   }
   update(dt, eye, time) {
+    for (let i = this.trails.length - 1; i >= 0; i--) {
+      const q = this.trails[i]; q.m.visible = q.pts.length > 1; if (q.m.visible) this.comet(q, dt);
+      if (q.done && (!q.pts.length || q.pts[0].t > TAIL)) { q.m.removeFromParent(); q.g.removeFromParent(); this.trails.splice(i, 1); this.spare.push(q); }
+    }
     for (let i = this.live.length - 1; i >= 0; i--) {
       const q = this.live[i]; q.t += dt;
       if (q.t < 0) continue;
