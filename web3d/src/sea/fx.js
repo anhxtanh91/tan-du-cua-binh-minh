@@ -119,7 +119,7 @@ export class Fx {
       q.s.position.x += q.v[0] * dt * (1 - k); q.s.position.y += q.v[1] * dt; q.s.position.z += q.v[2] * dt * (1 - k);
       q.s.material.opacity = q.a * (k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4);
     }
-    for (let i = this.flat.length - 1; i >= 0; i--) { const q = this.flat[i]; q.t += dt; const k = q.t / q.life; if (k >= 1) { q.m.removeFromParent(); q.m.material.dispose(); this.flat.splice(i, 1); continue; } q.m.scale.setScalar(q.r0 + (q.r1 - q.r0) * (q.keep ? k : 1 - (1 - k) ** 2)); q.m.material.opacity = q.keep ? 0.55 + 0.4 * Math.sin(q.t * 14) : 0.8 * (1 - k); }
+    for (let i = this.flat.length - 1; i >= 0; i--) { const q = this.flat[i]; q.t += dt; const k = q.t / q.life; if (k >= 1) { q.m.removeFromParent(); q.m.material.dispose(); this.flat.splice(i, 1); continue; } q.m.scale.setScalar(q.r0 + (q.r1 - q.r0) * (q.keep ? k : 1 - (1 - k) ** 2)); q.m.material.opacity = q.keep ? 0.82 + 0.18 * Math.sin(q.t * 14) : 0.8 * (1 - k); }
     for (let i = this.planks.length - 1; i >= 0; i--) { const q = this.planks[i]; q.t += dt; if (q.t > 4) { q.m.removeFromParent(); this.planks.splice(i, 1); continue; } if (q.m.position.y > 0.1 || q.v.y > 0) { q.v.y -= 18 * dt; q.m.position.addScaledVector(q.v, dt); q.m.rotation.set(q.r * q.t, q.t * 3, q.r); } else { q.m.position.y = q.t > 3 ? -(q.t - 3) * 0.4 : 0.08; q.m.rotation.set(0, q.r, 0); } }
     for (const b of this.gulls) {
       b.a += b.w * dt;

@@ -103,7 +103,7 @@ export class Voyage {
           float inn = smoothstep(0.0, 5.0, p.x), out_ = smoothstep(0.0, 3.2, far), ready = 1.0 - smoothstep(load - 0.02, load + 0.02, vU.x);
           float fill = 0.12 + 0.2 * vU.x, line = 1.0 - smoothstep(0.1, 0.24, abs(rim - 0.2)), halo = exp(-rim * 1.6) * 0.3;
           // mũi tên mảnh trôi dần về phía đích
-          float v = fract((p.x + p.y * 0.55) / 7.0 - uTime * 0.85), arrow = smoothstep(0.86, 0.95, v) * (1.0 - smoothstep(0.96, 1.0, v)) * smoothstep(0.5, 1.4, rim) * (0.25 + 0.4 * vU.x);
+          float v = fract((p.x + p.y * 0.55) / 7.0 - uTime * 0.85), arrow = smoothstep(0.86, 0.95, v) * (1.0 - smoothstep(0.96, 1.0, v)) * smoothstep(0.5, 1.4, rim) * (0.12 + 0.3 * vU.x);
           float a = (fill + halo + line * 0.75 + arrow * ready) * inn * out_ * mix(0.45, 1.0, ready) * on;
           gl_FragColor = vec4(mix(tint, vec3(1.0), line * 0.35 + arrow * 0.4) * (0.75 + 0.35 * line), clamp(a, 0.0, 0.95));
         }`,
@@ -328,7 +328,7 @@ export class Voyage {
   mortar(dt) {
     for (let i = this.bombs.length - 1; i >= 0; i--) {
       const b = this.bombs[i];
-      if (!b.m) { b.m = new THREE.Mesh(this.fx.ballGeo, this.fx.hotMat); b.m.scale.setScalar(1.9); this.scene.add(b.m); b.tail = this.fx.trail(true); this.fx.ripple(b.x, b.z, 7, 5.5, b.T, 0xff5a3c, true); this.fx.muzzle(b.from.x, 4, b.from.z, 0, 1.2); seaShot('gun', this.loud(b.from)); }
+      if (!b.m) { b.m = new THREE.Mesh(this.fx.ballGeo, this.fx.hotMat); b.m.scale.setScalar(1.9); this.scene.add(b.m); b.tail = this.fx.trail(true); this.fx.ripple(b.x, b.z, 7, 5.5, b.T, 0xff1e08, true); this.fx.muzzle(b.from.x, 4, b.from.z, 0, 1.2); seaShot('gun', this.loud(b.from)); }
       b.t += dt; const k = Math.min(1, b.t / b.T);
       b.m.position.set(b.from.x + (b.x - b.from.x) * k, 3 + Math.sin(k * Math.PI) * 24, b.from.z + (b.z - b.from.z) * k); b.tail.add(b.m.position);
       if (k < 1) continue;
@@ -363,7 +363,7 @@ export class Voyage {
     if (got.gold) lines.push([`+${got.gold} vàng`, '']);
     for (const k in got.items) lines.push([`+${got.items[k]} ${ITEMS[k].name}`, 'item']);
     if (got.fix) { const n = Math.min(me.max - me.hp, Math.ceil(me.max * got.fix)); if (n >= 1) { me.hp += n; lines.push([`+${Math.round(n)} vỏ tàu`, 'heal']); } else { got.gold += 6; if (lines[0]?.[1] === '') lines[0][0] = `+${got.gold} vàng`; else lines.unshift(['+6 vàng', '']); } }
-    lines.forEach(([t, c], i) => { const p = me.at(0, 0, 7); p.z += i * 2.6; this.hud.num(t, p, c, 1.5, 2.2); });
+    lines.forEach(([t, c], i) => { const p = me.at(0, 0, 7); p.z += i * 3; this.hud.num(t, p, c, 1.5, 2.2); });
     seaShot('splash', 0.35); this.ch.host._play_sfx('clang', -12, 1.7);
     this.o.onEarn(got.gold, got.items);
   }
