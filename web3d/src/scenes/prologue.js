@@ -955,7 +955,7 @@ export class Prologue {
       if (e.spr.root.visible) g.tween(e.spr.root, 'scale', V3(1.3, 0.05, 1), 0.35).then(() => { e.spr.root.visible = false; });
     }
     const root = this.malakor.root, home = root.position.x;
-    await this.finisher.play({ pos: () => root.position, tall: 2.5, tint: (r, g, b) => (r === null ? this.malakor.tint(1, 1, 1) : this.malakor.tint(r, g, b)), shift: (x) => { root.position.x = home + x; }, mesh: () => this.malakor.mesh, hide: () => { root.visible = false; } });
+    await this.finisher.play({ pos: () => root.position, tall: 2.5, tint: (r, g, b) => (r === null ? this.malakor.tint(1, 1, 1) : this.malakor.tint(r, g, b)), shift: (x) => { root.position.x = home + x; }, gore: 'quỷ', mesh: () => this.malakor.mesh, hide: () => { root.visible = false; } });
     const mp = this.malakor.root.position;
     this.camTarget = mp.clone().add(V3(0, -0.95, 2.3));
     this.sfx('clang', 0, 0.6);

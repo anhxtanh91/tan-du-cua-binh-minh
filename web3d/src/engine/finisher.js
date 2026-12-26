@@ -4,7 +4,8 @@
 // Trùm còn sống để nói chuyện (foe.spared) thì dùng kiểu "tha": Kael dừng lưỡi kiếm lại, trùm quỵ xuống, không nổ.
 // Mốc thời gian tính bằng giây THẬT (game.real), còn mọi thứ khác trong cảnh chạy theo game.slow.
 import * as THREE from 'three';
-import { Halves } from './cut.js';
+import { Halves, waist } from './cut.js';
+import { Blood } from './gore.js';
 
 const TAIL = 1.15, BACK = [1.05, 1.75], CALM = 0.05, FAR = 80; // sau khi trùm đứt đôi (hai nửa đổ xong sau chừng 1,3 giây): bao lâu thì trả lại điều khiển, máy quay nhả ra lúc nào
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
@@ -21,14 +22,16 @@ export class Finisher {
    */
   constructor(a) { this.a = a; this.fx = []; this.bodies = []; }
 
-  /** foe: { pos(): chân trùm, tall: chiều cao (m), spared, mesh(): lưới hình trùm, base(): ma trận chỗ đứng thật của hình, hide(): cất hình trùm đi (thay bằng hai nửa), tint(r, g, b) hoặc null để trả màu cũ, shift(x), kneel(0..1) }. Xong khi thời gian chạy lại bình thường. */
+  /** foe: { pos(): chân trùm, tall: chiều cao (m), spared, gore: chất máu (khoá TONES trong gore.js), mesh(): lưới hình trùm, base(): ma trận chỗ đứng thật của hình, hide(): cất hình trùm đi (thay bằng hai nửa), tint(r, g, b) hoặc null để trả màu cũ, shift(x), kneel(0..1) }. Xong khi thời gian chạy lại bình thường. */
   play(foe, style) {
     if (this.on) return Promise.resolve();
     const { a } = this, k = a.kael(), f = foe.pos(), d = V(f.x - k.x, 0, f.z - k.z);
     if (d.length() < 0.05) d.set(1, 0, 0);
     d.normalize();
     const name = foe.spared ? 'tha' : STYLES[style] ? style : draw();
-    Object.assign(this, { on: true, foe, d, t: 0, did: {}, ghost: 0, sh: 0.12, at: V(f.x, f.y, f.z), tall: foe.tall ?? 1.9, up: 0, hurt: null, name, s: STYLES[name] });
+    Object.assign(this, { on: true, foe, d, t: 0, did: {}, ghost: 0, sh: 0.12, at: V(f.x, f.y, f.z), tall: foe.tall ?? 1.9, up: 0, hurt: null, blood: null, name, s: STYLES[name] });
+    const m = foe.mesh?.();
+    this.waist = (m && waist(m, foe.base?.() ?? m.matrixWorld)) ?? f.y + this.tall * 0.52;
     a.dir(d.x, d.z);
     a.bars(true);
     this.clean(true);
@@ -53,17 +56,18 @@ export class Finisher {
     this.print(dt, 0.05);
   }
   lift(y) { this.up = y; this.a.lift(y); }
-  get mid() { return V(this.at.x, this.at.y + this.tall * 0.52, this.at.z); }
+  get mid() { return V(this.at.x, this.waist, this.at.z); }
   /** Ánh loé trên lưỡi kiếm. */
   glint(t, size = 1.1) { if (this.once(`glint${t}`, t)) { const p = this.a.kael(), { d } = this; this.a.sfx('clang', -8, 2.1); this.star(V(p.x - d.x * 0.35, p.y + 1.5 + this.up, p.z + 0.3), size, 0.45); } }
-  /** Một nhát trúng: vệt sáng nghiêng góc ang (radian) qua thân trùm, giữ tới lúc trùm đứt đôi. big: nhát quyết định. */
+  /** Một nhát trúng: vệt sáng loé nghiêng góc ang (radian) qua thân trùm rồi để lại vết thương. big: nhát quyết định. */
   hit(key, t, ang, big = true) {
     if (!this.once(key, t)) return;
     const { a, at, d, mid } = this;
     this.hurt ??= this.t;
     if (big) this.ang = ang;
-    this.line(mid, ang, this.foe.spared ? 0.55 : this.s.brk - this.t + 0.12, big ? 1 : 0.6);
-    a.burst(mid, big ? 0.9 : 0.7, big ? 12 : 5); // vài tia lửa thép, không phải vụ nổ
+    this.line(mid, ang, this.foe.spared ? 0.55 : big ? 0.45 : 0.25, big ? 1 : 0.6);
+    if (!this.foe.spared) this.wound(mid, ang, big);
+    if (this.foe.spared || this.foe.gore === 'đá') a.burst(mid, big ? 0.9 : 0.7, big ? 12 : 5); // tia lửa thép; trùm khác thì máu bắn ra
     a.sfx('clang', big ? 1 : -5, big ? 0.5 : 1.1 + 0.25 * Math.random());
     this.sh = Math.max(this.sh, big ? 0.3 : 0.1);
     if (!big) return;
@@ -71,13 +75,26 @@ export class Finisher {
     this.flash('#fff3d8', 0.75, 0.35);
     a.word(V(at.x, at.y + this.tall + 0.55, at.z), this.s.word ?? 'KẾT LIỄU!');
   }
+  /** Vết thương đỏ ở lại sau ánh kiếm, máu toé ra theo chiều lưỡi kiếm. */
+  wound(p, ang, big) {
+    const src = this.foe.mesh();
+    if (!this.blood) this.bodies.push(this.blood = new Blood(this.a.scene, this.at, this.foe.gore, !!src?.material.isMeshLambertMaterial));
+    const s = this.d.x < 0 ? -1 : 1, c = Math.cos(ang), v = V(Math.abs(c) < 0.1 ? 0.25 * s : Math.abs(c) * s, Math.max(0.25, Math.abs(Math.sin(ang)) * 0.8), 0.15);
+    if (!big) p = p.clone().add(V((Math.random() - 0.5) * this.tall * 0.3, (Math.random() - 0.5) * this.tall * 0.35)); // nhát phụ mỗi nhát một chỗ
+    this.blood.spray(p, v, big ? 126 : 36, (big ? 4.4 : 3) + this.tall * 0.4, big ? 0.38 : 0.3);
+    const m = this.glow(this.tall * (big ? 0.85 : 0.55), this.tall * (big ? 0.075 : 0.05), streak()), life = this.s.brk - this.t;
+    Object.assign(m.material, { blending: THREE.NormalBlending, color: new THREE.Color(this.blood.tone.drop[2]) });
+    m.position.copy(p); m.renderOrder = 7;
+    m.quaternion.copy(this.a.camera.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), ang));
+    this.add(m, life, () => {});
+  }
   arc(size, tilt, roll, dir = this.d) { this.a.slash(this.at, dir, (3.4 + this.tall * 0.6) * size, tilt, roll); }
 
   /** Gọi đầu mỗi khung hình, trước khi cảnh chạy. real: giây thật. */
   update(real) {
     this.fade(real);
     const k0 = this.a.kael();
-    this.bodies = this.bodies.filter((b) => { b.update(real); if (Math.hypot(b.at.x - k0.x, b.at.z - k0.z) < FAR) return true; b.free(); return false; });
+    this.bodies = this.bodies.filter((b) => { b.update(b === this.blood && this.on ? real * clamp(this.a.game.slow * 1.4, 0.3, 1) : real); if (Math.hypot(b.at.x - k0.x, b.at.z - k0.z) < FAR) return true; b.free(); return false; });
     if (!this.on) return;
     const { a, foe, s } = this, t = (this.t += real), { brk } = s;
     this.sh = Math.max(0, this.sh - real * 0.5);
@@ -96,7 +113,7 @@ export class Finisher {
       if (this.once('calm', brk - CALM)) { foe.shift(0); foe.tint(null); } // trả màu thật trước khi cắt hình
       if (this.once('split', brk)) {
         const m = foe.mesh();
-        if (m?.material.map?.image?.width) this.bodies.push(new Halves(a.scene, m, foe.base?.() ?? m.matrixWorld, this.at, this.ang, this.d.x)); // ảnh chưa tải kịp thì thôi xác
+        if (m?.material.map?.image?.width) this.bodies.push(new Halves(a.scene, m, foe.base?.() ?? m.matrixWorld, this.at, this.ang, this.d.x, this.blood)); // ảnh chưa tải kịp thì thôi xác
         foe.hide();
         a.sfx('clang', -3, 0.8); a.sfx('hiss', -8, 0.8);
       }
@@ -147,7 +164,7 @@ export class Finisher {
     m.position.copy(p); m.renderOrder = 9; m.quaternion.copy(this.a.camera.quaternion);
     this.add(m, life, (o, k) => { const s = 0.3 + Math.sin(Math.min(1, k * 1.4) * Math.PI) * 0.9; o.scale.set(s, s, 1); o.material.opacity = 1 - k; });
   }
-  /** Vệt sáng mảnh nghiêng góc ang cắt qua thân trùm, giữ nguyên tới lúc trùm đứt đôi. */
+  /** Vệt sáng mảnh nghiêng góc ang cắt qua thân trùm, rồi tắt để lộ vết thương. */
   line(p, ang, life, k = 1) {
     const len = (3.6 + this.tall * 1.5) * k;
     for (const [h, a] of [[0.5 * k, 0.75], [0.13 * k, 1]]) {
@@ -188,7 +205,7 @@ export class Finisher {
     Object.assign(e.style, { background: '#04030a', pointerEvents: 'none', transition: `opacity ${k ? 0.3 : 0.1}s`, opacity: k }); e.className = 'fxl';
   }
   clean(on) { const { root, el } = this.a.game.ui; root.classList.toggle('finish', on); if (on) el.toast.innerHTML = ''; }
-  stop() { for (const b of this.bodies) b.free(); this.bodies = []; if (this.on) this.clean(false); this.el?.remove(); this.dark?.remove(); this.el = this.dark = null; this.a.game.slow = 1; this.on = false; }
+  stop() { for (const b of this.bodies) b.free(); this.bodies = []; if (this.on) this.clean(false); this.el?.remove(); this.dark?.remove(); this.el = this.dark = null; this.blood = null; this.a.game.slow = 1; this.on = false; }
 }
 
 const cache = {};

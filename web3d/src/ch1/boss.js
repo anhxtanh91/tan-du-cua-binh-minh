@@ -43,6 +43,7 @@ export class Boss extends Node3D {
   orb_bounds = 6.9;
   home_pos = new Vector3(0, 0, 0.6); // chỗ boss đứng lại khi Kael gục và trận đấu bắt đầu lại
   shed = false; // lớp vỏ quái vật tan đi, để lộ người bên trong
+  gore = 'máu'; // chảy máu gì khi bị chém (engine/gore.js)
   spared = false; // còn sống sau trận (để nói chuyện): quỵ xuống chứ không nổ tung
   host = null;
   active = false;
