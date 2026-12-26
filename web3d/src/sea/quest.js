@@ -1,7 +1,6 @@
 // Tiến độ chuỗi nhiệm vụ "Cờ Đen Ngoài Khơi" mở xưởng đóng tàu, đọc được cả từ nhật ký (ch1/gameMenu.js). Phần diễn ở harbour.js.
 import { SaveManager } from '../ch1/saveManager.js';
 import { beaten } from '../ch1/wildBoss.js';
-import { TRIPS } from './data.js';
 
 export const CHAIN = 'Cờ Đen Ngoài Khơi';
 /** Chỗ gỗ sồi và vải buồm nằm, toạ độ riêng của làng. */
@@ -13,7 +12,7 @@ export const STEP = { NEW: 0, WOOD: 1, BRING: 2, CLOTH: 3, SEWN: 4, GUN: 5, RAID
 /** Việc đang phải làm, cho nhật ký và góc màn hình. */
 export function seaQuest() {
   const st = g('stage'), n = g('got');
-  if (st >= STEP.OPEN) { const t = g('trip'); return { name: CHAIN, done: true, text: t >= TRIPS.length ? 'Xưởng tàu đã mở, soái hạm Hắc Kình đã chìm. Ngoài khơi vẫn còn cướp lảng vảng, lên tàu lúc nào cũng được.' : `Xưởng đóng tàu ở Bến Thuyền Gió đã mở. ${g('ship', '') ? `Lên tàu ở bãi thuyền, việc tiếp theo: ${TRIPS[t].name}. ${TRIPS[t].brief}` : 'Gặp Torvin để mua con tàu đầu tiên.'}` }; }
+  if (st >= STEP.OPEN) return { name: CHAIN, done: true, text: g('ship', '') ? 'Xưởng tàu ở Bến Thuyền Gió đã mở. Lên tàu ở bãi thuyền lúc nào cũng được, cướp biển lảng vảng khắp ngoài khơi.' : 'Xưởng đóng tàu ở Bến Thuyền Gió đã mở. Gặp Torvin để mua con tàu đầu tiên.' };
   if (!st) return g('heard', false) ? { name: CHAIN, text: 'Ông cụ đóng tàu ở bãi thuyền phía nam Bến Thuyền Gió đang cần người giúp.' } : null;
   return { name: CHAIN, text: {
     [STEP.WOOD]: `Đánh đuổi toán cướp biển ở bãi cát phía tây bắc xưởng, lấy lại gỗ sồi (${n}/${WOOD.length}).`,

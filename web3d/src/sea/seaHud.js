@@ -1,20 +1,16 @@
 // Bảng của hải chiến: nhiệm vụ góc trái trên, thanh máu dưới giữa, nút tàu góc phải dưới, số sát thương và vàng bay lên, thanh đỏ trên đầu tàu cướp.
 import * as THREE from 'three';
 import { mirror } from '../engine/mirror.js';
-import { PARTS, region } from './data.js';
-import { icon } from './partIcons.js';
+import { region } from './data.js';
 import { HALF_MAP, MID, shoreAt } from './islands.js';
 
 const CSS = /* css */`
 #sea { position: fixed; inset: 0; z-index: 6; pointer-events: none; font-family: 'Segoe UI', 'Noto Sans', Tahoma, sans-serif; color: #f6ecd0; font-size: calc(var(--k) * 8px); }
 #sea .num { position: absolute; left: 0; top: 0; font-weight: 800; white-space: nowrap; color: #ffe27a; -webkit-text-stroke: .22em #3a2408; paint-order: stroke fill; } #sea .num.me { color: #ff9a86; } #sea .num.item { color: #bfe6ff; } #sea .num.part { color: #ffd9a0; } #sea .num.rare { color: #e7b0ff; -webkit-text-stroke-color: #3a0f56; } #sea .num.heal { color: #b9f29a; }
-#sea .foe { position: absolute; left: 0; top: 0; width: 5em; height: .42em; background: #2b0d0dcc; border: 1px solid #1a0707; } #sea .foe div { height: 100%; background: #e2383a; } #sea .foe.ally div { background: #6fcf5a; }
-#sea .way { position: absolute; left: 0; top: 0; width: 0; height: 0; border: .55em solid transparent; border-left: 1.2em solid #e2483a; border-right: 0; transform-origin: 40% 50%; filter: drop-shadow(0 1px 1px #000); } #sea .way.loot { border-left-color: #ffd26a; } #sea .way.port { border-left-color: #f4ecd8; } #sea .way.ally { border-left-color: #7fdc6a; }
+#sea .foe { position: absolute; left: 0; top: 0; width: 5em; height: .42em; background: #2b0d0dcc; border: 1px solid #1a0707; } #sea .foe div { height: 100%; background: #e2383a; }
+#sea .way { position: absolute; left: 0; top: 0; width: 0; height: 0; border: .55em solid transparent; border-left: 1.2em solid #e2483a; border-right: 0; transform-origin: 40% 50%; filter: drop-shadow(0 1px 1px #000); } #sea .way.loot { border-left-color: #ffd26a; } #sea .way.port { border-left-color: #f4ecd8; }
 /* các bảng đứng yên nằm trong khung 480 x 270 của giao diện chung (engine/ui.js) */
 #seap { position: absolute; inset: 0; } #seap img { image-rendering: pixelated; }
-#seap .job { position: absolute; left: 3px; top: 45px; min-width: 84px; max-width: 124px; padding: 3px 7px 4px 6px; font-size: 7px; line-height: 10px; background: #1a120ad9; border: 1px solid #9e7538; box-shadow: 0 0 0 1px #0d0905; }
-#seap .job b { display: block; font-weight: 400; font-size: 8px; color: #f2d48c; } #seap .job i { font-style: normal; font-size: 8px; color: #fff6dc; margin-right: 3px; } #seap .job span { font-size: 7px; color: #dbccad; }
-#seap .hold { display: flex; flex-wrap: wrap; gap: 1px 5px; } #seap .hold:not(:empty) { margin-top: 3px; padding-top: 3px; border-top: 1px solid #9e753880; } #seap .hold div { display: flex; align-items: center; gap: 1px; font-size: 7px; color: #f2ebdb; } #seap .hold img { width: 11px; height: 11px; }
 #seap .hull { position: absolute; left: 160px; top: 241px; width: 160px; } #seap .hull small { position: absolute; left: 0; right: 0; top: -1px; text-align: center; font-size: 7px; color: #ffe8a8; }
 #seap .hp { left: 0; top: 9px; width: 160px; height: 10px; } #seap .hp .fill { background: linear-gradient(#7fd66a, #3f8f3a); } #seap .hp.low .fill { background: linear-gradient(#ef6a4a, #a3281a); }
 #seap .rl { left: 20px; top: 20px; width: 120px; height: 4px; } #seap .rl .fill { background: #b8893c; } #seap .rl.ok .fill { background: #ffe08a; }
@@ -31,14 +27,13 @@ export class SeaHud {
     el.id = 'sea'; el.innerHTML = '<div class="fly"></div>'; document.body.appendChild(el);
     const pan = this.pan = document.createElement('div');
     pan.id = 'seap';
-    pan.innerHTML = `<div class="job"><b class="ol"></b><i class="ol"></i><span class="ol"></span><div class="hold ol"></div></div>
-      <div class="boss" style="display:none"><span class="ol"></span><div class="bar"><div class="fill"></div></div></div>
+    pan.innerHTML = `<div class="boss" style="display:none"><span class="ol"></span><div class="bar"><div class="fill"></div></div></div>
       <div class="hull"><small class="ol"></small><div class="bar hp"><div class="fill"></div><div class="tag ol">VỎ</div><div class="val ol"></div></div><div class="bar rl"><div class="fill"></div></div></div>
       <div class="tip ol">WASD: lái tàu · Shift: căng buồm<br>Chuột trái / Space: bắn · F: nhặt đồ, cập bến</div>
       <div class="map"><canvas width="264" height="264"></canvas><div class="t ol"></div></div><div class="big"></div>`;
     sea.ch.hud.ui.root.prepend(pan);
     const $ = (q) => pan.querySelector(q);
-    this.q = { name: $('.job b'), n: $('.job i'), t: $('.job span'), ship: $('.hull small'), hp: $('.hp'), hpf: $('.hp .fill'), hpv: $('.hp .val'), rl: $('.rl'), rlf: $('.rl .fill'), big: $('.big'), fly: el.querySelector('.fly'), boss: $('.boss'), bossN: $('.boss span'), bossF: $('.boss .fill'), tip: $('.tip'), hold: $('.hold'), where: $('.map .t') };
+    this.q = { ship: $('.hull small'), hp: $('.hp'), hpf: $('.hp .fill'), hpv: $('.hp .val'), rl: $('.rl'), rlf: $('.rl .fill'), big: $('.big'), fly: el.querySelector('.fly'), boss: $('.boss'), bossN: $('.boss span'), bossF: $('.boss .fill'), tip: $('.tip'), where: $('.map .t') };
     this.cx = $('canvas').getContext('2d'); this.wait = 0; this.tipT = setTimeout(() => { this.q.tip.style.opacity = 0; }, 16000);
     this.nums = []; this.v = new THREE.Vector3(); this.marks = new Map();
     this.fit = () => el.style.setProperty('--k', Math.max(0.9, Math.min(innerWidth / 480, innerHeight / 270) * 0.72));
@@ -46,8 +41,6 @@ export class SeaHud {
   }
   set(k, v) { if (this.q[k].textContent !== v) this.q[k].textContent = v; }
   hull(name, hp, max, reload) { this.set('ship', name); this.set('hpv', `${Math.ceil(hp)}/${max}`); this.q.hpf.style.width = `calc(${Math.max(0, hp / max) * 100}% - ${hp > 0 ? 2 : 0}px)`; this.q.hp.classList.toggle('low', hp < max * 0.3); this.q.rlf.style.width = `calc(${reload * 100}% - ${reload * 2}px)`; this.q.rl.classList.toggle('ok', reload >= 1); }
-  /** Linh kiện đang có trong khoang. */
-  hold(n) { this.q.hold.innerHTML = Object.keys(PARTS).filter((k) => n[k]).map((k) => `<div title="${PARTS[k].name}">${icon(k)}${n[k]}</div>`).join(''); this.job = null; }
   boss(f) { this.q.boss.style.display = f ? '' : 'none'; if (f) { this.set('bossN', f.k.name); this.q.bossF.style.width = `calc(${Math.max(0, f.hp / f.max) * 100}% - 2px)`; } }
   big(text, sub = '', s = 2.6) { this.q.big.innerHTML = ''; this.q.big.append(text); if (sub) { const d = document.createElement('small'); d.textContent = sub; this.q.big.append(d); } this.q.big.style.opacity = 1; clearTimeout(this.bigT); this.bigT = setTimeout(() => { this.q.big.style.opacity = 0; }, s * 1000); }
   /** Chữ số bay lên tại điểm p của thế giới. */
@@ -63,8 +56,8 @@ export class SeaHud {
       const [x, y] = this.at(p, cam), W = innerWidth, H = innerHeight, on = x > 0 && x < W && y > 0 && y < H;
       m.bar.style.display = on && f !== null ? '' : 'none'; m.way.style.display = on || !way ? 'none' : '';
       if (on) { m.bar.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; m.bar.firstChild.style.width = `${Math.max(0, f ?? 0) * 100}%`; } else {
-        const a = Math.atan2(y - H / 2, x - W / 2), k = Math.min((W / 2 - 34) / Math.abs(Math.cos(a) || 1e-3), (H / 2 - 34) / Math.abs(Math.sin(a) || 1e-3)), job = this.job ??= this.q.name.parentNode.getBoundingClientRect(), under = W / 2 + Math.cos(a) * k < job.right + 20 && H / 2 + Math.sin(a) * k < job.bottom + 20;
-        m.way.style.transform = `translate(${(W / 2 + Math.cos(a) * k).toFixed(1)}px,${(under ? job.bottom + 22 : Math.min(H - 34 - (Math.abs(Math.cos(a) * k) < W * 0.2 ? 0.09 * H : 0), H / 2 + Math.sin(a) * k)).toFixed(1)}px) translate(-50%,-50%) rotate(${a.toFixed(3)}rad)`;
+        const a = Math.atan2(y - H / 2, x - W / 2), k = Math.min((W / 2 - 34) / Math.abs(Math.cos(a) || 1e-3), (H / 2 - 34) / Math.abs(Math.sin(a) || 1e-3)), top = this.top ??= document.getElementById('ui-vitals').getBoundingClientRect(), under = W / 2 + Math.cos(a) * k < top.right + 20 && H / 2 + Math.sin(a) * k < top.bottom + 20;
+        m.way.style.transform = `translate(${(W / 2 + Math.cos(a) * k).toFixed(1)}px,${(under ? top.bottom + 22 : Math.min(H - 34 - (Math.abs(Math.cos(a) * k) < W * 0.2 ? 0.09 * H : 0), H / 2 + Math.sin(a) * k)).toFixed(1)}px) translate(-50%,-50%) rotate(${a.toFixed(3)}rad)`;
       }
     }
     for (const [k, m] of this.marks) if (!seen.has(k)) { m.bar.remove(); m.way.remove(); this.marks.delete(k); }
@@ -78,8 +71,8 @@ export class SeaHud {
     }
   }
   hide() { this.el.style.display = 'none'; }
-  /** Hải đồ tròn góc trái dưới, 640 m quanh tàu: đất, đảo, tàu cướp ở gần (chấm đỏ), tàu mình (mũi tên). Bến (vuông trắng), việc đang làm (thoi vàng), hang trùm (đầu lâu) ở xa thì nằm trên vành. */
-  chart(dt, goal) {
+  /** Hải đồ tròn góc trái dưới, 640 m quanh tàu: đất, đảo, tàu cướp ở gần (chấm đỏ), tàu mình (mũi tên). Bến (vuông trắng), hang trùm (đầu lâu) ở xa thì nằm trên vành. */
+  chart(dt) {
     if ((this.wait -= dt) > 0) return;
     this.wait = 0.12;
     const c = this.cx, S = 264, HALF = S / 2, D = 1.5, K = HALF / 320, { me, home, foes, loot, t } = this.sea, n = Math.round((2 * HALF_MAP) / D / 2);
@@ -99,7 +92,6 @@ export class SeaHud {
     c.font = '700 34px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const b of this.sea.lairs) if (b.out && foes.some((f) => f.k.boss && f.band === b && f.sunk === undefined)) { const [x, z] = rim(b); c.lineWidth = 6; c.strokeStyle = '#2a120a'; c.fillStyle = '#ffb08a'; c.strokeText('☠', x, z); c.fillText('☠', x, z); }
     c.lineWidth = 3; c.strokeStyle = '#3a2408';
-    if (goal) { c.save(); c.translate(...rim(goal.pos)); c.rotate(Math.PI / 4); const r = 8 + Math.sin(t * 5); c.fillStyle = '#ffd26a'; c.fillRect(-r, -r, 2 * r, 2 * r); c.strokeRect(-r, -r, 2 * r, 2 * r); c.restore(); }
     { const [x, z] = rim(home); c.fillStyle = '#fff6dc'; c.fillRect(x - 7, z - 7, 14, 14); c.strokeRect(x - 7, z - 7, 14, 14); }
     c.save(); c.translate(HALF, HALF); c.rotate(me.h); c.fillStyle = '#fff6dc'; c.beginPath(); c.moveTo(16, 0); c.lineTo(-10, 9); c.lineTo(-6, 0); c.lineTo(-10, -9); c.closePath(); c.fill(); c.stroke(); c.restore();
     this.set('where', region(me.pos));

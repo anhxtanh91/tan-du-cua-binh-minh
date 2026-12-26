@@ -4,7 +4,7 @@ import { customLambert } from '../bake.js';
 import { tex } from '../materials.js';
 import { Props, buildProp, propFn } from '../map/props.js';
 import { SEA } from '../map/sea.js';
-import { REVENGE, ROAM } from './data.js';
+import { LAIRS, ROAM } from './data.js';
 import { TOWN } from '../map/town.js';
 
 /** Vùng biển đánh nhau: ô vuông cạnh 1600 m, từ Bến Thuyền Gió ra khơi đông và lên hết bờ bắc Bến Thuyền Gió. Toạ độ biển: +x là đông (x của bản đồ đổi dấu), +z là nam như bản đồ, y = 0 là mặt nước. */
@@ -20,7 +20,7 @@ export const ISLES = [
 ].concat(outer()).map(([x, z, r, kind, flat], n) => ({ x, z, r, kind, flat, n }));
 /** Đảo ở khơi xa: rải theo hạt giống cố định, cách nhau và cách chỗ cướp tụ tập một quãng cho tàu xoay trở. */
 function outer() {
-  const out = [], busy = [...ROAM, ...REVENGE.map((r) => r.at)];
+  const out = [], busy = [...ROAM, ...LAIRS.map((r) => r.at)];
   for (let i = 0; i < 900 && out.length < 15; i++) {
     const x = 330 + rnd(i + 0.3) * 1300, z = -1310 + rnd(i + 0.7) * 1500, kind = ['cliff', 'palm', 'rock', 'cliff', 'palm'][i % 5], r = kind === 'rock' ? 12 + rnd(i + 0.5) * 8 : 20 + rnd(i + 0.5) * 20;
     if (x < 920 && z > -640) continue;

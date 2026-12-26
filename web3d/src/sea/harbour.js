@@ -1,5 +1,5 @@
 // Xưởng đóng tàu ở bãi cát Bến Thuyền Gió và chuỗi nhiệm vụ "Cờ Đen Ngoài Khơi" mở nó ra. chapter1.js gọi update, prompt, act.
-// Tiến độ nằm trong bản lưu, khoá sea/: stage (bước nhiệm vụ), got (đã nhặt mấy món), own, ship, up, hp (tàu của Kael), trip (đã xong mấy việc), left (việc đang dở còn những tàu cướp nào).
+// Tiến độ nằm trong bản lưu, khoá sea/: stage (bước nhiệm vụ), got (đã nhặt mấy món), own, ship, up, hp (tàu của Kael), part (linh kiện), boss (hạ trùm mấy lần, lúc nào).
 import * as THREE from 'three';
 import { Color, Dict, Rect2, Vector2, Vector3 } from '../ch1/gd.js';
 import { SaveManager } from '../ch1/saveManager.js';
@@ -11,7 +11,7 @@ import { Props, buildProp } from '../map/props.js';
 import { TOWN } from '../map/town.js';
 import { defineTex } from '../map/townTex.js';
 import { LANDMARKS } from '../city/landmarks.js';
-import { PARTS, REVENGE_WAIT, SHIPS, TRIPS, UPGRADES, fitted, partsFor, repairCost, shipOf, upgradeCost } from './data.js';
+import { PARTS, LAIR_WAIT, SHIPS, UPGRADES, fitted, partsFor, repairCost, shipOf, upgradeCost } from './data.js';
 import { HULLS, shipModel } from './ships.js';
 import { CHAIN, CLOTH, STEP, WOOD, g, s, seaQuest } from './quest.js';
 import { GS } from '../ch1/gameState.js';
@@ -270,34 +270,32 @@ export class Harbour {
   // ------------------------------------------------------------ ra khơi
   /** Bước lên tàu là cầm lái luôn, vẫn trong bản đồ này: con tàu đang đậu nhường chỗ cho con tàu lái được ở đúng chỗ đó. */
   board() {
-    const { ch, h } = this, id = g('ship', ''), q = shipOf(id), job = TRIPS[g('trip')], left = g('left', null);
+    const { ch, h } = this, id = g('ship', ''), q = shipOf(id);
     if (this.voyage) return;
     if (h._side.boss?.active || this.alive) { h._toast('Đang đánh nhau, chưa nhổ neo được.'); return; }
     if (this.hp(id) < 0.12) { ch.hud.show_dialog([['', `${q.name} thủng nhiều chỗ, chưa ra khơi được. Nhờ Torvin sửa đã.`]]); return; }
     h._cinematic_lock = true;
     ch.g.keys.clear(); ch.g.mouse.left = false; ch.g.ui.setHeadPrompt(null);
     this.voyage = new Voyage(ch, {
-      berth: this.berth, ship: id, up: this.up(id), hp: this.hp(id), trip: g('trip'), left: left?.trip === g('trip') ? left.ids : null,
-      parts: () => this.parts(), boss: (k) => { const b = g(`boss/${k}`, null); return { n: b?.n ?? 0, ready: !b || Date.now() - b.at > REVENGE_WAIT * 6e4 }; }, onBoss: (k) => s(`boss/${k}`, { n: (g(`boss/${k}`, null)?.n ?? 0) + 1, at: Date.now() }),
+      berth: this.berth, ship: id, up: this.up(id), hp: this.hp(id),
+      parts: () => this.parts(), boss: (k) => { const b = g(`boss/${k}`, null); return { n: b?.n ?? 0, ready: !b || Date.now() - b.at > LAIR_WAIT * 6e4 }; }, onBoss: (k) => s(`boss/${k}`, { n: (g(`boss/${k}`, null)?.n ?? 0) + 1, at: Date.now() }),
       onEarn: (gold, items = {}, parts = {}) => { for (const k in parts) s(`part/${k}`, this.part(k) + parts[k]); if (gold) SaveManager.add('kael_status/gold', gold); for (const k in items) GS.items[k] = (Number(GS.items[k]) || 0) + items[k]; h._sync_hud(); },
-      onTrip: (n) => { s('trip', n); s('left', null); }, onEnd: (r) => this.ashore(r, id),
+      onEnd: (r) => this.ashore(r, id),
     });
     this.moored.visible = false;
     ch.hud.el.classList.add('sail'); ch.g.ui.el.region.style.visibility = 'hidden';
-    h._toast(job ? `${job.name}: ${job.brief}` : 'Ra khơi. Cướp biển còn lảng vảng ngoài kia.');
   }
   /** Mỗi khung hình, sau khi máy quay của Kael đặt xong. */
   helm(dt) { if (this.voyage) { this.h._cinematic_lock = true; this.voyage.update(dt, this.ch.camera); } }
   /** Về tới bến (home), hay tàu chìm được dân chài kéo về (sunk). */
   async ashore(r, id) {
-    const { h, ch } = this, last = r.trip === TRIPS.length && !g('calm', false), land = () => {
+    const { h, ch } = this, last = !g('calm', false) && g('boss/hackinh', null)?.n > 0, land = () => {
       const q = this.map(...AT.step), p = h._player.position;
       this.voyage.dispose(); this.voyage = null; this.near = null; this.key = null;
       p.x = q.x; p.y = 0; p.z = q.z + 0.6;
       ch.hud.el.classList.remove('sail'); ch.g.ui.el.region.style.visibility = ''; ch.g.keys.clear(); ch.g.mouse.left = false; h._cinematic_lock = false;
     };
     s(`hp/${id}`, Math.max(0, Math.round(r.hp * 1000) / 1000));
-    s('left', r.left.length ? { trip: r.trip, ids: r.left } : null);
     if (r.how === 'sunk') {
       await this.black(land);
       h._toast('Tàu thủng nặng. Nhờ Torvin sửa trước khi ra khơi lại.');
