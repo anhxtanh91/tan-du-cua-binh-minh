@@ -12,7 +12,7 @@ import { fixFalls } from './fallfix.js';
 import { dropStray } from './strayRoad.js';
 import { settleFarm } from './farmVillage.js';
 import { freshGrave } from './graveyard.js';
-import { settleRace } from './raceGround.js';
+import { RACE, settleRace } from './raceGround.js';
 import { drape, foot } from './slides.js';
 import { Grove } from './grove.js';
 import { Mow } from './mow.js';
@@ -27,6 +27,7 @@ import { LAND } from './frontier.js';
 import { PLANS, cleared, home, settleTowns, within } from './towns.js';
 import { onTrail } from './turn.js';
 import { decorate } from './deco.js';
+import { stableYard } from '../horse/data.js';
 import { quiet } from '../ch1/wildBoss.js';
 
 const DRAFT = 'tdbm_map_ch1';
@@ -103,7 +104,7 @@ export class WorldMap {
     if (!d.deco) d = decorate(d);
     if (!d.farm) d = settleFarm(d);
     if (!d.grave) d = freshGrave(d);
-    if (!d.race) d = settleRace(d);
+    if (!(d.race >= RACE)) d = settleRace(d, base);
     this.towns = d.towns;
     this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && !(PLANS[t.id].port && home(t)) && within(t, x, z));
     this.terrain.paved = (x, z) => this.towns.some((t) => within(t, x, z, 0) && !PLANS[t.id].QUAY || PLANS[t.id].QUAY && Math.abs(z - t.z) <= PLANS[t.id].QUAY.z && PLANS[t.id].edge(t.x - x, z - t.z) < 0);      // mặt bằng lật trái phải so với toạ độ bản đồ
@@ -138,7 +139,7 @@ export class WorldMap {
   }
   /** Cây cỏ có sẵn dưới chân thành phố và trên đường vào cổng, và chỗ thành phố khoét ra làm biển, thì ẩn; dời thành phố đi thì mọc lại. */
   clearTowns() {
-    const back = [], gone = [], hid = this.townHid ??= new Set(), P = this.prefabs, out = (e) => cleared(this.towns, e.at.x, e.at.z) || (e.at.x > 50 && onTrail(e.at.x, e.at.z, 2.2))
+    const back = [], gone = [], hid = this.townHid ??= new Set(), P = this.prefabs, out = (e) => cleared(this.towns, e.at.x, e.at.z) || stableYard(e.at.x, e.at.z) || (e.at.x > 50 && onTrail(e.at.x, e.at.z, 2.2))
       || this.terrain.get(Math.round(e.at.x / CELL), Math.round(e.at.z / CELL))?.q > BEACH;      // chỗ vừa khoét thành biển
     for (const e of hid) if (this.removed.has(e.ref) || !out(e)) { if (!this.removed.has(e.ref)) P.setHidden(e, false, { setRemoved: (l) => back.push(...l) }); hid.delete(e); }
     for (const e of P.ents.values()) if (e.sprite && !e.off && out(e)) { P.setHidden(e, true, { setRemoved: (l) => gone.push(...l) }); hid.add(e); }
@@ -151,7 +152,7 @@ export class WorldMap {
       turned: 1,
       big: 2,
       village: 1,
-      falls: 1, beach: 1, farm: 1, grave: 1, race: 1,
+      falls: 1, beach: 1, farm: 1, grave: 1, race: RACE,
       deco: 1,
       towns: this.towns,
       objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s), ...(o.w ? { w: o.w } : {}) })),

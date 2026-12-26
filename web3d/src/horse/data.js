@@ -92,12 +92,13 @@ const oval = (x, z, a, r) => { const arc = (c, from) => Array.from({ length: 11 
 const move = (x, z, l) => l.map(([u, v]) => [x + u, z + v]);
 /**
  * Trường đua. l: tim đường, khép kín, vạch đích ở điểm đầu; half: nửa bề rộng; laps: số vòng; logs: chỗ có thân cây phải nhảy (phần của một vòng); gold: thưởng nhân lên.
+ * in: lùi chuồng, xe bò, cỏ khô của sân vào chừng ấy mét cho khỏi lấn ra đường cái.
  * yard: sân có rào, khán đài (map/raceGround.js dựng): x, z tâm; a, b nửa bề rộng, nửa bề sâu của vòng chạy; gate: lối vào ở đầu x lớn; đoạn thẳng trước khán đài nằm ở z - b; road: chỗ nối vào đường cái, bỏ trống thì tự tìm con đường gần nhất.
  * w: tên cọc gỗ; host: người ghi danh, trong sân thì đứng cạnh lối vào.
  */
 export const TRACKS = [
   { id: 'dawnlight', w: 'truong_dua', name: 'Trường Đua Dawnlight', where: 'phía bắc Trấn Dawnlight', l: oval(312, -612, 38, 26), half: 4.6, laps: 2, gold: 1,
-    yard: { x: 312, z: -612, a: 64, b: 26, gate: [376, -613] }, host: { name: 'Ông bầu Corvin', sheet: 'noble', say: 'Chào mừng tới Trường Đua Dawnlight! Hai vòng, sáu ngựa, một vòng nguyệt quế.' } },
+    yard: { x: 312, z: -612, a: 64, b: 26, gate: [376, -613], in: 3 }, host: { name: 'Ông bầu Corvin', sheet: 'noble', say: 'Chào mừng tới Trường Đua Dawnlight! Hai vòng, sáu ngựa, một vòng nguyệt quế.' } },
   { id: 'rung', w: 'vong_rung', name: 'Vòng Rừng Hồ Sương', where: 'trong rừng phía tây Hồ Sương', half: 3.4, laps: 2, gold: 1.25, logs: [0.12, 0.27, 0.43, 0.6, 0.75, 0.9],
     l: ring(72, (t) => { const r = 60 + 9 * Math.sin(3 * t + 3) + 5 * Math.sin(5 * t + 6); return [80 + Math.cos(t) * r * 1.2, -1028 + Math.sin(t) * r]; }),
     host: { name: 'Thợ săn Yrsa', sheet: 'ranger', x: 159.5, z: -1021, say: 'Đường rừng không có rào chắn, chỉ có thân cây đổ. Không biết nhảy thì đừng ghi danh.' } },
@@ -123,9 +124,9 @@ export const RIVALS = [
  * keeper: người giữ ngựa; own: màu những con ngựa nhà trong bãi quây.
  */
 export const STABLES = [
-  { id: 'peacehaven', name: 'Chuồng Ngựa Peacehaven', where: 'bên đường lên phía bắc làng', x: 58.5, z: -55, own: ['hồng'], keeper: { name: 'Bé chăn ngựa Pip', sheet: 'boy1', say: 'Em trông chuồng giúp cả làng đấy! Ngựa của anh em cho ăn no hết rồi.' } },
+  { id: 'peacehaven', name: 'Chuồng Ngựa Peacehaven', where: 'bên đường lên phía bắc làng', x: 52.5, z: -47, own: ['hồng'], keeper: { name: 'Bé chăn ngựa Pip', sheet: 'boy1', say: 'Em trông chuồng giúp cả làng đấy! Ngựa của anh em cho ăn no hết rồi.' } },
   { id: 'lua', name: 'Chuồng Ngựa Lúa Vàng', where: 'cạnh ruộng lúa, sát đường bờ nam', x: 408, z: 62, own: ['vàng', 'hạt_dẻ'], keeper: { name: 'Bác giữ ngựa Hob', sheet: 'oldman2', say: 'Rơm ở đây thì khỏi lo, cả cánh đồng kia là của tụi nó.' } },
-  { id: 'bengio', name: 'Chuồng Ngựa Bến Gió', where: 'trên bờ, trước cầu vào bến', x: -58, z: -157, own: ['xám'], keeper: { name: 'Cô giữ ngựa Marta', sheet: 'hanna', say: 'Ngựa không chịu đi trên cầu ván, ai vào bến cũng gửi lại đây cả.' } },
+  { id: 'bengio', name: 'Chuồng Ngựa Bến Gió', where: 'trên bờ, trước cầu vào bến', x: -61, z: -189, own: ['xám'], keeper: { name: 'Cô giữ ngựa Marta', sheet: 'hanna', say: 'Ngựa không chịu đi trên cầu ván, ai vào bến cũng gửi lại đây cả.' } },
   { id: 'dawnlight', name: 'Chuồng Ngựa Dawnlight', where: 'trước cổng nam', x: 297, z: -291, own: ['nâu_đen', 'hồng'], keeper: { name: 'Người giữ ngựa Osric', sheet: 'farmer', say: 'Ngày trước trạm này có mười hai con chạy thư. Giờ vắng rồi, chuồng còn rộng lắm.' } },
   { id: 'sylvalen', name: 'Chuồng Ngựa Sylvalen', where: 'ngoài cổng phía tây', x: 128, z: -813, own: ['bạch'], keeper: { name: 'Người giữ ngựa Elowen', sheet: 'ranger', say: 'Tộc Elf không nhốt ngựa. Chúng ở lại vì chúng muốn thế.' } },
   { id: 'aurelia', name: 'Chuồng Ngựa Aurelia', where: 'trước Cổng Nam kinh đô', x: 998, z: -298, own: ['bạch', 'huyết'], keeper: { name: 'Mã phu Bertil', sheet: 'porter', say: 'Chuồng của kinh đô, yên cương ngày nào cũng lau. Mời ngài chọn ngựa.' } },
@@ -133,6 +134,8 @@ export const STABLES = [
 ];
 for (const t of STABLES) { t.keeper.x = t.x - 1.4; t.keeper.z = t.z + 0.4; t.pen = [t.x + 2.4, t.z - 6, t.x + 10.4, t.z + 2]; }
 export const byStable = (x, z, pad = 0) => STABLES.some((t) => Math.abs(x - t.x) < 11 + pad && Math.abs(z - t.z) < 8 + pad);
+/** Trong khu chuồng hoặc trên lối trước cửa chuồng: cây có sẵn không đứng ở đây. */
+export const stableYard = (x, z) => byStable(x, z, 1) || STABLES.some((t) => Math.abs(x - t.x + 3) < 5 && z > t.z && z < t.z + 16);
 /** Cậu bé giữ chuồng ở Peacehaven mở đầu câu chuyện. */
 export const HERDER = STABLES[0].keeper;
 export const RIDER_SHEETS = [...new Set([...RIVALS.map((r) => r.sheet), ...TRACKS.map((t) => t.host.sheet), ...STABLES.map((t) => t.keeper.sheet)])];
