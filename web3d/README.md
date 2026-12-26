@@ -149,7 +149,7 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 - Thử nhanh trong console: `__ch1.horses.open()` mở bảng ngựa, `__ch1.horses.herds.focus` là con ngựa hoang gần nhất, tiến độ nằm trong bản lưu khoá `horse/`.
 
 ## Hình Kael
-- Hình gốc 64 px nằm ở `tools/kael/goc`. `python3 tools/kael/sharpen.py` làm nét chúng thành ô 128 px (`anim8/kael.png`, `anim8/ext/kael.png`, `hd2d/kael_actions.png`, `hd2d/kael_lying_head.png`), giữ nguyên dáng, màu, động tác. Muốn sửa hình thì sửa ảnh gốc rồi chạy lại. Dân làng vẫn là ô 64 px.
+- Hình gốc 64 px nằm ở `tools/kael/goc`. `python3 tools/kael/sharpen.py` làm nét chúng thành ô 128 px (`anim8/kael.png`, `anim8/ext/kael.png`, `hd2d/kael_actions.png`, `hd2d/kael_lying_head.png`), giữ nguyên dáng, màu, động tác. Tay cầm kiếm trong các khung chém và đỡ (`kael_actions.png`, `kael_diag.png`) do `tools/kael/swing.py` vẽ: chỗ tay, góc kiếm của từng khung là các bảng `SIDE`, `FRONT`, `BACK`. Muốn sửa hình thì sửa ảnh gốc hoặc bảng rồi chạy lại `sharpen.py`. Dân làng vẫn là ô 64 px.
 
 ## Đòn kết liễu trùm
 - `src/engine/finisher.js`: khựng hình, quay chậm (`game.slow`), máy quay áp sát, Kael bật nhảy chém xuyên qua trùm. Mốc giây thật nằm ở đầu file. Chương 1 nối vào ở `ch1/host.js`, `finish()`.

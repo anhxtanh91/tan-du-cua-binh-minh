@@ -1,4 +1,4 @@
-// Khung chém theo 4 hướng chéo (chuyển từ kael_diagonal.gd; ảnh do engine/kaelDiag.js ghép).
+// Khung chém theo 4 hướng chéo (chuyển từ kael_diagonal.gd; ảnh hd2d/kael_diag.png do tools/kael/swing.py ghép).
 import { Input, Vector2, Vector2i, KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, clampf } from './gd.js';
 import { mirror } from '../engine/mirror.js';
 

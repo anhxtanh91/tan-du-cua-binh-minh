@@ -93,5 +93,7 @@ def sheet(src,dst,cell=64):
         for x in range(0,w,cw): o[y*2:(y+ch)*2,x*2:(x+cw)*2]=sharp(a[y:y+ch,x:x+cw])
     Image.fromarray(o).save(dst,optimize=True)
 if __name__=='__main__':
-    here=Path(__file__).parent;out=here.parents[1]/'public/assets'
+    import swing
+    here=Path(__file__).parent;out=here.parents[1]/'public/assets';read=lambda p:np.array(Image.open(out/p).convert('RGBA'));write=lambda a,p:Image.fromarray(a).save(out/p,optimize=True)
     for s,d,c in(('kael','anim8/kael',64),('ext','anim8/ext/kael',64),('kael_actions','hd2d/kael_actions',64),('kael_lying_head','hd2d/kael_lying_head',0)): sheet(here/'goc'/f'{s}.png',out/f'{d}.png',c)
+    write(swing.side(read('hd2d/kael_actions.png')),'hd2d/kael_actions.png');write(swing.diagonal(read('anim8/kael.png')),'hd2d/kael_diag.png')

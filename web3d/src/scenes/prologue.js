@@ -8,7 +8,6 @@ import { SheetSprite, FrameSprite } from '../engine/sprite.js';
 import { FX } from '../engine/fx.js';
 import { Comic } from '../engine/comic.js';
 import { loadSounds, play, Loop } from '../engine/audio.js';
-import { buildKaelDiagonal } from '../engine/kaelDiag.js';
 import { Q } from '../engine/game.js';
 import { prefetchBake } from '../bake.js';
 import { SaveManager } from '../ch1/saveManager.js';
@@ -68,14 +67,13 @@ export class Prologue {
 
   async load() {
     const imgs = [
-      'anim8/kael.png', 'hd2d/kael_actions.png', 'hd2d/thrall_combat.png', 'hd2d/guard_combat.png', 'hd2d/arrow_light.png',
+      'anim8/kael.png', 'hd2d/kael_actions.png', 'hd2d/kael_diag.png', 'hd2d/thrall_combat.png', 'hd2d/guard_combat.png', 'hd2d/arrow_light.png',
       'hd2d/fx/torch_flame_px.png', 'hd2d/fire_halo.png', 'hd2d/slash_hero.png', 'hd2d/slash_crimson.png', 'hd2d/slash_void.png',
       'hd2d/hit_starburst.png', 'hd2d/cobble.png', 'env/ground_void.png', 'hd2d/wall_stone.png', 'hd2d/rift_fissure.png',
       'hd2d/mountain_backdrop.png', 'world/tower_dark.png', 'world/dark_spire.png', 'hd2d/eclipse_corona.png',
       ...MALAKOR, ...AEL_IDLE, ...AEL_SHOOT, ...THR_IDLE, ...THR_SLAM, ...PAINTINGS,
     ];
     await Promise.all([preload(imgs), loadSounds(Object.values(SND))]);
-    this.diag = buildKaelDiagonal(tex('anim8/kael.png').image);
   }
 
   // ------------------------------------------------------------------ dựng cảnh
@@ -708,7 +706,7 @@ export class Prologue {
   animPlayer(dt) {
     const P = this.p, k = this.kael;
     if (P.slashT > 0 && P.strikeDir % 2 === 1) {
-      k.setSheet(this.diag, 6, 12);
+      k.setSheet('hd2d/kael_diag.png', 6, 12);
       k.setFlip(false);
       k.frame(Math.floor(clamp(1 - P.slashT / 0.28, 0, 0.999) * 6), Math.floor(P.strikeDir / 2) * 3 + P.slashRow - 1);
     } else if (P.slashT > 0) {
