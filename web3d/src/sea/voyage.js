@@ -11,9 +11,9 @@ import { LAND } from '../map/frontier.js';
 import { BEACH, SEA } from '../map/sea.js';
 import { CELL } from '../map/terrain.js';
 import { shared } from '../materials.js';
-import { FOES, ROAM, TREASURE, TRIPS, fitted, shipOf } from './data.js';
+import { FOES, PARTS, LAIRS, ROAM, TREASURE, angrier, far, fitted, shipOf, spoils, veteran } from './data.js';
 import { Fx, floating } from './fx.js';
-import { HALF_MAP, MID, isles, seaward, shoreAt, survey } from './islands.js';
+import { HALF_MAP, MID, isles, raise, seaward, shoreAt, survey } from './islands.js';
 import { SeaHud } from './seaHud.js';
 import { Vessel, wrap } from './vessel.js';
 import { buildWater } from './water.js';
@@ -21,13 +21,13 @@ import { buildWater } from './water.js';
 const GRAV = 22, BALL = 46, EYE = [0, 62, 47], FOV = 34, HARBOUR_SAFE = 62, ease = (k) => k * k * (3 - 2 * k), clamp = THREE.MathUtils.clamp;
 
 export class Voyage {
-  /** o: {berth: {x, z, h} chỗ tàu đậu (toạ độ biển), ship, up, hp 0..1, trip: việc đang làm, left: tàu cướp còn lại của việc ấy, onEarn(vàng, vật phẩm), onTrip(n), onEnd(kết quả)} */
+  /** o: {berth: {x, z, h} chỗ tàu đậu (toạ độ biển), ship, up, hp 0..1, onEarn(vàng, vật phẩm, linh kiện), boss(mã trùm) → {n: đã hạ mấy lần, ready: đã trở lại chưa}, onBoss(mã trùm), onEnd(kết quả)} */
   constructor(ch, o) {
     this.ch = ch; this.g = ch.g; this.o = o;
     const s = this.scene = new THREE.Group();
     s.name = 'ngoài khơi'; s.position.y = -SEA; s.scale.x = -1; ch.scene.add(s); s.updateMatrixWorld(true);
-    this.field = this.chart();
-    s.add(isles());
+    this.field = Voyage.field ??= this.chart();
+    s.add(isles()); raise(o.berth.x, o.berth.z, 190, 99);
     this.water = buildWater(s, this.field);
     this.fx = new Fx(s);
     this.stat = fitted(shipOf(o.ship), o.up);
@@ -36,12 +36,11 @@ export class Voyage {
     this.home = new THREE.Vector3(o.berth.x, 0, o.berth.z);
     this.foes = []; this.balls = []; this.loot = []; this.bombs = []; this.plans = []; this.kills = 0; this.t = 0; this.boost = 1; this.k = 0; this.near = null;
     this.bands = ROAM.map(([x, z, ids]) => ({ x, z, ids, gone: -1e3 }));
-    this.trip = o.trip;
-    for (const b of this.bands) this.muster(b);
-    this.stage(o.left);
-    for (let i = 0; i < 16; i++) { const p = this.open(MID.x, MID.z, 0, 370); if (p) this.drop('crate', p.x, p.z, { gold: 10 + Math.round(Math.random() * 14), keep: 1 }); }
+    this.patrol();
+    this.lairs = LAIRS.map((r) => ({ x: r.at[0], z: r.at[1], boss: r, ids: [r.id, ...r.guard] })); this.look4 = 0;
+    for (let i = 0; i < 60; i++) { const p = this.open(MID.x, MID.z, 0, HALF_MAP * 1.3); if (p) this.drop('crate', p.x, p.z, { gold: 10 + Math.round(Math.random() * 14), keep: 1 }); }
     this.lane = this.makeLane(0x56e0c4); this.spot = this.fx.disc(0x8af5dc);
-    this.hud = new SeaHud(this);
+    this.hud = new SeaHud(this); 
     this.look = this.me.pos.clone(); this.lead = new THREE.Vector3(); this.cam = { p: new THREE.Vector3(), q: new THREE.Quaternion(), v: new THREE.Vector3(), m: new THREE.Matrix4() };
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), SEA); this.mouse = new THREE.Vector2(); this.point = new THREE.Vector3();
     addEventListener('mousemove', this.onMove = (e) => { this.aimed = true; this.mouse.set(((e.clientX / innerWidth) * 2 - 1) * mirror.k, 1 - (e.clientY / innerHeight) * 2); });
@@ -51,6 +50,8 @@ export class Voyage {
   }
 
   // ------------------------------------------------------------ hải đồ
+  /** Ảnh đo bờ giữ lại cho các chuyến sau; mở F2 sửa bản đồ thì bỏ (scenes/chapter1.js, openEditor). */
+  static field = null;
   /** Bờ thật của bản đồ, sàn và thuyền neo của làng chài. */
   chart() {
     const T = this.ch.map.terrain, town = this.ch.towns.get('bengio'), g = town.group.position, boats = town.plan.items.filter((q) => q.bob !== undefined && !q.off && !/phao/.test(q.id)), at = (x) => x + g.x;
@@ -70,26 +71,35 @@ export class Voyage {
     for (let i = 0; i < 160; i++) { const t = Math.random() * 6.283, r = a + Math.random() * (b - a), x = x0 + Math.cos(t) * r, z = z0 + Math.sin(t) * r, m = HALF_MAP - 24; if (Math.abs(x - MID.x) < m && Math.abs(z - MID.z) < m && shoreAt(x, z) > 13 && this.foes.every((f) => Math.hypot(f.pos.x - x, f.pos.z - z) > 20)) return { x, z }; }
     return null;
   }
-  spawn(id, x, z, a, b, band) {
+  spawn(id, x, z, a, b, band, k = FOES[id]) {
     const p = this.open(x, z, a, b) ?? this.open(x, z, 0, 90); if (!p) return null;
-    const f = new Vessel(this.scene, id, FOES[id], p.x, p.z, Math.random() * 6.28);
+    const f = new Vessel(this.scene, id, k, p.x, p.z, Math.random() * 6.28);
     f.foe = 1; f.band = band; f.lane = this.makeLane(0xff5a3c); f.turnTo = Math.random() < 0.5 ? 1 : -1; f.bomb = 3 + Math.random() * 3; f.calm = 0; this.foes.push(f);
     return f;
   }
   /** Một toán cướp ra lại chỗ của nó. */
-  muster(b) { b.mad = false; for (const id of b.ids) this.spawn(id, b.x, b.z, 0, 26, b); }
-  crew(b) { return this.foes.filter((f) => f.band === b && f.sunk === undefined); }
-  /** Bày toán cướp của việc đang làm. */
-  stage(left) {
-    const job = this.job = TRIPS[this.trip];
-    this.gang = null; this.lost = false;
-    if (this.ally) { this.ally.free(); this.ally = null; }
-    if (!job) return;
-    const ids = !job.ally && left?.length ? left : job.foes, b = this.gang = { x: job.at[0], z: job.at[1], ids, job };
-    this.total = job.foes.length;
-    if (job.ally) { this.ally = new Vessel(this.scene, 'buon', { hp: 420, speed: 4.4, turn: 0.6, reload: 9, name: 'Tàu buôn Lục Bình' }, ...job.at, 0.2); this.ally.leg = 0; b.wide = 1; }
-    for (const id of ids) this.spawn(id, b.x, b.z, job.ally ? 46 : 0, job.ally ? 84 : 28, b);
+  muster(b) { b.mad = false; b.here = true; const hard = far(b.x, b.z); for (const id of b.rest ?? b.ids) this.spawn(id, b.x, b.z, 0, 26, b, hard ? veteran(FOES[id]) : FOES[id]); }
+  /** Biển rộng nên chỉ thả những toán ở gần Kael; bỏ đi xa thì cất đi, nhớ còn những tàu nào. Chìm hết thì 110 giây sau có toán khác. */
+  patrol() {
+    for (const b of this.bands) {
+      const d = Math.hypot(b.x - this.me.pos.x, b.z - this.me.pos.z);
+      if (b.gone > -1e3) { if (this.t - b.gone > 110 && d > 175) { b.gone = -1e3; b.rest = null; b.here = false; } else continue; }
+      if (!b.here) { if (d < 280) this.muster(b); } else if (d > 360) {
+        const crew = this.crew(b); if (crew.some((f) => f.pos.distanceTo(this.me.pos) < 260)) continue;
+        b.rest = crew.map((f) => f.id); b.here = false; for (const f of crew) this.scrap(f);
+      }
+    }
   }
+  /** Trùm nằm ở hang của nó (LAIRS); hạ rồi thì đến hẹn lại về, khi Kael còn ở xa. */
+  revenge() {
+    for (const b of this.lairs) {
+      if (b.out || Math.hypot(b.x - this.me.pos.x, b.z - this.me.pos.z) < 150) continue;
+      const { n, ready } = this.o.boss(b.boss.id); if (!ready) continue;
+      b.out = true; b.mad = false;
+      for (const id of b.ids) this.spawn(id, b.x, b.z, 0, 30, b, id === b.boss.id ? angrier(FOES[id], n, n ? b.boss.name : FOES[id].name) : FOES[id]);
+    }
+  }
+  crew(b) { return this.foes.filter((f) => f.band === b && f.sunk === undefined); }
   drop(kind, x, z, o = {}) { const m = floating(kind); m.position.set(x, -2.4, z); m.rotation.y = kind === 'chest' ? Math.random() * 0.8 - 0.4 : Math.random() * 6; if (kind === 'chest') m.scale.setScalar(o.big ? 3.2 : 2.5); else if (kind === 'wreck') m.scale.setScalar(1.4); this.scene.add(m); this.loot.push({ m, kind, t: this.t, p: Math.random() * 6, ...o }); }
   makeLane(color) {
     const m = new THREE.Mesh(Voyage.laneGeo ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0), new THREE.ShaderMaterial({
@@ -143,11 +153,12 @@ export class Voyage {
     v.hp = 0; v.sink();
     for (let i = 0; i < (v.k.boss ? 12 : 6); i++) { const p = v.at((Math.random() - 0.5) * v.L * 0.8, (Math.random() - 0.5) * v.W * 0.6, 1.5); this.after(i * 0.14, () => { this.fx.blast(p.x, p.y, p.z, v.k.boss ? 2 : 1.4); seaShot('hit', this.loud(p)); }); }
     if (v === this.me) { this.sunk(); return; }
-    if (v === this.ally) { this.lost = true; this.hud.big('Tàu buôn đã chìm', 'Một tàu khác sẽ ra thay, quay lại sau một lát.', 4); this.after(14, () => { for (const f of this.crew(this.gang)) this.scrap(f); this.stage(); }); return; }
     v.lane.visible = false; this.kills++;
     this.after(2, () => this.wreck(v));
+    if (v.k.boss) this.o.onBoss(v.id);
     const b = v.band;
-    if (b === this.gang && this.job) { if (!this.crew(b).length) this.after(2.6, () => { if (this.gang === b) this.claim(); }); } else if (b && !this.crew(b).length) b.gone = this.t;
+    if (b?.boss) { if (!this.crew(b).length) b.out = false; }
+    else if (b && !this.crew(b).length) b.gone = this.t;
   }
   scrap(f) { f.free(); f.lane.removeFromParent(); this.foes.splice(this.foes.indexOf(f), 1); }
   /** Hai giây sau khi tàu chìm: mảnh xác và rương báu nổi lên quanh chỗ ấy. */
@@ -155,34 +166,19 @@ export class Voyage {
     const boss = v.k.boss, items = {}, out = (r) => { for (let i = 0; i < 24; i++) { const a = Math.random() * 6.28, x = v.pos.x + Math.cos(a) * r, z = v.pos.z + Math.sin(a) * r; if (shoreAt(x, z) > 4.5) return { x, z }; } return this.open(v.pos.x, v.pos.z, 0, 40) ?? v.pos; };
     for (const [k, id] of TREASURE) if (boss || Math.random() < k) items[id] = (items[id] ?? 0) + (boss && id === 'potion' ? 3 : 1);
     const c = out(v.W * 0.7 + 1.5);
-    this.drop('chest', c.x, c.z, { gold: v.k.gold, items, big: boss });
-    for (let i = 0; i < 2 + (v.k.crates ?? 0); i++) { const p = out(v.W * 0.6 + 2.5 + Math.random() * 6), wood = i % 2 === 0; this.drop(wood ? 'wreck' : 'crate', p.x, p.z, wood ? { fix: 0.06 } : { gold: 12 + Math.round(Math.random() * 16) }); }
+    this.drop('chest', c.x, c.z, { gold: v.k.gold, items, parts: spoils(v.id, v.k.old ? 1 : 0), big: boss });
+    for (let i = 0; i < 2 + (v.k.crates ?? 0); i++) { const p = out(v.W * 0.6 + 2.5 + Math.random() * 6), wood = i % 2 === 0; this.drop(wood ? 'wreck' : 'crate', p.x, p.z, wood ? { fix: 0.06, parts: Math.random() < 0.2 ? { plank: 1 } : null } : { gold: 12 + Math.round(Math.random() * 16) }); }
     for (let i = 0; i < 5; i++) this.fx.ripple(c.x + (Math.random() - 0.5) * 6, c.z + (Math.random() - 0.5) * 6, 0.5, 4, 1.2);
     if (v.pos.distanceTo(this.me.pos) < 90) seaShot('splash', 0.6);
   }
-  won() {
-    const n = this.trip, job = this.job;
-    this.trip = n + 1; this.job = null; this.gang = null;
-    this.o.onEarn(job.reward); this.o.onTrip(this.trip);
-    this.hud.num(`+${job.reward} vàng`, this.me.at(0, 0, 6), '', 1.8);
-    const next = TRIPS[this.trip];
-    this.hud.big('Thắng trận!', `${job.name}: thưởng ${job.reward} vàng.${next ? ` Việc tiếp theo: ${next.name}.` : ' Vùng biển này đã yên.'}`, 5);
-    if (this.ally) { const a = this.ally; this.ally = null; this.after(20, () => a.free()); }
-    if (next) this.after(5, () => this.stage());
-  }
-  /** Tàu cướp cuối vừa chìm mà Kael đã rời biển thì việc vẫn tính là xong. */
-  claim() { if (this.job && !this.lost && !this.crew(this.gang).length) this.won(); }
   sunk() {
-    this.claim(); this.over = true; this.lane.visible = this.spot.visible = false; for (const f of this.foes) f.lane.visible = false;
+    this.over = true; this.lane.visible = this.spot.visible = false; for (const f of this.foes) f.lane.visible = false;
     this.hud.big('Tàu chìm!', 'Dân chài vớt cậu lên và kéo tàu về bến.', 4);
-    this.after(3.4, () => this.o.onEnd({ how: 'sunk', hp: 0, ...this.log() }));
+    this.after(3.4, () => this.o.onEnd({ how: 'sunk', hp: 0 }));
   }
-  /** Việc đang dở: còn những tàu nào. */
-  log() { return { trip: this.trip, left: this.gang && !this.job.ally ? this.crew(this.gang).map((f) => f.id) : [] }; }
   /** Bấm F ở bến: xuống tàu, máy quay hạ về sau lưng Kael. */
   dock() {
     if (this.over) return;
-    this.claim();
     this.over = this.docking = true; this.lane.visible = this.spot.visible = false; this.near = null; this.hud.hide(); this.from = { x: this.me.pos.x, z: this.me.pos.z, h: wrap(this.me.h), t: 0 };
     if (this.from.h > 1.57) this.from.h -= 6.283;        // xoay mũi ra phía nước, không quét qua bãi cát
   }
@@ -196,10 +192,10 @@ export class Voyage {
       this.k = clamp(this.k + (this.docking ? -dt / 1.5 : dt / 1.9), 0, 1);
       if (this.docking) this.moor(dt); else this.sail(dt);
       for (const f of [...this.foes]) this.think(f, dt);
-      if (this.ally) this.trade(dt);
       this.bump(); this.fly(dt); this.mortar(dt); this.gather(dt);
       for (const f of [...this.foes]) if (f.sunk > 5.5) this.scrap(f);
-      for (const b of this.bands) if (b.gone > -1e3 && this.t - b.gone > 110 && Math.hypot(b.x - this.me.pos.x, b.z - this.me.pos.z) > 175) { b.gone = -1e3; this.muster(b); }
+      if ((this.look5 = (this.look5 ?? 0) - dt) < 0) { this.look5 = 0.4; this.patrol(); raise(this.me.pos.x, this.me.pos.z, 260, 1); }
+      if ((this.look4 -= dt) < 0) { this.look4 = 4; if (this.k > 0.9 && !this.over) this.revenge(); }
       this.fx.update(dt, this.look, this.t, this.me);
     }
     shared.uCutR.value = 0.001;         // đang ở trên tàu thì không khoét lỗ nhìn xuyên quanh Kael
@@ -207,7 +203,7 @@ export class Voyage {
     this.kael();
     this.view(dt, camera);
     this.panel(dt);
-    if (this.docking && this.k <= 0) this.o.onEnd({ how: 'home', hp: this.me.hp / this.stat.hp, ...this.log() });
+    if (this.docking && this.k <= 0) this.o.onEnd({ how: 'home', hp: this.me.hp / this.stat.hp });
   }
   /** Kael đứng sau bánh lái, tàu đi đâu người theo đó: đất, làng, trời đều dựng quanh chỗ này. */
   kael() {
@@ -245,30 +241,30 @@ export class Voyage {
   }
   think(f, dt) {
     if (f.sunk !== undefined) { f.sunk += dt; f.move(dt); if (Math.random() < dt * 5) { const p = f.at((Math.random() - 0.5) * f.L, 0); this.fx.ripple(p.x, p.z, 0.5, 3.5, 1); } return; }
-    const k = f.k, me = this.me, b = f.band, dm = f.pos.distanceTo(me.pos), ally = this.ally && this.ally.sunk === undefined && b === this.gang ? this.ally : null;
+    const k = f.k, me = this.me, b = f.band, dm = f.pos.distanceTo(me.pos);
     if (dm > 210 && !f.mad) { f.v = 0; return; }        // ở xa quá thì đứng yên cho nhẹ
-    const prey = ally && this.ally.go && f.pos.distanceTo(ally.pos) < dm * 0.8 ? ally : me, dx = prey.pos.x - f.pos.x, dz = prey.pos.z - f.pos.z, d = Math.hypot(dx, dz), to = Math.atan2(dz, dx);
+    const dx = me.pos.x - f.pos.x, dz = me.pos.z - f.pos.z, d = Math.hypot(dx, dz), to = Math.atan2(dz, dx);
     // thấy Kael thì đuổi; bị bỏ xa, đi quá xa chỗ của mình hay Kael đã vào vịnh thì quay về
     f.calm -= dt;
     const safe = me.pos.distanceTo(this.home) < HARBOUR_SAFE, away = b ? Math.hypot(b.x - f.pos.x, b.z - f.pos.z) : 0;
     if (!f.mad && f.calm < 0 && !this.over && !safe && dm < (k.boss ? 74 : 60)) { this.rouse(f); if (this.t > (this.cry ?? 0)) { this.cry = this.t + 20; this.hud.big(k.boss ? k.name : 'Cướp biển!', '', 1.6); } }
-    if (f.mad && prey === me && (this.over || safe || d > 135 || (away > 230 && d > 50))) { f.mad = false; f.calm = 5; f.lane.visible = false; f.aim = null; }
+    if (f.mad && (this.over || safe || d > 135 || (away > 230 && d > 50))) { f.mad = false; f.calm = 5; f.lane.visible = false; f.aim = null; }
     let want = to; f.gas = 1;
     if (!f.mad) {
-      if (!f.goal || (f.stroll -= dt) < 0 || Math.hypot(f.goal.x - f.pos.x, f.goal.z - f.pos.z) < 9) { f.goal = (b && this.open(b.x, b.z, 0, b.wide ? 80 : 42)) || { x: f.pos.x + 20, z: f.pos.z }; f.stroll = 16 + Math.random() * 10; }
+      if (!f.goal || (f.stroll -= dt) < 0 || Math.hypot(f.goal.x - f.pos.x, f.goal.z - f.pos.z) < 9) { f.goal = (b && this.open(b.x, b.z, 0, 42)) || { x: f.pos.x + 20, z: f.pos.z }; f.stroll = 16 + Math.random() * 10; }
       want = Math.atan2(f.goal.z - f.pos.z, f.goal.x - f.pos.x); f.gas = away > 60 ? 0.9 : 0.42;
     // xa thì áp lại, gần thì chạy vòng quanh để chĩa mạn, quá gần thì tách ra
     } else if (d < k.keep * 1.45) { const lean = clamp((k.keep - d) / k.keep, -0.55, 1); want = to + f.turnTo * (Math.PI / 2 + lean * 1.1); f.gas = 0.72; }
     if ((f.think = (f.think ?? 0) - dt) <= 0) { f.think = 6 + Math.random() * 7; if (Math.random() < 0.35) f.turnTo *= -1; }
     let vx = Math.cos(want), vz = Math.sin(want);
     for (const [r, s] of [[13, 0], [24, 0], [16, 9], [16, -9]]) { const p = f.at(r, s), q = shoreAt(p.x, p.z); if (q < 9) { const o = seaward(p.x, p.z), w = (9 - q) * 0.32; vx += o.x * w; vz += o.y * w; } }
-    for (const o of [...this.foes, me, this.ally]) { if (!o || o === f || o.sunk !== undefined) continue; const e = f.pos.distanceTo(o.pos), m = (f.L + o.L) * 0.55; if (e < m) { vx += ((f.pos.x - o.pos.x) / e) * (1 - e / m) * 2.4; vz += ((f.pos.z - o.pos.z) / e) * (1 - e / m) * 2.4; } }
+    for (const o of [...this.foes, me]) { if (!o || o === f || o.sunk !== undefined) continue; const e = f.pos.distanceTo(o.pos), m = (f.L + o.L) * 0.55; if (e < m) { vx += ((f.pos.x - o.pos.x) / e) * (1 - e / m) * 2.4; vz += ((f.pos.z - o.pos.z) / e) * (1 - e / m) * 2.4; } }
     f.want = Math.atan2(vz, vx);
     f.move(dt);
     f.wait -= dt; f.bomb -= dt;
     if (!f.mad) return;
-    if (k.call && !f.called && f.hp < f.max * 0.55) { f.called = true; for (const id of k.call) { const q = this.spawn(id, f.pos.x, f.pos.z, 55, 90, b); if (q) q.mad = true; } this.total += k.call.length; this.hud.big('Chúng gọi thêm tàu!', '', 2); }
-    if (k.mortar && f.bomb <= 0 && d < 74) { f.bomb = k.reload + (k.boss ? 3 : 0) + Math.random(); const n = k.boss ? k.mortar + 1 : 1; for (let i = 0; i < n; i++) { const r = i ? 9 : 2.5, t = Math.random() * 6.28; this.bombs.push({ x: prey.pos.x + prey.vel.x * 1.3 + Math.cos(t) * r, z: prey.pos.z + prey.vel.z * 1.3 + Math.sin(t) * r, t: 0, T: 1.9 + i * 0.22, dmg: k.boss ? 24 : k.dmg, from: f.at(0, 0, 3), own: f }); } }
+    if (k.call && !f.called && f.hp < f.max * 0.55) { f.called = true; for (const id of k.call) { const q = this.spawn(id, f.pos.x, f.pos.z, 55, 90, b); if (q) q.mad = true; } this.hud.big('Chúng gọi thêm tàu!', '', 2); }
+    if (k.mortar && f.bomb <= 0 && d < 74) { f.bomb = k.reload + (k.boss ? 3 : 0) + Math.random(); const n = k.boss ? k.mortar + 1 : 1; for (let i = 0; i < n; i++) { const r = i ? 9 : 2.5, t = Math.random() * 6.28; this.bombs.push({ x: me.pos.x + me.vel.x * 1.3 + Math.cos(t) * r, z: me.pos.z + me.vel.z * 1.3 + Math.sin(t) * r, t: 0, T: 1.9 + i * 0.22, dmg: k.boss ? 24 : k.dmg, from: f.at(0, 0, 3), own: f }); } }
     if (!k.guns) return;
     // báo trước: làn đỏ hiện nửa giây rồi mới khai hoả
     if (f.aim) {
@@ -276,24 +272,13 @@ export class Voyage {
       this.setLane(f.lane, f.pos, f.aim.a, f.aim.d + 4, f.aim.w + 1, 1.1 - f.aim.t / 0.6, 0.8 + 0.2 * Math.sin(f.aim.t * 26)); f.lane.visible = true;
       if (f.aim.t <= 0) { this.volley(f, f.aim.a, f.aim.d, true); f.aim = null; f.lane.visible = false; f.wait = k.reload * (0.9 + Math.random() * 0.35); }
     } else if (f.wait <= 0 && d < k.range && Math.abs(Math.sin(wrap(to - f.h))) > (k.guns === 1 ? 0.1 : 0.55)) {
-      const T = d / BALL + 0.6, miss = 2.5 + Math.random() * 3.5, x = prey.pos.x + prey.vel.x * T * 0.8 + (Math.random() - 0.5) * miss * 2, z = prey.pos.z + prey.vel.z * T * 0.8 + (Math.random() - 0.5) * miss * 2, a = Math.atan2(z - f.pos.z, x - f.pos.x);
+      const T = d / BALL + 0.6, miss = 2.5 + Math.random() * 3.5, x = me.pos.x + me.vel.x * T * 0.8 + (Math.random() - 0.5) * miss * 2, z = me.pos.z + me.vel.z * T * 0.8 + (Math.random() - 0.5) * miss * 2, a = Math.atan2(z - f.pos.z, x - f.pos.x);
       f.aim = { a, d: Math.hypot(x - f.pos.x, z - f.pos.z), w: this.broad(f, a).w, t: 0.6 };
     }
   }
-  /** Tàu buôn neo chờ, Kael tới gần thì đi vòng quanh các mốc giữa vùng khơi và bọn cướp ập ra. */
-  trade(dt) {
-    const a = this.ally, legs = [[686, -210], [686, -330], [590, -298], [584, -186]];
-    if (a.sunk !== undefined) { a.sunk += dt; a.move(dt); return; }
-    if (!a.go) { a.want = a.h; a.gas = 0; a.move(dt); if (!this.over && a.pos.distanceTo(this.me.pos) < 62) { a.go = true; for (const f of this.crew(this.gang)) f.mad = true; this.hud.big('Hộ tống tàu buôn', 'Cướp ập ra rồi. Giữ cho tàu Lục Bình còn nổi!', 3.5); } return; }
-    const [x, z] = legs[a.leg], d = Math.hypot(x - a.pos.x, z - a.pos.z);
-    if (d < 14) a.leg = (a.leg + 1) % legs.length;
-    let vx = (x - a.pos.x) / d, vz = (z - a.pos.z) / d;
-    const p = a.at(16), q = shoreAt(p.x, p.z); if (q < 10) { const o = seaward(p.x, p.z); vx += o.x * (10 - q) * 0.3; vz += o.y * (10 - q) * 0.3; }
-    a.want = Math.atan2(vz, vx); a.gas = 1; a.move(dt);
-  }
   /** Hai thân tàu chạm nhau thì đẩy ra; húc mạnh thì cả hai cùng vỡ ván. */
   bump() {
-    const all = [this.me, this.ally, ...this.foes].filter((v) => v && v.sunk === undefined);
+    const all = [this.me, ...this.foes].filter((v) => v.sunk === undefined);
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
       const a = all[i], b = all[j], reach = (a.L + b.L) / 2;
       if (a.pos.distanceTo(b.pos) > reach) continue;
@@ -316,7 +301,7 @@ export class Voyage {
       let gone = false;
       for (let n = 0; n < 3 && !gone; n++) {
         const h = dt / 3; b.v.y -= GRAV * h; b.p.addScaledVector(b.v, h);
-        if (b.p.y < 4.4) for (const v of b.foe ? [this.me, this.ally] : this.foes) if (v && v !== b.own && v.sunk === undefined && b.p.y < v.H + 1.2 && v.inside(b.p.x, b.p.z)) { this.fx.blast(b.p.x, Math.max(1.2, b.p.y), b.p.z, v.sum?.t < 0.4 ? 0.9 : 1.75); seaShot('hit', this.loud(b.p)); this.hurt(v, b.dmg, this.point0.set(b.p.x, 4, b.p.z)); gone = true; break; }
+        if (b.p.y < 4.4) for (const v of b.foe ? [this.me] : this.foes) if (v !== b.own && v.sunk === undefined && b.p.y < v.H + 1.2 && v.inside(b.p.x, b.p.z)) { this.fx.blast(b.p.x, Math.max(1.2, b.p.y), b.p.z, v.sum?.t < 0.4 ? 0.9 : 1.75); seaShot('hit', this.loud(b.p)); this.hurt(v, b.dmg, this.point0.set(b.p.x, 4, b.p.z)); gone = true; break; }
         if (!gone && b.p.y < 0.1) { gone = true; if (shoreAt(b.p.x, b.p.z) > 0) { this.fx.splash(b.p.x, b.p.z); seaShot('splash', this.loud(b.p) * 0.5); } else this.fx.puff('dark', b.p.x, 1, b.p.z, { s1: 2.4, life: 0.6 }); }
         if (!gone && b.p.y < 4 && shoreAt(b.p.x, b.p.z) < -2) { gone = true; this.fx.puff('white', b.p.x, b.p.y, b.p.z, { s1: 3, life: 0.6 }); }
       }
@@ -333,7 +318,7 @@ export class Voyage {
       b.m.position.set(b.from.x + (b.x - b.from.x) * k, 3 + Math.sin(k * Math.PI) * 24, b.from.z + (b.z - b.from.z) * k); b.tail.add(b.m.position);
       if (k < 1) continue;
       this.fx.splash(b.x, b.z, 2.1); this.fx.blast(b.x, 1, b.z, 1.4); seaShot('hit', this.loud(b.m.position)); b.tail.end(); b.m.removeFromParent(); this.bombs.splice(i, 1);
-      for (const v of [this.me, this.ally]) if (v && v.inside(b.x, b.z, 4)) this.hurt(v, b.dmg, v.at(0, 0, 4));
+      if (this.me.inside(b.x, b.z, 4)) this.hurt(this.me, b.dmg, this.me.at(0, 0, 4));
     }
   }
   // ------------------------------------------------------------ nhặt đồ, cập bến
@@ -353,19 +338,21 @@ export class Voyage {
   reach(p) { return this.me.inside(p.x, p.z, 6.5); }
   /** Một lần bấm F gom hết những gì trong tầm với. */
   collect() {
-    const got = { gold: 0, fix: 0, items: {} }, me = this.me;
+    const got = { gold: 0, fix: 0, items: {}, parts: {} }, me = this.me;
     for (let i = this.loot.length - 1; i >= 0; i--) {
       const l = this.loot[i]; if (!this.reach(l.m.position) || this.t - l.t < 0.8) continue;
-      got.gold += l.gold ?? 0; got.fix += l.fix ?? 0; for (const k in l.items) got.items[k] = (got.items[k] ?? 0) + l.items[k];
+      got.gold += l.gold ?? 0; got.fix += l.fix ?? 0; for (const k in l.items) got.items[k] = (got.items[k] ?? 0) + l.items[k]; for (const k in l.parts) got.parts[k] = (got.parts[k] ?? 0) + l.parts[k];
       this.fx.splash(l.m.position.x, l.m.position.z, 0.8); l.m.removeFromParent(); this.loot.splice(i, 1);
     }
     const lines = [];
     if (got.gold) lines.push([`+${got.gold} vàng`, '']);
     for (const k in got.items) lines.push([`+${got.items[k]} ${ITEMS[k].name}`, 'item']);
+    for (const k in got.parts) lines.push([`+${got.parts[k]} ${PARTS[k].name}`, PARTS[k].rare ? 'rare' : 'part']);
     if (got.fix) { const n = Math.min(me.max - me.hp, Math.ceil(me.max * got.fix)); if (n >= 1) { me.hp += n; lines.push([`+${Math.round(n)} vỏ tàu`, 'heal']); } else { got.gold += 6; if (lines[0]?.[1] === '') lines[0][0] = `+${got.gold} vàng`; else lines.unshift(['+6 vàng', '']); } }
     lines.forEach(([t, c], i) => { const p = me.at(0, 0, 7); p.z += i * 3; this.hud.num(t, p, c, 1.5, 2.2); });
     seaShot('splash', 0.35); this.ch.host._play_sfx('clang', -12, 1.7);
-    this.o.onEarn(got.gold, got.items);
+    this.o.onEarn(got.gold, got.items, got.parts);
+    const gem = Object.keys(got.parts).find((k) => PARTS[k].rare); if (gem) this.hud.big(PARTS[gem].name, 'Linh kiện hiếm! Mang về cho Torvin lắp vào tàu.', 4);
   }
 
   // ------------------------------------------------------------ máy quay, bảng
@@ -396,22 +383,16 @@ export class Voyage {
   /** Điểm trên biển → điểm của bản đồ. */
   world(p, o) { return o.set(-p.x, p.y - SEA, p.z); }
   panel(dt) {
-    const h = this.hud, me = this.me, list = [], up = this.foes.filter((f) => f.sunk === undefined), mine = this.gang ? up.filter((f) => f.band === this.gang) : [];
-    if (this.docking || tree.paused || this.k < 0.6) { h.el.style.display = 'none'; return; }
-    h.el.style.display = '';
-    const goal = this.ally && !this.ally.go ? this.ally : mine.length ? mine.reduce((a, b) => (a.pos.distanceTo(me.pos) < b.pos.distanceTo(me.pos) ? a : b)) : null, far = goal ? goal.pos.distanceTo(me.pos) : 0;
-    h.set('name', this.job?.name ?? 'Ngoài khơi Bến Thuyền Gió');
-    h.set('n', this.job ? `${this.total - mine.length}/${this.total}` : `${this.kills}`);
-    h.set('t', goal && far > 70 ? `cách ${Math.round(far / 10) * 10} m` : 'tàu cướp đã chìm');
+    const h = this.hud, me = this.me, list = [], up = this.foes.filter((f) => f.sunk === undefined);
+    if (this.docking || tree.paused || this.k < 0.6) { h.el.style.display = h.pan.style.display = 'none'; return; }
+    h.el.style.display = h.pan.style.display = '';
     h.hull(this.stat.name, me.hp, me.max, 1 - me.wait / this.stat.reload);
     for (const f of up) if (f.mesh.visible) list.push({ key: f, p: f.at(0, 0, f.L * 0.72), f: f.k.boss ? null : f.hp / f.max, cls: '', way: f.mad });
-    if (this.ally?.sunk === undefined && this.ally) list.push({ key: this.ally, p: this.ally.at(0, 0, 12), f: this.ally.hp / this.ally.max, cls: 'ally', way: true });
-    if (goal && !goal.mad) list.push({ key: 'việc', p: goal.pos, f: null, cls: 'loot', way: true });
     if (me.pos.distanceTo(this.home) > 60) list.push({ key: 'bến', p: this.home, f: null, cls: 'port', way: true });
     h.track(this.over ? [] : list, this.ch.camera);
     h.boss(up.find((f) => f.k.boss && f.mad) ?? null);
     h.update(dt, this.ch.camera);
-    h.chart(dt, goal);
+    h.chart(dt);
   }
 
   shore = shoreAt; sea = seaward;      // cho kịch bản chạy thử

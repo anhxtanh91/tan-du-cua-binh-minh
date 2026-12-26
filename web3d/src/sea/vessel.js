@@ -15,7 +15,7 @@ export class Vessel {
     this.hp = this.max = k.hp; this.h = h; this.v = 0; this.want = h; this.gas = 0;
     this.pos = new THREE.Vector3(x, 0, z); this.vel = new THREE.Vector3(); this.push = new THREE.Vector3();
     this.tilt = 0; this.kick = 0; this.wait = k.reload * (0.4 + Math.random() * 0.6); this.phase = Math.random() * 6;
-    this.mesh = new THREE.Group(); this.body = shipModel(id).make(); this.mesh.add(this.body);
+    this.mesh = new THREE.Group(); this.body = shipModel(id, false, k.look).make(); this.mesh.add(this.body);
     scene.add(this.mesh);
     this.glass = new THREE.Group(); this.glass.add(reflection(this.body)); scene.add(this.glass);
     this.wake = new Wake(scene, this.L, this.W);

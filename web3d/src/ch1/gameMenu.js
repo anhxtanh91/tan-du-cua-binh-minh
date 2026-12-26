@@ -56,6 +56,8 @@ const css = /* css */`
 #gm .foot { left: 0; top: 252px; width: 480px; height: 18px; background: #050403d9; border-top: 1px solid #9e7538; font-size: 8px; }
 #gm .foot .d { position: absolute; left: 8px; top: 2px; color: #ebe0c7; white-space: nowrap; } #gm .foot .h { position: absolute; right: 6px; top: 2px; color: #f2d48c; white-space: nowrap; background: #050403; padding-left: 6px; }
 `;
+/** Khung menu, dùng lại cho bảng ở xưởng tàu (sea/yardPanel.js). */
+export const menuCss = css;
 const two = (n) => String(Math.floor(n)).padStart(2, '0');
 const time = (s) => `${String(Math.floor(s / 3600)).padStart(3, '0')}:${two((s / 60) % 60)}:${two(s % 60)}`;
 
