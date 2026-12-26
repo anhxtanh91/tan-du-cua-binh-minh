@@ -229,6 +229,11 @@ export function makePlan() {
   // cây cọ là hình đứng quay về máy quay: không xoay, nửa số cây nghiêng về bên kia
   for (const it of P.items) if (/ cọ/.test(it.id) && it.id !== 'cọc neo') { it.ry = 0; if (it.id === 'cây cọ' && it.seed > 0.5) it.id = 'cây cọ nghiêng'; }
   shade();
+  // chừa bãi phía tây nam cho xưởng đóng tàu và chỗ tàu đậu (sea/harbour.js)
+  const yard = (q) => q.x > -62 && q.x < -31 && q.z > 18.4 && q.z < 34.5, cleared = P.items.filter((q) => yard(q) && /cọ|úp|bếp|lưới|sọt|giỏ|đá/.test(q.id));
+  P.items = P.items.filter((q) => !cleared.includes(q));
+  P.solids = P.solids.filter((q) => !cleared.some((c) => Math.hypot(c.x - q.x, c.z - q.z) < 1.2));
+  P.lamps = P.lamps.filter((l) => !cleared.some((c) => Math.hypot(c.x - l[0], c.z - l[1]) < 1.2));
   return P;
 }
 /** Loang trên đúng lưới 1 m mà dân đi (city/nav.js) từ bãi cát, rồi lần ngược từ từng đích về; keep(x, z) được gọi dọc mỗi đường. */

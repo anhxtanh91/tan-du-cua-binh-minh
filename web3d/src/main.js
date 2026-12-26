@@ -3,9 +3,10 @@ import { game, Q } from './engine/game.js';
 import { Prologue } from './scenes/prologue.js';
 import { Woods } from './scenes/woods.js';
 import { Chapter1 } from './scenes/chapter1.js';
+import { SeaScene } from './sea/seaScene.js';
 import { SaveManager } from './ch1/saveManager.js';
 
-const SCENES = { prologue: Prologue, woods: Woods, chapter1: Chapter1 };
+const SCENES = { prologue: Prologue, woods: Woods, chapter1: Chapter1, sea: SeaScene };
 
 async function start() {
   game.init();
@@ -15,7 +16,7 @@ async function start() {
   let resume = Q.has('resume'), edit = Q.has('edit');
   // F2 ở màn hình đầu, lúc đang tải hoặc trong Mở đầu: vào thẳng chế độ xây dựng (Chương 1 tự xử lý F2 của nó)
   addEventListener('keydown', (e) => {
-    if (e.code !== 'F2' || e.repeat || game.cur instanceof Chapter1) return;
+    if (e.code !== 'F2' || e.repeat || game.cur instanceof Chapter1 || game.cur instanceof SeaScene) return;
     e.preventDefault();
     edit = true;
     if (game.running) game.edit();

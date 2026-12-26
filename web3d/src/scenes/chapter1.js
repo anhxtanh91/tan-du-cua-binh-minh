@@ -28,6 +28,7 @@ import { SeaSound } from '../map/sea.js';
 import { Weather } from '../map/weather.js';
 import { Towns } from '../map/townsite.js';
 import { closeUp, drawChart } from '../map/chart.js';
+import { Harbour } from '../sea/harbour.js';
 import { Editor } from '../editor/editor.js';
 
 const N_LIGHTS = 8;
@@ -113,6 +114,7 @@ export class Chapter1 {
     fishing.hour = () => (((host._minutes / 60) % 24) + 24) % 24;
     this.editor = new Editor(this);
     this.realm = new RealmLife(this);
+    this.harbour = new Harbour(this);
 
     const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')
       .map((o) => { const v = new THREE.Vector3().setFromMatrixPosition(o.matrix); return { x: v.x, z: v.z }; });
@@ -163,12 +165,14 @@ export class Chapter1 {
 
   // ------------------------------------------------------------ đầu vào
   key(e) {
+    if (this.away) return;      // đang ở ngoài khơi (sea/harbour.js)
     if (this.editor.on) { this.editor.key(e); return; }
     if (e.code === 'F2') { e.preventDefault(); if (!e.repeat) this.openEditor(); return; }
     if (this.hud.menu.key(e)) { e.preventDefault(); return; }
     if (e.repeat) return;
     const h = this.host, free = this.free();
     if (free && (e.code === 'Escape' || e.code === 'KeyM')) { this.hud.open_game_menu('map'); return; }
+    if (e.code === 'KeyF' && free && this.harbour.near) { e.stopImmediatePropagation(); this.harbour.act(); return; }
     if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.towns.near) { e.stopImmediatePropagation(); this.towns.act(); return; }
     if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.realm.near) { e.stopImmediatePropagation(); this.realm.act(); return; }
     this.input(new InputEventKey(e.code));
@@ -182,12 +186,14 @@ export class Chapter1 {
     this.g.ui.toast(out ? 'Xong cảnh này rồi ấn F2 để vào chế độ xây dựng' : 'Ra ngoài trời rồi ấn F2 để vào chế độ xây dựng');
   }
   input(ev) {
-    if (this.editor.on) return;
+    if (this.editor.on || this.away) return;
     tree.handled = false;
     if (this.fishing.visible) this.fishing._input(ev);
     if (!tree.handled) this.host._unhandled_input(ev);
   }
 
+  /** Khung hình của bản đồ này soi gương, cảnh ngoài khơi thì không. */
+  mirrored(on) { setMirror(this.g.renderer.domElement, on); }
   restart() {
     if (SaveManager.load_game()) this.g.go(Chapter1, { resume: true });
   }
@@ -226,11 +232,14 @@ export class Chapter1 {
     const lights = syncTree(h, this.camera);
     this.towns.update(tree.paused ? 0 : dt, pos, h._minutes, out, !this.free());
     this.realm.update(tree.paused ? 0 : dt, pos, out, !this.free());
+    this.harbour.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.light(out, pos, lights);
     h.view.update(dt, pos);
     this.comic.update(this.g.real);
     this.hud.update(dt);
-    if (!this.hud.head_prompt.visible) { if (this.towns.near) this.towns.prompt(); else this.realm.prompt(); }
+    // việc ở xưởng tàu đứng trước nhãn câu cá: chỗ nào gần nước cũng câu được
+    const ask = [this.harbour, this.towns, this.realm].find((q) => q.near);
+    if (ask && (ask === this.harbour || !this.hud.head_prompt.visible)) ask.prompt();
     const where = out ? this.towns.region(pos) ?? placeAt(pos) : null;
     if (where && where !== this.where) this.g.ui.showRegion(where);
     this.where = where;
@@ -245,6 +254,7 @@ export class Chapter1 {
       const s = c.shape.size;
       list.push({ inv: c._world().invert(), half: { x: s.x / 2, y: s.y / 2, z: s.z / 2 } });
     }
+    list.push(...this.harbour.boxes);
   }
 
   focus(pos) {
@@ -322,6 +332,7 @@ export class Chapter1 {
     this.editor?.dispose();
     this.towns?.dispose();
     this.realm?.dispose();
+    this.harbour?.dispose();
     this.weather?.dispose();
     this.surf?.stop();
     SaveManager.frozen = false;

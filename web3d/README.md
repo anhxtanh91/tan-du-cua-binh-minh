@@ -125,6 +125,14 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 - `src/map/roadEvents.js`: 16 sự kiện dọc đường; đi 110 tới 210 m trên đường thì xảy ra một chuyện. Thử ngay: `__ch1.realm.events.choose = () => 'đoàn buôn'; __ch1.realm.events.walked = 999` rồi đi vài bước trên đường.
 - `Wildlife` trong `src/animals.js`: chim, quạ, vịt, sóc, thỏ, nai, bướm mọc ra quanh Kael ngoài đồng, tới gần thì bay hoặc chạy.
 
+## Xưởng tàu và hải chiến
+- Chuỗi nhiệm vụ "Cờ Đen Ngoài Khơi" bắt đầu ở Ông cụ Torvin, bãi thuyền tây nam Bến Thuyền Gió: lấy lại gỗ sồi, gom vải buồm cho bà Mộc Miên, lấy khẩu pháo đồng ở chỗ Dorn Cá Mập (Bãi Xác Tàu), giữ xưởng trước bọn cướp đổ bộ. Xong thì xưởng mở. Các bước (`STEP`) và lời nhật ký ở `src/sea/quest.js`; cảnh, người, đồ nhặt, cửa hàng và lối lên tàu ở `src/sea/harbour.js` (toạ độ trong `AT` là toạ độ của làng).
+- Giá tàu, nâng cấp, tàu cướp, sáu chuyến ra khơi: `src/sea/data.js`, chỉnh độ khó và giá ở đó là đủ.
+- Cảnh ngoài khơi là một cảnh riêng (`seaScene.js`) chen vào giữa Chương 1 rồi trả lại, Chương 1 không phải tải lại (`ch.away`, `harbour.enter()`). `ships.js` dựng tàu từ `HULLS`, `islands.js` đảo và độ sâu, `water.js` mặt nước và vệt sóng, `vessel.js` cách tàu chạy và chìm, `fx.js` khói lửa, `seaHud.js` chữ trên màn hình.
+- Phím: WASD lái, chuột ngắm và bắn (hoặc Space), Shift căng buồm, H về cảng. Pháo bắn theo mạn tàu.
+- Mở thẳng để thử: `?scene=sea&ship=haiau|songbac|binhminh&trip=0..5|patrol&up=0..3`.
+- Dữ liệu lưu nằm dưới `sea/` trong bản lưu (bước, tàu đã mua, nâng cấp, độ bền, chuyến đã xong).
+
 ## Đòn kết liễu trùm
 - `src/engine/finisher.js`: khựng hình, quay chậm (`game.slow`), máy quay áp sát, Kael bật nhảy chém xuyên qua trùm. Mốc giây thật nằm ở đầu file. Mở đầu (`prologue.js`) và Chương 1 (`ch1/host.js`, `finish()`) nối vào bằng hai bộ hàm riêng.
 - Sáu kiểu đòn ở `STYLES`, bốc xoay vòng (nhớ trong localStorage `tdbm_ket_lieu`), ra hết mới lặp lại. Thêm kiểu mới chỉ cần thêm một mục. Thử: `__ch1.host.finisher.play(foe, 'xoáy')`.

@@ -1,0 +1,103 @@
+// Hiệu ứng hải chiến: cụm khói tròn tô viền, đạn đại bác, cột nước, mảnh ván, chim hải âu, hàng trôi.
+import * as THREE from 'three';
+import { Props } from '../map/props.js';
+
+const PI = Math.PI;
+const draw = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+/** Cụm khói vẽ tay: nhiều búp tròn, viền sẫm, sáng ở trên. */
+const puffTex = (body, hi, line, seed) => draw(128, 128, (c) => {
+  let s = seed; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const b = [[64, 66, 30]]; for (let i = 0; i < 11; i++) { const a = (i / 11) * PI * 2; b.push([64 + Math.cos(a) * (28 + r() * 8), 66 + Math.sin(a) * (26 + r() * 8), 15 + r() * 9]); }
+  const all = (col, g) => { c.fillStyle = col; for (const [x, y, q] of b) { c.beginPath(); c.arc(x, y, Math.max(1, q + g), 0, 7); c.fill(); } };
+  all(line, 3); all(body, 0);
+  for (const [x, y, q] of b) { c.strokeStyle = line; c.globalAlpha = 0.4; c.lineWidth = 2; c.beginPath(); c.arc(x, y, q - 1, 0.3, 2.4); c.stroke(); c.globalAlpha = 1; c.fillStyle = hi; c.beginPath(); c.arc(x - q * 0.2, y - q * 0.3, q * 0.55, 0, 7); c.fill(); }
+});
+let art;
+const arts = () => art ??= {
+  pink: puffTex('#e9988c', '#fbd0bd', '#9c3a34', 7), mint: puffTex('#b9dcb0', '#e6f5d2', '#5d8a62', 11), white: puffTex('#d9dcd8', '#fbfbf4', '#8b9296', 19), dark: puffTex('#4a4448', '#6e666a', '#262226', 23),
+  fire: puffTex('#f59a2e', '#ffe98a', '#a8361c', 31),
+  star: draw(96, 96, (c) => { c.translate(48, 48); for (const [col, R, r] of [['#ffb03a', 46, 20], ['#fff4b8', 32, 14]]) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 20; i++) { const a = (i / 20) * PI * 2, q = i % 2 ? r : R * (0.75 + 0.25 * Math.cos(i * 2.3)); c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.fill(); } }),
+  drop: draw(64, 96, (c) => { for (const [col, k] of [['#bfe6ea', 1], ['#f4ffff', 0.6]]) { c.fillStyle = col; for (let i = -3; i <= 3; i++) { const h = (88 - Math.abs(i) * 17) * k; c.beginPath(); c.ellipse(32 + i * 7.5, 94 - h / 2, 4.5 * k + 1.5, h / 2, i * 0.09, 0, 7); c.fill(); } } }),
+  ring: draw(96, 96, (c) => { c.strokeStyle = '#eafcfb'; c.lineWidth = 7; c.beginPath(); c.arc(48, 48, 39, 0, 7); c.stroke(); c.lineWidth = 2; c.beginPath(); c.arc(48, 48, 28, 0, 7); c.stroke(); }),
+};
+
+export class Fx {
+  constructor(scene) {
+    this.scene = scene; this.live = []; this.pool = []; this.flat = [];
+    this.ballGeo = new THREE.IcosahedronGeometry(0.42, 1);
+    this.ballMat = new THREE.MeshStandardMaterial({ color: 0x1c1a20, roughness: 0.5 });
+    this.hotMat = new THREE.MeshStandardMaterial({ color: 0x2a1512, emissive: 0xc8401a, emissiveIntensity: 1.2 });
+    this.plankGeo = new THREE.BoxGeometry(1.1, 0.12, 0.28); this.plankMat = new THREE.MeshLambertMaterial({ color: 0x8a5f36 });
+    this.planks = [];
+    this.gulls = this.flock(16);
+  }
+  /** Một hình khói, lửa… quay mặt về máy quay. o: {s0, s1: cỡ đầu, cuối, life, v: vận tốc, grow, a: độ đục, spin, wait} */
+  puff(kind, x, y, z, o = {}) {
+    let s = this.pool.pop();
+    if (!s) { if (this.live.length > 240) return; s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); this.scene.add(s); }
+    s.material.map = arts()[kind]; s.material.rotation = o.rot ?? Math.random() * 6; s.visible = false;
+    s.position.set(x, y, z); s.renderOrder = 5;
+    this.live.push({ s, t: -(o.wait ?? 0), life: o.life ?? 1, s0: o.s0 ?? 1, s1: o.s1 ?? 3, v: o.v ?? [0, 1, 0], a: o.a ?? 1, spin: o.spin ?? 0, tall: o.tall ?? 1 });
+  }
+  muzzle(x, y, z, a, k = 1) {
+    const c = Math.cos(a), s = Math.sin(a);
+    this.puff('star', x + c, y, z + s, { s0: 1.4 * k, s1: 2.6 * k, life: 0.12, v: [0, 0, 0] });
+    for (let i = 0; i < 3; i++) this.puff('white', x + c * (1 + i), y, z + s * (1 + i), { s0: 0.8 * k, s1: (2 + Math.random()) * k, life: 0.7 + Math.random() * 0.5, v: [c * (5 - i), 0.8, s * (5 - i)], a: 0.85 });
+  }
+  /** Đạn trúng tàu: khói hồng và xanh phồng to như tranh, lửa ở giữa. */
+  blast(x, y, z, k = 1) {
+    this.puff('star', x, y + 0.6, z, { s0: 2 * k, s1: 4.6 * k, life: 0.16, v: [0, 0, 0] });
+    this.puff('fire', x, y, z, { s0: 1.2 * k, s1: 3 * k, life: 0.4, v: [0, 1.5, 0] });
+    for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28, r = 0.9 * k; this.puff(i % 2 ? 'mint' : 'pink', x + Math.cos(a) * r, y + Math.random(), z + Math.sin(a) * r, { s0: 1 * k, s1: (3.2 + Math.random() * 1.6) * k, life: 0.85 + Math.random() * 0.5, v: [Math.cos(a) * 1.8, 1.4, Math.sin(a) * 1.8], wait: i * 0.04, a: 0.96 }); }
+    for (let i = 0; i < 3; i++) this.chip(x, y, z);
+  }
+  splash(x, z, k = 1) {
+    this.puff('drop', x, 1.6 * k, z, { s0: 1.2 * k, s1: 3 * k, life: 0.55, v: [0, 1.4, 0], rot: 0, tall: 1.5 });
+    this.ripple(x, z, 1, 4.5 * k, 0.9);
+  }
+  chip(x, y, z) {
+    if (this.planks.length > 60) return;
+    const m = new THREE.Mesh(this.plankGeo, this.plankMat), a = Math.random() * 6.28;
+    m.position.set(x, y, z); this.scene.add(m);
+    this.planks.push({ m, v: new THREE.Vector3(Math.cos(a) * 5, 6 + Math.random() * 5, Math.sin(a) * 5), r: Math.random() * 9, t: 0 });
+  }
+  /** Vòng sóng loang trên mặt nước; col: vòng báo trước chỗ đạn cối rơi. */
+  ripple(x, z, r0, r1, life, col, inner) {
+    const m = new THREE.Mesh(Fx.disc ??= new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: arts().ring, transparent: true, depthWrite: false, color: col ?? 0xffffff }));
+    m.position.set(x, 0.12, z); m.renderOrder = 1; this.scene.add(m);
+    this.flat.push({ m, t: 0, r0, r1, life, keep: !!inner });
+  }
+  /** Chim hải âu lượn vòng quanh điểm nhìn. */
+  flock(n) {
+    const wing = (up) => draw(48, 24, (c) => { c.strokeStyle = '#59646e'; c.lineCap = 'round'; const w = (l, col) => { c.strokeStyle = col; c.lineWidth = l; c.beginPath(); c.moveTo(3, up ? 4 : 15); c.quadraticCurveTo(14, up ? 9 : 5, 24, 14); c.quadraticCurveTo(34, up ? 9 : 5, 45, up ? 4 : 15); c.stroke(); }; w(6, '#6c7780'); w(4, '#fbfdfc'); c.fillStyle = '#fbfdfc'; c.beginPath(); c.ellipse(24, 15, 3, 5, 0, 0, 7); c.fill(); c.fillStyle = '#e8a33a'; c.fillRect(23, 19, 2, 3); });
+    const mats = [0, 1].map((u) => new THREE.SpriteMaterial({ map: wing(u), transparent: true, depthWrite: false }));
+    return Array.from({ length: n }, (_, i) => { const s = new THREE.Sprite(mats[0]); s.scale.set(2.5, 1.25, 1); s.renderOrder = 7; this.scene.add(s); return { s, mats, a: Math.random() * 6.28, r: 14 + Math.random() * 42, w: (0.12 + Math.random() * 0.14) * (i % 2 ? 1 : -1), h: 13 + Math.random() * 7, ox: (Math.random() - 0.5) * 70, oz: (Math.random() - 0.5) * 50, x: null, z: 0 }; });
+  }
+  update(dt, eye, time) {
+    for (let i = this.live.length - 1; i >= 0; i--) {
+      const q = this.live[i]; q.t += dt;
+      if (q.t < 0) continue;
+      const k = q.t / q.life;
+      if (k >= 1) { q.s.visible = false; this.pool.push(q.s); this.live.splice(i, 1); continue; }
+      const e = 1 - (1 - k) ** 3, w = q.s0 + (q.s1 - q.s0) * e;
+      q.s.visible = true; q.s.scale.set(w, w * q.tall, 1); q.s.material.rotation += q.spin * dt;
+      q.s.position.x += q.v[0] * dt * (1 - k); q.s.position.y += q.v[1] * dt; q.s.position.z += q.v[2] * dt * (1 - k);
+      q.s.material.opacity = q.a * (k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4);
+    }
+    for (let i = this.flat.length - 1; i >= 0; i--) { const q = this.flat[i]; q.t += dt; const k = q.t / q.life; if (k >= 1) { q.m.removeFromParent(); q.m.material.dispose(); this.flat.splice(i, 1); continue; } q.m.scale.setScalar(q.r0 + (q.r1 - q.r0) * (q.keep ? k : 1 - (1 - k) ** 2)); q.m.material.opacity = q.keep ? 0.55 + 0.4 * Math.sin(q.t * 14) : 0.8 * (1 - k); }
+    for (let i = this.planks.length - 1; i >= 0; i--) { const q = this.planks[i]; q.t += dt; if (q.t > 4) { q.m.removeFromParent(); this.planks.splice(i, 1); continue; } if (q.m.position.y > 0.1 || q.v.y > 0) { q.v.y -= 18 * dt; q.m.position.addScaledVector(q.v, dt); q.m.rotation.set(q.r * q.t, q.t * 3, q.r); } else { q.m.position.y = q.t > 3 ? -(q.t - 3) * 0.4 : 0.08; q.m.rotation.set(0, q.r, 0); } }
+    for (const b of this.gulls) {
+      b.a += b.w * dt;
+      b.x ??= eye.x; if (Math.abs(eye.x - b.x) > 95) b.x = eye.x + Math.sign(eye.x - b.x) * 90; if (b.z0 === undefined || Math.abs(eye.z - b.z0) > 80) b.z0 = eye.z;
+      b.s.position.set(b.x + b.ox + Math.cos(b.a) * b.r, b.h + Math.sin(time + b.r), b.z0 + b.oz + Math.sin(b.a) * b.r * 0.7);
+      b.s.material = b.mats[Math.sin(time * 5 + b.r * 9) > 0.2 && Math.sin(time * 0.7 + b.r) > -0.3 ? 1 : 0];
+    }
+  }
+}
+
+let floats;
+/** Thùng hàng trôi. */
+export function floating() {
+  floats ??= [0, 1, 2].map((i) => { const k = new Props(); if (i === 1) k.at(0, 0, 0, 0, () => k.bar('plank', [-0.6, 0.1, 0], [0.6, 0.1, 0], 0.5, { n: 10 })); else { k.crate(0, -0.45, 0, 1.25, 0.2); if (i) k.crate(1.1, -0.6, 0.6, 0.9, 0.9); } return k.build(); });
+  return floats[(Math.random() * 3) | 0].make();
+}
