@@ -1,4 +1,4 @@
-"""Ghép các khung chém và đỡ của Kael: thân đã làm nét, bỏ cánh tay buông thõng, vẽ cánh tay nắm chuôi kiếm theo từng khung.
+"""Ghép các khung chém và đỡ của Kael: thân đã làm nét, bỏ cánh tay cầm kiếm đang buông thõng, vẽ tay nắm chuôi theo từng khung.
 Toạ độ theo lưới 64 điểm của một ô, vẽ ở K = 2. Góc kiếm tính bằng độ: 0 sang phải, 90 xuống dưới."""
 import numpy as np
 from sharpen import N4, INK, near, shift
@@ -8,13 +8,19 @@ hexs=lambda s:[np.array([int(c[i:i+2],16) for i in(0,2,4)],float) for c in s.spl
 LEATHER=hexs('8a5c40 6c4430 4a2d24');STEEL=hexs('b4b2b0 7e7b7c 4c494e');SKIN=hexs('f0b88a d09264 965c40');BAND=hexs('e6d0a4 c0a478 8a7050');SLEEVE=hexs('7a5540 5e3e30 412a22')
 EDGE,CORE,GOLD=hexs('b4c2d8 f8fcff'),None,hexs('f4cc6c d09a3c 8a5c24')
 Y,X=np.mgrid[:C,:C]+.5
-# (tay x, tay y, góc kiếm, thân: U đứng thẳng / G chùng chân, độ nghiêng)
-SIDE={1:[(26,36,-138,'U',-1),(24.8,33.5,-116,'U',-1),(42,40.5,0,'G',1),(42,43,14,'G',1),(40,47,26,'G',0),(38.5,47,20,'U',0)],
- 2:[(38,49,30,'U',0),(41,46.5,8,'U',0),(43.5,38,-38,'G',1),(43.5,34,-58,'G',0),(43,35,-58,'U',0),(41,41,-42,'U',0)],
- 3:[(25.5,34.5,-128,'U',-1),(24.5,31.5,-104,'U',-1),(42,42,28,'G',1),(42,45,32,'G',1),(40,48,30,'G',0),(38.5,47.5,22,'U',0)],
- 5:[(40.5,43.5,-74,'U',0)]*6}
-FRONT=[[(24.5,35.5,-132),(23.8,33,-110),(37.5,42.5,10),(37,46,42),(34.5,48.5,66),(33,48,56)],[(31,49.5,72),(35,48,46),(38.5,43,6),(39.5,40,-30),(39.5,39,-50),(37.5,43,-34)],[(24.5,34.5,-122),(23.8,31.8,-100),(37.5,43,18),(36.5,47,50),(34,49,72),(33,48.5,60)]]
-BACK=[[(44,36.5,-58),(43.5,32.5,-84),(46.5,37,-28),(46.5,40.5,0),(44.5,44,20),(43.5,44,10)],[(43,46,32),(45.5,43,10),(46.5,38,-24),(45.5,34,-54),(44,32,-76),(44,37,-58)],[(44,35.5,-66),(43.2,31.5,-92),(46.5,37.5,-22),(46.5,41.5,10),(44.5,45,28),(43.5,44.5,18)]]
+# Mỗi khung: (tay x, tay y, góc kiếm, góc cẳng tay từ khuỷu ra tay). Cách cầm: nắm sát chắn kiếm, chuôi chéo qua lòng bàn tay
+# nên kiếm và cẳng tay lệch nhau chừng 45 tới 90 độ, chắn kiếm che cổ tay, đuôi chuôi ló ra dưới nắm tay. Không để kiếm thẳng hàng với cẳng tay.
+# SIDE có thêm thân (U đứng thẳng / G chùng chân) và độ nghiêng.
+SIDE={1:[(23,34,-150,-95,'U',-1),(25,31,-120,-60,'U',-1),(42,39,-6,-55,'G',1),(43,43,18,-35,'G',1),(41,47,38,-15,'G',0),(39,48,-40,42,'U',0)],
+ 2:[(27,48,155,100,'U',-1),(36,50,75,25,'U',0),(43,42,-20,32,'G',1),(43.5,38.5,-58,5,'G',0),(42.5,38,-72,0,'U',0),(41,42,-55,25,'U',0)],
+ 3:[(25,32,-155,-75,'U',-1),(27,27,-118,-52,'U',-1),(42,41,15,-45,'G',1),(42,45,35,-25,'G',1),(40,48.5,48,-5,'G',0),(39,48,-38,42,'U',0)],
+ 5:[(41,44,-80,5,'U',0)]*6}
+FRONT=[[(20.5,36,-145,-100),(21,31.5,-112,-60),(35,43,20,-30),(36,46,48,-8),(34,49,75,15),(31,49,-45,40)],
+ [(22.5,50,120,75),(29,50.5,70,20),(36.5,44,-10,35),(38,41,-45,15),(37.5,40,-68,5),(35,45,-50,30)],
+ [(21,34,-150,-85),(22,28.5,-105,-55),(35,43.5,30,-25),(35.5,47,58,2),(33,49.5,82,20),(31,49,-45,40)]]
+BACK=[[(44,37,-75,-10),(43,32,-100,-45),(47,38,-35,20),(47.5,42,-5,50),(46,46,25,75),(44,47,-20,50)],
+ [(43,48,50,100),(46,45.5,15,65),(47.5,40,-20,35),(46,35,-55,0),(44.5,32,-78,-25),(45,38,-55,5)],
+ [(44,36,-80,-20),(43,30.5,-104,-50),(47,39,-28,28),(47.5,43,2,55),(45.5,46.5,30,80),(44,47,-20,50)]]
 LEAN=(0,-1,2,3,2,0)
 
 def capsule(im,a,b,r0,r1,pal,light=(-.45,-.9)):
@@ -27,30 +33,29 @@ def ring(im,m,color=INK*.9):
     e=near(m,N4)&~m;im[e,:3]=color;im[e,3]=255
 def layer(): return np.zeros((C,C,4))
 def over(dst,src): m=src[...,3]>0;dst[m]=src[m]
-def bend(s,h,l):
-    """Khuỷu tay của cánh tay hai đốt dài l; tay ngắn hơn quãng thì kéo tay lại gần."""
-    s,h=np.array(s,float),np.array(h,float);d=h-s;n=np.hypot(*d)
-    if n>2*l-.3: h=s+d/n*(2*l-.3);d=h-s;n=np.hypot(*d)
-    u=d/max(n,1e-6);k=np.array((-u[1],u[0]))*np.sqrt(max(0,l*l-n*n/4));a,b=(s+h)/2+k,(s+h)/2-k
-    return (a if a[1]-a[0]*.4>b[1]-b[0]*.4 else b),h      # khuỷu luôn trĩu xuống và lùi về sau
+unit=lambda a:np.array((np.cos(np.radians(a)),np.sin(np.radians(a))))
 def sword(h,ang,size):
     o=layer();a=np.radians(ang);u,v=np.array((np.cos(a),np.sin(a))),np.array((-np.sin(a),np.cos(a)));px,py=X/K-h[0],Y/K-h[1];f=px*u[0]+py*u[1];s=px*v[0]+py*v[1]
     w=np.minimum(1.45,(size-f)*.75);blade=(f>2.2)&(f<size)&(np.abs(s)<=w);o[blade]=[*EDGE[0],255];o[blade&(np.abs(s)<.55)]=[*EDGE[1],255]
     if v[1]<0: s=-s
     o[blade&(s>.95)]=[132,146,172,255]
-    grip=(f>-5)&(f<=2.2)&(np.abs(s)<.8);o[grip]=[*LEATHER[2],255]
-    pom=np.hypot(f+5.3,s)<1.2;o[pom]=[*GOLD[1],255]
+    grip=(f>-3.6)&(f<=2.2)&(np.abs(s)<1.05);o[grip]=[166,112,72,255];o[grip&((f*K).astype(int)%2==0)]=[122,78,50,255]
+    pom=(f>-4.7)&(f<=-3.4)&(np.abs(s)<1.3);o[pom]=[*GOLD[1],255]
     g=(np.abs(f-2.4)<.85)&(np.abs(s)<3.7);o[g]=[*GOLD[1],255];o[g&(f>2.6)]=[*GOLD[0],255]
     ring(o,o[...,3]>0);return o
-def arm(s,h,kind,l=7):
-    o=layer();e,h=bend(s,h,l);low=STEEL if kind=='steel' else LEATHER;up=LEATHER if kind=='steel' else SLEEVE
-    m=capsule(o,s,e,1.95,1.7,up);ring(o,m);p=layer();q=capsule(p,e,h,1.85,1.45,low)
-    d=h-e;w=e+d*.28;band=q&(np.abs((X/K-w[0])*d[0]+(Y/K-w[1])*d[1])/max(1e-6,np.hypot(*d))<.75);p[band,:3]=np.where((p[band,:3]==low[0]).all(-1,keepdims=True),BAND[0],np.where((p[band,:3]==low[1]).all(-1,keepdims=True),BAND[1],BAND[2]))
-    ring(p,q);over(o,p);return o,h
-def fist(h,ang,far=False):
-    """Nắm tay ôm quanh chuôi, kẽ ngón tay cắt ngang chuôi kiếm."""
-    u=np.array((np.cos(np.radians(ang)),np.sin(np.radians(ang))));o=layer();m=capsule(o,h-u*.55,h+u*.55,1.3,1.3,[c*.8 for c in SKIN] if far else SKIN);f=(X/K-h[0])*u[0]+(Y/K-h[1])*u[1];v=(X/K-h[0])*-u[1]+(Y/K-h[1])*u[0]
-    o[m&(np.abs(f)<.3)&(v>-.6),:3]=SKIN[2];ring(o,m);return o
+def arm(s,h,turn,kind,l=6.2):
+    """Tay hai đốt: vai s, bàn tay h, cẳng tay chỉ theo góc turn; bắp tay dài ngắn tuỳ phối cảnh."""
+    o=layer();h=np.array(h,float);d=unit(turn);e=h-d*l;low=STEEL if kind=='steel' else LEATHER;up=LEATHER if kind=='steel' else SLEEVE
+    m=capsule(o,s,e,1.95,1.7,up);ring(o,m);p=layer();q=capsule(p,e,h-d*1.1,1.85,1.35,low)
+    w=e+d*l*.62;band=q&(np.abs((X/K-w[0])*d[0]+(Y/K-w[1])*d[1])<.55)
+    p[band,:3]=np.where((p[band,:3]==low[0]).all(-1,keepdims=True),BAND[0],np.where((p[band,:3]==low[1]).all(-1,keepdims=True),BAND[1],BAND[2]))
+    ring(p,q);over(o,p);return o
+def fist(h,ang,turn):
+    """Nắm tay ôm chuôi: các ngón quấn ngang chuôi, ngón cái khoá phía chắn kiếm, mu bàn tay nối vào cổ tay."""
+    u=unit(ang);n=np.array((-u[1],u[0]));d=unit(turn);n=n if n@d>0 else -n;o=layer();h=np.array(h,float)
+    m=capsule(o,h-u*.75-n*.1,h+u*.65-n*.1,1.6,1.55,SKIN);f=(X/K-h[0])*u[0]+(Y/K-h[1])*u[1];v=(X/K-h[0])*n[0]+(Y/K-h[1])*n[1]
+    for q in(-1.05,-.1): o[m&(np.abs(f-q)<.27)&(v>.05),:3]=SKIN[2]
+    o[m&(f>.55)&(f<1.3)&(np.abs(v)<.9),:3]=SKIN[0];ring(o,m);return o
 def shear(im,lean):
     """Nghiêng thân theo hướng chém, chân đứng yên."""
     if not lean: return im.copy()
@@ -72,16 +77,14 @@ def cloak(b,back):
     m=(b[...,3]==0)&(Y>40.5*K)&(Y<53*K)&((X/K<edge)&(X/K>34) if back else (X/K>edge)&(X/K<30));k=((X-t*4).astype(int)//2)%4
     for i in range(4): b[m&(k==i),:3]=f[i]
     b[m,3]=255
-def compose(body,s,spec,kind,other,cap=None,behind=False,size=21,l=7,arc=None,front=None):
-    """Cầm hai tay: tay chính (vai s) nắm sát chắn kiếm, tay kia other = (vai, độ dài đốt, kiểu) nắm phía dưới chuôi."""
-    x,y,ang=spec;a,h=arm(s,(x,y),kind,l);u=np.array((np.cos(np.radians(ang)),np.sin(np.radians(ang))));g=h-u*2.9
-    b,_=arm(other[0],g,other[2],other[1]);w=sword(h,ang,min(size,(62.5-h[0])/u[0] if u[0]>.05 else size));o=layer()
+def compose(body,s,spec,kind,cap=None,behind=False,size=21,arc=None,front=None,far=None):
+    x,y,ang,turn=spec;h=np.array((x,y),float);u=unit(ang);a=arm(s,h,turn,kind);w=sword(h,ang,min([size]+[(62.5-q)/v for q,v in zip(h,u) if v>.05]));o=layer()
     if arc is not None: over(o,arc)
     if not behind: over(o,body)
-    over(o,b)
-    if not behind: over(o,a);over(o,cap) if cap is not None else None
-    else: over(o,a)
-    over(o,w);over(o,fist(g,ang,True));over(o,fist(h,ang))
+    if far is not None: over(o,arm(*far,'glove',4.8));q=layer();ring(q,capsule(q,np.array(far[1])-(.3,0),np.array(far[1])+(.3,0),1.45,1.45,[c*.88 for c in SKIN]));over(o,q)
+    over(o,a)
+    if cap is not None: over(o,cap)
+    over(o,w);over(o,fist(h,ang,turn))
     if behind: over(o,body)
     if front is not None: over(o,front)
     return o
@@ -104,11 +107,11 @@ def side(act):
         g=(cap[...,:3].max(-1)-cap[...,:3].min(-1)>26)|(cap[...,:3].max(-1)<70);cap[g]=0
         tunic(b,s[0]-3.5,s[0]+4,s[1]+1,52.5);body[n]=(b,cap,s)
     for r,l in SIDE.items():
-        for c,(x,y,ang,n,lean) in enumerate(l):
+        for c,(x,y,ang,turn,n,lean) in enumerate(l):
             src=cell(r,c);fx=np.where(((src[...,3]>0)&(src[...,3]<250))[...,None],src,0);b,cap,s=body[n];b=shear(b,lean);ink(b)
-            k=lean*min(1,(56-s[1])/22);p=(s[0]+k,s[1]);far=((35+k,42),7.4,'glove')
-            glow=trail(np.array(p),bend(p,(x,y),7)[1],ang,{1:-75,2:48,3:-112}[r],r,c==3) if r<5 and c in(2,3) else None
-            o=compose(b,p,(x,y,ang),'steel',far,shear(cap,lean),arc=glow,front=fx if r==5 else None)
+            k=lean*min(1,(56-s[1])/22);p=(s[0]+k,s[1]);far=((35+k,42.5),(40+k,43.5),-50) if c<2 and r<5 else None
+            glow=trail(np.array(p),np.array((x,y)),ang,{1:-75,2:62,3:-112}[r],r,c==3) if r<5 and c in(2,3) else None
+            o=compose(b,p,(x,y,ang,turn),'steel',shear(cap,lean),arc=glow,front=fx if r==5 else None,far=far)
             out[r*C:r*C+C,c*C:c*C+C]=np.clip(o,0,255).round()
     return out
 def diagonal(walk):
@@ -117,12 +120,12 @@ def diagonal(walk):
     for q,d in enumerate((1,3,5,7)):
         b=walk[d*C:d*C+C,:C].astype(float);left=d<4;back=d in(3,5)
         if left: b=b[:,::-1].copy()
-        cut=((X>35.6*K)&(Y>40*K)&(Y<51.5*K)) if back else ((X<28.6*K)&(Y>(42.5 if left else 40.5)*K)&(Y<51.5*K));b[cut]=0;b[((X<27*K)&(Y>41*K)&(Y<51.5*K)) if back else ((X>36.8*K)&(Y>41.5*K)&(Y<52*K))]=0
+        cut=((X>35.6*K)&(Y>40*K)&(Y<51.5*K)) if back else ((X<28.6*K)&(Y>(42.5 if left else 40.5)*K)&(Y<51.5*K));b[cut]=0
         cloak(b,back)
         cap=layer();r=(slice(35*K,int((42 if left else 39.5)*K)),slice(23*K,30*K));cap[r]=b[r];cap[(cap[...,:3].max(-1)-cap[...,:3].min(-1)>30)]=0
         for combo in range(3):
             for c in range(6):
-                lean=LEAN[c];t=shear(b,lean);ink(t);k=lean*.7;x,y,ang=(BACK if back else FRONT)[combo][c]
-                s=((36 if back else 26)+k,39.8);far=((27+k,40),10.5,'glove' if left else 'steel') if back else ((37+k,40.5),7.4,'glove' if left else 'steel');o=compose(t,s,(x,y,ang),'steel' if left else 'glove',far,None if back else shear(cap,lean),behind=back,size=17,l=6.5)
+                lean=LEAN[c];t=shear(b,lean);ink(t);k=lean*.7;x,y,ang,turn=(BACK if back else FRONT)[combo][c]
+                s=((36 if back else 26)+k,39.8);o=compose(t,s,(x,y,ang,turn),'steel' if left else 'glove',None if back else shear(cap,lean),behind=back,size=17)
                 out[(q*3+combo)*C:(q*3+combo+1)*C,c*C:c*C+C]=np.clip(o[:,::-1] if left else o,0,255).round()
     return out
