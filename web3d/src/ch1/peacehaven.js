@@ -23,6 +23,7 @@ import { OctoTerrain } from './octoTerrain.js';
 import { SideQuests } from './sideQuests.js';
 import { MainQuest } from './mainQuest.js';
 import { SaveManager } from './saveManager.js';
+import { ch2Objective } from '../ch2/quest.js';
 import { GS } from './gameState.js';
 import { MedicineScene } from './medicineScene.js';
 import { Builders } from './builders.js';
@@ -36,7 +37,7 @@ const TOD_ANCHORS = [360, 720, 930, 1095, 1320];
 // World-space layout v1.1. Outdoor chunks are placed by matching their exit/entry
 // anchors, not in isolated 120m slots. Indoor rooms remain private portal spaces.
 // All positions are metres in the same persistent world coordinate system.
-const ZONE_OFFSETS = new Dict({ village: new Vector3(0, 0, 0), woods: new Vector3(-79.8, 0, -4), grove: new Vector3(-146, 0, -12), well: new Vector3(-82.8, 0, 39.6), camp: new Vector3(-40.4, 0, 39.6), wagon: new Vector3(-38.8, 0, -47.2), cliff: new Vector3(-88.8, 0, -46.8), den: new Vector3(-109.2, 0, 36.8), backroom: new Vector3(0, -40, 0), church: new Vector3(0, -60, 0), crypt: new Vector3(0, -80, 0), blades: new Vector3(56, -40, 0), coats: new Vector3(84, -40, 0), garan_house: new Vector3(28, -40, 0), crypt_f1: new Vector3(28, -60, 0), crypt_f2: new Vector3(28, -80, 0) });
+const ZONE_OFFSETS = new Dict({ village: new Vector3(0, 0, 0), woods: new Vector3(-79.8, 0, -4), grove: new Vector3(-146, 0, -12), well: new Vector3(-82.8, 0, 39.6), camp: new Vector3(-40.4, 0, 39.6), wagon: new Vector3(-38.8, 0, -47.2), cliff: new Vector3(-88.8, 0, -46.8), den: new Vector3(-109.2, 0, 36.8), backroom: new Vector3(0, -40, 0), church: new Vector3(0, -60, 0), crypt: new Vector3(0, -80, 0), blades: new Vector3(56, -40, 0), coats: new Vector3(84, -40, 0), garan_house: new Vector3(28, -40, 0), crypt_f1: new Vector3(28, -60, 0), crypt_f2: new Vector3(28, -80, 0), lh_top: new Vector3(56, -60, 0), lh_archive: new Vector3(56, -100, 0), lh_cellar: new Vector3(56, -80, 0), sea_cave: new Vector3(28, -100, 0) });
 const OUTDOOR_ZONES = ['village', 'woods', 'grove', 'well', 'camp', 'wagon', 'cliff', 'den'];
 // Lối ra ở mép bản đồ ngoài trời: Kael bước tới là tự sang khu mới, không cần ấn F (người dùng chọn).
 // Cửa nhà/hầm vẫn ấn F như cũ.
@@ -61,6 +62,8 @@ export class Peacehaven extends Node3D {
   _zone_roots = new Dict();
   _zone_refs = new Dict();
   _cur_zone = 'backroom';
+  ch2 = null; // Chương 2 (ch2/chapter2.js)
+  sea_breeze = false; // đeo Bùa Bình An Của Ngư Dân và đang ở gần bờ biển
   _is_night = false;
   _tod_idx = 1; // 0=Afternoon, 1=Morning 06:00, 2=Sunset, 3=Night 22:00
   _last_tod_ms = 0;
@@ -328,6 +331,9 @@ export class Peacehaven extends Node3D {
       if (reg === '' && this._main != null) {
         reg = this._main.region_name(zid);
       }
+      if (reg === '' && this.ch2 != null) {
+        reg = this.ch2.region_name(zid);
+      }
       this._hud.show_region(reg !== '' ? reg : zid);
     }
     if (!seamless_outdoor) {
@@ -372,6 +378,9 @@ export class Peacehaven extends Node3D {
     }
     if (this._main != null && MainQuest.ZONES.includes(this._cur_zone)) {
       this._main.apply_atmosphere(env, sky_mat, this._sun);
+      return;
+    }
+    if (this.ch2 != null && this.ch2.atmosphere(this._cur_zone, env, this._sun)) {
       return;
     }
     if (this._cur_zone === 'backroom') {
@@ -474,6 +483,9 @@ export class Peacehaven extends Node3D {
     }
     if (reg === '' && this._main != null) {
       reg = this._main.region_name(this._cur_zone);
+    }
+    if (reg === '' && this.ch2 != null) {
+      reg = this.ch2.region_name(this._cur_zone);
     }
     return reg !== '' ? reg : this._cur_zone;
   }
@@ -1858,7 +1870,7 @@ export class Peacehaven extends Node3D {
       this._p_combo = 0;
     }
     this._p_guarding = Input.is_key_pressed(KEY_L) || Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT);
-    this._p_st = Math.min(this._p_max_st, this._p_st + 26 * delta);
+    this._p_st = Math.min(this._p_max_st, this._p_st + 26 * (this.sea_breeze ? 1.1 : 1) * delta);
     if (this._p_sitting) {
       let any_key = false;
       for (const kk of [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]) {
@@ -2362,7 +2374,7 @@ export class Peacehaven extends Node3D {
     if (q === 'ACTIVE' && st === 2) {
       return 'Đối mặt Lyra tại Hầm Mộ (hoặc gõ cửa nhà Maren lúc đêm)';
     }
-    return 'Hết Chương 1. Đường lên phía bắc sẽ mở ở Chương 2.'; // bờ biển phía nam chưa chuyển sang bản này
+    return ch2Objective() || 'Rời khỏi nhà thờ.';
   }
 
   _sync_hud() {

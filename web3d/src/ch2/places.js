@@ -1,0 +1,3 @@
+// Những chỗ diễn cảnh ngoài trời của Chương 2: [x, z, bán kính], chỉ có cỏ hoa, không có cây to mọc xuyên đồ vật hay che mặt nhân vật (map/wild.js).
+const CLEAR = [[33, -130, 8], [25, -128, 6], [27, -135, 4], [16.6, -131, 3], [-98, -180, 8], [-121, -128, 10], [-140, -90, 9], [-80, -186, 6], [-135, -346, 6], [-138, -354, 6], [-147, -356, 9], [47, -30, 3]];
+export const isStage = (x, z) => CLEAR.some(([u, v, r]) => Math.hypot(x - u, z - v) < r);
