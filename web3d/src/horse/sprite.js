@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { SheetSprite } from '../engine/sprite.js';
 import { tex } from '../materials.js';
-import { drawKael } from '../engine/kael.js';
 import SHEET from './sheet.json';
 import { COATS } from './data.js';
 
@@ -81,17 +80,14 @@ function paint(coat, set, rider, cloth) {
   if (had) { had.refs++; made.delete(key); made.set(key, had); return had; }
   const q = sets[set], { w, h } = q, { im, over } = tint(coat, set, cloth, 0, 0, q.cols, 5 * LINES), cv = onCanvas(im), g = cv.getContext('2d');
   if (over && rider) {
-    // người 64 điểm phóng lên lưới của ngựa; Kael đã vẽ sẵn cùng độ mịn, có dáng cầm cương riêng
-    const man = document.createElement('canvas'), m = man.getContext('2d'), N = 64 * K, lean = Array(q.count).fill(0); man.width = man.height = N; m.imageSmoothingEnabled = false;
+    const man = tex(`anim8/${rider}.png`).image, lean = Array(q.count).fill(0);
     for (const [a, k] of [['run', 1], ['leap', 1], ['canter', 0.45]]) if (q.anims[a]) for (let i = 0; i < q.anims[a][1]; i++) lean[q.anims[a][0] + i] = k;
     g.imageSmoothingEnabled = false;
     for (let r = 0; r < 5; r++) for (let c = 0; c < q.count; c++) {
-      m.clearRect(0, 0, N, N);
-      if (rider === 'kael') drawKael(m, 'ride', PEOPLE[r], c, 0, 0, N); else m.drawImage(tex(`anim8/${rider}.png`).image, 0, PEOPLE[r] * 64, 64, 64, 0, 0, N, N);
       const [sx, sy] = q.seat[r][c], [cx, cy] = cell(q, c, r), to = [0, 4, 7, 4, 0][r] * lean[c], down = Math.round(2 * lean[c]);
       g.save(); g.beginPath(); g.rect(cx * w, cy * h, w, h); g.clip();
       // rạp người khi phi: càng lên cao càng xô về trước
-      for (let y = 0; y < 48 * K; y++) g.drawImage(man, 0, y, N, 1, cx * w + sx - 32 * K + Math.round(to * K * Math.max(0, 1 - y / 46 / K) ** 1.2), cy * h + sy + y + (down - 46) * K, N, 1);
+      for (let y = 0; y < 48; y++) g.drawImage(man, 0, PEOPLE[r] * 64 + y, 64, 1, cx * w + sx - 32 * K + Math.round(to * K * ((46 - y) / 46) ** 1.2), cy * h + sy + (y - 46 + down) * K, 64 * K, K);
       g.restore();
     }
     g.drawImage(onCanvas(over), 0, 0);

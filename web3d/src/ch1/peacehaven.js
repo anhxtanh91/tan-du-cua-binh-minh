@@ -28,7 +28,6 @@ import { MedicineScene } from './medicineScene.js';
 import { Builders } from './builders.js';
 import { Boss } from './boss.js';
 import { KaelDiagonal } from './kaelDiagonal.js';
-import { KAEL_IMGS, KAEL_K, kaelAt, kaelCell } from '../engine/kael.js';
 import { Schedule } from './schedule.js';
 
 // v0.94: đồng hồ chạy liên tục — 1 giây thực = 2 phút trong game (24h = 12 phút), giống GDD.
@@ -109,6 +108,7 @@ export class Peacehaven extends Node3D {
   _p_combo_reset = 0;
   _slash_t = 0;
   _strike_dir = 0;
+  _diagonal_tex = null;
   _slash_row = 1;
   _p_dash_t = 0;
   _p_dash_cd = 0;
@@ -144,6 +144,7 @@ export class Peacehaven extends Node3D {
   _light_acc = 0;
   _target_light = new Dict();
   _shown_light = new Dict();
+  _kael_ext_tex = null;
   _p_sitting = false;
   south = null;
   _quest_excl_tex = null;
@@ -642,7 +643,7 @@ export class Peacehaven extends Node3D {
     // Close the gap with footsteps. Both actors retain their original sprite proportions.
     this._set_npc_motion('lyra_backroom', side > 0 ? 6 : 2, true);
     let approach = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT);
-    approach.tween_property(this._lyra_backroom, 'position', $add(stand_p, $mul($mul(Vector3.RIGHT, side), (0.91 - 20 * KAEL_K * this._player_spr.pixel_size))), 0.4);
+    approach.tween_property(this._lyra_backroom, 'position', $add(stand_p, $mul($mul(Vector3.RIGHT, side), (0.91 - 20 * this._player_spr.pixel_size))), 0.4);
     await approach.finished;
     this._face_each_other('lyra_backroom');
     await medicine.serve();
@@ -938,7 +939,13 @@ export class Peacehaven extends Node3D {
       spr.vframes = 16;
     }
     spr.frame_coords = new Vector2i(0, $int(n.dir));
-    this._pose_kael('idle', this._p_dir_idx);
+    if (!$eq(this._player_spr.texture, this._kael_walk_tex)) {
+      this._player_spr.texture = this._kael_walk_tex;
+      this._player_spr.hframes = 12;
+      this._player_spr.vframes = 16;
+    }
+    this._player_spr.flip_h = false;
+    this._player_spr.frame_coords = new Vector2i(0, this._p_dir_idx);
     return prev;
   }
 
@@ -1942,32 +1949,54 @@ export class Peacehaven extends Node3D {
     return $int(round(fmod(deg - 90 + 360, 360) / 45)) % 8;
   }
 
-  /** Cho Kael đứng ở ô thứ i của một động tác (engine/kael.js). */
-  _pose_kael(anim, dir, i = 0) {
-    const c = kaelCell(anim, dir, i), s = this._player_spr;
-    s.texture = c.path === KAEL_IMGS[0] ? this._kael_walk_tex : this._kael_act_tex;
-    s.hframes = c.hf;
-    s.vframes = c.vf;
-    s.flip_h = c.flip;
-    s.frame_coords = new Vector2i(c.col, c.row);
-  }
-
   _update_player_anim(delta) {
-    let anim = 'idle', dir = this._p_dir_idx, i = -1;
-    if (this._slash_t > 0) {
-      anim = `slash${this._slash_row}`; dir = this._strike_dir; i = kaelAt(anim, 1 - this._slash_t / 0.28);
+    if (this._slash_t > 0 && this._strike_dir % 2 === 1) {
+      KaelDiagonal.play(this._player_spr, this._diagonal_tex, this._strike_dir, this._slash_row, this._slash_t);
+    } else if (this._slash_t > 0) {
+      if (!$eq(this._player_spr.texture, this._kael_act_tex)) {
+        this._player_spr.texture = this._kael_act_tex;
+        this._player_spr.hframes = 6;
+        this._player_spr.vframes = 6;
+      }
+      this._player_spr.flip_h = this._p_face_left;
+      this._player_spr.frame_coords = new Vector2i($int(clampf(1 - this._slash_t / 0.28, 0, 0.999) * 6), this._slash_row);
     } else if (this._p_dash_t > 0) {
-      anim = 'dash'; i = kaelAt(anim, 1 - this._p_dash_t / 0.22);
-    } else if (this._p_moving) {
-      anim = this._p_sprinting ? 'run' : 'walk';
-    } else if (this._p_sitting) {
-      anim = 'sit'; dir = 0;
+      if (!$eq(this._player_spr.texture, this._kael_act_tex)) {
+        this._player_spr.texture = this._kael_act_tex;
+        this._player_spr.hframes = 6;
+        this._player_spr.vframes = 6;
+      }
+      this._player_spr.flip_h = this._p_face_left;
+      this._player_spr.frame_coords = new Vector2i($int(clampf(1 - this._p_dash_t / 0.22, 0, 0.999) * 6), 4);
+    } else if (this._p_moving && this._p_sprinting && this._kael_ext_tex != null) {
+      // v0.94: chạy 8 hướng (sheet ext hàng 0-7), có pha bay & đổ người về trước
+      if (!$eq(this._player_spr.texture, this._kael_ext_tex)) {
+        this._player_spr.texture = this._kael_ext_tex;
+        this._player_spr.hframes = 12;
+        this._player_spr.vframes = $idiv(this._kael_ext_tex.get_height(), 64);
+      }
+      this._player_spr.flip_h = false;
+      this._p_anim_t += delta * 19;
+      this._player_spr.frame_coords = new Vector2i($int(floor(this._p_anim_t)) % 12, this._p_dir_idx);
+    } else if (this._p_sitting && this._kael_ext_tex != null) {
+      if (!$eq(this._player_spr.texture, this._kael_ext_tex)) {
+        this._player_spr.texture = this._kael_ext_tex;
+        this._player_spr.hframes = 12;
+        this._player_spr.vframes = $idiv(this._kael_ext_tex.get_height(), 64);
+      }
+      this._player_spr.flip_h = false;
+      this._p_anim_t += delta * 4;
+      this._player_spr.frame_coords = new Vector2i($int(floor(this._p_anim_t)) % 12, Schedule.act_row('sit', 0));
+    } else {
+      if (!$eq(this._player_spr.texture, this._kael_walk_tex)) {
+        this._player_spr.texture = this._kael_walk_tex;
+        this._player_spr.hframes = 12;
+        this._player_spr.vframes = 16;
+      }
+      this._player_spr.flip_h = false;
+      this._p_anim_t += delta * (this._p_moving ? 13 : 7);
+      this._player_spr.frame_coords = new Vector2i($int(floor(this._p_anim_t)) % 12, this._p_moving ? (this._p_dir_idx + 8) : this._p_dir_idx);
     }
-    if (i < 0) {
-      this._p_anim_t += delta * { idle: 7, walk: 13, run: 19, sit: 4 }[anim];
-      i = $int(floor(this._p_anim_t));
-    }
-    this._pose_kael(anim, dir, i);
     this._player_spr.modulate = (this._p_hurt_t > 0 ? new Color(1.8, 0.65, 0.65) : Color.WHITE).copy();
   }
 

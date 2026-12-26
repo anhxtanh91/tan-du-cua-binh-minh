@@ -8,7 +8,6 @@ import { flip3, flipX } from '../map/flip.js';
 import { SaveManager } from './saveManager.js';
 import { GS } from './gameState.js';
 import { KaelDiagonal } from './kaelDiagonal.js';
-import { KAEL_K } from '../engine/kael.js';
 import { Skills } from './skills.js';
 import { Finisher } from '../engine/finisher.js';
 import { lightAt } from '../daylight.js';
@@ -53,7 +52,7 @@ export class Ch1Host extends Peacehaven {
     p.name = 'Kael3D';
     p.physics = physics;
     const s = this._player_spr = new Sprite3D();
-    Object.assign(s, { hframes: 12, vframes: 24, pixel_size: 0.035 / KAEL_K, offset: new Vector2(0, 27 * KAEL_K), shaded: true, alpha_cut: 1 });
+    Object.assign(s, { hframes: 12, vframes: 16, pixel_size: 0.035, offset: new Vector2(0, 27), shaded: true, alpha_cut: 1 });
     p.add_child(s);
     const g = this._night_glow = new OmniLight3D();
     Object.assign(g, { position: new Vector3(0, 1.7, 1.7), omni_range: 5, omni_attenuation: 1.55, light_energy: 0 });

@@ -3,8 +3,6 @@
 import * as THREE from 'three';
 import { ImageTexture, Sprite3D, Vector2, Vector3 } from './gd.js';
 import * as audio from '../engine/audio.js';
-import { KAEL_K, drawKael } from '../engine/kael.js';
-import { mirror } from '../engine/mirror.js';
 import { STAGE, UPRIGHT, bounds, drawFish, haste } from './fishMotion.js';
 
 const D = 6;                       // mỗi điểm ảnh của Kael chia thành D x D, đủ mịn để đặt hình cá vào
@@ -14,7 +12,7 @@ const KICKS = [0.3, 1], KICK = 0.55, REST = 0.3, HOLD = 1.85; // hai cái giãy,
 const HANDS = 48, AXIS = 32;       // hàng của lòng bàn tay và trục thân trong khung 64 x 64
 const ZOOM = 0.52, SIDE = 0.95;    // camera tiến lại gần và nhích sang phải để Kael đứng bên trái khung câu
 const ROD = 29, THROW = 0.3, DROP = 0.75; // cần dài bao nhiêu điểm ảnh; giây vung ra và giây phao chạm nước
-const INK = '#2a1a1e', VOID = ['#dc98fc', '#b45ce8', '#662a9a'], GLOVE = ['#80553a', '#65412d', '#3d261d']; // tay phải nhiễm Hư Không, tay trái đeo bao tay da
+const INK = '#2d1b1c', SKIN = ['#eeb085', '#d3966c', '#a5663f'], GLOVE = ['#7d523b', '#603d2d', '#3e2821'], STEEL = ['#8f8785', '#675e5b', '#443a39'];
 const WAIT = 0, BITE = 1, REEL = 2, HAUL = 4; // trùng với các pha trong fishing.js
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
@@ -201,18 +199,22 @@ export class CatchScene {
 
   // ------------------------------------------------------------ vẽ Kael
   box(x, y, w, h, col) { this.body.fillStyle = col; this.body.fillRect(x * D, y * D, w * D, h * D); }
-  /** Kael ở một dáng vẽ sẵn (engine/kael.js); back() vẽ những gì nằm sau lưng. */
-  stand(anim, dir, i, back) {
+  /** Khung đứng yên theo hướng (hàng trong anim8/kael.png); back() vẽ những gì nằm sau lưng. */
+  stand(row, back) {
     const c = this.body;
     c.imageSmoothingEnabled = false;
     c.clearRect(0, 0, 64 * D, 64 * D);
     back?.();
-    drawKael(c, anim, dir, i, 0, 0, 64 * D, false);
+    c.drawImage(this.host._kael_walk_tex.t.image, 0, row * 64, 64, 64, 0, 0, 64 * D, 64 * D);
   }
-  /** Nắm tay che lên cán cần, vẽ theo lưới mịn của Kael. */
-  fist(x, y, cols) {
-    const q = 1 / KAEL_K, u = Math.round(x / q) * q, v = Math.round(y / q) * q;
-    for (const [a, b, w, h, c] of [[-1, -1.5, 2.5, 3.5, INK], [-1.5, -1, 3.5, 2.5, INK], [-1, -1, 2.5, 2.5, cols[1]], [-0.5, -1, 1.5, 0.5, cols[0]], [-1, -0.5, 1, 0.5, cols[0]], [-1, 1, 2.5, 0.5, cols[2]]]) this.box(u + a, v + b, w, h, c);
+  /** Một đoạn tay có viền, theo lưới điểm ảnh của Kael. */
+  limb(x0, y0, x1, y1, cols) {
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+    for (const ink of [true, false]) for (let i = 0; i <= n; i++) {
+      const x = Math.round(mix(x0, x1, i / n)), y = Math.round(mix(y0, y1, i / n));
+      if (ink) this.box(x - 2, y - 2, 5, 5, INK);
+      else { this.box(x - 1, y - 1, 3, 3, cols[1]); this.box(x - 1, y - 1, 3, 1, cols[0]); this.box(x - 1, y + 1, 3, 1, cols[2]); }
+    }
   }
   /** Cần câu: từ (x, y), góc nâng a (rad), cong b; trả về đầu cần. */
   rod(x, y, a, b, way) {
@@ -245,19 +247,29 @@ export class CatchScene {
       this.turn += ((to - this.angle) * k - this.turn * damp) * s; this.angle += this.turn * s;
       this.whip += ((curve - this.bend) * 260 - this.whip * 16) * s; this.bend += this.whip * s;
     }
-    const w = this.way, a = (this.angle * Math.PI) / 180, up = Math.min(1.1, Math.max(0, (this.angle - 25) / 100)), i = Math.round((up / 1.1) * 9), v = (i / 9) * 1.1; // mười dáng tay từ thấp lên cao (rod trong gen_kael.py)
-    this.stand('rod', w < 0 ? 2 : 6, i);
-    const g = [AXIS + w * (8 - 5 * v), 46 - 10 * v], g2 = [g[0] + Math.cos(a) * 3.4 * w, g[1] - Math.sin(a) * 3.4], left = w * mirror.k < 0;
+    const w = this.way, m = (x) => (w < 0 ? x : 63 - x), a = (this.angle * Math.PI) / 180, up = Math.min(1.1, Math.max(0, (this.angle - 25) / 100));
+    const lean = phase === REEL || (this.f && this.t < HEAVE) ? Math.round(Math.abs(Math.sin(this.clock * 4.5))) : 0; // ghì cần thì người nhấp nhổm
+    this.stand(w < 0 ? 2 : 6);
+    // xoá cánh tay đang buông thõng bên sườn, trả lại vạt áo
+    for (let y = 43; y < 52; y++) for (let x = 29; x < 35; x++) this.box(m(x), y, 1, 1, y === 50 ? INK : x > 32 ? '#38241f' : (x + y) % 3 ? '#4a2d25' : '#543429');
+    const near = [m(32), 42], far = [m(28), 42], g = [near[0] + w * (8 - 5 * up), 46 - 10 * up + lean], g2 = [g[0] + Math.cos(a) * 4 * w, g[1] - Math.sin(a) * 4];
+    const arms = w < 0 ? [GLOVE, STEEL] : [STEEL, GLOVE];
+    this.limb(...far, ...g2, arms[0]);
     this.tip = this.rod(...g, a, this.bend, w);
-    this.fist(...g2, left ? VOID : GLOVE);
-    this.fist(...g, left ? GLOVE : VOID);
+    this.limb(...near, near[0] + w * 2, 46 - 4 * up, arms[1]);
+    this.limb(near[0] + w * 2, 46 - 4 * up, ...g, arms[1]);
+    for (const [x, y] of [g2, g]) { const u = Math.round(x), v = Math.round(y); this.box(u - 1, v - 1, 3, 3, SKIN[1]); this.box(u - 1, v - 1, 3, 1, SKIN[0]); this.box(u - 1, v + 1, 3, 1, SKIN[2]); }
   }
 
   /** Kael nhìn thẳng, cần gác sau lưng, hai tay chìa ra đỡ; con cá nằm giữa cẳng tay và các ngón tay. */
   cradle(hold) {
     const c = this.body, x = KICKS.map((k) => (hold - k) / KICK), kick = Math.max(...x.map(bump)), side = bump(x[0]) - bump(x[1]), sink = hold > 0 && hold < 0.16 ? 1 : 0;
-    this.stand('cradle', 0, Math.round(this.grip) - 5, () => this.rod(26, 54, 0.95, 0.05, 1));
+    this.stand(0, () => this.rod(26, 54, 0.95, 0.05, 1));
+    // xoá hai cẳng tay buông thõng, giữ vai và bắp tay
+    c.clearRect(21 * D, 46 * D, 4 * D, 6 * D);
+    c.clearRect(39 * D, 46 * D, 5 * D, 7 * D);
     const y = HANDS + sink, sway = Math.round(side), g = this.grip;
+    for (const [d, sleeve] of [[-1, GLOVE], [1, STEEL]]) this.limb(AXIS + d * 8, 46, AXIS + d * g + sway, y + 1, sleeve);
     const box = this.box.bind(this);
     if (hold >= 0) {
       const lift = kick * 3.2, tilt = side * 0.22, w = STAGE.w * this.m, h = STAGE.h * this.m;
@@ -271,12 +283,17 @@ export class CatchScene {
     }
     // lòng bàn tay và ngón tay ở trước con cá
     for (const d of [-1, 1]) {
-      const x = AXIS + d * g + sway, cols = d * mirror.k < 0 ? VOID : GLOVE;
-      this.fist(x, y + 1, cols);
-      // ngón tay ôm lên thân cá
-      for (const q of [-1, 0, 1]) { box(x + q, y - 1, 0.5, 1.5, cols[0]); box(x + q + 0.5, y - 1, 0.5, 1.5, cols[2]); }
+      const x = AXIS + d * g + sway;
+      box(x - 2, y, 5, 3, INK);
+      box(x - 1, y - 1, 3, 3, SKIN[1]);
+      box(x - 1, y - 1, 3, 1, SKIN[0]);
+      box(x - 1, y + 1, 3, 1, SKIN[2]);
+      // kẽ ngón tay và ngón cái tì vào thân cá
+      c.fillStyle = SKIN[2];
+      for (const q of [-0.1, 0.9]) c.fillRect((x + q) * D, (y - 1) * D, D * 0.35, D * 1.6);
+      box(x - d * 2, y - 1, 1, 1, SKIN[1]);
     }
-  }
+      }
 
   /** Giọt nước văng ra ở mỗi cái giãy. */
   drops(hold) {

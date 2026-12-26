@@ -1,10 +1,9 @@
-// Kael trong các cảnh thành phố đứng riêng (hình ở engine/kael.js).
+// Kael: sprite sheet anim8 (ô 64 px, 12 cột, hàng 0-7 đứng yên, 8-15 đi; hướng S,SW,W,NW,N,NE,E,SE; chân ở (32,60)).
 // Đi 3.6 m/s, giữ Shift chạy 5.6 m/s (như peacehaven_3d.gd).
 import * as THREE from 'three';
 import { tex } from './materials.js';
-import { KAEL_IMGS, KAEL_K, kaelCell } from './engine/kael.js';
 
-const PX = 0.035 / KAEL_K;
+const PX = 0.035;
 const WALK = 3.6, RUN = 5.6;
 const RADIUS = 0.24;
 export const SPRITE_DEPTH_PULL = 0.45;
@@ -18,10 +17,11 @@ export class Player {
     this.animT = 0;
     this.keys = keys || new Set();
     const own = !keys;
-    const t = tex(KAEL_IMGS[0]).clone();
+    const t = tex('anim8/kael.png').clone();
     t.needsUpdate = true;
+    t.repeat.set(1 / 12, 1 / 16);
     this.tex = t;
-    const geo = new THREE.PlaneGeometry(128, 128).translate(0, 54, 0);
+    const geo = new THREE.PlaneGeometry(64, 64).translate(0, 27, 0); // như offset (0, 27) của Sprite3D bản Godot: chân (hàng 60) ở gốc
     const mat = new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.scale.setScalar(PX);
@@ -46,13 +46,11 @@ export class Player {
       addEventListener('keyup', (e) => { this.keys.delete(e.code); });
       addEventListener('blur', () => this.keys.clear());
     }
-    this.pose('idle', 0);
+    this.setFrame(0, 0);
   }
 
-  pose(anim, i) {
-    const { hf, vf, col, row, flip } = kaelCell(anim, this.dir, i);
-    this.tex.repeat.set((flip ? -1 : 1) / hf, 1 / vf);
-    this.tex.offset.set((flip ? col + 1 : col) / hf, 1 - (row + 1) / vf);
+  setFrame(col, row) {
+    this.tex.offset.set(col / 12, 1 - (row + 1) / 16);
   }
 
   free(x, z) {
@@ -88,7 +86,7 @@ export class Player {
     const gy = this.world.height({ x: this.pos.x, y: this.pos.z });
     this.pos.y += (gy - this.pos.y) * Math.min(1, dt * 18);
     this.animT += dt * (this.moving ? (run ? 19 : 13) : 7);
-    this.pose(this.moving ? (run ? 'run' : 'walk') : 'idle', Math.floor(this.animT));
+    this.setFrame(Math.floor(this.animT) % 12, this.moving ? this.dir + 8 : this.dir);
     // sprite kéo về phía camera một chút để không bị ván cầu / mép cỏ phía trước chân che mất
     const toCam = new THREE.Vector3().subVectors(camera.position, this.pos).normalize().multiplyScalar(SPRITE_DEPTH_PULL);
     this.mesh.position.copy(this.pos).add(toCam);

@@ -8,7 +8,7 @@ import { SheetSprite, FrameSprite } from '../engine/sprite.js';
 import { FX } from '../engine/fx.js';
 import { Comic } from '../engine/comic.js';
 import { loadSounds, play, Loop } from '../engine/audio.js';
-import { KAEL_IMGS, KAEL_K, kaelAt, kaelCell } from '../engine/kael.js';
+import { buildKaelDiagonal } from '../engine/kaelDiag.js';
 import { Q } from '../engine/game.js';
 import { prefetchBake } from '../bake.js';
 import { SaveManager } from '../ch1/saveManager.js';
@@ -68,13 +68,14 @@ export class Prologue {
 
   async load() {
     const imgs = [
-      ...KAEL_IMGS, 'hd2d/thrall_combat.png', 'hd2d/guard_combat.png', 'hd2d/arrow_light.png',
+      'anim8/kael.png', 'hd2d/kael_actions.png', 'hd2d/thrall_combat.png', 'hd2d/guard_combat.png', 'hd2d/arrow_light.png',
       'hd2d/fx/torch_flame_px.png', 'hd2d/fire_halo.png', 'hd2d/slash_hero.png', 'hd2d/slash_crimson.png', 'hd2d/slash_void.png',
       'hd2d/hit_starburst.png', 'hd2d/cobble.png', 'env/ground_void.png', 'hd2d/wall_stone.png', 'hd2d/rift_fissure.png',
       'hd2d/mountain_backdrop.png', 'world/tower_dark.png', 'world/dark_spire.png', 'hd2d/eclipse_corona.png',
       ...MALAKOR, ...AEL_IDLE, ...AEL_SHOOT, ...THR_IDLE, ...THR_SLAM, ...PAINTINGS,
     ];
     await Promise.all([preload(imgs), loadSounds(Object.values(SND))]);
+    this.diag = buildKaelDiagonal(tex('anim8/kael.png').image);
   }
 
   // ------------------------------------------------------------------ dựng cảnh
@@ -264,7 +265,7 @@ export class Prologue {
   buildActors() {
     const P = this.p;
     this.player = V3(0, 0, 3.2);
-    this.kael = new SheetSprite(KAEL_IMGS[0], { hf: 12, vf: 24, px: 0.027 / KAEL_K, offsetY: 28 * KAEL_K });
+    this.kael = new SheetSprite('anim8/kael.png', { hf: 12, vf: 16, px: 0.027, offsetY: 28 });
     this.kael.frame(0, 4);
     this.scene.add(this.kael.root);
     P.dir = 4;
@@ -706,15 +707,33 @@ export class Prologue {
 
   animPlayer(dt) {
     const P = this.p, k = this.kael;
-    let anim = P.moving ? (P.sprint ? 'run' : 'walk') : 'idle', dir = P.dir, i;
-    if (P.slashT > 0) { anim = `slash${P.slashRow}`; dir = P.strikeDir; i = kaelAt(anim, 1 - P.slashT / 0.28); }
-    else if (P.dashT > 0) { anim = 'dash'; i = kaelAt(anim, 1 - P.dashT / 0.24); }
-    else if ((P.guard && !P.moving) || P.parryT > 0) { anim = 'guard'; i = P.parryT > 0.14 ? 1 : P.parryT > 0 ? 2 : 0; }
-    else { P.animT += dt * (anim === 'run' ? 19 : anim === 'walk' ? 13 : 7); i = Math.floor(P.animT); }
-    const c = kaelCell(anim, dir, i);
-    k.setSheet(c.path, c.hf, c.vf);
-    k.setFlip(c.flip);
-    k.frame(c.col, c.row);
+    if (P.slashT > 0 && P.strikeDir % 2 === 1) {
+      k.setSheet(this.diag, 6, 12);
+      k.setFlip(false);
+      k.frame(Math.floor(clamp(1 - P.slashT / 0.28, 0, 0.999) * 6), Math.floor(P.strikeDir / 2) * 3 + P.slashRow - 1);
+    } else if (P.slashT > 0) {
+      k.setSheet('hd2d/kael_actions.png', 6, 6);
+      k.setFlip(P.faceLeft);
+      k.frame(Math.floor(clamp(1 - P.slashT / 0.28, 0, 0.999) * 6), P.slashRow);
+    } else if (P.dashT > 0) {
+      k.setSheet('hd2d/kael_actions.png', 6, 6);
+      k.setFlip(P.faceLeft);
+      k.frame(Math.floor(clamp(1 - P.dashT / 0.24, 0, 0.999) * 6), 4);
+    } else if (P.guard || P.parryT > 0) {
+      k.setSheet('hd2d/kael_actions.png', 6, 6);
+      k.setFlip(P.faceLeft);
+      k.frame(P.parryT > 0.14 ? 1 : P.parryT > 0 ? 2 : 0, 5);
+    } else if (P.moving && P.sprint) {
+      k.setSheet('hd2d/kael_actions.png', 6, 6);
+      k.setFlip(P.faceLeft);
+      P.animT += dt * 13;
+      k.frame(Math.floor(P.animT) % 6, 0);
+    } else {
+      k.setSheet('anim8/kael.png', 12, 16);
+      k.setFlip(false);
+      P.animT += dt * (P.moving ? 13 : 7);
+      k.frame(Math.floor(P.animT) % 12, P.moving ? P.dir + 8 : P.dir);
+    }
     if (P.hurtT > 0) k.tint(1.8, 0.65, 0.65); else k.tint(1, 1, 1);
     // sprite kéo về phía camera một chút (không bị mép đá phía trước chân che mất)
     const toCam = this.camera.position.clone().sub(this.player).normalize().multiplyScalar(0.3);
