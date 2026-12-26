@@ -16,9 +16,9 @@ defineTex({
 });
 
 /** Khẩu đại bác trên boong, nòng hướng +z. */
-function gun(k, s = 1) {
+function gun(k, s = 1, mat = IRON) {
   k.box('beam', 0, 0, 0, 0.5 * s, 0.32 * s, 0.9 * s, { t: 0.9 });
-  k.bar(IRON, [0, 0.45 * s, -0.5 * s], [0, 0.5 * s, 0.85 * s], 0.2 * s, { top: 0.15 * s, n: 8, t: 1.5 });
+  k.bar(mat, [0, 0.45 * s, -0.5 * s], [0, 0.5 * s, 0.85 * s], 0.2 * s, { top: 0.15 * s, n: 8, t: 1.5 });
   for (const a of [-1, 1]) for (const b of [-0.3, 0.3]) k.rod('beam', a * 0.3 * s, 0.02, b * s, 0.13 * s, 0.1 * s, { rz: HALF, n: 7, t: 0.7 });
 }
 
@@ -44,8 +44,8 @@ export const buildShip = (o) => (k) => {
     for (const s of [-1, 1]) {
       k.box('dark', x, y - H * 0.05, s * z, H * 0.17, H * 0.13, 0.16);
       k.box('cloth', x, y + H * 0.1, s * (z + 0.1), H * 0.2, 0.06, H * 0.12, { t: trim, rx: s * -0.5 });
-      k.bar(IRON, [x, y, s * (z - 0.2)], [x, y + 0.04, s * (z + 0.42)], H * 0.045, { n: 7, t: 1.4 });
-      k.at(x, y1 + 0.04, s * (z - 1.05), s > 0 ? 0 : PI, () => gun(k, L > 18 ? 0.95 : 0.8));
+      k.bar(o.gilded ? 'gilt' : IRON, [x, y, s * (z - 0.2)], [x, y + 0.04, s * (z + 0.42)], H * 0.045, { n: 7, t: 1.4 });
+      k.at(x, y1 + 0.04, s * (z - 1.05), s > 0 ? 0 : PI, () => gun(k, L > 18 ? 0.95 : 0.8, o.gilded ? 'gilt' : IRON));
     }
   }
   // lầu đuôi
@@ -121,10 +121,12 @@ export const HULLS = {
   buon: { L: 18, W: 5.8, H: 3.2, wood: 0.98, trim: '#3f7a4a', masts: [[-3.2, 11.4, 5.2], [3.2, 12.2, 5.6]], castle: 1, guns: 0, cargo: 8, pennant: '#3f7a4a' },
 };
 const cache = new Map();
+/** Nâng cấp hiếm nhìn thấy được: g pháo mạ vàng, h vỏ sẫm bọc giáp gai, s buồm tím Hư Không. */
+const LOOKS = { g: { gilded: 1 }, h: { wood: '#5b5360', rimT: 0.8, spikes: 1 }, s: { sailT: '#7d68b8' } };
 /** Mẫu tàu (make() cho một bản mới dùng chung hình khối). furled: buồm cuộn, để đậu ở bến. */
-export function shipModel(id, furled = false) {
-  const key = id + furled;
-  if (!cache.has(key)) { const k = new Props(); buildShip({ ...HULLS[id], furled })(k); cache.set(key, k.build()); }
+export function shipModel(id, furled = false, look = '') {
+  const key = id + furled + look;
+  if (!cache.has(key)) { const k = new Props(); buildShip(Object.assign({ ...HULLS[id], furled }, ...[...look].map((c) => LOOKS[c])))(k); cache.set(key, k.build()); }
   return cache.get(key);
 }
 export { GOLD };

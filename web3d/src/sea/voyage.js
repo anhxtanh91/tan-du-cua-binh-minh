@@ -11,7 +11,7 @@ import { LAND } from '../map/frontier.js';
 import { BEACH, SEA } from '../map/sea.js';
 import { CELL } from '../map/terrain.js';
 import { shared } from '../materials.js';
-import { FOES, ROAM, TREASURE, TRIPS, fitted, shipOf } from './data.js';
+import { FOES, PARTS, REVENGE, ROAM, TREASURE, TRIPS, angrier, fitted, shipOf, spoils } from './data.js';
 import { Fx, floating } from './fx.js';
 import { HALF_MAP, MID, isles, seaward, shoreAt, survey } from './islands.js';
 import { SeaHud } from './seaHud.js';
@@ -21,7 +21,7 @@ import { buildWater } from './water.js';
 const GRAV = 22, BALL = 46, EYE = [0, 62, 47], FOV = 34, HARBOUR_SAFE = 62, ease = (k) => k * k * (3 - 2 * k), clamp = THREE.MathUtils.clamp;
 
 export class Voyage {
-  /** o: {berth: {x, z, h} chỗ tàu đậu (toạ độ biển), ship, up, hp 0..1, trip: việc đang làm, left: tàu cướp còn lại của việc ấy, onEarn(vàng, vật phẩm), onTrip(n), onEnd(kết quả)} */
+  /** o: {berth: {x, z, h} chỗ tàu đậu (toạ độ biển), ship, up, hp 0..1, trip: việc đang làm, left: tàu cướp còn lại của việc ấy, onEarn(vàng, vật phẩm, linh kiện), boss(mã trùm) → {n: đã hạ mấy lần, ready: đã trở lại chưa}, onBoss(mã trùm), onTrip(n), onEnd(kết quả)} */
   constructor(ch, o) {
     this.ch = ch; this.g = ch.g; this.o = o;
     const s = this.scene = new THREE.Group();
@@ -38,10 +38,11 @@ export class Voyage {
     this.bands = ROAM.map(([x, z, ids]) => ({ x, z, ids, gone: -1e3 }));
     this.trip = o.trip;
     for (const b of this.bands) this.muster(b);
+    this.lairs = REVENGE.map((r) => ({ x: r.at[0], z: r.at[1], boss: r, ids: [r.id, ...r.guard] })); this.look4 = 7;
     this.stage(o.left);
     for (let i = 0; i < 16; i++) { const p = this.open(MID.x, MID.z, 0, 370); if (p) this.drop('crate', p.x, p.z, { gold: 10 + Math.round(Math.random() * 14), keep: 1 }); }
     this.lane = this.makeLane(0x56e0c4); this.spot = this.fx.disc(0x8af5dc);
-    this.hud = new SeaHud(this);
+    this.hud = new SeaHud(this); this.hud.hold(o.parts());
     this.look = this.me.pos.clone(); this.lead = new THREE.Vector3(); this.cam = { p: new THREE.Vector3(), q: new THREE.Quaternion(), v: new THREE.Vector3(), m: new THREE.Matrix4() };
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), SEA); this.mouse = new THREE.Vector2(); this.point = new THREE.Vector3();
     addEventListener('mousemove', this.onMove = (e) => { this.aimed = true; this.mouse.set(((e.clientX / innerWidth) * 2 - 1) * mirror.k, 1 - (e.clientY / innerHeight) * 2); });
@@ -70,14 +71,24 @@ export class Voyage {
     for (let i = 0; i < 160; i++) { const t = Math.random() * 6.283, r = a + Math.random() * (b - a), x = x0 + Math.cos(t) * r, z = z0 + Math.sin(t) * r, m = HALF_MAP - 24; if (Math.abs(x - MID.x) < m && Math.abs(z - MID.z) < m && shoreAt(x, z) > 13 && this.foes.every((f) => Math.hypot(f.pos.x - x, f.pos.z - z) > 20)) return { x, z }; }
     return null;
   }
-  spawn(id, x, z, a, b, band) {
+  spawn(id, x, z, a, b, band, k = FOES[id]) {
     const p = this.open(x, z, a, b) ?? this.open(x, z, 0, 90); if (!p) return null;
-    const f = new Vessel(this.scene, id, FOES[id], p.x, p.z, Math.random() * 6.28);
+    const f = new Vessel(this.scene, id, k, p.x, p.z, Math.random() * 6.28);
     f.foe = 1; f.band = band; f.lane = this.makeLane(0xff5a3c); f.turnTo = Math.random() < 0.5 ? 1 : -1; f.bomb = 3 + Math.random() * 3; f.calm = 0; this.foes.push(f);
     return f;
   }
   /** Một toán cướp ra lại chỗ của nó. */
   muster(b) { b.mad = false; for (const id of b.ids) this.spawn(id, b.x, b.z, 0, 26, b); }
+  /** Trùm đã xong việc của nó thì đến hẹn lại về hang cũ (REVENGE), khi Kael còn ở xa. */
+  revenge() {
+    for (const b of this.lairs) {
+      if (this.trip < b.boss.after || b.out || Math.hypot(b.x - this.me.pos.x, b.z - this.me.pos.z) < 150) continue;
+      const { n, ready } = this.o.boss(b.boss.id); if (!ready) continue;
+      b.out = true; b.mad = false;
+      for (const id of b.ids) this.spawn(id, b.x, b.z, 0, 30, b, id === b.boss.id ? angrier(FOES[id], n, b.boss.name) : FOES[id]);
+      this.hud.big(b.boss.name, 'Trùm đã trở lại, xem dấu đầu lâu trên hải đồ. Hạ được thì có linh kiện hiếm.', 4.5); return;
+    }
+  }
   crew(b) { return this.foes.filter((f) => f.band === b && f.sunk === undefined); }
   /** Bày toán cướp của việc đang làm. */
   stage(left) {
@@ -146,8 +157,10 @@ export class Voyage {
     if (v === this.ally) { this.lost = true; this.hud.big('Tàu buôn đã chìm', 'Một tàu khác sẽ ra thay, quay lại sau một lát.', 4); this.after(14, () => { for (const f of this.crew(this.gang)) this.scrap(f); this.stage(); }); return; }
     v.lane.visible = false; this.kills++;
     this.after(2, () => this.wreck(v));
+    if (v.k.boss) this.o.onBoss(v.id);
     const b = v.band;
-    if (b === this.gang && this.job) { if (!this.crew(b).length) this.after(2.6, () => { if (this.gang === b) this.claim(); }); } else if (b && !this.crew(b).length) b.gone = this.t;
+    if (b?.boss) { if (!this.crew(b).length) b.out = false; }
+    else if (b === this.gang && this.job) { if (!this.crew(b).length) this.after(2.6, () => { if (this.gang === b) this.claim(); }); } else if (b && !this.crew(b).length) b.gone = this.t;
   }
   scrap(f) { f.free(); f.lane.removeFromParent(); this.foes.splice(this.foes.indexOf(f), 1); }
   /** Hai giây sau khi tàu chìm: mảnh xác và rương báu nổi lên quanh chỗ ấy. */
@@ -155,8 +168,8 @@ export class Voyage {
     const boss = v.k.boss, items = {}, out = (r) => { for (let i = 0; i < 24; i++) { const a = Math.random() * 6.28, x = v.pos.x + Math.cos(a) * r, z = v.pos.z + Math.sin(a) * r; if (shoreAt(x, z) > 4.5) return { x, z }; } return this.open(v.pos.x, v.pos.z, 0, 40) ?? v.pos; };
     for (const [k, id] of TREASURE) if (boss || Math.random() < k) items[id] = (items[id] ?? 0) + (boss && id === 'potion' ? 3 : 1);
     const c = out(v.W * 0.7 + 1.5);
-    this.drop('chest', c.x, c.z, { gold: v.k.gold, items, big: boss });
-    for (let i = 0; i < 2 + (v.k.crates ?? 0); i++) { const p = out(v.W * 0.6 + 2.5 + Math.random() * 6), wood = i % 2 === 0; this.drop(wood ? 'wreck' : 'crate', p.x, p.z, wood ? { fix: 0.06 } : { gold: 12 + Math.round(Math.random() * 16) }); }
+    this.drop('chest', c.x, c.z, { gold: v.k.gold, items, parts: spoils(v.id), big: boss });
+    for (let i = 0; i < 2 + (v.k.crates ?? 0); i++) { const p = out(v.W * 0.6 + 2.5 + Math.random() * 6), wood = i % 2 === 0; this.drop(wood ? 'wreck' : 'crate', p.x, p.z, wood ? { fix: 0.06, parts: Math.random() < 0.2 ? { plank: 1 } : null } : { gold: 12 + Math.round(Math.random() * 16) }); }
     for (let i = 0; i < 5; i++) this.fx.ripple(c.x + (Math.random() - 0.5) * 6, c.z + (Math.random() - 0.5) * 6, 0.5, 4, 1.2);
     if (v.pos.distanceTo(this.me.pos) < 90) seaShot('splash', 0.6);
   }
@@ -200,6 +213,7 @@ export class Voyage {
       this.bump(); this.fly(dt); this.mortar(dt); this.gather(dt);
       for (const f of [...this.foes]) if (f.sunk > 5.5) this.scrap(f);
       for (const b of this.bands) if (b.gone > -1e3 && this.t - b.gone > 110 && Math.hypot(b.x - this.me.pos.x, b.z - this.me.pos.z) > 175) { b.gone = -1e3; this.muster(b); }
+      if ((this.look4 -= dt) < 0) { this.look4 = 4; if (this.k > 0.9 && !this.over) this.revenge(); }
       this.fx.update(dt, this.look, this.t, this.me);
     }
     shared.uCutR.value = 0.001;         // đang ở trên tàu thì không khoét lỗ nhìn xuyên quanh Kael
@@ -353,19 +367,21 @@ export class Voyage {
   reach(p) { return this.me.inside(p.x, p.z, 6.5); }
   /** Một lần bấm F gom hết những gì trong tầm với. */
   collect() {
-    const got = { gold: 0, fix: 0, items: {} }, me = this.me;
+    const got = { gold: 0, fix: 0, items: {}, parts: {} }, me = this.me;
     for (let i = this.loot.length - 1; i >= 0; i--) {
       const l = this.loot[i]; if (!this.reach(l.m.position) || this.t - l.t < 0.8) continue;
-      got.gold += l.gold ?? 0; got.fix += l.fix ?? 0; for (const k in l.items) got.items[k] = (got.items[k] ?? 0) + l.items[k];
+      got.gold += l.gold ?? 0; got.fix += l.fix ?? 0; for (const k in l.items) got.items[k] = (got.items[k] ?? 0) + l.items[k]; for (const k in l.parts) got.parts[k] = (got.parts[k] ?? 0) + l.parts[k];
       this.fx.splash(l.m.position.x, l.m.position.z, 0.8); l.m.removeFromParent(); this.loot.splice(i, 1);
     }
     const lines = [];
     if (got.gold) lines.push([`+${got.gold} vàng`, '']);
     for (const k in got.items) lines.push([`+${got.items[k]} ${ITEMS[k].name}`, 'item']);
+    for (const k in got.parts) lines.push([`+${got.parts[k]} ${PARTS[k].name}`, PARTS[k].rare ? 'rare' : 'part']);
     if (got.fix) { const n = Math.min(me.max - me.hp, Math.ceil(me.max * got.fix)); if (n >= 1) { me.hp += n; lines.push([`+${Math.round(n)} vỏ tàu`, 'heal']); } else { got.gold += 6; if (lines[0]?.[1] === '') lines[0][0] = `+${got.gold} vàng`; else lines.unshift(['+6 vàng', '']); } }
     lines.forEach(([t, c], i) => { const p = me.at(0, 0, 7); p.z += i * 3; this.hud.num(t, p, c, 1.5, 2.2); });
     seaShot('splash', 0.35); this.ch.host._play_sfx('clang', -12, 1.7);
-    this.o.onEarn(got.gold, got.items);
+    this.o.onEarn(got.gold, got.items, got.parts); this.hud.hold(this.o.parts());
+    const gem = Object.keys(got.parts).find((k) => PARTS[k].rare); if (gem) this.hud.big(PARTS[gem].name, 'Linh kiện hiếm! Mang về cho Torvin lắp vào tàu.', 4);
   }
 
   // ------------------------------------------------------------ máy quay, bảng

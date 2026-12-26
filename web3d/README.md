@@ -132,7 +132,9 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 - `islands.js` đảo và độ sâu, `water.js` mặt nước (trong suốt sát đất liền để lộ sóng của bản đồ) , vệt sóng, bóng tàu soi nước, `vessel.js` cách tàu chạy và chìm, `fx.js` khói lửa, đồ trôi, rương, `gulls.js` hải âu, `seaHud.js` chữ và hải đồ, `ships.js` dựng tàu từ `HULLS`.
 - Cướp biển: `ROAM` là các toán lảng vảng (chìm hết thì chừng hai phút sau có toán khác), `TRIPS` là sáu việc theo thứ tự, không giới hạn thời gian, đang dở thì lần sau ra khơi còn đúng số tàu chưa chìm. Quanh bến `HARBOUR_SAFE` mét cướp không vào. Tàu chìm 2 giây sau thì nổi rương và mảnh xác (`wreck()`), vật phẩm theo `TREASURE`.
 - Phím: WASD lái, chuột ngắm và bắn (hoặc Space), Shift căng buồm, F nhặt đồ và cập bến. Pháo bắn theo mạn tàu.
-- Dữ liệu lưu nằm dưới `sea/` trong bản lưu (bước, tàu đã mua, nâng cấp, độ bền, việc đã xong, việc đang dở).
+- Nâng cấp tàu: linh kiện (`PARTS`) rơi trong rương theo `parts` của từng loại tàu cướp (`spoils()`), món `rare` chỉ trùm rơi, trùm chắc chắn rơi một món. Bốn hạng mục ở `UPGRADES` (pháo, khoang đạn, thân tàu, cột buồm), mỗi bậc cần linh kiện (`partsFor`) và vàng (`upgradeCost`). Bảng ở xưởng là `yardPanel.js`, hình linh kiện ở `partIcons.js`. Lắp đồ hiếm (bậc 4) thì tàu đổi dáng: `LOOKS` trong `ships.js`.
+- Xong việc của trùm rồi thì trùm quay lại hang cũ (`REVENGE`), hạ xong `REVENGE_WAIT` phút thật mới trở lại và khoẻ hơn (`angrier`).
+- Dữ liệu lưu nằm dưới `sea/` trong bản lưu (bước, tàu đã mua, nâng cấp, linh kiện `sea/part/`, lần hạ trùm `sea/boss/`, độ bền, việc đã xong, việc đang dở).
 
 ## Đòn kết liễu trùm
 - `src/engine/finisher.js`: khựng hình, quay chậm (`game.slow`), máy quay áp sát, Kael bật nhảy chém xuyên qua trùm. Mốc giây thật nằm ở đầu file. Chương 1 nối vào ở `ch1/host.js`, `finish()`.
