@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { buildOffing } from './offing.js';
 import { buildCoast, buildFar } from './sea.js';
-import { SEACORNER, SOUTH, plantFar, plantSouth, seaside, west } from './south.js';
+import { DEEP, SEACORNER, SOUTH, plantFar, plantSouth, seaside, west } from './south.js';
 import { onTrail, turned } from './turn.js';
 
 /** Khung bản đồ đi được và sửa được bằng F2. Phía tây bờ COAST là biển khơi (offing.js), tô được đảo, bến, vịnh. */
@@ -87,7 +87,7 @@ export function buildFrontier(world, cell) {
   };
   const out = 60;      // mặt cỏ vẽ quá mép đi được, để nhìn ra không thấy khoảng trống
   quad(OLD.x1, LAND.z0, LAND.x1 + out, LAND.z1, 0, mat); quad(COAST, LAND.z0, OLD.x1, OLD.z0, 0, mat); quad(COAST, OLD.z1, OLD.x1, LAND.z1, 0, mat);
-  buildFar(zone, COAST, LAND.z1, LAND.x1 + out, SHORE[1]); buildFar(zone, LAND.x1 + 56, SHORE[0], LAND.x1 + 500, SHORE[1]);
+  buildFar(zone, COAST, DEEP - 1, LAND.x1 + out, SHORE[1]); buildFar(zone, LAND.x1 + 56, SHORE[0], LAND.x1 + 500, SHORE[1]);
   const [z0, z1] = SHORE, rim = buildCoast(zone, LAND.x0, cell, z0, z1), offing = buildOffing(zone, LAND.x0, COAST, z0, z1), deep = buildOffing(zone, SEACORNER, LAND.x1 + 60, z0, z1, (x, z) => x >= west(z));
   return (terrain) => { rim(terrain); offing(terrain); deep(terrain); };
 }

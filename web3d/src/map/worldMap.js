@@ -9,6 +9,7 @@ import { Prefabs, TREE, TRUNK } from './prefabs.js';
 import { CELL, Terrain, WATER } from './terrain.js';
 import { fitFall } from './falls.js';
 import { fixFalls } from './fallfix.js';
+import { dropStray } from './strayRoad.js';
 import { drape, foot } from './slides.js';
 import { Grove } from './grove.js';
 import { Mow } from './mow.js';
@@ -95,6 +96,7 @@ export class WorldMap {
   load(d = {}) {
     d = settleTowns(wide(d) ? shrink(d) : d);
     if (!d.village) d = flipLand(d);
+    if (!d.beach) d = dropStray(d);
     if (!d.deco) d = decorate(d);
     this.towns = d.towns;
     this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && !(PLANS[t.id].port && home(t)) && within(t, x, z));
@@ -143,7 +145,7 @@ export class WorldMap {
       turned: 1,
       big: 2,
       village: 1,
-      falls: 1,
+      falls: 1, beach: 1,
       deco: 1,
       towns: this.towns,
       objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s), ...(o.w ? { w: o.w } : {}) })),

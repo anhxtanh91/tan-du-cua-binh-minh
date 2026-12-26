@@ -37,7 +37,9 @@ const COASTLINE = [[-138, 47], [-125, 55], [-114, 65], [-105, 78], [-94, 90], [-
   // bờ tây, đi lên phía bắc; ngang cảng Aethelport thì mép bến đá thay (quay), dời cảng đi thì bờ cát hiện lại
   ...Array.from({ length: 64 }, (_, i) => [HARBOR.x + westBeach(174 - i * 6), HARBOR.z + 174 - i * 6]), [2764, -412], [2746, -434], [2712, -458],
   // vịnh lớn phía bắc cảng, rồi bờ biển tây chạy lên tới Dãy Photonic
-  [2660, -486], [2618, -524], [2596, -575], [2600, -640], [2622, -706], [2652, -772], [2674, -828], [2702, -864], [2750, -880], [2810, -884], [2904, -876], [2984, -857], [3086, -833], [3160, -827], [3223, -831], [3315, -845], [3419, -876], [3477, -905], [3549, -967], [3603, -1060], [3630, -1174], [3641, -1320], [3643, -1478], [3628, -1560], [3593, -1666], [3538, -1749], [3461, -1845], [3359, -1933], [3290, -1990], [3260, -2070], [3250, -2500]], END = 130;
+  [2660, -486], [2618, -524], [2596, -575], [2600, -640], [2622, -706], [2652, -772], [2674, -828], [2702, -864], [2750, -880], [2810, -884], [2904, -876], [2984, -857], [3086, -833], [3160, -827], [3223, -831], [3315, -845], [3419, -876], [3477, -905], [3549, -967], [3603, -1060], [3630, -1174], [3641, -1320], [3643, -1478], [3628, -1560], [3593, -1666], [3538, -1749], [3461, -1845], [3359, -1933], [3290, -1990], [3260, -2070], [3250, -2500]], END = 132;
+/** Bờ nam đo tới z này; từ đây ra khơi là biển mở, hết mảng lưới đang dở (DEEP) thì là mặt biển phẳng của frontier.js. */
+export const REACH = END, DEEP = 136;
 /** Từ x này trở ra tây bờ nam lõm sâu, phải đo từ z = BIGHT; phía đông của nó bờ có sẵn chỉ tính từ z = OPEN. */
 const OPEN = 78, BIGHT = -40, WESTERN = 940;
 /** Trước bến đá của cảng Aethelport (tâm mặc định, xem towns.js) nước sâu ngay chân bến, không có bãi. */
@@ -94,7 +96,7 @@ export const seaside = (x, z, docked = true) => (z < OPEN && x < WESTERN ? -1e3 
 export function eachBay(cell, x0, lo, f) {
   const l = SEEN.bay ??= keep((g) => {
     blocks(cell, [x0, 200, -60, 380], bayDepth, x0, lo, (ix, iz, q) => g(ix, back(iz * cell) / cell, q));
-    blocks(cell, [x0, OPEN, SEACORNER, END + 2], seaside, x0, lo, g); blocks(cell, [WESTERN, BIGHT, SEACORNER, OPEN], seaside, WESTERN, lo, g);
+    blocks(cell, [x0, OPEN, SEACORNER, END], seaside, x0, lo, g); blocks(cell, [WESTERN, BIGHT, SEACORNER, OPEN], seaside, WESTERN, lo, g);
   });
   for (let i = 0; i < l.length; i += 3) f(l[i], l[i + 1], l[i + 2]);
 }
