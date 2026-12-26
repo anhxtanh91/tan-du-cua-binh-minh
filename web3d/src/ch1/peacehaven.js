@@ -1882,21 +1882,7 @@ export class Peacehaven extends Node3D {
       this._player.velocity.z = this._p_dash_dir.y * 11.2;
       this._p_moving = true;
     } else {
-      let ix = 0;
-      let iz = 0;
-      if (Input.is_key_pressed(KEY_A) || Input.is_key_pressed(KEY_LEFT)) {
-        ix -= 1;
-      }
-      if (Input.is_key_pressed(KEY_D) || Input.is_key_pressed(KEY_RIGHT)) {
-        ix += 1;
-      }
-      if (Input.is_key_pressed(KEY_W) || Input.is_key_pressed(KEY_UP)) {
-        iz -= 1;
-      }
-      if (Input.is_key_pressed(KEY_S) || Input.is_key_pressed(KEY_DOWN)) {
-        iz += 1;
-      }
-      let mv = new Vector2(ix, iz);
+      let mv = KaelDiagonal.input_axis();       // đã tính khung hình soi gương: A luôn là bên trái màn hình
       if (this.south != null && this._cur_zone === 'village' && $eq(mv, Vector2.ZERO) && Input.is_key_pressed(KEY_E)) {
         let here = new Vector2(this._player.position.x, this._player.position.z - SEAM);
         if (this._player.position.z >= 24 && this.south.coast.trail_distance(here) < 3.35) {
