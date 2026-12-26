@@ -89,11 +89,20 @@ def group(paths):
     return paths[0]
 
 
+def own():
+    """Hình đã được vẽ lại hẳn ở tools/monsters (people, critters, bosses): không lấy hình gốc đè lên nữa."""
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../monsters'))
+    import people, critters
+    sheets = {*people.PEOPLE, *critters.ANIM8}; wild = {'deer', 'stag', 'rabbit'}; fights = {'hd2d/thrall_combat.png', 'hd2d/guard_combat.png'}
+    return lambda n: n.startswith('anim8/') and os.path.basename(n)[:-4] in sheets or n.startswith('hd2d/animals/') and os.path.basename(n)[:-4] in wild or n in fights or n.startswith(('boss_hd/', 'boss_clara/'))
+
+
 def jobs():
     """Mọi hình người, thú, trùm có từ trước; quái của tools/monsters vẽ riêng, ngựa tô màu trong game nên không đụng."""
     names = subprocess.run(['git', 'ls-tree', '-r', '--name-only', SRC, '.'], cwd=ROOT, capture_output=True, check=True, text=True).stdout.split()
     names = [n for n in names if n.endswith('.png')]; sets = {}; mobs = {'bat', 'boar', 'goblin', 'golem', 'harpy', 'ice_wisp', 'imp', 'lizard', 'mimic', 'minotaur', 'mushroom', 'necromancer', 'orc', 'scorpion', 'skeleton', 'spider', 'treant', 'troll'}
     single = [n for n in names if n.startswith('anim8/') and not (n.count('/') == 1 and any(n[6:-4] == m or n[6:-4].startswith((m + '_',)) for m in mobs)) or n.startswith('hd2d/animals/') and 'horse' not in n or n.startswith('hd2d/kael') or n.endswith('_combat.png')]
+    drawn = own(); names = [n for n in names if not drawn(n)]; single = [n for n in single if not drawn(n)]
     for n in names:
         d, f = os.path.split(n)
         if d == 'allies': sets.setdefault(d + '/' + f.rsplit('_', 2)[0], []).append(n)

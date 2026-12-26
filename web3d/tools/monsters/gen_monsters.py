@@ -39,10 +39,23 @@ RAMP = {k: np.array([soft(h) for h in hexes(v)], np.float32) for k, v in {
 # vân bề mặt: (kiểu, độ gắt)
 FLAT = {'eye': (206, 160, 74), 'eyeR': (196, 86, 58), 'eyeB': (150, 200, 206), 'black': (30, 20, 24), 'mouth': (70, 34, 34), 'fire': (232, 150, 70), 'fire2': (250, 222, 160), 'green': (138, 186, 104), 'green2': (214, 232, 176), 'white': (222, 208, 178), 'rune': (232, 176, 96), 'rune2': (252, 226, 164), 'soul': (164, 112, 204), 'soul2': (226, 200, 244), 'cold': (168, 224, 238)}
 FLAT = {k: vivid(v, 1.6, 1) for k, v in FLAT.items()}
-MATS = [*RAMP, *FLAT]; TINT = np.array([*RAMP.values(), *([v] * 5 for v in FLAT.values())], np.float32)
+MATS = {k: i for i, k in enumerate([*RAMP, *FLAT])}; TINT = [np.array(v, np.float32) for v in RAMP.values()] + [np.array([v] * 5, np.float32) for v in FLAT.values()]; PLAIN = [False] * len(RAMP) + [True] * len(FLAT)
+def mid(m):
+    """Số của chất liệu; '#rrggbb' tự sinh bảng năm sắc độ quanh màu đó, '!rrggbb' là màu trơn không sáng tối, không viền."""
+    if m not in MATS:
+        c = np.array(hexes(m[1:])[0], np.float32); night, sun = np.array((38, 20, 44), np.float32), np.array((255, 236, 196), np.float32)
+        if m[0] == '#': c = c * 0.86 + (c @ np.array((0.3, 0.59, 0.11), np.float32)) * 0.14      # bớt gắt
+        MATS[m] = len(TINT); PLAIN.append(m[0] == '!'); TINT.append(np.array([c] * 5) if m[0] == '!' else np.array([c * 0.36 + night * 0.26, c * 0.7 + night * 0.14, c, c * 0.86 + sun * 0.14, c * 0.72 + sun * 0.28]))
+    return MATS[m]
+
+
 SS = 3                       # vẽ lớn gấp ba rồi thu nhỏ, sau đó ép mỗi điểm ảnh về một màu trong bảng PAL cho sắc cạnh
 NS = N * SS
 YY, XX = np.mgrid[0:NS, 0:NS]
+def canvas(n, foot):
+    """Đổi cỡ ô (người dùng ô 64, chân ở hàng 60)."""
+    global N, FOOT, NS, YY, XX
+    N, FOOT, NS = n, foot, n * SS; YY, XX = np.mgrid[0:NS, 0:NS]
 
 
 def rot(ax, a):
@@ -60,7 +73,7 @@ def aim(d):
 
 class Rig:
     """Gom các khối của một khung hình; at(...) đặt khung toạ độ con."""
-    def __init__(self): self.items = []; self.M = np.eye(3); self.o = np.zeros(3); self.g = 0
+    def __init__(self): self.items = []; self.dots = []; self.M = np.eye(3); self.o = np.zeros(3); self.g = 0
     def part(self): self.g += 1
     def to(self, p): return self.o + self.M @ np.array(p, float)
     def ball(self, p, r, m, R=None, off=0, rod=False):
@@ -72,8 +85,11 @@ class Rig:
     def bar(self, a, b, w, d, m):
         """Thanh dẹt từ a tới b."""
         a, b = np.array(a, float), np.array(b, float); self.box((a + b) / 2, (w, np.linalg.norm(b - a) / 2, d), m, aim(b - a))
+    def dot(self, p, n, px, tol=1.3):
+        """Chấm từng điểm ảnh (mắt, miệng, cúc áo) tại p nếu mặt n quay về người xem và không bị che; px: [(lệch x ra phía ngoài, lệch y xuống, màu)]."""
+        self.dots.append((self.to(p), self.M @ np.array(n, float), px, tol))
     def sub(self, p, R):
-        s = Rig.__new__(Rig); s.items = self.items; s.M = self.M @ R; s.o = self.to(p); s.g = self.g; s.up = self
+        s = Rig.__new__(Rig); s.items = self.items; s.dots = self.dots; s.M = self.M @ R; s.o = self.to(p); s.g = self.g; s.up = self
         return s
 
 
@@ -104,13 +120,13 @@ def draw(rig, yaw, size=1.0, tilt=0.14):
                 kk = np.where(np.abs(k) < 1e-9, 1e-9, k)[:, None, None]; t1, t2 = (-1 - q) / kk, (1 - q) / kk
             hi, lo = np.maximum(t1, t2), np.minimum(t1, t2); z = hi.min(0); hit = z >= lo.max(0)
         dz = z + c[2]; win = hit & (dz > dep[sl])
-        dep[sl][win] = dz[win]; grp[sl][win] = g; mat[sl][win] = MATS.index(m)
+        dep[sl][win] = dz[win]; grp[sl][win] = g; mat[sl][win] = mid(m)
     # thu về lưới 64: mỗi điểm lấy bộ phận nằm trước nhất
     tiles = lambda a: a.reshape(N, SS, N, SS).transpose(0, 2, 1, 3).reshape(N, N, -1)
     td = tiles(dep); full = (td > -1e8).sum(-1) >= 4; i = td.argmax(-1)[..., None]
     dep, grp, mat = td.max(-1), np.take_along_axis(tiles(grp), i, 2)[..., 0], np.take_along_axis(tiles(mat), i, 2)[..., 0]; dep[~full] = -1e9
     # nét sẫm giữa hai bộ phận: nằm bên phần ở sau, màu sẫm của chính nó
-    seam = np.zeros((N, N), bool); flat = mat >= len(RAMP)
+    seam = np.zeros((N, N), bool); tint = np.array(TINT); flat = np.array(PLAIN)[mat]
     for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): seam |= (shift(grp, dy, dx, 0) != grp) & (shift(dep, dy, dx, -1e9) > dep + 1.3 * size)
     seam &= full & ~flat; part = np.where(full & ~seam, grp * 100 + mat, -1)
     near = lambda dy, dx: shift(part, dy, dx, -1) == part
@@ -120,27 +136,34 @@ def draw(rig, yaw, size=1.0, tilt=0.14):
     tone[core] = 3; tone[peak] = 4; tone[dark] = 1; tone[~near(1, 0) & ~near(0, 1) & near(-1, -1)] = 0
     deep = near(-4, -4) & near(-5, 0) & near(0, -5) & ~near(5, 5); tone[deep & (tone > 1)] = 2; tone[deep & ~near(3, 3)] = 1
     lone = ~near(1, 0) & ~near(-1, 0) | ~near(0, 1) & ~near(0, -1); tone[lone] = 2
-    im = np.zeros((N, N, 4), np.uint8); im[..., :3] = np.where(flat[..., None], TINT[mat, 2], TINT[mat, tone]); edge = full & ~(shift(full, 1, 0, False) & shift(full, -1, 0, False) & shift(full, 0, 1, False) & shift(full, 0, -1, False)); line = (seam | edge) & ~flat; im[line, :3] = TINT[mat[line], 0] * 0.6 + TINT[mat[line], 1] * 0.4
+    im = np.zeros((N, N, 4), np.uint8); im[..., :3] = np.where(flat[..., None], tint[mat, 2], tint[mat, tone]); edge = full & ~(shift(full, 1, 0, False) & shift(full, -1, 0, False) & shift(full, 0, 1, False) & shift(full, 0, -1, False)); core = full & ~edge; thick = np.zeros((N, N), bool)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1): thick |= shift(core, dy, dx, False)
+    thin = edge & ~thick; right = thin & shift(full, 0, -1, False) | thin & shift(full, -1, 0, False) & ~shift(full, 0, 1, False) & ~shift(full, 0, -1, False) & ~shift(full, 1, 0, False)      # que gậy một hai điểm ảnh: giữ màu gỗ, chỉ sẫm mép phải
+    im[thin & ~flat, :3] = tint[mat, 2][thin & ~flat]; im[right & ~flat, :3] = tint[mat, 1][right & ~flat]
+    line = (seam | edge & ~thin) & ~flat; im[line, :3] = tint[mat[line], 0] * 0.6 + tint[mat[line], 1] * 0.4
+    for p, n, px, tol in rig.dots:
+        p, n = V @ p, V @ n
+        if n[2] < 0.12 * size: continue
+        for dx, dy, c in px:
+            x, y = math.floor(N / 2 + p[0] + 1e-6) + dx, math.floor(FOOT - p[1]) + dy
+            if 0 <= x < N and 0 <= y < N and full[y, x] and not edge[y, x] and dep[y, x] < p[2] + tol * size: im[y, x, :3] = hexes(c)[0]
     im[..., 3] = full * 255; im[~full] = 0
     return im
 
 
 # ------------------------------------------------------------ vũ khí: vẽ trong khung bàn tay, y là hướng mũi
-def cleaver(w): w.rod((0, -3, 0), (0, 5, 0), 0.95, 0.95, 'wood'); w.part2(); w.box((1.4, 9.5, 0), (2.7, 4.8, 0.6), 'rust'); w.box((3.9, 9.5, 0), (0.7, 4.6, 0.4), 'iron')
 def axe(w):
     w.rod((0, -6, 0), (0, 15, 0), 1, 1, 'wood'); w.part2()
     for e in (-1, 1): w.box((e * 2.8, 12.5, 0), (2, 2.6, 0.7), 'iron'); w.box((e * 5, 12.5, 0), (0.9, 4.2, 0.5), 'iron')
     w.rod((0, 15, 0), (0, 18, 0), 0.9, 0.4, 'iron')
-def hatchet(w): w.rod((0, -3, 0), (0, 8, 0), 0.85, 0.85, 'wood'); w.part2(); w.box((2, 7, 0), (2, 1.9, 0.6), 'iron'); w.box((4.1, 7, 0), (0.7, 3, 0.45), 'iron')
-def spear(w): w.rod((0, -11, 0), (0, 12, 0), 0.72, 0.72, 'wood'); w.part2(); w.rod((0, 12, 0), (0, 14, 0), 1.4, 1.3, 'iron'); w.rod((0, 14, 0), (0, 18, 0), 1.3, 0.45, 'iron'); w.rod((0, 10.4, 0), (0, 11.4, 0), 1.1, 1.1, 'red')
-def sword(w): w.rod((0, -2.6, 0), (0, 1, 0), 0.8, 0.8, 'leather'); w.bar((-2.8, 1.4, 0), (2.8, 1.4, 0), 0.8, 0.8, 'rust'); w.part2(); w.bar((0, 2, 0), (0, 14, 0), 1.25, 0.5, 'iron'); w.rod((0, 14, 0), (0, 15.6, 0), 0.8, 0.4, 'iron')
-def club(w):
-    w.rod((0, -5, 0), (0, 8, 0), 1.4, 2.2, 'wood'); w.rod((0, 8, 0), (0, 17, 0), 2.6, 4, 'wood'); w.part2()
-    for i in range(6): a = i * 1.05; w.rod((math.cos(a) * 3, 11 + i % 3 * 2.4, math.sin(a) * 3), (math.cos(a) * 5.4, 11.6 + i % 3 * 2.4, math.sin(a) * 5.4), 1, 0.4, 'bone')
+def hatchet(w): w.rod((0, -3, 0), (0, 8, 0), 0.85, 0.85, 'wood'); w.part2(); w.box((2, 7.6, 0), (2, 2.2, 0.9), 'iron'); w.box((4.6, 7.6, 0), (1, 4, 0.8), 'iron'); w.box((-1.6, 7.6, 0), (1, 1.1, 0.9), 'iron')
+def spear(w): w.rod((0, -7.5, 0), (0, 12, 0), 0.72, 0.72, 'wood'); w.part2(); w.rod((0, 12, 0), (0, 14.4, 0), 1.0, 1.9, 'iron'); w.rod((0, 14.4, 0), (0, 18.6, 0), 1.9, 0.45, 'iron'); w.rod((0, 10.4, 0), (0, 11.4, 0), 1.1, 1.1, 'red')
+def sword(w): w.rod((0, -2.6, 0), (0, 1, 0), 0.8, 0.8, 'leather'); w.bar((-2.8, 1.4, 0), (2.8, 1.4, 0), 0.8, 0.8, 'rust'); w.part2(); w.bar((0, 2, 0), (0, 13, 0), 1.7, 0.9, 'iron'); w.rod((0, 13, 0), (0, 15.6, 0), 1.4, 0.5, 'iron')
 def bomb(w): w.ball((0, 3.4, 0), 3.6, 'dark'); w.part2(); w.rod((0, 6.6, 0), (0.7, 9, 0), 0.8, 0.6, 'wood'); w.ball((1, 9.8, 0), 1.2, 'fire'); w.ball((1, 9.8, 0.8), 0.6, 'fire2')
 def rock(w): w.ball((0, 4, 0), (7, 6, 6.4), 'stone'); w.ball((3, 7, 1), (4, 3.4, 4), 'stone'); w.ball((-3.4, 2.4, 2), (3.8, 3.6, 3.6), 'stone')
 def staff(w, hot='green'):
-    w.rod((0, -12, 0), (0, 13, 0), 0.85, 0.95, 'wood'); w.part2(); w.ball((0, 15.6, 0), (2.7, 2.6, 2.7), 'bone'); w.ball((0, 13.4, 0.8), (1.6, 1.2, 1.4), 'bone')
+    w.rod((0, -7.5, 0), (0, 13, 0), 0.85, 0.95, 'wood'); w.part2(); w.ball((0, 15.6, 0), (2.7, 2.6, 2.7), 'bone'); w.ball((0, 13.4, 0.8), (1.6, 1.2, 1.4), 'bone')
     for e in (-1, 1): w.ball((e * 1.1, 15.6, 2.4), 0.75, hot); w.rod((e * 2, 17, 0), (e * 4, 20, 0), 0.8, 0.4, 'bone')
 def bow(w, pull, arrow, s=1.0):
     """Cung đứng trong mặt phẳng dọc: z là hướng bắn, pull là độ kéo dây (m điểm ảnh)."""
@@ -188,13 +211,13 @@ def biped(k, anim, f):
         b.ball((0, tor * 0.3, 0), (wide * 0.82, tor * 0.5, wide * 0.68), k.get('cloth', skin)); b.ball((0, tor * 0.72, -0.2), (wide, tor * 0.42, wide * 0.72), k.get('vest', skin))
     b.g += 1; k.get('wear', lambda *a: 0)(b, k)
     # đầu
-    b.g += 1; hd = b.sub((0, tor + k.get('neck', 1.5), k.get('jut', 1.5)), rot('x', -lean * 0.8 + (math.sin(ph) * 0.03)) @ rot('y', tw * 0.8) * k.get('hs', 1)); hd.g = b.g; k['head'](hd, k); r.g = hd.g + 200
+    b.g += 1; hd = b.sub((0, tor + k.get('neck', 1.5), k.get('jut', 1.5)), rot('x', -lean * 0.8 + (math.sin(ph) * 0.03)) @ rot('y', tw * 0.8) * k.get('hs', 1)); hd.g = b.g; hd.big = k.get('hs', 1) * k.get('size', 1.3); k['head'](hd, k); r.g = hd.g + 200
     # tay: đích của bàn tay trong khung thân, y là so với hông
     sh = tor * 0.86; w = wide + k.get('armr', 1.8) * 0.4; al = k['arml']; sw = math.sin(ph) * 3.4 if walk else math.sin(ph) * 0.4
     R0, L0 = (-w - 1.2, sh - al * 0.86, 1.4 + sw), (w + 1.2, sh - al * 0.86, 1.4 - sw)      # tay phải của nó ở -x
-    Rh, Lh, dirR, dirL, hold = np.array(R0), np.array(L0), (0.05, 0.55, 0.85), None, True
+    Rh, Lh, dirR, dirL, hold = np.array(R0), np.array(L0), (-0.3, 0.9, 0.35), None, True
     if kind in ('chop', 'club'):
-        if kind == 'club': dirR = (-0.25, 0.9, -0.35)
+        if kind == 'club': dirR = (-0.42, 0.9, 0.1); R0 = (R0[0] - 1.5, R0[1] + 1, R0[2] + 1); Rh = np.array(R0)
         if hit: A, B = (-w * 0.9, sh + al * 0.85, -al * 0.35), (-w * 0.1, sh - al * 0.75, al * 0.95); Rh = mix(R0, A, ease(up)) if go <= 0 else mix(mix(A, B, ease(swing)), R0, ease(back)); dirR = mix(dirR, (-0.1, 0.5, -0.95), ease(up)) if go <= 0 else mix(mix((-0.1, 0.7, -0.75), (0.2, -0.35, 1), ease(swing)), dirR, ease(back)); Lh = mix(L0, (w * 0.9, sh * 0.8, al * 0.6), ease(up) * (1 - swing))
     if kind == 'two':      # rìu hai tay
         Rh, dirR = np.array((-w * 0.75, sh - al * 0.62, wide * 0.8 + sw * 0.3)), (0.62, 0.75, 0.2); Lh = Rh + np.array(dirR) * 6.5
@@ -215,6 +238,7 @@ def biped(k, anim, f):
     if kind == 'staff':
         dirR = (-0.06, 1, 0.1)
         if hit: q = ease(up) * (1 - back); Rh = mix(R0, (-w * 0.9, sh + al * 0.35, al * 0.45), q); Lh = mix(L0, (w * 0.9, sh + al * 0.35, al * 0.6), q)
+    if kind in ('staff', 'throw') and not hit and k.get('long'): Rh = Rh + (-2.6, 1, 0.6)
     pull = 0; shot = False
     if kind == 'bow':
         Lh = np.array((w * 0.8, sh - al * 0.55, al * 0.35 + sw * 0.3)); q = 0
@@ -232,39 +256,6 @@ def biped(k, anim, f):
         W = b.sub(Rh, aim(dirR)); W.g = b.g + 1; k['tool'](W)
     k.get('glow', lambda *a: 0)(b, up, go, Rh, Lh)
     return r
-
-
-# ------------------------------------------------------------ đầu
-def goblin_head(h, k):
-    s = k['skin']; h.ball((0, 3.6, 0), (5.7, 4.9, 5), s); h.ball((0, 1.5, 1.4), (4, 2.7, 3.8), s)
-    h.part2(); h.rod((0, 3.1, 4.4), (0, 1.9, 8.2), 1.45, 0.85, s)       # mũi dài
-    for e in (-1, 1): h.part2(); h.rod((e * 4.8, 4, -0.4), (e * 11.6, 6.4, -2.2), 2.1, 0.55, s); h.ball((e * 2.35, 4.2, 4.3), (1.5, 1.1, 0.8), 'black'); h.ball((e * 2.3, 4.05, 4.9), (0.85, 0.6, 0.6), 'eye'); h.ball((e * 1.9, 0.5, 4.9), (0.4, 0.75, 0.4), 'white')
-    h.g += 1; h.box((0, 0.4, 4.6), (2.3, 0.45, 0.5), 'mouth')
-    hat = k.get('hat')
-    h.part2()
-    if hat == 'hood': h.ball((0, 5, -0.9), (6.1, 4.7, 5.2), k['hatc']); h.rod((0, 8, -2), (0, 9.6, -7), 2.4, 0.8, k['hatc'])
-    if hat == 'pot': h.ball((0, 6.4, -0.3), (6, 3.7, 5.4), 'iron'); h.rod((-6.4, 5.4, 0), (6.4, 5.4, 0), 0.8, 0.8, 'iron'); h.rod((0, 9.6, 0), (0, 11.4, 0), 0.9, 0.5, 'iron')
-    if hat == 'band':
-        h.ball((0, 5.5, -0.1), (5.95, 1.35, 5.3), k['hatc'])
-        for e, m in ((-0.9, 'red'), (0.5, 'gold'), (1.8, 'red')): h.rod((e, 7, -3.8), (e * 2.2, 13.5, -5.4), 0.9, 0.5, m)
-    if hat == 'skull':
-        h.ball((0, 6.7, -0.4), (5.5, 4.2, 5.2), 'bone'); h.ball((0, 5.6, 3.5), (3, 1.7, 2.6), 'bone')
-        for e in (-1, 1): h.ball((e * 2, 7, 4), (1.1, 1.1, 0.9), 'black'); h.rod((e * 4.6, 8.4, -0.6), (e * 8.4, 13.4, -1.6), 1.3, 0.4, 'bone')
-    if hat == 'goggles':
-        h.ball((0, 6.3, -0.3), (5.8, 3.3, 5.2), 'leather')
-        for e in (-1, 1): h.ball((e * 2.5, 6.9, 4.4), (1.75, 1.75, 1), 'gold'); h.ball((e * 2.5, 6.9, 5.2), (1, 1, 0.6), 'eyeB')
-
-
-def orc_head(h, k):
-    s = k['skin']; h.ball((0, 4, -0.2), (5.4, 5, 5), s); h.ball((0, 1, 1.7), (4.9, 3, 4.2), s); h.part2(); h.ball((0, 5.2, 3.7), (4.3, 0.95, 1.5), s); h.ball((0, 3, 4.9), (1.5, 1.1, 1.1), s)
-    for e in (-1, 1): h.part2(); h.rod((e * 4.8, 4, -0.6), (e * 8.2, 5.6, -1.6), 1.6, 0.5, s); h.ball((e * 2.1, 4, 4.4), (1.3, 0.9, 0.7), 'black'); h.ball((e * 2.0, 3.9, 4.9), (0.65, 0.5, 0.5), 'eye'); h.rod((e * 2.7, 0.2, 5.2), (e * 3.1, 2.3, 5.8), 0.62, 0.3, 'white')
-    h.part2(); h.box((0, 0.1, 5.4), (2.2, 0.5, 0.4), 'mouth'); hat = k.get('hat')
-    if hat == 'knot': h.ball((0, 8.4, -1.4), (2.2, 1.8, 2.4), 'dark'); h.rod((0, 9.6, -2), (0, 11, -5.5), 1.7, 1, 'dark'); h.rod((0, 11, -5.5), (0, 5, -7.2), 1.1, 0.7, 'dark')
-    if hat == 'mohawk':
-        for i in range(6): h.rod((0, 7.6, 3.4 - i * 1.6), (0, 11.4 - abs(i - 2) * 0.7, 3 - i * 1.8), 1.2, 0.6, 'red')
-    if hat == 'horns':
-        h.ball((0, 6.2, -0.4), (5.9, 4.1, 5.5), 'iron'); h.box((0, 4.6, 5), (0.8, 2.2, 0.6), 'iron'); h.ball((0, 5, -0.2), (6.1, 0.9, 5.7), 'gold')
-        for e in (-1, 1): h.part2(); h.rod((e * 5, 7, -0.4), (e * 10, 9, -0.6), 2, 1.4, 'bone'); h.rod((e * 10, 9, -0.6), (e * 11, 14.5, 0), 1.4, 0.45, 'bone')
 
 
 def skull_head(h, k):
@@ -294,17 +285,6 @@ def skirt(m, n=8, L=5):
 def strap(m):
     def f(b, k): skirt(k['cloth'], 8, k.get('hem', 4))(b, k); b.g += 1; w, t = k['wide'], k['torso']; [b.ball((math.sin(a) * w * 0.98 * math.cos(0.7), t * 0.52 + math.sin(a) * t * 0.42, math.cos(a) * w * 0.8), 1.05, m) for a in np.linspace(0, 2 * math.pi, 30)]
     return f
-def bones(b, k):
-    w, t = k['wide'], k['torso']; b.rod((0, -0.5, -1.4), (0, t, -1), 1.2, 1.2, 'bone'); b.ball((0, 0, 0), (w * 0.72, 1.9, w * 0.5), 'bone')
-    b.g += 1; b.ball((0, t * 0.62, -0.2), (w * 0.62, t * 0.34, w * 0.42), 'black')
-    for i in range(4):
-        y = t * (0.38 + i * 0.17); q = w * (0.72 + i * 0.09); b.g += 1
-        for a in np.linspace(0.32, 2 * math.pi - 0.32, 22): b.ball((math.sin(a) * q, y - (math.cos(a) + 1) * 0.5, math.cos(a) * q * 0.68), 0.55, 'bone')
-    b.rod((0, t * 0.36, w * 0.56), (0, t * 0.9, w * 0.6), 0.8, 0.9, 'bone')
-def tail(b, k, w, sh):
-    p = np.array((0, 0.4, -2.6)); r = 3.3
-    for i in range(9): q = p + np.array((math.sin(i * 0.5) * 0.9, -1.35 + i * 0.16, -1.9)); b.rod(p, q, r, r * 0.86, k['skin']); p = q; r *= 0.86
-    b.g += 1; [b.rod((0, sh * (0.9 - i * 0.24), -k['wide'] * 0.7), (0, sh * (0.95 - i * 0.24) + 1, -k['wide'] - 2.6), 1.1, 0.4, 'spot') for i in range(4)]; b.g += 1; b.ball((w, sh + 0.4, 0), (2.9, 2.2, 2.8), 'bone')
 def spark(m, m2):
     def f(b, up, go, Rh, Lh):
         q = up * (1 - min(1, go * 2))
@@ -312,13 +292,8 @@ def spark(m, m2):
     return f
 
 
-GOB = dict(hs=1.1, hip=7, torso=8.6, wide=4.9, hipw=2.2, leg=1.75, arml=8.4, armr=1.45, skin='goblin', cloth='leather', vest='leather', shin='goblin', pants='dark', shoe='goblin', neck=1.2, jut=2, lean=0.2, head=goblin_head, stride=4, hem=3)
-ORC = dict(hs=1.32, S=1.25, hip=9.6, torso=12.4, wide=7.5, hipw=3.6, leg=3, arml=11.8, armr=2.35, skin='orc', cloth='leather', vest='orc', pants='dark', shin='leather', shoe='dark', neck=1, jut=3, lean=0.16, head=orc_head, stride=5.4, hem=5)
-SKE = dict(hs=1.22, hip=9.6, torso=10, wide=5.2, hipw=2.3, leg=1.1, arml=10.5, armr=1.05, skin='bone', body=bones, neck=1.8, jut=0.8, lean=0.06, head=skull_head, shoe='bone', pants='bone', shin='bone', stride=4.8)
-
-
 # phóng to so với khung xương gốc, cho thân cao chừng 46-56 điểm ảnh (cỡ hạt px trong map/mobs.js chia lại theo số này)
-SIZE = {'goblin': 1.5, 'goblin_bow': 1.6, 'goblin_spear': 1.3, 'goblin_bomb': 1.6, 'goblin_shaman': 1.25, 'orc': 1.08, 'orc_axe': 1.3, 'orc_chief': 0.96, 'skeleton': 1.2, 'skeleton_bow': 1.2, 'lizard': 1.25, 'troll': 1.25, 'golem': 1.2, 'spider': 1.2,
+SIZE = {'goblin': 1.4, 'goblin_bow': 1.6, 'goblin_spear': 1.16, 'goblin_bomb': 1.6, 'goblin_shaman': 1.08, 'orc': 1.05, 'orc_axe': 1.3, 'orc_chief': 0.92, 'skeleton': 1.16, 'skeleton_bow': 1.2, 'lizard': 1.25, 'troll': 1.25, 'golem': 1.2, 'spider': 1.2,
         'boar': 1.4, 'goblin_rider': 1.2, 'bat': 1.2, 'harpy': 1.15, 'scorpion': 1.25, 'mushroom': 1.5, 'imp': 1.4, 'treant': 1.3, 'minotaur': 1.15, 'necromancer': 1.12, 'ice_wisp': 1.3, 'mimic': 1.35}
 
 

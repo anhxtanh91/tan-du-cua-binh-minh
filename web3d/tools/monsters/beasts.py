@@ -4,7 +4,14 @@ Con nào biết húc (map/mobs.js, kind 'húc') thì cột 7-10 của phần ra 
 """
 import math
 import numpy as np
-from gen_monsters import GOB, ORC, Rig, aim, axe, biped, ease, limb, mix, rot, skirt, skull_head, spear, staff, strap
+from gen_monsters import Rig, aim, axe, biped, ease, limb, mix, rot, skirt, skull_head, spear, staff, strap
+
+from folk import GOB, INK, ORC, glare, gob_face, grin
+
+
+def gob_pot(h, k):
+    """Mũ sắt nồi úp của kỵ binh goblin."""
+    gob_face(h, k); h.ball((0, 6, -0.6), (6, 4, 5.4), 'iron'); h.g += 1; h.ball((0, 5.4, -0.2), (6.3, 0.9, 5.8), 'rust')
 
 PI2 = 2 * math.pi
 wave = lambda f, n=1: math.sin(f / 12 * PI2 * n)
@@ -19,6 +26,7 @@ def beat(anim, f):
 def lift(r, dy, dz=0):
     """Nhấc cả con rối lên (bay, cưỡi)."""
     for i, t in enumerate(r.items): r.items[i] = (t[0], t[1] + np.array((0, dy, dz), float), *t[2:])
+    for i, t in enumerate(r.dots): r.dots[i] = (t[0] + np.array((0, dy, dz), float), *t[1:])
     return r
 
 
@@ -58,8 +66,8 @@ WOLF = dict(h=11.6, len=8.8, w=5, skin='wolf', leg=1.8, hoof='wolf', hy=3, coat=
 
 def rider(anim, f):
     r = quad(WOLF, anim, f); _, hit, up, go, run, ph = beat(anim, f)
-    g = biped(dict(GOB, hs=1, torso=7.6, skin='goblin2', shin='goblin2', shoe='leather', cloth='red', vest='rust', arm='lance', sit=True, tool=spear, wear=strap('iron'), hat='pot'), anim, f)
-    lift(g, 8.2 + (max(0, math.sin(ph)) * 2.2 if run else abs(math.sin(ph)) * 0.8 if anim == 'đi' else -1.2 * up * (1 - go)), -2.2); r.items += [(*t[:4], t[4] + 5000, *t[5:]) for t in g.items]
+    g = biped(dict(GOB, hs=1.2, skin='#a3a04c', shin='#a3a04c', cloth='#a8483e', vest='rust', arm='lance', sit=True, tool=spear, wear=strap('iron'), head=gob_pot, jut=1.6), anim, f)
+    lift(g, 8.2 + (max(0, math.sin(ph)) * 2.2 if run else abs(math.sin(ph)) * 0.8 if anim == 'đi' else -1.2 * up * (1 - go)), -2.2); r.items += [(*t[:4], t[4] + 5000, *t[5:]) for t in g.items]; r.dots += g.dots
     return r
 
 
@@ -112,7 +120,7 @@ def scorpion(anim, f):
     walk, hit, up, go, run, ph = beat(anim, f); r = Rig(); sweep = ease(min(1, go * 2.6)); back = ease(max(0, go * 1.7 - 0.7)); st = sweep * (1 - back); cock = up * (1 - sweep)
     b = r.sub((0, 6.6 + (0.5 * wave(f, 2) if walk else 0.3 * wave(f)), 2 * st - 1.5 * cock), rot('x', 0.12 * st)); b.g = 1
     for i, (z, w) in enumerate(((6, 5.2), (2.6, 6.2), (-1, 6.2), (-4.4, 5.2), (-7.4, 4))): b.g += 1; b.ball((0, 0.4 - i * 0.05, z), (w, 3.6, 2.8), 'scorp'); b.ball((0, 2.4, z - 0.4), (w * 0.72, 1.7, 2), 'chitin')
-    for e in (-1, 1): b.ball((e * 1.3, 3.4, 8), 0.95, 'black'); b.ball((e * 1.3, 3.5, 8.6), 0.55, 'eye'); b.ball((e * 3.2, 2.4, 8), 0.6, 'eye')
+    for e in (-1, 1): b.dot((e * 1.6, 2.6, 7.4), (e * 0.4, 0.3, 0.9), [(0, 0, INK), (e, 0, 'f0c040'), (0, 1, INK), (e, 1, 'f0c040'), (0, -1, INK), (e, -1, INK)], 3)
     p = np.array((0, 1, -9.6)); base = [(0, 5, -13.6), (0, 11, -15), (0, 17, -12.6), (0, 21, -7.6), (0, 21.6, -2)]; cocked = [(0, 5.4, -14.2), (0, 11.6, -17), (0, 18.4, -17), (0, 24, -13.4), (0, 26, -7.6)]; hitp = [(0, 5.4, -12), (0, 11.6, -9.8), (0, 15.6, -4), (0, 14.6, 4), (0, 9.4, 10.6)]; sway = wave(f) * 1.2 * (not hit)
     for i in range(5): q = mix(mix(base[i], cocked[i], cock), hitp[i], st) + (sway * i * 0.3, 0, 0); b.g += 1; b.rod(p, q, 2.9 - i * 0.24, 2.6 - i * 0.24, 'scorp'); b.ball(q, 2.5 - i * 0.2, 'chitin'); d = q - p; p = q
     d = d / np.linalg.norm(d); b.g += 1; b.ball(p + d * 2, 2.9, 'chitin'); t = p + d * 3 + (0, -1.2 - cock, 1.6); b.rod(p + d * 3, t + d * 1.4 + (0, -2.2, 1.6), 1.5, 0.35, 'bone')
@@ -120,7 +128,7 @@ def scorpion(anim, f):
     for e in (-1, 1):
         for i in range(3): r.g += 10; an = 0.35 - i * 0.55; q = ph + i * math.pi + (0 if e > 0 else math.pi); s, li = (math.sin(q) * 2.4, max(0, math.cos(q)) * 2.4) if walk else (0, 0); a0 = b.to((e * 4.4, 0, 3 - i * 3.6)); foot = np.array((e * (13.5 - abs(i - 1)), 0.7 + li, 1.4 + math.sin(an) * 14 + s)); kn = mix(a0, foot, 0.45) + (e * 0.8, 4.6, 0); r.rod(a0, kn, 1.25, 1, 'scorp'); r.rod(kn, foot, 1, 0.5, 'scorp')
         r.g += 10; el = b.to((e * 10.4, 1.6 + 1.6 * cock, 8.4)); hd = b.to((e * (8.4 - 2 * st), 1.4 + 3.2 * cock, 14 + 1.6 * st)); r.rod(b.to((e * 4, 0.4, 6)), el, 1.6, 1.5, 'scorp'); r.rod(el, hd, 1.5, 1.9, 'scorp'); r.g += 1; gape = 0.9 + 1.2 * cock + 0.3 * wave(f, 2)
-        r.ball(hd + (0, 0.2, 1.4), (3.3, 2.7, 3.6), 'chitin'); r.rod(hd + (e * 1.9, 0, 3), hd + (e * gape, 0, 8.2), 1.6, 0.5, 'chitin'); r.rod(hd + (-e * 1.7, 0, 3), hd + (-e * gape, 0, 7.6), 1.3, 0.45, 'chitin')
+        r.ball(hd + (0, 0.2, 1.4), (4.2, 3.3, 4.2), 'chitin'); r.rod(hd + (e * 1.9, 0, 3), hd + (e * gape, 0, 8.2), 1.6, 0.5, 'chitin'); r.rod(hd + (-e * 1.7, 0, 3), hd + (-e * gape, 0, 7.6), 1.3, 0.45, 'chitin')
     return r
 
 
@@ -150,10 +158,10 @@ def imp(anim, f):
         for i in range(7): q = p + (math.sin(i * 0.7 + f / 12 * PI2) * 0.8, -1.5 + i * 0.5, -1.6); b.rod(p, q, 1.2 - i * 0.1, 1.1 - i * 0.1, 'imp'); p = q
         b.ball(p, (1.9, 2, 0.8), 'spot')
     def head(h, k):
-        s = 'imp'; h.ball((0, 3.6, 0), (5.2, 4.8, 4.8), s); h.ball((0, 1, 1.6), (3.8, 2.5, 3.4), s); h.part2(); h.box((0, 0.2, 4.8), (2.4, 0.7, 0.5), 'mouth')
-        for e in (-1, 1): h.part2(); h.ball((e * 2.1, 3.8, 4.2), (1.4, 1, 0.8), 'black'); h.ball((e * 2, 3.7, 4.8), (0.85, 0.55, 0.6), 'fire2'); h.ball((e * 1.4, 0.4, 5.3), (0.35, 0.8, 0.35), 'white'); h.rod((e * 4.4, 3.4, -0.6), (e * 9.2, 5.6, -2), 1.6, 0.4, s); h.g += 1; h.rod((e * 2.6, 7, 0.6), (e * 4.6, 11, 0), 1.5, 1, 'bone'); h.rod((e * 4.6, 11, 0), (e * 3.6, 14.6, 1.4), 1, 0.35, 'bone')
+        s = 'imp'; h.ball((0, 3.6, 0), (5.2, 4.8, 4.8), s); h.ball((0, 1, 1.6), (3.8, 2.5, 3.4), s); glare(h, 2.4, 3.9, 3.7, 'fce08a'); grin(h, 0.4, 4.6, 6, (1, 4))
+        for e in (-1, 1): h.part2(); h.rod((e * 4.4, 3.4, -0.6), (e * 9.2, 5.6, -2), 1.6, 0.4, s); h.g += 1; h.rod((e * 2.6, 7, 0.6), (e * 4.6, 11, 0), 1.5, 1, 'bone'); h.rod((e * 4.6, 11, 0), (e * 3.6, 14.6, 1.4), 1, 0.35, 'bone')
     def flame(w): w.ball((0, 2.4, 0), 3.4, 'fire'); w.part2(); w.ball((0, 2.2, 1.6), 2.3, 'fire2'); [w.rod((x, 4, 0), (x * 1.5, 8.6 - abs(x), 0), 1.6, 0.4, 'fire') for x in (-1.5, 0, 1.5)]
-    r = biped(dict(GOB, hs=1.06, hip=7, torso=8.4, wide=4.5, skin='imp', shin='imp', pants='imp', shoe='dark', cloth='imp', vest='imp', head=head, arm='throw', tool=flame, carry=(0, 1, 0.1), level=(0, 1, 0), wear=skirt('dark', 7, 3), pads=back, stride=1.6, lean=0.16), anim, f)
+    r = biped(dict(GOB, hs=1.3, hip=7, torso=8.4, wide=4.5, skin='imp', shin='imp', pants='imp', shoe='dark', cloth='imp', vest='imp', head=head, arm='throw', tool=flame, carry=(0, 1, 0.1), level=(0, 1, 0), wear=skirt('dark', 7, 3), pads=back, stride=1.6, lean=0.16), anim, f)
     return lift(r, 6.5 + 1.5 * wave(f, 0 if hit else 2) + 3 * up * (1 - go))
 
 
@@ -175,10 +183,11 @@ def treant(anim, f):
 
 
 def bull_head(h, k):
-    s = 'bull'; h.ball((0, 4, -0.4), (5.4, 5, 5), s); h.rod((0, 2.6, 2.4), (0, 0.2, 7), 4, 3.1, s); h.part2(); h.ball((0, -0.2, 8), (3.1, 2.4, 2), 'belly'); h.part2(); h.ball((0, 7.4, 0.6), (3.8, 2.6, 4), 'dark')
-    for e in (-1, 1): h.ball((e * 1.3, 0.2, 9.8), (0.7, 0.6, 0.5), 'black'); h.ball((e * 3, 4.4, 4), (1.3, 0.95, 0.9), 'black'); h.ball((e * 2.9, 4.3, 4.7), (0.75, 0.5, 0.6), 'eyeR'); h.g += 1; h.rod((e * 4.6, 5, -1), (e * 9, 3.6, -1.6), 1.9, 0.8, s); h.g += 1; h.rod((e * 4, 7.4, 0), (e * 10, 8.8, 0.8), 2.1, 1.6, 'bone'); h.rod((e * 10, 8.8, 0.8), (e * 11.6, 14.6, 3), 1.6, 0.4, 'bone')
-    h.g += 1; [h.ball((math.sin(t) * 1.7, -1.8 + math.cos(t) * -1.7, 10), 0.55, 'gold') for t in np.linspace(-1.9, 1.9, 9)]
-def minotaur(anim, f): return biped(dict(ORC, ram=True, hs=1.35, S=1.45, hip=11, torso=14.6, wide=9.2, hipw=4.2, leg=3.4, arml=13.6, armr=2.9, skin='bull', vest='bull', cloth='red', pants='dark', shin='dark', shoe='dark', glove='bull', neck=0, jut=4.4, lean=0.2, head=bull_head, arm='two', tool=axe, wear=strap('gold'), hem=6, stride=6, pads=lambda b, k, w, sh: [b.ball((e * w, sh + 1, 0), (3.8, 2.8, 3.7), 'rust') for e in (-1, 1)]), anim, f)
+    """Đầu bò: mõm vuông dày, vòng mũi vàng, sừng cong, bờm sẫm trên trán."""
+    s = 'bull'; h.ball((0, 4.4, -0.4), (5.2, 4.8, 4.8), s); h.rod((0, 2.6, 2), (0, 1.4, 5), 4, 3.7, s); h.g += 1; h.ball((0, 0.7, 6.2), (3.7, 2.9, 2.2), '#c99c72'); h.g += 1; h.ball((0, 7.8, 0), (3.6, 2.4, 4.2), 'dark')
+    for e in (-1, 1): h.dot((e * 1.6, 1.4, 7.6), (e * 0.3, 0, 1), [(0, 0, INK), (e, 0, INK)], 3); h.g += 1; h.rod((e * 4.8, 4.6, -1), (e * 8.6, 3, -1.8), 1.7, 0.9, s); h.g += 1; h.rod((e * 4, 7.6, -0.4), (e * 9, 8.8, 0), 1.9, 1.6, 'bone'); h.rod((e * 9, 8.8, 0), (e * 10.4, 14, 1.6), 1.6, 0.5, 'bone')
+    glare(h, 3.2, 5, 3.4, 'f0c040'); h.dot((-1.4, -0.7, 8), (0, 0, 1), [(0, 0, 'd9a944'), (0, 1, 'd9a944'), (1, 2, 'd9a944'), (2, 2, 'd9a944'), (3, 1, 'd9a944'), (3, 0, 'd9a944')], 3)
+def minotaur(anim, f): return biped(dict(ORC, ram=True, hs=1.35, S=1.45, hip=10, torso=13, wide=8.6, hipw=4.2, leg=3.4, arml=13.6, armr=2.9, skin='bull', vest='bull', cloth='red', pants='dark', shin='dark', shoe='dark', glove='bull', neck=0.4, jut=3, lean=0.1, head=bull_head, arm='two', tool=axe, wear=strap('gold'), hem=6, stride=6, pads=lambda b, k, w, sh: [b.ball((e * w, sh + 1, 0), (3.8, 2.8, 3.7), 'rust') for e in (-1, 1)]), anim, f)
 
 
 def necro(anim, f):
@@ -191,7 +200,7 @@ def necro(anim, f):
     def spark(b, up, go, Rh, Lh):
         q = up * (1 - min(1, go * 2))
         if q > 0.25: b.g += 1; c = np.array(Lh, float) + (0, 3, 2); b.ball(c, 3.4 * q, 'soul'); b.ball(c + (0, 0, 1.6), 2.1 * q, 'soul2')
-    return biped(dict(hs=1.12, S=1.1, hip=9.6, torso=11, wide=5.6, hipw=2.2, leg=1.4, arml=10.6, armr=1.9, skin='night', cloth='night', vest='night', sleeve='night', glove='bone', neck=1.6, jut=1.2, lean=0.12, head=head, stride=2.4, arm='staff', tool=lambda w: staff(w, 'soul'), wear=robe, glow=spark, pads=lambda b, k, w, sh: [b.ball((e * w, sh + 0.6, 0), (3, 2.2, 3), 'bone') for e in (-1, 1)]), anim, f)
+    return biped(dict(hs=1.12, S=1.1, hip=9.6, torso=11, wide=5.6, hipw=2.2, leg=1.4, arml=10.6, armr=1.9, skin='night', cloth='night', vest='night', sleeve='night', glove='bone', neck=1.6, jut=1.2, lean=0.12, head=head, stride=2.4, arm='staff', long=1, tool=lambda w: staff(w, 'soul'), wear=robe, glow=spark, pads=lambda b, k, w, sh: [b.ball((e * w, sh + 0.6, 0), (3, 2.2, 3), 'bone') for e in (-1, 1)]), anim, f)
 
 
 # ------------------------------------------------------------ hồn băng, rương quái
