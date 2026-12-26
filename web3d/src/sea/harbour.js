@@ -1,5 +1,5 @@
 // Xưởng đóng tàu ở bãi cát Bến Thuyền Gió và chuỗi nhiệm vụ "Cờ Đen Ngoài Khơi" mở nó ra. chapter1.js gọi update, prompt, act.
-// Tiến độ nằm trong bản lưu, khoá sea/: stage (bước nhiệm vụ), got (đã nhặt mấy món), own, ship, up, hp (tàu của Kael), trip (đã xong mấy chuyến), best (đợt xa nhất khi tuần tra).
+// Tiến độ nằm trong bản lưu, khoá sea/: stage (bước nhiệm vụ), got (đã nhặt mấy món), own, ship, up, hp (tàu của Kael), trip (đã xong mấy việc), left (việc đang dở còn những tàu cướp nào).
 import * as THREE from 'three';
 import { Color, Dict, Rect2, Vector2, Vector3 } from '../ch1/gd.js';
 import { SaveManager } from '../ch1/saveManager.js';
@@ -14,11 +14,12 @@ import { LANDMARKS } from '../city/landmarks.js';
 import { MAX_LV, SHIPS, TRIPS, UPGRADES, fitted, repairCost, shipOf, upgradeCost } from './data.js';
 import { HULLS, shipModel } from './ships.js';
 import { CHAIN, CLOTH, STEP, WOOD, g, s, seaQuest } from './quest.js';
-import { SeaScene } from './seaScene.js';
+import { GS } from '../ch1/gameState.js';
+import { Voyage } from './voyage.js';
 
 const PI = Math.PI, TORVIN = 'Ông cụ Torvin', MIEN = 'Bà cụ Mộc Miên', LOOK = 60;
 /** Toạ độ riêng của làng (+x đông, +z nam, như bengio/plan.js). */
-const AT = { yard: [-47, 26], torvin: [-46, 32.6], mien: [-21, 38.2], ship: [-33.4, 12.4, 0.5], plank: [-37.6, 21.2], step: [-37.2, 23], camp: [-3, 47] };
+const AT = { yard: [-2, 50], torvin: [-1, 56.6], mien: [-21, 38.2], ship: [11.6, 36.4, 0.5], plank: [7.4, 45.2], step: [7.8, 47], camp: [-47, 27] };
 const LAIR = LAIRS.find((l) => l.id === 'xac_tau'), GUN = { x: LAIR.x + 3.5, z: LAIR.z - 1 };
 const model = (f) => { let m; return () => { if (!m) { const k = new Props(); f(k); m = k.build(); } return m.make(); }; };
 defineTex({ 'bảng xưởng': [340, 95, (p, r, c) => { p('4a3020', 0, 0, 340, 95); p('7a5434', 5, 6, 330, 83); for (const y of [30, 58]) p('6b482c', 5, y, 330, 3); c.font = '700 36px "Segoe UI","Noto Sans",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#2a170c'; c.fillText('Xưởng Đóng Tàu', 172, 50); c.fillStyle = '#ffe9b4'; c.fillText('Xưởng Đóng Tàu', 170, 48); }, 3] });
@@ -59,18 +60,18 @@ export class Harbour {
     set((stage >= STEP.OPEN ? PIECE.xưởng : PIECE.hoang)(), ...AT.yard, 0, 0);
     this.block(...AT.yard, stage >= STEP.OPEN ? 16.4 : 13, stage >= STEP.OPEN ? 7 : 3.4, stage >= STEP.OPEN ? 5 : 2); for (const [a, b] of [[-1.8, -2], [1.8, -2], [-1.8, 2], [1.8, 2]]) this.block(AT.yard[0] - 11.2 + a, AT.yard[1] + b, 0.3, 0.3, 3);
     const stuff = (id, x, z, ry = 0) => { const q = buildProp(TOWN + id); set(q.make(), x, z, 0, ry); };
-    stuff('đống củi', -38, 30.5, 0.1); stuff('chồng thùng', -36.2, 32.4, 0.4); this.block(-38, 30.5, 2, 0.8, 1); this.block(-36.2, 32.4, 1.2, 1.2, 1);
-    if (stage >= STEP.SEWN) { set(PIECE.vải(), -53.2, 33.6, 0, 0.3); set(PIECE.vải(), -54, 34.4, 0, -0.2); }
-    if (stage > STEP.BRING) { set(PIECE.gỗ(), -40.5, 32.6, 0, 0.1); }
+    stuff('đống củi', 7, 54.5, 0.1); stuff('chồng thùng', 8.8, 56.4, 0.4); this.block(7, 54.5, 2, 0.8, 1); this.block(8.8, 56.4, 1.2, 1.2, 1);
+    if (stage >= STEP.SEWN) { set(PIECE.vải(), -8.2, 57.6, 0, 0.3); set(PIECE.vải(), -9, 58.4, 0, -0.2); }
+    if (stage > STEP.BRING) { set(PIECE.gỗ(), 4.5, 56.6, 0, 0.1); }
     if (stage === STEP.WOOD) { stuff('lều lính', AT.camp[0] + 5.6, AT.camp[1] + 4.6, 0.3); stuff('lửa trại', AT.camp[0], AT.camp[1] + 1.4); WOOD.forEach((q, i) => { if (!(g('mask') >> i & 1)) this.item('gỗ', this.map(...q), i, WOOD.length, 'Nhặt gỗ sồi'); }); }
     if (stage === STEP.CLOTH && g('met', false)) CLOTH.forEach((q, i) => { if (!(g('mask') >> i & 1)) this.item('vải', this.free(...q), i, CLOTH.length, 'Nhặt cuộn vải buồm'); });
     if (stage === STEP.GUN) { const m = PIECE.pháo(); m.position.set(GUN.x, 0, GUN.z); m.rotation.y = 0.5; root.add(m); this.things.push({ m, ...GUN, text: 'Lấy pháo đồng', act: () => this.takeGun(), when: () => beaten('dorn') }); }
-    if (stage === STEP.RAID && g('gunBack', false)) set(PIECE.pháo(), -42.6, 34.6, 0, 0.4);
+    if (stage === STEP.RAID && g('gunBack', false)) set(PIECE.pháo(), 2.4, 58.6, 0, 0.4);
     const ship = g('ship', '');
     if (ship) {
       const [x, z, a] = AT.ship, e = 3.1 - HULLS[ship].W / 2, m = this.moored = set(shipModel(ship).make(), x - e * 0.48, z + e * 0.88,   // tàu nhỏ thì đậu sát vào cho vừa ván cầu
-         -SEA, -a); m.userData.y = -SEA;
-      this.block(-36.8, 19.4, 1.8, 3.2, 2);   // khỏi chui dưới ván cầu
+         -SEA, -a); m.userData.y = -SEA; this.berth = { x: -m.position.x, z: m.position.z, h: a };
+      this.block(8.2, 43.4, 1.8, 3.2, 2);   // khỏi chui dưới ván cầu
       set(PIECE.cầu(), AT.plank[0] + 1.3, AT.plank[1] - 3.4, 0, -0.445);
     } else this.moored = null;
     const [t, m] = [this.map(...AT.torvin), this.map(...AT.mien)];
@@ -89,6 +90,7 @@ export class Harbour {
   update(dt, pos, out, busy) {
     this.near = null;
     this.root.visible = out;
+    if (this.voyage) { this.old.draw(dt, true); this.mien.draw(dt, true); this.pin.visible = false; const n = this.voyage.near; this.near = n && { ...n, x: -n.x, y: n.y - SEA }; return; }
     if (!out) { this.old.draw(0, false); this.mien.draw(0, false); this.clear(); return; }
     if (this.key !== this.sign()) this.build();
     const { stage } = this, home = this.old.home, d = Math.hypot(pos.x - home.x, pos.z - home.z), close = d < LOOK + 40;
@@ -162,9 +164,9 @@ export class Harbour {
   async land(n) {
     this.wave = n; const { h } = this;
     h._play_sfx('horn', -4, n === 1 ? 0.9 : 0.7);
-    const near = [[-53, 37], [-44, 38.5], [-40, 35.5], [-56, 34.5]];
+    const near = [[-8, 61], [1, 60.5], [5, 59.5], [-11, 58.5]];
     if (n === 1) { h._toast('Cướp biển đổ bộ! Giữ lấy xưởng tàu!'); near.forEach(([x, z], i) => this.foe(i % 2 ? 'rìu' : 'cướp', x, z, 60)); return; }
-    this.foe('móc', -45, 39, 60).node.boss = true; this.foe('cướp', -51, 39, 60); this.foe('cướp', -39, 37, 60);
+    this.foe('móc', 0, 60.5, 60).node.boss = true; this.foe('cướp', -6, 61, 60); this.foe('cướp', 6, 59.5, 60);
     this.h._cinematic_lock = true;
     await h._say([['Thuyền phó Móc Sắt', 'Lão già còn dám dựng xưởng à? Lần trước ta lấy pháo. Lần này ta lấy cả cái bãi này.'], ['Kael', 'Ra khỏi đây. Hoặc ở lại luôn.']]);
     this.h._cinematic_lock = false;
@@ -184,11 +186,11 @@ export class Harbour {
     const { h, stage } = this, say = (...l) => h._say(l.map((t) => (Array.isArray(t) ? t : [TORVIN, t])));
     this.old.look(h._player.position);
     if (stage === STEP.NEW) {
-      await say('Ta là Torvin. Bốn mươi năm đóng tàu ở bãi này, giờ chỉ còn mỗi cái sống tàu trơ ra đó.', 'Cướp Biển Hư Không treo cờ đen ngoài khơi. Chúng vào tận bãi, lấy gỗ, lấy cả khẩu pháo đồng của ta. Không còn ai dám ra khơi.', ['Kael', 'Ông cần gì để đóng lại một con tàu?'], 'Gỗ, buồm, và pháo. Gỗ sồi của ta chúng còn chất ở bãi cát phía đông nam, chưa kịp chở đi. Lấy lại được thì ta dựng xưởng.');
+      await say('Ta là Torvin. Bốn mươi năm đóng tàu ở bãi này, giờ chỉ còn mỗi cái sống tàu trơ ra đó.', 'Cướp Biển Hư Không treo cờ đen ngoài khơi. Chúng vào tận bãi, lấy gỗ, lấy cả khẩu pháo đồng của ta. Không còn ai dám ra khơi.', ['Kael', 'Ông cần gì để đóng lại một con tàu?'], 'Gỗ, buồm, và pháo. Gỗ sồi của ta chúng còn chất ở bãi cát phía tây bắc, chưa kịp chở đi. Lấy lại được thì ta dựng xưởng.');
       this.ch.hud.show_menu(CHAIN, 'Giúp Torvin dựng lại xưởng tàu? Xong việc cậu sẽ mua được tàu chiến ở đây.', [{ text: '"Tôi sẽ lấy lại gỗ."', cb: () => { this.to(STEP.WOOD); } }, { text: '"Để khi khác."', cb: () => {} }]);
       return;
     }
-    if (stage === STEP.WOOD) { await say('Bãi cát phía đông nam, cứ men theo mép nước. Chúng đốt lửa ở đó, dễ thấy lắm.'); return; }
+    if (stage === STEP.WOOD) { await say('Bãi cát phía tây bắc, đi qua chân cầu ván rồi cứ men theo mép nước. Chúng đốt lửa ở đó, dễ thấy lắm.'); return; }
     if (stage === STEP.BRING) { await say('Đúng gỗ sồi của ta. Khô, thẳng, không một vết mọt.', 'Giờ tới buồm. Bà Mộc Miên may buồm ở chân cầu ván vào làng. Bảo bà ấy là Torvin lại đóng tàu.', 'Cầm chút vàng này, công cậu đánh bọn kia.'); this.give(60); this.to(STEP.CLOTH); return; }
     if (stage === STEP.CLOTH) { await say('Bà Mộc Miên ở chân cầu ván, chỗ lối từ bãi cát lên làng.'); return; }
     if (stage === STEP.SEWN) {
@@ -242,13 +244,12 @@ export class Harbour {
   pay(n) { if (SaveManager.gold() < n) return false; SaveManager.add_gold(-n); this.h._play_sfx('clang', -8, 1.3); this.h._sync_hud(); return true; }
   yard() {
     const gold = SaveManager.gold(), cur = g('ship', ''), opts = SHIPS.map((q) => (this.own(q.id) ? { text: `${q.name}${q.id === cur ? ' (đang dùng)' : ' · đổi sang tàu này'}`, cb: () => this.tune(q) } : { text: `Mua ${q.name} · ${q.price} vàng · độ bền ${q.hp}, ${q.guns} pháo mỗi mạn`, cb: () => this.buy(q) }));
-    if (cur) opts.push({ text: 'Ra khơi', cb: () => this.board() });
     opts.push({ text: 'Thôi', cb: () => {} });
     this.ch.hud.show_menu('Xưởng Đóng Tàu', `Bạn có ${gold} vàng. Chọn tàu để mua, nâng cấp hoặc sửa.`, opts, true);
   }
   buy(q) {
     const gold = SaveManager.gold();
-    this.ch.hud.show_menu(q.name, `${q.about} Độ bền ${q.hp}, tốc độ ${q.speed}. Bạn có ${gold} vàng.`, [{ text: gold >= q.price ? `Mua với ${q.price} vàng` : `Cần ${q.price} vàng, còn thiếu ${q.price - gold}`, enabled: gold >= q.price, cb: async () => { if (!this.pay(q.price)) return; s(`own/${q.id}`, true); s(`hp/${q.id}`, 1); await this.black(() => s('ship', q.id)); this.h._toast(`Tàu ${q.name} đã hạ thuỷ, đang đậu cạnh bãi!`); await this.h._say([[TORVIN, `${q.name} của cậu đó. Bước lên ván cầu là nhổ neo được. Chĩa mạn tàu vào chúng thì cả dãy pháo mới bắn được, nhớ lấy.`]]); } }, { text: 'Xem tàu khác', cb: () => this.yard() }], true);
+    this.ch.hud.show_menu(q.name, `${q.about} Độ bền ${q.hp}, tốc độ ${q.speed}. Bạn có ${gold} vàng.`, [{ text: gold >= q.price ? `Mua với ${q.price} vàng` : `Cần ${q.price} vàng, còn thiếu ${q.price - gold}`, enabled: gold >= q.price, cb: async () => { if (!this.pay(q.price)) return; s(`own/${q.id}`, true); s(`hp/${q.id}`, 1); await this.black(() => s('ship', q.id)); this.h._toast(`Tàu ${q.name} đã hạ thuỷ, đang đậu cạnh bãi!`); await this.h._say([[TORVIN, `${q.name} của cậu đó. Bước lên ván cầu là cầm lái được ngay. Bến nằm ở đây, lúc nào muốn về thì cứ lái vào. Chĩa mạn tàu vào chúng thì cả dãy pháo mới bắn được, nhớ lấy.`]]); } }, { text: 'Xem tàu khác', cb: () => this.yard() }], true);
   }
   tune(q) {
     const gold = SaveManager.gold(), up = this.up(q.id), lost = 1 - this.hp(q.id), fix = repairCost(q, lost), cur = g('ship', '') === q.id, f = fitted(q, up);
@@ -260,61 +261,43 @@ export class Harbour {
   }
 
   // ------------------------------------------------------------ ra khơi
+  /** Bước lên tàu là cầm lái luôn, vẫn trong bản đồ này: con tàu đang đậu nhường chỗ cho con tàu lái được ở đúng chỗ đó. */
   board() {
-    const id = g('ship', ''), q = shipOf(id), n = Math.min(g('trip'), TRIPS.length), hud = this.ch.hud;
-    if (this.h._side.boss?.active || this.alive) { this.h._toast('Đang đánh nhau, chưa nhổ neo được.'); return; }
-    if (this.hp(id) < 0.12) { hud.show_dialog([['', `${q.name} thủng nhiều chỗ, chưa ra khơi được. Nhờ Torvin sửa đã.`]]); return; }
-    const opts = [];
-    if (n < TRIPS.length) opts.push({ text: `Chuyến ${n + 1}: ${TRIPS[n].name} · thưởng ${TRIPS[n].reward} vàng`, cb: () => this.brief(n) });
-    if (n) opts.push({ text: 'Tuần tra ngoài khơi (không hết giờ)', cb: () => this.sail('patrol') }, { text: 'Đi lại chuyến cũ', cb: () => hud.show_menu('Đi lại chuyến cũ', 'Thưởng ít hơn lần đầu.', [...TRIPS.slice(0, n).map((t, i) => ({ text: `${i + 1}. ${t.name} · thưởng ${Math.round(t.reward * 0.04) * 10} vàng`, cb: () => this.sail(i, true) })), { text: 'Thôi', cb: () => {} }], true) });
-    opts.push({ text: 'Ở lại bến', cb: () => {} });
-    hud.show_menu(`Ra khơi · ${q.name}`, `Vỏ tàu còn ${Math.round(this.hp(id) * 100)}%.`, opts, true);
+    const { ch, h } = this, id = g('ship', ''), q = shipOf(id), job = TRIPS[g('trip')], left = g('left', null);
+    if (this.voyage) return;
+    if (h._side.boss?.active || this.alive) { h._toast('Đang đánh nhau, chưa nhổ neo được.'); return; }
+    if (this.hp(id) < 0.12) { ch.hud.show_dialog([['', `${q.name} thủng nhiều chỗ, chưa ra khơi được. Nhờ Torvin sửa đã.`]]); return; }
+    h._cinematic_lock = true;
+    ch.g.keys.clear(); ch.g.mouse.left = false; ch.g.ui.setHeadPrompt(null);
+    this.voyage = new Voyage(ch, {
+      berth: this.berth, ship: id, up: this.up(id), hp: this.hp(id), trip: g('trip'), left: left?.trip === g('trip') ? left.ids : null,
+      onEarn: (gold, items = {}) => { if (gold) SaveManager.add('kael_status/gold', gold); for (const k in items) GS.items[k] = (Number(GS.items[k]) || 0) + items[k]; h._sync_hud(); },
+      onTrip: (n) => { s('trip', n); s('left', null); }, onEnd: (r) => this.ashore(r, id),
+    });
+    this.moored.visible = false;
+    ch.hud.el.classList.add('sail'); ch.g.ui.el.region.style.visibility = 'hidden';
+    h._toast(job ? `${job.name}: ${job.brief}` : 'Ra khơi. Cướp biển còn lảng vảng ngoài kia.');
   }
-  brief(n) { const t = TRIPS[n]; this.ch.hud.show_menu(t.name, `${t.brief} Có ${t.time} phút.`, [{ text: 'Nhổ neo!', cb: () => this.sail(n) }, { text: 'Để sau', cb: () => {} }], true); }
-  /** Đổi sang cảnh biển mà không dọn Chương 1: xong trận thì quay về đúng chỗ đang đứng. */
-  async sail(trip, again = false) {
-    const { ch, h } = this, game = ch.g, id = g('ship', '');
-    if (ch.away) return;
-    ch.away = true; h._cinematic_lock = true;
-    const cover = await game.cover();
-    let sea = null;
-    const back = async (r) => {
-      const c = await game.cover();
-      sea.dispose();
-      this.enter(ch, true);
-      if (r) this.home(r, trip, id);
-      c.done();
+  /** Mỗi khung hình, sau khi máy quay của Kael đặt xong. */
+  helm(dt) { if (this.voyage) { this.h._cinematic_lock = true; this.voyage.update(dt, this.ch.camera); } }
+  /** Về tới bến (home), hay tàu chìm được dân chài kéo về (sunk). */
+  async ashore(r, id) {
+    const { h, ch } = this, last = r.trip === TRIPS.length && !g('calm', false), land = () => {
+      const q = this.map(...AT.step), p = h._player.position;
+      this.voyage.dispose(); this.voyage = null; this.near = null; this.key = null;
+      p.x = q.x; p.y = 0; p.z = q.z + 0.6;
+      ch.hud.el.classList.remove('sail'); ch.g.ui.el.region.style.visibility = ''; ch.g.keys.clear(); ch.g.mouse.left = false; h._cinematic_lock = false;
     };
-    try {
-      sea = new SeaScene(game, { trip, again, ship: id, up: this.up(id), hp: this.hp(id), done: back });
-      await sea.load();
-      this.enter(sea, false);
-      sea.start();
-    } catch (e) { console.error(e); sea?.dispose(); this.enter(ch, true); h._toast('Chưa ra khơi được, thử lại sau.'); }
-    cover.done();
-  }
-  /** Đưa cảnh sc lên màn hình. land: đang về bờ. */
-  enter(sc, land) {
-    const { ch } = this, game = ch.g, ui = game.ui, hide = land ? '' : 'none';
-    game.keys.clear(); game.mouse.left = game.mouse.right = false;
-    game.cur = sc; game.renderPass.scene = sc.scene; game.renderPass.camera = sc.camera;
-    ch.hud.el.style.display = hide; ch.comic.layer.style.display = hide;
-    ui.setVisible(land); ui.setHeadPrompt(null); ui.el.region.style.opacity = 0;
-    if (!land) { ch.surf.stop(); ch.weather.sound?.stop(); ch.realm.hud.el.style.display = 'none'; for (const t of ch.towns.list) t.hud.el.style.display = 'none'; }
-    if (land) { game.renderer.toneMapping = THREE.ACESFilmicToneMapping; game.renderer.toneMappingExposure = 1.9; ch.away = false; this.h._cinematic_lock = false; }
-    ch.mirrored(land);
-    game.resize();
-  }
-  home(r, trip, id) {
-    const { h } = this, first = r.how === 'won' && trip === g('trip');
     s(`hp/${id}`, Math.max(0, Math.round(r.hp * 1000) / 1000));
-    if (r.gold) this.give(r.gold);
-    if (trip === 'patrol') s('best', Math.max(g('best'), r.kills));
-    if (first) s('trip', trip + 1);
-    h._set_clock(h._minutes + 90);
-    if (first && trip + 1 < TRIPS.length) h._toast(`Đã mở chuyến ${trip + 2}: ${TRIPS[trip + 1].name}`);
-    if (r.how === 'sunk') { h._toast('Tàu thủng nặng. Nhờ Torvin sửa trước khi ra khơi lại.'); if (SaveManager.gold() < repairCost(shipOf(id), 1)) { s(`hp/${id}`, 0.4); h._toast('Torvin vá tạm cho cậu, không lấy tiền.'); } }
-    if (first && trip === TRIPS.length - 1) h._say([[TORVIN, 'Hắc Kình chìm rồi! Đêm nay cả làng thắp đèn, dân chài lại ra khơi được.'], ['Kael', 'Vùng biển này là của mọi người. Từ trước tới giờ vẫn vậy.']]);
+    s('left', r.left.length ? { trip: r.trip, ids: r.left } : null);
+    if (r.how === 'sunk') {
+      await this.black(land);
+      h._toast('Tàu thủng nặng. Nhờ Torvin sửa trước khi ra khơi lại.');
+      if (SaveManager.gold() < repairCost(shipOf(id), 1)) { s(`hp/${id}`, 0.4); h._toast('Torvin vá tạm cho cậu, không lấy tiền.'); }
+      return;
+    }
+    land();
+    if (last) { s('calm', true); await h._say([[TORVIN, 'Hắc Kình chìm rồi! Đêm nay cả làng thắp đèn, dân chài lại ra khơi được.'], ['Kael', 'Vùng biển này là của mọi người. Từ trước tới giờ vẫn vậy.']]); }
   }
-  dispose() { this.clear(); this.old.free(); this.mien.free(); this.root.removeFromParent(); }
+  dispose() { this.voyage?.dispose(); this.voyage = null; this.clear(); this.old.free(); this.mien.free(); this.root.removeFromParent(); }
 }

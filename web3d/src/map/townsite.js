@@ -127,12 +127,13 @@ export class TownSite {
   // ------------------------------------------------------------ mỗi khung hình
   /** busy: đang hội thoại, mở bảng, bị khoá điều khiển. */
   update(dt, pos, min, out, busy) {
-    const me = this.local(pos, this.me.pos), far = this.edge(me.x, me.z), on = out && far < NEAR + Math.max(0, this.rim - 17);
+    const me = this.local(pos, this.me.pos), far = this.edge(me.x, me.z), high = !!this.ch.harbour?.voyage, on = out && far < (high ? 150 : NEAR) + Math.max(0, this.rim - 17);        // high: Kael đang lái tàu, máy quay ở trên cao
     if (on !== this.shown) this.show(on);
     // đang ở trong trấn mà không có giấy thì vẫn ra được; ra hẳn rồi mới bị chặn
     if (far < 0) this.came = true; else if (far > 5) this.came = false;
     this.near = null; this.guard();
     if (!on) return;
+    if (high) { this.survey(pos, min); return; }
     open(this.site);
     if (this.stale || Math.abs(min - this.min) > 15) { this.crowd.settle(min); this.stale = false; }
     this.min = min;

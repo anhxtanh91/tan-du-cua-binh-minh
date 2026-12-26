@@ -31,14 +31,20 @@ export const FOES = {
   hackinh: { name: 'Hắc Kình, soái hạm Hư Không', hp: 900, guns: 7, dmg: 8, speed: 8.2, turn: 0.7, reload: 3.6, keep: 28, range: 54, gold: 900, crates: 6, boss: 1, mortar: 3, call: ['xuong', 'xuong'] },
 };
 
-/** Các chuyến ra khơi, mở lần lượt. foes: tàu cướp, time: phút, reward: thưởng lần đầu (đi lại thì còn 40%). */
+/** Việc đánh cướp, làm lần lượt. at: toán cướp ấy quanh quẩn ở đâu (toạ độ biển, islands.js), foes: tàu cướp, reward: thưởng khi chìm hết. */
 export const TRIPS = [
-  { name: 'Dọn vùng lộng', brief: 'Ba xuồng cướp chặn đường của dân chài. Đánh chìm cả ba.', foes: ['xuong', 'xuong', 'xuong'], time: 6, reward: 120 },
-  { name: 'Đoàn thuyền mái sọc', brief: 'Bọn buôn lậu chở của cướp về hang. Chặn chúng lại, vớt hàng trôi trên biển.', foes: ['mui', 'mui', 'xuong', 'xuong'], time: 7, reward: 180 },
-  { name: 'Buồm đỏ', brief: 'Tàu buồm đỏ của Hư Không đã vào vùng khơi. Tránh mạn tàu của chúng.', foes: ['buomdo', 'buomdo', 'mui'], time: 8, reward: 260 },
-  { name: 'Hộ tống tàu buôn', brief: 'Tàu buôn Lục Bình chở thuốc cho làng. Giữ cho nó còn nổi tới khi hết cướp.', foes: ['xuong', 'xuong', 'buomdo', 'coi'], ally: 1, time: 8, reward: 340 },
-  { name: 'Răng Vàng', brief: 'Thuyền trưởng Răng Vàng treo thưởng đầu cậu. Tìm và hạ hắn trước.', foes: ['rangvang', 'xuong', 'xuong'], time: 10, reward: 500 },
-  { name: 'Hắc Kình', brief: 'Soái hạm của Cướp Biển Hư Không. Hạ được nó, vùng biển này mới yên.', foes: ['hackinh', 'coi', 'buomdo'], time: 12, reward: 1000, dusk: 1 },
+  { name: 'Dọn vùng lộng', brief: 'Ba xuồng cướp chặn đường của dân chài ngay ngoài cửa vịnh.', at: [275, -160], foes: ['xuong', 'xuong', 'xuong'], reward: 120 },
+  { name: 'Đoàn thuyền mái sọc', brief: 'Bọn buôn lậu chở của cướp về hang. Đánh chìm chúng, vớt lấy hàng.', at: [390, -212], foes: ['mui', 'mui', 'xuong', 'xuong'], reward: 180 },
+  { name: 'Buồm đỏ', brief: 'Tàu buồm đỏ của Hư Không đã vào vùng khơi. Tránh mạn tàu của chúng.', at: [462, -108], foes: ['buomdo', 'buomdo', 'mui'], reward: 260 },
+  { name: 'Hộ tống tàu buôn', brief: 'Tàu buôn Lục Bình chở thuốc cho làng đang chờ người đi cùng. Đừng để nó chìm.', at: [596, -240], foes: ['xuong', 'xuong', 'buomdo', 'coi'], ally: 1, reward: 340 },
+  { name: 'Răng Vàng', brief: 'Thuyền trưởng Răng Vàng treo thưởng đầu cậu. Tìm và hạ hắn trước.', at: [724, -84], foes: ['rangvang', 'xuong', 'xuong'], reward: 500 },
+  { name: 'Hắc Kình', brief: 'Soái hạm của Cướp Biển Hư Không. Hạ được nó, vùng biển này mới yên.', at: [768, -462], foes: ['hackinh', 'coi', 'buomdo'], reward: 1000 },
 ];
-/** Tuần tra tự do: tàu cướp càng về sau càng đông. */
-export const patrol = (n) => ({ name: 'Tuần tra ngoài khơi', brief: 'Không có đích, không hết giờ. Đánh tới khi nào muốn về.', foes: ['xuong', 'mui', 'buomdo'].slice(0, 2 + (n > 1)), time: 0, reward: 0, endless: 1 });
+/** Các toán cướp lảng vảng, càng xa bến càng mạnh: [x, z, các tàu]. */
+export const ROAM = [
+  [300, -262, ['xuong']], [322, -88, ['xuong', 'xuong']], [330, -346, ['xuong']], [470, -250, ['mui']], [452, -372, ['xuong', 'mui']], [560, -128, ['xuong', 'xuong']], [420, 52, ['mui', 'xuong']],
+  [580, -396, ['mui', 'mui']], [550, -4, ['buomdo']], [664, -338, ['buomdo']], [636, -56, ['mui', 'xuong']], [772, -198, ['coi', 'xuong']], [842, -262, ['buomdo']], [300, -490, ['buomdo']],
+  [552, -524, ['coi', 'mui']], [640, -478, ['buomdo', 'buomdo']], [852, -20, ['buomdo', 'xuong']], [716, 58, ['coi', 'buomdo']],
+];
+/** Rương của tàu cướp chìm: [xác suất, vật phẩm]. Trùm thì chắc chắn có cả. */
+export const TREASURE = [[0.45, 'potion'], [0.18, 'stamina'], [0.12, 'oil'], [0.1, 'holy']];

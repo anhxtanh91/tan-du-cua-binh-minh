@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { shared } from '../materials.js';
 import { HULLS, shipModel } from './ships.js';
-import { HALF_MAP, seaward, shoreAt } from './islands.js';
+import { HALF_MAP, MID, seaward, shoreAt } from './islands.js';
 import { Wake } from './water.js';
 
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -16,8 +16,6 @@ export class Vessel {
     this.pos = new THREE.Vector3(x, 0, z); this.vel = new THREE.Vector3(); this.push = new THREE.Vector3();
     this.tilt = 0; this.kick = 0; this.wait = k.reload * (0.4 + Math.random() * 0.6); this.phase = Math.random() * 6;
     this.mesh = new THREE.Group(); this.body = shipModel(id).make(); this.mesh.add(this.body);
-    // bóng soi dưới nước: bản lật ngược, thấy mờ qua mặt nước
-    const glass = shipModel(id).make(); glass.scale.y = -0.8; glass.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; } }); this.mesh.add(glass);
     scene.add(this.mesh);
     this.wake = new Wake(scene, this.L, this.W);
     this.pose(0);
@@ -47,7 +45,7 @@ export class Vessel {
       if (into > 1) { hit = Math.max(hit, into); this.v *= 0.35; this.push.x += out.x * into * 0.5; this.push.z += out.y * into * 0.5; }
     }
     const lim = HALF_MAP - 14;
-    for (const a of ['x', 'z']) if (Math.abs(this.pos[a]) > lim) { this.pos[a] = Math.sign(this.pos[a]) * lim; hit = Math.max(hit, -1); }
+    for (const a of ['x', 'z']) if (Math.abs(this.pos[a] - MID[a]) > lim) { this.pos[a] = MID[a] + Math.sign(this.pos[a] - MID[a]) * lim; hit = Math.max(hit, -1); }
     this.pose(dt);
     return hit;
   }
@@ -55,7 +53,7 @@ export class Vessel {
     const t = shared.uTime.value + this.phase, { mesh, body } = this;
     this.kick *= 1 - Math.min(1, dt * 4);
     let y = Math.sin(t * 1.1) * 0.14 - 0.05, roll = Math.sin(t * 0.9) * 0.035 + this.tilt + this.kick, pitch = Math.sin(t * 0.7 + 1) * 0.02 + this.v * 0.0022;
-    if (this.sunk !== undefined) { const s = this.sunk; y -= s * s * 0.42 * (this.H / 3); roll += Math.min(1.1, s * 0.22) * this.side; pitch -= Math.min(0.5, s * 0.1); mesh.children[1].visible = false; }
+    if (this.sunk !== undefined) { const s = this.sunk; y -= s * s * 0.42 * (this.H / 3); roll += Math.min(1.1, s * 0.22) * this.side; pitch -= Math.min(0.5, s * 0.1); }
     mesh.position.set(this.pos.x, 0, this.pos.z); mesh.rotation.y = -this.h;
     body.position.y = y; body.rotation.set(roll, 0, pitch);
     this.wake.update(dt, this.pos, this.h, this.sunk === undefined ? Math.min(1, this.v / 10) : 0);

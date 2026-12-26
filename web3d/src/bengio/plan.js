@@ -229,8 +229,9 @@ export function makePlan() {
   // cây cọ là hình đứng quay về máy quay: không xoay, nửa số cây nghiêng về bên kia
   for (const it of P.items) if (/ cọ/.test(it.id) && it.id !== 'cọc neo') { it.ry = 0; if (it.id === 'cây cọ' && it.seed > 0.5) it.id = 'cây cọ nghiêng'; }
   shade();
-  // chừa bãi phía tây nam cho xưởng đóng tàu và chỗ tàu đậu (sea/harbour.js)
-  const yard = (q) => q.x > -62 && q.x < -31 && q.z > 18.4 && q.z < 34.5, cleared = P.items.filter((q) => yard(q) && /cọ|úp|bếp|lưới|sọt|giỏ|đá/.test(q.id));
+  // chừa chỗ cho xưởng đóng tàu, tàu đậu và lối ra khơi (sea/harbour.js) ở bãi phía nam, và bãi cát phía tây bắc nơi cướp biển đốt lửa
+  const box = (q, x0, z0, x1, z1) => q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1, yard = (q) => box(q, -17, 42, 19, 64) || box(q, -62, 18.4, -31, 34.5), lane = (q) => q.bob !== undefined && box(q, -4, 27.5, 72, 60);
+  const cleared = P.items.filter((q) => (yard(q) && /cọ|úp|bếp|lưới|cá khô|sọt|giỏ|đá/.test(q.id)) || lane(q));
   P.items = P.items.filter((q) => !cleared.includes(q));
   P.solids = P.solids.filter((q) => !cleared.some((c) => Math.hypot(c.x - q.x, c.z - q.z) < 1.2));
   P.lamps = P.lamps.filter((l) => !cleared.some((c) => Math.hypot(c.x - l[0], c.z - l[1]) < 1.2));

@@ -64,7 +64,7 @@ export class Fx {
   /** Vòng sóng loang trên mặt nước; col: vòng báo trước chỗ đạn cối rơi. */
   ripple(x, z, r0, r1, life, col, inner) {
     const m = new THREE.Mesh(Fx.disc ??= new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: arts().ring, transparent: true, depthWrite: false, color: col ?? 0xffffff }));
-    m.position.set(x, 0.12, z); m.renderOrder = 1; this.scene.add(m);
+    m.position.set(x, 0.38, z); m.renderOrder = 1; this.scene.add(m);
     this.flat.push({ m, t: 0, r0, r1, life, keep: !!inner });
   }
   /** Chim hải âu lượn vòng quanh điểm nhìn. */
@@ -95,9 +95,41 @@ export class Fx {
   }
 }
 
-let floats;
-/** Thùng hàng trôi. */
-export function floating() {
-  floats ??= [0, 1, 2].map((i) => { const k = new Props(); if (i === 1) k.at(0, 0, 0, 0, () => k.bar('plank', [-0.6, 0.1, 0], [0.6, 0.1, 0], 0.5, { n: 10 })); else { k.crate(0, -0.45, 0, 1.25, 0.2); if (i) k.crate(1.1, -0.6, 0.6, 0.9, 0.9); } return k.build(); });
-  return floats[(Math.random() * 3) | 0].make();
+let floats, box;
+/** Rương sơn đỏ nẹp đồng mở nắp, vàng đầy có ngọn, quầng sáng vàng trên mặt nước: nhìn từ trên cao vẫn nhận ra ngay. */
+function treasure() {
+  box ??= (() => {
+    const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: 0x8c2318 }), dark = new THREE.MeshLambertMaterial({ color: 0x3a130c }), brass = new THREE.MeshStandardMaterial({ color: 0xe0a030, roughness: 0.4, metalness: 0.3 }), gold = new THREE.MeshStandardMaterial({ color: 0xffc62e, emissive: 0xc87808, emissiveIntensity: 0.55, roughness: 0.35 });
+    const put = (geo, m, x, y, z, rx = 0, to = g) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.x = rx; q.castShadow = q.receiveShadow = true; to.add(q); return q; }, B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+    put(B(1.5, 0.62, 0.95), wood, 0, 0.42, 0); put(B(1.36, 0.02, 0.81), dark, 0, 0.74, 0);
+    for (const x of [-0.7, -0.25, 0.25, 0.7]) put(B(0.1, 0.66, 1), brass, x, 0.42, 0);
+    for (const z of [-0.46, 0.46]) put(B(1.56, 0.08, 0.08), brass, 0, 0.73, z);
+    const lid = new THREE.Group(); lid.position.set(0, 0.74, -0.47); lid.rotation.x = -1.15; g.add(lid);
+    const dome = new THREE.CylinderGeometry(0.475, 0.475, 1.5, 12, 1, false, 0, PI).rotateZ(PI / 2).rotateX(PI / 2).rotateX(-PI / 2);
+    put(dome, wood, 0, 0, 0.47, 0, lid); for (const x of [-0.7, 0, 0.7]) put(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 12, 1, false, 0, PI).rotateZ(PI / 2), brass, x, 0, 0.47, 0, lid);
+    const heap = put(new THREE.SphereGeometry(0.62, 10, 6), gold, 0, 0.72, 0.02); heap.scale.set(1.05, 0.5, 0.62);
+    const coin = new THREE.CylinderGeometry(0.1, 0.1, 0.035, 8);
+    for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.12 + (i % 5) * 0.13, c = put(coin, gold, Math.cos(a) * r, 1.04 - r * 0.42, Math.sin(a) * r * 0.55, Math.sin(i * 3) * 0.6); c.rotation.z = Math.cos(i * 5) * 0.6; }
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(5, 5).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: draw(64, 64, (c) => { const q = c.createRadialGradient(32, 32, 4, 32, 32, 32); q.addColorStop(0, 'rgba(255,214,110,.95)'); q.addColorStop(0.5, 'rgba(255,176,50,.4)'); q.addColorStop(1, 'rgba(255,160,30,0)'); c.fillStyle = q; c.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false, opacity: 0.45, blending: THREE.AdditiveBlending }));
+    halo.position.y = 0.2; halo.renderOrder = 0.5; g.add(halo);
+    return g;
+  })();
+  return box.clone();
+}
+/** Đồ trôi trên biển. kind: crate thùng hàng, wreck mảnh xác tàu, chest rương báu kê trên bè ván. */
+export function floating(kind = 'crate') {
+  const make = (f) => { const k = new Props(); f(k); return k.build(); };
+  floats ??= {
+    crate: [(k) => k.crate(0, -0.45, 0, 1.25, 0.2), (k) => k.bar('plank', [-0.6, 0.1, 0], [0.6, 0.1, 0], 0.5, { n: 10 }), (k) => { k.crate(0, -0.45, 0, 1.25, 0.2); k.crate(1.1, -0.6, 0.6, 0.9, 0.9); }].map(make),
+    wreck: [
+      (k) => { for (let i = 0; i < 4; i++) k.box('plank', Math.sin(i * 2.1) * 0.5, 0.02 + i * 0.05, (i - 1.5) * 0.55, 2.8 - (i % 3) * 0.6, 0.12, 0.46, { ry: (i - 1.5) * 0.16, grain: 1, t: 0.8 }); k.box('beam', 0.3, 0.2, 0, 0.24, 0.2, 2.2, { grain: 1, t: 0.7 }); },
+      // khúc cột buồm gãy còn vướng vải
+      (k) => { k.bar('log', [-2, 0.1, 0], [2, 0.24, 0.3], 0.2, { t: 0.8 }); k.bar('beam', [-0.6, 0.3, -1.1], [-0.4, 0.3, 1.3], 0.1, { t: 0.8 }); k.box('sail', 0.7, 0.16, 0.8, 1.8, 0.05, 1.3, { ry: 0.3 }); },
+      (k) => { k.bar('plank', [-0.6, 0.12, 0.6], [0.6, 0.12, 0.7], 0.48, { n: 10 }); k.box('plank', 0.2, 0.04, -0.4, 2.3, 0.12, 0.5, { ry: 0.4, grain: 1, t: 0.8 }); k.box('plank', -0.7, 0.04, -0.9, 1.6, 0.12, 0.44, { ry: -0.5, grain: 1, t: 0.7 }); },
+    ].map(make),
+    chest: [(k) => { for (let i = 0; i < 4; i++) k.box('plank', 0, 0.02, (i - 1.5) * 0.52, 2.5 - (i % 2) * 0.4, 0.14, 0.46, { grain: 1, t: 0.85 }); }].map(make),
+  };
+  const l = floats[kind], m = l[(Math.random() * l.length) | 0].make();
+  if (kind === 'chest') m.add(treasure());
+  return m;
 }
