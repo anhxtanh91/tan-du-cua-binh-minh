@@ -41,6 +41,7 @@ export const ITEM_NAMES = {
   "key_item_kael_nametag": "Thẻ tên KAEL",
   "item_sun_herb": "Thảo Mộc Ánh Sáng",
   "item_lyra_diary": "Nhật Ký Đẫm Máu",
+  "item_watchtower_gate_key": "Chìa Khóa Cổng Đá Chân Tháp",
   "item_iron_compass": "La Bàn Hắc Thiết",
   "item_voyage_log": "Nhật Ký Hải Trình",
   "item_silver_hook": "Móc Câu Bạc (+15% sát thương quái thủy sinh)",

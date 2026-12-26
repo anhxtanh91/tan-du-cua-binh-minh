@@ -7,6 +7,7 @@ import { buildOffing } from './offing.js';
 import { buildCoast, buildFar } from './sea.js';
 import { DEEP, SEACORNER, SOUTH, plantFar, plantSouth, seaside, west } from './south.js';
 import { onTrail, turned } from './turn.js';
+import { isStage } from '../ch2/places.js';
 
 /** Khung bản đồ đi được và sửa được bằng F2. Phía tây bờ COAST là biển khơi (offing.js), tô được đảo, bến, vịnh. */
 export const LAND = { x0: -416, x1: 3672, z0: -1960, z1: 130 };
@@ -49,7 +50,7 @@ export function extendData(d) {
   /** (u, w): chỗ đứng theo toạ độ bản đồ cũ; here: đã là toạ độ bây giờ. */
   const put = (src, u, w, k, trunk, here) => {
     const [x, z] = here ? [u, w] : turned(u, w);
-    if (!inCore(x, z) || seaside(x, z) > -3 || onTrail(x, z, trunk ? 3.4 : 2.2)) { id++; return; }
+    if (!inCore(x, z) || seaside(x, z) > -3 || onTrail(x, z, trunk ? 3.4 : 2.2) || (trunk && isStage(x, z))) { id++; return; }
     const path = `Frontier/${trunk ? 'pine' : 'grass'}_${id++}`;
     add({ ...src, zone: '', name: path.slice(9), path, xf: [k, 0, 0, 0, k, 0, 0, 0, k, x, 0, z] });
     if (trunk) add({ t: 'col', body: 'StaticBody3D', layer: 1, name: 'col', path: `${path}/col`, cyl: [0.32, 3], xf: [...I, x, 1.5, z] });

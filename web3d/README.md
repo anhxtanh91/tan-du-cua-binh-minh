@@ -23,7 +23,7 @@ WASD đi, Shift chạy, F tương tác, J hoặc chuột trái chém, Q kiếm k
 Bản đang có được nướng kèm hai sửa đổi của PR 16 (`village_levels.gd`, `woods_big.gd`): nhảy xuống được từ mép tầng làng, vá lỗ thủng lộ nước suối.
 
 ## Chưa chuyển
-Bờ biển phía nam và Chương 2.
+Từ Chương 3 trở đi.
 
 ## Chế độ xây dựng (F2)
 
@@ -124,6 +124,13 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 - `src/map/realmLife.js`: biển gỗ (tới gần thì mở khoá, cờ `way_<mã>`; F để dịch chuyển), người đi đường, việc nhờ hạ trùm (`bounty_<mã>`). `src/ch1/wildBoss.js`: trùm ngoài đồng, hạ rồi thì cờ `wild_<mã>`, quân canh cùng sào huyệt (khoá `l` của chỗ ra quái) cũng thôi quay lại.
 - `src/map/roadEvents.js`: 16 sự kiện dọc đường; đi 110 tới 210 m trên đường thì xảy ra một chuyện. Thử ngay: `__ch1.realm.events.choose = () => 'đoàn buôn'; __ch1.realm.events.walked = 999` rồi đi vài bước trên đường.
 - `Wildlife` trong `src/animals.js`: chim, quạ, vịt, sóc, thỏ, nai, bướm mọc ra quanh Kael ngoài đồng, tới gần thì bay hoặc chạy.
+
+## Chương 2, Ngọn Hải Đăng Mù
+Theo `docs/chapter2/03.Chuong-2.md`, mở khi xong nhiệm vụ chính Chương 1. Mã ở `src/ch2/`:
+- `quest.js`: khoá lưu (`ch2/…`), dòng mục tiêu, nhật ký. `chapter2.js`: dàn cảnh, nhân vật, phím F, quái san hô. `mainline.js`: chốt lính, bến cảng, hải đăng, 3 kết cục. `sides.js`: 4 nhiệm vụ phụ (Tide, Hanna, Doran, Lena), mỗi nhiệm vụ 2 kết cục. `rooms.js`: đỉnh tháp, phòng lưu trữ, kho ngầm, hang biển.
+- `places.js`: các chỗ diễn cảnh ngoài trời. `wild.js` và `frontier.js` không trồng cây to ở đó; dời một cảnh thì sửa cả ở đây.
+- Phòng trong nhà nằm trong `ZONE_OFFSETS` (peacehaven.js), đặt ở x 28 và 56. Đừng đặt ở x 84, sườn đồi bên dưới sẽ nâng Kael lên.
+- Nhân vật và đồ vật khai trong các bảng `*_CAST`, `*_THINGS`: chỗ đứng (`at`), lúc nào hiện (`when`), lúc nào có dấu nhiệm vụ (`goal`), ấn F làm gì (`act`).
 
 ## Xưởng tàu và hải chiến
 - Chuỗi nhiệm vụ "Cờ Đen Ngoài Khơi" bắt đầu ở Ông cụ Torvin, bãi thuyền phía nam Bến Thuyền Gió: lấy lại gỗ sồi, gom vải buồm cho bà Mộc Miên, lấy khẩu pháo đồng ở chỗ Dorn Cá Mập (Bãi Xác Tàu), giữ xưởng trước bọn cướp đổ bộ. Xong thì xưởng mở. Các bước (`STEP`) và lời nhật ký ở `src/sea/quest.js`; cảnh, người, đồ nhặt, cửa hàng và lối lên tàu ở `src/sea/harbour.js` (toạ độ trong `AT` là toạ độ của làng).

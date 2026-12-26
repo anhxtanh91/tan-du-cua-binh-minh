@@ -11,6 +11,7 @@ export class SideEnemy extends Node3D {
   died = new Signal();
   host = null;
   venom = false;
+  aquatic = false; // quái thủy sinh: Móc Câu Bạc đánh đau hơn 15%
   display_name = '';
   sheet_path = 'res://assets/anim8/ranger.png';
   tint = Color.WHITE;
@@ -86,6 +87,9 @@ export class SideEnemy extends Node3D {
     let me = this.global_position.copy();
     if (!ranged && new Vector2(pp.x - me.x, pp.z - me.z).length() > 2.9) {
       return false;
+    }
+    if (this.aquatic && SaveManager.has_item('item_silver_hook')) {
+      amount = Math.round(amount * 1.15);
     }
     this.hp -= amount;
     this._hurt = 0.2;

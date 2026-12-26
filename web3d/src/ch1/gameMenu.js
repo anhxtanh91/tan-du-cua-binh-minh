@@ -1,4 +1,5 @@
 // Menu game kiểu Octopath (chuyển từ scripts/ui/game_menu.gd): Bản đồ · Nhật ký · Vật phẩm · Lưu game · Tuỳ chọn · Thoát.
+import { ch2Journal, opened } from '../ch2/quest.js';
 import { seaQuest } from '../sea/quest.js';
 import { FEED } from '../horse/data.js';
 import { current, feed, horseQuest, stable } from '../horse/store.js';
@@ -141,6 +142,7 @@ export class GameMenu {
         for (const [k, [name, end]] of Object.entries(SIDE)) { const s = side.st(k); if (s > 0) out.push({ text: name, right: s >= end ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ', detail: this.sideDetail(k) }); }
         const pass = SaveManager.has_item('item_dawnlight_pass'), letter = SaveManager.has_item('item_caelor_letter');
         if (pass || letter || SaveManager.flag('dawnlight_refused')) out.push({ text: 'Giấy vào Trấn Dawnlight', right: pass ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ', detail: pass ? 'Đã có giấy thông hành, vào được cả bốn cổng.' : letter ? 'Mang thư của Vua Caelor tới lính gác ở bất kỳ cổng nào của Trấn Dawnlight.' : 'Lính gác chỉ cấp giấy cho người có thư giới thiệu của Vua Caelor. Tìm đường tới Sylvalen, thành phố của người Elf, và xin nhà vua một lá thư.' });
+        for (const [text, desc, end, detail] of ch2Journal()) out.push({ text, right: end ? 'xong' : 'đang làm', desc, detail });
         const sea = seaQuest();
         if (sea) out.push({ text: sea.name, right: sea.done ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ · Bến Thuyền Gió', detail: sea.text });
         const horse = horseQuest();
@@ -223,7 +225,7 @@ export class GameMenu {
     $('.time').textContent = time(SaveManager.data.play_time || 0);
     $('.gold').textContent = `${SaveManager.gold()}  Vàng`;
     $('.name').textContent = SaveManager.g('kael_status/assumed_name', '???');
-    $('.sub').textContent = `Chương 1\nNgày ${GS.day} · ${two((h._minutes / 60) % 24)}:${two(h._minutes % 60)}`;
+    $('.sub').textContent = `Chương ${opened() ? 2 : 1}\nNgày ${GS.day} · ${two((h._minutes / 60) % 24)}:${two(h._minutes % 60)}`;
     const rot = SaveManager.g('kael_status/rot_corruption', 10);
     for (const [k, f, t] of [['hp', h._p_hp / h._p_max_hp, `${Math.ceil(h._p_hp)}/${Math.floor(h._p_max_hp)}`], ['st', h._p_st / h._p_max_st, `${Math.ceil(h._p_st)}/${h._p_max_st}`], ['mr', rot / 100, `${Math.floor(rot)}%`]]) {
       $(`[data-b=${k}]`).style.width = `${Math.min(1, Math.max(0, f)) * 100}%`;

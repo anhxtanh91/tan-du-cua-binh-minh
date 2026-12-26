@@ -55,15 +55,15 @@ const css = /* css */`
 `;
 
 const PORTRAITS = [
-  ['Haldor', 'haldor'], ['Orin', 'orin_bees'], ['Eron', 'eron'], ['Mira', 'mira'],
+  ['Haldor', 'haldor'], ['Bóng Ma Non', 'village_boy', 'grayscale(1) sepia(0.5) hue-rotate(165deg) saturate(2.4) brightness(1.15) opacity(0.82)'], ['Lão gác tháp Orin', 'elder', 'grayscale(0.6) brightness(0.9)'], ['Người bán cá', 'elder_f'], ['Trưởng bến cảng Bram', 'lord', 'brightness(0.85)'], ['Đội trưởng tuần tra', 'guard'], ['Lính trẻ', 'guard', 'brightness(1.15)'], ['Người tị nạn nữ', 'refugee_woman'], ['Hành khách', 'ranger', 'brightness(0.75)'], ['Người nhà nạn nhân', 'refugee_woman', 'brightness(0.85)'], ['Orin', 'orin_bees'], ['Eron', 'eron'], ['Mira', 'mira'],
   ['Kael', 'kael'], ['???', 'kael'],
   ['Vệ Thần', 'guardian'], ['Clara', 'clara'], ['Julian', 'noble'], ['Soren', 'mage'], ['Mort', 'elder', 'brightness(0.82)'],
   ['Người Đàn Ông Tị Nạn', 'porter', 'brightness(0.8)'],
   ['Cung thủ Tiên Tộc', 'aelion'], ['Aelion', 'aelion'], ['Chiến binh Người Lùn', 'thrain'], ['Thrain', 'thrain'],
   ['Lyra (Biến dị)', 'lyra_dark'], ['Nữ tu Lyra', 'lyra'], ['Lyra', 'lyra_dark'],
   ['Maren', 'elder'], ['Ông lão', 'elder'], ['Ông cụ', 'elder'], ['Cụ già', 'elder'], ['Bà cụ', 'elder_f'], ['Garan', 'garan'],
-  ['Lính gác', 'guard'], ['Bram', 'merchant'], ['Toma', 'merchant'], ['Thương nhân', 'merchant'], ['Bóng Ma Non', 'wraith'],
-  ['Malakor', 'malakor'], ['Tide', 'elder'], ['Hanna', 'lady'], ['Doran', 'lord'], ['Lena', 'noble', 'brightness(0.4)'],
+  ['Lính gác', 'guard'], ['Bram', 'merchant'], ['Toma', 'merchant'], ['Thương nhân', 'merchant'],
+  ['Malakor', 'malakor'], ['Tide', 'elder'], ['Hanna', 'lady'], ['Doran', 'lord'], ['Lena', 'refugee_woman', 'grayscale(0.7) brightness(0.7)'],
   ['Aldous', 'mage'], ['Vex', 'ranger', 'brightness(0.65)'], ['Fenn', 'porter'], ['Rolf', 'guard'], ['Lính canh', 'guard'],
   ['Người phụ nữ tị nạn', 'refugee_woman'], ['Đứa trẻ', 'village_boy'],
   ['Người phụ nữ', 'refugee_woman'], ['Quý bà', 'lady'], ['Quý ông', 'lord'], ['Quốc vương', 'lord'], ['Ca nữ', 'lady', 'saturate(1.25)'], ['Cậu bé', 'village_boy'], ['Học giả', 'mage'], ['Thuỷ thủ', 'ranger'], ['Thợ thủ công', 'porter'],
