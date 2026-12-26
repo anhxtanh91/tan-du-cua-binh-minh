@@ -1,18 +1,18 @@
-// Đồ bay của quái: tên, lao, rìu, cầu phép, nọc (bay thẳng) và bom, đá (ném vòng cung), cùng các dấu báo trước trên mặt đất.
+// Đồ bay của quái: tên, lao, rìu, cầu phép, nọc (bay thẳng), sóng đá (chạy trên mặt đất) và bom, đá (ném vòng cung), cùng các dấu báo trước trên mặt đất.
 // Kael lướt qua thì trượt, giơ đỡ thì nhẹ đòn, đỡ đúng nhịp thì đồ bay thẳng dội lại kẻ bắn. Cây, tường, nhà, đồi đều chắn được.
 import * as THREE from 'three';
 import { tex } from '../materials.js';
 import { Color, Vector3 } from './gd.js';
 
 /**
- * Mỗi loại: ô trong assets/env/shots.png (64 px, mũi quay sang phải), stick: trúng tường, rơi xuống đất thì cắm lại; spin: quay tròn (vòng/giây); glow: tự sáng [màu]; two: có hai dáng thay nhau.
+ * Mỗi loại: ô trong assets/env/shots.png (64 px, mũi quay sang phải), stick: trúng tường, rơi xuống đất thì cắm lại; spin: quay tròn (vòng/giây); glow: tự sáng [màu]; two: có hai dáng thay nhau; low: chạy sát mặt đất, đứng thẳng, không đỡ dội lại được.
  */
 const KINDS = {
   tên: { cell: 0, stick: true }, lao: { cell: 1, stick: true }, rìu: { cell: 2, spin: 3.2 }, bom: { cell: 3, spin: 0.7 }, đá: { cell: 4, spin: 0.9 },
-  phép: { cell: 5, two: true, glow: [0.55, 1, 0.45] }, nọc: { cell: 7, two: true },
+  phép: { cell: 5, two: true, glow: [0.55, 1, 0.45] }, nọc: { cell: 7, two: true }, sóng: { cell: 10, two: true, low: true },
 };
 export const SHOT_IMG = 'env/shots.png';
-const CELLS = 10, WEB = 9, PX = 64, HIT = 0.5, WALL = 0.12, STICK = 1.6, STEP = 0.24, UP = new THREE.Vector3(0, 1, 0);
+const CELLS = 12, WEB = 9, PX = 64, HIT = 0.5, WALL = 0.12, STICK = 1.6, STEP = 0.24, LOW = 0.5, UP = new THREE.Vector3(0, 1, 0);
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), BALL = new THREE.Sphere(new THREE.Vector3(), WALL);
 
 const paint = (w, h, f) => {
@@ -78,7 +78,8 @@ export class Shots {
   fire(owner, hit, dir) {
     const p = owner.global_position, me = this.h._player.position, h = 0.62 * owner.tall * 0.72, far = Math.max(2, Math.hypot(me.x - p.x, me.z - p.z));
     const v = new THREE.Vector3(dir.x * hit.pace, THREE.MathUtils.clamp((me.y + 0.7 - (p.y + h)) / far, -0.6, 0.6) * hit.pace, dir.y * hit.pace);
-    this.list.push({ kind: hit.shot, k: KINDS[hit.shot], hit, owner, m: this.mesh(hit.shot, owner.px), p: new THREE.Vector3(p.x + dir.x * 0.55, p.y + h, p.z + dir.y * 0.55), v, gone: 0, max: hit.range + (hit.back ? 1.5 : 7), t: 0 });
+    if (KINDS[hit.shot].low) { v.y = 0; this.quake(p, 0.7); }
+    this.list.push({ kind: hit.shot, k: KINDS[hit.shot], hit, owner, m: this.mesh(hit.shot, owner.px), p: new THREE.Vector3(p.x + dir.x * 0.55, p.y + (KINDS[hit.shot].low ? LOW : h), p.z + dir.y * 0.55), v, gone: 0, max: hit.range + (hit.back ? 1.5 : 7), t: 0 });
   }
   /** Ném vòng cung tới to {x, y, z}, bay hết T giây. */
   lob(owner, hit, to, T) {
@@ -121,20 +122,21 @@ export class Shots {
     const L = v.length() * dt, n = Math.max(1, Math.ceil(L / STEP));
     for (let i = 0; i < n && !s.dead; i++) {
       p.addScaledVector(v, dt / n); s.gone += L / n;
-      if (!s.foe && !s.struck && Math.hypot(p.x - me.x, p.z - me.z) < HIT && p.y > me.y - 0.2 && p.y < me.y + 1.6) {
+      if (!s.foe && !s.struck && Math.hypot(p.x - me.x, p.z - me.z) < (s.k.low ? 0.85 : HIT) && p.y > me.y - 0.2 && p.y < me.y + 1.6) {
         s.struck = true;
-        const r = s.owner._hit_player();
+        const r = s.owner._hit_player(!s.k.low);
         if (r === 'dội') { s.foe = s.owner; s.back = false; v.multiplyScalar(1.5); break; }
         if (r !== 'né') { if (hit.slow) this.h._p_slow_t = Math.max(this.h._p_slow_t ?? 0, hit.slow * (r === 'đỡ' ? 0.4 : 1)); if (!hit.back) { s.dead = true; break; } }
       }
       if (s.foe || s.back) continue;                               // trên đường về thì bay qua hết, khỏi mắc cây
-      const g = this.ph.groundAt(p.x, p.z, p.y, 0.4);
+      const g = this.ph.groundAt(p.x, p.z, p.y, s.k.low ? 0.9 : 0.4);
+      if (s.k.low) { if (g === null || Math.abs(g + LOW - p.y) > 0.8 || s.gone > s.max) { s.dead = true; break; } p.y = g + LOW; continue; }
       if (this.hard(p) || (g !== null && g > p.y) || s.gone > s.max) {
         if (hit.back) { s.back = true; s.struck = false; } else if (s.k.stick && s.gone <= s.max) { s.stuck = 0; } else s.dead = true;
         break;
       }
     }
-    if (s.gone > s.max - 5 && !hit.back && !hit.hunt && !home) v.y -= 5 * dt;      // hết đà thì chúi xuống đất
+    if (s.gone > s.max - 5 && !s.k.low && !hit.back && !hit.hunt && !home) v.y -= 5 * dt;      // hết đà thì chúi xuống đất
     this.pose(s, p, v);
   }
   arc(s, dt) {
@@ -157,6 +159,7 @@ export class Shots {
     if (k.two) m.material.map.offset.x = (k.cell + (Math.floor(s.t * 10) % 2)) / CELLS;
     m.position.copy(p); Z.subVectors(cam, p).normalize();
     if (k.spin) { X.crossVectors(UP, Z).normalize(); Y.crossVectors(Z, X); m.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); m.rotateZ(-s.t * k.spin * 2 * Math.PI * Math.sign(X.dot(v) || 1)); return; }
+    if (k.low) { X.crossVectors(UP, Z).normalize(); Y.crossVectors(Z, X); m.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); return; }
     X.copy(v).normalize(); Z.addScaledVector(X, -Z.dot(X)).normalize(); Y.crossVectors(Z, X);
     m.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z));
   }

@@ -35,6 +35,7 @@ export const MOBS = {
   lizard: { name: 'Người Thằn Lằn', note: 'ném lao, hợp chỗ gần nước', sheet: 'lizard', rows: 24, px: 0.037, tall: 1.95, hp: 82, dmg: 13, speed: 3, aggro: 10, leash: 11, gold: 11, windup: 0.7, cd: 2, bar: [0.35, 0.85, 0.75], hit: { kind: 'bắn', shot: 'lao', range: 7, near: 3, pace: 12 } },
   spider: { name: 'Nhện Độc', note: 'phun tơ làm chậm chân', sheet: 'spider', rows: 24, px: 0.042, tall: 1.5, hp: 62, dmg: 9, speed: 3.2, aggro: 9, leash: 10, gold: 8, windup: 0.6, cd: 2.2, bar: [0.75, 0.45, 0.95], hit: { kind: 'bắn', shot: 'nọc', range: 6, near: 2, pace: 8, slow: 2.4 } },
   troll: { name: 'Troll Đá', note: 'rất khó, ném tảng đá', sheet: 'troll', rows: 24, px: 0.054, tall: 2.9, hp: 340, dmg: 24, speed: 1.9, aggro: 11, leash: 11, gold: 50, windup: 1.15, cd: 2.6, bar: [0.7, 0.75, 0.85], hit: { kind: 'ném', shot: 'đá', range: 9, near: 0, r: 2.3 } },
+  golem: { name: 'Golem Đá', note: 'rất khó, đấm đất làm sóng đá chạy tới', sheet: 'golem', rows: 24, px: 0.054, tall: 2.65, hp: 420, dmg: 22, speed: 1.6, aggro: 9, leash: 10, gold: 55, windup: 1.05, cd: 2.4, bar: [0.92, 0.72, 0.4], hit: { kind: 'bắn', shot: 'sóng', range: 6.5, near: 0, pace: 7.5 } },
 };
 
 /** Phần chung của một con quái loài k, để dựng bằng SideQuests._spawn_enemy; chỗ nào thả thì thêm aggro, leash, bounds. */

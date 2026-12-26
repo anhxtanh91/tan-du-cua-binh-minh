@@ -6,6 +6,7 @@
 // 3. `Map_Church_Interior` (Nhà Thờ ban ngày gặp Lyra HEALER; ban đêm 22:00 vệt máu đen sau tấm rèm -> Hầm Mộ)
 // 4. `Map_Dawnlight_Woods` (Hái 3 Thảo Mộc Ánh Sáng `item_sun_herb`, nhặt `RELIC_OLD_WATCHTOWER`, chiến đấu Quỷ Tro)
 // 5. `Map_Church_Crypt` (Cutscene Lyra biến dị hút sinh lực Toma -> đọc `item_lyra_diary` -> 3 nhánh định mệnh -> Cầu nối Chương 2)
+import { mirror } from '../engine/mirror.js';
 import {
   $add, $c, $consts, $div, $eq, $float, $fmt, $get, $idiv, $in, $int, $iter, $len, $mul, $neg, $str, $sub, $t, 
   BaseMaterial3D, BoxMesh, Color, Dict, Environment, Input, InputEventKey, InputEventMouseButton, KEY_1, KEY_2, 
@@ -2279,9 +2280,11 @@ export class Peacehaven extends Node3D {
       bub.position.y = bub_y + Math.sin(this._time_acc * (has_q ? 5 : 3) + ph) * (has_q ? 0.05 : 0.04);
       if (has_q) {
         bub.texture = marker;
+        bub.flip_h = mirror.k < 0; // khung hình soi gương nên phải lật sẵn, không thì dấu ? bị ngược
         bub.pixel_size = 0.024;
       } else {
         bub.texture = is_near ? this._bubble_hi_tex : this._bubble_tex;
+        bub.flip_h = false;
         bub.pixel_size = 0.017;
       }
       let ts = (has_q || is_near) ? 1.25 : 0.90;

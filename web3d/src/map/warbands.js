@@ -1,4 +1,4 @@
-// Trại và bầy của các loài quái mới (goblin, orc, xương, thằn lằn, nhện, troll): đất trống, đồ bày, chỗ ra quái.
+// Trại và bầy của các loài quái mới (goblin, orc, xương, thằn lằn, nhện, troll, golem): đất trống, đồ bày, chỗ ra quái.
 // Đặt lên bản đồ một lần (khoá JSON `quai`), chừa đường, nước, đồi, nhà và mọi vật đã có; sau đó là vật và chỗ ra quái bình thường, sửa xoá được bằng F2.
 import { BARE, CELL, coat, cover, key } from './terrain.js';
 import { within } from './towns.js';
@@ -16,6 +16,8 @@ const CAMPS = [
   { name: 'Trại Goblin Rừng Sương', at: [250, -900], R: 13, soil: MUD, put: [['lều lính', -7, -7], ['lều lính', 8, -5], ['lửa trại', 0, 1], ['cũi sắt', -10, 0], ['cọc nhọn', 0, 10], ['tượng vỡ', 0, -9], ['đuốc', -4, -7], ['đuốc', 4, -8]], mobs: [['goblin', 3, 0, 6], ['goblin_shaman', 1, 0, -5], ['goblin_bomb', 1, -7, 2], ['goblin_bow', 1, 7, 1]] },
   { name: 'Ổ Nhện Khe Tối', at: [120, -700], R: 10, soil: MUD, put: [['cây đổ', -7, -3, 30], ['cây đổ', 6, -5, -25], ['đá tảng rêu', 0, -7], ['mộ', 7, 4]], mobs: [['spider', 3, 0, 1]] },
   { name: 'Đồn Orc Nanh Đỏ', at: [820, -470], R: 16, soil: ROAD, put: [['lều lính', -11, -7], ['lều lính', 11, -7], ['lều lính', 0, -11], ['lửa trại', 0, 1], ['tháp canh', -13, 4], ['cọc nhọn', -6, 12, 15], ['cọc nhọn', 6, 12, -15], ['chồng thùng', 12, 1], ['cũi sắt', -5, -9], ['cột cờ', 5, -9], ['đuốc', -3, 12], ['đuốc', 3, 12]], mobs: [['orc', 2, -5, 6], ['orc_axe', 2, 7, 4], ['orc_chief', 1, 0, -5], ['goblin_bow', 2, 0, 9]] },
+  { name: 'Vòng Đá Golem', at: [1130, -420], R: 13, soil: 9, put: [['vòng đá', 0, -7], ['cột gãy', -9, -2], ['cột gãy', 9, -3], ['tượng vỡ', -8, 6], ['đá tảng rêu', 8, 6]], mobs: [['golem', 1, 0, 1]] },
+  { name: 'Phế Tích Golem', at: [1700, -1450], R: 13, soil: 9, put: [['cột đá', -8, -6], ['cột gãy', 8, -7], ['cổng đổ', 0, -10], ['đá tảng rêu', -10, 3], ['cột gãy', 10, 3]], mobs: [['golem', 2, 0, 1]] },
   { name: 'Bãi Troll', at: [1250, -520], R: 13, soil: 5, put: [['đống đá tảng', -8, -6], ['đống đá tảng', 8, -7], ['đá tảng rêu', 9, 4], ['lửa trại', -4, 3], ['cây đổ', 2, 9, 15]], mobs: [['troll', 1, 0, -1], ['goblin', 2, 5, 5]] },
   { name: 'Bãi Lao Thằn Lằn', at: [2190, -1190], R: 11, soil: MUD, put: [['lửa trại', 0, 0], ['giá cá', -7, -3], ['giá lưới', 7, -3], ['cọc nhọn', 0, 8]], mobs: [['lizard', 4, 0, 2]] },
   { name: 'Trại Orc Biên Tây', at: [2420, -1100], R: 15, soil: ROAD, put: [['lều lính', -10, -7], ['lều lính', 10, -6], ['lửa trại', 0, 2], ['máy bắn đá', -10, 3], ['chồng hòm', 10, 3], ['cọc nhọn', -5, 11, 15], ['cọc nhọn', 5, 11, -15], ['đuốc', -2, 11], ['đuốc', 2, 11]], mobs: [['orc', 3, 0, 6], ['orc_axe', 2, -6, -1], ['goblin_shaman', 1, 5, -3], ['orc_chief', 1, 0, -6]] },
@@ -27,7 +29,7 @@ const PACKS = {
   3: [[['goblin', 2], ['goblin_bow', 1]], [['goblin_spear', 2]], [['goblin', 2], ['goblin_spear', 1]], [['skeleton', 2]]],
   4: [[['spider', 2]], [['goblin_bomb', 1], ['goblin', 2]], [['goblin_shaman', 1], ['goblin', 2]], [['skeleton', 2], ['skeleton_bow', 1]]],
   5: [[['orc', 1], ['goblin_bow', 2]], [['orc_axe', 1], ['orc', 1]], [['goblin_bomb', 2], ['goblin_spear', 1]], [['skeleton', 2], ['skeleton_bow', 2]]],
-  6: [[['orc', 2], ['orc_axe', 1]], [['troll', 1]], [['orc', 1], ['goblin_shaman', 1], ['goblin_bow', 2]], [['spider', 3]], [['skeleton', 3], ['skeleton_bow', 2]]],
+  6: [[['golem', 1]], [['orc', 2], ['orc_axe', 1]], [['troll', 1]], [['orc', 1], ['goblin_shaman', 1], ['goblin_bow', 2]], [['spider', 3]], [['skeleton', 3], ['skeleton_bow', 2]]],
   7: [[['orc_chief', 1], ['orc', 2]], [['skeleton', 3], ['skeleton_bow', 3]], [['troll', 1], ['goblin_bomb', 2]]],
 };
 const EVERY = 118, SIDE = [15, 26];      // cứ chừng này mét đường thì có một bầy, đứng cách tim đường từng này

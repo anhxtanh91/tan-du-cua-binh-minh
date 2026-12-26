@@ -153,7 +153,7 @@ export class SideEnemy extends Node3D {
     this._call -= delta;
     let speed = this.speed * (this._rage > 0 ? 1.4 : 1);
     if (this._rage > 0) {
-      col = new Color(this.tint.r * 1.2, this.tint.g * 0.86, this.tint.b * 0.76);
+      col = new Color(this.tint.r * 1.1, this.tint.g * 0.92, this.tint.b * 0.86);
     }
     if (this.root_t > 0) { // bị bùa E trói chân: đứng yên, đứt đòn đang gồng
       this.root_t -= delta;
@@ -164,7 +164,7 @@ export class SideEnemy extends Node3D {
     } else if (this._windup > 0) {
       this._windup -= delta;
       // loài có hình ra đòn riêng thì chỉ hơi ửng đỏ
-      col = this.rows > 16 ? new Color(this.tint.r * 1.15, this.tint.g * 0.86, this.tint.b * 0.82) : new Color(this.tint.r * 1.5, this.tint.g * 0.75, this.tint.b * 0.7);
+      col = this.rows > 16 ? new Color(this.tint.r * 1.06, this.tint.g * 0.94, this.tint.b * 0.92) : new Color(this.tint.r * 1.5, this.tint.g * 0.75, this.tint.b * 0.7);
       if (this.hit != null) {
         this._take_aim(me, pp, to_p);
       }
