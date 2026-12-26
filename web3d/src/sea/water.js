@@ -1,6 +1,7 @@
 // Mặt biển của hải chiến: lam sẫm lấp lánh ngoài khơi, ngọc lam quanh đảo, bọt trắng ở mép bờ; vệt nước sau đuôi tàu.
 import * as THREE from 'three';
 import { customLambert } from '../bake.js';
+import { SEA } from '../map/sea.js';
 import { shared } from '../materials.js';
 import { HALF_MAP, MID } from './islands.js';
 
@@ -13,7 +14,7 @@ export function waveTex() {
   // nhiều sóng sin chạy quanh một hướng gió; tần số nguyên nên hai mép khớp nhau
   const sin = Float32Array.from({ length: N }, (_, i) => Math.sin((i / N) * 2 * Math.PI)), cos = Float32Array.from(sin, (_, i) => sin[(i + N / 4) % N]);
   for (let n = 0; n < 54; n++) {
-    const f = 2 + 17 * rnd() ** 1.7, t = 1.25 + (rnd() - 0.5) * 2.1, kx = Math.round(Math.cos(t) * f), kz = Math.round(Math.sin(t) * f) || 1, a = 1 / Math.hypot(kx, kz) ** 1.15, ph = (rnd() * N) | 0;
+    const f = 2 + 19 * rnd() ** 1.6, t = 1.5 + (rnd() - 0.5) * 1.5, kx = Math.round(Math.cos(t) * f), kz = Math.round(Math.sin(t) * f) || 1, a = 1 / Math.hypot(kx, kz) ** 1.15, ph = (rnd() * N) | 0;
     for (let z = 0, i = 0; z < N; z++) for (let x = 0; x < N; x++, i++) { const q = (((kx * x + kz * z + ph) % N) + N) % N; H[i] += a * sin[q]; X[i] += a * kx * cos[q]; Z[i] += a * kz * cos[q]; }
   }
   const sd = (m) => Math.sqrt(m.reduce((q, v) => q + v * v, 0) / m.length), sh = sd(H), ss = (sd(X) + sd(Z)) / 2;
@@ -36,33 +37,40 @@ export function buildWater(scene, field) {
     vec2 two = texture2D(tShore, uvS).rg * 63.75 - 8.0;
     float veil = smoothstep(7.0, 24.0, two.y) * uShow;
     if (veil < 0.004) discard;
-    // ba lớp sóng to, vừa, nhỏ trôi ba hướng
-    vec4 A = texture2D(tWave, p / 58.0 + uTime * vec2(0.007, 0.010)), B = texture2D(tWave, vec2(p.x * 0.85 - p.y * 0.53, p.x * 0.53 + p.y * 0.85) / 27.0 + uTime * vec2(-0.012, 0.017)), C = texture2D(tWave, vec2(p.x * 0.9 + p.y * 0.44, p.y * 0.9 - p.x * 0.44) / 11.0 + uTime * vec2(0.03, 0.026));
-    float h = A.r * 0.5 + B.r * 0.33 + C.r * 0.17, big = vnoise(p * 0.021 + uTime * 0.01), mid = vnoise(p * 0.09 - uTime * 0.02);
-    vec2 sl = (A.gb - 0.5) * 1.1 + (B.gb - 0.5) * 1.0 + (C.gb - 0.5) * 0.8;
-    float lit = dot(sl, vec2(-0.34, -0.94)), q = two.x + (mid - 0.5) * 8.0 + (h - 0.5) * 7.0;
-    // ngoài khơi: xanh chàm sâu, sườn sóng quay về trời thì xanh hơn, đỉnh sóng trong
-    vec3 deep = mix(vec3(0.003, 0.014, 0.046), vec3(0.007, 0.04, 0.105), smoothstep(0.34, 0.66, h) * 0.75 + big * 0.35);
-    deep += vec3(0.012, 0.062, 0.115) * smoothstep(-0.02, 0.5, lit) + vec3(0.0, 0.035, 0.045) * smoothstep(0.58, 0.74, h);
-    // vùng nông: ngọc lam, đáy có mảng rong sẫm, nắng dệt lưới dưới đáy
-    float weed = smoothstep(0.5, 0.72, vnoise(p * 0.13 + 5.0) * 0.7 + vnoise(p * 0.4) * 0.3);
-    vec3 teal = mix(vec3(0.004, 0.125, 0.155), vec3(0.012, 0.3, 0.29), smoothstep(0.3, 0.7, h) * 0.7 + mid * 0.3);
-    vec3 pale = vec3(0.07, 0.4, 0.35);
-    float net = min(texture2D(tWave, p / 26.0 + sl * 0.05 + uTime * 0.008).a, texture2D(tWave, vec2(p.y, -p.x) / 21.0 + sl * 0.05 - uTime * 0.009).a);
-    vec3 low = mix(pale, teal, smoothstep(0.0, 9.0, q)) * (1.0 - weed * 0.4 * smoothstep(1.0, 6.0, q));
-    low += vec3(0.05, 0.2, 0.17) * smoothstep(0.5, 0.86, net) * (1.0 - smoothstep(6.0, 20.0, q)) * smoothstep(0.0, 5.0, q) + vec3(0.02, 0.1, 0.1) * smoothstep(0.05, 0.5, lit);
-    vec3 c = mix(low, deep, smoothstep(9.0, 27.0, q));
-    // nắng vỡ: từng mảng loang loáng ở sườn sóng dốc, tụ thành vạt
-    float herd = smoothstep(0.42, 0.74, vnoise(p * 0.032 + vec2(uTime * 0.015, 3.0)) * 0.7 + vnoise(p * 0.1 + 9.0) * 0.3);
-    float shine = dot((B.gb - 0.5) * 0.75 + (C.gb - 0.5) * 1.5, vec2(-0.34, -0.94)) + (C.r - 0.5) * 0.5 + (A.r - 0.5) * 0.7, open = smoothstep(4.0, 18.0, two.x);
-    float glow = smoothstep(0.1, 0.6, shine) * (0.12 + herd * 0.5), glint = smoothstep(0.7 - herd * 0.19, 0.83 - herd * 0.19, shine) * (0.12 + herd * 0.88) * open;
-    c += vec3(0.05, 0.13, 0.17) * glow * open;
-    c = mix(c, vec3(0.62, 0.68, 0.66), clamp(glint, 0.0, 0.9));
-    // bọt vỗ bờ đảo: viền ren trắng thở ra thở vào, một dải mỏng nữa ở ngoài
-    float beat = sin(uTime * 0.8 + mid * 9.0), lace = texture2D(tWave, p / 9.0 + sl * 0.06 + uTime * 0.006).a * 0.6 + B.a * 0.4;
-    float e = two.x - 0.55 * beat, rim = smoothstep(1.7, 0.3, e + (0.55 - lace) * 2.6), band = (1.0 - smoothstep(0.0, 1.5, abs(two.x - 4.4 - beat * 1.1))) * smoothstep(0.5, 0.8, lace);
-    c = mix(c, vec3(0.6, 0.7, 0.69), clamp(max(rim, band * 0.55), 0.0, 0.95));
+    // bốn lớp sóng cùng một hướng gió, lệch nhau chút ít nên không thấy lặp
+    vec4 A = texture2D(tWave, p / 71.0 + uTime * vec2(0.003, 0.009)), B = texture2D(tWave, mat2(0.95, 0.31, -0.31, 0.95) * p / 31.0 + uTime * vec2(-0.006, 0.019)), C = texture2D(tWave, mat2(0.92, -0.39, 0.39, 0.92) * p / 13.0 + uTime * vec2(0.012, 0.036)), D = texture2D(tWave, mat2(0.98, 0.17, -0.17, 0.98) * p / 5.7 + uTime * vec2(-0.02, 0.07));
+    vec2 sl = (A.gb - 0.5) * 0.14 + (B.gb - 0.5) * 0.24 + (C.gb - 0.5) * 0.44 + (D.gb - 0.5) * 0.36;
+    float h = A.r * 0.45 + B.r * 0.35 + C.r * 0.2, big = vnoise(p * 0.014 + uTime * 0.006), mid = vnoise(p * 0.043 - uTime * 0.012);
+    vec3 V = normalize(cameraPosition - vWpos), n = normalize(vec3(-sl.x, 1.0, -sl.y)); V.x = -V.x;
+    // màu thân nước: chàm sâu ngoài khơi, ngọc lam rộng và mượt quanh đảo
+    float q = two.x + (mid - 0.5) * 17.0 + (vnoise(p * 0.12) - 0.5) * 6.0, shoal = 1.0 - smoothstep(9.0, 36.0, q);
+    vec3 deep = mix(vec3(0.0075, 0.026, 0.056), vec3(0.0085, 0.046, 0.082), big), teal = mix(vec3(0.007, 0.115, 0.13), vec3(0.012, 0.19, 0.185), mid);
+    vec3 c = mix(deep, teal, shoal * shoal * (3.0 - 2.0 * shoal));
+    c = mix(c, vec3(0.05, 0.33, 0.29), (1.0 - smoothstep(0.0, 9.0, q)) * 0.75);
+    c *= 1.0 - 0.3 * smoothstep(0.5, 0.75, vnoise(p * 0.1 + 5.0) * 0.7 + vnoise(p * 0.33) * 0.3) * shoal * smoothstep(1.0, 7.0, two.x);
+    // lưng sóng, chân sóng; sườn sóng nghiêng thì soi trời
+    c *= 0.72 + 0.56 * smoothstep(0.3, 0.7, h);
+    float tilt = 1.0 - max(dot(n, V), 0.0);
+    c += vec3(0.16, 0.3, 0.38) * tilt * tilt * tilt * 1.5;
+    // nắng dệt lưới mảnh dưới đáy nông
+    float net = min(texture2D(tWave, p / 17.0 + sl * 0.12 + uTime * 0.008).a, texture2D(tWave, vec2(p.y, -p.x) / 13.0 + sl * 0.12 - uTime * 0.01).a);
+    c += vec3(0.03, 0.12, 0.105) * smoothstep(0.52, 0.95, net) * shoal * smoothstep(0.5, 5.0, two.x);
+    // nắng phản chiếu thật theo pháp tuyến: một vạt loang loáng ở góc trên bên trái, càng xa vạt càng thưa
+    vec3 L = normalize(vec3(-0.36, 0.76, -0.54)), H = normalize(V + L);
+    float hit = dot(n, H), haze = smoothstep(0.93, 0.995, hit), gleam = smoothstep(0.9955, 0.9988, hit) * smoothstep(3.0, 16.0, two.x);
+    float gust = smoothstep(0.38, 0.74, vnoise(p * 0.05 + vec2(uTime * 0.02, 3.0)) * 0.65 + big * 0.35);
+    c += vec3(0.03, 0.055, 0.065) * haze * (0.3 + gust);
+    c = mix(c, vec3(0.7, 0.72, 0.68), gleam * (0.1 + 0.85 * gust));
+    // ngọn sóng bạc lác đác ngoài khơi
+    float cap = smoothstep(0.66, 0.74, B.r * 0.6 + C.r * 0.4) * smoothstep(0.35, 0.75, D.a * 0.5 + C.a * 0.5) * smoothstep(0.52, 0.8, mid);
+    c = mix(c, vec3(0.5, 0.58, 0.6), cap * 0.6 * (1.0 - shoal));
+    // bọt vỗ bờ đảo: màn sữa mỏng, viền ren trắng thở ra thở vào
+    float beat = sin(uTime * 0.8 + mid * 9.0), lace = texture2D(tWave, p / 9.0 + sl * 0.1 + uTime * 0.006).a * 0.5 + D.a * 0.2 + C.r * 0.3;
+    float e = two.x - 0.55 * beat, rim = smoothstep(1.3, 0.2, e + (0.55 - lace) * 3.0), band = (1.0 - smoothstep(0.0, 2.2, abs(two.x - 4.6 - beat * 1.2))) * smoothstep(0.42, 0.72, lace);
+    c = mix(c, vec3(0.16, 0.44, 0.42), 0.4 * smoothstep(4.0, 0.0, e));
+    c = mix(c, vec3(0.64, 0.72, 0.71), clamp(max(rim, band * 0.32), 0.0, 0.95));
     diffuseColor = vec4(c, veil);`, { transparent: true });
+  m.depthWrite = false;
   // cao hơn đỉnh sóng của bản đồ (cao nhất chừng 0.25 m)
   const x0 = MID.x - HALF_MAP, W = 2 * HALF_MAP + 110, mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, W + 110).rotateX(-Math.PI / 2).translate(x0 + W / 2, 0.28, MID.z), m);
   mesh.receiveShadow = true; mesh.renderOrder = -0.5;
@@ -70,22 +78,25 @@ export function buildWater(scene, field) {
   return { mesh, show };
 }
 
-const N = 46;
+const N = 64;
 const wakeMat = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: shared.uTime, tWave: { value: waveTex() } },
   vertexShader: 'attribute vec3 foam; varying vec3 vF; varying vec2 vP; void main(){ vF = foam; vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   // hai mép sóng rẽ và luồng nước trắng sau đuôi, tan dần thành ren bọt; nước lẫn bọt khí ngả xanh ngọc
   fragmentShader: /* glsl */`uniform float uTime; uniform sampler2D tWave; varying vec3 vF; varying vec2 vP;
     void main(){
-      float across = abs(vF.x), age = vF.y, old = 1.0 - age;
-      vec4 a = texture2D(tWave, vP / 13.0 + uTime * 0.004), b = texture2D(tWave, vec2(vP.y, -vP.x) / 6.1 - uTime * 0.006);
-      float lace = a.a * 0.55 + b.a * 0.45 + (a.r - 0.5) * 0.5;
-      float x = across + (b.r - 0.5) * 0.22;
-      float edge = smoothstep(0.5, 0.84, x) * (1.0 - smoothstep(0.86, 1.0, x)), core = 1.0 - smoothstep(0.05, 0.62, x);
-      float k = (edge * 0.85 + core * 0.8 * old) * vF.z * (0.08 + old * 0.92);
-      float f = smoothstep(0.98 - k * 0.8, 1.3 - k * 0.8, lace + 0.25), soft = (edge * 0.5 + core * 0.75) * vF.z * old * old;
-      vec3 c = mix(vec3(0.03, 0.2, 0.22), vec3(0.62, 0.71, 0.71), f);
-      gl_FragColor = vec4(c, max(f * 0.92, soft * 0.5) * smoothstep(0.0, 0.3, old) * (1.0 - smoothstep(0.96, 1.0, across)));
+      float x = abs(vF.x), old = 1.0 - vF.y;
+      vec2 flow = vec2(texture2D(tWave, vP / 17.0 + uTime * 0.004).r - 0.5, texture2D(tWave, vP.yx / 15.0).r - 0.5);
+      float cloud = texture2D(tWave, vP / 24.0 + flow * 0.12).r * 0.55 + texture2D(tWave, vP.yx / 9.0 + flow * 0.1).r * 0.45;
+      float bead = texture2D(tWave, vP / 7.5 + flow * 0.16 + uTime * 0.005).a * 0.55 + texture2D(tWave, vP.yx / 3.3 - flow * 0.2 - uTime * 0.007).a * 0.45;
+      float speck = texture2D(tWave, vP / 2.6 + flow * 0.3).r * 0.5 + texture2D(tWave, vP.yx / 1.7 - flow * 0.3).r * 0.5;
+      float grain = smoothstep(0.2, 0.8, cloud) * 0.5 + bead * 0.3 + smoothstep(0.25, 0.75, speck) * 0.42;
+      // dày ở sát đuôi và mép ngoài, tan dần thành đám bọt lơ thơ
+      float rim = smoothstep(0.55, 0.88, x), dense = vF.z * (0.1 + 0.9 * old) * (0.55 + 0.4 * rim) * smoothstep(0.0, 0.35, old);
+      float soft = 1.0 - smoothstep(0.86, 1.0, x + (cloud - 0.5) * 0.12);
+      float foam = smoothstep(1.04 - dense * 0.52, 1.25 - dense * 0.52, grain + 0.1), milk = dense * dense * 0.38;
+      vec3 c = mix(vec3(0.13, 0.29, 0.35), vec3(0.72, 0.8, 0.82), foam);
+      gl_FragColor = vec4(c, max(foam * 0.94, milk) * soft);
     }`,
 });
 /** Vệt nước: dải bọt nở dần theo đường tàu đã đi. */
@@ -103,15 +114,49 @@ export class Wake {
   update(dt, p, h, k) {
     const c = Math.cos(h), s = Math.sin(h), at = (d) => [p.x + c * d, p.z + s * d], { L, W } = this;
     for (const q of this.pts) q.t += dt;
-    if ((this.t -= dt) <= 0) { this.t = 0.13; const [x, z] = at(-L * 0.42); this.pts.unshift({ x, z, c, s, k, t: 0 }); if (this.pts.length > N - 4) this.pts.pop(); }
+    if ((this.t -= dt) <= 0) { this.t = 0.13; const [x, z] = at(-L * 0.42); this.pts.unshift({ x, z, c, s, k, t: 0 }); if (this.pts.length > N - 8) this.pts.pop(); }
     let n = 0;
     const row = (x, z, dx, dz, w, age, f) => { for (const e of [-1, 1]) { this.pos.setXYZ(n, x - dz * w * e, 0.33, z + dx * w * e); this.foam.setXYZ(n++, e, age, f); } };
     const f = 0.25 + k * 0.95;
-    row(...at(L * 0.56), c, s, 0.2, 0, f); row(...at(L * 0.3), c, s, W * 0.56 + 0.3, 0, f); row(...at(-L * 0.1), c, s, W * 0.62 + 0.9 * k, 0, f); row(...at(-L * 0.46), c, s, W * 0.52 + 1.1 * k, 0.02, f);
-    for (const q of this.pts) row(q.x, q.z, q.c, q.s, W * 0.5 + 0.9 + q.t * 0.85, Math.min(1, q.t / 4.6), 0.15 + q.k);
+    for (const [d, w] of [[0.56, 0.15], [0.52, W * 0.2], [0.45, W * 0.36], [0.36, W * 0.49 + 0.1], [0.24, W * 0.53 + 0.2 + 0.3 * k]]) row(...at(L * d), c, s, w, 0, f * 0.8); row(...at(-L * 0.1), c, s, W * 0.56 + 0.6 * k, 0, f * 0.85); row(...at(-L * 0.46), c, s, W * 0.52 + 1.1 * k, 0.02, f);
+    for (const q of this.pts) row(q.x, q.z, q.c, q.s, W * 0.52 + 1 + 2.6 * (1 - Math.exp(-q.t * 0.55)), Math.min(1, q.t / 6.6), 0.15 + q.k);
     const last = this.pts.at(-1) ?? { x: p.x, z: p.z, c, s };
     while (n < N * 2) row(last.x, last.z, last.c, last.s, 0, 1, 0);
     this.pos.needsUpdate = this.foam.needsUpdate = true;
   }
   free() { this.mesh.removeFromParent(); this.geo.dispose(); }
+}
+
+const glass = new Map();
+/** Bóng soi dưới nước của một con tàu: chính thân tàu ấy ép phẳng xuống mặt nước về phía máy quay, tối, loang theo sóng. */
+export function reflection(body) {
+  const g = body.clone();
+  g.traverse((o) => {
+    if (!o.isMesh) return;
+    const b = Array.isArray(o.material) ? o.material[0] : o.material, map = b.map ?? null;
+    if (!glass.has(b)) glass.set(b, new THREE.ShaderMaterial({
+      transparent: true, side: THREE.DoubleSide, defines: { ...(map && { PIC: 1 }), ...(o.geometry.attributes.color && { TINT: 1 }) },
+      uniforms: { uTime: shared.uTime, tWave: { value: waveTex() }, pic: { value: map }, base: { value: b.color ?? new THREE.Color(1, 1, 1) } },
+      vertexShader: `uniform float uTime; varying vec2 vT, vP; varying float vH; varying vec3 vC;
+        #ifdef TINT
+        attribute vec3 color;
+        #endif
+        void main(){ vT = uv; vC = vec3(1.0);
+          #ifdef TINT
+          vC = color;
+          #endif
+          vec4 w = modelMatrix * vec4(position, 1.0); float h = w.y + ${SEA.toFixed(2)}; vH = h; w.z += h * 0.72; w.x += (sin(w.z * 0.9 + uTime * 1.6) * 0.22 + sin(w.z * 2.3 - uTime * 2.1) * 0.1) * smoothstep(0.0, 5.0, h);
+          vP = w.xz; w.y = ${(0.32 - SEA).toFixed(2)} - h * 0.0015; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `uniform sampler2D tWave, pic; uniform vec3 base; uniform float uTime; varying vec2 vT, vP; varying float vH; varying vec3 vC;
+        void main(){ if (vH < 0.0) discard; vec3 c = base * vC;
+          #ifdef PIC
+          vec4 t = texture2D(pic, vT); if (t.a < 0.4) discard; c *= t.rgb;
+          #endif
+          float r = texture2D(tWave, vec2(vP.x / 19.0, vP.y / 7.0) + uTime * vec2(0.004, 0.02)).r;
+          if (r < 0.2 + vH * 0.022) discard;
+          gl_FragColor = vec4(c * vec3(0.34, 0.46, 0.5) + vec3(0.004, 0.016, 0.026), 0.62 * exp(-vH * 0.075) * smoothstep(0.2, 0.5, r + 0.1)); }`,
+    }));
+    o.material = glass.get(b); o.castShadow = o.receiveShadow = false; o.renderOrder = -0.45;
+  });
+  return g;
 }

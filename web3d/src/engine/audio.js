@@ -157,7 +157,9 @@ const shots = {};
 /** Tiếng ngắn của hải chiến. kind: 'gun' đại bác, 'hit' đạn vỡ ván, 'splash' đạn rơi xuống nước; vol 0..1. */
 export function seaShot(kind, vol = 1) {
   if (ctx.state !== 'running' || vol < 0.02) return;
-  const [T, make] = { gun: [1.5, (t, w, l) => l * 9 * Math.exp(-t * 4.2) + w * 0.9 * Math.exp(-t * 38) + Math.sin(2 * Math.PI * (58 - 16 * t) * t) * 0.7 * Math.exp(-t * 7)], hit: [0.9, (t, w, l) => (Math.random() < 0.2 ? w : 0) * Math.exp(-t * 7) + w * 0.6 * Math.exp(-t * 30) + l * 5 * Math.exp(-t * 9)], splash: [1, (t, w) => w * 0.4 * Math.min(1, t * 18) * Math.exp(-t * 5)] }[kind];
+  const [T, make] = { gun: [1.5, (t, w, l) => l * 9 * Math.exp(-t * 4.2) + w * 0.9 * Math.exp(-t * 38) + Math.sin(2 * Math.PI * (58 - 16 * t) * t) * 0.7 * Math.exp(-t * 7)], hit: [0.9, (t, w, l) => (Math.random() < 0.2 ? w : 0) * Math.exp(-t * 7) + w * 0.6 * Math.exp(-t * 30) + l * 5 * Math.exp(-t * 9)], splash: [1, (t, w) => w * 0.4 * Math.min(1, t * 18) * Math.exp(-t * 5)],
+    // hải âu: ba tiếng kêu tuột giọng
+    gull: [1.3, (t) => { const n = Math.floor(t / 0.42), q = t - n * 0.42, f = (1500 - n * 130) * q - 900 * q * q; return n > 2 || q > 0.34 ? 0 : (Math.sin(2 * Math.PI * f) + 0.5 * Math.sin(2 * Math.PI * 2 * f) + 0.3 * Math.sin(2 * Math.PI * 3 * f)) * 0.3 * Math.min(1, q * 25) * Math.min(1, (0.34 - q) * 9); }] }[kind];
   if (!shots[kind]) {
     const n = Math.floor(ctx.sampleRate * T), d = (shots[kind] = ctx.createBuffer(1, n, ctx.sampleRate)).getChannelData(0);
     let low = 0;
@@ -165,7 +167,7 @@ export function seaShot(kind, vol = 1) {
   }
   const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
   src.buffer = shots[kind]; src.playbackRate.value = 0.85 + Math.random() * 0.3;
-  f.type = 'lowpass'; f.frequency.value = kind === 'splash' ? 2600 : 1400 + 5000 * vol;
+  f.type = 'lowpass'; f.frequency.value = kind === 'gull' ? 5200 : kind === 'splash' ? 2600 : 1400 + 5000 * vol;
   g.gain.value = 0.5 * vol;
   src.connect(f).connect(g).connect(master);
   src.start();

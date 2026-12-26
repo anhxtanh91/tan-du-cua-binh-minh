@@ -1,5 +1,6 @@
-// Hiệu ứng hải chiến: cụm khói tròn tô viền, đạn đại bác, cột nước, mảnh ván, chim hải âu, hàng trôi.
+// Hiệu ứng hải chiến: cụm khói tròn tô viền, đạn đại bác, cột nước, mảnh ván, hàng trôi.
 import * as THREE from 'three';
+import { Gulls } from './gulls.js';
 import { Props } from '../map/props.js';
 
 const PI = Math.PI;
@@ -42,7 +43,7 @@ export class Fx {
     this.hotMat = new THREE.MeshStandardMaterial({ color: 0x2a1512, emissive: 0xc8401a, emissiveIntensity: 1.2 });
     this.plankGeo = new THREE.BoxGeometry(1.1, 0.12, 0.28); this.plankMat = new THREE.MeshLambertMaterial({ color: 0x8a5f36 });
     this.planks = [];
-    this.gulls = this.flock(16);
+    this.gulls = new Gulls(scene);
   }
   /** Một hình khói, lửa… quay mặt về máy quay. o: {s0, s1: cỡ đầu, cuối, life, v: vận tốc, grow, a: độ đục, spin, wait} */
   puff(kind, x, y, z, o = {}) {
@@ -98,13 +99,7 @@ export class Fx {
   }
   /** Vành ngắm nằm trên mặt nước. */
   disc(col) { const m = new THREE.Mesh(Fx.disc ??= new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: arts().mark, transparent: true, depthWrite: false, color: col })); m.renderOrder = 2; m.visible = false; this.scene.add(m); return m; }
-  /** Chim hải âu lượn vòng quanh điểm nhìn. */
-  flock(n) {
-    const wing = (up) => draw(48, 24, (c) => { c.strokeStyle = '#59646e'; c.lineCap = 'round'; const w = (l, col) => { c.strokeStyle = col; c.lineWidth = l; c.beginPath(); c.moveTo(3, up ? 4 : 15); c.quadraticCurveTo(14, up ? 9 : 5, 24, 14); c.quadraticCurveTo(34, up ? 9 : 5, 45, up ? 4 : 15); c.stroke(); }; w(6, '#6c7780'); w(4, '#fbfdfc'); c.fillStyle = '#fbfdfc'; c.beginPath(); c.ellipse(24, 15, 3, 5, 0, 0, 7); c.fill(); c.fillStyle = '#e8a33a'; c.fillRect(23, 19, 2, 3); });
-    const mats = [0, 1].map((u) => new THREE.SpriteMaterial({ map: wing(u), transparent: true, depthWrite: false }));
-    return Array.from({ length: n }, (_, i) => { const s = new THREE.Sprite(mats[0]); s.scale.set(2.5, 1.25, 1); s.renderOrder = 7; this.scene.add(s); return { s, mats, a: Math.random() * 6.28, r: 14 + Math.random() * 42, w: (0.12 + Math.random() * 0.14) * (i % 2 ? 1 : -1), h: 13 + Math.random() * 7, ox: (Math.random() - 0.5) * 70, oz: (Math.random() - 0.5) * 50, x: null, z: 0 }; });
-  }
-  update(dt, eye, time) {
+  update(dt, eye, time, ship) {
     for (let i = this.trails.length - 1; i >= 0; i--) {
       const q = this.trails[i]; q.m.visible = q.pts.length > 1; if (q.m.visible) this.comet(q, dt);
       if (q.done && (!q.pts.length || q.pts[0].t > TAIL)) { q.m.removeFromParent(); q.g.removeFromParent(); this.trails.splice(i, 1); this.spare.push(q); }
@@ -121,12 +116,7 @@ export class Fx {
     }
     for (let i = this.flat.length - 1; i >= 0; i--) { const q = this.flat[i]; q.t += dt; const k = q.t / q.life; if (k >= 1) { q.m.removeFromParent(); q.m.material.dispose(); this.flat.splice(i, 1); continue; } q.m.scale.setScalar(q.r0 + (q.r1 - q.r0) * (q.keep ? k : 1 - (1 - k) ** 2)); q.m.material.opacity = q.keep ? 0.82 + 0.18 * Math.sin(q.t * 14) : 0.8 * (1 - k); }
     for (let i = this.planks.length - 1; i >= 0; i--) { const q = this.planks[i]; q.t += dt; if (q.t > 4) { q.m.removeFromParent(); this.planks.splice(i, 1); continue; } if (q.m.position.y > 0.1 || q.v.y > 0) { q.v.y -= 18 * dt; q.m.position.addScaledVector(q.v, dt); q.m.rotation.set(q.r * q.t, q.t * 3, q.r); } else { q.m.position.y = q.t > 3 ? -(q.t - 3) * 0.4 : 0.08; q.m.rotation.set(0, q.r, 0); } }
-    for (const b of this.gulls) {
-      b.a += b.w * dt;
-      b.x ??= eye.x; if (Math.abs(eye.x - b.x) > 95) b.x = eye.x + Math.sign(eye.x - b.x) * 90; if (b.z0 === undefined || Math.abs(eye.z - b.z0) > 80) b.z0 = eye.z;
-      b.s.position.set(b.x + b.ox + Math.cos(b.a) * b.r, b.h + Math.sin(time + b.r), b.z0 + b.oz + Math.sin(b.a) * b.r * 0.7);
-      b.s.material = b.mats[Math.sin(time * 5 + b.r * 9) > 0.2 && Math.sin(time * 0.7 + b.r) > -0.3 ? 1 : 0];
-    }
+    this.gulls.update(dt, eye, time, ship);
   }
 }
 

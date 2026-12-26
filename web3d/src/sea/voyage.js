@@ -200,7 +200,7 @@ export class Voyage {
       this.bump(); this.fly(dt); this.mortar(dt); this.gather(dt);
       for (const f of [...this.foes]) if (f.sunk > 5.5) this.scrap(f);
       for (const b of this.bands) if (b.gone > -1e3 && this.t - b.gone > 110 && Math.hypot(b.x - this.me.pos.x, b.z - this.me.pos.z) > 175) { b.gone = -1e3; this.muster(b); }
-      this.fx.update(dt, this.look, this.t);
+      this.fx.update(dt, this.look, this.t, this.me);
     }
     shared.uCutR.value = 0.001;         // đang ở trên tàu thì không khoét lỗ nhìn xuyên quanh Kael
     this.water.show.value = ease(this.k);

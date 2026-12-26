@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { shared } from '../materials.js';
 import { HULLS, shipModel } from './ships.js';
 import { HALF_MAP, MID, seaward, shoreAt } from './islands.js';
-import { Wake } from './water.js';
+import { Wake, reflection } from './water.js';
 
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const out = new THREE.Vector2();
@@ -17,6 +17,7 @@ export class Vessel {
     this.tilt = 0; this.kick = 0; this.wait = k.reload * (0.4 + Math.random() * 0.6); this.phase = Math.random() * 6;
     this.mesh = new THREE.Group(); this.body = shipModel(id).make(); this.mesh.add(this.body);
     scene.add(this.mesh);
+    this.glass = new THREE.Group(); this.glass.add(reflection(this.body)); scene.add(this.glass);
     this.wake = new Wake(scene, this.L, this.W);
     this.pose(0);
   }
@@ -56,10 +57,11 @@ export class Vessel {
     if (this.sunk !== undefined) { const s = this.sunk; y -= s * s * 0.42 * (this.H / 3); roll += Math.min(1.1, s * 0.22) * this.side; pitch -= Math.min(0.5, s * 0.1); }
     mesh.position.set(this.pos.x, 0, this.pos.z); mesh.rotation.y = -this.h;
     body.position.y = y; body.rotation.set(roll, 0, pitch);
+    const g = this.glass, b = g.children[0]; g.visible = mesh.visible; g.position.copy(mesh.position); g.rotation.y = mesh.rotation.y; b.position.copy(body.position); b.rotation.copy(body.rotation);
     this.wake.update(dt, this.pos, this.h, this.sunk === undefined ? Math.min(1, this.v / 10) : 0);
   }
   /** Điểm (x, z) có nằm trong thân tàu không (bầu dục, nới thêm r). */
   inside(x, z, r = 0.4) { const dx = x - this.pos.x, dz = z - this.pos.z, c = Math.cos(this.h), s = Math.sin(this.h), a = (dx * c + dz * s) / (this.L / 2 + r), b = (-dx * s + dz * c) / (this.W / 2 + r); return a * a + b * b < 1; }
   sink() { this.sunk = 0; this.side = Math.random() < 0.5 ? -1 : 1; }
-  free() { this.mesh.removeFromParent(); this.wake.free(); }
+  free() { this.mesh.removeFromParent(); this.glass.removeFromParent(); this.wake.free(); }
 }
