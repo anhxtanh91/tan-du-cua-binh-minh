@@ -29,7 +29,7 @@ export const SIDE_THINGS = [
   { id: 'nắp hầm', piece: 'nắp hầm', at: (c) => ({ x: c.lh.x + 9.5, z: c.lh.z + 9 }), when: () => at('dầu') >= 1, get goal() { return at('dầu') === 1 ? undefined : false; }, text: 'Mở nắp hầm', act: (c) => at('dầu') >= 2 ? c.say([K, 'Kho trống rồi.']) : c.enter('lh_cellar'), show: () => true },
   { id: 'lên hầm', zone: 'lh_cellar', at: [3, 2], when: () => at('dầu') !== 1, text: 'Leo lên mặt đất', goal: false, act: (c) => c.leave({ x: c.lh.x + 9.5, z: c.lh.z + 11 }, 'Hải Đăng Bình Minh') },
   { id: 'miệng hang', piece: 'miệng hang', at: () => ({ x: -140, z: -91 }), solid: [[0, -1.9, 7.6, 3, 3]], show: () => true, when: () => at('sổ') >= 1, get goal() { return at('sổ') === 1 ? undefined : false; }, r: 3.2, tip: 1.5, text: 'Vào hang', act: (c) => c.enter('sea_cave') },
-  { id: 'ra hang', zone: 'sea_cave', at: [4.4, 3], when: () => true, goal: false, text: 'Ra ngoài bãi cát', act: (c) => c.leave({ x: -140, z: -88 }, 'Bờ Biển Phía Nam') },
+  { id: 'ra hang', zone: 'sea_cave', at: [4.4, 3], when: () => true, goal: false, text: 'Ra ngoài bãi cát', act: (c) => { const q = c.thing('miệng hang'); return c.leave({ x: q.x, z: q.z + 3 }, 'Bờ Biển Phía Nam'); } },
   { id: 'hộp chì', zone: 'sea_cave', at: [1.9, -0.1], tip: 0.7, when: () => at('sổ') === 1, text: 'Phá khóa hộp chì', act: (c) => leadBox(c) },
   { id: 'kiếm gãy', piece: 'hòm sắt', at: (c) => { const p = c.deck(50, -8.6); return { ...p, y: 1.4 }; }, when: () => over('sổ', 'RETURNED_MANIFEST_PUBLIC') && !g('sword'), text: 'Lục chòi bỏ trống của Doran', act: (c) => { s('sword', true); S.give_item('item_flagship_broken_sword'); c.save(); } },
   { id: 'dây chuyền', piece: 'dây chuyền', at: (c) => ({ x: c.lh.x - 5.6, z: c.lh.z + 5.4 }), tip: 0.8, show: () => at('hứa') === 1, when: () => at('hứa') === 1, text: 'Nhặt mặt dây chuyền san hô trắng', act: (c) => { S.give_item('item_white_coral_pendant'); step('hứa', 2); c.save(); } },
@@ -42,8 +42,8 @@ export const SIDE_THINGS = [
 export function sideTick(c, pos, dt, room) {
   if (c.live) return;
   if (!room && at('chuông') === 1 && !g('bell')) {
-    const d = dist(WRECK, pos);
-    if (!c.foes.length && d < 26) for (const [x, z] of [[-3.2, 3.6], [1.2, 4.6], [5, 3.2]]) c.foe('san hô', WRECK.x + x, WRECK.z + z);
+    const W = c.thing('xác tàu'), d = dist(W, pos);
+    if (!c.foes.length && d < 26) for (const [x, z] of [[-3.2, 3.6], [1.2, 4.6], [5, 3.2]]) c.foe('san hô', W.x + x, W.z + z);
     if (c.foes.length && !c.alive) { s('bell', true); c.h._toast('Bãi đá đã yên. Mở hòm sắt cạnh xác tàu.'); }
     if (c.foes.length && d > 55) c.clear();
   }

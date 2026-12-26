@@ -197,6 +197,8 @@ export class Chapter1 {
     this.input(new InputEventKey(e.code));
   }
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
+  /** Những chỗ đứng khai trong mã mà F2 dời được (map/spots.js), gom từ mọi hệ thống. */
+  places() { return [this.gates, this.ch2, this.harbour, this.horses, this.realm].flatMap((q) => q.places()); }
   openEditor() {
     const h = this.host, out = h.OUTDOOR_ZONES.includes(h._cur_zone);
     if (out && !h._cinematic_lock && !this.hud.is_busy() && !this.fishing.visible && !tree.paused) { if (this.horses.busy) { this.g.ui.toast('Xuống ngựa rồi ấn F2 để vào chế độ xây dựng'); return; } Voyage.field = null; this.editor.enter(); return; }

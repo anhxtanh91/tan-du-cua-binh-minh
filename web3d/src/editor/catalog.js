@@ -21,6 +21,10 @@ export const CATALOG = [
     ['Cầu gỗ dài', 'woods|-71.4|-3.4|-1|202'], ['Cầu gỗ dọc', 'woods|-82.8|-3.4|15.4|181'], ['Bậc thang gỗ', 'village|0|-0.1|6.1|1'], ['Mỏm đất có thông', '|53.9|-0.5|-12.1|13'], ['Mỏm đất cao', '|48.9|-0.5|34|13'],
     ['Cột đèn', 'village|22.1|1.4|0.3|2'], ['Ghế dài', 'village|-3.4|1.4|-2.1|11'], ['Dây phơi đồ', 'village|-2.2|1.4|-10.4|1'], ['Rương gỗ', 'village|-17.2|1.4|9.8|1'], ['Thùng ong', 'village|37|0|25.1|1'],
   ]],
+  ['Đảo ngoài khơi (hải chiến)', [['Đảo vách đá có nhà', 'đảo:cliff|28|0.9|2'], ['Đảo có hải đăng', 'đảo:cliff|30|1|3'], ['Đảo cọ', 'đảo:palm|24|0.9|2'], ['Đảo cọ có rương', 'đảo:palm|26|0.8|5'], ['Rạn đá, san hô', 'đảo:rock|15|1|4']]],
+  ['Chặn đường theo cốt truyện', [
+    ['Dải sương', 'sương:chắn'], ['Cầu gãy nhịp giữa', 'xây:cầu gãy'], ['Lính gác', 'người:guard1'], ['Lính gác 2', 'người:guard2'], ['Lính giáp nặng', 'người:iron_guard'], ['Đống đá hộc', 'xây:đá hộc'], ['Đèn Elf đã tắt', 'xây:đèn tắt'], ['Cờ đen', 'xây:cờ đen'], ['Thùng thuốc nổ', 'xây:thùng nổ'],
+  ]],
   ['Vật chắn đường', [
     ['Đá tảng to', 'xây:đá tảng'], ['Đá tảng phủ rêu', 'xây:đá tảng rêu'], ['Đống đá tảng', 'xây:đống đá tảng'], ['Dãy đá chắn đường', 'xây:dãy đá 4'], ['Dãy đá chắn dài', 'xây:dãy đá 8'],
     ['Đất đá lở từ núi', 'xây:lở núi'], ['Đất đá lở từ núi, rộng', 'xây:lở núi rộng'], ['Đất đá sạt lở', 'xây:sạt lở 5'], ['Đất đá sạt lở rộng', 'xây:sạt lở 9'], ['Hố sụp', 'xây:hố sụp'], ['Đường sụp', 'xây:đường sụp'], ['Cây to đổ ngang', 'xây:cây đổ'],

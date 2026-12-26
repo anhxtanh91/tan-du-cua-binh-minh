@@ -56,7 +56,7 @@ export function mainTick(c, pos, dt, room) {
       if (cap.on && (dist(cap, pos) < 8 || dist(cart, pos) < 5.5)) { patrol(c); return; }
     }
     if (route() === 'STOPPED' && dist(c.thing('lưới'), pos) > 24 && pos.x < 0) { s('route', 'FOREST_EDGE'); c.save(); }
-    if (route() !== 'HARBOR' && Math.hypot(pos.x + 97, pos.z + 179) < 9) { harbour(c); return; }
+    if (route() !== 'HARBOR' && dist(c.thing('lửa'), pos) < 9.5) { harbour(c); return; }
   }
   if (room?.id === 'lh_top' && stage() === 1) { orin(c); return; }
   // tiếng rít vọng từ ngọn tháp

@@ -5,7 +5,8 @@ import { SaveManager } from '../ch1/saveManager.js';
 import { horseSound } from '../engine/audio.js';
 import { Actor, dist } from '../map/actor.js';
 import { HERDER, MAX_OWN, STABLES, TRACKS, TRAITS, pool } from './data.js';
-import { Herds } from './herds.js';
+import { spot, spots } from '../map/spots.js';
+import { Herds, horsePlaces } from './herds.js';
 import { Carrots } from './carrots.js';
 import { Fear } from './fear.js';
 import { HorseHud } from './hud.js';
@@ -26,6 +27,9 @@ export class Horses {
     this.keepers = STABLES.map((t) => ({ t, a: new Actor(this.h, t.keeper) }));
     this.hosts = TRACKS.map((t) => ({ t, a: new Actor(this.h, t.host) }));
   }
+  /** Người giữ ngựa, người ghi danh và bầy ngựa hoang, F2 dời được (map/spots.js). */
+  places() { return [...this.keepers.map(({ t, a }) => ({ id: `chuồng/${t.id}`, name: a.name, sheet: a.sheet, big: a.big, x: t.keeper.x, z: t.keeper.z, note: t.name })), ...this.hosts.map(({ t, a }) => ({ id: `đua/${t.id}`, name: a.name, sheet: a.sheet, big: a.big, x: t.host.x, z: t.host.z, note: t.name })), ...horsePlaces()]; }
+  resettle() { this.moved = spots.version; for (const { t, a } of this.keepers) Object.assign(a, spot(`chuồng/${t.id}`, t.keeper.x, t.keeper.z)); for (const { t, a } of this.hosts) Object.assign(a, spot(`đua/${t.id}`, t.host.x, t.host.z)); this.herds.clear(); }
   course(t) { if (!this.courses.has(t)) this.courses.set(t, courseOf(t)); return this.courses.get(t); }
   /** Có đang nắm quyền điều khiển Kael không. */
   get busy() { return this.riding.on || !!this.taming; }
@@ -45,6 +49,7 @@ export class Horses {
   update(dt, pos, out, busy) {
     this.near = null;
     const { riding: R, hud, h } = this;
+    if (this.moved !== spots.version) this.resettle();
     this.root.visible = out; hud.el.style.display = out && !h._cinematic_lock ? '' : 'none';
     if (!out || (h._cinematic_lock && !this.race)) { if (R.on) R.dismount(); if (this.taming) { this.taming.done = -1; this.taming.end(false); } }
     if (!out) { this.herds.clear(); R.sendAway(); this.pens.clear(); this.carrots.clear(); for (const { a } of [...this.hosts, ...this.keepers]) a.draw(0, false); return; }

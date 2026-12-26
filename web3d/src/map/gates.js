@@ -1,5 +1,5 @@
 // Chặn đường theo cốt truyện: Kael chỉ sang được vùng (zones.js) đã mở. Đi bộ, lướt hay cưỡi ngựa đều dừng ở ranh giới; mỗi chỗ qua lại có lý do riêng:
-// rào và lính ở phía bắc làng, cầu đá gãy phía tây làng, sương Blackmist, lính canh cầu, đá lở. Làm xong nhiệm vụ mở đường (roads.js) thì vật chắn được dọn đi.
+// rào và lính ở phía bắc làng, cầu đá gãy phía tây làng, sương Blackmist, lính canh cầu, đá lở. Tất cả là vật trên bản đồ mang khoá `n` (gateKit.js), sửa được bằng F2; làm xong nhiệm vụ mở đường (roads.js) thì chúng biến đi.
 // Chỉ chặn chiều đi tới vùng sau, nên bản lưu cũ đang đứng trong vùng chưa mở vẫn đi lại và trở về được.
 import * as THREE from 'three';
 import { Color, Dict, Rect2, Vector2, Vector3 } from '../ch1/gd.js';
@@ -7,18 +7,19 @@ import { SaveManager as S } from '../ch1/saveManager.js';
 import { model } from '../ch2/rooms.js';
 import { Actor, dist } from './actor.js';
 import { buildProp } from './props.js';
+import { spot, spots } from './spots.js';
 import { ROADS, mask, openZone, ready, setMask, setStep, step, zoneOpen } from './roads.js';
-import { TOWN, buildTown } from './town.js';
+import { TOWN } from './town.js';
 import { MOBS } from './worldMap.js';
-import { MIST_LINE, PASS, ZONES, zoneAt } from './zones.js';
+import { ZONES, freed, zoneAt } from './zones.js';
 
 const FAR = 150, FREE = 'tdbm_mo_het_vung';
 /** Ô "Mở mọi vùng" của F2: chỉ để thử, nhớ theo trình duyệt chứ không vào bản lưu. */
 export const roam = { get on() { try { return localStorage.getItem(FREE) === '1'; } catch { return false; } }, set on(v) { try { if (v) localStorage.setItem(FREE, '1'); else localStorage.removeItem(FREE); } catch { /* trình duyệt chặn lưu trữ */ } } };
 
-const locked = (n) => !zoneOpen(n) && !roam.on;
+const locked = (n) => !zoneOpen(n) && !roam.on && !freed.has(n);
 
-const SOLDIER = 'Lính gác Aurelia', PORT = 'Lính Aethelport', DEG = Math.PI / 180;
+const DEG = Math.PI / 180;
 export const GATE_SHEETS = ['guard1', 'guard2', 'smith', 'elder_f', 'elder_m', 'thrain', 'iron_guard'];
 /** Kael chạm ranh giới giữa hai vùng, ở chỗ không có ai để nói. */
 const WHY = {
@@ -27,71 +28,24 @@ const WHY = {
 };
 const LOST = ['Sương đặc quánh. Kael đi một hồi lâu, rồi lại thấy mình ở đúng chỗ cũ.', 'Có tiếng lá xì xào như ai đang nói. Sương lại đưa Kael quay ra.', 'Rừng Blackmist không cho người lạ vào.'];
 
-/** Người đứng canh: [id, tên, hình, x, z, vùng bị chặn, lời khi còn chặn, lời khi đã mở (không có thì người ấy rời đi)]. */
-const GUARDS = [
-  ['bắc 1', 'Lính gác cổng bắc', 'guard1', 62.8, -60.2, 2, ['Trưởng làng Maren ra lệnh đóng cổng bắc. Trong làng còn người mất tích, chưa ai được đi.', 'Đêm xuống lũ quái kéo ra đầy đồng. Lo cho xong chuyện trong làng đã.'], ['Cổng mở rồi. Đi đường cẩn thận.']],
-  ['bắc 2', 'Lính gác trẻ', 'guard2', 69.2, -60.2, 2, ['Tôi cũng muốn ra ngoài kia lắm. Nhưng lệnh là lệnh.'], ['Chốt lính của trấn ở ngay phía trước đấy.']],
-];
-/** Chốt ở đầu cầu: [chỗ gần cây cầu, vùng bị chặn, vật chắn, người canh, cầu gãy nhịp giữa]. Vật chắn đứng ở đầu cầu phía vùng thấp hơn. */
-const BRIDGES = [
-  [92.5, 33.1, 3, ['tường ván'], '', true],
-  [596, -558, 5, ['tường ván', 'cọc nhọn'], SOLDIER], [607, -631, 5, ['tường ván', 'cọc nhọn'], SOLDIER], [472, 84, 5, ['tường ván', 'cọc nhọn'], SOLDIER], [1028, -963, 5, ['tường ván', 'cọc nhọn'], SOLDIER], [1056, -975, 5, ['tường ván', 'cọc nhọn'], SOLDIER],
-  [1302, -1521, 6, ['sạt lở 9']], [2661, -959, 7, ['tường ván', 'cọc nhọn'], PORT],
-];
-const ORDERS = { [SOLDIER]: ['Không có giấy của kinh đô thì không được qua cầu.', 'Vua Aldric lệnh phong toả Sông Gương. Quay lại trấn đi.'], [PORT]: ['Bên kia là đất quỷ. Chúng tôi đứng đây để không thứ gì sang được, cả hai chiều.', 'Không ai qua Sông Đen mà quay về cả.'] };
-/** Dãy đá lấp chỗ hở: [x0, z0, x1, z1, vùng bị chặn]. */
-const ROCKS = [[1184, PASS, 1264, PASS, 6], [1786, 8, 1786, 60, 6], [1294, -1612, 1294, -1650, 6], [2639, -1702, 2639, -1735, 7]];
-/** Dải sương: [các điểm, vùng bị chặn]. */
-const MISTS = [[MIST_LINE, 4], [[[177, -446], [184, -471], [188, -500]], 4], [[[287, -780], [293, -803], [296, -830]], 4], [[[404, -1420], [423, -1451], [430, -1500]], 4]];
-/** Rào phía bắc làng, chừa cổng cho con đường. */
-const FENCE = { z: -62, x0: 46, x1: 118, gate: 66, half: 2.6 };
-
-/** Đồ của nhiệm vụ mở đường và cây cầu gãy nhịp giữa (cùng cỡ với cầu đá 7 trong town.js). */
-const THINGS = {
-  'cầu gãy': model((k) => {
-    for (const e of [-1, 1]) {
-      for (const [x, y, a] of [[3.05, 0.1, 0.12], [2.35, 0.24, 0.2], [1.7, 0.3, -0.06]]) { k.box('rock', e * x, y - 1.3, 0, 0.7, 1.4, 2.2, { rz: e * -a, t: 0.92 }); if (x > 2) for (const z of [-1, 1]) k.box('rock', e * x, y, z * 0.98, 0.7, 0.55, 0.28, { rz: e * -a, t: 0.98 }); }
-      k.lump('rock', e * 1.25, -0.05, 0.4, 0.4, 0.34, 0.5, { rough: 0.6, seed: 3 + e, t: 0.85 }); k.lump('rock', e * 1.2, -0.15, -0.6, 0.45, 0.4, 0.4, { rough: 0.6, seed: 6 + e, t: 0.8 });
-      for (const z of [-1, 1]) k.box('rock', e * 3.4, -0.4, z * 1.03, 0.44, 1.35, 0.44, { t: 1.05 });
-    }
-    for (const [x, z, r] of [[0.3, 0.3, 0.6], [-0.5, -0.5, 0.5], [0.1, 1.5, 0.42], [-0.3, -1.6, 0.4]]) k.lump('rock', x, -0.75, z, r, r * 0.8, r, { rough: 0.6, seed: r * 20, t: 0.75 });
-  }),
-  'đá hộc': model((k) => { for (const [x, y, z, a] of [[-0.45, 0, 0, 0.1], [0.45, 0, 0.05, -0.15], [0, 0, 0.55, 0.05], [0, 0.42, 0.15, 0.3]]) k.box('pale', x, y, z, 0.8, 0.42, 0.5, { ry: a, t: 0.95 }); }),
-  'dây chão': model((k) => { for (let i = 0; i < 4; i++) k.lathe('#b99a62', 0, i * 0.13, 0, [[0.28, 0], [0.5, 0], [0.55, 0.07], [0.5, 0.14], [0.28, 0.14]], { n: 14, t: 0.8 + (i % 2) * 0.15 }); }),
-  'hòm đinh': model((k) => { k.crate(0, 0, 0, 0.75, 0.2); for (let i = 0; i < 7; i++) k.box('#8d949c', -0.2 + (i % 4) * 0.13, 0.75, -0.12 + (i % 3) * 0.12, 0.05, 0.16, 0.05, { rz: (i % 3) - 1 }); }),
-  'đèn tắt': model((k) => { k.box('rock', 0, 0, 0, 0.7, 0.3, 0.7, { t: 0.8 }); k.bar('log', [0, 0.3, 0], [0, 2, 0], 0.08); k.box('#3a3f46', 0, 1.95, 0, 0.42, 0.5, 0.42); k.lathe('#2b2f35', 0, 2.45, 0, [[0.36, 0], [0.05, 0.3]], { n: 4 }); }),
-  'hòm ấn': model((k) => { k.box('plank', 0, 0, 0, 0.9, 0.42, 0.55, { grain: 1, t: 0.7 }); k.box('plank', 0, 0.42, 0, 0.94, 0.16, 0.6, { grain: 1, t: 0.85 }); k.box('#cfd8e0', 0, 0.3, 0.29, 0.2, 0.2, 0.05); }),
-  'thùng nổ': model((k) => { k.lathe('#8d3b2c', 0, 0, 0, [[0.3, 0], [0.38, 0.35], [0.38, 0.55], [0.3, 0.9], [0, 0.9]], { n: 12 }); for (const y of [0.2, 0.66]) k.lathe('#3a3f46', 0, y, 0, [[0.38, 0], [0.4, 0.04], [0.38, 0.09]], { n: 12 }); k.bar('#d8c48a', [0, 0.9, 0], [0.12, 1.15, 0.05], 0.025); }),
-  'ngòi nổ': model((k) => { for (const [x, z] of [[-0.45, 0], [0.45, 0.05], [0, -0.5]]) k.lathe('#8d3b2c', x, 0, z, [[0.3, 0], [0.38, 0.35], [0.38, 0.55], [0.3, 0.9], [0, 0.9]], { n: 12 }); k.bar('#d8c48a', [0, 0.9, 0], [0.5, 0.05, 1.4], 0.03); }),
-  'cờ đen': model((k) => { k.bar('log', [0, 0, 0], [0, 3.1, 0], 0.07); k.slab('cloth', [[0.05, 0], [1.3, 0.12], [1.05, 0.5], [1.35, 0.95], [0.05, 1.1]], 0, 0.04, { y: 1.9, t: '#3a2348' }); k.lump('rock', 0, 0.05, 0, 0.4, 0.25, 0.4, { rough: 0.5, t: 0.7 }); }),
+/** Lời của người đứng canh, theo khoá `w` của vật `người:…`: tên, no: khi còn chặn, yes: khi đã mở (không có thì người ấy rời đi). */
+const POSTS = {
+  'bắc 1': { name: 'Lính gác cổng bắc', no: ['Trưởng làng Maren ra lệnh đóng cổng bắc. Trong làng còn người mất tích, chưa ai được đi.', 'Đêm xuống lũ quái kéo ra đầy đồng. Lo cho xong chuyện trong làng đã.'], yes: ['Cổng mở rồi. Đi đường cẩn thận.'] },
+  'bắc 2': { name: 'Lính gác trẻ', no: ['Tôi cũng muốn ra ngoài kia lắm. Nhưng lệnh là lệnh.'], yes: ['Chốt lính của trấn ở ngay phía trước đấy.'] },
+  aurelia: { name: 'Lính gác Aurelia', no: ['Không có giấy của kinh đô thì không được qua cầu.', 'Vua Aldric lệnh phong toả Sông Gương. Quay lại trấn đi.'] },
+  aethelport: { name: 'Lính Aethelport', no: ['Bên kia là đất quỷ. Chúng tôi đứng đây để không thứ gì sang được, cả hai chiều.', 'Không ai qua Sông Đen mà quay về cả.'] },
 };
+/** Người canh đặt thêm bằng F2. */
+const POST = { name: 'Lính gác', no: ['Đường này chưa đi được. Quay lại sau nhé.'], yes: ['Đi đường cẩn thận.'] };
 
-const box = (x, z, ry, w, d, h = 3) => ({ inv: new THREE.Matrix4().makeRotationY(ry).setPosition(x, h / 2, z).invert(), half: { x: w / 2, y: h / 2 + 1, z: d / 2 } });
-const kits = new Map();
-const prop = (id) => { if (THINGS[id]) return THINGS[id](); if (!kits.has(id)) kits.set(id, buildTown(TOWN + id) ?? buildProp(TOWN + id)); return kits.get(id).make(); };
-
-/** Một dải sương: nhiều cụm mờ chồng lên nhau, trôi rất chậm. */
-class Mist {
-  constructor(line, tex) {
-    const at = [];
-    for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 2.6), nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L; for (let k = 0; k < n; k++) for (const s of [-6, -2, 2, 6]) { const r = (q) => { const v = Math.sin((i * 71 + k * 13 + s) * q) * 43758.5; return v - Math.floor(v); }, t = (k + r(1.7)) / n, o = s + (r(2.3) - 0.5) * 4; at.push([a[0] + (b[0] - a[0]) * t + nx * o, a[1] + (b[1] - a[1]) * t + nz * o, 7 + r(3.1) * 5, r(4.7) * 6.28]); } }
-    this.at = at; this.m = new THREE.Matrix4();
-    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 0.55).translate(0, 0.2, 0).rotateX(-0.35), new THREE.MeshLambertMaterial({ map: tex, color: '#dfe8ea', transparent: true, opacity: 0.34, depthWrite: false, fog: true }), at.length);
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.t = 0; this.update(0);
-  }
-  update(dt) { this.t += dt; this.at.forEach(([x, z, s, p], i) => { this.mesh.setMatrixAt(i, this.m.makeScale(s, s, 1).setPosition(x + Math.sin(this.t * 0.22 + p) * 1.6, 0.4 + Math.sin(this.t * 0.3 + p * 2) * 0.25, z)); }); this.mesh.instanceMatrix.needsUpdate = true; }
-}
-function puff() {
-  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 128;
-  for (let i = 0; i < 26; i++) { const r = 14 + ((i * 37) % 22), a = i * 2.4, d = (i / 26) * 34, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d * 0.8, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(255,255,255,.3)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
+const BROKEN = `${TOWN}cầu gãy`, box = (x, z, ry, w, d, h = 3, y = 0) => ({ inv: new THREE.Matrix4().makeRotationY(ry).setPosition(x, y + h / 2, z).invert(), half: { x: w / 2, y: h / 2 + 1, z: d / 2 } });
+const kits = new Map(), prop = (id) => { if (!kits.has(id)) kits.set(id, buildProp(TOWN + id)); return kits.get(id).make(); };
 
 export class Gates {
   constructor(ch) {
     this.ch = ch; this.h = ch.host; this.near = null; this.walls = []; this.foes = []; this.hit = null; this.quiet = 0; this.turn = 0; this.seen = null; this.live = false;
     this.root = new THREE.Group(); this.root.name = 'chỗ chặn đường'; ch.world.zoneGroup('').add(this.root);
-    this.people = []; this.hidden = []; this.zoneAt = zoneAt;
+    this.people = []; this.hidden = []; this.zoneAt = zoneAt; ch.host.gates = this;
     this.pin = model((k) => { k.lathe('gilt', 0, 0, 0, [[0, 0], [0.2, 0.32], [0, 0.72]], { n: 4 }); })(); this.pin.scale.setScalar(0.8); this.pin.visible = false; ch.scene.add(this.pin);
     ch.host._player.border = (x, z) => this.stops(x, z);
   }
@@ -108,53 +62,56 @@ export class Gates {
   shut(x, z) { return locked(zoneAt(x, z)); }
 
   // ------------------------------------------------------------ dựng
-  sign() { return [2, 3, 4, 5, 6, 7].map((n) => `${+locked(n)}${step(n)}.${mask(n)}${+(n > 2 && ready(n))}`).join() + this.ch.map.objects.length; }
+  sign() { return [2, 3, 4, 5, 6, 7].map((n) => `${+locked(n)}${step(n)}.${mask(n)}${+(n > 2 && ready(n))}`).join() + `|${this.ch.map.rev}|${spots.version}`; }
   ground(x, z) { return this.ch.physics.groundAt(x, z, 3, 3) ?? 0; }
-  put(id, x, z, ry, w, d, s = 1, n = 0) {
-    const m = prop(id); m.position.set(x, this.ground(x, z), z); m.rotation.y = ry; m.scale.setScalar(s);
+  put(id, x, z) {
+    const m = prop(id); m.position.set(x, this.ground(x, z), z);
     m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    this.root.add(m); (this.bits ??= []).push(m);
-    if (w) this.walls.push(Object.assign(box(x, z, ry, w, d), { n }));
-    return m;
+    this.root.add(m); this.bits.push(m);
   }
-  build(sign) {
-    const own = this.ch.physics.boxes.splice(0);      // đo mặt đất thì không tính các vật chắn
-    this.built = sign; this.root.clear(); this.walls = []; this.bits = []; this.fogs = []; this.spots = [];
+  /** Ẩn hiện các vật chặn đường (khoá `n`). Lúc chơi: có mặt khi vùng còn khoá, người canh thì thay bằng người thật. Trong F2: hiện hết, hoặc giấu hết khi tắt ô "Hiện vật chặn đường". */
+  veil() {
+    const ed = this.ch.editor.on, on = (o) => !o.n || (ed ? !this.ch.editor.noGates : locked(o.n));
     for (const o of this.hidden) o.obj.visible = true;
     this.hidden = [];
+    for (const o of this.ch.map.objects) if (o.n || o.pre.person) o.obj.visible = on(o) && (ed || !o.pre.person);
+    // cầu gãy đang có mặt thì giấu cây cầu lành ở chỗ nó
+    for (const b of this.ch.map.objects) if (b.p === BROKEN && b.obj.visible) for (const o of this.ch.map.objects) if (o !== b && o.pre.bridge && o.p !== BROKEN && dist(o, b) < 3) { o.obj.visible = false; this.hidden.push(o); }
+  }
+  /** Dựng người canh, người giao việc, đồ của nhiệm vụ đang làm và khối va chạm của các vật chặn. */
+  build(sign) {
+    const own = this.ch.physics.boxes.splice(0);      // đo mặt đất thì không tính các vật chắn
+    this.built = sign; this.root.clear(); this.walls = []; this.bits = []; this.spots = [];
+    this.veil();
     for (const a of this.people) a.free();
     this.people = [];
-    const man = (name, sheet, x, z, say, face = [0, 1]) => { const a = new Actor(this.h, { name, sheet, x, z }); a.look({ x: x + face[0], z: z + face[1] }); a.say = say; a.n = 0; this.people.push(a); return a; };
-    for (const [, name, sheet, x, z, n, no, yes] of GUARDS) { const say = locked(n) ? no : yes; if (say) man(name, sheet, x, z, say); }
-    // rào bắc làng: rào còn đó khi cổng đã mở
-    const F = FENCE;
-    for (const [a, b] of [[F.x0, F.gate - F.half], [F.gate + F.half, F.x1]]) { const n = Math.round((b - a) / 4), s = (b - a) / n / 4; for (let i = 0; i < n; i++) { const m = this.put('tường cọc', a + (i + 0.5) * 4 * s, F.z, 0); m.scale.x = s; m.scale.y = 0.72; } this.walls.push(box((a + b) / 2, F.z, 0, b - a, 0.5)); }
-    this.put('cổng gỗ', F.gate, F.z, 0);
-    if (locked(2)) { this.put('tường ván', F.gate, F.z + 0.2, 0, 5.2, 0.4, 1, 2).scale.y = 0.62; this.put('đuốc', F.gate - 3.6, F.z + 1.4, 0); this.put('đuốc', F.gate + 3.6, F.z + 1.4, 0); }
-    // chốt ở đầu cầu; cầu bị xoá bằng F2 thì thôi, dưới sông vẫn không qua được
-    for (const [bx, bz, n, stuff, who, broken] of BRIDGES) {
-      if (!locked(n)) continue;
-      const o = this.ch.map.objects.filter((q) => /cầu (đá|gỗ)/.test(q.p) && dist(q, { x: bx, z: bz }) < 25).sort((a, b) => dist(a, { x: bx, z: bz }) - dist(b, { x: bx, z: bz }))[0];
-      if (!o) continue;
-      if (broken && o.obj) { o.obj.visible = false; this.hidden.push(o); const m = prop('cầu gãy'); m.position.set(o.x, o.obj.position.y, o.z); m.rotation.y = o.r * DEG; m.scale.setScalar(o.s ?? 1); this.root.add(m); this.bits.push(m); }
-      const a = o.r * DEG, s = o.s ?? 1, dx = Math.cos(a), dz = -Math.sin(a), k = zoneAt(o.x + dx * 9 * s, o.z + dz * 9 * s) === n ? -1 : 1, spot = (d, side = 0) => [o.x + dx * k * d - dz * side, o.z + dz * k * d + dx * side];
-      const [w0, w1] = stuff, wide = 4.2 * s, L = 3.7 * s;
-      this.put(w0, ...spot(L + 0.6), a + Math.PI / 2, wide, 0.8, 1, n);
-      if (w1) this.put(w1, ...spot(L + 2.2), a + Math.PI / 2);
-      if (who) for (const e of [-1, 1]) { const [x, z] = spot(L + 3.8, e * 2.2 * s); man(who, e < 0 ? 'guard1' : 'guard2', x, z, ORDERS[who], [dx * k, dz * k]).gate = n; }
+    const man = (name, sheet, x, z, say, face = [0, 1], scale) => { const a = new Actor(this.h, { name, sheet, x, z, ...(scale ? { scale } : {}) }); a.look({ x: x + face[0], z: z + face[1] }); a.say = say; a.n = 0; this.people.push(a); return a; };
+    for (const o of this.ch.map.objects) {
+      if (o.pre.person) {
+        const p = POSTS[o.w] ?? POST, shut = o.n && locked(o.n), say = shut ? p.no : p.yes, a = say && man(p.name, o.pre.person, o.x, o.z, say, [Math.sin(o.r * DEG), Math.cos(o.r * DEG)], o.s);
+        if (a) a.gate = shut ? o.n : 0;
+      } else if (o.n && locked(o.n) && o.pre.cols.length) {
+        const b = o.pre.box, w = (b.max.x - b.min.x) * o.s, d = (b.max.z - b.min.z) * o.s, m = new THREE.Vector3((b.min.x + b.max.x) / 2, 0, (b.min.z + b.max.z) / 2).applyMatrix4(o.obj.matrixWorld);
+        this.walls.push(Object.assign(box(m.x, m.z, o.r * DEG, w, d, 6, o.y), { n: o.n }));
+      }
     }
-    for (const [x0, z0, x1, z1, n] of ROCKS) if (locked(n)) { const L = Math.hypot(x1 - x0, z1 - z0), k = Math.ceil(L / 8.4), ry = -Math.atan2(z1 - z0, x1 - x0); for (let i = 0; i < k; i++) this.put(i % 3 === 1 ? 'sạt lở 9' : 'dãy đá 8', x0 + ((x1 - x0) * (i + 0.5)) / k, z0 + ((z1 - z0) * (i + 0.5)) / k, ry); this.walls.push(Object.assign(box((x0 + x1) / 2, (z0 + z1) / 2, ry, L, 1.2, 60), { n })); }
-    for (const [line, n] of MISTS) if (locked(n)) { const m = new Mist(line, this.tex ??= puff()); m.line = line; this.root.add(m.mesh); this.fogs.push(m); }
     // nhiệm vụ mở đường: người giao việc và các vật của bước đang làm (vật đã làm xong ở lại nếu có hình khi xong)
     for (const r of ROADS) {
-      const g = r.giver, { x, z } = this.land(g.x, g.z), a = man(g.name, g.sheet, x, z, [], r.n === 3 ? [-1, 0] : [0, 1]), k = step(r.n); a.road = r;
-      if (zoneOpen(r.n)) { for (const s of r.steps) for (const q of s.pick ?? []) if (q.after) { const p = this.land(q.x, q.z); this.put(q.after, p.x, p.z, 0); } continue; }
-      (r.steps[k - 1]?.pick ?? []).forEach((q, i) => { const p = this.land(q.x, q.z), did = mask(r.n) & (1 << i), id = did ? q.after : q.piece; if (id) this.put(id, p.x, p.z, 0); if (q.camp) for (const [t, dx, dz] of [['lửa trại', 0, 3], ['lều lính', -4.5, -2], ['chồng hòm', 3.5, -1.5]]) this.put(t, p.x + dx, p.z + dz, 0); if (!did) this.spots.push({ ...q, ...p, y: this.ground(p.x, p.z), i, r }); });
+      const g = r.giver, w = spot(`đường/${r.n}`, g.x, g.z), { x, z } = this.land(w.x, w.z), a = man(g.name, g.sheet, x, z, [], r.n === 3 ? [-1, 0] : [0, 1]), k = step(r.n); a.road = r;
+      if (zoneOpen(r.n)) { r.steps.forEach((s, j) => s.pick?.forEach((q, i) => { if (q.after) { const p = this.at(r, j, i, q); this.put(q.after, p.x, p.z); } })); continue; }
+      (r.steps[k - 1]?.pick ?? []).forEach((q, i) => { const p = this.at(r, k - 1, i, q), did = mask(r.n) & (1 << i), id = did ? q.after : q.piece; if (id) this.put(id, p.x, p.z); if (q.camp) for (const [t, dx, dz] of [['lửa trại', 0, 3], ['lều lính', -4.5, -2], ['chồng hòm', 3.5, -1.5]]) this.put(t, p.x + dx, p.z + dz); if (!did) this.spots.push({ ...q, ...p, y: this.ground(p.x, p.z), i, r }); });
     }
     this.ch.physics.boxes.push(...own);
     this.root.updateMatrixWorld(true);
   }
 
+  /** Chỗ của vật thứ i ở bước j trong nhiệm vụ r. */
+  at(r, j, i, q) { const p = spot(`đường/${r.n}/${j}/${i}`, q.x, q.z); return this.land(p.x, p.z); }
+  /** Những chỗ F2 dời được (spots.js). */
+  places() {
+    return ROADS.flatMap((r) => [{ id: `đường/${r.n}`, name: r.giver.name, sheet: r.giver.sheet, x: r.giver.x, z: r.giver.z, note: `giao nhiệm vụ ${r.name}` },
+      ...r.steps.flatMap((s, j) => (s.pick ?? []).map((q, i) => ({ id: `đường/${r.n}/${j}/${i}`, name: q.text, piece: q.piece, x: q.x, z: q.z, note: `nhiệm vụ ${r.name}${q.foes ? ', có quái canh' : ''}` })))]);
+  }
   /** Chỗ đứng được gần (x, z) nhất, không ở dưới nước. */
   land(x, z) { return this.ch.ch2.land(x, z); }
 
@@ -213,7 +170,6 @@ export class Gates {
     if (this.live) busy = true;
     const sg = this.sign(); if (sg !== this.built) this.build(sg);
     for (const m of this.bits) m.visible = dist(m.position, pos) < FAR;
-    for (const f of this.fogs) { f.mesh.visible = f.line.some((q, i) => i && Math.min(pos.x - Math.min(q[0], f.line[i - 1][0]), Math.max(q[0], f.line[i - 1][0]) - pos.x) > -FAR && Math.min(pos.z - Math.min(q[1], f.line[i - 1][1]), Math.max(q[1], f.line[i - 1][1]) - pos.z) > -FAR); if (f.mesh.visible && dt) f.update(dt); }
     let best = 2.4, goal = null, gd = 62;
     const mark = (x, y, z, d) => { if (d < gd) { gd = d; goal = [x, y, z]; } };
     for (const a of this.people) {

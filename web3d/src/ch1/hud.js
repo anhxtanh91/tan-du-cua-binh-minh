@@ -182,7 +182,7 @@ export class Hud {
 
   // Bản đồ tròn: cắt từ bản đồ thế giới quanh chỗ Kael đứng.
   _map() {
-    const p = mapCoord(this.host), q = mapSpot(this.host), near = nearAt(q.x, q.z, 84), k = near ? `${near.x.toFixed(0)},${near.y.toFixed(0)},gần` : `${p.x.toFixed(0)},${p.y.toFixed(0)},${CHART.version}`;
+    const p = mapCoord(this.host), q = mapSpot(this.host), near = nearAt(q.x, q.z, 84), k = near ? `${near.x.toFixed(0)},${near.y.toFixed(0)},gần ${near.n}` : `${p.x.toFixed(0)},${p.y.toFixed(0)},${CHART.version}`;
     this.mapTitle.text = this.host.menu_region().toUpperCase();
     if (k === this._mk || !CHART.img) return;
     this._mk = k;

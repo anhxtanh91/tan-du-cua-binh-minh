@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Color, Dict, Rect2, Vector2, Vector3 } from '../ch1/gd.js';
 import { SaveManager as S } from '../ch1/saveManager.js';
 import { Actor, dist } from '../map/actor.js';
+import { shiftOf, spots } from '../map/spots.js';
 import { MQ, at, g, opened, outcome, route, s } from './quest.js';
 import { PIECE, ROOMS, buildRoom, lightCone, model, prop } from './rooms.js';
 import { MAIN_CAST, MAIN_THINGS, mainTick } from './mainline.js';
@@ -14,6 +15,12 @@ export const CH2_SHEETS = ['guard', 'guard1', 'guard2', 'grandma', 'porter', 'fa
 /** Ngọn hải đăng trong bản đồ gốc, phòng khi người chơi đã xoá nó bằng F2. */
 const LIGHT = { x: -147.4, z: -363.7, r: 0 };
 const FOES = { 'san hô': { display_name: 'Quái San Hô', sheet: 'coral', max_hp: 75, dmg: 11, speed: 2.3, gold_drop: 9, px: 0.05, tint: [1.35, 0.85, 0.85], aquatic: true } };
+
+/** Tên hiện trong F2 của người và vật chưa có tên. */
+const NAMES = { cap: 'Đội trưởng chốt lính', young: 'Lính trẻ ở chốt', fish: 'Bà bán cá', runner: 'Người tị nạn chạy trốn', ref_m: 'Người tị nạn nam', ref_f: 'Người tị nạn nữ', porter: 'Gã khuân vác', sick1: 'Người bệnh 1', sick2: 'Người bệnh 2', sick3: 'Người bệnh 3', pas1: 'Khách chờ tàu 1', pas2: 'Khách chờ tàu 2', pas3: 'Khách chờ tàu 3', pas4: 'Khách chờ tàu 4', bram: 'Bram', tide: 'Tide', kin1: 'Người nhà 1', kin2: 'Người nhà 2', kin3: 'Người nhà 3', hanna: 'Hanna', doran: 'Doran', lena: 'Lena', aldous: 'Aldous', drunk1: 'Gã say 1', drunk2: 'Gã say 2', biển: 'Biển chỉ đường', xe: 'Xe cá', lưới: 'Cành lưới', lửa: 'Lửa trại người tị nạn', cổng: 'Cổng đá hải đăng', 'xác tàu': 'Xác tàu', hòm: 'Hòm sắt cạnh xác tàu', 'tiệm đèn': 'Tiệm đèn', 'miệng hang': 'Miệng hang biển', 'bàn xúc xắc': 'Bàn xúc xắc', 'đống hàng': 'Đống hàng' };
+
+/** Hai dáng của cùng một món, dời thì đi cùng nhau. */
+const SAME = { 'cổng mở': 'cổng' };
 
 export class Chapter2 {
   constructor(ch) {
@@ -50,12 +57,20 @@ export class Chapter2 {
   }
   /** Đặt chỗ cho mọi người và vật ở ngoài trời; làm lại khi làng hay hải đăng bị dời. */
   settle() {
-    const t = this.ch.harbour.town.group.position, l = this.light(), key = [t.x, t.z, l.x, l.z].join();
+    const t = this.ch.harbour.town.group.position, l = this.light(), key = [t.x, t.z, l.x, l.z, spots.version].join();
     if (key === this.key) return;
     this.key = key; this.lh = l; this.built = null;
-    for (const c of this.cast) { if (c.zone) { const o = this.h.ZONE_OFFSETS[c.zone], [x, z] = c.at; Object.assign(c, { x: o.x + x, z: o.z + z, ready: true }); c.a.y = c.a.afloat = o.y; Object.assign(c.a, { x: c.x, z: c.z }); } else { Object.assign(c, c.at(this)); c.ready = false; } }
-    for (const q of this.things) { if (q.zone) { const o = this.h.ZONE_OFFSETS[q.zone], [x, z] = q.at; Object.assign(q, { x: o.x + x, z: o.z + z, y: o.y + (q.up ?? 0) }); } else Object.assign(q, { y: 0, ...q.at(this) }); }
+    for (const c of this.cast) { if (c.zone) { const o = this.h.ZONE_OFFSETS[c.zone], [x, z] = c.at; Object.assign(c, { x: o.x + x, z: o.z + z, ready: true }); c.a.y = c.a.afloat = o.y; Object.assign(c.a, { x: c.x, z: c.z }); } else { Object.assign(c, this.home('người', c)); c.ready = false; } }
+    for (const q of this.things) { if (q.zone) { const o = this.h.ZONE_OFFSETS[q.zone], [x, z] = q.at; Object.assign(q, { x: o.x + x, z: o.z + z, y: o.y + (q.up ?? 0) }); } else Object.assign(q, { y: 0, ...this.home('đồ', q) }); }
   }
+  /** Chỗ của người hay đồ vật d ngoài trời, cộng phần đã dời trong F2 (map/spots.js). */
+  home(kind, d) { const p = d.at(this), [dx, dz] = shiftOf(`ch2/${kind}/${SAME[d.id] ?? d.id}`); return { ...p, x: p.x + dx, z: p.z + dz }; }
+  places() {
+    this.lh ??= this.light();
+    const out = (kind, l) => l.filter((d) => !d.zone && !SAME[d.id] && (kind === 'người' || d.piece || d.act)).map((d) => { const p = d.at(this); return { id: `ch2/${kind}/${d.id}`, name: NAMES[d.id] ?? (typeof d.text === 'string' ? d.text : d.id), sheet: d.sheet, tint: d.tint, piece: d.piece, x: p.x, z: p.z, note: 'Chương 2' }; });
+    return [...out('người', this.cast), ...out('đồ', this.things)];
+  }
+
   /** Dựng lại đồ vật ngoài trời theo tiến độ. */
   build(sign) {
     this.built = sign; this.root.clear(); this.boxes = [];

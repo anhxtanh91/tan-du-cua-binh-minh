@@ -7,11 +7,12 @@ import { beaten } from '../ch1/wildBoss.js';
 import { Actor, dist } from '../map/actor.js';
 import { LAIRS } from '../map/realm.js';
 import { SEA } from '../map/sea.js';
+import { shiftOf, spots } from '../map/spots.js';
 import { Props, buildProp } from '../map/props.js';
 import { TOWN } from '../map/town.js';
 import { defineTex } from '../map/townTex.js';
 import { LANDMARKS } from '../city/landmarks.js';
-import { PARTS, LAIR_WAIT, SHIPS, UPGRADES, fitted, partsFor, repairCost, shipOf, upgradeCost } from './data.js';
+import { FOES, LAIRS as SEA_LAIRS, PARTS, LAIR_WAIT, ROAM, SHIPS, UPGRADES, fitted, partsFor, repairCost, shipOf, upgradeCost } from './data.js';
 import { HULLS, shipModel } from './ships.js';
 import { CHAIN, CLOTH, STEP, WOOD, g, s, seaQuest } from './quest.js';
 import { GS } from '../ch1/gameState.js';
@@ -47,6 +48,12 @@ export class Harbour {
   }
   get stage() { return g('stage'); }
   /** Làng → bản đồ (làng đứng lật trái phải trong bản đồ). */
+  /** Như map, cho những thứ của xưởng: dời bãi xưởng trong F2 (map/spots.js) thì nhà xưởng, Torvin, tàu đậu, ván cầu đi cùng. */
+  site(x, z, id = 'xưởng') { const q = this.map(x, z), [dx, dz] = shiftOf(`cảng/${id}`); return { x: q.x + dx, z: q.z + dz }; }
+  places() {
+    const at = ([x, z]) => this.map(x, z), pirates = [...ROAM.map(([x, z, ids], i) => ({ id: `cướp/${i}`, name: `Toán cướp biển ${ids.length} tàu`, x: -x, z, sea: 1, note: ids.map((k) => FOES[k].name).join(', ') })), ...SEA_LAIRS.map((r) => ({ id: `hang/${r.id}`, name: FOES[r.id].name, x: -r.at[0], z: r.at[1], sea: 1, note: 'trùm biển' }))];
+    return [{ id: 'cảng/xưởng', name: 'Xưởng đóng tàu', ...at(AT.yard), note: 'dời cả bãi xưởng, Torvin, chỗ tàu đậu' }, { id: 'cảng/mien', name: MIEN, sheet: 'oldwoman', ...at(AT.mien), note: 'nhiệm vụ xưởng tàu' }, { id: 'cảng/trại', name: 'Trại cướp giữ gỗ', piece: 'lửa trại', ...at(AT.camp), note: 'nhiệm vụ xưởng tàu' }, ...pirates];
+  }
   map(x, z) { const p = this.town.group.position; return { x: p.x - x, z: p.z + z }; }
 
   // ------------------------------------------------------------ dựng cảnh
@@ -57,14 +64,14 @@ export class Harbour {
     for (const m of [...root.children]) if (m !== this.pin) m.removeFromParent();
     this.things = []; this.boxes = []; this.where = { x: p.x, z: p.z };
     // làng lật trái phải trong bản đồ nên mỗi món cũng soi gương theo
-    const set = (m, x, z, y = 0, ry = 0) => { const q = this.map(x, z); m.position.set(q.x, y, q.z); m.rotation.y = -ry; m.scale.set(-1, 1, 1); root.add(m); return m; };
+    const set = (m, x, z, y = 0, ry = 0, id) => { const q = this.site(x, z, id); m.position.set(q.x, y, q.z); m.rotation.y = -ry; m.scale.set(-1, 1, 1); root.add(m); return m; };
     set((stage >= STEP.OPEN ? PIECE.xưởng : PIECE.hoang)(), ...AT.yard, 0, 0);
     this.block(...AT.yard, stage >= STEP.OPEN ? 16.4 : 13, stage >= STEP.OPEN ? 7 : 3.4, stage >= STEP.OPEN ? 5 : 2); for (const [a, b] of [[-1.8, -2], [1.8, -2], [-1.8, 2], [1.8, 2]]) this.block(AT.yard[0] - 11.2 + a, AT.yard[1] + b, 0.3, 0.3, 3);
-    const stuff = (id, x, z, ry = 0) => { const q = buildProp(TOWN + id); set(q.make(), x, z, 0, ry); };
+    const stuff = (id, x, z, ry = 0, of) => { const q = buildProp(TOWN + id); set(q.make(), x, z, 0, ry, of); };
     stuff('đống củi', 7, 54.5, 0.1); stuff('chồng thùng', 8.8, 56.4, 0.4); this.block(7, 54.5, 2, 0.8, 1); this.block(8.8, 56.4, 1.2, 1.2, 1);
     if (stage >= STEP.SEWN) { set(PIECE.vải(), -8.2, 57.6, 0, 0.3); set(PIECE.vải(), -9, 58.4, 0, -0.2); }
     if (stage > STEP.BRING) { set(PIECE.gỗ(), 4.5, 56.6, 0, 0.1); }
-    if (stage === STEP.WOOD) { stuff('lều lính', AT.camp[0] + 5.6, AT.camp[1] + 4.6, 0.3); stuff('lửa trại', AT.camp[0], AT.camp[1] + 1.4); WOOD.forEach((q, i) => { if (!(g('mask') >> i & 1)) this.item('gỗ', this.map(...q), i, WOOD.length, 'Nhặt gỗ sồi'); }); }
+    if (stage === STEP.WOOD) { stuff('lều lính', AT.camp[0] + 5.6, AT.camp[1] + 4.6, 0.3, 'trại'); stuff('lửa trại', AT.camp[0], AT.camp[1] + 1.4, 0, 'trại'); WOOD.forEach((q, i) => { if (!(g('mask') >> i & 1)) this.item('gỗ', this.site(...q, 'trại'), i, WOOD.length, 'Nhặt gỗ sồi'); }); }
     if (stage === STEP.CLOTH && g('met', false)) CLOTH.forEach((q, i) => { if (!(g('mask') >> i & 1)) this.item('vải', this.free(...q), i, CLOTH.length, 'Nhặt cuộn vải buồm'); });
     if (stage === STEP.GUN) { const m = PIECE.pháo(); m.position.set(GUN.x, 0, GUN.z); m.rotation.y = 0.5; root.add(m); this.things.push({ m, ...GUN, text: 'Lấy pháo đồng', act: () => this.takeGun(), when: () => beaten('dorn') }); }
     if (stage === STEP.RAID && g('gunBack', false)) set(PIECE.pháo(), 2.4, 58.6, 0, 0.4);
@@ -75,17 +82,17 @@ export class Harbour {
       this.block(8.2, 43.4, 1.8, 3.2, 2);   // khỏi chui dưới ván cầu
       set(PIECE.cầu(), AT.plank[0] + 1.3, AT.plank[1] - 3.4, 0, -0.445);
     } else this.moored = null;
-    const [t, m] = [this.map(...AT.torvin), this.map(...AT.mien)];
+    const [t, m] = [this.site(...AT.torvin), this.site(...AT.mien, 'mien')];
     Object.assign(this.old, t); Object.assign(this.mien, m); this.old.home = t; this.old.look({ x: t.x, z: t.z + 1 }); this.mien.look({ x: m.x, z: m.z + 1 });
   }
   /** Khối chắn đứng thẳng, w dọc x, d dọc z, cao h. */
-  block(x, z, w, d, h) { const q = this.map(x, z); this.boxes.push({ inv: new THREE.Matrix4().makeTranslation(-q.x, -h / 2, -q.z), half: { x: w / 2, y: h / 2, z: d / 2 } }); }
+  block(x, z, w, d, h) { const q = this.site(x, z); this.boxes.push({ inv: new THREE.Matrix4().makeTranslation(-q.x, -h / 2, -q.z), half: { x: w / 2, y: h / 2, z: d / 2 } }); }
   /** Chỗ đứng được gần nhất trên sàn làng. */
   free(x, z) { const w = this.town.world; for (let r = 0; r < 5; r += 0.4) for (let a = 0; a < 6.3; a += 0.6) { const u = x + Math.cos(a) * r, v = z + Math.sin(a) * r; if (!w.solid(u, v, 0.55)) return this.map(u, v); } return this.map(x, z); }
   item(kind, q, i, all, text) { const m = PIECE[kind](), y = this.ground(q); m.position.set(q.x, y, q.z); m.rotation.y = i * 1.3; this.root.add(m); this.things.push({ m, x: q.x, z: q.z, y, text, act: () => this.pick(i, all), when: () => kind !== 'gỗ' || !this.alive }); }
   ground(q) { const y = this.town.floor(q.x, q.z); return y ?? 0; }
   /** Thứ gì đổi thì phải dựng lại. */
-  sign() { const p = this.town.group.position; return [g('stage'), g('mask'), g('met', false), g('gunBack', false), g('ship', ''), this.look(), p.x, p.z].join(); }
+  sign() { const p = this.town.group.position; return [g('stage'), g('mask'), g('met', false), g('gunBack', false), g('ship', ''), this.look(), p.x, p.z, spots.version].join(); }
 
   // ------------------------------------------------------------ mỗi khung hình
   update(dt, pos, out, busy) {
@@ -103,7 +110,7 @@ export class Harbour {
     if (dist(this.mien, pos) < LOOK) offer(this.mien, 'Nói chuyện', () => this.sew(), this.mien);
     for (const t of this.things) if (t.when?.() ?? true) offer(t, t.text, t.act);
     if (this.moored) {
-      const q = this.map(...AT.step), t = this.ch.g.time;
+      const q = this.site(...AT.step), t = this.ch.g.time;
       this.moored.visible = close; this.moored.position.y = this.moored.userData.y + Math.sin(t * 0.9) * 0.05; this.moored.rotation.x = Math.sin(t * 0.7) * 0.015;
       offer({ ...q, y: 0.6 }, 'Lên tàu ra khơi', () => this.board(), null, 1.6);
     }
@@ -132,7 +139,7 @@ export class Harbour {
   // ------------------------------------------------------------ đánh nhau trên bãi
   get alive() { return this.foes.filter((f) => !f.node.dead).length; }
   foe(kind, x, z, wake = 7.5) {
-    const h = this.h, { sheet, tint, ...k } = PIRATE[kind], zone = h._cur_zone, o = h.ZONE_OFFSETS[zone], q = this.map(x, z);
+    const h = this.h, { sheet, tint, ...k } = PIRATE[kind], zone = h._cur_zone, o = h.ZONE_OFFSETS[zone], q = this.site(x, z, this.stage === STEP.WOOD ? 'trại' : 'xưởng');
     const node = h._side._spawn_enemy(zone, 'cướp biển', new Dict({ ...k, sheet_path: `res://assets/anim8/${sheet}.png`, tint: new Color(...tint), aggro: wake, leash: 40, bounds: new Rect2(q.x - o.x - 40, q.z - o.z - 40, 80, 80) }), new Vector3(q.x - o.x, 0, q.z - o.z)), list = h._side._enemies, f = { node, row: list[list.length - 1], kind };
     const p = h._player.position; node._dir = h._vec_to_dir8(new Vector2(p.x - q.x, p.z - q.z));
     this.foes.push(f);
@@ -140,7 +147,7 @@ export class Harbour {
   }
   clear() { if (!this.foes.length && !this.wave) return; const list = this.h._side._enemies; for (const f of this.foes) { const i = list.indexOf(f.row); if (i >= 0) list.splice(i, 1); f.node.queue_free(); } this.foes = []; this.wave = 0; this.ch.g.ui.setBoss(null); }
   fights(dt, pos, busy) {
-    const { h, stage } = this, camp = this.map(...AT.camp), yard = this.old.home;
+    const { h, stage } = this, camp = this.site(...AT.camp, 'trại'), yard = this.old.home;
     for (const f of this.foes) if (!f.node.dead) { const p = f.node.global_position, y = this.ch.map.physics.groundAt(p.x, p.z, p.y, 1.2); if (y !== null) f.node.position.y += y - p.y; f.row.zone = h._cur_zone; }
     if (stage === STEP.WOOD) {
       const d = dist(camp, pos);
@@ -290,7 +297,7 @@ export class Harbour {
   /** Về tới bến (home), hay tàu chìm được dân chài kéo về (sunk). */
   async ashore(r, id) {
     const { h, ch } = this, last = !g('calm', false) && g('boss/hackinh', null)?.n > 0, land = () => {
-      const q = this.map(...AT.step), p = h._player.position;
+      const q = this.site(...AT.step), p = h._player.position;
       this.voyage.dispose(); this.voyage = null; this.near = null; this.key = null;
       p.x = q.x; p.y = 0; p.z = q.z + 0.6;
       ch.hud.el.classList.remove('sail'); ch.g.ui.el.region.style.visibility = ''; ch.g.keys.clear(); ch.g.mouse.left = false; h._cinematic_lock = false;

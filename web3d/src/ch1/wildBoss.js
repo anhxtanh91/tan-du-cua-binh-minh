@@ -5,6 +5,7 @@ import { Boss } from './boss.js';
 import { SaveManager } from './saveManager.js';
 import { GS } from './gameState.js';
 import { BOSSES, LAIRS } from '../map/realm.js';
+import { spot } from '../map/spots.js';
 
 const SEE = 62, WAKE = 9;
 export const beaten = (id) => !!SaveManager.flag(`wild_${id}`);
@@ -42,8 +43,11 @@ class Foe extends Boss {
 export class WildBosses {
   constructor(host) {
     this.h = host;
-    this.list = BOSSES.map((c) => { const l = LAIRS.find((q) => q.id === c.lair), [dx, dz] = c.at ?? [0, 0]; return { c, R: l.R, x: l.x + dx, z: l.z + dz, foe: null, state: 'xa' }; });
+    this.list = BOSSES.map((c) => { const l = LAIRS.find((q) => q.id === c.lair), [dx, dz] = c.at ?? [0, 0]; return { c, R: l.R, base: { x: l.x + dx, z: l.z + dz }, x: l.x + dx, z: l.z + dz, foe: null, state: 'xa' }; });
   }
+  /** Chỗ trùm đứng, F2 dời được (map/spots.js); đang có mặt thì cất đi để ra lại ở chỗ mới. */
+  places() { return this.list.map(({ c, base }) => ({ id: `trùm/${c.id}`, name: c.who ?? c.name, sheet: c.sheet ?? 'knight', tint: c.tint, big: c.sheet ? c.px / 0.035 : 1.4, x: base.x, z: base.z, note: 'trùm ngoài đồng' })); }
+  resettle() { for (const e of this.list) { const p = spot(`trùm/${e.c.id}`, e.base.x, e.base.z); if (p.x === e.x && p.z === e.z) continue; if (e.state !== 'xa') this.drop(e); Object.assign(e, p); } }
   make(e) {
     const { c, R } = e, b = new Foe(), root = e.root = new Node3D(), w = R + 5;
     root.position = new Vector3(e.x, 0, e.z);

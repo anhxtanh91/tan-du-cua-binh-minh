@@ -2,6 +2,7 @@
 // Nhiệm vụ của vùng n chỉ nhận được khi vùng n - 1 đã mở, nên các vùng mở lần lượt theo cốt truyện. Vùng 2 mở bằng việc xong Chương 1.
 import { SaveManager as S } from '../ch1/saveManager.js';
 import { MQ } from '../ch2/quest.js';
+import { freed } from './zones.js';
 
 const K = 'Kael', ODO = 'Thợ đá Odo', YSOLDE = 'Bà đồng Ysolde', FAELAN = 'Sứ giả Faelan', DURGA = 'Thợ mìn Durga', EDRIC = 'Đội trưởng Edric';
 const LETTER = 'item_caelor_letter', PASS = 'item_dawnlight_pass';
@@ -68,11 +69,11 @@ export const openZone = (n) => S.set_flag(`zone_${n}`, true);
 export const step = (n) => Number(S.g(`road/${n}/step`, 0)) || 0, mask = (n) => Number(S.g(`road/${n}/mask`, 0)) || 0;
 export const setStep = (n, v) => { S.s(`road/${n}/mask`, 0); S.s(`road/${n}/step`, v); }, setMask = (n, v) => S.s(`road/${n}/mask`, v);
 /** Đã tới lúc nhận nhiệm vụ mở vùng n chưa. */
-export const ready = (n) => (n === 3 ? S.stage(MQ) >= 4 : zoneOpen(n - 1));
+export const ready = (n) => (n === 3 ? S.stage(MQ) >= 4 : zoneOpen(n - 1) || freed.has(n - 1));
 
 const HINT = { 3: 'Hết Chương 2. Tìm thợ đá Odo ở cầu đá phía tây Peacehaven, hỏi đường sang Làng Lúa Vàng', 4: 'Tìm bà đồng Ysolde ở Xóm Bờ Tây, hỏi đường qua Rừng Blackmist', 5: 'Tìm sứ giả Faelan ở Xóm Đèn Sương, phía nam Sylvalen', 6: 'Tìm thợ mìn Durga ở Xóm Thợ Mỏ, dưới chân đèo sang miền tây', 7: 'Tìm đội trưởng Edric ở Xóm Cuối Đường, gần cầu Sông Đen' };
 const now = (r) => { const s = r.steps[step(r.n) - 1]; return s.pick?.length > 1 ? `${s.text} (${s.pick.filter((_, i) => mask(r.n) & (1 << i)).length}/${s.pick.length})` : s.text; };
 /** Dòng mục tiêu ở góc màn hình sau khi hết Chương 2. */
-export function roadObjective() { const r = ROADS.find((q) => !zoneOpen(q.n)); return !r ? 'Mọi nẻo đường đã mở. Đi đâu tuỳ bạn.' : step(r.n) ? now(r) : HINT[r.n]; }
+export function roadObjective() { const r = ROADS.find((q) => !zoneOpen(q.n) && !freed.has(q.n)); return !r ? 'Mọi nẻo đường đã mở. Đi đâu tuỳ bạn.' : step(r.n) ? now(r) : HINT[r.n]; }
 /** Các dòng cho nhật ký, cùng kiểu với ch2Journal. */
 export const roadJournal = () => ROADS.filter((r) => step(r.n)).map((r) => [r.name, 'Nhiệm vụ mở đường', zoneOpen(r.n), zoneOpen(r.n) ? r.done : now(r)]);

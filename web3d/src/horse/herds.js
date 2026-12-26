@@ -1,5 +1,6 @@
 // Bầy ngựa hoang và lúc thuần ngựa. Lại gần thật nhẹ: ngựa cúi xuống gặm cỏ thì bước, ngẩng đầu nhìn thì đứng im. Chạy ầm ầm tới là cả bầy bỏ chạy.
 // Nhảy được lên lưng thì giữ thăng bằng cho tới khi nó chịu yên.
+import { spot } from '../map/spots.js';
 import { KaelDiagonal } from '../ch1/kaelDiagonal.js';
 import { Vector3 } from '../ch1/gd.js';
 import { GS } from '../ch1/gameState.js';
@@ -13,7 +14,9 @@ const SEEN = 72, GONE = 100, ALL = [...HERDS, ...RARES], rnd = (a, b) => a + Mat
 
 /** Ngựa hiếm đang ở chỗ thứ mấy trong spots; bị làm hoảng thì sang chỗ kế tiếp. */
 export const spotOf = (def) => def.spots[g(`at/${def.id}`, 0) % def.spots.length];
-const place = (def) => { if (!def.rare) return def; const [x, z] = spotOf(def); return { x, z }; };
+const place = (def) => { if (!def.rare) return spot(`ngựa/${def.id}`, def.x, def.z); const [x, z] = spotOf(def); return spot(`ngựa/${def.id}/${def.spots.findIndex((q) => q[0] === x && q[1] === z)}`, x, z); };
+/** Chỗ ở của các bầy và ngựa hiếm, F2 dời được (map/spots.js). */
+export const horsePlaces = () => [...HERDS.map((d) => ({ id: `ngựa/${d.id}`, name: d.name, x: d.x, z: d.z, note: `bầy ${d.n} con ngựa hoang` })), ...RARES.flatMap((d) => d.spots.map(([x, z], i) => ({ id: `ngựa/${d.id}/${i}`, name: `${d.name}, chỗ ${i + 1}`, x, z, note: 'ngựa hiếm' })))];
 
 class WildHorse {
   constructor(H, herd, info, at) {
