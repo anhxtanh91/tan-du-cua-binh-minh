@@ -58,7 +58,7 @@ export class Horses {
     this.carrots.update(dt, pos, offer);
     this.herds.update(dt, pos, out, busy || !!this.taming, offer);
     this.people(dt, pos, offer);
-    if (R.pet && R.pet.state !== 'sợ' && !R.on && !this.taming) offer(R.pet, `Cưỡi ${R.pet.rec.name}`, () => this.ride(), 2.2, 2.4);
+    if (R.pet && R.pet.state !== 'sợ' && !R.on && !this.taming && !this.fear.fight(R.pet)) offer(R.pet, `Cưỡi ${R.pet.rec.name}`, () => this.ride(), 2.2, 2.4);
     this.scenery(pos); this.fans(dt, pos);
     const w = this.herds.focus;
     hud.wary(w && !busy && !this.taming && !R.on && dist(w, pos) < 15 ? w : null, w && this.project(w.x, w.y + 2.45, w.z));
