@@ -1,4 +1,5 @@
 // Chế độ xây dựng (F2): máy quay bay tự do, đặt / dời / xoay / xoá vật, đắp đào địa hình, đặt chỗ ra quái, lưu bản đồ.
+import { roam } from '../map/gates.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import * as THREE from 'three';
 import { shared } from '../materials.js';
@@ -184,6 +185,10 @@ export class Editor {
     for (const [k, name] of Object.entries(SKIES)) { const o = h('option', '', name); o.value = k; this.sky.appendChild(o); }
     this.sky.onchange = () => { this.ch.weather.force(this.sky.value); this.sky.blur(); };
     sky.append(this.sky);
+    const free = h('label', 'sl'); free.append('Mở mọi vùng');
+    this.free = h('input'); Object.assign(this.free, { type: 'checkbox', checked: roam.on, title: 'Bỏ hết chỗ chặn đường theo cốt truyện để đi thử, chỉ trên trình duyệt này' });
+    this.free.onchange = () => { roam.on = this.free.checked; this.free.blur(); this.say(roam.on ? 'Đã mở mọi vùng để đi thử' : 'Chặn đường theo cốt truyện như thường'); };
+    free.append(this.free);
     const btn = (row, txt, f) => { const b = h('button', '', txt); b.onclick = () => { f(b); b.blur(); }; row.appendChild(b); return b; };
     this.bUndo = btn(r1, 'Quay lại', () => this.undo());
     this.bUndo.title = 'Bỏ thao tác vừa làm, bấm nhiều lần để lùi tiếp (Ctrl+Z)';
@@ -207,7 +212,7 @@ export class Editor {
     const r0 = h('div', 'row');
     btn(r0, 'Lưu (Ctrl+S)', () => this.saveNow()).classList.add('on');
     this.saved = h('div', 'note', 'Tự lưu sau mỗi thay đổi, nhưng chỉ trên máy và trình duyệt này. Sang máy khác: bấm "Tải bản đồ về", chép file sang rồi bấm "Mở file bản đồ".');
-    foot.append(time, sky, r0, r1, r2, this.file, this.saved);
+    foot.append(time, sky, free, r0, r1, r2, this.file, this.saved);
     side.append(tabs, this.body, foot);
     const bar = h('div', 'bar'); this.hint = h('span'); bar.appendChild(this.hint);
     this.msg = h('div', 'msg'); this.msg.appendChild(h('span'));

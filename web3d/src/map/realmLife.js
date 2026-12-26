@@ -8,6 +8,7 @@ import { WildBosses, beaten } from '../ch1/wildBoss.js';
 import { Actor, dist } from './actor.js';
 import { RoadEvents } from './roadEvents.js';
 import { PATHS, BOSSES, FOLK, WAYS } from './realm.js';
+import { XOM_FOLK } from './hamlets.js';
 import { FARMERS } from './farmVillage.js';
 import { off } from './turn.js';
 
@@ -35,7 +36,7 @@ export class RealmLife {
       const a = new Actor(this.h, { ...f, x, z, speed: 1.1 });
       return Object.assign(a, { f, home: { x, z }, ends: f.walk ? [[x, z], [x + c.tx * f.walk, z + c.tz * f.walk]] : null, wait: 2, turn: 0 });
     });
-    for (const f of FARMERS) this.folk.push(Object.assign(new Actor(this.h, { speed: 1.1, ...f }), { f, home: { x: f.x, z: f.z }, ends: f.to ? [[f.x, f.z], f.to] : null, wait: 2, turn: 0 }));
+    for (const f of [...FARMERS, ...XOM_FOLK]) this.folk.push(Object.assign(new Actor(this.h, { speed: 1.1, ...f }), { f, home: { x: f.x, z: f.z }, ends: f.to ? [[f.x, f.z], f.to] : null, wait: 2, turn: 0 }));
     this.events = new RoadEvents(this);
   }
 
@@ -66,7 +67,7 @@ export class RealmLife {
     return true;
   }
   travel(here, page = 0) {
-    const list = this.signs().filter((s) => s !== here && this.open(s)).sort((a, b) => dist(a.o, here.o) - dist(b.o, here.o));
+    const list = this.signs().filter((s) => s !== here && this.open(s) && !this.ch.gates.shut(s.o.x, s.o.z)).sort((a, b) => dist(a.o, here.o) - dist(b.o, here.o));
     if (!list.length) { this.ch.hud.show_dialog([['', `Biển ghi: ${this.nameOf(here)}. Mũi tên chỉ đi nhiều nơi, nhưng bạn chưa tới nơi nào trong số đó.`], ['', 'Tới gần các biển gỗ khác để mở khoá, rồi từ biển nào cũng dịch chuyển qua lại được.']]); return; }
     const opts = list.slice(page * PAGE, (page + 1) * PAGE).map((s) => ({ text: `${this.nameOf(s)} · ${this.far(here.o, s.o)}`, cb: () => this.jump(s) }));
     if (list.length > PAGE) opts.push({ text: `Trang ${((page + 1) % Math.ceil(list.length / PAGE)) + 1}/${Math.ceil(list.length / PAGE)}`, cb: () => this.travel(here, (page + 1) % Math.ceil(list.length / PAGE)) });

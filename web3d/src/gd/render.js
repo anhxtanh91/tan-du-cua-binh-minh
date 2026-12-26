@@ -303,8 +303,11 @@ export class Camera3D extends Node3D {
 export class CharacterBody3D extends Node3D {
   velocity = new Vector3(); physics = null; _floor = true;
   is_on_floor() { return this._floor; }
+  /** Kael: hàm (x, z) trả về true nếu bước tới đó là sang vùng còn khoá (map/gates.js). */
+  border = null;
   _free(x, z) {
     const w = this.physics;
+    if (this.border?.(x, z)) return false;
     if (w.blocked({ x, y: z })) return false;
     for (let a = 0; a < 6; a++) { const t = (a / 6) * Math.PI * 2; if (w.blocked({ x: x + Math.cos(t) * 0.24, y: z + Math.sin(t) * 0.24 })) return false; }
     return true;

@@ -32,6 +32,7 @@ import { closeUp, drawChart } from '../map/chart.js';
 import { Voyage } from '../sea/voyage.js';
 import { Harbour } from '../sea/harbour.js';
 import { Horses } from '../horse/horses.js';
+import { GATE_SHEETS, Gates } from '../map/gates.js';
 import { CH2_SHEETS, Chapter2 } from '../ch2/chapter2.js';
 import { HORSE_IMGS } from '../horse/sprite.js';
 import { RIDER_SHEETS } from '../horse/data.js';
@@ -42,7 +43,7 @@ const AMBIENT = 1.3 * 1.05 * Math.PI;
 const BOSS_ART = /^(boss_lyra|boss_guardian|boss_clara)\//;
 
 const texList = (data) => {
-  const paths = new Set(['anim8/kael.png', ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, ...SOIL_TEX]);
+  const paths = new Set(['anim8/kael.png', ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, ...SOIL_TEX]);
   const add = (t) => { if (typeof t === 'string') paths.add(t.startsWith('gen/') ? '../bake/' + t : t); else if (t?.atlas) add(t.atlas); };
   for (const m of data.materials) { add(m.tex); add(m.emission_tex); add(m.normal_tex); for (const v of Object.values(m.params || {})) add(v); }
   for (const n of data.nodes) if (n.t === 'sprite') add(n.tex);
@@ -123,6 +124,7 @@ export class Chapter1 {
     this.harbour = new Harbour(this);
     this.horses = host.horses = new Horses(this);
     this.ch2 = new Chapter2(this);
+    this.gates = new Gates(this);
     this.graveyard = new Graveyard(host, this.map);
 
     const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')
@@ -133,7 +135,7 @@ export class Chapter1 {
     addEventListener('keydown', this.onKey = (e) => this.key(e));
     g.renderer.domElement.addEventListener('mousedown', this.onMouse = (e) => this.input(new InputEventMouseButton(e.button)));
     setMirror(g.renderer.domElement, true);
-    window.__ch1 = this;
+    window.__ch1 = this; this.save = SaveManager;
     this.save = SaveManager;
     SaveManager.frozen = !!this.args.edit;
     host.begin(!!(this.args.resume || this.args.edit));
@@ -185,6 +187,7 @@ export class Chapter1 {
     if (free && this.horses.race && (e.code === 'Escape' || e.code === 'KeyM')) return;      // đang đua thì không mở menu
     if (free && (e.code === 'Escape' || e.code === 'KeyM')) { this.hud.open_game_menu('map'); return; }
     if (e.code === 'KeyF' && free && this.ch2.near) { e.stopImmediatePropagation(); this.ch2.act(); return; }
+    if (e.code === 'KeyF' && free && this.gates.near) { e.stopImmediatePropagation(); this.gates.act(); return; }
     if (e.code === 'KeyF' && free && this.harbour.near) { e.stopImmediatePropagation(); this.harbour.act(); return; }
     if (free && this.horses.busy && this.horses.key(e.code)) { e.stopImmediatePropagation(); return; }
     if (e.code === 'KeyR' && free && h.OUTDOOR_ZONES.includes(h._cur_zone)) { this.horses.key(e.code); return; }
@@ -251,13 +254,14 @@ export class Chapter1 {
     this.harbour.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.horses.update(tree.paused || this.harbour.voyage ? 0 : dt, pos, out && !this.harbour.voyage, !this.free());
     this.ch2.update(tree.paused ? 0 : dt, pos, out, !this.free());
+    this.gates.update(tree.paused || this.harbour.voyage ? 0 : dt, pos, out, !this.free());
     this.light(out, pos, lights);
     h.view.update(dt, pos);
     this.comic.update(this.g.real);
     this.hud.update(dt);
     // việc ở xưởng tàu đứng trước nhãn câu cá: chỗ nào gần nước cũng câu được
-    const ask = [this.ch2, this.harbour, this.horses, this.towns, this.realm].find((q) => q.near);
-    if (ask && (ask === this.ch2 || ask === this.harbour || ask === this.horses || !this.hud.head_prompt.visible)) ask.prompt();
+    const ask = [this.ch2, this.gates, this.harbour, this.horses, this.towns, this.realm].find((q) => q.near);
+    if (ask && (ask === this.ch2 || ask === this.gates || ask === this.harbour || ask === this.horses || !this.hud.head_prompt.visible)) ask.prompt();
     const where = out && !this.harbour.voyage ? this.towns.region(pos) ?? placeAt(pos) : null;
     if (where && where !== this.where) this.g.ui.showRegion(where);
     this.where = where;
@@ -272,7 +276,7 @@ export class Chapter1 {
       const s = c.shape.size;
       list.push({ inv: c._world().invert(), half: { x: s.x / 2, y: s.y / 2, z: s.z / 2 } });
     }
-    list.push(...this.harbour.boxes, ...(this.ch2.rooms[this.host._cur_zone]?.boxes ?? this.ch2.boxes));
+    list.push(...this.harbour.boxes, ...(this.ch2.rooms[this.host._cur_zone]?.boxes ?? [...this.ch2.boxes, ...this.gates.boxes]));
   }
 
   focus(pos) {
@@ -355,6 +359,7 @@ export class Chapter1 {
     this.harbour?.dispose();
     this.horses?.dispose();
     this.ch2?.dispose();
+    this.gates?.dispose();
     this.weather?.dispose();
     this.surf?.stop();
     SaveManager.frozen = false;

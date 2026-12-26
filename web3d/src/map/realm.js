@@ -3,6 +3,7 @@
 
 import { curve, reach } from './turn.js';
 import { FARM, FARMERS } from './farmVillage.js';
+import { XOM, XOM_FOLK } from './hamlets.js';
 import { GROUNDS, SIGNS } from './raceGround.js';
 
 /** Đường nào phải lượn ít lại cho khỏi vướng đồi núi, bờ biển (1 là lượn hết cỡ). */
@@ -229,12 +230,14 @@ export const FOLK = [
 ];
 
 /** Ảnh người, quái ngoài đồng cần nạp sẵn (assets/anim8). */
-export const REALM_SHEETS = [...new Set([...[...FOLK, ...FARMERS].map((f) => f.sheet), ...BOSSES.map((b) => b.sheet).filter(Boolean), 'wolf_grey', 'ghost', 'ranger', 'vex', 'smith', 'guard2', 'slime', 'thrall', 'knight', 'noble', 'pg1', 'toma'])];
+export const REALM_SHEETS = [...new Set([...[...FOLK, ...FARMERS, ...XOM_FOLK].map((f) => f.sheet), ...BOSSES.map((b) => b.sheet).filter(Boolean), 'wolf_grey', 'ghost', 'ranger', 'vex', 'smith', 'guard2', 'slime', 'thrall', 'knight', 'noble', 'pg1', 'toma'])];
 
 /** Tên vùng quanh (x, z) của xóm, hang ổ, hồ; null nếu chỗ ấy không có gì đặc biệt. */
 export function placeAt({ x, z }) {
   for (const l of LAIRS) if (Math.hypot(x - l.x, z - l.z) < l.R + 6) return l.name;
   for (const h of HAMLETS) if (Math.hypot(x - h.at[0], z - h.at[1]) < 38) return h.name;
+  const xom = XOM.find(({ at: [u, v] }) => Math.hypot(x - u, z - v) < 24);
+  if (xom) return xom.name;
   if (Math.hypot(x - FARM.x, z - FARM.z) < FARM.r) return FARM.name;
   for (const q of GROUNDS) if (Math.hypot(x - q.x, z - q.z) < q.r) return q.name;
   for (const l of LAKES) if (Math.hypot((x - l.x) / (l.a + 14), (z - l.z) / (l.b + 14)) < 1) return l.name;

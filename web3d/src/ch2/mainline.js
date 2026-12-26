@@ -200,6 +200,6 @@ function archive(c) {
     await c.say(['Hồ Sơ Y Thuật Cổ', 'Giống Lúa Mì Kháng Độc, trồng ở vùng Đồi Windswept gần Trấn Dawnlight. Ăn đều thì kìm được sự ăn mòn của Hư Không.'], [K, 'Đồi Windswept. Vậy là vẫn còn một con đường.']);
     to(4); S.set_quest(MQ, 'COMPLETED'); c.save();
     c.ch.g.ui.showRegion('Hết Chương 2');
-    c.h._toast('Hoàn thành: Ngọn Hải Đăng Mù. Chương 3: tìm đường đến Đồi Windswept.');
+    c.h._toast('Hoàn thành: Ngọn Hải Đăng Mù. Tìm thợ đá Odo ở cầu đá phía tây Peacehaven.');
   });
 }
