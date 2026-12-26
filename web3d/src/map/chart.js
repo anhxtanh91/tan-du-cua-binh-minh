@@ -24,13 +24,13 @@ const near = { img: null, x: 0, z: 0, w: 0, h: 0 };
 export function nearAt(x, z, r) {
   if (!near.img) return null;
   const u = (near.x + near.w - x) * NEAR, v = (z - near.z + near.h) * NEAR;
-  return u < r || v < r || u > near.img.width - r || v > near.img.height - r ? null : { img: near.img, x: u, y: v };
+  return u < r || v < r || u > near.img.width - r || v > near.img.height - r ? null : { img: near.img, x: u, y: v, n: near.n };
 }
 /** Chụp lại mảnh gần khi người chơi đi gần tới mép nó. */
 export function closeUp(ch, p) {
   if (near.img && Math.abs(p.x - near.x) < near.w * 0.5 && Math.abs(p.z - near.z) < near.h * 0.5) return;
   shoot(ch, NEAR, (tile, W, H) => {
-    Object.assign(near, { x: p.x, z: p.z, w: W / NEAR / 2, h: H / NEAR / 2 });
+    Object.assign(near, { n: (near.n ?? 0) + 1, x: p.x, z: p.z, w: W / NEAR / 2, h: H / NEAR / 2 });
     near.img ??= document.createElement('canvas'); near.img.width = W; near.img.height = H;
     const cx = near.img.getContext('2d'); cx.setTransform(-1, 0, 0, 1, W, 0);
     tile(p.x, p.z, cx, 0, 0);

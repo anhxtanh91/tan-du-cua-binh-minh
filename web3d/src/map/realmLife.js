@@ -11,6 +11,7 @@ import { PATHS, BOSSES, FOLK, WAYS } from './realm.js';
 import { XOM_FOLK } from './hamlets.js';
 import { FARMERS } from './farmVillage.js';
 import { off } from './turn.js';
+import { shiftOf, spots } from './spots.js';
 
 const SHOW = 56, SIGN = 'xây:biển gỗ', PAGE = 7;
 const lines = PATHS.map((p) => p.l);
@@ -37,7 +38,18 @@ export class RealmLife {
       return Object.assign(a, { f, home: { x, z }, ends: f.walk ? [[x, z], [x + c.tx * f.walk, z + c.tz * f.walk]] : null, wait: 2, turn: 0 });
     });
     for (const f of [...FARMERS, ...XOM_FOLK]) this.folk.push(Object.assign(new Actor(this.h, { speed: 1.1, ...f }), { f, home: { x: f.x, z: f.z }, ends: f.to ? [[f.x, f.z], f.to] : null, wait: 2, turn: 0 }));
+    for (const a of this.folk) { a.id = `dân/${a.name}`; a.base = { x: a.x, z: a.z, ends: a.ends }; }
     this.events = new RoadEvents(this);
+  }
+
+  // ------------------------------------------------------------ dời bằng F2 (spots.js)
+  places() {
+    return [...this.folk.filter((a) => a.base).map((a) => ({ id: a.id, name: a.name, sheet: a.sheet, tint: a.tint, big: a.big, x: a.base.x, z: a.base.z, note: a.f.boss ? 'người đi đường, nhờ hạ trùm' : a.ends ? 'đi qua lại quanh đây' : 'đứng ở đây' })), ...this.bosses.places()];
+  }
+  resettle() {
+    this.moved = spots.version;
+    for (const a of this.folk) if (a.base) { const [dx, dz] = shiftOf(a.id), { x, z, ends } = a.base; a.x = x + dx; a.z = z + dz; a.home = { x: a.x, z: a.z }; a.ends = ends && ends.map(([u, v]) => [u + dx, v + dz]); a.goal = null; a.y = 0; }
+    this.bosses.resettle();
   }
 
   // ------------------------------------------------------------ biển gỗ
@@ -101,6 +113,7 @@ export class RealmLife {
   // ------------------------------------------------------------ mỗi khung hình
   update(dt, pos, out, busy) {
     this.near = null;
+    if (this.moved !== spots.version) this.resettle();
     this.bosses.update(dt, pos, out);
     this.spared();
     const el = this.hud.el.style;

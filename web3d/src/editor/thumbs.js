@@ -11,6 +11,13 @@ function simple(m) {
   mats.set(m, s);
   return s;
 }
+/** Nền đảo tô màu bằng shader riêng: trong ảnh nhỏ thì tô theo độ cao và độ dốc cho giống, cát, đá, cỏ. */
+function paint(m) {
+  const { position: p, normal: n } = m.geometry.attributes, c = new Float32Array(p.count * 3), q = new THREE.Color();
+  for (let i = 0; i < p.count; i++) q.set(n.getY(i) < 0.75 ? 0x8d8578 : p.getY(i) < 1 ? 0xd9c28c : 0x6f9440).toArray(c, i * 3);
+  m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  m.material = new THREE.MeshLambertMaterial({ vertexColors: true });
+}
 export function thumb(pre) {
   if (!r) {
     r = new THREE.WebGLRenderer({ alpha: true, preserveDrawingBuffer: true, antialias: true });
@@ -19,10 +26,10 @@ export function thumb(pre) {
     const sun = new THREE.DirectionalLight(0xfff2dd, 2.6);
     sun.position.set(-3, 6, 5);
     scene.add(sun, new THREE.AmbientLight(0xdfe8ff, 1.5));
-    cam = new THREE.PerspectiveCamera(24, 1, 0.1, 200);
+    cam = new THREE.PerspectiveCamera(24, 1, 0.1, 900);
   }
   const o = pre.make(), box = pre.box, c = box.getCenter(new THREE.Vector3()), d = box.getSize(new THREE.Vector3()).length() / 2 || 1;
-  o.traverse((m) => { if (m.isMesh) { if (m.material.isShaderMaterial) m.visible = false; else m.material = simple(m.material); } });
+  o.traverse((m) => { if (m.isMesh) { if (m.material.isShaderMaterial) m.visible = false; else if (m.name === 'đất đảo') paint(m); else m.material = simple(m.material); } });
   scene.add(o);
   const dir = pre.sprite ? new THREE.Vector3(0, 0.05, 1) : new THREE.Vector3(0.45, 0.5, 1);
   cam.position.copy(c).addScaledVector(dir.normalize(), d / Math.sin(0.21) * (pre.sprite ? 0.86 : 0.92));

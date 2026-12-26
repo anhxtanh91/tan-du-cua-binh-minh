@@ -11,9 +11,10 @@ import { LAND } from '../map/frontier.js';
 import { BEACH, SEA } from '../map/sea.js';
 import { CELL } from '../map/terrain.js';
 import { shared } from '../materials.js';
+import { seaSpot } from '../map/spots.js';
 import { FOES, PARTS, LAIRS, ROAM, TREASURE, angrier, far, fitted, shipOf, spoils, veteran } from './data.js';
 import { Fx, floating } from './fx.js';
-import { HALF_MAP, MID, isles, raise, seaward, shoreAt, survey } from './islands.js';
+import { HALF_MAP, MID, isles, raise, readIsles, seaward, shoreAt, survey } from './islands.js';
 import { SeaHud } from './seaHud.js';
 import { Vessel, wrap } from './vessel.js';
 import { buildWater } from './water.js';
@@ -26,6 +27,7 @@ export class Voyage {
     this.ch = ch; this.g = ch.g; this.o = o;
     const s = this.scene = new THREE.Group();
     s.name = 'ngoài khơi'; s.position.y = -SEA; s.scale.x = -1; ch.scene.add(s); s.updateMatrixWorld(true);
+    if (readIsles(ch.map.objects)) Voyage.field = null;
     this.field = Voyage.field ??= this.chart();
     s.add(isles()); raise(o.berth.x, o.berth.z, 190, 99);
     this.water = buildWater(s, this.field);
@@ -35,9 +37,9 @@ export class Voyage {
     this.me.hp = Math.max(1, Math.round(this.stat.hp * o.hp)); this.me.wait = 0;
     this.home = new THREE.Vector3(o.berth.x, 0, o.berth.z);
     this.foes = []; this.balls = []; this.loot = []; this.bombs = []; this.plans = []; this.kills = 0; this.t = 0; this.boost = 1; this.k = 0; this.near = null;
-    this.bands = ROAM.map(([x, z, ids]) => ({ x, z, ids, gone: -1e3 }));
+    this.bands = ROAM.map(([x, z, ids], i) => ({ ...seaSpot(`cướp/${i}`, x, z), ids, gone: -1e3 }));
     this.patrol();
-    this.lairs = LAIRS.map((r) => ({ x: r.at[0], z: r.at[1], boss: r, ids: [r.id, ...r.guard] })); this.look4 = 0;
+    this.lairs = LAIRS.map((r) => ({ ...seaSpot(`hang/${r.id}`, ...r.at), boss: r, ids: [r.id, ...r.guard] })); this.look4 = 0;
     for (let i = 0; i < 60; i++) { const p = this.open(MID.x, MID.z, 0, HALF_MAP * 1.3); if (p) this.drop('crate', p.x, p.z, { gold: 10 + Math.round(Math.random() * 14), keep: 1 }); }
     this.lane = this.makeLane(0x56e0c4); this.spot = this.fx.disc(0x8af5dc);
     this.hud = new SeaHud(this); 

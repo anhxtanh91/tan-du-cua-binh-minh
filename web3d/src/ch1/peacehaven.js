@@ -6,6 +6,7 @@
 // 3. `Map_Church_Interior` (Nhà Thờ ban ngày gặp Lyra HEALER; ban đêm 22:00 vệt máu đen sau tấm rèm -> Hầm Mộ)
 // 4. `Map_Dawnlight_Woods` (Hái 3 Thảo Mộc Ánh Sáng `item_sun_herb`, nhặt `RELIC_OLD_WATCHTOWER`, chiến đấu Quỷ Tro)
 // 5. `Map_Church_Crypt` (Cutscene Lyra biến dị hút sinh lực Toma -> đọc `item_lyra_diary` -> 3 nhánh định mệnh -> Cầu nối Chương 2)
+import { mirror } from '../engine/mirror.js';
 import {
   $add, $c, $consts, $div, $eq, $float, $fmt, $get, $idiv, $in, $int, $iter, $len, $mul, $neg, $str, $sub, $t, 
   BaseMaterial3D, BoxMesh, Color, Dict, Environment, Input, InputEventKey, InputEventMouseButton, KEY_1, KEY_2, 
@@ -118,6 +119,7 @@ export class Peacehaven extends Node3D {
   _p_dash_dir = Vector2.ZERO;
   _p_parry_t = 0;
   _p_guarding = false;
+  _p_slow_t = 0;
   _p_hurt_t = 0;
   // Dynamic NPCs, interactables, enemies & VFX
   _npcs = [];
@@ -1905,6 +1907,10 @@ export class Peacehaven extends Node3D {
       }
       this._p_sprinting = Input.is_key_pressed(KEY_SHIFT) && !this._p_guarding;
       let spd = this._p_sprinting ? 5.6 : 3.6;
+      if (this._p_slow_t > 0) { // dính tơ nhện
+        this._p_slow_t -= delta;
+        spd *= 0.5;
+      }
       if (mv.length_squared() > 0.01) {
         if (!this._woke_moved && this._cur_zone === 'backroom') {
           this._trigger_first_movement_pain();
@@ -2269,12 +2275,16 @@ export class Peacehaven extends Node3D {
       let marker = this._quest_texture($str(n.id));
       let has_q = marker != null;
       let is_near = (node === near_node);
-      bub.position.y = $float(n.bub_y) + Math.sin(this._time_acc * (has_q ? 5 : 3) + ph) * (has_q ? 0.08 : 0.04);
+      // dấu nhiệm vụ nằm sát đỉnh đầu (cao như questMarks.js), bóng thoại thì ở chỗ cũ
+      let bub_y = has_q ? 1.17 * $float(spr.pixel_size) / 0.035 + 0.42 : $float(n.bub_y);
+      bub.position.y = bub_y + Math.sin(this._time_acc * (has_q ? 5 : 3) + ph) * (has_q ? 0.05 : 0.04);
       if (has_q) {
         bub.texture = marker;
+        bub.flip_h = mirror.k < 0; // khung hình soi gương nên phải lật sẵn, không thì dấu ? bị ngược
         bub.pixel_size = 0.024;
       } else {
         bub.texture = is_near ? this._bubble_hi_tex : this._bubble_tex;
+        bub.flip_h = false;
         bub.pixel_size = 0.017;
       }
       let ts = (has_q || is_near) ? 1.25 : 0.90;

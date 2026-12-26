@@ -2,7 +2,7 @@
 // Logic chỉ đổi thuộc tính (texture, frame, modulate...); syncTree() mỗi khung hình chép sang three.js.
 import { mirror } from '../engine/mirror.js';
 import * as THREE from 'three';
-import { shared, tex, srgb } from '../materials.js';
+import { shared, tex, srgb, crispSprite } from '../materials.js';
 import { Vector2, Vector3, Color, Rect2i } from './math.js';
 import { GdObject, GdNode, Node3D, Signal, viewport } from './nodes.js';
 
@@ -11,7 +11,7 @@ const SP = THREE.SRGBColorSpace;
 const softLit = (m) => {
   m.onBeforeCompile = (s) => {
     s.uniforms.uLitCap = shared.uLitCap;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLitCap;')
+    s.fragmentShader = crispSprite(s.fragmentShader).replace('#include <common>', '#include <common>\nuniform float uLitCap;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       vec3 litSum = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
       float litK = max(litSum.r, max(litSum.g, litSum.b)) / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 0.001);

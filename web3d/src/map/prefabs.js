@@ -5,6 +5,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildFall, fitFall, isFall } from './falls.js';
 import { flipX } from './flip.js';
 import { buildProp } from './props.js';
+import { FOG, PERSON, buildFog, buildPerson } from './gateKit.js';
+import { buildIsle, isIsle, parseIsle } from '../sea/islands.js';
 import { TOWN, buildTown } from './town.js';
 import { bakeGeo, entKey, xfMatrix } from '../bake.js';
 
@@ -13,6 +15,13 @@ import { bakeGeo, entKey, xfMatrix } from '../bake.js';
 export const TREE = /pine|tree|cherry/, TRUNK = 0.32;
 const FIXED = /^(ground|shelf|stairs|CreekBanks|HaldorStream|WestSpring|stream|ground_body)/;
 const OUTDOOR = new Set(['', 'village', 'woods', 'grove', 'well', 'camp', 'wagon', 'cliff', 'den']);
+
+/** Đảo ngoài khơi (sea/islands.js) dựng theo toạ độ biển nên lật x lại cho bản đồ. make(r): r là góc xoay trên bản đồ (độ). */
+function isleOf(id) {
+  const s = parseIsle(id), R = s.r * 1.2, Z = R * Math.max(1, s.flat);
+  const make = (r = 0) => { const g = new THREE.Group(), q = buildIsle({ ...s, a: (-r * Math.PI) / 180 }); q.scale.x = -1; g.add(q); g.userData.free = q.userData.free; return g; };
+  return { make, cols: [], lights: [], isle: true, box: new THREE.Box3(new THREE.Vector3(-Z, -1, -Z), new THREE.Vector3(Z, { cliff: 14, palm: 8, rock: 5 }[s.kind], Z)) };
+}
 
 export class Prefabs {
   constructor(world, physics) {
@@ -164,6 +173,7 @@ export class Prefabs {
     if (this.cache.has(id)) return this.cache.get(id);
     if (isFall(id)) return buildFall(id);
     if (id.startsWith(TOWN)) { const m = buildTown(id) ?? buildProp(id); this.cache.set(id, m); return m; }
+    if (id === FOG || id.startsWith(PERSON) || isIsle(id)) { const m = id === FOG ? buildFog() : isIsle(id) ? isleOf(id) : buildPerson(id); this.cache.set(id, m); return m; }
     if (id.startsWith('núi:')) { const m = this.withFall(id.slice(4)); this.cache.set(id, m); return m; }
     let nodes, cols, at, sprite = false, span = 0, hill = false, kids = [];
     if (id.startsWith('spr:')) {

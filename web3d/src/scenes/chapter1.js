@@ -33,6 +33,8 @@ import { Voyage } from '../sea/voyage.js';
 import { Harbour } from '../sea/harbour.js';
 import { Horses } from '../horse/horses.js';
 import { GATE_SHEETS, Gates } from '../map/gates.js';
+import { QuestMarks } from '../map/questMarks.js';
+import { SHOT_IMG, Shots } from '../ch1/shots.js';
 import { CH2_SHEETS, Chapter2 } from '../ch2/chapter2.js';
 import { HORSE_IMGS } from '../horse/sprite.js';
 import { RIDER_SHEETS } from '../horse/data.js';
@@ -43,7 +45,7 @@ const AMBIENT = 1.3 * 1.05 * Math.PI;
 const BOSS_ART = /^(boss_lyra|boss_guardian|boss_clara)\//;
 
 const texList = (data) => {
-  const paths = new Set(['anim8/kael.png', ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, ...SOIL_TEX]);
+  const paths = new Set(['anim8/kael.png', ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, SHOT_IMG, ...SOIL_TEX]);
   const add = (t) => { if (typeof t === 'string') paths.add(t.startsWith('gen/') ? '../bake/' + t : t); else if (t?.atlas) add(t.atlas); };
   for (const m of data.materials) { add(m.tex); add(m.emission_tex); add(m.normal_tex); for (const v of Object.values(m.params || {})) add(v); }
   for (const n of data.nodes) if (n.t === 'sprite') add(n.tex);
@@ -124,7 +126,7 @@ export class Chapter1 {
     this.harbour = new Harbour(this);
     this.horses = host.horses = new Horses(this);
     this.ch2 = new Chapter2(this);
-    this.gates = new Gates(this);
+    this.gates = new Gates(this); this.marks = new QuestMarks(this); this.shots = new Shots(this);
     this.graveyard = new Graveyard(host, this.map);
 
     const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')
@@ -197,6 +199,8 @@ export class Chapter1 {
     this.input(new InputEventKey(e.code));
   }
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
+  /** Những chỗ đứng khai trong mã mà F2 dời được (map/spots.js), gom từ mọi hệ thống. */
+  places() { return [this.gates, this.ch2, this.harbour, this.horses, this.realm].flatMap((q) => q.places()); }
   openEditor() {
     const h = this.host, out = h.OUTDOOR_ZONES.includes(h._cur_zone);
     if (out && !h._cinematic_lock && !this.hud.is_busy() && !this.fishing.visible && !tree.paused) { if (this.horses.busy) { this.g.ui.toast('Xuống ngựa rồi ấn F2 để vào chế độ xây dựng'); return; } Voyage.field = null; this.editor.enter(); return; }
@@ -223,7 +227,7 @@ export class Chapter1 {
   update(dt) {
     if (!this.editor.on && this.host.OUTDOOR_ZONES.includes(this.host._cur_zone)) { this.map.stream(this.host._player.position, 3); if (!this.harbour.voyage) closeUp(this, this.host._player.position); }
     this.coast(this.map.terrain);
-    if (this.editor.on) { this.editor.update(dt); return; }
+    if (this.editor.on) { this.shots.update(false); this.editor.update(dt); return; }
     const h = this.host, p = h._player;
     Input.keys = this.g.keys;
     Input.mouse = this.g.mouse;
@@ -255,6 +259,8 @@ export class Chapter1 {
     this.horses.update(tree.paused || this.harbour.voyage ? 0 : dt, pos, out && !this.harbour.voyage, !this.free());
     this.ch2.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.gates.update(tree.paused || this.harbour.voyage ? 0 : dt, pos, out, !this.free());
+    this.marks.update(tree.paused ? 0 : dt, pos, !out && !this.ch2.rooms[h._cur_zone] || !!this.harbour.voyage || !this.free());
+    this.shots.update(out && !this.harbour.voyage);
     this.light(out, pos, lights);
     h.view.update(dt, pos);
     this.comic.update(this.g.real);
@@ -358,7 +364,7 @@ export class Chapter1 {
     this.realm?.dispose();
     this.harbour?.dispose();
     this.horses?.dispose();
-    this.ch2?.dispose();
+    this.marks?.dispose(); this.shots?.dispose(); this.ch2?.dispose();
     this.gates?.dispose();
     this.weather?.dispose();
     this.surf?.stop();

@@ -309,3 +309,10 @@ export class SpriteBatch {
     }
   }
 }
+
+/** Ánh sáng ấm và tông phim làm nhạt màu, xám nét viền: trả lại chút đậm nhạt cho hình nhân vật. Dựa vào màu gốc nên đêm vẫn tối tự nhiên. */
+export const crispSprite = (frag) => frag.replace('#include <opaque_fragment>', `{
+    float paintY = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), litY = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+    outgoingLight = max(mix(vec3(litY), outgoingLight, 1.14), 0.0) * mix(0.6, 0.92, smoothstep(0.0, 0.05, paintY));
+  }
+  #include <opaque_fragment>`);

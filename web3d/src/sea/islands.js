@@ -13,11 +13,35 @@ const PI = Math.PI;
 function rnd(i) { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }
 const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, h = (a, b) => rnd(a * 1.3 + b * 57.7), u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; };
 
-/** kind: cliff vách đá có nhà, palm đảo cát có cọ, rock rạn đá. [x, z, bán kính, kind, dẹt theo z] */
-export const ISLES = [
+/** Các đảo lúc đầu. kind: cliff vách đá có nhà, palm đảo cát có cọ, rock rạn đá. [x, z, bán kính, kind, dẹt theo z] */
+const FIRST = [
   [528, -208, 27, 'cliff', 1.25], [718, -254, 32, 'cliff', 0.9], [404, -136, 22, 'palm', 1], [656, -44, 30, 'cliff', 0.85],
   [560, -390, 28, 'palm', 0.8], [352, -416, 14, 'rock', 1], [430, 100, 24, 'palm', 0.8], [820, -470, 16, 'rock', 1.1],
-].concat(outer()).map(([x, z, r, kind, flat], n) => ({ x, z, r, kind, flat, n }));
+];
+/**
+ * Đảo là vật trên bản đồ như mọi vật khác (sửa bằng F2), mã `đảo:kiểu|bán kính|dẹt|hạt giống`; đổi cỡ là đổi bán kính trong mã nên nhà, cây trên đảo giữ nguyên cỡ.
+ * n: hạt giống của hình đảo; số lẻ thì đảo vách đá có hải đăng, đảo cọ có rương.
+ */
+export const ISLE = 'đảo:', isIsle = (p) => p.startsWith(ISLE), R_MIN = 8, R_MAX = 70;
+const code = (kind, r, flat, n) => `${ISLE}${kind}|${r}|${flat}|${n}`;
+export const parseIsle = (p) => { const [kind, r, flat, n] = p.slice(ISLE.length).split('|'); return { kind, r: +r, flat: +flat, n: +n, x: 0, z: 0, a: 0 }; };
+/** Mã của đảo ấy với bán kính nhân lên k lần. */
+export const growIsle = (p, k) => { const s = parseIsle(p); return code(s.kind, Math.min(R_MAX, Math.max(R_MIN, Math.round(s.r * k * 10) / 10)), s.flat, s.n); };
+/** Đặt các đảo lúc đầu lên bản đồ, một lần cho mỗi bản đồ (khoá JSON `isles`). */
+export const settleIsles = (d) => ({ ...d, isles: 1, objects: [...(d.objects ?? []), ...FIRST.concat(outer()).map(([x, z, r, kind, flat], n) => ({ p: code(kind, r, flat, n), x: -x, z, g: 0, dy: 0, r: 0, s: 1 }))] });
+/** Giữ đảo nằm trong vùng biển lái tàu; toạ độ bản đồ. */
+export const inSea = (x, z, m = 20) => ({ x: Math.min(-MID.x + HALF_MAP - m, Math.max(-MID.x - HALF_MAP + m, x)), z: Math.min(MID.z + HALF_MAP - m, Math.max(MID.z - HALF_MAP + m, z)) });
+/** Các đảo của chuyến biển này, toạ độ biển. */
+let ISLES = [], stamp = null;
+/** Lấy đảo từ các vật trên bản đồ. Trả về true nếu có gì đổi so với lần trước. */
+export function readIsles(objects) {
+  const l = objects.filter((o) => isIsle(o.p)), k = l.map((o) => [o.p, o.x, o.z, o.r].join()).join(';');
+  if (k === stamp) return false;
+  stamp = k; ISLES = l.map((o) => ({ ...parseIsle(o.p), x: -o.x, z: o.z, a: (-o.r * PI) / 180 }));
+  for (const g of all.children) g.userData.free();
+  all.clear(); up.clear();
+  return true;
+}
 /** Đảo ở khơi xa: rải theo hạt giống cố định, cách nhau và cách chỗ cướp tụ tập một quãng cho tàu xoay trở. */
 function outer() {
   const out = [], busy = [...ROAM, ...LAIRS.map((r) => r.at)];
@@ -32,7 +56,7 @@ function outer() {
 
 /** Khoảng cách từ (x, z) tới bờ đảo s: âm là trong đảo. */
 function offIsle(s, x, z) {
-  const dx = x - s.x, dz = (z - s.z) / s.flat, d = Math.hypot(dx, dz);
+  const X = x - s.x, Z = z - s.z, c = Math.cos(s.a), q = Math.sin(s.a), dx = X * c - Z * q, dz = (X * q + Z * c) / s.flat, d = Math.hypot(dx, dz);
   if (d > s.r * 1.5 + 45) return d - s.r;
   const a = Math.atan2(dz, dx), w = s.kind === 'rock' ? 0.22 : 0.11;
   const R = s.r * (1 + w * Math.sin(a * 3 + s.n * 2.1) + w * 0.7 * Math.sin(a * 5 + s.n) + w * 0.4 * Math.sin(a * 9 + s.n * 3));
@@ -115,35 +139,41 @@ function plant(k, id, x, y, z, s = 1) {
 }
 function rocks(k, x, y, z, s, n) { k.lump('rock', x, y, z, s * 1.2, s, s, { rough: 0.4, seed: n, t: 0.8 }); k.lump('rock', x + s, y - s * 0.2, z + s * 0.5, s * 0.6, s * 0.55, s * 0.6, { rough: 0.45, seed: n + 3, t: 0.7 }); }
 
-function isle(s) {
-  const g = new THREE.Group(), c = s.kind === 'rock' ? 0.7 : 0.85, R = s.r * 1.35 + 3, RZ = R * s.flat, nx = Math.ceil((2 * R) / c), nz = Math.ceil((2 * RZ) / c), pos = [], ix = [], keep = [];
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = s.x - R + i * c, z = s.z - RZ + j * c, y = heightOn(s, x, z); pos.push(x, Math.max(-1.5, y), z); keep.push(y > -1.4); }
+/** Nhà trên đảo dùng chung một khối cho mọi đảo. */
+const homes = new Map(), home = (id) => { if (!homes.has(id)) homes.set(id, buildProp(TOWN + id)); return homes.get(id).make(); };
+/** Dựng đảo s quanh gốc toạ độ, theo toạ độ biển. Góc xoay s.a tính luôn vào hình, vì cây phải luôn quay mặt về máy quay. */
+export function buildIsle(at) {
+  const s = { ...at, x: 0, z: 0 }, g = new THREE.Group(), ca = Math.cos(s.a), sa = Math.sin(s.a), spin = (x, z) => [x * ca + z * sa, z * ca - x * sa];
+  const c = s.kind === 'rock' ? 0.7 : 0.85, R = s.r * 1.35 + 3, RX = R * Math.max(Math.abs(ca), Math.abs(sa) * s.flat, s.a % PI ? 1 : 0), RZ = s.a % PI ? R * Math.max(1, s.flat) : R * s.flat, nx = Math.ceil((2 * RX) / c), nz = Math.ceil((2 * RZ) / c), pos = [], ix = [], keep = [];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = i * c - RX, z = j * c - RZ, y = heightOn(s, x, z); pos.push(x, Math.max(-1.5, y), z); keep.push(y > -1.4); }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; if (keep[a] || keep[b] || keep[a + 1] || keep[b + 1]) ix.push(a, b, a + 1, a + 1, b, b + 1); }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); geo.setIndex(ix); geo.computeVertexNormals();
-  const land = new THREE.Mesh(geo, isle.mat ??= mat()); land.castShadow = land.receiveShadow = true;
+  const land = new THREE.Mesh(geo, buildIsle.mat ??= mat()); land.name = 'đất đảo'; land.castShadow = land.receiveShadow = true;
   g.add(land);
-  const k = new Props(), H = (x, z) => heightOn(s, x, z), put = (id, x, z, ry = 0, dy = 0) => { const m = buildProp(TOWN + id).make(); m.position.set(x, H(x, z) + dy, z); m.rotation.y = ry; g.add(m); return m; };
-  const strew = (n, f, seed) => { for (let i = 0; i < n; i++) { const a = rnd(seed + i) * 2 * PI, r = Math.sqrt(rnd(seed + i + 50)) * s.r, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r * s.flat; f(x, z, -offIsle(s, x, z), i); } };
-  const homes = [];
+  const k = new Props(), H = (x, z) => heightOn(s, x, z), put = (id, x, z, ry = 0, dy = 0) => { const m = home(id); m.position.set(x, H(x, z) + dy, z); m.rotation.y = ry + s.a; g.add(m); return m; };
+  const strew = (n, f, seed) => { for (let i = 0; i < n; i++) { const a = rnd(seed + i) * 2 * PI, r = Math.sqrt(rnd(seed + i + 50)) * s.r, [x, z] = spin(Math.cos(a) * r, Math.sin(a) * r * s.flat); f(x, z, -offIsle(s, x, z), i); } };
+  const lots = [];
   if (s.kind === 'cliff') {
-    for (const [n, id, a, r] of [[0, 'nhà tranh', 1.9, 0.2], [1, s.n % 2 ? 'hải đăng' : 'nhà kho', -0.6, 0.12], [2, 'nhà tranh', 0.5, 0.62]]) { const x = s.x + Math.cos(a) * s.r * r, z = s.z + Math.sin(a) * s.r * r * s.flat; if (n === 2 && s.r < 26) continue; put(id, x, z, 0, -0.1); homes.push([x, z]); }
+    for (const [n, id, a, r] of [[0, 'nhà tranh', 1.9, 0.2], [1, s.n % 2 ? 'hải đăng' : 'nhà kho', -0.6, 0.12], [2, 'nhà tranh', 0.5, 0.62]]) { const [x, z] = spin(Math.cos(a) * s.r * r, Math.sin(a) * s.r * r * s.flat); if ((n === 2 && s.r < 26) || (n && s.r < 18)) continue; put(id, x, z, 0, -0.1); lots.push([x, z]); }
     // cầu gỗ ở mặt nam: chỗ có bờ, chìa ra nước
-    let zz = s.z; while (offIsle(s, s.x + 4, zz) < 1) zz += 0.5;
-    k.at(s.x + 4, 0, zz + 1.5, 0, () => { for (const a of [-1.3, 1.3]) for (const b of [-3, 0, 3]) k.rod('log', a, -1.5, b, 0.16, 2.6); k.box('plank', 0, 0.8, 0, 3, 0.16, 7.4, { grain: 1 }); k.at(0, 0.96, 1.2, 0, () => k.crate(0.8, 0, 0, 0.8, 0.3)); });
-    strew(26, (x, z, d, i) => { if (d > 3 && homes.every(([a, b]) => Math.hypot(a - x, b - z) > 5.5)) plant(k, i % 7 === 3 ? 'cherry' : i % 2 ? 'pine' : 'pine2', x, H(x, z), z, 0.75 + rnd(i) * 0.3); }, s.n * 31);
+    let zz = 0; while (offIsle(s, ...spin(4, zz)) < 1) zz += 0.5;
+    const [px, pz] = spin(4, zz + 1.5);
+    k.at(px, 0, pz, s.a, () => { for (const a of [-1.3, 1.3]) for (const b of [-3, 0, 3]) k.rod('log', a, -1.5, b, 0.16, 2.6); k.box('plank', 0, 0.8, 0, 3, 0.16, 7.4, { grain: 1 }); k.at(0, 0.96, 1.2, 0, () => k.crate(0.8, 0, 0, 0.8, 0.3)); });
+    strew(26, (x, z, d, i) => { if (d > 3 && lots.every(([a, b]) => Math.hypot(a - x, b - z) > 5.5)) plant(k, i % 7 === 3 ? 'cherry' : i % 2 ? 'pine' : 'pine2', x, H(x, z), z, 0.75 + rnd(i) * 0.3); }, s.n * 31);
     strew(18, (x, z, d, i) => { if (d > 2) plant(k, 'tuft', x, H(x, z), z, 1.2); if (d < 1.2 && d > -2.5) rocks(k, x, 0.1, z, 0.8 + rnd(i) * 0.9, i); }, s.n * 17 + 5);
   } else if (s.kind === 'palm') {
     strew(20, (x, z, d, i) => { if (d > 3.2) plant(k, ['palm', 'palm1', 'palm2', 'bush'][i % 4], x, H(x, z), z, 0.95 + rnd(i) * 0.25); }, s.n * 23);
     strew(12, (x, z, d, i) => { if (d < 3 && d > -2) rocks(k, x, 0.15, z, 0.7 + rnd(i + 3) * 0.9, i); }, s.n * 29);
-    if (s.r > 22) { put('chòi câu', s.x + s.r * 0.35, s.z + 1, 0.4); put('thuyền chèo', s.x - s.r * 0.3, s.z + s.r * s.flat * 0.72, 0.7, 0.1); }
-    if (s.n % 2) { k.at(s.x, H(s.x, s.z + 3) + 0.05, s.z + 3, 0.5, () => propFn('rương gỗ')(k)); }
+    if (s.r > 22) { put('chòi câu', ...spin(s.r * 0.35, 1), 0.4); put('thuyền chèo', ...spin(-s.r * 0.3, s.r * s.flat * 0.72), 0.7, 0.1); }
+    if (s.n % 2) { const [x, z] = spin(0, 3); k.at(x, H(x, z) + 0.05, z, 0.5 + s.a, () => propFn('rương gỗ')(k)); }
   } else strew(26, (x, z, d, i) => {
     if (d > -3) rocks(k, x, Math.max(0, H(x, z)) * 0.8, z, 0.9 + rnd(i) * 1.5, i);
     // san hô ở quanh rạn
     if (d < 1 && i % 2) for (let b = 0; b < 6; b++) { const a = b * 1.05; k.bar('cloth', [x, -0.2, z], [x + Math.cos(a) * 0.8, 0.9 + rnd(b + i) * 0.6, z + Math.sin(a) * 0.8], 0.12, { top: 0.05, n: 5, t: i % 4 === 1 ? '#6fc3c9' : '#e2836a' }); }
   }, s.n * 13);
-  g.add(k.build().make());
+  const rest = k.build().make(); g.add(rest);
+  g.userData.free = () => { geo.dispose(); for (const m of rest.children) m.geometry?.dispose(); };
   return g;
 }
 
@@ -153,5 +183,5 @@ export const isles = () => all;
 /** Dựng nhiều nhất n đảo chưa có trong vòng reach mét quanh (x, z), gần trước. */
 export function raise(x, z, reach, n) {
   const far = (s) => Math.hypot(s.x - x, s.z - z) - s.r;
-  for (const s of ISLES.filter((q) => !up.has(q) && far(q) < reach).sort((a, b) => far(a) - far(b)).slice(0, n)) { up.add(s); all.add(isle(s)); }
+  for (const s of ISLES.filter((q) => !up.has(q) && far(q) < reach).sort((a, b) => far(a) - far(b)).slice(0, n)) { up.add(s); const g = buildIsle(s); g.position.set(s.x, 0, s.z); all.add(g); }
 }

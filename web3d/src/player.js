@@ -1,7 +1,7 @@
 // Kael: sprite sheet anim8 (ô 64 px, 12 cột, hàng 0-7 đứng yên, 8-15 đi; hướng S,SW,W,NW,N,NE,E,SE; chân ở (32,60)).
 // Đi 3.6 m/s, giữ Shift chạy 5.6 m/s (như peacehaven_3d.gd).
 import * as THREE from 'three';
-import { tex } from './materials.js';
+import { tex, crispSprite } from './materials.js';
 
 const PX = 0.035;
 const WALK = 3.6, RUN = 5.6;
@@ -23,6 +23,7 @@ export class Player {
     this.tex = t;
     const geo = new THREE.PlaneGeometry(64, 64).translate(0, 27, 0); // như offset (0, 27) của Sprite3D bản Godot: chân (hàng 60) ở gốc
     const mat = new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (s) => { s.fragmentShader = crispSprite(s.fragmentShader); };
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.scale.setScalar(PX);
     this.mesh.castShadow = true;

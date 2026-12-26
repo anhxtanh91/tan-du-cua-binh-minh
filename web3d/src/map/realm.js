@@ -5,6 +5,7 @@ import { curve, reach } from './turn.js';
 import { FARM, FARMERS } from './farmVillage.js';
 import { XOM, XOM_FOLK } from './hamlets.js';
 import { GROUNDS, SIGNS } from './raceGround.js';
+import { MOB_SHEETS } from './mobs.js';
 
 /** Đường nào phải lượn ít lại cho khỏi vướng đồi núi, bờ biển (1 là lượn hết cỡ). */
 const CALM = { 'nam Aurelia': 0.8 }, SHORE = 84;      // SHORE: đường men biển nam không xuống quá đây
@@ -230,7 +231,7 @@ export const FOLK = [
 ];
 
 /** Ảnh người, quái ngoài đồng cần nạp sẵn (assets/anim8). */
-export const REALM_SHEETS = [...new Set([...[...FOLK, ...FARMERS, ...XOM_FOLK].map((f) => f.sheet), ...BOSSES.map((b) => b.sheet).filter(Boolean), 'wolf_grey', 'ghost', 'ranger', 'vex', 'smith', 'guard2', 'slime', 'thrall', 'knight', 'noble', 'pg1', 'toma'])];
+export const REALM_SHEETS = [...new Set([...[...FOLK, ...FARMERS, ...XOM_FOLK].map((f) => f.sheet), ...BOSSES.map((b) => b.sheet).filter(Boolean), ...MOB_SHEETS, 'noble', 'pg1', 'toma'])];
 
 /** Tên vùng quanh (x, z) của xóm, hang ổ, hồ; null nếu chỗ ấy không có gì đặc biệt. */
 export function placeAt({ x, z }) {
