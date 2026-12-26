@@ -41,7 +41,7 @@ export const CATALOG = [
     ['Tường thành', 'xây:tường thành'], ['Tường thành đổ', 'xây:tường thành đổ'], ['Tháp thành', 'xây:tháp thành'], ['Cổng thành', 'xây:cổng thành'], ['Tháp canh gỗ', 'xây:tháp canh'], ['Tháp pháp sư', 'xây:tháp pháp sư'],
   ]],
   ['Nông trại', [
-    ['Cối xay gió', 'xây:cối xay gió'], ['Nhà cối xay nước', 'xây:cối xay nước'], ['Nhà kho đỏ', 'xây:nhà kho'], ['Nhà tranh', 'xây:nhà tranh'], ['Chuồng gà', 'xây:chuồng gà'], ['Bù nhìn', 'xây:bù nhìn'], ['Ruộng lúa mì', 'xây:ruộng lúa'], ['Ruộng rau', 'xây:ruộng rau'], ['Giàn nho', 'xây:giàn nho'], ['Máng nước', 'xây:máng nước'], ['Xe bò chở rơm', 'xây:xe bò'], ['Kiện cỏ khô', 'xây:cỏ khô'], ['Đống củi', 'xây:đống củi'],
+    ['Cối xay gió', 'xây:cối xay gió'], ['Nhà cối xay nước', 'xây:cối xay nước'], ['Nhà kho đỏ', 'xây:nhà kho'], ['Nhà tranh', 'xây:nhà tranh'], ['Chuồng gà', 'xây:chuồng gà'], ['Bù nhìn', 'xây:bù nhìn'], ['Ruộng lúa mì', 'xây:ruộng lúa'], ['Ruộng rau', 'xây:ruộng rau'], ['Ruộng lúa mì rộng 12 x 9 m', 'xây:ruộng lúa rộng'], ['Ruộng rau rộng 12 x 9 m', 'xây:ruộng rau rộng'], ['Giàn nho', 'xây:giàn nho'], ['Máng nước', 'xây:máng nước'], ['Xe bò chở rơm', 'xây:xe bò'], ['Kiện cỏ khô', 'xây:cỏ khô'], ['Đống củi', 'xây:đống củi'],
   ]],
   ['Chợ', [
     ['Sạp rau quả', 'xây:sạp rau'], ['Sạp cá', 'xây:sạp cá'], ['Sạp bánh mì', 'xây:sạp bánh'], ['Sạp vải', 'xây:sạp vải'], ['Sạp vũ khí', 'xây:sạp vũ khí'], ['Lều bói toán', 'xây:lều bói'],
@@ -50,7 +50,7 @@ export const CATALOG = [
     ['Đài phun nước', 'xây:đài phun'], ['Tượng hiệp sĩ', 'xây:tượng hiệp sĩ'], ['Chòi nghỉ mát', 'xây:chòi nghỉ'], ['Giếng có mái', 'xây:giếng mái'], ['Bàn ăn ngoài trời', 'xây:bàn ăn'], ['Chồng thùng rượu', 'xây:chồng thùng'], ['Chồng hòm', 'xây:chồng hòm'], ['Cột cờ', 'xây:cột cờ'], ['Biển chỉ đường gỗ', 'xây:biển gỗ'], ['Bồn hoa', 'xây:bồn hoa'], ['Xích đu', 'xây:xích đu'], ['Đe và giá kiếm', 'xây:đe rèn'], ['Cổng đèn lồng', 'xây:cổng đèn'],
   ]],
   ['Phế tích, phép thuật', [
-    ['Cột đá cổ', 'xây:cột đá'], ['Cột đá gãy', 'xây:cột gãy'], ['Cổng vòm đổ', 'xây:cổng đổ'], ['Vòng đá cổ', 'xây:vòng đá'], ['Cổng dịch chuyển', 'xây:cổng dịch chuyển'], ['Cụm tinh thể', 'xây:tinh thể'], ['Bàn thờ cổ', 'xây:bàn thờ'], ['Tượng vỡ', 'xây:tượng vỡ'], ['Mộ đá', 'xây:mộ'],
+    ['Cột đá cổ', 'xây:cột đá'], ['Cột đá gãy', 'xây:cột gãy'], ['Cổng vòm đổ', 'xây:cổng đổ'], ['Vòng đá cổ', 'xây:vòng đá'], ['Cổng dịch chuyển', 'xây:cổng dịch chuyển'], ['Cụm tinh thể', 'xây:tinh thể'], ['Bàn thờ cổ', 'xây:bàn thờ'], ['Tượng vỡ', 'xây:tượng vỡ'], ['Mộ đá', 'xây:mộ'], ['Mộ mới đắp', 'xây:mộ mới'],
   ]],
   ['Trại lính, hang ổ', [
     ['Lều vải', 'xây:lều lính'], ['Bếp lửa trại', 'xây:lửa trại'], ['Đuốc đứng', 'xây:đuốc'], ['Hàng cọc nhọn', 'xây:cọc nhọn'], ['Hình nộm tập kiếm', 'xây:hình nộm'], ['Bia tập bắn', 'xây:bia tập'], ['Cũi sắt', 'xây:cũi sắt'], ['Máy bắn đá', 'xây:máy bắn đá'],

@@ -1,4 +1,4 @@
-// Trùm gục sau đòn kết liễu (finisher.js gọi): Fallen là ngã xuống nguyên người với vết chém trên thân, nằm lại tới khi Kael đi xa; Radiance là tan dần thành ánh sáng (Malakor).
+// Trùm gục sau đòn kết liễu (finisher.js gọi): ngã xuống nguyên người với vết chém trên thân, nằm lại tới khi Kael đi xa.
 // Vết chém và máu lem được vẽ thẳng vào ảnh của trùm (gash); máu bắn, vũng máu ở gore.js.
 import * as THREE from 'three';
 import { TONES } from './gore.js';
@@ -122,49 +122,4 @@ export class Fallen {
     this.shade.material.opacity = 0.35 * part(t, 0.7, 1.2);
   }
   free() { drop(this.scene, this.g, this.shade); }
-}
-
-const LAST = 2.9, RISE = 1.5;
-export class Radiance {
-  /** Thân trùm sáng dần lên rồi rã từng điểm ảnh, từ dưới chân lên đỉnh đầu; mỗi điểm hoá thành một đốm sáng bay lên và tắt. */
-  constructor(scene, src, base, at, color = [1.9, 1.6, 2.2]) {
-    const b = Object.assign(this, { scene, at, t: 0 }, stand(scene, src, base)), { f, lo, hi } = b;
-    b.m.geometry.translate(b.w / 2, b.h / 2, 0);
-    this.img = new ImageData(new Uint8ClampedArray(f.d), f.FW, f.FH);
-    this.bits = [];
-    for (let y = 0; y < f.FH; y++) for (let x = 0; x < f.FW; x++) {
-      const i = (y * f.FW + x) * 4;
-      if (f.d[i + 3] <= 128) continue;
-      const X = (x + 0.5 - PAD) * b.px, Y = b.h - (y + 0.5 - PAD) * b.py, up = (Y - lo.y) / (hi.y - lo.y || 1);
-      this.bits.push({ i, x: X, y: Y, at: 0.35 + (up * 0.65 + noise(x, y) * 0.35) * (LAST - 0.35), v: 0.5 + noise(y, x) * 0.9, s: noise(x, y + 9) * 6.28 });
-    }
-    // chỉ một phần điểm ảnh bay thành đốm sáng, đủ dày mà vẫn nhẹ
-    const step = Math.ceil(this.bits.length / 1600);
-    this.fly = this.bits.filter((_, i) => i % step === 0);
-    const sp = this.sparks = new THREE.InstancedMesh(new THREE.PlaneGeometry(b.px * 1.1, b.py * 1.1), new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), side: THREE.DoubleSide, fog: false }), this.fly.length);
-    sp.frustumCulled = false;
-    b.g.add(sp);
-    this.update(0);
-  }
-  update(dt) {
-    if (this.t > LAST + RISE + 0.1) return;
-    this.t += dt;
-    const { t, img, f: { d }, dim = new THREE.Matrix4() } = this;
-    if (t < LAST + 0.1) {
-      const hot = part(t, 0, 1.6) * 0.45;
-      for (const p of this.bits) {
-        const k = Math.max(hot, part(t, p.at - 0.45, p.at));
-        for (let n = 0; n < 3; n++) img.data[p.i + n] = d[p.i + n] + ([255, 246, 255][n] - d[p.i + n]) * k;
-        img.data[p.i + 3] = t < p.at ? 255 : 0;
-      }
-      draw(this.cv, img); this.tx.needsUpdate = true;
-    }
-    this.fly.forEach((p, i) => {
-      const e = t - p.at, s = e < 0 || e > RISE ? 0 : 1 - (e / RISE) ** 2;
-      dim.makeScale(s, s, 1).setPosition(p.x + Math.sin(p.s + e * 2.4) * 0.16 * e, p.y + e * (0.35 + p.v * e * 0.9), 0.04);
-      this.sparks.setMatrixAt(i, dim);
-    });
-    this.sparks.instanceMatrix.needsUpdate = true;
-  }
-  free() { this.sparks.dispose(); drop(this.scene, this.g); }
 }

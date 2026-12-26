@@ -403,9 +403,8 @@ export function makePlan(seed = 11) {
   [[120, 12], [125, 12], [130, 12], [120, 18], [126, 18]].forEach(([dx, z], i) => { if (ringDist(1, CX + dx, z) < 9) return; put(STALLS[i % 6], CX + dx, z, {}, [1.5, 0.7]); spot('sạp', CX + dx, z - 1.15, { dir: 0 }); spot('dạo ngoài', CX + dx, z + 1.6, { dir: 4 }); });
   // giếng, bãi trống của khu nghèo và khu thợ
   for (const [x, z] of WELLS) { put('giếng mái', x, z, {}, 0.9); for (const [dx, dz, dir] of [[1.5, 0.5, 2], [-1.5, 0.5, 6], [0.4, 1.7, 4], [-1.1, 2.2, 5]]) spot('giếng', x + dx, z + dz, { dir }); spot('dạo ngoài', x, z + 3); }
-  // ngoài thành: ruộng, rừng thưa, đường cái
+  // ngoài thành: rừng thưa, đường cái
   for (let i = 0; i < 1500; i++) { const x = -176 + rnd() * 520, z = -340 + rnd() * 680, d = ringDist(0, x, z); if (d < 24 || Math.abs(x - CX) < 9 || Math.abs(z) < 9 && x > 0 || x < coast(z) + 14) continue; const far = d > 40, id = pick(far ? ['cây thông to', 'cây thông', 'cây sồi', 'cây thông', 'cây dương'] : ['cây sồi', 'cây dương', 'bụi', 'khóm cỏ', 'khóm cỏ', 'bụi']); if (x > CX + 200 && Math.abs(z) < 70 && !far) continue; put(id, x, z, { s: 0.85 + rnd() * 0.4 }, id === 'bụi' || id === 'khóm cỏ' ? 0 : 0.4); }
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 6; j++) { const x = CX + 212 + i * 6, z = -64 + j * 9; if (Math.abs(z) > 10) { put('ruộng lúa', x, z, {}); paint(x - 2.6, z - 2.6, x + 2.6, z + 2.6, G.ruộng); } }
   for (let i = 0; i < 260; i++) { const x = CX - 175 + rnd() * 350, z = -205 + rnd() * 410; if (P.ground[Math.floor((z - WORLD.z0) / CELL) * NX + Math.floor((x - WORLD.x0) / CELL)] === G.cỏ && ringDist(0, x, z) < -10) put('khóm cỏ', x, z, { s: 0.7 + rnd() * 0.5 }); }
   stock(P, { QUAY, PIERS, put });
   // bến thuyền nhỏ trong phố: bờ kè, rào sắt, cầu đá bắc ngang, thuyền buộc quanh

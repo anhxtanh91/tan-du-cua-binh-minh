@@ -1,10 +1,10 @@
-// Đòn kết liễu trùm, dùng chung cho Mở đầu và Chương 1: khựng hình, quay chậm, máy quay áp sát, Kael ra đòn cuối.
-// Trùm trúng chém thì phun máu, ngã nguyên người và nằm lại đó (corpse.js), không đứt đôi, không nổ. Riêng Malakor (foe.light) tan thành ánh sáng.
+// Đòn kết liễu trùm của Chương 1 (Malakor ở Mở đầu có cảnh chết riêng, scenes/prologue.js): khựng hình, quay chậm, máy quay áp sát, Kael ra đòn cuối.
+// Trùm trúng chém thì phun máu, ngã nguyên người và nằm lại đó (corpse.js), không đứt đôi, không nổ.
 // Các kiểu đòn nằm ở STYLES (cuối file), bốc xoay vòng như bốc thăm nên phải ra hết mọi kiểu mới lặp lại.
 // Trùm còn sống để nói chuyện (foe.spared) thì dùng kiểu "tha": Kael dừng lưỡi kiếm lại, trùm quỵ xuống, không nổ.
 // Mốc thời gian tính bằng giây THẬT (game.real), còn mọi thứ khác trong cảnh chạy theo game.slow.
 import * as THREE from 'three';
-import { Fallen, Radiance, waist } from './corpse.js';
+import { Fallen, waist } from './corpse.js';
 import { Blood } from './gore.js';
 
 const TAIL = 1.15, BACK = [1.05, 1.75], CALM = 0.05, FAR = 80; // sau khi trùm gục (ngã xong sau chừng 1,2 giây): bao lâu thì trả lại điều khiển, máy quay nhả ra lúc nào
@@ -22,7 +22,7 @@ export class Finisher {
    */
   constructor(a) { this.a = a; this.fx = []; this.bodies = []; }
 
-  /** foe: { pos(): chân trùm, tall: chiều cao (m), spared, gore: chất máu (khoá TONES trong gore.js), light: tan thành ánh sáng thay vì ngã, mesh(): lưới hình trùm, base(): ma trận chỗ đứng thật của hình, hide(): cất hình trùm đi (thay bằng cái xác), tint(r, g, b) hoặc null để trả màu cũ, shift(x), kneel(0..1) }. Xong khi thời gian chạy lại bình thường. */
+  /** foe: { pos(): chân trùm, tall: chiều cao (m), spared, gore: chất máu (khoá TONES trong gore.js), mesh(): lưới hình trùm, base(): ma trận chỗ đứng thật của hình, hide(): cất hình trùm đi (thay bằng cái xác), tint(r, g, b) hoặc null để trả màu cũ, shift(x), kneel(0..1) }. Xong khi thời gian chạy lại bình thường. */
   play(foe, style) {
     if (this.on) return Promise.resolve();
     const { a } = this, k = a.kael(), f = foe.pos(), d = V(f.x - k.x, 0, f.z - k.z);
@@ -117,12 +117,12 @@ export class Finisher {
         m?.updateWorldMatrix(true, false);
         if (m?.material.map?.image?.width) {
           const b = foe.base?.() ?? m.matrixWorld;
-          this.bodies.push(foe.light ? new Radiance(a.scene, m, b, this.at) : new Fallen(a.scene, m, b, this.at, this.ang, Math.sign(this.d.x) || 1, a.kael().x > this.at.x ? -1 : 1, this.blood));
+          this.bodies.push(new Fallen(a.scene, m, b, this.at, this.ang, Math.sign(this.d.x) || 1, a.kael().x > this.at.x ? -1 : 1, this.blood));
         } // ảnh chưa tải kịp thì thôi xác
         foe.hide();
         a.sfx('clang', -3, 0.8); a.sfx('hiss', -8, 0.8);
       }
-      if (!foe.light && this.once('thud', brk + 1.0)) { a.sfx('clang', -12, 0.35); this.sh = 0.12; }
+      if (this.once('thud', brk + 1.0)) { a.sfx('clang', -12, 0.35); this.sh = 0.12; }
     }
     if (t >= brk + TAIL) {
       this.did.end = true;

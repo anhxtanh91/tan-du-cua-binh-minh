@@ -1102,7 +1102,7 @@ export class SideQuests extends GdObject {
     }
     this.set_st('sq04', 2);
     this.refresh();
-    this.h._player.position = $add($add(this.h.ZONE_OFFSETS.village, Builders.GRAVEYARD), new Vector3(0.95, 0.05, 2.9));
+    this.h._player.position = $add(this.h._npc_dict('soren_grave').node.global_position, new Vector3(-1.9, 0.05, 1.1));
     this.h._face_each_other('soren_grave');
     let tw2 = this.h.create_tween();
     tw2.tween_property(this.h._fade_rect, 'color:a', 0, 0.8);

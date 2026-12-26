@@ -541,6 +541,14 @@ export class Editor {
       test(box, () => ({ t: 'ent', e }));
     } }
     for (const t of this.map.towns) if (t.loose) { const q = this.ch.towns.get(t.id).loose.pick(r, bd); if (q) { bd = q.distance; best = { t: 'obj', o: q.o }; } }
+    // khu có rào (nghĩa trang): khung trùm cả khoảng trống bên trong, nên đồ đứng trong đó được chọn trước
+    if (best && !best.o?.pre?.hill && !best.e?.hill) {
+      const yard = this.boxOf(best), s = yard.getSize(new THREE.Vector3());
+      if (Math.min(s.x, s.z) > 9 && s.y < 5) {
+        bd = max;
+        for (const o of this.map.objects) if (o !== best.o && !o.pre.hill && o.x > yard.min.x && o.x < yard.max.x && o.z > yard.min.z && o.z < yard.max.z) { box.copy(o.pre.box).applyMatrix4(o.obj.matrixWorld); test(box, () => ({ t: 'obj', o })); }
+      }
+    }
     return best;
   }
   boxOf(s) { return s.t === 'obj' ? (s.o.box ?? s.o.pre.box).clone().applyMatrix4(s.o.obj.matrixWorld) : s.e.box; }
