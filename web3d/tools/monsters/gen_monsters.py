@@ -1,4 +1,4 @@
-"""Vẽ tờ hình quái (goblin, orc, xương, thằn lằn, nhện, troll, golem) vào public/assets/anim8.
+"""Vẽ tờ hình quái (goblin, orc, xương, thằn lằn, nhện, troll, golem; thú, quái bay và quái phép ở beasts.py) vào public/assets/anim8.
 
 Mỗi con là một con rối 3D ghép từ khối bầu dục, ống và hộp, chiếu thẳng xuống lưới 64 x 64, tô theo bảng năm sắc độ
 rồi viền tối, nên tám hướng và mọi khung hình khớp nhau và cùng kiểu điểm ảnh với người trong game.
@@ -24,11 +24,15 @@ RAMP = {k: np.array([mute(h) for h in hexes(v)], np.float32) for k, v in {
     'leather': '2a1811 482a1a 694026 8b5b34 b07f4d', 'dark': '211a1c 372c2c 504140 6b5853 8b776c', 'red': '32151a 552025 78302d 97473c b86d58', 'blue': '1f2736 334056 4c5c74 6b7b8e 929dA6',
     'purple': '2a2033 44334f 62496c 81678a a38da5', 'iron': '22232e 3e414f 62667a 8d93a6 ccd2dc', 'rust': '2d2120 4d3630 6e4f43 8c6b5a ab8c77', 'gold': '46301a 714e26 9b7238 be9852 dcc07f',
     'bone': '51443a 85745f b3a285 d6c8a6 efe5c8', 'wood': '2c1b10 4a3120 684a2f 866544 a5855f', 'fur': '2b2019 463628 655039 857053 a59074', 'stone': '323136 4f4e52 6e6c6c 908d87 b5b0a4', 'moss': '272d1d 3d482a 58653a 77834f 9aa06c', 'gut': '8f8472 ab9f89 c4b99f d8ceb3 e9e0c8',
+    'boar': '2a1d18 4a342a 6b4e3c 8c6c52 ad9070', 'wolf': '26272c 42444a 63666b 868987 acada4', 'bat': '211a26 3a2e40 57465a 776177 9b8496', 'web': '2d1519 4d252b 6f3a3c 8f5650 ae7a6c', 'feather': '32261f 554030 7a6048 a08664 c6ae88', 'plume': '2c2a30 4a4a52 6c6e74 92938f b8b5a6',
+    'cap': '4a1a1c 762b28 9c4336 ba6649 d4916c', 'stem': '5b4c3c 85725a ac9879 cdbb98 e6d9bb', 'bark': '241b17 403128 5f4a3a 7d6650 9c866c', 'leaf': '1f2a1a 35472a 4e673a 6d8650 93a56e', 'bull': '2a1712 4a2a1e 6b4030 8c5c44 ad8163', 'imp': '3a1416 662222 8f3930 b25b43 ce8a63',
+    'ice': '2c3f57 4a6a86 739ab2 a4c6d2 dceef0', 'scorp': '2b1a1a 4a2b25 704233 966246 ba8b62', 'chitin': '1f1519 38262a 573a3a 7a5650 9e7c6c', 'flesh': '4a1c26 7a3340 a2545a c07c78 d8a89c', 'night': '17141d 28232f 3d3645 574e5e 786d7a',
 }.items()}
 # vân bề mặt: (kiểu, độ gắt)
 GRAIN = {**{k: ('da', 0.55) for k in ('goblin', 'goblin2', 'goblin3', 'orc', 'orc2', 'orc3', 'spider', 'belly')}, 'troll': ('đá', 0.8), 'lizard': ('vảy', 0.8), **{k: ('vải', 0.85) for k in ('red', 'blue', 'purple', 'dark')}, 'leather': ('da', 0.9), 'fur': ('lông', 1.5), 'wood': ('lông', 0.9),
-         **{k: ('thép', 0.7) for k in ('iron', 'rust', 'gold')}, 'stone': ('đá', 1.2), 'moss': ('lông', 1.3), 'bone': ('da', 0.6), 'spot': ('lông', 0.8), 'gut': ('da', 0.3)}
-FLAT = {'eye': (206, 160, 74), 'eyeR': (196, 86, 58), 'eyeB': (150, 200, 206), 'black': (30, 20, 24), 'mouth': (70, 34, 34), 'fire': (232, 150, 70), 'fire2': (250, 222, 160), 'green': (138, 186, 104), 'green2': (214, 232, 176), 'white': (222, 208, 178), 'rune': (232, 176, 96), 'rune2': (252, 226, 164)}
+         **{k: ('thép', 0.7) for k in ('iron', 'rust', 'gold')}, 'stone': ('đá', 1.2), 'moss': ('lông', 1.3), 'bone': ('da', 0.6), 'spot': ('lông', 0.8), 'gut': ('da', 0.3),
+         **{k: ('lông', 1.2) for k in ('boar', 'wolf', 'bull', 'leaf')}, **{k: ('lông', 0.8) for k in ('feather', 'plume', 'bark')}, **{k: ('da', 0.5) for k in ('bat', 'web', 'cap', 'stem', 'imp', 'flesh')}, 'ice': ('thép', 0.9), **{k: ('vảy', 0.6) for k in ('scorp', 'chitin')}, 'night': ('vải', 0.8)}
+FLAT = {'eye': (206, 160, 74), 'eyeR': (196, 86, 58), 'eyeB': (150, 200, 206), 'black': (30, 20, 24), 'mouth': (70, 34, 34), 'fire': (232, 150, 70), 'fire2': (250, 222, 160), 'green': (138, 186, 104), 'green2': (214, 232, 176), 'white': (222, 208, 178), 'rune': (232, 176, 96), 'rune2': (252, 226, 164), 'soul': (164, 112, 204), 'soul2': (226, 200, 244), 'cold': (168, 224, 238)}
 LINE = np.array((40, 20, 30), np.float32)
 LIGHT = np.array([-0.34, 0.74, 0.58]); LIGHT /= np.linalg.norm(LIGHT)
 SS = 3                       # vẽ lớn gấp ba rồi thu nhỏ: màu chuyển êm như tranh thu nhỏ của các nhân vật cũ
@@ -177,9 +181,12 @@ def biped(k, anim, f):
     S = k.get('S', 1.0); r = Rig(); ph = f / 12 * 2 * math.pi; walk, hit = anim == 'đi', anim == 'đánh'
     hip, tor, wide = k['hip'], k['torso'], k['wide']; skin = k['skin']; kind = k['arm']
     up = min(1, f / 6) if hit else 0; go = max(0, (f - 6) / 5) if hit else 0; swing = min(1, go * 2.4); back = max(0, go * 1.6 - 0.6)
+    ram = k.get('ram') and hit and 6 < f < 11                  # đang húc: bốn khung chạy lặp lại
+    if ram: walk, ph, up, go = True, (f - 7) * math.pi / 2, 1, 0.22; swing = 0.53; back = 0
     bob = abs(math.sin(ph)) * 1.2 * S if walk else math.sin(ph) * 0.45
     # chân
     for e in (-1, 1):
+        if k.get('sit'): r.part(); limb(r, (e * 1.6, hip, 0), (e * 7, hip - 6.4, 1.6), (e * 1.4, 1.6, 2), k['leg'], k['leg'] * 0.8, k.get('pants', skin), k.get('shin', skin)); r.ball((e * 7.2, hip - 7.2, 2.6), (1.6, 1.3, 2.5), k.get('shoe', 'leather')); continue
         r.part(); p = ph + (0 if e > 0 else math.pi); st = k.get('stride', 4.6)
         fz, fy = (math.sin(p) * st, max(0, math.cos(p)) * 2.8 * S) if walk else ((e * 2.6 * ease(up) if hit else 0), 0)
         hipP = (e * k['hipw'], hip + bob, 0); foot = (e * (k['hipw'] + 0.4), 1.5 * S + fy, fz)
@@ -216,6 +223,7 @@ def biped(k, anim, f):
         if hit:
             A, B = (-w * 1.05, sh + al * 0.55, -al * 0.45), (-w * 0.2, sh - al * 0.1, al * 0.95); level = k.get('level', (0.05, 0.2, 1))
             Rh = mix(R0, A, ease(up)) if go <= 0 else mix(mix(A, B, ease(swing)), R0, ease(back)); dirR = mix(dirR, level, ease(min(1, up * 1.4))); hold = go <= 0.1; Lh = mix(L0, (w * 0.7, sh * 0.95, al * 0.85), ease(up) * (1 - swing))
+    if kind == 'lance': Rh, dirR = mix((-w - 0.6, sh * 0.5, 0.5), (-w - 0.8, sh * 0.55, -2.5), ease(up)) + np.array((0, 0, 6 * ease(swing) * (1 - ease(back)))), mix((-0.05, 0.85, 0.5), (0.1, 0.08, 1), ease(up))
     if kind == 'lift':     # hai tay nâng đá
         if hit: A = (-w * 0.55, sh + al * 0.8, -1); B = (-w * 0.5, sh - al * 0.1, al * 0.9); Rh = mix(R0, A, ease(up)) if go <= 0 else mix(mix(A, B, ease(swing)), R0, ease(back)); Lh = Rh * np.array((-1, 1, 1)); hold = go <= 0.1 and f > 1
         else: hold = False
@@ -400,12 +408,19 @@ def spider(anim, f):
     return r
 
 
+def rig(name, anim, f):
+    if name == 'spider': return spider(anim, f)
+    if name in KIND: return biped(KIND[name], anim, f)
+    import beasts
+    return beasts.RIGS[name](anim, f)
+
+
 def sheet(name):
     out = Image.new('RGBA', (N * 12, N * 24))
     for q, anim in enumerate(('đứng', 'đi', 'đánh')):
         for f in range(12):
-            rig = spider(anim, f) if name == 'spider' else biped(KIND[name], anim, f)
-            for d in range(8): out.paste(Image.fromarray(draw(rig, -d * math.pi / 4)), (f * N, (q * 8 + d) * N))
+            r = rig(name, anim, f)
+            for d in range(8): out.paste(Image.fromarray(draw(r, -d * math.pi / 4)), (f * N, (q * 8 + d) * N))
     out.save(os.path.join(OUT, name + '.png')); return name
 
 
@@ -424,8 +439,8 @@ def web(r):
 
 
 def shots():
-    """Đồ bay (public/assets/env/shots.png), mỗi ô 64 px, mũi quay sang phải: tên, lao, rìu, bom, đá, cầu phép x2, nọc x2, tơ, sóng đá x2."""
-    out = Image.new('RGBA', (N * 12, N)); side = aim((1, 0, 0))
+    """Đồ bay (public/assets/env/shots.png), mỗi ô 64 px, mũi quay sang phải: tên, lao, rìu, bom, đá, cầu phép x2, nọc x2, tơ, sóng đá x2, lửa x2, hồn x2, lông vũ, bào tử, rễ, gai băng, mây độc x2."""
+    out = Image.new('RGBA', (N * 22, N)); side = aim((1, 0, 0))
     def arrow(w): w.rod((0, -9, 0), (0, 7, 0), 0.62, 0.62, 'wood'); w.rod((0, 7, 0), (0, 10.5, 0), 1.35, 0.4, 'iron'); [w.bar((e * 1.1, -9.5, 0), (e * 1.1, -5.5, 0), 0.7, 0.4, 'red') for e in (-1, 1)]
     for i, (f, up) in enumerate(((arrow, 0), (lambda w: spear(w), -3.5), (hatchet, -3), (bomb, -4), (rock, -4))):
         r = Rig(); w = r.sub((up if i < 2 else 0, 28 + (up if i > 1 else 0), 0), side if i < 2 else np.eye(3)); f(w); out.paste(Image.fromarray(draw(r, 0, 0)), (i * N, 0))
@@ -437,9 +452,22 @@ def shots():
         for x, h in ((-11, 7), (-6.5, 12), (-1, 17), (4.5, 13), (10, 8)): w.g += 1; h += (x * 1.3 + i * 5) % 4 - 2; x += rng.uniform(-1, 1); w.rod((x, 0, 0), (x * 1.12, h, rng.uniform(-1, 1)), 3.2, 0.9, 'stone')
         for _ in range(8): w.g += 1; w.ball((rng.uniform(-14, 14), rng.uniform(-1, 2.5), 4), rng.uniform(1.2, 2.4), 'fur')
         out.paste(Image.fromarray(draw(r, 0, 0)), ((10 + i) * N, 0))
+    def put(i, f, y=28): r = Rig(); w = r.sub((0, y, 0), np.eye(3)); w.g = 1; f(w); out.paste(Image.fromarray(draw(r, 0, 0)), (i * N, 0))
+    for i in range(2): put(12 + i, lambda w: orb(w, i, 2.2, 'fire', 'fire2')); put(14 + i, lambda w: orb(w, i, 2.2, 'soul', 'soul2'))
+    def quill(w): w.rod((-12, 0, 0), (11, 0, 0), 0.7, 0.4, 'gut'); w.g += 1; [w.bar((x, 0, 0), (x - 3.6, e * (1.9 - max(0, x - 3) * 0.17), 0), 0.8, 0.4, 'dark' if x > 4 else 'feather') for x in np.linspace(-6, 10, 10) for e in (-1, 1)]
+    put(16, quill); put(17, lambda w: [w.ball((math.cos(a) * 2.6, math.sin(a) * 2.6, a % 2), 2.9, 'moss') or w.ball((math.cos(a) * 3.6, math.sin(a) * 3.6, 3), 1.1, 'green2') for a in np.arange(6) * 1.05])
+    def roots(w):
+        for x, h, c in ((-9, 13, -4), (-4, 22, 3), (2, 27, -3), (7, 18, 4), (12, 11, 3)):
+            w.g += 1; p = np.array((x * 0.8, 0, 0)); [(w.rod(p, q, 2.6 - i * 0.42, 2.2 - i * 0.42, 'bark'), p := q) for i, q in ((i, np.array((x + c * math.sin((i + 1) * 0.9), h * (i + 1) / 5, 0))) for i in range(5))]; w.ball(p * 0.6 + (1.5, 0, 2), (1.6, 1.1, 1), 'leaf')
+        for i in range(7): w.g += 1; w.ball((-13 + i * 4.4, 0.6, 4), 2 + i % 2 * 0.6, 'fur')
+    def ices(w):
+        for x, h in ((-11, 10), (-6, 18), (0, 27), (6, 20), (11, 11)): w.g += 1; w.rod((x * 0.8, 0, 0), (x * 0.95, h * 0.3, 0), 2.6, 3.1, 'ice'); w.rod((x * 0.95, h * 0.3, 0), (x * 1.25, h, 0), 3.1, 0.3, 'ice')
+        for i in range(6): w.g += 1; w.ball((-11 + i * 4.4, 0.6, 4), 1.8, 'ice')
+    put(18, roots, 14); put(19, ices, 14)
+    for i in range(2): put(20 + i, lambda w: [(setattr(w, 'g', w.g + 1), w.ball((math.cos(a * 1.9 + i) * (4 + a * 1.5), math.sin(a * 1.9 + i) * (2 + a), a % 3), 7.4 - a * 0.5, 'goblin2' if a % 3 else 'moss')) for a in range(8)])
     out.save(os.path.join(OUT, '../env/shots.png'))
 
 
 if __name__ == '__main__':
     shots()
-    with Pool(min(4, os.cpu_count())) as p: print(p.map(sheet, sys.argv[1:] or [*KIND, 'spider'], 1))
+    with Pool(min(4, os.cpu_count())) as p: print(p.map(sheet, sys.argv[1:] or [*KIND, 'spider', *__import__('beasts').RIGS], 1))

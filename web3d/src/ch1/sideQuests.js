@@ -181,7 +181,7 @@ export class SideQuests extends GdObject {
     this.h._zone_roots[zone].add_child(e);
     e.setup(this.h);
     e.boss = CHIEFS.has(kind);
-    e.gore = GORE[kind] ?? 'máu';
+    e.gore = GORE[kind] ?? cfg.gore ?? 'máu';
     this._enemies.push(new Dict({ node: e, zone: zone, kind: kind }));
     return e;
   }
