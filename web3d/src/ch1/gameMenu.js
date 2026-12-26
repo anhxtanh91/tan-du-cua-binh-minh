@@ -1,4 +1,5 @@
 // Menu game kiểu Octopath (chuyển từ scripts/ui/game_menu.gd): Bản đồ · Nhật ký · Vật phẩm · Lưu game · Tuỳ chọn · Thoát.
+import { seaQuest } from '../sea/quest.js';
 import { BASE } from '../materials.js';
 import { setVolume } from '../engine/audio.js';
 import { GS, ITEMS } from './gameState.js';
@@ -135,6 +136,8 @@ export class GameMenu {
         for (const [k, [name, end]] of Object.entries(SIDE)) { const s = side.st(k); if (s > 0) out.push({ text: name, right: s >= end ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ', detail: this.sideDetail(k) }); }
         const pass = SaveManager.has_item('item_dawnlight_pass'), letter = SaveManager.has_item('item_caelor_letter');
         if (pass || letter || SaveManager.flag('dawnlight_refused')) out.push({ text: 'Giấy vào Trấn Dawnlight', right: pass ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ', detail: pass ? 'Đã có giấy thông hành, vào được cả bốn cổng.' : letter ? 'Mang thư của Vua Caelor tới lính gác ở bất kỳ cổng nào của Trấn Dawnlight.' : 'Lính gác chỉ cấp giấy cho người có thư giới thiệu của Vua Caelor. Tìm đường tới Sylvalen, thành phố của người Elf, và xin nhà vua một lá thư.' });
+        const sea = seaQuest();
+        if (sea) out.push({ text: sea.name, right: sea.done ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ · Bến Thuyền Gió', detail: sea.text });
         for (const id of SaveManager.g('codex_entries', [])) { const [type, name, text] = CODEX[id] || ['LORE', id, '']; out.push({ text: '◆ ' + name, desc: 'Codex · ' + type, detail: text }); }
         break;
       }

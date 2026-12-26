@@ -11,6 +11,7 @@ import { CHART, nearAt } from '../map/chart.js';
 const css = /* css */`
 #c1 { position: absolute; inset: 0; }
 #c1.talk #c1-map, #c1.talk #c1-items, #c1.talk #c1-skills { visibility: hidden; }
+#c1.sail #c1-map, #c1.sail #c1-items, #c1.sail #c1-skills { display: none; }
 #c1 img { image-rendering: pixelated; }
 #c1-clock { position: absolute; left: 422px; top: 2px; width: 56px; height: 72px; text-align: center; transform: scale(0.8); transform-origin: 100% 0; }
 #c1-clock canvas { position: absolute; left: 0; top: 0; width: 56px; height: 61px; }
