@@ -51,11 +51,12 @@ def grade(mid, sat, lift):
     return out.astype(np.uint8)
 
 
-def flat(im, cell, n=22, sat=1.0, lift=1.0):
+def flat(im, cell, n=22, sat=1.0, lift=1.0, mid=None):
     """im: ảnh RGBA (H, W, 4); cell: (cao, rộng) một ô. Trả ảnh cùng cỡ."""
     H, W = im.shape[:2]; ch, cw = cell; solid = im[..., 3] > 110
     if not solid.any(): return im
-    mid = palette(im[solid][:, :3], n); col = grade(mid, sat, lift); lut = {}
+    if mid is None: mid = palette(im[solid][:, :3], n)
+    col = grade(mid, sat, lift)
     lab = np.full((H, W), -1, np.int16); flatpx = im[solid][:, :3].astype(np.float32)
     lab[solid] = np.concatenate([far(p, mid).argmin(1) for p in np.array_split(flatpx, len(flatpx) // 60000 + 1)])
     lab = lab.reshape(H // ch, ch, W // cw, cw).swapaxes(1, 2); gap = np.sqrt(far(mid, mid))
@@ -76,8 +77,9 @@ def save(path, im): Image.fromarray(im).save(os.path.join(ROOT, path), optimize=
 
 def one(path):
     """Tấm anim8: 12 cột ô vuông. Hình thú rời: cả tấm là một ô."""
-    im = source(path); c = im.shape[1] // 12
-    save(path, flat(im, (c, c) if path.startswith('anim8/') else im.shape[:2])); return path
+    im = source(path); c = im.shape[1] // 12; mid = None
+    if 'kael' in path: base = source('anim8/kael.png'); mid = palette(base[base[..., 3] > 110][:, :3], 22)      # mọi tờ của Kael chung một bảng màu, vung kiếm không đổi màu
+    save(path, flat(im, (c, c) if path.startswith('anim8/') else (128, 128) if 'hd2d/kael' in path and c > 60 else (64, 64) if '_combat' in path else im.shape[:2], mid=mid)); return path
 
 
 def group(paths):
@@ -91,7 +93,7 @@ def jobs():
     """Mọi hình người, thú, trùm có từ trước; quái của tools/monsters vẽ riêng, ngựa tô màu trong game nên không đụng."""
     names = subprocess.run(['git', 'ls-tree', '-r', '--name-only', SRC, '.'], cwd=ROOT, capture_output=True, check=True, text=True).stdout.split()
     names = [n for n in names if n.endswith('.png')]; sets = {}; mobs = {'bat', 'boar', 'goblin', 'golem', 'harpy', 'ice_wisp', 'imp', 'lizard', 'mimic', 'minotaur', 'mushroom', 'necromancer', 'orc', 'scorpion', 'skeleton', 'spider', 'treant', 'troll'}
-    single = [n for n in names if n.startswith('anim8/') and not (n.count('/') == 1 and any(n[6:-4] == m or n[6:-4].startswith((m + '_',)) for m in mobs)) or n.startswith('hd2d/animals/') and 'horse' not in n]
+    single = [n for n in names if n.startswith('anim8/') and not (n.count('/') == 1 and any(n[6:-4] == m or n[6:-4].startswith((m + '_',)) for m in mobs)) or n.startswith('hd2d/animals/') and 'horse' not in n or n.startswith('hd2d/kael') or n.endswith('_combat.png')]
     for n in names:
         d, f = os.path.split(n)
         if d == 'allies': sets.setdefault(d + '/' + f.rsplit('_', 2)[0], []).append(n)
