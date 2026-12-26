@@ -1,7 +1,7 @@
 // Thú nhỏ sống trong thế giới mở: chó, mèo trong làng; chim sẻ trên đường (bay đi khi có người tới);
 // sóc quanh gốc cây trong rừng (thấy người thì chạy tới thân cây và leo lên).
 // Ngoài đồng (Wildlife): chim, quạ, sóc, thỏ, nai, vịt trời, bướm mọc ra quanh chỗ Kael đi tới và dọn đi khi đã xa.
-// Sprite 2D pixel: assets/hd2d/animals/*.png, 3 hướng nhìn (chó, vịt chỉ có góc ngang), và bảng khung hình animalSheets.json (tools/gen_animals.py).
+// Sprite 2D pixel: assets/hd2d/animals/*.png, 3 hướng nhìn (chó chỉ có góc ngang), và bảng khung hình animalSheets.json (tools/gen_animals.py).
 import * as THREE from 'three';
 import { SheetSprite } from './engine/sprite.js';
 import SHEETS from './animalSheets.json';
@@ -13,7 +13,7 @@ export const ANIMAL_SHEETS = [
   ...DOGS.map((c) => `hd2d/animals/dog_${c}.png`), 'hd2d/animals/cat_grey.png', 'hd2d/animals/cat_orange.png',
   'hd2d/animals/squirrel.png', 'hd2d/animals/sparrow.png', ...['rabbit', 'deer', 'stag', 'duck', 'butterfly'].map((n) => `hd2d/animals/${n}.png`),
 ];
-const PX = { dog: 0.019, cat: 0.035, squirrel: 0.03, sparrow: 0.028, rabbit: 0.021, deer: 0.036, duck: 0.03, butterfly: 0.02 }; // dân làng là 0.035
+const PX = { dog: 0.019, cat: 0.035, squirrel: 0.03, sparrow: 0.028, rabbit: 0.026, deer: 0.036, duck: 0.03, butterfly: 0.02 }; // dân làng là 0.035
 // hàng của sheet theo góc nhìn: S (mặt về người chơi), E, N; hướng tây lật ngang
 const DIR_E = 1;
 

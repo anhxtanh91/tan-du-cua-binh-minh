@@ -38,12 +38,12 @@ function sheet(set) {
   return code.get(set);
 }
 const abgr = ([r, g, b]) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
-/** Bảng tra: mã điểm ảnh ra màu. Sáu sắc độ dồn về bốn mảng màu gắt, không pha, cho cùng nét pixel phẳng với nhân vật. */
+/** Bảng tra: mã điểm ảnh ra màu. Bảng màu bốn sắc được pha thành sáu. */
 function palette(coat, cloth) {
   const c = COATS[coat], white = FIXED.white.split(' '), own = { coat: c.coat, low: c.low, mane: c.mane, tail: c.mane, hoof: c.hoof, muzzle: c.muzzle, ear: c.muzzle, sock: c.sock ? null : c.low, blaze: c.blaze ? white : c.coat, star: c.star ? white : c.coat, cloth: (CLOTHS[cloth] ?? FIXED.cloth).split(' ') }, out = new Uint32Array(256);
   zones.forEach((z, zi) => {
     const p = (own[z] ?? FIXED[z].split(' ')).map(rgb);
-    for (let k = 0; k < shades; k++) out[1 + zi * 12 + k * 2] = out[2 + zi * 12 + k * 2] = abgr(p[Math.min(3, Math.round((k / (shades - 1)) * 3 + 0.1))]);
+    for (let k = 0; k < shades; k++) { const t = (k / (shades - 1)) * 3, i = Math.min(2, Math.floor(t)), v = abgr(p[i].map((q, n) => Math.round(q + (p[i + 1][n] - q) * (t - i)))); out[1 + zi * 12 + k * 2] = out[2 + zi * 12 + k * 2] = v; }
   });
   return out;
 }

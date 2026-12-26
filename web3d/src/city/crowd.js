@@ -1,6 +1,6 @@
 // Dân thành phố: ai cũng theo lịch (people.js), đi bằng đường tìm trên lưới, vẽ một lượt bằng instancing. Người ở xa Kael chỉ tính giờ tới nơi, không dò đường.
 import * as THREE from 'three';
-import { BASE, shared, crispSprite } from '../materials.js';
+import { BASE, shared } from '../materials.js';
 import { height, site } from './site.js';
 import { cargoArt } from './port.js';
 
@@ -11,27 +11,56 @@ const FPS = { hammer: 10, chop: 9, hoe: 8, sweep: 8, water: 7, pray: 4, sit: 4, 
 const SHEETS = {
   farmer: { neck: 41, acts: ['hammer', 'hoe', 'lift', 'chop', 'talk', 'sit', 'eat', 'doze', 'sweep', 'hawk', 'stir', 'lamp', 'draw_water', 'wave', 'stretch', 'read'] },
   hanna: { neck: 41, acts: ['sweep', 'draw_water', 'talk', 'knit', 'sit', 'hawk', 'wave', 'eat', 'water', 'stir', 'pray', 'doze', 'stretch', 'lift', 'read', 'hoe'] },
-  bram: { neck: 41, gain: 1.7, acts: ['hawk', 'talk', 'sit', 'eat', 'read', 'wave', 'lift', 'doze'] },
-  garan: { neck: 41, gain: 1.2, acts: ['hammer', 'stir', 'talk', 'eat', 'chop', 'lift', 'stretch', 'sit'] },
-  maren: { neck: 41, gain: 1.3, acts: ['sit', 'doze', 'read', 'talk', 'pray', 'sweep', 'eat', 'wave'] },
-  elder_f: { neck: 41, acts: ['knit', 'sit', 'doze', 'sweep', 'hawk', 'talk', 'water', 'pray'] },
-  girl: { neck: 44, acts: ['play', 'wave', 'sit', 'talk'] }, boy1: { neck: 44, acts: ['play', 'wave', 'sit', 'talk'] },
-  guard: { neck: 41, acts: ['talk', 'lamp'] },
-  lord: { neck: 41, gain: 2.4 }, mage: { neck: 41, gain: 2.2 }, ranger: { neck: 41, gain: 1.7 }, aldous: { neck: 41, gain: 1.3 },
-  // người Elf: chỉ nạp ở thành trong rừng
-  elf_m: { elf: 1, neck: 41, acts: ['hammer', 'hoe', 'lift', 'chop', 'talk', 'sit', 'eat', 'doze', 'sweep', 'hawk', 'stir', 'lamp', 'draw_water', 'wave', 'stretch', 'read'] }, elf_f: { elf: 1, neck: 41, acts: ['sweep', 'draw_water', 'talk', 'knit', 'sit', 'hawk', 'wave', 'eat', 'water', 'stir', 'pray', 'doze', 'stretch', 'lift', 'read', 'hoe'] },
-  elf_girl: { elf: 1, neck: 44, acts: ['play', 'wave', 'sit', 'talk'] }, elf_boy: { elf: 1, neck: 44, acts: ['play', 'wave', 'sit', 'talk'] },
+  bram: { neck: 42, gain: 1.7, acts: ['hawk', 'talk', 'sit', 'eat', 'read', 'wave', 'lift', 'doze'] },
+  garan: { neck: 42, gain: 1.2, acts: ['hammer', 'stir', 'talk', 'eat', 'chop', 'lift', 'stretch', 'sit'] },
+  maren: { neck: 46, gain: 1.3, acts: ['sit', 'doze', 'read', 'talk', 'pray', 'sweep', 'eat', 'wave'] },
+  elder_f: { neck: 42, acts: ['knit', 'sit', 'doze', 'sweep', 'hawk', 'talk', 'water', 'pray'] },
+  girl: { neck: 46, acts: ['play', 'wave', 'sit', 'talk'] }, boy1: { neck: 46, acts: ['play', 'wave', 'sit', 'talk'] },
+  guard: { neck: 43, acts: ['talk', 'lamp'] },
+  lord: { neck: 41, gain: 2.4 }, mage: { neck: 42, gain: 2.2 }, ranger: { neck: 42, gain: 1.7 }, aldous: { neck: 46, gain: 1.3 },
+  // người Elf: hình nền của dân thường, thêm tai nhọn và tóc dài khi nạp (elven)
+  elf_m: { from: 'farmer', elf: 6, neck: 41, acts: ['hammer', 'hoe', 'lift', 'chop', 'talk', 'sit', 'eat', 'doze', 'sweep', 'hawk', 'stir', 'lamp', 'draw_water', 'wave', 'stretch', 'read'] }, elf_f: { from: 'hanna', elf: 3, neck: 41, acts: ['sweep', 'draw_water', 'talk', 'knit', 'sit', 'hawk', 'wave', 'eat', 'water', 'stir', 'pray', 'doze', 'stretch', 'lift', 'read', 'hoe'] },
+  elf_girl: { from: 'girl', elf: 2, neck: 46, acts: ['play', 'wave', 'sit', 'talk'] }, elf_boy: { from: 'boy1', elf: 3, neck: 46, acts: ['play', 'wave', 'sit', 'talk'] },
   dog1: {}, cat: {}, gull1: {}, gull2: {}, chick_w: {}, chick_b: {},
 };
 const dir8 = (x, z) => [0, 7, 6, 5, 4, 3, 2, 1][((Math.round(Math.atan2(x, z) / (Math.PI / 4)) % 8) + 8) % 8];
 const D4 = [0, 1, 1, 1, 2, 3, 3, 3];
 const load = (p) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = BASE + p; });
 
+/** Vẽ thêm tai nhọn và tóc dài cho một dải khung 64 x 64: rows[i] là hướng của hàng thứ i (0 nam, 2 tây, 4 bắc, 6 đông). long: tóc phủ thêm bao nhiêu điểm dưới tai. */
+function elven(g, x0, y0, cols, rows, long) {
+  const w = cols * CELLP, im = g.getImageData(x0, y0, w, rows.length * CELLP), D = im.data, at = (x, y) => (y * w + x) * 4, set = (k, c) => { D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = 255; };
+  const isSkin = (k) => D[k + 3] > 128 && D[k] > 143 && D[k + 1] / D[k] < 0.84 && D[k + 1] / D[k] > 0.48 && D[k + 2] <= D[k + 1] + 5, isHair = (k) => D[k + 3] > 128 && D[k] > 40 && D[k] < 150 && D[k] > D[k + 2] * 1.15;
+  const faces = [];
+  rows.forEach((dir, j) => { for (let i = 0; i < cols; i++) { const X = i * CELLP, Y = j * CELLP; let top = -1; for (let y = 4; y < 60 && top < 0; y++) { let n = 0; for (let x = 8; x < 56; x++) n += D[at(X + x, Y + y) + 3] > 128; if (n > 3) top = y; } if (top < 0) continue; const n = [0, 0, 0]; for (let y = top; y < top + 19; y++) for (let x = 8; x < 56; x++) if (isSkin(at(X + x, Y + y))) { n[0]++; n[1] += y; n[2] += x; } faces.push({ dir, X, Y, top, off: n[0] > 12 ? n[1] / n[0] - top : 0 }); } });
+  const L = faces.filter((f) => f.off && f.dir !== 4 && f.dir !== 3 && f.dir !== 5).map((f) => f.off).sort((a, b) => a - b), off = L[L.length >> 1] ?? 10;
+  for (const f of faces) {
+    const y = Math.round(f.top + off) + 1; let xl = 99, xr = -1, hair = [90, 60, 40], skin = [232, 176, 130];
+    for (let q = 0; q < 2; q++) for (let x = 8; x < 56; x++) if (D[at(f.X + x, f.Y + y - q) + 3] > 128) { xl = Math.min(xl, x); xr = Math.max(xr, x); }
+    if (xr < 0 || xr - xl > 24) { let c = 0, n = 0; for (let x = 8; x < 56; x++) if (D[at(f.X + x, f.Y + f.top + 2) + 3] > 128) { c += x; n++; } c = Math.round(c / Math.max(1, n)); xl = c - 7; xr = c + 7; }
+    for (let v = 1; v < 7; v++) { const k = at(f.X + ((xl + xr) >> 1), f.Y + f.top + v); if (isHair(k)) hair = [D[k], D[k + 1], D[k + 2]]; }
+    for (let v = 0; v < y - f.top + long; v++) for (let x = 8; x < 56; x++) { const k = at(f.X + x, f.Y + f.top + v); if (isHair(k) && !isSkin(k)) for (let c = 0; c < 3; c++) D[k + c] = Math.min(140, D[k + c] * 1.45 + 6); }
+    hair = hair.map((v) => Math.min(140, v * 1.45 + 6));
+    // tóc dài hai bên má và sau gáy
+    const back = f.dir > 2 && f.dir < 6, side = f.dir === 2 ? 1 : f.dir === 6 ? -1 : 0, dark = hair.map((c) => c * 0.72);
+    for (let v = 0; v < long + 3; v++) { const Y = f.Y + y + 1 + v, put = (x, c) => { const k = at(f.X + x, Y); if (D[k + 3] < 128 || !isSkin(k) || back) set(k, c); }; if (back) for (let x = xl + 1; x < xr; x++) put(x, (x + v) % 4 ? hair : dark); else if (side) { const b = side > 0 ? xr : xl; for (let q = 1; q < 5; q++) put(b - side * q, q % 2 ? hair : dark); } else { for (const [b, s] of [[xl, 1], [xr, -1]]) { put(b, hair); put(b + s, dark); } } }
+    // tai nhọn chếch lên
+    const ear = (x, s) => { for (const [a, b, c] of [[0, 0, skin], [0, -1, skin], [1, -1, skin], [2, -2, skin], [1, 0, skin.map((v) => v * 0.72)], [2, -1, skin.map((v) => v * 0.72)], [3, -3, skin], [3, -2, skin.map((v) => v * 0.6)]]) set(at(f.X + x + s * a, f.Y + y + b), c); };
+    if (f.dir === 0 || f.dir === 4) { ear(xl, -1); ear(xr, 1); } else if (side) ear(Math.round((xl + xr) / 2) + side * 2, side); else { const s = f.dir === 1 || f.dir === 3 ? 1 : -1; ear(s > 0 ? xr - 1 : xl + 1, s); }
+  }
+  g.putImageData(im, x0, y0);
+}
 /** Gộp mọi bộ hình thành một mảng ảnh: mỗi lớp 12 x 16 ô; động tác lấy 6 trong 12 khung. */
 async function sheetArray() {
   const S = {};
   const W = 768, H = 1024, layers = [], put = (draw) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.translate(0, H); g.scale(1, -1); draw(g); layers.push(g.getImageData(0, 0, W, H).data); return layers.length - 1; };
-  const imgs = await Promise.all(Object.entries(SHEETS).filter(([, s]) => !s.elf || site.forest).map(async ([id, s]) => [id, S[id] = { ...s }, await load(`anim8/${id}.png`), s.acts ? await load(`anim8/ext/${id}.png`) : null]));
+  const imgs = await Promise.all(Object.entries(SHEETS).filter(([, s]) => !s.elf || site.forest).map(async ([id, s]) => [id, S[id] = { ...s }, await load(`anim8/${s.from ?? id}.png`), s.acts ? await load(`anim8/ext/${s.from ?? id}.png`) : null]));
+  for (const q of imgs) if (q[1].elf) {      // vẽ tai và tóc Elf lên bản sao của hai tấm hình trước khi gộp
+    const copy = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); return [c, g]; }, [a, ga] = copy(q[2]), [b, gb] = copy(q[3]);
+    for (const y of [0, 8]) elven(ga, 0, y * CELLP, 12, [0, 1, 2, 3, 4, 5, 6, 7], q[1].elf);
+    for (const t of q[1].acts) elven(gb, 0, (8 + ACT_ROWS.indexOf(t) * 4) * CELLP, 12, [0, 2, 4, 6], q[1].elf);
+    q[2] = a; q[3] = b;
+  }
   for (const [, s, base, ext] of imgs) {
     s.layer = put((g) => g.drawImage(base, 0, 0));
     s.at = {};
@@ -79,14 +108,14 @@ export class Crowd {
           // áo thuỷ thủ: thân kẻ ngang, quần sẫm
           float rowY = floor(vC.y) - neck;
           vec3 dye = mix(vTn.rgb, rowY > 10.0 ? vec3(0.05, 0.07, 0.13) : mod(rowY, 4.0) < 2.0 ? vec3(0.8, 0.77, 0.7) : vTn.rgb, sea);
-          diffuseColor.rgb = mix(tx.rgb, dye * (l * 2.7 + 0.02), cloth);
+          diffuseColor.rgb = mix(tx.rgb, dye * (l * 2.1 + 0.012), cloth);
           // màu tóc riêng từng người; 6, 7: khăn trùm đầu của dân biển
           float hair = step(0.5, look) * step(floor(vC.y), neck - 1.0) * (1.0 - skin) * step(sr.b * 1.06, sr.r);
           vec3 hue = look < 1.5 ? vec3(0.09, 0.075, 0.08) : look < 2.5 ? vec3(0.62, 0.4, 0.13) : look < 3.5 ? vec3(0.5, 0.17, 0.05) : look < 4.5 ? vec3(0.42, 0.4, 0.38) : look < 5.5 ? vec3(0.16, 0.08, 0.04) : rowY > -9.0 ? vec3(0.09, 0.06, 0.05) : look < 6.5 ? vec3(0.5, 0.05, 0.04) : vec3(0.06, 0.13, 0.3);
           diffuseColor.rgb = mix(diffuseColor.rgb, hue * (l * 4.0 + 0.02), hair);`);
     };
     // ảnh đã lật dọc sẵn khi gộp nên hàng 0 nằm trên cùng
-    this.mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); { const f = vert(true); this.mat.onBeforeCompile = (s) => { f(s); s.fragmentShader = crispSprite(s.fragmentShader); }; } this.mat.customProgramCacheKey = () => 'dân';
+    this.mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); this.mat.onBeforeCompile = vert(true); this.mat.customProgramCacheKey = () => 'dân';
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); depth.onBeforeCompile = vert(false); depth.customProgramCacheKey = () => 'dân bóng';
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.customDepthMaterial = depth; this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.renderOrder = 3; this.U = U;
     // bóng tròn dưới chân

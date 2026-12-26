@@ -8,15 +8,16 @@ import { GdObject, GdNode, Node3D, Signal, viewport } from './nodes.js';
 
 const SP = THREE.SRGBColorSpace;
 /** Nén phần sáng vượt uLitCap trên nhân vật, giữ nguyên sắc độ màu gốc và màu đèn. */
-const softLit = (m) => {
+const softLit = (m, crisp) => {
   m.onBeforeCompile = (s) => {
     s.uniforms.uLitCap = shared.uLitCap;
-    s.fragmentShader = crispSprite(s.fragmentShader).replace('#include <common>', '#include <common>\nuniform float uLitCap;')
+    s.fragmentShader = (crisp ? crispSprite(s.fragmentShader) : s.fragmentShader).replace('#include <common>', '#include <common>\nuniform float uLitCap;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       vec3 litSum = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
       float litK = max(litSum.r, max(litSum.g, litSum.b)) / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 0.001);
       if (litK > uLitCap) { float k = uLitCap * (1.0 + 0.25 * log(litK / uLitCap)) / litK; reflectedLight.directDiffuse *= k; reflectedLight.indirectDiffuse *= k; }`);
   };
+  m.customProgramCacheKey = () => `softLit${!!crisp}`;
   return m;
 };
 /** Kéo sprite nhân vật về phía camera một chút để ván cầu / mép cỏ trước chân không che mất. */
@@ -187,13 +188,13 @@ export class Sprite3D extends Node3D {
       return;
     }
     if (this._isSpecial) return;
-    const a = this._md.a, mk = `${this.shaded}${this.alpha_cut}${this.no_depth_test}${a < 0.999}`;
+    const a = this._md.a, crisp = this.vframes === 24, mk = `${crisp}${this.shaded}${this.alpha_cut}${this.no_depth_test}${a < 0.999}`;
     if (!this._msh || mk !== this._mk) {
       this._mk = mk;
       const o = { side: this.double_sided ? THREE.DoubleSide : THREE.FrontSide, alphaTest: this.alpha_cut ? Math.min(0.5, a * 0.5) : 0.01, transparent: !this.alpha_cut || a < 0.999 };
       if (!this.alpha_cut) o.depthWrite = false;
       if (this.no_depth_test) o.depthTest = false;
-      const m = this.shaded ? softLit(new THREE.MeshLambertMaterial(o)) : new THREE.MeshBasicMaterial(o);
+      const m = this.shaded ? softLit(new THREE.MeshLambertMaterial(o), crisp) : new THREE.MeshBasicMaterial(o);
       if (!this._msh) { this._msh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m);
         // pháp tuyến chếch lên: nhân vật ăn sáng cả từ nắng trên cao lẫn đèn sau lưng, không thành bóng đen
         for (let i = 0; i < 4; i++) this._msh.geometry.attributes.normal.setXYZ(i, 0, 0.8, 0.6);
