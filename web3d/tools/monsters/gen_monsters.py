@@ -1,7 +1,7 @@
-"""Vẽ tờ hình quái (goblin, orc, xương, thằn lằn, nhện, troll, golem; thú, quái bay và quái phép ở beasts.py) vào public/assets/anim8.
+"""Vẽ tờ hình quái (goblin, orc, xương, thằn lằn, nhện, troll, golem; dáng từng con ở folk.py, thú, quái bay và quái phép ở beasts.py) vào public/assets/anim8.
 
-Mỗi con là một con rối 3D ghép từ khối bầu dục, ống và hộp, chiếu thẳng xuống lưới 64 x 64, tô theo bảng năm sắc độ
-rồi viền tối, nên tám hướng và mọi khung hình khớp nhau và cùng kiểu điểm ảnh với người trong game.
+Mỗi con là một con rối 3D ghép từ khối bầu dục, ống và hộp, chiếu thẳng xuống lưới 80 x 80, tô theo bảng năm sắc độ
+rồi viền tối, nên tám hướng và mọi khung hình khớp nhau. Phong cách pixel tay phẳng: ít màu, mảng màu tách bậc, viền mảnh lấy màu sẫm của chính bộ phận đó.
 Tờ hình: 12 cột x 24 hàng; hàng 0-7 đứng, 8-15 đi, 16-23 ra đòn (cột 0-6 lấy đà, 7-11 tung đòn). Hướng: 0 nhìn xuống, 2 sang trái, 4 nhìn lên, 6 sang phải.
 Chạy: python3 tools/monsters/gen_monsters.py [tên ...]     cần numpy, Pillow
 """
@@ -10,34 +10,38 @@ from multiprocessing import Pool
 import numpy as np
 from PIL import Image
 
-N, FOOT = 64, 60
+N, FOOT = 80, 74              # cỡ ô, hàng điểm ảnh của bàn chân
 OUT = os.path.join(os.path.dirname(__file__), '../../public/assets/anim8')
 hexes = lambda s: [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in s.split()]
-# bảng năm sắc độ, từ tối tới sáng; mute() hạ bớt độ rực và ngả ấm cho cùng tông với người trong game
-def mute(c, k=0.0, dim=0.8):
-    g = sum(c) / 3; return tuple(min(255, (v + (g - v) * k) * dim * w) for v, w in zip(c, (1.02, 1.0, 0.94)))
-RAMP = {k: np.array([mute(h) for h in hexes(v)], np.float32) for k, v in {
-    'goblin': '26301d 3f5228 5b7636 7b9648 a3b566', 'goblin2': '2c2c1a 4c4d27 70703a 938f50 b5ae70', 'goblin3': '1f3029 325443 4a785c 679a76 90b894',
-    'orc': '222b20 394a34 55704c 748b63 9cac86', 'orc2': '2b2c20 47492e 666a42 868a59 a9aa78', 'orc3': '1e282c 304248 486068 648086 8ba09f',
-    'troll': '2b2c33 444852 60656d 7f8486 a5a7a0', 'lizard': '20302e 32504a 4c6e62 6d8c77 99ab8c', 'belly': '4a3a29 6f583b 957a51 b59a6d d2bd90',
-    'spider': '1c181f 302932 4a3f4a 675864 8c7b83', 'spot': '4e1b1d 752c26 984334 b8644a d28f6a',
-    'leather': '2a1811 482a1a 694026 8b5b34 b07f4d', 'dark': '211a1c 372c2c 504140 6b5853 8b776c', 'red': '32151a 552025 78302d 97473c b86d58', 'blue': '1f2736 334056 4c5c74 6b7b8e 929dA6',
-    'purple': '2a2033 44334f 62496c 81678a a38da5', 'iron': '22232e 3e414f 62667a 8d93a6 ccd2dc', 'rust': '2d2120 4d3630 6e4f43 8c6b5a ab8c77', 'gold': '46301a 714e26 9b7238 be9852 dcc07f',
-    'bone': '51443a 85745f b3a285 d6c8a6 efe5c8', 'wood': '2c1b10 4a3120 684a2f 866544 a5855f', 'fur': '2b2019 463628 655039 857053 a59074', 'stone': '323136 4f4e52 6e6c6c 908d87 b5b0a4', 'moss': '272d1d 3d482a 58653a 77834f 9aa06c', 'gut': '8f8472 ab9f89 c4b99f d8ceb3 e9e0c8',
-    'boar': '2a1d18 4a342a 6b4e3c 8c6c52 ad9070', 'wolf': '26272c 42444a 63666b 868987 acada4', 'bat': '211a26 3a2e40 57465a 776177 9b8496', 'web': '2d1519 4d252b 6f3a3c 8f5650 ae7a6c', 'feather': '32261f 554030 7a6048 a08664 c6ae88', 'plume': '2c2a30 4a4a52 6c6e74 92938f b8b5a6',
-    'cap': '4a1a1c 762b28 9c4336 ba6649 d4916c', 'stem': '5b4c3c 85725a ac9879 cdbb98 e6d9bb', 'bark': '241b17 403128 5f4a3a 7d6650 9c866c', 'leaf': '1f2a1a 35472a 4e673a 6d8650 93a56e', 'bull': '2a1712 4a2a1e 6b4030 8c5c44 ad8163', 'imp': '3a1416 662222 8f3930 b25b43 ce8a63',
-    'ice': '2c3f57 4a6a86 739ab2 a4c6d2 dceef0', 'scorp': '2b1a1a 4a2b25 704233 966246 ba8b62', 'chitin': '1f1519 38262a 573a3a 7a5650 9e7c6c', 'flesh': '4a1c26 7a3340 a2545a c07c78 d8a89c', 'night': '17141d 28232f 3d3645 574e5e 786d7a',
+# Phong cách người dùng chọn 2026-12-27: phẳng như pixel tay, mảng màu tách bậc, viền mảnh không đen tuyền, màu dịu.
+def vivid(c, s=1.6, dim=0.98):
+    """Đẩy độ rực của màu lên s lần."""
+    y = (0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]); return tuple(max(0, min(255, (y + (v - y) * s) * dim)) for v in c)
+# bảng năm sắc độ, từ tối tới sáng; mute() hạ độ sáng cho hợp ánh sáng trong game
+def mute(c, dim=0.8): return tuple(v * dim for v in c)
+def soft(c):
+    """Bớt gắt: màu nhạt đi một phần năm, tối nâng lên, sáng hạ xuống."""
+    y = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; return tuple(20 + 0.8 * (y + (v - y) * 0.8) for v in c)
+
+
+RAMP = {k: np.array([soft(h) for h in hexes(v)], np.float32) for k, v in {
+    'goblin': '10180c 2b4420 52803a 8cbc48 c0e078', 'goblin2': '1a1a0a 454720 7c7c30 b4ac44 dcd67c', 'goblin3': '0a1a18 1c443c 34786a 5cb094 a0e0c0',
+    'orc': '0e180e 26401f 47703a 79a350 b2d080', 'orc2': '1c180c 4a4024 7c6c38 b09c54 d8cc8c', 'orc3': '0c161e 223c50 3e6880 6c9cac acd0d4',
+    'troll': '12141c 303a4a 546678 86a0a8 c0d4cc', 'lizard': '0a1816 1c4440 30746a 58a88c a4d8a8', 'belly': '2a1a10 644626 a07c42 d4b26c f2dca4',
+    'spider': '0c0a12 261e30 463850 746080 b09cb4', 'spot': '2c0c10 6c1c1c ac3424 dc6438 f4a868',
+    'leather': '160a08 3c2014 6e3a22 a86640 d8a074', 'dark': '0c0a10 261f28 463a44 6e5e64 a08e88', 'red': '1c080c 541420 942430 cc4840 ec8c6c', 'blue': '0c1020 22345c 3c5c94 6c94c0 b0d0e0',
+    'purple': '140a20 3a2054 643c88 9868b8 ccA4dc', 'iron': '101018 383c4c 6c7484 a8b0b8 ecf0ec', 'rust': '180c0c 48281e 7c4a32 b07c54 dcb48c', 'gold': '2a1408 744410 b87c20 e8b840 fcec94',
+    'bone': '2a1e1c 786454 b8a484 e0d4b0 fcf8e0', 'wood': '180c08 44260e 784820 ac743c d8a86c', 'fur': '18100c 443224 74583a a88a5c d8c08c', 'stone': '14141a 404048 706e74 a09c98 d4d0c4', 'moss': '10160a 2e4018 566c28 88983c c0c870', 'gut': '40342c 8c7c64 c4b494 e8dcc0 fcf8e8',
+    'boar': '160c0a 40261c 704832 a47850 d4ac80', 'wolf': '101218 303846 586474 8c98a0 ccd4d0', 'bat': '100a18 30204a 543c78 8464a4 bca0d0', 'web': '1c0818 4c1838 842c50 bc5470 e494a0', 'feather': '1a100c 4c3020 845a34 bc8c54 e8c890', 'plume': '101420 343e54 606e84 98a4b0 dce0dc',
+    'cap': '200820 58184c 983070 d05c8c f4a4b8', 'stem': '30241c 7c6850 b8a47c e4d4a8 fcf4d8', 'bark': '140c0a 38261c 64462e 94704a c8a878', 'leaf': '0c180c 224820 408030 78b444 bce07c', 'bull': '180a08 4c2014 84402a b8704a e4ac80', 'imp': '20060a 641018 b0281e e85c30 fca85c',
+    'ice': '0c1c3c 205084 3c8cc0 7cccec d8f8fc', 'scorp': '180a08 50200e 904418 cc7c30 f4bc68', 'chitin': '10080c 38181c 682c28 9c5040 d48c68', 'flesh': '28081c 701c40 b43c60 e87888 fcc0b8', 'night': '08060e 1e1a2c 38304c 5c5274 9488a8',
 }.items()}
 # vân bề mặt: (kiểu, độ gắt)
-GRAIN = {**{k: ('da', 0.55) for k in ('goblin', 'goblin2', 'goblin3', 'orc', 'orc2', 'orc3', 'spider', 'belly')}, 'troll': ('đá', 0.8), 'lizard': ('vảy', 0.8), **{k: ('vải', 0.85) for k in ('red', 'blue', 'purple', 'dark')}, 'leather': ('da', 0.9), 'fur': ('lông', 1.5), 'wood': ('lông', 0.9),
-         **{k: ('thép', 0.7) for k in ('iron', 'rust', 'gold')}, 'stone': ('đá', 1.2), 'moss': ('lông', 1.3), 'bone': ('da', 0.6), 'spot': ('lông', 0.8), 'gut': ('da', 0.3),
-         **{k: ('lông', 1.2) for k in ('boar', 'wolf', 'bull', 'leaf')}, **{k: ('lông', 0.8) for k in ('feather', 'plume', 'bark')}, **{k: ('da', 0.5) for k in ('bat', 'web', 'cap', 'stem', 'imp', 'flesh')}, 'ice': ('thép', 0.9), **{k: ('vảy', 0.6) for k in ('scorp', 'chitin')}, 'night': ('vải', 0.8)}
 FLAT = {'eye': (206, 160, 74), 'eyeR': (196, 86, 58), 'eyeB': (150, 200, 206), 'black': (30, 20, 24), 'mouth': (70, 34, 34), 'fire': (232, 150, 70), 'fire2': (250, 222, 160), 'green': (138, 186, 104), 'green2': (214, 232, 176), 'white': (222, 208, 178), 'rune': (232, 176, 96), 'rune2': (252, 226, 164), 'soul': (164, 112, 204), 'soul2': (226, 200, 244), 'cold': (168, 224, 238)}
-LINE = np.array((40, 20, 30), np.float32)
-LIGHT = np.array([-0.34, 0.74, 0.58]); LIGHT /= np.linalg.norm(LIGHT)
-SS = 3                       # vẽ lớn gấp ba rồi thu nhỏ: màu chuyển êm như tranh thu nhỏ của các nhân vật cũ
+FLAT = {k: vivid(v, 1.6, 1) for k, v in FLAT.items()}
+MATS = [*RAMP, *FLAT]; TINT = np.array([*RAMP.values(), *([v] * 5 for v in FLAT.values())], np.float32)
+SS = 3                       # vẽ lớn gấp ba rồi thu nhỏ, sau đó ép mỗi điểm ảnh về một màu trong bảng PAL cho sắc cạnh
 NS = N * SS
-CLOUD = np.random.default_rng(7).random((32, 32, 32), np.float32) - 0.5
 YY, XX = np.mgrid[0:NS, 0:NS]
 
 
@@ -73,26 +77,15 @@ class Rig:
         return s
 
 
-def cloud(p, k):
-    """Nhiễu mềm trong [-0.5, 0.5] tại các điểm p (3 x n), mỗi hạt rộng 1/k điểm ảnh."""
-    p = p * k + 64; i = np.floor(p).astype(int); f = p - i; f = f * f * (3 - 2 * f); i &= 31; j = (i + 1) & 31
-    mx = lambda a, b, t: a + (b - a) * t
-    return mx(mx(mx(CLOUD[i[0], i[1], i[2]], CLOUD[j[0], i[1], i[2]], f[0]), mx(CLOUD[i[0], j[1], i[2]], CLOUD[j[0], j[1], i[2]], f[0]), f[1]), mx(mx(CLOUD[i[0], i[1], j[2]], CLOUD[j[0], i[1], j[2]], f[0]), mx(CLOUD[i[0], j[1], j[2]], CLOUD[j[0], j[1], j[2]], f[0]), f[1]), f[2])
+def shift(a, dy, dx, fill):
+    """Mảng a nhìn từ điểm bên cạnh: giá trị tại (y + dy, x + dx)."""
+    o = np.full_like(a, fill); H, W = a.shape[:2]; o[max(0, -dy):H - max(0, dy), max(0, -dx):W - max(0, dx)] = a[max(0, dy):H + min(0, dy), max(0, dx):W + min(0, dx)]; return o
 
 
-def grain(kind, p, v):
-    """Vân của bề mặt tại điểm p (toạ độ riêng của khối, tính bằng điểm ảnh); v là độ sáng."""
-    if kind == 'vải': return 0.5 * np.sin(p[0] * 1.9 + 3 * cloud(p * np.array([[1], [0.25], [1]]), 0.35)) + cloud(p, 0.7) * 0.6
-    if kind == 'lông': return cloud(p * np.array([[1.5], [0.4], [1.5]]), 0.9) * 1.6
-    if kind == 'thép': return cloud(p, 0.45) + 0.3 * np.sin(p[0] * 1.5) + 4 * np.clip(v - 0.7, 0, 1)
-    if kind == 'đá': c = cloud(p, 0.3); return cloud(p, 0.8) + c * 0.9 - 0.7 * (np.abs(c) < 0.05)
-    if kind == 'vảy': return 0.35 * np.sin(p[1] * 2.6 + np.sin(p[0] * 2.2) * 1.2) + cloud(p, 0.6) * 0.8
-    return cloud(p, 0.55) * 1.1 + cloud(p, 1.1) * 0.5
-
-
-def draw(rig, yaw, tilt=0.24):
-    V = rot('x', tilt) @ rot('y', yaw)
-    dep = np.full((NS, NS), -1e9, np.float32); col = np.zeros((NS, NS, 3), np.float32); grp = np.zeros((NS, NS), int); hard = np.ones((NS, NS), np.float32)
+def draw(rig, yaw, size=1.0, tilt=0.14):
+    """Vẽ phẳng như pixel tay: các khối 3D chỉ dùng để lấy hình bóng của từng bộ phận. Mỗi bộ phận một màu nền, mép trên trái một nét sáng, mép dưới phải một mảng tối, giữa hai bộ phận có nét."""
+    V = rot('x', tilt) @ rot('y', yaw) * size
+    dep = np.full((NS, NS), -1e9, np.float32); grp = np.zeros((NS, NS), int); mat = np.zeros((NS, NS), int)
     for kind, c, A, m, g, r, off, rod in rig.items:
         c = V @ c; A = V @ A; ext = (np.linalg.norm(A, axis=1) if kind == 'e' else np.abs(A).sum(1)) * SS
         cx, cy = NS / 2 + c[0] * SS, (FOOT - c[1]) * SS
@@ -105,42 +98,34 @@ def draw(rig, yaw, tilt=0.24):
         px = (XX[sl] + 0.5 - cx) / SS; py = (cy - (YY[sl] + 0.5)) / SS
         q = I[:, 0, None, None] * px + I[:, 1, None, None] * py; k = I[:, 2]
         if kind == 'e':
-            a = k @ k; b = np.tensordot(k, q, 1); cc = (q * q).sum(0) - 1; D = b * b - a * cc; hit = D >= 0
-            z = (-b + np.sqrt(np.maximum(D, 0))) / a
+            a = k @ k; b = np.tensordot(k, q, 1); cc = (q * q).sum(0) - 1; D = b * b - a * cc; hit = D >= 0; z = (-b + np.sqrt(np.maximum(D, 0))) / a
         else:
             with np.errstate(divide='ignore', invalid='ignore'):
                 kk = np.where(np.abs(k) < 1e-9, 1e-9, k)[:, None, None]; t1, t2 = (-1 - q) / kk, (1 - q) / kk
             hi, lo = np.maximum(t1, t2), np.minimum(t1, t2); z = hi.min(0); hit = z >= lo.max(0)
         dz = z + c[2]; win = hit & (dz > dep[sl])
-        if not win.any(): continue
-        dep[sl][win] = dz[win]; grp[sl][win] = g
-        if m in FLAT: col[sl][win] = FLAT[m]; hard[sl][win] = 3; continue
-        hard[sl][win] = 1; u = q[:, win] + k[:, None] * z[win]
-        if kind == 'e':
-            w = u.copy()
-            if rod: w[1] = 0                          # ống nhiều nấc: bỏ phần dọc trục cho trơn
-            n = I.T @ w
-        else: f = np.abs(u).argmax(0); n = I.T[:, f] * np.sign(u[f, np.arange(len(f))])
-        n = n / (np.linalg.norm(n, axis=0) + 1e-9); v = LIGHT @ n; T, amp = GRAIN[m]; pt = u * r[:, None]; pt[1] += off
-        # sáng ở trên, tối dần xuống chân
-        e = np.clip(1.6 + 1.95 * v + (FOOT - YY[sl][win] / SS - 20) * 0.014 + amp * grain(T, pt + (g % 7) * 3.7, v), 0, 3.99); i = e.astype(int); f = (e - i)[:, None]; R = RAMP[m]
-        col[sl][win] = R[i] * (1 - f) + R[i + 1] * f
-    # nét trong: chỗ nằm sát sau một phần khác thì tối đi
-    solid = dep > -1e8; pd = np.pad(dep, 2, constant_values=-1e9); pg = np.pad(grp, 2); shade = np.zeros((NS, NS), np.float32)
-    for a, b in ((0, 2), (4, 2), (2, 0), (2, 4), (1, 2), (2, 1), (3, 2), (2, 3)):
-        s = np.s_[a:a + NS, b:b + NS]; shade = np.maximum(shade, (solid & (pg[s] != grp) & (pd[s] > dep + 1.1)) * 0.62)
-    col = col * (1 - shade[..., None]) + LINE * shade[..., None] * 0.8
-    fold = lambda a: a.reshape(N, SS, N, SS, -1).sum((1, 3))
-    w = fold(solid * hard)[..., 0]; full = fold(solid)[..., 0] >= SS * SS * 0.45; out = fold(col * (solid * hard)[..., None]) / np.maximum(w, 1e-6)[..., None]
-    # viền: đậm, ngả theo màu bên cạnh
-    pf = np.pad(full, 1); po = np.pad(out * full[..., None], ((1, 1), (1, 1), (0, 0))); cnt = np.zeros((N, N)); acc = np.zeros((N, N, 3))
-    for a, b in ((0, 1), (2, 1), (1, 0), (1, 2)): s = np.s_[a:a + N, b:b + N]; cnt += pf[s]; acc += po[s]
-    rim = (cnt > 0) & ~full; im = np.zeros((N, N, 4), np.uint8); im[full, :3] = np.clip(out[full], 0, 255); im[rim, :3] = LINE * 0.78 + 0.13 * acc[rim] / cnt[rim][:, None]; im[full | rim, 3] = 255
+        dep[sl][win] = dz[win]; grp[sl][win] = g; mat[sl][win] = MATS.index(m)
+    # thu về lưới 64: mỗi điểm lấy bộ phận nằm trước nhất
+    tiles = lambda a: a.reshape(N, SS, N, SS).transpose(0, 2, 1, 3).reshape(N, N, -1)
+    td = tiles(dep); full = (td > -1e8).sum(-1) >= 4; i = td.argmax(-1)[..., None]
+    dep, grp, mat = td.max(-1), np.take_along_axis(tiles(grp), i, 2)[..., 0], np.take_along_axis(tiles(mat), i, 2)[..., 0]; dep[~full] = -1e9
+    # nét sẫm giữa hai bộ phận: nằm bên phần ở sau, màu sẫm của chính nó
+    seam = np.zeros((N, N), bool); flat = mat >= len(RAMP)
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): seam |= (shift(grp, dy, dx, 0) != grp) & (shift(dep, dy, dx, -1e9) > dep + 1.3 * size)
+    seam &= full & ~flat; part = np.where(full & ~seam, grp * 100 + mat, -1)
+    near = lambda dy, dx: shift(part, dy, dx, -1) == part
+    # sáng tối gắt: mép dưới phải tối, lõi lệch lên trái sáng, giữa lõi một đốm sáng nhất
+    tone = np.full((N, N), 2); dark = ~near(1, 0) | ~near(0, 1) | ~near(2, 1); core = near(-1, 0) & near(0, -1) & near(1, 1) & near(2, 0) & near(0, 2) & near(3, 2)
+    peak = core & near(-1, -1) & near(3, 3) & near(4, 0) & near(0, 4) & near(-2, 0) & near(0, -2) & ~near(-3, -2)
+    tone[core] = 3; tone[peak] = 4; tone[dark] = 1; tone[~near(1, 0) & ~near(0, 1) & near(-1, -1)] = 0
+    deep = near(-4, -4) & near(-5, 0) & near(0, -5) & ~near(5, 5); tone[deep & (tone > 1)] = 2; tone[deep & ~near(3, 3)] = 1
+    lone = ~near(1, 0) & ~near(-1, 0) | ~near(0, 1) & ~near(0, -1); tone[lone] = 2
+    im = np.zeros((N, N, 4), np.uint8); im[..., :3] = np.where(flat[..., None], TINT[mat, 2], TINT[mat, tone]); edge = full & ~(shift(full, 1, 0, False) & shift(full, -1, 0, False) & shift(full, 0, 1, False) & shift(full, 0, -1, False)); line = (seam | edge) & ~flat; im[line, :3] = TINT[mat[line], 0] * 0.6 + TINT[mat[line], 1] * 0.4
+    im[..., 3] = full * 255; im[~full] = 0
     return im
 
 
 # ------------------------------------------------------------ vũ khí: vẽ trong khung bàn tay, y là hướng mũi
-def knife(w): w.rod((0, -2, 0), (0, 1.5, 0), 0.8, 0.8, 'wood'); w.part2(); w.bar((0, 1.6, 0), (0, 8, 0), 1.5, 0.5, 'iron'); w.bar((0.4, 8, 0), (0.7, 10, 0), 0.8, 0.45, 'iron')
 def cleaver(w): w.rod((0, -3, 0), (0, 5, 0), 0.95, 0.95, 'wood'); w.part2(); w.box((1.4, 9.5, 0), (2.7, 4.8, 0.6), 'rust'); w.box((3.9, 9.5, 0), (0.7, 4.6, 0.4), 'iron')
 def axe(w):
     w.rod((0, -6, 0), (0, 15, 0), 1, 1, 'wood'); w.part2()
@@ -191,7 +176,7 @@ def biped(k, anim, f):
         fz, fy = (math.sin(p) * st, max(0, math.cos(p)) * 2.8 * S) if walk else ((e * 2.6 * ease(up) if hit else 0), 0)
         hipP = (e * k['hipw'], hip + bob, 0); foot = (e * (k['hipw'] + 0.4), 1.5 * S + fy, fz)
         if k.get('chunk'): chunks(r, hipP, (foot[0], 2 + fy, fz), k['leg'], k['leg'] * 1.15); r.g += 1; r.box((foot[0], 1.7 + fy, fz + 1), (3.6, 1.7, 4), 'stone', rot('y', e * 0.15)); continue
-        limb(r, hipP, foot, (e * 0.5, 0.4, 1.3 * S), k['leg'], k['leg'] * 0.72, k.get('pants', skin), k.get('shin', skin))
+        kn = k.get('knee', (0.5, 0.4, 1.3 * S)); limb(r, hipP, foot, (e * kn[0], kn[1], kn[2]), k['leg'], k['leg'] * 0.72, k.get('pants', skin), k.get('shin', skin))
         r.part(); r.ball((foot[0], 1.35 * S + fy, fz + 1.3 * S), (1.75 * S, 1.35 * S, 2.7 * S), k.get('shoe', 'leather'))
     # thân nghiêng theo dáng và đòn
     lean = k.get('lean', 0.12) + (0.1 if walk else 0) + (-0.2 * ease(up) + 0.62 * ease(swing) - 0.42 * ease(back) if hit else 0); tw = (math.sin(ph) * 0.16 if walk else 0) + (0.5 * ease(up) - 0.95 * ease(swing) + 0.45 * ease(back) if hit and kind not in ('bow',) else (0.0))
@@ -239,7 +224,7 @@ def biped(k, anim, f):
             aimL, aimR = f3 @ np.array((1.5, sh * 0.92, al * 1.0)), f3 @ np.array((1.2, sh * 0.96, al * 1.0 - 3 - pull)); Lh = mix(Lh, aimL, q); Rh = mix(R0, aimR if go <= 0 else f3 @ np.array((-3.0, sh, -1)), q)
     for e, h in ((-1, Rh), (1, Lh)):
         if k.get('chunk'): chunks(b, (e * w * 1.04, sh + 0.5, 0), h, k['armr'], k['armr'] * 1.35); b.g += 1; b.ball(h, (4.4, 4, 4.4), 'stone'); b.box(h, (3.4, 3.1, 3.5), 'stone', rot('y', e * 0.4)); b.g += 1; b.ball((e * w * 1.02, sh + 1.8, -0.4), (4.4, 3.4, 4.2), 'stone'); continue
-        b.g += 1; limb(b, (e * w * 0.94, sh, 0), h, (e * 1.5, -0.9, -1.1), k.get('armr', 1.8), k.get('armr', 1.8) * 0.8, k.get('sleeve', skin), skin); b.g += 1; b.ball(h, k.get('armr', 1.8) * 1.15, k.get('glove', skin))
+        b.g += 1; limb(b, (e * w * 0.94, sh, 0), h, (e * k.get('elbow', (1.5, -0.9, -1.1))[0], *k.get('elbow', (1.5, -0.9, -1.1))[1:]), k.get('armr', 1.8), k.get('armr', 1.8) * k.get('fore', 0.8), k.get('sleeve', skin), skin); b.g += 1; b.ball(h, k.get('armr', 1.8) * k.get('fist', 1.15), k.get('glove', skin))
     b.g += 1; k.get('pads', lambda *a: 0)(b, k, w, sh)
     if kind == 'bow':
         q = ease(min(1, up * 1.6)) * (1 - ease(back)) if hit else 0; W = b.sub(Lh, rot('y', tw * q) @ rot('z', (1 - q) * -0.5) @ rot('x', (1 - q) * 0.5)); W.g = b.g + 1; bow(W, pull, shot and up > 0.25, k.get('bows', 0.85))
@@ -292,36 +277,6 @@ def skull_head(h, k):
     if k.get('hat') == 'hood': h.ball((0, 5.2, -1.1), (6.1, 5, 5.3), k['hatc']); h.ball((0, 0.4, -1.8), (5, 3, 4), k['hatc'])
 
 
-def lizard_head(h, k):
-    s = k['skin']; h.ball((0, 3.6, 0), (4.4, 4, 4.7), s); h.part2(); h.rod((0, 2.9, 3), (0, 1.9, 9.2), 3, 1.9, s); h.part2(); h.rod((0, 1.1, 3), (0, 0.7, 8.4), 2.2, 1.4, 'belly')
-    for e in (-1, 1): h.ball((e * 3.2, 5.1, 2.6), (1.3, 1.3, 1.3), 'belly'); h.ball((e * 3.7, 5.1, 3.4), (0.75, 0.85, 0.7), 'eye'); h.ball((e * 4, 5.1, 3.9), (0.35, 0.7, 0.4), 'black'); h.ball((e * 0.9, 3.1, 10.4), 0.45, 'black')
-    h.part2()
-    for i in range(5): h.rod((0, 6.6 - i * 0.7, 1.4 - i * 2), (0, 10.6 - i * 0.9, -1 - i * 2.2), 1.2, 0.4, 'spot')
-
-
-def troll_head(h, k):
-    s = k['skin']; h.ball((0, 3.6, 0), (5.4, 4.9, 5), s); h.ball((0, 0.6, 2.4), (5, 2.9, 4), s); h.part2(); h.ball((0, 4.9, 3.9), (4.4, 1, 1.4), s); h.ball((0, 2.7, 5.6), (2.1, 2, 2), s)
-    for e in (-1, 1): h.part2(); h.ball((e * 5.8, 3.4, -0.4), (1.7, 2.3, 1.2), s); h.ball((e * 2.4, 3.7, 4.7), (1.1, 0.8, 0.7), 'black'); h.ball((e * 2.3, 3.6, 5.2), (0.6, 0.45, 0.45), 'eye'); h.rod((e * 3, -0.2, 5.4), (e * 3.3, 1.6, 6), 0.65, 0.32, 'white')
-    h.part2(); h.box((0, -0.6, 5.8), (2.6, 0.45, 0.4), 'mouth')
-    for x, z in ((-2, -1), (0, -2), (2, -1), (0, 1)): h.rod((x, 7.6, z), (x * 1.6, 11, z - 2.4), 1.5, 0.6, 'fur')
-
-
-def golem_head(h, k):
-    h.ball((0, 3.4, 0), (4.9, 4.2, 4.6), 'stone'); h.box((0, 5.2, 0.8), (4.6, 1.6, 3.9), 'stone', rot('y', 0.12)); h.part2(); h.box((0, 1, 1.5), (3.9, 1.6, 3), 'stone', rot('y', -0.1))
-    h.part2(); h.box((0, 3.2, 3.9), (3.5, 0.95, 0.9), 'black')
-    for e in (-1, 1): h.ball((e * 1.9, 3.2, 4.9), (0.95, 0.65, 0.5), 'rune')
-    h.part2(); h.ball((-1.2, 7, -0.6), (3.8, 1.2, 3.4), 'moss'); h.ball((2.6, 6.4, -1.6), (2.2, 1.1, 2), 'moss')
-
-
-def golem_body(b, k):
-    """Đá tảng chồng lên nhau, lõi sáng giữa ngực, rêu bám trên vai."""
-    w, t = k['wide'], k['torso']
-    b.ball((0, t * 0.12, 0), (w * 0.62, t * 0.26, w * 0.52), 'stone'); b.g += 1
-    b.ball((0, t * 0.66, -0.4), (w * 1.02, t * 0.44, w * 0.76), 'stone'); b.box((-w * 0.42, t * 0.62, w * 0.3), (w * 0.4, t * 0.26, w * 0.36), 'stone', rot('z', 0.22) @ rot('y', -0.25)); b.g += 1; b.box((w * 0.44, t * 0.7, w * 0.28), (w * 0.38, t * 0.24, w * 0.36), 'stone', rot('z', -0.18) @ rot('y', 0.3))
-    b.g += 1; b.ball((0, t * 0.55, w * 0.62), (2.5, 2.9, 1.2), 'black'); b.ball((0, t * 0.55, w * 0.7), (1.7, 2.1, 1.2), 'rune'); b.ball((0, t * 0.55, w * 0.8), (0.8, 1.1, 1), 'rune2')
-    b.g += 1; b.ball((w * 0.45, t * 1.02, -1.4), (w * 0.52, 1.6, w * 0.5), 'moss'); b.ball((-w * 0.6, t * 0.96, -2), (w * 0.34, 1.4, w * 0.4), 'moss'); b.ball((-w * 0.5, t * 0.34, w * 0.42), (2, 1.5, 1), 'moss')
-
-
 def chunks(r, a, b, r0, r1):
     """Tay chân golem: ba tảng đá rời xếp dọc từ a tới b, to dần từ r0 tới r1."""
     a, b = np.array(a, float), np.array(b, float); R = aim(b - a); L = np.linalg.norm(b - a)
@@ -339,17 +294,6 @@ def skirt(m, n=8, L=5):
 def strap(m):
     def f(b, k): skirt(k['cloth'], 8, k.get('hem', 4))(b, k); b.g += 1; w, t = k['wide'], k['torso']; [b.ball((math.sin(a) * w * 0.98 * math.cos(0.7), t * 0.52 + math.sin(a) * t * 0.42, math.cos(a) * w * 0.8), 1.05, m) for a in np.linspace(0, 2 * math.pi, 30)]
     return f
-def quiver(b, k, w, sh): b.rod((2, sh - 5, -k['wide'] * 0.95), (-2.6, sh + 3, -k['wide'] * 1.02), 1.9, 2.1, 'leather'); b.part2(); [b.rod((-2.6 + d, sh + 3, -k['wide'] * 1.02 + e), (-4 + d, sh + 6.4, -k['wide'] * 1.02 + e), 0.6, 0.75, m) for d, e, m in ((0, 0, 'red'), (1.3, 0.5, 'gut'), (-1, 0.7, 'gut'))]
-def lances(b, k, w, sh): [b.rod((3 + d, sh - 9, -k['wide'] * 0.95), (-3 + d, sh + 8, -k['wide'] * 1.05), 0.65, 0.65, 'wood') or b.rod((-3 + d, sh + 8, -k['wide'] * 1.05), (-4.4 + d, sh + 12, -k['wide'] * 1.05), 1.2, 0.4, 'iron') for d in (0, 2.6)]
-def pack(b, k, w, sh): b.ball((0, sh - 3, -k['wide'] - 1), (4, 4.6, 3), 'leather'); b.part2(); [b.ball((x, sh + 1.6, -k['wide'] - 1), 1.9, 'dark') for x in (-2.2, 2.2)]
-def spikes(m='iron'):
-    def f(b, k, w, sh):
-        for e in (-1, 1): b.g += 1; b.ball((e * w, sh + 0.8, 0), (3.6, 2.7, 3.5), m); b.rod((e * (w + 1), sh + 2.4, 0), (e * (w + 3.4), sh + 6, 0), 1.2, 0.4, 'bone')
-    return f
-def furcape(b, k, w, sh):
-    for i in range(11): a = -1.9 + i * 0.38; b.ball((math.sin(a) * -w * 1.02, sh + 1.2 + (i % 2) * 0.5, -math.cos(a) * w * 0.62), (2.7, 2.3, 2.5), 'fur')
-    b.g += 1; [b.rod((x * w * 0.72, sh, -k['wide'] * 0.8), (x * w * 1.02, -7.6 + abs(x) * 2.4 + (i % 2) * 1.1, -k['wide'] * 0.96), 2, 2.1, 'red') for i, x in enumerate(np.linspace(-1, 1, 8))]; spikes('rust')(b, k, w, sh)
-def one_pad(b, k, w, sh): b.ball((-w, sh + 0.6, 0), (3.1, 2.3, 3), 'rust'); b.part2(); b.rod((-w - 0.6, sh + 2, 0), (-w - 2.4, sh + 5, 0), 1, 0.4, 'bone')
 def bones(b, k):
     w, t = k['wide'], k['torso']; b.rod((0, -0.5, -1.4), (0, t, -1), 1.2, 1.2, 'bone'); b.ball((0, 0, 0), (w * 0.72, 1.9, w * 0.5), 'bone')
     b.g += 1; b.ball((0, t * 0.62, -0.2), (w * 0.62, t * 0.34, w * 0.42), 'black')
@@ -357,14 +301,10 @@ def bones(b, k):
         y = t * (0.38 + i * 0.17); q = w * (0.72 + i * 0.09); b.g += 1
         for a in np.linspace(0.32, 2 * math.pi - 0.32, 22): b.ball((math.sin(a) * q, y - (math.cos(a) + 1) * 0.5, math.cos(a) * q * 0.68), 0.55, 'bone')
     b.rod((0, t * 0.36, w * 0.56), (0, t * 0.9, w * 0.6), 0.8, 0.9, 'bone')
-def rag(m):
-    def f(b, k): b.g += 1; skirt(m, 7, 5)(b, k)
-    return f
 def tail(b, k, w, sh):
     p = np.array((0, 0.4, -2.6)); r = 3.3
     for i in range(9): q = p + np.array((math.sin(i * 0.5) * 0.9, -1.35 + i * 0.16, -1.9)); b.rod(p, q, r, r * 0.86, k['skin']); p = q; r *= 0.86
     b.g += 1; [b.rod((0, sh * (0.9 - i * 0.24), -k['wide'] * 0.7), (0, sh * (0.95 - i * 0.24) + 1, -k['wide'] - 2.6), 1.1, 0.4, 'spot') for i in range(4)]; b.g += 1; b.ball((w, sh + 0.4, 0), (2.9, 2.2, 2.8), 'bone')
-def troll_body(b, k): w, t = k['wide'], k['torso']; b.ball((0, t * 0.3, 0.8), (w * 0.94, t * 0.48, w * 0.86), k['skin']); b.ball((0, t * 0.74, -0.8), (w * 1.06, t * 0.42, w * 0.8), k['skin']); b.g += 1; [b.ball((x * w, t * y, -w * 0.72), (2.6, 2.2, 1.6), 'stone') for x, y in ((-0.5, 0.9), (0.1, 1), (0.55, 0.8), (-0.1, 0.7), (0.4, 0.5))]
 def spark(m, m2):
     def f(b, up, go, Rh, Lh):
         q = up * (1 - min(1, go * 2))
@@ -375,44 +315,16 @@ def spark(m, m2):
 GOB = dict(hs=1.1, hip=7, torso=8.6, wide=4.9, hipw=2.2, leg=1.75, arml=8.4, armr=1.45, skin='goblin', cloth='leather', vest='leather', shin='goblin', pants='dark', shoe='goblin', neck=1.2, jut=2, lean=0.2, head=goblin_head, stride=4, hem=3)
 ORC = dict(hs=1.32, S=1.25, hip=9.6, torso=12.4, wide=7.5, hipw=3.6, leg=3, arml=11.8, armr=2.35, skin='orc', cloth='leather', vest='orc', pants='dark', shin='leather', shoe='dark', neck=1, jut=3, lean=0.16, head=orc_head, stride=5.4, hem=5)
 SKE = dict(hs=1.22, hip=9.6, torso=10, wide=5.2, hipw=2.3, leg=1.1, arml=10.5, armr=1.05, skin='bone', body=bones, neck=1.8, jut=0.8, lean=0.06, head=skull_head, shoe='bone', pants='bone', shin='bone', stride=4.8)
-KIND = {
-    'goblin': dict(GOB, arm='chop', tool=knife, wear=strap('rust'), pads=one_pad, hat='pot'),
-    'goblin_bow': dict(GOB, skin='goblin3', shin='goblin3', shoe='goblin3', cloth='dark', vest='leather', arm='bow', wear=strap('wood'), pads=quiver, hat='hood', hatc='red', bows=0.78),
-    'goblin_spear': dict(GOB, skin='goblin2', shin='goblin2', shoe='goblin2', cloth='red', vest='goblin2', arm='throw', tool=spear, wear=strap('leather'), pads=lances, hat='band', hatc='red'),
-    'goblin_bomb': dict(GOB, wide=5.6, cloth='dark', vest='rust', arm='throw', tool=bomb, carry=(0, 1, 0.1), level=(0, 1, 0), wear=strap('gold'), pads=pack, hat='goggles'),
-    'goblin_shaman': dict(GOB, skin='goblin3', shin='goblin3', shoe='goblin3', cloth='purple', vest='purple', sleeve='purple', arm='staff', tool=staff, wear=skirt('purple', 9, 6), pads=lambda b, k, w, sh: [b.ball((math.sin(a) * 4.6, sh - 0.4 + math.cos(a) * -1.2, math.cos(a) * 4.4), 1, 'bone') for a in np.linspace(-1.3, 1.3, 7)], hat='skull', glow=spark('green', 'green2')),
-    'orc': dict(ORC, arm='chop', tool=cleaver, wear=strap('iron'), pads=spikes('rust'), hat='knot'),
-    'orc_axe': dict(ORC, skin='orc2', vest='orc2', cloth='fur', hip=9.8, torso=12, wide=7.1, arm='throw', tool=hatchet, carry=(0.05, 0.6, 0.8), level=(0, 0.9, -0.4), wear=strap('leather'), pads=lambda b, k, w, sh: [b.ball((e * w, sh + 0.8, 0), (3.2, 2.4, 3.1), 'fur') for e in (-1, 1)], hat='mohawk'),
-    'orc_chief': dict(ORC, hs=1.3, S=1.4, hip=10.8, torso=14.4, wide=8.8, hipw=4, leg=3.3, arml=13.4, armr=2.8, skin='orc3', vest='dark', cloth='red', sleeve='orc3', glove='iron', arm='two', tool=axe, wear=strap('gold'), pads=furcape, hat='horns', hem=6),
-    'skeleton': dict(SKE, arm='chop', tool=sword, wear=rag('blue'), pads=lambda b, k, w, sh: b.ball((-w, sh + 0.6, 0), (2.8, 2.1, 2.7), 'rust'), hat='helm'),
-    'skeleton_bow': dict(SKE, arm='bow', wear=rag('dark'), pads=quiver, hat='hood', hatc='dark', eye='eyeR', bows=0.95),
-    'lizard': dict(hs=1.12, hip=9, torso=12.4, wide=6, hipw=2.9, leg=2.5, arml=11, armr=1.8, skin='lizard', cloth='belly', vest='belly', shoe='lizard', neck=2.2, jut=2.6, lean=0.24, head=lizard_head, stride=5, arm='throw', tool=spear, wear=skirt('leather', 8, 5), pads=tail),
-    'troll': dict(hs=1.35, S=1.5, hip=10.6, torso=16, wide=10, hipw=4.6, leg=3.9, arml=17, armr=3.4, skin='troll', body=troll_body, neck=-1.5, jut=6, lean=0.26, head=troll_head, stride=6, arm='lift', tool=rock, wear=skirt('fur', 9, 6), pants='troll', shin='troll', shoe='troll'),
-    'golem': dict(hs=1.05, chunk=True, S=1.4, hip=9.6, torso=17, wide=10, hipw=5, leg=3.5, arml=17.5, armr=2.9, skin='stone', body=golem_body, neck=-0.6, jut=3.4, lean=0.12, head=golem_head, stride=5, arm='lift'),
-}
 
 
-def spider(anim, f):
-    r = Rig(); ph = f / 12 * 2 * math.pi; walk, hit = anim == 'đi', anim == 'đánh'; up = min(1, f / 6) if hit else 0; go = max(0, (f - 6) / 5) if hit else 0; rear = ease(up) * (1 - ease(min(1, go * 2.2)))
-    b = r.sub((0, 8.4 + math.sin(ph * (2 if walk else 1)) * (0.5 if walk else 0.35), 0), rot('x', -0.42 * rear + 0.2 * (go > 0) * (1 - go))); b.g = 1
-    b.ball((0, 3.4, -9), (7.6, 6.6, 8.6), 'spider'); b.g = 2; b.ball((0, 0.4, 2.2), (5, 3.9, 5.2), 'spider')
-    b.g = 3
-    for z, x in ((-6, 0), (-9.6, 0), (-13, 0)): b.ball((x, 9.4 - abs(z + 9) * 0.32, z), (2.2 if z == -9.6 else 1.6, 1.1, 1.5), 'spot')
-    for e in (-1, 1): b.ball((e * 4.6, 7.4, -9.6), (1.4, 1.5, 1.9), 'spot'); b.ball((e * 1.4, 1.7, 7), 0.95, 'eyeR'); b.ball((e * 3.2, 2.2, 5.8), 0.8, 'eyeR'); b.rod((e * 1.4, -1.2, 6.6), (e * 0.9, -4 - rear, 8), 1.2, 0.5, 'bone')
-    if rear > 0.3: b.ball((0, -2, 9.4), 2.6 * rear, 'green'); b.ball((0, -2, 10.6), 1.6 * rear, 'green2')
-    for e in (-1, 1):
-        for i in range(4):
-            r.g += 10; a = (0.62 - i * 0.42); p = ph + (i % 2) * math.pi + (0 if e > 0 else math.pi); st, li = (math.sin(p) * 3, max(0, math.cos(p)) * 3) if walk else (0, 0)
-            base = b.to((e * 3.6, 0.4, 4 - i * 1.9)); L = 15.5 - (i in (1, 2)) * 1.2; foot = np.array((e * math.cos(a) * L, li + 0.6, 2 + math.sin(a) * L * 1.15 + st)); fr = rear if i == 0 else 0
-            foot = mix(foot, (e * 8, 17, 12), fr); knee = mix(base, foot, 0.42) + np.array((e * 1.4, 7.6 - fr * 1.5, 0)); r.rod(base, knee, 1.45, 1.2, 'spider'); r.rod(knee, foot, 1.15, 0.6, 'spider')
-    return r
+# phóng to so với khung xương gốc, cho thân cao chừng 46-56 điểm ảnh (cỡ hạt px trong map/mobs.js chia lại theo số này)
+SIZE = {'goblin': 1.5, 'goblin_bow': 1.6, 'goblin_spear': 1.3, 'goblin_bomb': 1.6, 'goblin_shaman': 1.25, 'orc': 1.08, 'orc_axe': 1.3, 'orc_chief': 0.96, 'skeleton': 1.2, 'skeleton_bow': 1.2, 'lizard': 1.25, 'troll': 1.25, 'golem': 1.2, 'spider': 1.2,
+        'boar': 1.4, 'goblin_rider': 1.2, 'bat': 1.2, 'harpy': 1.15, 'scorpion': 1.25, 'mushroom': 1.5, 'imp': 1.4, 'treant': 1.3, 'minotaur': 1.15, 'necromancer': 1.12, 'ice_wisp': 1.3, 'mimic': 1.35}
 
 
 def rig(name, anim, f):
-    if name == 'spider': return spider(anim, f)
-    if name in KIND: return biped(KIND[name], anim, f)
-    import beasts
-    return beasts.RIGS[name](anim, f)
+    import beasts, folk
+    return {**beasts.RIGS, **folk.RIGS}[name](anim, f)
 
 
 def sheet(name):
@@ -420,7 +332,7 @@ def sheet(name):
     for q, anim in enumerate(('đứng', 'đi', 'đánh')):
         for f in range(12):
             r = rig(name, anim, f)
-            for d in range(8): out.paste(Image.fromarray(draw(r, -d * math.pi / 4)), (f * N, (q * 8 + d) * N))
+            for d in range(8): out.paste(Image.fromarray(draw(r, -d * math.pi / 4, SIZE.get(name, 1))), (f * N, (q * 8 + d) * N))
     out.save(os.path.join(OUT, name + '.png')); return name
 
 
@@ -439,20 +351,20 @@ def web(r):
 
 
 def shots():
-    """Đồ bay (public/assets/env/shots.png), mỗi ô 64 px, mũi quay sang phải: tên, lao, rìu, bom, đá, cầu phép x2, nọc x2, tơ, sóng đá x2, lửa x2, hồn x2, lông vũ, bào tử, rễ, gai băng, mây độc x2."""
+    """Đồ bay (public/assets/env/shots.png), mỗi ô N px, vẽ to 1,25 lần cho cùng cỡ hạt với quái, mũi quay sang phải: tên, lao, rìu, bom, đá, cầu phép x2, nọc x2, tơ, sóng đá x2, lửa x2, hồn x2, lông vũ, bào tử, rễ, gai băng, mây độc x2."""
     out = Image.new('RGBA', (N * 22, N)); side = aim((1, 0, 0))
     def arrow(w): w.rod((0, -9, 0), (0, 7, 0), 0.62, 0.62, 'wood'); w.rod((0, 7, 0), (0, 10.5, 0), 1.35, 0.4, 'iron'); [w.bar((e * 1.1, -9.5, 0), (e * 1.1, -5.5, 0), 0.7, 0.4, 'red') for e in (-1, 1)]
     for i, (f, up) in enumerate(((arrow, 0), (lambda w: spear(w), -3.5), (hatchet, -3), (bomb, -4), (rock, -4))):
-        r = Rig(); w = r.sub((up if i < 2 else 0, 28 + (up if i > 1 else 0), 0), side if i < 2 else np.eye(3)); f(w); out.paste(Image.fromarray(draw(r, 0, 0)), (i * N, 0))
-    for i in range(4): r = Rig(); w = r.sub((0, 28, 0), np.eye(3)); w.g = 1; orb(w, i % 2, 2.2, 'green' if i < 2 else 'spider', 'green2' if i < 2 else 'green'); out.paste(Image.fromarray(draw(r, 0, 0)), ((5 + i) * N, 0))
-    r = Rig(); web(r.sub((0, 28, 0), np.eye(3))); out.paste(Image.fromarray(draw(r, 0, 0)), (9 * N, 0))
+        r = Rig(); w = r.sub((up if i < 2 else 0, 28 + (up if i > 1 else 0), 0), side if i < 2 else np.eye(3)); f(w); out.paste(Image.fromarray(draw(r, 0, N / 64, 0)), (i * N, 0))
+    for i in range(4): r = Rig(); w = r.sub((0, 28, 0), np.eye(3)); w.g = 1; orb(w, i % 2, 2.2, 'green' if i < 2 else 'spider', 'green2' if i < 2 else 'green'); out.paste(Image.fromarray(draw(r, 0, N / 64, 0)), ((5 + i) * N, 0))
+    r = Rig(); web(r.sub((0, 28, 0), np.eye(3))); out.paste(Image.fromarray(draw(r, 0, N / 64, 0)), (9 * N, 0))
     rng = np.random.default_rng(3)
     for i in range(2):                                             # sóng đá của golem: dãy đá nhọn trồi lên
         r = Rig(); w = r.sub((0, 22, 0), np.eye(3))
         for x, h in ((-11, 7), (-6.5, 12), (-1, 17), (4.5, 13), (10, 8)): w.g += 1; h += (x * 1.3 + i * 5) % 4 - 2; x += rng.uniform(-1, 1); w.rod((x, 0, 0), (x * 1.12, h, rng.uniform(-1, 1)), 3.2, 0.9, 'stone')
         for _ in range(8): w.g += 1; w.ball((rng.uniform(-14, 14), rng.uniform(-1, 2.5), 4), rng.uniform(1.2, 2.4), 'fur')
-        out.paste(Image.fromarray(draw(r, 0, 0)), ((10 + i) * N, 0))
-    def put(i, f, y=28): r = Rig(); w = r.sub((0, y, 0), np.eye(3)); w.g = 1; f(w); out.paste(Image.fromarray(draw(r, 0, 0)), (i * N, 0))
+        out.paste(Image.fromarray(draw(r, 0, N / 64, 0)), ((10 + i) * N, 0))
+    def put(i, f, y=28): r = Rig(); w = r.sub((0, y, 0), np.eye(3)); w.g = 1; f(w); out.paste(Image.fromarray(draw(r, 0, N / 64, 0)), (i * N, 0))
     for i in range(2): put(12 + i, lambda w: orb(w, i, 2.2, 'fire', 'fire2')); put(14 + i, lambda w: orb(w, i, 2.2, 'soul', 'soul2'))
     def quill(w): w.rod((-12, 0, 0), (11, 0, 0), 0.7, 0.4, 'gut'); w.g += 1; [w.bar((x, 0, 0), (x - 3.6, e * (1.9 - max(0, x - 3) * 0.17), 0), 0.8, 0.4, 'dark' if x > 4 else 'feather') for x in np.linspace(-6, 10, 10) for e in (-1, 1)]
     put(16, quill); put(17, lambda w: [w.ball((math.cos(a) * 2.6, math.sin(a) * 2.6, a % 2), 2.9, 'moss') or w.ball((math.cos(a) * 3.6, math.sin(a) * 3.6, 3), 1.1, 'green2') for a in np.arange(6) * 1.05])
@@ -470,4 +382,4 @@ def shots():
 
 if __name__ == '__main__':
     shots()
-    with Pool(min(4, os.cpu_count())) as p: print(p.map(sheet, sys.argv[1:] or [*KIND, 'spider', *__import__('beasts').RIGS], 1))
+    with Pool(min(4, os.cpu_count())) as p: print(p.map(sheet, sys.argv[1:] or [*__import__('folk').RIGS, *__import__('beasts').RIGS], 1))

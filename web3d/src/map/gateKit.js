@@ -2,7 +2,7 @@
 // settleGates đặt sẵn các chốt lên bản đồ một lần; gates.js lo ẩn hiện, va chạm, người canh. Ở đây còn có đồ của nhiệm vụ mở đường (roads.js).
 import * as THREE from 'three';
 import { mirror } from '../engine/mirror.js';
-import { shared, tex } from '../materials.js';
+import { shared, tex, crispSprite } from '../materials.js';
 import { zoneAt } from './zones.js';
 
 /** Hàm dựng, nhập vào bảng BUILD của props.js. */
@@ -62,7 +62,7 @@ const bodies = new Map();
 /** Hình đứng của một người (bảng anim8 12 x 16 ô), cho F2; lúc chơi thì gates.js thay bằng người biết quay mặt, nói chuyện. */
 export function standing(sheet, dir = 0, tint) {
   const id = `${sheet}|${tint ?? ''}`;
-  if (!bodies.has(id)) bodies.set(id, { mat: new THREE.MeshLambertMaterial({ map: tex(`anim8/${sheet}.png`), alphaTest: 0.5, side: THREE.DoubleSide, ...(tint ? { color: new THREE.Color(...tint.slice(0, 3)) } : {}) }), geo: [] });
+  if (!bodies.has(id)) bodies.set(id, { mat: new THREE.MeshLambertMaterial({ map: tex(`anim8/${sheet}.png`), alphaTest: 0.5, side: THREE.DoubleSide, ...(tint ? { color: new THREE.Color(...tint.slice(0, 3)) } : {}) }), geo: [] }), bodies.get(id).mat.onBeforeCompile = (s) => { s.fragmentShader = crispSprite(s.fragmentShader); };
   const b = bodies.get(id);
   if (!b.geo[dir]) { const g = b.geo[dir] = new THREE.PlaneGeometry(2.24, 2.24).translate(0, 0.945, 0), uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) / 12, 1 - (dir + 1 - uv.getY(i)) / 16); }
   const m = new THREE.Mesh(b.geo[dir], b.mat); m.castShadow = true; m.scale.x = mirror.k;

@@ -4,7 +4,7 @@ Con nào biết húc (map/mobs.js, kind 'húc') thì cột 7-10 của phần ra 
 """
 import math
 import numpy as np
-from gen_monsters import GOB, KIND, ORC, Rig, aim, axe, biped, ease, limb, mix, rot, skirt, skull_head, spear, staff, strap
+from gen_monsters import GOB, ORC, Rig, aim, axe, biped, ease, limb, mix, rot, skirt, skull_head, spear, staff, strap
 
 PI2 = 2 * math.pi
 wave = lambda f, n=1: math.sin(f / 12 * PI2 * n)
@@ -178,7 +178,7 @@ def bull_head(h, k):
     s = 'bull'; h.ball((0, 4, -0.4), (5.4, 5, 5), s); h.rod((0, 2.6, 2.4), (0, 0.2, 7), 4, 3.1, s); h.part2(); h.ball((0, -0.2, 8), (3.1, 2.4, 2), 'belly'); h.part2(); h.ball((0, 7.4, 0.6), (3.8, 2.6, 4), 'dark')
     for e in (-1, 1): h.ball((e * 1.3, 0.2, 9.8), (0.7, 0.6, 0.5), 'black'); h.ball((e * 3, 4.4, 4), (1.3, 0.95, 0.9), 'black'); h.ball((e * 2.9, 4.3, 4.7), (0.75, 0.5, 0.6), 'eyeR'); h.g += 1; h.rod((e * 4.6, 5, -1), (e * 9, 3.6, -1.6), 1.9, 0.8, s); h.g += 1; h.rod((e * 4, 7.4, 0), (e * 10, 8.8, 0.8), 2.1, 1.6, 'bone'); h.rod((e * 10, 8.8, 0.8), (e * 11.6, 14.6, 3), 1.6, 0.4, 'bone')
     h.g += 1; [h.ball((math.sin(t) * 1.7, -1.8 + math.cos(t) * -1.7, 10), 0.55, 'gold') for t in np.linspace(-1.9, 1.9, 9)]
-def minotaur(anim, f): return biped(dict(ORC, ram=True, hs=1.2, S=1.45, hip=11, torso=14.6, wide=9.2, hipw=4.2, leg=3.4, arml=13.6, armr=2.9, skin='bull', vest='bull', cloth='red', pants='dark', shin='dark', shoe='dark', glove='bull', neck=0, jut=4.4, lean=0.2, head=bull_head, arm='two', tool=axe, wear=strap('gold'), hem=6, stride=6, pads=lambda b, k, w, sh: [b.ball((e * w, sh + 1, 0), (3.8, 2.8, 3.7), 'rust') for e in (-1, 1)]), anim, f)
+def minotaur(anim, f): return biped(dict(ORC, ram=True, hs=1.35, S=1.45, hip=11, torso=14.6, wide=9.2, hipw=4.2, leg=3.4, arml=13.6, armr=2.9, skin='bull', vest='bull', cloth='red', pants='dark', shin='dark', shoe='dark', glove='bull', neck=0, jut=4.4, lean=0.2, head=bull_head, arm='two', tool=axe, wear=strap('gold'), hem=6, stride=6, pads=lambda b, k, w, sh: [b.ball((e * w, sh + 1, 0), (3.8, 2.8, 3.7), 'rust') for e in (-1, 1)]), anim, f)
 
 
 def necro(anim, f):
@@ -218,13 +218,13 @@ def mimic(anim, f):
     b = r.sub((0, hop, -2 * crouch), rot('x', (-0.16 * crouch + (0.14 if run else 0)) + (0.07 * math.sin(ph) if walk else 0))); b.g = 1; W, D = 11.5, 7.6
     def shell(s, y, h):
         s.box((0, y, 0), (W, h, D), 'wood'); s.g += 1
-        for x in (-W + 1.2, W - 1.2): s.box((x, y, 0), (1.5, h + 0.25, D + 0.3), 'iron')
+        for x in (-W + 2.8, W - 2.8): s.box((x, y, 0), (1.4, h + 0.25, D + 0.3), 'iron')
         s.box((0, y, 0), (1.5, h + 0.2, D + 0.25), 'iron')
     shell(b, 5.6, 5.2); b.g += 1; [b.box((0, y, 0), (W + 0.3, 0.6, D + 0.35), 'rust') for y in (0.9, 10.4)]
     if awake: b.g += 1; b.box((0, 10.9, 0), (W - 1.3, 0.35, D - 1.2), 'mouth')
     l = b.sub((0, 11.2, -D), rot('x', -op)); l.g = b.g + 10
     for i in range(7): t = i / 6 * math.pi / 2; l.box((0, 0.4 + 2.9 * math.sin(t), D), (W, 0.7, D * max(0.3, math.cos(t * 0.82))), 'wood')
-    l.g += 1; [l.box((x, 0.4 + 2.9 * math.sin(t), D), (1.5, 0.95, D * max(0.3, math.cos(t * 0.82)) + 0.35), 'iron') for x in (-W + 1.2, 0, W - 1.2) for t in np.linspace(0, math.pi / 2, 7)]; l.box((0, 0.3, D), (W + 0.3, 0.6, D + 0.35), 'rust')
+    l.g += 1; [l.box((x, 0.4 + 2.9 * math.sin(t), D), (1.5, 0.95, D * max(0.3, math.cos(t * 0.82)) + 0.35), 'iron') for x in (-W + 2.8, 0, W - 2.8) for t in np.linspace(0, math.pi / 2, 7)]; l.box((0, 0.3, D), (W + 0.3, 0.6, D + 0.35), 'rust')
     l.g += 1; l.box((0, -0.6, 2 * D + 0.4), (2, 2.1, 0.7), 'gold'); l.box((0, -0.8, 2 * D + 1), (0.6, 0.9, 0.4), 'black')
     if awake:
         l.g += 1; l.box((0, -0.3, D), (W - 1.3, 0.3, D - 1.2), 'mouth'); b.g = l.g + 5

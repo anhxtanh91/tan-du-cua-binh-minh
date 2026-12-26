@@ -46,7 +46,7 @@ export class SideEnemy extends Node3D {
   gore = 'máu'; // chảy máu gì khi bị chém (engine/gore.js)
   boss = false; // trùm: gục bằng đòn kết liễu
   // các loài có đòn riêng (map/mobs.js)
-  rows = 16; // 24: tờ hình có thêm tám hàng ra đòn
+  rows = 16; // 24: tờ hình ô 80 px, có thêm tám hàng ra đòn
   tall = 2.05; // thanh máu cao bao nhiêu mét
   hit = null; // bắn, ném, giậm (shots.js); không có thì chém
   skit = 0; // chém xong nhảy lùi mấy giây
@@ -79,7 +79,7 @@ export class SideEnemy extends Node3D {
     this._spr.hframes = 12;
     this._spr.vframes = this.rows;
     this._spr.pixel_size = this.px;
-    this._spr.offset = new Vector2(0, 27);
+    this._spr.offset = new Vector2(0, this.rows > 16 ? 33 : 27);      // chân ở hàng 60 của ô 64, hàng 74 của ô 80
     this._spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST;
     this._spr.shaded = !this.glow;
     this._spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD;
