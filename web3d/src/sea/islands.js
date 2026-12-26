@@ -4,12 +4,13 @@ import { customLambert } from '../bake.js';
 import { tex } from '../materials.js';
 import { Props, buildProp, propFn } from '../map/props.js';
 import { SEA } from '../map/sea.js';
+import { REVENGE, ROAM } from './data.js';
 import { TOWN } from '../map/town.js';
 
-/** Vùng biển đánh nhau: ô vuông cạnh 800 m ngoài khơi Bến Thuyền Gió. Toạ độ biển: +x là đông (x của bản đồ đổi dấu), +z là nam như bản đồ, y = 0 là mặt nước. */
-export const HALF_MAP = 400, MID = { x: 490, z: -220 };
+/** Vùng biển đánh nhau: ô vuông cạnh 1600 m, từ Bến Thuyền Gió ra khơi đông và lên hết bờ bắc Bến Thuyền Gió. Toạ độ biển: +x là đông (x của bản đồ đổi dấu), +z là nam như bản đồ, y = 0 là mặt nước. */
+export const HALF_MAP = 800, MID = { x: 890, z: -560 };
 const PI = Math.PI;
-const rnd = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+function rnd(i) { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }
 const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, h = (a, b) => rnd(a * 1.3 + b * 57.7), u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; };
 
 /** kind: cliff vách đá có nhà, palm đảo cát có cọ, rock rạn đá. [x, z, bán kính, kind, dẹt theo z] */
@@ -19,7 +20,18 @@ export const ISLES = [
   [494, -52, 14, 'rock', 1], [656, -44, 30, 'cliff', 0.85], [710, -400, 26, 'palm', 0.8], [478, -434, 16, 'rock', 0.9],
   [816, -352, 18, 'rock', 1.1], [352, -416, 26, 'palm', 1], [804, 6, 20, 'rock', 1], [364, -6, 28, 'cliff', 1], [608, -450, 20, 'cliff', 0.9],
   [440, 106, 20, 'palm', 0.8], [600, 112, 24, 'cliff', 0.9], [306, -556, 18, 'rock', 1], [664, -566, 26, 'palm', 0.8], [430, -560, 20, 'cliff', 0.9],
-].map(([x, z, r, kind, flat], n) => ({ x, z, r, kind, flat, n }));
+].concat(outer()).map(([x, z, r, kind, flat], n) => ({ x, z, r, kind, flat, n }));
+/** Đảo ở khơi xa: rải theo hạt giống cố định, cách nhau và cách chỗ cướp tụ tập một quãng cho tàu xoay trở. */
+function outer() {
+  const out = [], busy = [...ROAM, ...REVENGE.map((r) => r.at)];
+  for (let i = 0; i < 900 && out.length < 56; i++) {
+    const x = 330 + rnd(i + 0.3) * 1300, z = -1310 + rnd(i + 0.7) * 1500, kind = ['cliff', 'palm', 'rock', 'cliff', 'palm'][i % 5], r = kind === 'rock' ? 12 + rnd(i + 0.5) * 8 : 20 + rnd(i + 0.5) * 20;
+    if (x < 920 && z > -640) continue;
+    if (out.some((s) => Math.hypot(s[0] - x, s[1] - z) < s[2] + r + 62) || busy.some(([a, b]) => Math.hypot(a - x, b - z) < r + 26)) continue;
+    out.push([Math.round(x), Math.round(z), Math.round(r), kind, 0.8 + Math.round(rnd(i + 0.9) * 4) / 10]);
+  }
+  return out;
+}
 
 /** Khoảng cách từ (x, z) tới bờ đảo s: âm là trong đảo. */
 function offIsle(s, x, z) {
@@ -29,7 +41,7 @@ function offIsle(s, x, z) {
   const R = s.r * (1 + w * Math.sin(a * 3 + s.n * 2.1) + w * 0.7 * Math.sin(a * 5 + s.n) + w * 0.4 * Math.sin(a * 9 + s.n * 3));
   return (d - R) * (s.flat < 1 ? 0.5 + s.flat / 2 : 1);
 }
-const N = 400, STEP = (2 * HALF_MAP) / N;          // lưới đo khoảng cách tới bờ, 2 m một ô
+const N = 640, STEP = (2 * HALF_MAP) / N;          // lưới đo khoảng cách tới bờ, 2,5 m một ô
 let nav = null;
 const px = (x, m) => (x - m + HALF_MAP) / STEP - 0.5;
 /** Khoảng cách tới bờ, đảo hay sàn làng gần nhất (m), âm là trên bờ. */
@@ -61,10 +73,15 @@ export function survey(dry, stuck) {
   const out = spread((k) => land[k]), into = spread((k) => !land[k]), off = spread((k) => wood[k]);
   nav = new Float32Array(N * N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = at(i, MID.x), z = at(j, MID.z), k = j * N + i, coast = land[k] ? 1 - into[k] : out[k] - 1;
-    let q = coast; for (const s of ISLES) q = Math.min(q, offIsle(s, x, z));
-    nav[k] = Math.min(q, off[k] - 1); d[k * 2] = byte(q); d[k * 2 + 1] = byte(coast);
+    const k = j * N + i, coast = land[k] ? 1 - into[k] : out[k] - 1;
+    nav[k] = coast; d[k * 2 + 1] = byte(coast);
   }
+  // mỗi đảo chỉ ghi lên vùng quanh nó
+  for (const s of ISLES) {
+    const R = s.r * 1.4 + 62, i0 = Math.max(0, Math.floor(px(s.x - R, MID.x))), i1 = Math.min(N - 1, Math.ceil(px(s.x + R, MID.x))), j0 = Math.max(0, Math.floor(px(s.z - R, MID.z))), j1 = Math.min(N - 1, Math.ceil(px(s.z + R, MID.z)));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * N + i; nav[k] = Math.min(nav[k], offIsle(s, at(i, MID.x), at(j, MID.z))); }
+  }
+  for (let k = 0; k < N * N; k++) { d[k * 2] = byte(nav[k]); nav[k] = Math.min(nav[k], off[k] - 1); }
   const t = new THREE.DataTexture(d, N, N, THREE.RGFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
   return t;
 }
@@ -133,6 +150,11 @@ function isle(s) {
   return g;
 }
 
-/** Cả quần đảo, dựng một lần rồi giữ lại cho những chuyến sau. */
-let all;
-export function isles() { if (!all) { all = new THREE.Group(); for (const s of ISLES) all.add(isle(s)); } return all; }
+/** Quần đảo: đảo nào tới gần mới dựng, dựng rồi thì giữ lại cho những chuyến sau. */
+const all = new THREE.Group(), up = new Set();
+export const isles = () => all;
+/** Dựng nhiều nhất n đảo chưa có trong vòng reach mét quanh (x, z), gần trước. */
+export function raise(x, z, reach, n) {
+  const far = (s) => Math.hypot(s.x - x, s.z - z) - s.r;
+  for (const s of ISLES.filter((q) => !up.has(q) && far(q) < reach).sort((a, b) => far(a) - far(b)).slice(0, n)) { up.add(s); all.add(isle(s)); }
+}

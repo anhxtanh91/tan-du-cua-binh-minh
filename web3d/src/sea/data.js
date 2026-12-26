@@ -55,20 +55,31 @@ export const ROAM = [
   [580, -396, ['mui', 'mui']], [550, -4, ['buomdo']], [664, -338, ['buomdo']], [636, -56, ['mui', 'xuong']], [772, -198, ['coi', 'xuong']], [842, -262, ['buomdo']], [300, -490, ['buomdo']],
   [552, -524, ['coi', 'mui']], [640, -478, ['buomdo', 'buomdo']], [852, -20, ['buomdo', 'xuong']], [716, 58, ['coi', 'buomdo']],
 ];
+/** Vùng khơi xa: cướp ở đó dày dạn hơn, chở nhiều vàng và linh kiện hơn. */
+ROAM.push(
+  [1010, -140, ['mui', 'xuong']], [1120, 40, ['buomdo', 'xuong']], [1000, -360, ['coi', 'mui']], [1210, -330, ['buomdo', 'mui']], [1330, -60, ['buomdo', 'coi']], [1510, -210, ['buomdo', 'buomdo']], [1590, 70, ['coi', 'mui', 'mui']],
+  [1110, -560, ['buomdo', 'buomdo']], [1400, -500, ['coi', 'buomdo']], [1590, -540, ['buomdo', 'buomdo', 'xuong']], [960, -760, ['mui', 'mui']], [1260, -780, ['buomdo', 'coi']], [1560, -840, ['coi', 'coi', 'mui']],
+  [440, -760, ['xuong', 'mui']], [660, -800, ['buomdo', 'mui']], [380, -960, ['mui', 'mui']], [560, -1080, ['buomdo', 'xuong']], [800, -1010, ['coi', 'buomdo']], [420, -1240, ['buomdo', 'mui']], [700, -1270, ['buomdo', 'buomdo']], [1010, -1230, ['coi', 'buomdo']], [1290, -1180, ['buomdo', 'buomdo', 'mui']],
+);
+/** Tên vùng biển hiện trên hải đồ. */
+export const region = ({ x, z }) => (x > 890 ? (z < -640 ? 'Biển Sương Đông' : 'Khơi Đông') : z < -640 ? 'Vịnh Bắc' : x < 260 ? 'Vịnh Bến Thuyền Gió' : 'Quần đảo Gió Lộng');
+export const far = (x, z) => x > 890 || z < -640;
+/** Tàu cướp ở khơi xa. */
+export const veteran = (k) => ({ ...k, old: 1, name: `${k.name} dày dạn`, hp: Math.round(k.hp * 1.35), dmg: k.dmg * 1.15, gold: Math.round(k.gold * 1.6) });
 /** Rương của tàu cướp chìm: [xác suất, vật phẩm]. Trùm thì chắc chắn có cả. */
 export const TREASURE = [[0.45, 'potion'], [0.18, 'stamina'], [0.12, 'oil'], [0.1, 'holy']];
-/** Trùm quay lại sau khi đã xong việc của chúng, để còn chỗ kiếm linh kiện hiếm. after: đã xong mấy việc, wait: hạ rồi thì bao nhiêu phút thật mới trở lại; mỗi lần trở lại một khoẻ hơn. */
+/** Trùm quay lại sau khi đã xong việc của chúng, lập hang mới ở khơi xa, để còn chỗ kiếm linh kiện hiếm. after: đã xong mấy việc, wait: hạ rồi thì bao nhiêu phút thật mới trở lại; mỗi lần trở lại một khoẻ hơn. */
 export const REVENGE = [
-  { id: 'rangvang', name: 'Răng Vàng báo thù', after: 5, at: [724, -84], guard: ['xuong', 'mui'] },
-  { id: 'hackinh', name: 'Tàu ma Hắc Kình', after: 6, at: [768, -462], guard: ['coi', 'buomdo'] },
+  { id: 'rangvang', name: 'Răng Vàng báo thù', after: 5, at: [1210, -170], guard: ['xuong', 'mui'] },
+  { id: 'hackinh', name: 'Tàu ma Hắc Kình', after: 6, at: [1430, -1000], guard: ['coi', 'buomdo'] },
 ];
 export const REVENGE_WAIT = 8;
 /** Chỉ số trùm khi đã bị hạ n lần. */
 export const angrier = (k, n, name) => ({ ...k, name, hp: Math.round(k.hp * (1 + 0.2 * Math.min(n, 5))), dmg: k.dmg * (1 + 0.07 * Math.min(n, 5)) });
 /** Tàu id chìm thì rơi linh kiện nào. */
-export function spoils(id) {
+export function spoils(id, more = 0) {
   const { parts: [n, pool], rare } = FOES[id], out = {}, add = (k) => { out[k] = (out[k] ?? 0) + 1; }, any = (l) => l[Math.floor(Math.random() * l.length)];
-  for (let i = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); i > 0; i--) add(any(pool));
+  for (let i = Math.floor(n) + more + (Math.random() < n % 1 ? 1 : 0); i > 0; i--) add(any(pool));
   if (rare) { const a = any(rare); add(a); if (Math.random() < 0.5) add(rare.find((k) => k !== a)); }
   return out;
 }

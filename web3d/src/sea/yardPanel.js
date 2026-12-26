@@ -1,63 +1,81 @@
-// Bảng ở xưởng đóng tàu: chọn, mua, sửa tàu và lắp linh kiện nâng cấp. Dùng chuột, hoặc phím mũi tên / WASD, F để chọn, Esc để đóng.
+// Bảng ở xưởng đóng tàu, cùng khung với menu game (ch1/gameMenu.js): thẻ gỗ bên trái chọn tàu, tờ giấy da giữa màn là việc làm được, cột phải là chỉ số tàu và linh kiện.
 import { tree } from '../ch1/gd.js';
+import { menuCss } from '../ch1/gameMenu.js';
 import { SaveManager } from '../ch1/saveManager.js';
-import { PARTS, SHIPS, UPGRADES, fitted, partsFor, repairCost, shipOf, upgradeCost } from './data.js';
+import { BASE } from '../materials.js';
+import { PARTS, SHIPS, UPGRADES, fitted, partsFor, repairCost, upgradeCost } from './data.js';
 import { icon } from './partIcons.js';
 import { g } from './quest.js';
 
-const CSS = /* css */`
-#yard { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(6,10,18,.55); font-family: 'Segoe UI', 'Noto Sans', Tahoma, sans-serif; color: #f3e8cc; font-size: calc(var(--k) * 7px); }
-#yard .win { width: 64em; background: linear-gradient(#1d2836f5, #111927f5); border: .14em solid #b8893c; border-radius: .7em; box-shadow: 0 .6em 2.4em #000a, inset 0 0 0 .14em #0006; padding: 1.1em 1.3em 1em; }
-#yard h2 { margin: 0; font-size: 1.5em; color: #ffd98a; display: flex; align-items: center; } #yard h2 span { margin-left: auto; font-size: .74em; color: #ffe27a; } #yard h2 em { font-style: normal; font-size: .62em; font-weight: 400; color: #b9c4cf; margin-left: 1em; }
-#yard .btn { cursor: pointer; border: .1em solid #6d5a36; border-radius: .4em; background: #2b3747; color: #f3e8cc; font: inherit; padding: .38em .8em; text-align: center; }
-#yard .btn:not(.off):hover, #yard .btn.at { border-color: #ffd26a; box-shadow: 0 0 0 .14em #ffd26a66; } #yard .btn.go { background: linear-gradient(#c98f35, #94601c); border-color: #f0c266; color: #fff8e2; font-weight: 700; } #yard .btn.off { background: #232a35; color: #8b93a0; border-color: #3d4654; font-weight: 400; }
-#yard .ships { display: flex; gap: .7em; margin: .8em 0; } #yard .ships .btn { flex: 1; text-align: left; padding: .5em .8em; } #yard .ships b { display: block; font-size: 1.12em; } #yard .ships small { color: #b9c4cf; font-size: .86em; } #yard .ships .on { background: #3a4a35; border-color: #a8c46a; }
-#yard .stat { display: flex; gap: 1.6em; align-items: center; padding: .5em .8em; background: #0b121cbb; border-radius: .4em; min-height: 2.9em; } #yard .stat div b { font-size: 1.2em; color: #fff3cf; margin-left: .35em; } #yard .stat .btn { margin-left: auto; } #yard .stat .btn + .btn { margin-left: 0; }
-#yard .ups { display: grid; grid-template-columns: repeat(4, 1fr); gap: .7em; margin: .8em 0; }
-#yard .up { background: #0b121cbb; border: .1em solid #3f4d5e; border-radius: .5em; padding: .6em .7em .7em; display: flex; flex-direction: column; } #yard .up.rare { border-color: #8a5cc0; background: #1c1230cc; }
-#yard .up h3 { margin: 0; font-size: 1.1em; color: #ffd98a; display: flex; align-items: center; } #yard .up h3 i { margin-left: auto; font-style: normal; letter-spacing: .08em; font-size: .8em; color: #ffcf5a; } #yard .up h3 i u { text-decoration: none; color: #4a5768; }
-#yard .up .next { font-weight: 700; margin-top: .3em; } #yard .up .gain { color: #a9e29a; font-size: .92em; min-height: 2.6em; } #yard .up .need { flex: 1; display: flex; flex-direction: column; gap: .15em; margin: .2em 0 .5em; }
-#yard .row { display: flex; align-items: center; gap: .4em; font-size: .92em; } #yard .row svg { width: 2em; height: 2em; flex: none; } #yard .row b { margin-left: auto; color: #a9e29a; } #yard .row.miss b { color: #ff9a86; } #yard .row small { color: #cda8f0; display: block; font-size: .84em; }
-#yard .bag { display: flex; flex-wrap: wrap; gap: .3em 1.2em; padding: .5em .8em; background: #0b121cbb; border-radius: .4em; } #yard .bag div { display: flex; align-items: center; gap: .3em; font-size: .9em; } #yard .bag svg { width: 1.9em; height: 1.9em; } #yard .bag .no { opacity: .38; } #yard .bag .rare { color: #dcb8ff; }
-#yard .flash { animation: yardfit .7s; } @keyframes yardfit { 0% { background: #ffe9a8; } 100% { background: #0b121cbb; } }
+const U = `${BASE}ui/menu/`, CSS = menuCss.replaceAll('#gm', '#yard') + /* css */`
+#yard { display: block; background: linear-gradient(90deg, #0d0905c0, #0d090590); box-shadow: 0 0 0 600px #0d0905a8; }
+#yard .rows { height: 124px; } #yard .row { height: 17px; line-height: 17px; align-items: center; padding-left: 12px; } #yard .row .part { position: static; width: 13px; height: 13px; margin-right: 4px; }
+#yard .row .pips { display: flex; gap: 2px; margin-right: 6px; } #yard .pips i { width: 5px; height: 5px; border: .7px solid #6b4a2b; transform: rotate(45deg); } #yard .pips i.on { background: #c0711c; border-color: #80331a; } #yard .pips i.gem { border-color: #7a3fae; } #yard .pips i.gem.on { background: #9a5ad0; }
+#yard .row .b { width: 47px; text-align: right; } #yard .row.can .b { color: #3f6a1c; font-weight: 600; } #yard .cut { height: 1px; margin: 3px 6px 3px 10px; background: #9e753880; }
+#yard .detail { white-space: normal; } #yard .detail b { color: #452914; } #yard .detail em { font-style: normal; color: #3f6a1c; font-weight: 600; } #yard .detail p { margin: 0 0 1px; }
+#yard .need { display: flex; gap: 10px; margin-top: 3px; } #yard .need div { display: flex; align-items: center; gap: 3px; } #yard .need .part { position: static; width: 18px; height: 18px; } #yard .need span { line-height: 1.15; font-size: 7px; } #yard .need u { text-decoration: none; display: block; color: #3f6a1c; font-weight: 600; } #yard .need .miss u { color: #a3281a; } #yard .need small { font-size: 6px; color: #6c3a98; }
+#yard .kv { position: absolute; left: 8px; right: 6px; display: flex; font-size: 7.5px; color: #dbccad; } #yard .kv b { margin-left: auto; font-weight: 400; color: #f2ebdb; } #yard .kv em { font-style: normal; color: #8fdc7a; margin-left: 3px; }
+#yard .bag { left: 6px; top: 121px; width: 112px; } #yard .bag div { position: relative; display: flex; align-items: center; height: 15.5px; font-size: 7px; color: #dbccad; } #yard .bag .part { position: static; width: 13px; height: 13px; margin-right: 4px; } #yard .bag b { margin-left: auto; font-weight: 400; color: #f2ebdb; } #yard .bag .no { opacity: .42; } #yard .bag .rare { color: #d9b4f5; }
+#yard .tab .own { position: absolute; left: auto; right: 14px; top: 4px; font-size: 6.5px; color: #b39a6c; }
 `;
+const num = (x) => String(Math.round(x * 10) / 10);
 export class YardPanel {
   constructor(yard, id) {
-    this.y = yard; this.id = id; this.sel = 0; tree.paused = true;
+    this.y = yard; this.ship = SHIPS.findIndex((q) => q.id === id); this.row = 0; this.said = ''; tree.paused = true;
     if (!document.getElementById('yard-css')) { const st = document.createElement('style'); st.id = 'yard-css'; st.textContent = CSS; document.head.appendChild(st); }
-    this.el = document.createElement('div'); this.el.id = 'yard'; document.body.appendChild(this.el);
-    this.fit = () => this.el.style.setProperty('--k', Math.min(innerWidth / 480, innerHeight / 270));
-    this.fit(); addEventListener('resize', this.fit);
+    const ui = yard.ch.hud.ui, el = this.el = document.createElement('div'); el.id = 'yard';
+    el.innerHTML = `<div class="r left"><div class="r ol" style="left:10px;top:3px;font-size:11px;color:#f2d48c">Xưởng tàu</div><div class="line" style="left:6px;top:19px;width:110px;height:1px"></div>
+        ${[...SHIPS.map((q) => q.name), 'Rời xưởng'].map((n, i) => `<div class="tab" data-i="${i}" style="top:${26 + i * 21}px"><img src="${U}tab.png"><span class="ol">${n}</span><span class="own ol"></span></div>`).join('')}</div>
+      <div class="r right"><img src="${U}coin.png" style="left:9px;top:12px"><div class="r s9 ol gold" style="left:22px;top:9px;white-space:nowrap"></div><div class="line" style="left:6px;top:27px;width:110px;height:1px"></div><div class="r card" style="top:33px;height:76px"></div><div class="stat"></div><div class="r bag"></div></div>
+      <div class="pane">${[[0, 0, 1, 1], [224, 0, -1, 1], [0, 224, 1, -1], [224, 224, -1, -1]].map(([x, y, a, b]) => `<img src="${U}corner.png" style="left:${x}px;top:${y}px;transform-origin:0 0;transform:scale(${a},${b})">`).join('')}
+        <div class="title"></div><div class="line" style="left:12px;top:21px;width:200px;height:1px;opacity:.7"></div><div class="rows"></div><img class="rhand" src="${U}hand.png"><div class="line" style="left:12px;top:150px;width:200px;height:1px;opacity:.6"></div><div class="detail"></div></div>
+      <div class="r foot"><div class="d ol"></div><div class="h ol">W/S: Chọn&ensp;A/D: Đổi tàu&ensp;F: Làm&ensp;Esc: Đóng</div></div>`;
+    ui.root.insertBefore(el, ui.el.fade);
+    this.$ = (s) => el.querySelector(s); this.tabs = [...el.querySelectorAll('.tab')];
+    this.tabs.forEach((d, i) => { d.onclick = () => (i === SHIPS.length ? this.close() : this.pick(i)); });
+    el.oncontextmenu = (e) => { e.preventDefault(); this.close(); };
+    for (const ev of ['mousedown', 'mouseup']) el.addEventListener(ev, (e) => e.stopPropagation());
     // đứng trước mọi phím của game cho tới khi đóng bảng
     addEventListener('keydown', this.onKey = (e) => { e.stopImmediatePropagation(); if (e.code !== 'F5' && e.code !== 'F12') e.preventDefault(); this.key(e); }, true);
-    this.draw();
+    const wave = () => { if (!this.el.isConnected) return; const b = Math.sin(performance.now() / 160); const r = this.$('.row.sel'); if (r) this.$('.rhand').style.transform = `translate(${3 + b}px, ${26 + r.offsetTop + 4}px)`; requestAnimationFrame(wave); };
+    this.draw(); wave();
   }
-  draw(flash) {
-    const { y } = this, q = shipOf(this.id), own = y.own(q.id), cur = g('ship', ''), gold = SaveManager.gold(), up = y.up(q.id), f = fitted(q, up), have = y.parts(), left = y.hp(q.id), fix = repairCost(q, 1 - left);
-    this.acts = [];
-    const btn = (text, on, act, cls = '') => { this.acts.push(on ? act : null); return `<button class="btn ${cls} ${on ? '' : 'off'}" data-i="${this.acts.length - 1}">${text}</button>`; };
-    const ships = SHIPS.map((k) => btn(`<b>${k.name}</b><small>${y.own(k.id) ? (k.id === cur ? 'đang dùng' : 'đã có') : `${k.price} vàng`} · ${k.guns} pháo mỗi mạn</small>`, true, () => { this.id = k.id; this.draw(); }, k.id === q.id ? 'on' : '')).join('');
-    const stat = [['Máu tàu', own ? `${Math.round(f.hp * left)}/${f.hp}` : f.hp], ['Sát thương', f.dmg.toFixed(1).replace('.0', '')], ['Số đạn', `${f.guns} viên`], ['Tốc độ', f.speed.toFixed(1)]].map(([a, b]) => `<div>${a}<b>${b}</b></div>`).join('');
-    const side = !own ? btn(gold >= q.price ? `Mua · ${q.price} vàng` : `Mua · còn thiếu ${q.price - gold} vàng`, gold >= q.price, () => { this.close(); y.buy(q); }, 'go')
-      : (left < 0.995 ? btn(`Sửa tàu · ${fix} vàng`, gold >= fix, () => { y.mend(q); this.draw(); }, 'go') : '') + (q.id === cur ? '' : btn('Dùng tàu này', true, () => { y.use(q); this.draw(); }, 'go'));
-    const row = (k, n) => `<div class="row ${have[k] < n ? 'miss' : ''}">${icon(k)}<span>${PARTS[k].name}${PARTS[k].rare ? `<small>từ ${PARTS[k].from}</small>` : ''}</span><b>${have[k]}/${n}</b></div>`;
-    const ups = UPGRADES.map((u) => {
-      const lv = up[u.id], top = u.tiers.length, pips = `<i>${'◆'.repeat(lv)}<u>${'◆'.repeat(top - lv)}</u></i>`, cls = (lv + 1 >= u.from ? 'rare ' : '') + (flash === u.id ? 'flash' : '');
-      if (lv >= top) return `<div class="up ${cls}"><h3>${u.name}${pips}</h3><div class="next">${u.tiers[top - 1]}</div><div class="gain">Đã tới bậc cao nhất.</div></div>`;
-      const need = partsFor(u, lv + 1), c = upgradeCost(q, lv + 1), ok = need.every(([k, n]) => have[k] >= n);
-      return `<div class="up ${cls}"><h3>${u.name}${pips}</h3><div class="next">${u.tiers[lv]}</div><div class="gain">${u.gain}</div><div class="need">${need.map(([k, n]) => row(k, n)).join('')}</div>${btn(!own ? 'Chưa có tàu này' : !ok ? 'Thiếu linh kiện' : gold < c ? `Thiếu ${c - gold} vàng` : `Lắp · ${c} vàng`, own && ok && gold >= c, () => { if (y.fit(q, u)) this.draw(u.id); }, 'go')}</div>`;
-    }).join('');
-    const bag = Object.keys(PARTS).map((k) => `<div class="${have[k] ? '' : 'no'} ${PARTS[k].rare ? 'rare' : ''}">${icon(k)}${PARTS[k].name} <b>${have[k]}</b></div>`).join('');
-    this.el.innerHTML = `<div class="win"><h2>Xưởng Đóng Tàu<em>Đánh chìm tàu cướp để vớt linh kiện</em><span>${gold} vàng</span></h2><div class="ships">${ships}</div><div class="stat">${stat}${side}</div><div class="ups">${ups}</div><div class="bag">${bag}</div><div style="text-align:right;margin-top:.8em">${btn('Đóng (Esc)', true, () => this.close())}</div></div>`;
-    for (const b of this.el.querySelectorAll('.btn')) b.onclick = () => { this.sel = +b.dataset.i; this.acts[this.sel]?.(); };
-    this.sel = Math.min(this.sel, this.acts.length - 1); this.mark();
+  pick(i) { this.ship = i; this.row = 0; this.said = ''; this.draw(); }
+  /** Các việc làm được với tàu đang xem: [{html, on, act, up: hạng mục nâng cấp, note}]. */
+  list(q) {
+    const { y } = this, own = y.own(q.id), gold = SaveManager.gold(), up = y.up(q.id), have = y.parts(), left = y.hp(q.id), out = [];
+    const line = (name, price, on, act, note) => out.push({ html: `<div class="a">${name}</div><div class="b">${price}</div>`, on, act, note });
+    if (!own) line(`Mua tàu ${q.name}`, `${q.price} vàng`, gold >= q.price, () => { this.close(); y.buy(q); }, gold >= q.price ? q.note ?? 'Đóng xong là có thể ra khơi ngay.' : `Còn thiếu ${q.price - gold} vàng.`);
+    for (const u of own ? UPGRADES : []) {
+      const lv = up[u.id], top = u.tiers.length, full = lv >= top, need = full ? [] : partsFor(u, lv + 1), c = full ? 0 : upgradeCost(q, lv + 1), has = need.every(([k, n]) => have[k] >= n);
+      const pips = u.tiers.map((_, i) => `<i class="${i < lv ? 'on' : ''} ${i + 1 >= u.from ? 'gem' : ''}"></i>`).join('');
+      out.push({ up: u, on: !full && has && gold >= c, act: () => { if (y.fit(q, u)) { this.said = `Đã lắp ${u.tiers[lv]}.`; this.draw(); } }, html: `${icon(u.part)}<div class="a">${u.name}</div><div class="pips">${pips}</div><div class="b">${full ? 'tối đa' : `${c} vàng`}</div>`,
+        note: full ? `<p><b>${u.tiers[top - 1]}</b></p><p>Đã tới bậc cao nhất.</p>` : `<p><b>${u.tiers[lv]}</b> · <em>${u.gain}</em></p><div class="need">${need.map(([k, n]) => `<div class="${have[k] < n ? 'miss' : ''}">${icon(k)}<span>${PARTS[k].name}<u>${have[k]}/${n}${PARTS[k].rare ? ` <small>${PARTS[k].from} rơi</small>` : ''}</u></span></div>`).join('')}</div>`, say: full ? '' : !has ? 'Thiếu linh kiện, đánh chìm tàu cướp để vớt.' : gold < c ? `Còn thiếu ${c - gold} vàng.` : '' });
+    }
+    if (own && left < 0.995) { const c = repairCost(q, 1 - left); line('Sửa thân tàu', `${c} vàng`, gold >= c, () => { y.mend(q); this.said = 'Tàu đã lành lặn.'; this.draw(); }, gold >= c ? `Thân tàu còn ${Math.round(left * 100)}%. Vá lại cho kín.` : `Còn thiếu ${c - gold} vàng.`); }
+    if (own && g('ship', '') !== q.id) line('Đưa ra bãi đậu', '', true, () => { y.use(q); this.said = `${q.name} đã ra bãi đậu.`; this.draw(); }, 'Ra khơi bằng tàu này.');
+    return out;
   }
-  mark() { for (const b of this.el.querySelectorAll('.btn')) b.classList.toggle('at', +b.dataset.i === this.sel); }
+  draw() {
+    const { y } = this, q = SHIPS[this.ship], own = y.own(q.id), up = y.up(q.id), f = fitted(q, up), have = y.parts(), cur = g('ship', ''), list = this.items = this.list(q);
+    this.row = Math.min(this.row, list.length - 1);
+    this.tabs.forEach((d, i) => { d.classList.toggle('sel', i === this.ship); d.firstChild.src = `${U}tab${i === this.ship ? '_sel' : ''}.png`; const k = SHIPS[i]; if (k) d.querySelector('.own').textContent = k.id === cur ? 'đang dùng' : y.own(k.id) ? 'đã có' : `${k.price} v`; });
+    this.$('.gold').textContent = `${SaveManager.gold()} Vàng`; this.$('.title').textContent = `Tàu ${q.name}`;
+    this.$('.rows').innerHTML = list.map((l, i) => `${i && l.up === undefined && list[i - 1].up ? '<div class="cut"></div>' : ''}<div class="row ${i === this.row ? 'sel' : ''} ${l.on ? 'can' : 'off'}" data-i="${i}">${l.html}</div>`).join('');
+    for (const d of this.el.querySelectorAll('.row')) { d.onmouseenter = () => { if (this.row !== +d.dataset.i) { this.row = +d.dataset.i; this.said = ''; this.draw(); } }; d.onclick = () => this.act(); }
+    const l = list[this.row], next = l?.up && up[l.up.id] < l.up.tiers.length ? fitted(q, { ...up, [l.up.id]: up[l.up.id] + 1 }) : f, left = own ? y.hp(q.id) : 1;
+    this.$('.detail').innerHTML = l?.note ?? ''; this.$('.foot .d').textContent = this.said || (l?.say || (l?.on ? (l.up ? 'F: Lắp vào tàu' : '') : ''));
+    const kv = [['Máu tàu', `${Math.round(f.hp * left)}/${f.hp}`, next.hp - f.hp], ['Sát thương', num(f.dmg), next.dmg - f.dmg], ['Số đạn', `${f.guns} viên`, next.guns - f.guns], ['Tốc độ', num(f.speed), next.speed - f.speed]];
+    this.$('.stat').innerHTML = `<div class="r ol" style="left:8px;top:36px;font-size:9px;color:#f2d48c">Chỉ số</div>` + kv.map(([a, b, d], i) => `<div class="kv ol" style="top:${50 + i * 14}px">${a}<b>${b}</b>${d > 0.01 ? `<em>+${num(d)}</em>` : ''}</div>`).join('');
+    this.$('.bag').innerHTML = Object.keys(PARTS).map((k) => `<div class="ol ${have[k] ? '' : 'no'} ${PARTS[k].rare ? 'rare' : ''}">${icon(k)}${PARTS[k].name}<b>${have[k]}</b></div>`).join('');
+  }
+  act() { const l = this.items[this.row]; if (l?.on) l.act(); }
   key(e) {
-    const n = this.acts.length, step = { ArrowRight: 1, ArrowDown: 1, KeyD: 1, KeyS: 1, ArrowLeft: -1, ArrowUp: -1, KeyA: -1, KeyW: -1 }[e.code];
-    if (step) { do this.sel = (this.sel + step + n) % n; while (!this.acts[this.sel]); this.mark(); } else if (e.repeat) return;
-    else if (e.code === 'Escape') this.close();
-    else if (e.code === 'KeyF' || e.code === 'Enter' || e.code === 'Space') this.acts[this.sel]?.();
+    const n = this.items.length, c = e.code, dy = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 }[c], dx = { ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1 }[c];
+    if (dy) { this.row = (this.row + dy + n) % n; this.said = ''; this.draw(); } else if (e.repeat) return;
+    else if (dx) this.pick((this.ship + dx + SHIPS.length) % SHIPS.length);
+    else if (c === 'Escape') this.close();
+    else if (c === 'KeyF' || c === 'Enter' || c === 'Space') this.act();
   }
-  close() { removeEventListener('keydown', this.onKey, true); removeEventListener('resize', this.fit); this.el.remove(); tree.paused = false; }
+  close() { removeEventListener('keydown', this.onKey, true); this.el.remove(); tree.paused = false; }
 }

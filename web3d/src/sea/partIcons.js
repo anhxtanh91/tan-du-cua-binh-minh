@@ -1,16 +1,36 @@
-// Hình linh kiện tàu cho bảng ở xưởng và hải chiến (SVG vẽ bằng mã, không cần tải ảnh).
-const G = (id, a, b, v = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${v ? 0 : 1}" y2="${v}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
-const L = '#1c120b', cannon = (id, body, band, extra = '') => `<g transform="rotate(-24 24 24)"><path d="M6 17h24l12 3v8l-12 3H6q-4-7 0-14z" fill="url(#${id})" stroke="${L}" stroke-width="2"/><path d="M12 16h4v16h-4zM28 17h4v14h-4zM39 18h4v12h-4z" fill="${band}" stroke="${L}" stroke-width="1.2"/><circle cx="4" cy="24" r="3" fill="${band}" stroke="${L}" stroke-width="1.5"/><path d="M10 19h28" stroke="#fff" stroke-opacity=".45" stroke-width="2"/>${extra}</g>`;
+// Hình linh kiện tàu, vẽ từng điểm ảnh trên ô 18 x 18 cùng kiểu với icons/item_*.png: ba sắc phẳng, viền chàm sẫm.
+const N = 18, INK = '#221d2e';
+/** Bút vẽ điểm ảnh: ô chữ nhật, hình tròn ba sắc [sáng, vừa, tối], đường chéo dày w. */
+function pen() {
+  const g = new Map(), put = (x, y, c) => { if (x > 0 && y > 0 && x < N - 1 && y < N - 1) g.set(y * N + x, c); };
+  const box = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) put(x + i, y + j, c); };
+  const ball = (x, y, r, [a, b, c]) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + 0.8) put(x + i, y + j, i + j < -r * 0.5 ? a : i + j > r * 0.55 ? c : b); };
+  return { g, put, box, ball };
+}
+const IRON = ['#a9b2bb', '#6b737d', '#434a54'], GOLD = ['#ffe58a', '#dc9f2c', '#9a5f16'], WOOD = ['#c89458', '#96663a', '#6a4424'];
+/** Nòng pháo nằm chéo, miệng ở góc trên bên phải. */
+function cannon(p, c, band) {
+  for (let i = 0; i < 11; i++) { const x = 3 + i, y = 13 - i; for (let k = -2; k <= 2; k++) { const s = c[k < -0 ? 0 : k < 2 ? 1 : 2]; p.put(x + (k >> 1), y + k - (k >> 1), s); p.put(x + (k >> 1) + 1, y + k - (k >> 1), s); } }
+  for (const i of [1, 5, 10]) for (let k = -3; k <= 3; k++) p.put(3 + i + (k >> 1), 13 - i + k - (k >> 1), band);
+  p.ball(3, 14, 1, [band, band, band]); p.box(13, 3, 2, 2, INK);
+}
 const ART = {
-  barrel: G('a', '#8c939c', '#3a3f47') + cannon('a', '', '#5d646d'),
-  goldgun: G('b', '#ffe98a', '#b8741a') + cannon('b', '', '#c8321e', '<path d="M43 18l5-5-1 6 1 5-1 5 1 6-5-5z" fill="#ff7a2a" stroke="#6a1408" stroke-width="1"/>'),
-  shot: G('c', '#b57a42', '#6d431f') + `<path d="M6 24h36v18H6z" fill="url(#c)" stroke="${L}" stroke-width="2"/><path d="M6 32h36M14 24v18M34 24v18" stroke="${L}" stroke-width="1.5"/>` + [[14, 20], [24, 20], [34, 20], [19, 12], [29, 12]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5.4" fill="#33363d" stroke="${L}" stroke-width="1.6"/><circle cx="${x - 1.6}" cy="${y - 1.8}" r="1.5" fill="#aab3bd"/>`).join(''),
-  rack: G('d', '#7fd6e8', '#1f5f86') + `<path d="M24 4l17 10v20L24 44 7 34V14z" fill="url(#d)" stroke="${L}" stroke-width="2"/>` + [[24, 15], [15, 30], [33, 30]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#2a2430" stroke="#ffd26a" stroke-width="2"/><circle cx="${x - 1.6}" cy="${y - 1.8}" r="1.6" fill="#fff"/>`).join('') + '<circle cx="24" cy="25" r="2.6" fill="#ffd26a"/>',
-  plank: G('e', '#d9a566', '#8f5c2c') + [[-14, 8], [0, 19], [10, 30]].map(([r, y], i) => `<path transform="rotate(${r * 0.6} 24 ${y})" d="M4 ${y - 4}h40v9H4z" fill="url(#e)" stroke="${L}" stroke-width="2"/><path transform="rotate(${r * 0.6} 24 ${y})" d="M9 ${y}h${14 + i * 3}M30 ${y + 2}h9" stroke="#6d431f" stroke-width="1.4"/>`).join(''),
-  scale: G('f', '#7d7596', '#241f33') + [[24, 34], [13, 25], [35, 25], [24, 16]].map(([x, y]) => `<path d="M${x - 10} ${y - 11}h20v9q0 9-10 13-10-4-10-13z" fill="url(#f)" stroke="#0d0a14" stroke-width="2"/><path d="M${x - 6} ${y - 7}h12" stroke="#d9c8ff" stroke-width="1.6"/>`).join('') + '<circle cx="24" cy="18" r="2.6" fill="#ff5a4a"/>',
-  mast: G('h', '#e2b274', '#7c4d25', 0) + `<path d="M21 3h6l2 42h-10z" fill="url(#h)" stroke="${L}" stroke-width="2"/><path d="M6 13h36v4H6z" fill="#8f5c2c" stroke="${L}" stroke-width="1.6"/><path d="M9 17h30q-5 9 0 17H9q5-8 0-17z" fill="#efe4c6" stroke="${L}" stroke-width="1.8"/><path d="M15 19q3 7 0 13M33 19q-3 7 0 13" stroke="#b9a987" stroke-width="1.4" fill="none"/>`,
-  void: G('i', '#b88cff', '#3a1f7a') + `<path d="M8 6h32v4H8z" fill="#2a1a3a" stroke="#0d0714" stroke-width="1.6"/><path d="M10 10h28q-6 13 3 30l-8-4-5 7-6-7-6 6-4-6-6 3q9-14 4-29z" fill="url(#i)" stroke="#0d0714" stroke-width="2"/><path d="M24 16l2.4 5.2 5.6.6-4.2 3.8 1.2 5.6-5-2.8-5 2.8 1.2-5.6-4.2-3.8 5.6-.6z" fill="#f3e2ff"/>`,
+  barrel(p) { cannon(p, IRON, '#8a5f36'); },
+  goldgun(p) { cannon(p, GOLD, '#b8322a'); p.put(15, 2, '#ff8a3a'); p.put(16, 3, '#ff8a3a'); p.put(14, 1, '#ffd26a'); p.put(16, 1, '#ffd26a'); p.box(5, 4, 1, 3, '#fff3b8'); p.box(4, 5, 3, 1, '#fff3b8'); },
+  shot(p) { for (const [x, y] of [[9, 4], [6, 7], [12, 7]]) p.ball(x, y, 2, IRON); p.box(2, 9, 14, 7, WOOD[1]); p.box(2, 9, 14, 1, WOOD[0]); p.box(2, 12, 14, 1, WOOD[2]); p.box(2, 15, 14, 1, WOOD[2]); p.box(4, 9, 1, 7, WOOD[2]); p.box(13, 9, 1, 7, WOOD[2]); },
+  rack(p) { p.ball(9, 9, 7, GOLD); p.ball(9, 9, 5, ['#4f7f96', '#2f5670', '#1f3a52']); for (const [x, y] of [[9, 5], [6, 11], [12, 11]]) { p.ball(x, y, 1, IRON); p.put(x - 1, y - 1, '#e8eef2'); } p.box(8, 8, 2, 2, '#ffe58a'); },
+  plank(p) { for (const [x, y] of [[2, 3], [4, 7], [1, 11]]) { p.box(x, y, 13, 4, WOOD[1]); p.box(x, y, 13, 1, WOOD[0]); p.box(x, y + 3, 13, 1, WOOD[2]); p.box(x + 3, y + 1, 5, 1, WOOD[2]); p.put(x + 1, y + 2, '#4a2f18'); p.put(x + 11, y + 2, '#4a2f18'); } },
+  scale(p) { const c = ['#8f86ac', '#575073', '#332d4a']; p.box(3, 2, 12, 8, c[1]); for (let i = 0; i < 6; i++) p.box(3 + i, 10 + i, 12 - i * 2, 1, c[1]); p.box(3, 2, 3, 8, c[0]); p.box(4, 10, 2, 1, c[0]); p.box(12, 2, 3, 8, c[2]); for (let i = 0; i < 4; i++) p.box(11 - i, 10 + i, 3, 1, c[2]); p.box(3, 2, 12, 1, '#c9a24a'); p.box(6, 5, 6, 1, c[2]); p.box(6, 9, 6, 1, c[2]); p.ball(9, 7, 1, ['#ff9a7a', '#d8432e', '#8c1f1c']); },
+  mast(p) { p.box(8, 1, 2, 16, WOOD[1]); p.box(8, 1, 1, 16, WOOD[0]); p.box(2, 3, 14, 1, WOOD[2]); p.box(3, 4, 12, 7, '#e3d5ae'); p.box(3, 4, 3, 7, '#f7eed2'); p.box(12, 4, 3, 7, '#b9a77c'); p.box(4, 11, 10, 1, '#b9a77c'); p.box(5, 16, 8, 1, WOOD[2]); },
+  void(p) { const c = ['#c79bff', '#8450d0', '#4d2a94']; p.box(2, 2, 14, 1, WOOD[1]); p.box(3, 3, 12, 10, c[1]); p.box(3, 3, 3, 10, c[0]); p.box(12, 3, 3, 10, c[2]); for (const [x, h] of [[3, 3], [5, 1], [7, 4], [10, 2], [12, 3], [14, 1]]) p.box(x, 13, 1, h, x < 6 ? c[0] : c[2]); p.box(8, 5, 2, 6, '#f6e6ff'); p.box(6, 7, 6, 2, '#f6e6ff'); },
 };
-let n = 0;
-/** Mã SVG của linh kiện; mã màu đổi tên mỗi lần dùng để nhiều hình trên một trang không giẫm nhau. */
-export const icon = (id) => { const k = `pi${n++}`; return `<svg viewBox="0 0 48 48">${ART[id].replace(/id="(\w)"/g, `id="${k}$1"`).replace(/url\(#(\w)\)/g, `url(#${k}$1)`)}</svg>`; };
+const made = {};
+/** Địa chỉ ảnh của linh kiện. */
+export function art(id) {
+  if (made[id]) return made[id];
+  const p = pen(), cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = cv.height = N; ART[id](p);
+  c.fillStyle = INK; for (const k of p.g.keys()) c.fillRect((k % N) - 1, Math.floor(k / N) - 1, 3, 3);
+  for (const [k, col] of p.g) { c.fillStyle = col; c.fillRect(k % N, Math.floor(k / N), 1, 1); }
+  return made[id] = cv.toDataURL();
+}
+export const icon = (id) => `<img class="part" src="${art(id)}">`;

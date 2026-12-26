@@ -29,6 +29,7 @@ import { SeaSound } from '../map/sea.js';
 import { Weather } from '../map/weather.js';
 import { Towns } from '../map/townsite.js';
 import { closeUp, drawChart } from '../map/chart.js';
+import { Voyage } from '../sea/voyage.js';
 import { Harbour } from '../sea/harbour.js';
 import { Editor } from '../editor/editor.js';
 
@@ -184,7 +185,7 @@ export class Chapter1 {
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
   openEditor() {
     const h = this.host, out = h.OUTDOOR_ZONES.includes(h._cur_zone);
-    if (out && !h._cinematic_lock && !this.hud.is_busy() && !this.fishing.visible && !tree.paused) { this.editor.enter(); return; }
+    if (out && !h._cinematic_lock && !this.hud.is_busy() && !this.fishing.visible && !tree.paused) { Voyage.field = null; this.editor.enter(); return; }
     // chưa vào truyện (đang xem mở đầu) thì mở thẳng làng để xây; đang chơi dở thì không bỏ ngang
     if (SaveManager.quest('MQ_01_ROTTING_PRAYER') === 'LOCKED' && !out) { this.g.edit(); return; }
     this.g.ui.toast(out ? 'Xong cảnh này rồi ấn F2 để vào chế độ xây dựng' : 'Ra ngoài trời rồi ấn F2 để vào chế độ xây dựng');
