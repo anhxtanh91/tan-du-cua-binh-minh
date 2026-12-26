@@ -135,7 +135,7 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 ## Làng Lúa Vàng và nghĩa trang
 - `src/map/farmVillage.js`: làng nông dân và cánh đồng khoảng 120 x 75 m ở (362, -26), phía nam Dawnlight. Đặt một lần cho mỗi bản đồ (khoá JSON `farm`), chừa nét vẽ và vật đã có. Dân làng ở `FARMERS`. Quanh các thành phố không còn ruộng.
 - Thửa liền 12 x 9 m: `ruộng lúa rộng`, `ruộng rau rộng` (tab Đặt, mục Nông trại).
-- `src/map/graveyard.js`: ngôi mộ mới đắp là vật thường trong F2 (khoá JSON `grave`). Lão Mort, chìa khoá hầm mộ, Soren và đường bóng người trùm áo đi theo nghĩa trang và ngôi mộ khi chúng bị dời.
+- `src/map/graveyard.js`: từng ngôi mộ là vật thường trong F2 (khoá JSON `grave`), kéo hàng rào thì các mộ bên trong đi cùng. Lão Mort, chìa khoá hầm mộ, Soren và đường bóng người trùm áo đi theo nghĩa trang và ngôi mộ khi chúng bị dời.
 
 ## Phá nhóm thành phố (F2)
 - Tab Chọn, mục "Phá nhóm thành phố": khoá `loose` của thành phố trong JSON. Phá rồi thì từng món chọn, dời, xoay, đổi cỡ, nâng, nhân đôi, xoá được; gộp lại vẫn giữ chỗ đã sửa.
