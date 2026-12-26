@@ -24,6 +24,8 @@ import { OctoTerrain } from './octoTerrain.js';
 
 /** Loại quái được tính là trùm: gục bằng đòn kết liễu quay chậm. */
 export const CHIEFS = new Set(['vane', 'wl_alpha', 'mq_wolf', 'mq_keeper', 'ghost', 'queen', 'river_crab']);
+/** Trùm không chảy máu đỏ (engine/gore.js). */
+export const GORE = { ghost: 'hồn', queen: 'ong', river_crab: 'cua' };
 const REFUGEE_HOME = new Vector3(0.7, 0, 2.3);
 const MOURN_OFFS = { refugee_woman: new Vector3(-0.75, 0, 0.35), refugee_kid1: new Vector3(0.8, 0, 0.3), refugee_kid2: new Vector3(0.1, 0, -0.55) };
 const CURSES = {
@@ -179,6 +181,7 @@ export class SideQuests extends GdObject {
     this.h._zone_roots[zone].add_child(e);
     e.setup(this.h);
     e.boss = CHIEFS.has(kind);
+    e.gore = GORE[kind] ?? 'máu';
     this._enemies.push(new Dict({ node: e, zone: zone, kind: kind }));
     return e;
   }
@@ -712,6 +715,7 @@ export class SideQuests extends GdObject {
     let b = new Boss();
     b.max_hp = 420;
     b.boss_name = 'VỆ THẦN RỪNG GIÀ';
+    b.gore = 'nhựa';
     b.tex_dir = 'res://assets/boss_guardian';
     b.px = 0.032; // cao ~2,4 m: to hơn người một chút nhưng không khổng lồ
     b.offset_y = 40;
@@ -833,6 +837,7 @@ export class SideQuests extends GdObject {
     let b = new Boss();
     b.max_hp = 360;
     b.boss_name = 'OÁN LINH CLARA';
+    b.gore = 'hồn';
     b.tex_dir = 'res://assets/boss_clara';
     b.px = 0.035;
     b.offset_y = 32;
@@ -1097,7 +1102,7 @@ export class SideQuests extends GdObject {
     }
     this.set_st('sq04', 2);
     this.refresh();
-    this.h._player.position = $add($add(this.h.ZONE_OFFSETS.village, Builders.GRAVEYARD), new Vector3(0.95, 0.05, 2.9));
+    this.h._player.position = $add(this.h._npc_dict('soren_grave').node.global_position, new Vector3(-1.9, 0.05, 1.1));
     this.h._face_each_other('soren_grave');
     let tw2 = this.h.create_tween();
     tw2.tween_property(this.h._fade_rect, 'color:a', 0, 0.8);

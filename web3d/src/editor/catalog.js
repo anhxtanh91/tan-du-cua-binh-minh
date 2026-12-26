@@ -17,7 +17,7 @@ export const CATALOG = [
     ['Hàng rào thấp', 'spr:env/fence.png'],
   ]],
   ['Công trình', [
-    ['Giếng làng', 'village|0|0.8|-0.1|82'], ['Giếng cổ', 'well|-83.7|-0.5|39|68'], ['Bảng tin', 'village|3|1.4|-2.1|23'], ['Sạp hoa quả', 'village|11.8|1.4|-1.6|59'], ['Quầy gỗ', 'village|34|0|24|27'], ['Nghĩa trang', 'village|15|0|-26.6|61'],
+    ['Giếng làng', 'village|0|0.8|-0.1|82'], ['Giếng cổ', 'well|-83.7|-0.5|39|68'], ['Bảng tin', 'village|3|1.4|-2.1|23'], ['Sạp hoa quả', 'village|11.8|1.4|-1.6|59'], ['Quầy gỗ', 'village|34|0|24|27'], ['Nghĩa trang', 'village|22|0|43|61'],
     ['Cầu gỗ dài', 'woods|-71.4|-3.4|-1|202'], ['Cầu gỗ dọc', 'woods|-82.8|-3.4|15.4|181'], ['Bậc thang gỗ', 'village|0|-0.1|6.1|1'], ['Mỏm đất có thông', '|53.9|-0.5|-12.1|13'], ['Mỏm đất cao', '|48.9|-0.5|34|13'],
     ['Cột đèn', 'village|22.1|1.4|0.3|2'], ['Ghế dài', 'village|-3.4|1.4|-2.1|11'], ['Dây phơi đồ', 'village|-2.2|1.4|-10.4|1'], ['Rương gỗ', 'village|-17.2|1.4|9.8|1'], ['Thùng ong', 'village|37|0|25.1|1'],
   ]],
@@ -41,7 +41,7 @@ export const CATALOG = [
     ['Tường thành', 'xây:tường thành'], ['Tường thành đổ', 'xây:tường thành đổ'], ['Tháp thành', 'xây:tháp thành'], ['Cổng thành', 'xây:cổng thành'], ['Tháp canh gỗ', 'xây:tháp canh'], ['Tháp pháp sư', 'xây:tháp pháp sư'],
   ]],
   ['Nông trại', [
-    ['Cối xay gió', 'xây:cối xay gió'], ['Nhà cối xay nước', 'xây:cối xay nước'], ['Nhà kho đỏ', 'xây:nhà kho'], ['Nhà tranh', 'xây:nhà tranh'], ['Chuồng gà', 'xây:chuồng gà'], ['Bù nhìn', 'xây:bù nhìn'], ['Ruộng lúa mì', 'xây:ruộng lúa'], ['Ruộng rau', 'xây:ruộng rau'], ['Giàn nho', 'xây:giàn nho'], ['Máng nước', 'xây:máng nước'], ['Xe bò chở rơm', 'xây:xe bò'], ['Kiện cỏ khô', 'xây:cỏ khô'], ['Đống củi', 'xây:đống củi'],
+    ['Cối xay gió', 'xây:cối xay gió'], ['Nhà cối xay nước', 'xây:cối xay nước'], ['Nhà kho đỏ', 'xây:nhà kho'], ['Nhà tranh', 'xây:nhà tranh'], ['Chuồng gà', 'xây:chuồng gà'], ['Bù nhìn', 'xây:bù nhìn'], ['Ruộng lúa mì', 'xây:ruộng lúa'], ['Ruộng rau', 'xây:ruộng rau'], ['Ruộng lúa mì rộng 12 x 9 m', 'xây:ruộng lúa rộng'], ['Ruộng rau rộng 12 x 9 m', 'xây:ruộng rau rộng'], ['Giàn nho', 'xây:giàn nho'], ['Máng nước', 'xây:máng nước'], ['Xe bò chở rơm', 'xây:xe bò'], ['Kiện cỏ khô', 'xây:cỏ khô'], ['Đống củi', 'xây:đống củi'],
   ]],
   ['Chợ', [
     ['Sạp rau quả', 'xây:sạp rau'], ['Sạp cá', 'xây:sạp cá'], ['Sạp bánh mì', 'xây:sạp bánh'], ['Sạp vải', 'xây:sạp vải'], ['Sạp vũ khí', 'xây:sạp vũ khí'], ['Lều bói toán', 'xây:lều bói'],
@@ -50,7 +50,7 @@ export const CATALOG = [
     ['Đài phun nước', 'xây:đài phun'], ['Tượng hiệp sĩ', 'xây:tượng hiệp sĩ'], ['Chòi nghỉ mát', 'xây:chòi nghỉ'], ['Giếng có mái', 'xây:giếng mái'], ['Bàn ăn ngoài trời', 'xây:bàn ăn'], ['Chồng thùng rượu', 'xây:chồng thùng'], ['Chồng hòm', 'xây:chồng hòm'], ['Cột cờ', 'xây:cột cờ'], ['Biển chỉ đường gỗ', 'xây:biển gỗ'], ['Bồn hoa', 'xây:bồn hoa'], ['Xích đu', 'xây:xích đu'], ['Đe và giá kiếm', 'xây:đe rèn'], ['Cổng đèn lồng', 'xây:cổng đèn'],
   ]],
   ['Phế tích, phép thuật', [
-    ['Cột đá cổ', 'xây:cột đá'], ['Cột đá gãy', 'xây:cột gãy'], ['Cổng vòm đổ', 'xây:cổng đổ'], ['Vòng đá cổ', 'xây:vòng đá'], ['Cổng dịch chuyển', 'xây:cổng dịch chuyển'], ['Cụm tinh thể', 'xây:tinh thể'], ['Bàn thờ cổ', 'xây:bàn thờ'], ['Tượng vỡ', 'xây:tượng vỡ'], ['Mộ đá', 'xây:mộ'],
+    ['Cột đá cổ', 'xây:cột đá'], ['Cột đá gãy', 'xây:cột gãy'], ['Cổng vòm đổ', 'xây:cổng đổ'], ['Vòng đá cổ', 'xây:vòng đá'], ['Cổng dịch chuyển', 'xây:cổng dịch chuyển'], ['Cụm tinh thể', 'xây:tinh thể'], ['Bàn thờ cổ', 'xây:bàn thờ'], ['Tượng vỡ', 'xây:tượng vỡ'], ['Mộ đá', 'xây:mộ'], ['Mộ đá một bia tròn', 'xây:bia mộ tròn'], ['Mộ đá một bia chữ thập', 'xây:bia mộ chữ thập'], ['Mộ mới đắp', 'xây:mộ mới'],
   ]],
   ['Trại lính, hang ổ', [
     ['Lều vải', 'xây:lều lính'], ['Bếp lửa trại', 'xây:lửa trại'], ['Đuốc đứng', 'xây:đuốc'], ['Hàng cọc nhọn', 'xây:cọc nhọn'], ['Hình nộm tập kiếm', 'xây:hình nộm'], ['Bia tập bắn', 'xây:bia tập'], ['Cũi sắt', 'xây:cũi sắt'], ['Máy bắn đá', 'xây:máy bắn đá'],

@@ -2,6 +2,7 @@
 // Toạ độ của bản đồ lớn: x tăng về phía tây, z tăng về phía nam. deco.js đặt chúng lên bản đồ một lần; wildBoss.js, roadFolk.js, ways.js dùng phần còn lại.
 
 import { curve, reach } from './turn.js';
+import { FARM, FARMERS } from './farmVillage.js';
 
 /** Đường nào phải lượn ít lại cho khỏi vướng đồi núi, bờ biển (1 là lượn hết cỡ). */
 const CALM = { 'nam Aurelia': 0.8 }, SHORE = 84;      // SHORE: đường men biển nam không xuống quá đây
@@ -159,6 +160,7 @@ const [đỏ, tím, băng, rêu, bùn, thép, lửa] = [[1, 0.35, 0.25], [0.72, 
 /**
  * Trùm ngoài đồng. sheet: hình người, thú (assets/anim8); art: hình trùm vẽ riêng. at: lệch so với tâm hang ổ.
  * hp, dmg (nhân), speed (nhân). say: lời lúc giáp mặt. win: vàng, bình máu, món đồ.
+ * gore: chảy máu gì khi bị chém (engine/gore.js), không ghi thì là máu đỏ.
  * spare: trùm chịu thua chứ không chết. yield: lời lúc quỵ xuống; say: những câu nói sau này khi Kael quay lại hang trò chuyện.
  */
 export const BOSSES = [
@@ -170,18 +172,18 @@ export const BOSSES = [
     spare: { yield: ['Đủ rồi... Ta giữ cái đồn này ba mùa đông, chẳng biết giữ cho ai nữa.', 'Lời thề của ta, ngươi vừa chém đứt nó. Cảm ơn.'], say: ['Lính của ta về nhà cả rồi. Ta ở lại trông mộ những người không về được.', 'Nếu có qua Aethelport, nhắn họ là đồn này không đào ngũ. Đồn này bị bỏ quên.', 'Ngươi chém nhanh, nhưng chân trụ còn hở. Lần sau đứng thấp xuống.'] } },
   { id: 'dorn', lair: 'xac_tau', at: [0, -4], name: 'DORN CÁ MẬP', who: 'Dorn Cá Mập', sheet: 'porter', px: 0.052, tint: [0.75, 0.85, 1], hp: 400, dmg: 1.05, speed: 1.4, glow: băng, orb: [0.5, 0.8, 1], say: 'Tàu mắc cạn là của biển. Mà ở bãi này, ta chính là biển.', mad: 'Dorn huýt sáo, sóng đánh trắng cả bãi!', win: [140, 2] },
   { id: 'rang_bang', lair: 'hang_soi', name: 'VUA SÓI RĂNG BĂNG', sheet: 'wolf_silver', px: 0.085, tint: [0.8, 0.92, 1.1], hp: 460, dmg: 1.15, speed: 2.4, glow: băng, orb: [0.7, 0.95, 1], mad: 'Vua Sói hú dài, hơi băng cuộn khắp mũi đá!', win: [160, 3] },
-  { id: 'thuy_yeu', lair: 'ben_guong', name: 'THUỶ YÊU HỒ GƯƠNG', art: 'boss_lyra', offset: 32, px: 0.044, tint: [0.55, 0.95, 1.25], hp: 540, dmg: 1.2, speed: 1, glow: băng, orb: [0.4, 0.85, 1], spike: [0.5, 0.85, 1], mad: 'Mặt hồ sôi lên, xúc tu quẫy tung bọt trắng!', win: [200, 3] },
-  { id: 'co_thu', lair: 'co_thu', name: 'CỔ THỤ HỐC RỖNG', art: 'boss_guardian', offset: 40, px: 0.042, tint: [1, 0.66, 0.5], hp: 620, dmg: 1.2, speed: 0.8, glow: rêu, orb: [0.9, 0.6, 0.3], spike: [0.75, 0.6, 0.35], mad: 'Thân cây nứt toác, nhựa đen trào ra quanh gốc!', win: [210, 3] },
-  { id: 'ba_chua', lair: 'dam_lay', name: 'BÀ CHÚA ĐẦM LẦY', who: 'Bà Chúa Đầm Lầy', art: 'boss_clara', offset: 32, px: 0.042, tint: [0.6, 1, 0.62], hp: 640, dmg: 1.3, speed: 1.3, glow: bùn, orb: [0.6, 1, 0.4], spike: [0.45, 0.8, 0.4], say: 'Ở lại với ta... dưới nước không ai còn đau nữa...', mad: 'Bùn trào lên mắt cá chân, tiếng khóc vang khắp đầm!', win: [240, 3] },
-  { id: 'thach_tuong', lair: 'cua_dwarf', name: 'THẠCH TƯỚNG GÁC CỔNG', who: 'Thạch Tướng', art: 'boss_guardian', offset: 40, px: 0.046, tint: [0.72, 0.78, 0.95], hp: 720, dmg: 1.4, speed: 0.8, glow: thép, orb: [0.7, 0.85, 1], spike: [0.7, 0.75, 0.9], say: 'KHAZ-RÛN ĐÓNG CỬA. KẺ NGOÀI QUAY LẠI.', mad: 'Những đường rune trên thân đá bừng sáng!', win: [260, 3] },
-  { id: 'giap_rong', lair: 'cua_quy', name: 'HIỆP SĨ GIÁP RỖNG', who: 'Hiệp Sĩ Giáp Rỗng', sheet: 'iron_guard', px: 0.052, tint: [1.25, 1.1, 1.35], hp: 880, dmg: 1.6, speed: 1.6, glow: tím, orb: [0.85, 0.45, 1], say: 'Qua khỏi cây cầu kia, không ai còn tên. Đưa tên ngươi đây.', mad: 'Bộ giáp mở ra, bên trong chỉ có bóng tối cuộn xoáy!', win: [400, 5] },
+  { id: 'thuy_yeu', gore: 'nước', lair: 'ben_guong', name: 'THUỶ YÊU HỒ GƯƠNG', art: 'boss_lyra', offset: 32, px: 0.044, tint: [0.55, 0.95, 1.25], hp: 540, dmg: 1.2, speed: 1, glow: băng, orb: [0.4, 0.85, 1], spike: [0.5, 0.85, 1], mad: 'Mặt hồ sôi lên, xúc tu quẫy tung bọt trắng!', win: [200, 3] },
+  { id: 'co_thu', gore: 'nhựa', lair: 'co_thu', name: 'CỔ THỤ HỐC RỖNG', art: 'boss_guardian', offset: 40, px: 0.042, tint: [1, 0.66, 0.5], hp: 620, dmg: 1.2, speed: 0.8, glow: rêu, orb: [0.9, 0.6, 0.3], spike: [0.75, 0.6, 0.35], mad: 'Thân cây nứt toác, nhựa đen trào ra quanh gốc!', win: [210, 3] },
+  { id: 'ba_chua', gore: 'bùn', lair: 'dam_lay', name: 'BÀ CHÚA ĐẦM LẦY', who: 'Bà Chúa Đầm Lầy', art: 'boss_clara', offset: 32, px: 0.042, tint: [0.6, 1, 0.62], hp: 640, dmg: 1.3, speed: 1.3, glow: bùn, orb: [0.6, 1, 0.4], spike: [0.45, 0.8, 0.4], say: 'Ở lại với ta... dưới nước không ai còn đau nữa...', mad: 'Bùn trào lên mắt cá chân, tiếng khóc vang khắp đầm!', win: [240, 3] },
+  { id: 'thach_tuong', gore: 'đá', lair: 'cua_dwarf', name: 'THẠCH TƯỚNG GÁC CỔNG', who: 'Thạch Tướng', art: 'boss_guardian', offset: 40, px: 0.046, tint: [0.72, 0.78, 0.95], hp: 720, dmg: 1.4, speed: 0.8, glow: thép, orb: [0.7, 0.85, 1], spike: [0.7, 0.75, 0.9], say: 'KHAZ-RÛN ĐÓNG CỬA. KẺ NGOÀI QUAY LẠI.', mad: 'Những đường rune trên thân đá bừng sáng!', win: [260, 3] },
+  { id: 'giap_rong', gore: 'quỷ', lair: 'cua_quy', name: 'HIỆP SĨ GIÁP RỖNG', who: 'Hiệp Sĩ Giáp Rỗng', sheet: 'iron_guard', px: 0.052, tint: [1.25, 1.1, 1.35], hp: 880, dmg: 1.6, speed: 1.6, glow: tím, orb: [0.85, 0.45, 1], say: 'Qua khỏi cây cầu kia, không ai còn tên. Đưa tên ngươi đây.', mad: 'Bộ giáp mở ra, bên trong chỉ có bóng tối cuộn xoáy!', win: [400, 5] },
 ];
 
 /** Biển gỗ dịch chuyển: [mã, tên, gần chỗ nào trên đường, cách tim đường]. Mã đứng luôn trong bản đồ (vật "biển gỗ" có khoá w). */
 export const WAYS = [
   ['peacehaven', 'Làng Peacehaven', 62, 17, 3.6], ['bengio', 'Bến Thuyền Gió', -84, -178, 3.6], ['dawnlight', 'Trấn Dawnlight', 308, -304, 4], ['cau_dawnlight', 'Xóm Cầu Đá', 236, -480, 4], ['sylvalen', 'Sylvalen', 124, -787, 4], ['tho_san', 'Xóm Thợ Săn', 362, -789, 4],
   ['coi_xay', 'Xóm Cối Xay', 494, -516, 4], ['nga_ba', 'Quán Ngã Ba', 654, -581, 4.6], ['aurelia', 'Kinh đô Aurelia', 1012, -894, 4.4], ['nam_aurelia', 'Cổng Nam Aurelia', 1013, -306, 4.4], ['bo_nam', 'Xóm Muối Bờ Nam', 650, 84, 4.2], ['ho_guong', 'Hồ Gương', 1056, -1040, 4.4], ['ho_suong', 'Hồ Sương', 180, -1070, 4],
-  ['khaz', 'Ngã Rẽ Khaz-Rûn', 1462, -1580, 4.6], ['thao_nguyen', 'Xóm Thảo Nguyên', 1996, -915, 4.6], ['cau_say', 'Xóm Cầu Sậy', 2150, -500, 4.6], ['aethelport', 'Cảng Aethelport', 2230, -262, 4.6], ['cua_say', 'Xóm Chài Cửa Sậy', 2220, -14, 4], ['bien_ai', 'Chốt Lính Aethelport', 2566, -846, 4.6],
+  ['khaz', 'Ngã Rẽ Khaz-Rûn', 1462, -1580, 4.6], ['thao_nguyen', 'Xóm Thảo Nguyên', 1996, -915, 4.6], ['cau_say', 'Xóm Cầu Sậy', 2150, -500, 4.6], ['aethelport', 'Cảng Aethelport', 2230, -262, 4.6], ['cua_say', 'Xóm Chài Cửa Sậy', 2220, -14, 4], ['lua_vang', 'Làng Lúa Vàng', 355.5, 51, 4], ['bien_ai', 'Chốt Lính Aethelport', 2566, -846, 4.6],
 ];
 
 /**
@@ -225,12 +227,13 @@ export const FOLK = [
 ];
 
 /** Ảnh người, quái ngoài đồng cần nạp sẵn (assets/anim8). */
-export const REALM_SHEETS = [...new Set([...FOLK.map((f) => f.sheet), ...BOSSES.map((b) => b.sheet).filter(Boolean), 'wolf_grey', 'ghost', 'ranger', 'vex', 'smith', 'guard2', 'slime', 'thrall', 'knight', 'noble', 'pg1', 'toma'])];
+export const REALM_SHEETS = [...new Set([...[...FOLK, ...FARMERS].map((f) => f.sheet), ...BOSSES.map((b) => b.sheet).filter(Boolean), 'wolf_grey', 'ghost', 'ranger', 'vex', 'smith', 'guard2', 'slime', 'thrall', 'knight', 'noble', 'pg1', 'toma'])];
 
 /** Tên vùng quanh (x, z) của xóm, hang ổ, hồ; null nếu chỗ ấy không có gì đặc biệt. */
 export function placeAt({ x, z }) {
   for (const l of LAIRS) if (Math.hypot(x - l.x, z - l.z) < l.R + 6) return l.name;
   for (const h of HAMLETS) if (Math.hypot(x - h.at[0], z - h.at[1]) < 38) return h.name;
+  if (Math.hypot(x - FARM.x, z - FARM.z) < FARM.r) return FARM.name;
   for (const l of LAKES) if (Math.hypot((x - l.x) / (l.a + 14), (z - l.z) / (l.b + 14)) < 1) return l.name;
   return null;
 }

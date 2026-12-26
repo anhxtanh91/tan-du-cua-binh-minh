@@ -8,6 +8,7 @@ import { WildBosses, beaten } from '../ch1/wildBoss.js';
 import { Actor, dist } from './actor.js';
 import { RoadEvents } from './roadEvents.js';
 import { PATHS, BOSSES, FOLK, WAYS } from './realm.js';
+import { FARMERS } from './farmVillage.js';
 import { off } from './turn.js';
 
 const SHOW = 56, SIGN = 'xây:biển gỗ', PAGE = 7;
@@ -34,6 +35,7 @@ export class RealmLife {
       const a = new Actor(this.h, { ...f, x, z, speed: 1.1 });
       return Object.assign(a, { f, home: { x, z }, ends: f.walk ? [[x, z], [x + c.tx * f.walk, z + c.tz * f.walk]] : null, wait: 2, turn: 0 });
     });
+    for (const f of FARMERS) this.folk.push(Object.assign(new Actor(this.h, { speed: 1.1, ...f }), { f, home: { x: f.x, z: f.z }, ends: f.to ? [[f.x, f.z], f.to] : null, wait: 2, turn: 0 }));
     this.events = new RoadEvents(this);
   }
 

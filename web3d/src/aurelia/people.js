@@ -5,7 +5,6 @@ import { DIRS, RINGS, ringDist } from './plan.js';
 
 /** Lời dân nói khi Kael lại gần (bark) và khi bấm F (say). */
 export const TALK = {
-  nông: { who: 'Người khuân vác', bark: ['Lúa chín rồi, gặt cho kịp nắng.', 'Bánh cho cả kinh đô mọc từ ruộng này đấy.'], say: ['Ruộng ngoài thành này nuôi cả kinh đô. Mấy năm nay xe lương lên phía bắc thưa dần, lúa chất đầy kho mà chẳng ai hỏi đến.'] },
   phu: { who: 'Người khuân vác', bark: ['Tránh đường, tránh đường!', 'Nốt chuyến này rồi nghỉ.'], say: ['Hồi trước tôi chở đá sáng lên các tháp canh trên núi. Giờ lệnh vua ngưng rồi, tôi chở rượu vang.'] },
   thợ: { who: 'Thợ thủ công', bark: ['Đưa tôi cái đục!', 'Đá trắng này mài mãi mới bóng.', 'Mạ vàng lại mái vòm đi chứ!'], say: ['Mười thợ thì bảy người đang sửa cung điện. Ai cũng thích ở đây lộng lẫy, chẳng ai hỏi tiền từ đâu.'] },
   bà: { who: 'Người phụ nữ', bark: ['Nắng thế này phơi chăn là nhất.', 'Lũ trẻ lại chạy ra quảng trường rồi!'], say: ['Trong thành thì yên ổn lắm. Chỉ có mấy nhà mới từ phía tây tới là đêm nào cũng để đèn sáng.'] },
@@ -93,8 +92,6 @@ export function makePeople(plan, world, doorOf) {
   S['tập kiếm'].filter((q) => ok(q.x, q.z)).forEach((q, i) => { const b = { x: q.x, z: q.z + 1.7, dir: 4 }; drill([q, b], i, 'vòng:'); }); S['tập bắn'].filter((q) => ok(q.x, q.z)).forEach((q, i) => drill(q, i, 'idle')); S['hàng quân'].filter((q) => ok(q.x, q.z)).forEach((q, i) => drill(q, i, 'idle'));
   { const q = near(S['đội trưởng'][0], 0, 0, 4); add('garan', 'tướng', T.đỏ, { ...camp[2], dir: 0 }, [[0, 'nhà'], [6.3, 'talk', q], [11.7, 'nhà'], [13.5, 'talk', q], [17.5, 'nhà']], { jit: 0.1 }); }
   for (let i = 0; i < 4; i++) { const d = mark('chuồng ngựa', i % 2); add('farmer', 'ngựa', pick(POOR), home(d, ['dân', 'thợ']), [[0, 'nhà'], [5.5, 'vòng:' + ['sweep', 'lift'][i % 2], [near(d, 2, 2, 4), near(d, -2, 2.4, 2)]], [12, 'nhà'], [13, 'vòng:stir', [near(d, -1, 2, 4), near(d, 3, 3, 0)]], [19, 'nhà']]); }
-  // ruộng ngoài thành
-  S['ruộng'].forEach((q, i) => { const a = near(q, 0, 0, 6), b = near(q, 3, 7, 2); add(i % 3 === 2 ? 'hanna' : 'farmer', 'nông', pick(POOR), home({ x: q.x * 0.85, z: 0 }, ['dân', 'thợ', 'buôn']), [[0, 'nhà'], [5.8, 'vòng:hoe', [a, b]], [12, 'eat', a], [13, 'vòng:hoe', [b, a]], [17, 'nhà']]); });
 
   // ---------------------------------------------------------------- lính: gác cổng hai ca, tuần đường, tuần mặt thành
   const posts = [];

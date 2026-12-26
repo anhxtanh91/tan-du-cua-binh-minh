@@ -279,15 +279,9 @@ export function makePlan(seed = 23) {
   // ------------------------------------------------------------ giếng các xóm
   for (const [x, z] of WELLS) { if (ringDist(0, x, z) > -10) continue; put('giếng mái', x, z, {}, 0.9); for (const [dx, dz, dir] of [[1.5, 0.5, 2], [-1.5, 0.5, 6], [0.4, 1.7, 4], [-1.1, 2.2, 5]]) spot('giếng', x + dx, z + dz, { dir }); spot('dạo ngoài', x, z + 3); }
 
-  // ------------------------------------------------------------ ngoài thành: ruộng lúa vàng, vườn cây, cối xay
-  const farm = (x, z) => sin(x * 0.045 + 1) + sin(z * 0.05 + x * 0.02) > -0.5;
-  for (let x = -262; x <= 262; x += 5.2) for (let z = -290; z <= 290; z += 5.2) {
-    const d = min(ringDist(0, x - 2.6, z - 2.6), ringDist(0, x + 2.6, z + 2.6), ringDist(0, x + 2.6, z - 2.6), ringDist(0, x - 2.6, z + 2.6)); if (d < 9 || abs(x) < 8.5 || abs(z) < 8.5 || !farm(x, z) || (near(x / 5.2) % 6 === 0) || near(z / 5.2) % 8 === 0) continue;
-    put('ruộng lúa', x, z); paint(x - 2.6, z - 2.6, x + 2.6, z + 2.6, G.ruộng);
-  }
-  for (const [x, z] of [[-150, 222], [150, 222], [-186, -190], [206, -128], [60, 262]]) { const it = put('cối xay gió', x, z, { block: { hw: 3.6, hd: 3.6, low: 0.4 } }, 3); disc(x, z, 6.5, G.đất); P.items = P.items.filter((q) => q === it || q.id !== 'ruộng lúa' || hypot(q.x - x, q.z - z) > 8.5); }
+  // ------------------------------------------------------------ ngoài thành: bãi cỏ, vườn cây, cối xay (không có ruộng sát tường)
+  for (const [x, z] of [[-150, 222], [150, 222], [-186, -190], [206, -128], [60, 262]]) { put('cối xay gió', x, z, { block: { hw: 3.6, hd: 3.6, low: 0.4 } }, 3); disc(x, z, 6.5, G.đất); }
   for (let i = 0; i < 1900; i++) { const x = (rnd() - 0.5) * 760, z = (rnd() - 0.5) * 820, d = ringDist(0, x, z); if (d < 8 || abs(x) < 9 || abs(z) < 9) continue; const gone = x < WORLD.x0 || x > WORLD.x1 || z < WORLD.z0 || z > WORLD.z1; if (!gone && P.ground[floor((z - WORLD.z0) / CELL) * NX + floor((x - WORLD.x0) / CELL)] !== G.cỏ) continue; const id = pick(gone ? ['cây sồi', 'cây thông to', 'cây dương', 'cây sồi', 'cây thông'] : ['cây sồi', 'cây dương', 'bụi', 'khóm cỏ', 'khóm cỏ', 'cây quả']); if (!gone && P.items.length && P.solids.some((q) => q.r && hypot(q.x - x, q.z - z) < q.r + 1)) continue; put(id, x, z, { s: 0.85 + rnd() * 0.4 }, id === 'bụi' || id === 'khóm cỏ' ? 0 : 0.4); }
-  for (let i = 0; i < 6; i++) spot('ruộng', [-216, -222, 218, 226, 212, -228][i], [-30, 34, 30, -36, 52, -58][i], { dir: 6 });
 
   for (const [x, z] of P.stairLamps) if (!P.solids.some((q) => q.r && hypot(q.x - x, q.z - z) < q.r + 0.5)) lamp(x, z);
   dress(P, { WORLD, NX, NZ, ringDist, zoneOf, put, paint, disc, round, house, sizeOf: SIZE, LANES, TERRACES, MIX, WALLWASH, ROOFS, STREET, PLAZA, MARKET, YARD, SIDE, AVE });

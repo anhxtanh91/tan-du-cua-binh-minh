@@ -5,7 +5,7 @@ import {
   Rect2, Sprite3D, StandardMaterial3D, StaticBody3D, Vector2, Vector3, load,
 } from './gd.js';
 import { SideEnemy } from './sideEnemy.js';
-import { CHIEFS, SideQuests } from './sideQuests.js';
+import { CHIEFS, GORE, SideQuests } from './sideQuests.js';
 import { MainQuest } from './mainQuest.js';
 import { LiveWorld } from './liveWorld.js';
 import { Apiary } from './apiary.js';
@@ -113,7 +113,7 @@ export function hydrate(host, data, world) {
   const side = host._side;
   for (const o of [side.apiary, side.river]) o.q = { get_ref: () => side };
   for (const rec of side.world._wolves) rec.node.died.connect(() => { rec.dead_t = 0; });
-  for (const e of side._enemies) e.node.boss = CHIEFS.has(e.kind);
+  for (const e of side._enemies) { e.node.boss = CHIEFS.has(e.kind); e.node.gore = GORE[e.kind] ?? 'máu'; }
 
   VillageLevels.set_data(data.levels.outlines, data.levels.stairs);
   const g = host._village_graph = new AStar3D();

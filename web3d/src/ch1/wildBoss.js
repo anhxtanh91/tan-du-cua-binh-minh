@@ -53,6 +53,7 @@ export class WildBosses {
       min_x: -w, max_x: w, min_z: -w, max_z: w, hazard_clamp: new Rect2(-w - 6, -w - 6, 2 * w + 12, 2 * w + 12), orb_bounds: w + 8, home_pos: new Vector3(0, 0, 0), hit_range: 2.3 + (c.px > 0.045 ? 0.4 : 0), sweep_radius: 2.6,
     });
     b.spared = !!c.spare;
+    b.gore = c.gore ?? 'máu';
     if (c.art) { b.tex_dir = `res://assets/${c.art}`; b.offset_y = c.offset; } else b.tex_dir = '';
     root.add_child(b);
     b.setup(this.h);

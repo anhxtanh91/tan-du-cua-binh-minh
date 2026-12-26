@@ -41,6 +41,7 @@ export class SideEnemy extends Node3D {
   _dir = 0;
   _label = null;
   root_t = 0; // giây còn bị trói
+  gore = 'máu'; // chảy máu gì khi bị chém (engine/gore.js)
   boss = false; // trùm: gục bằng đòn kết liễu
 
   setup(h) {

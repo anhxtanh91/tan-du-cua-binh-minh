@@ -13,7 +13,7 @@ import { brackish, joinSea, stillness } from './mouth.js';
 import { key, unkey } from './gridkey.js';
 import { Verts, openSea } from './offing.js';
 import { BEACH, FAR, RIVER, SEA, brim, damp, seaBed, seaMaterial } from './sea.js';
-import { SEACORNER, back, eachBay, eachWest, inlet, west } from './south.js';
+import { REACH as SOUTHEND, SEACORNER, back, eachBay, eachWest, inlet, west } from './south.js';
 import { Overview } from './overview.js';
 import { Peaks } from './peaks.js';
 
@@ -153,7 +153,7 @@ export class Terrain {
   vast(cx, cz) { for (let j = 0; j <= 16; j += 4) for (let i = 0; i <= 16; i += 4) if (this.v.own(key(cx * 16 + i, cz * 16 + j))) return false; return true; }
   /** Ở đây không có mặt đất gốc. */
   loose(ix, iz) { return this.v.far(key(ix, iz)); }
-  verts() { return new Verts().span(EDGE, BANK, this.open).beyond(west, SHORE[0] / SIZE, SHORE[1] / SIZE); }
+  verts() { return new Verts().span(EDGE, BANK, this.open).beyond(west, SHORE[0] / SIZE, SHORE[1] / SIZE).below(SOUTHEND / CELL, SHORE[1] / CELL); }
   /**
    * Bờ có sẵn: các vịnh, biển nam và bãi biển dọc cột BANK. rim: cột ấy ở từng hàng lưới (từ SHORE[0]) cách bờ bao xa vì người chơi đã tô biển
    * lấn vào đất liền, 0 là đất; ghi vào bản đồ để lần sau dựng lại y hệt.

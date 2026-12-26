@@ -470,6 +470,13 @@ function scarecrow(k) {
   k.lump('cloth', 0, 1.7, 0, 0.2, 0.22, 0.2, { t: '#d9bd84' }); for (const s of [-1, 1]) k.box('#231712', s * 0.08, 1.71, 0.17, 0.05, 0.05, 0.04); k.box('#231712', 0, 1.6, 0.18, 0.14, 0.025, 0.03);
   k.lathe('thatch', 0, 1.82, 0, [[0.42, 0], [0.4, 0.04], [0.2, 0.09], [0.16, 0.3], [0, 0.34]], { n: 9, t: 0.85 }); k.solidRod(0, 0, 0, 0.2, 1.8);
 }
+/** Thửa ruộng liền w x d mét, luống cách nhau 0,6 m: để ghép thành cánh đồng lớn mà ít vật. */
+function wideField(mat, h, w, d) {
+  return (k) => {
+    k.box('soil', 0, -0.06, 0, w, 0.12, d);
+    for (let r = 0, n = Math.round(d / 0.6); r < n; r++) { const z = -d / 2 + 0.3 + r * 0.6, l = w - 0.1 - rnd(r) * 0.5; k.box('soil', 0, 0.04, z, w - 0.1, 0.1, 0.3, { t: 0.85 }); k.card(mat, 0, 0.08, z + 0.05, l, h * (0.94 + rnd(r + 7) * 0.12), { rep: w / 1.5, t: 0.92 + (r % 2) * 0.12 }); k.card(mat, 0.1, 0.08, z - 0.12, l - 0.2, h * 0.94, { rep: w / 1.5, t: 0.84 }); }
+  };
+}
 function field(mat, h, t) {
   return (k) => {
     k.box('soil', 0, -0.06, 0, 3, 0.12, 3); for (let r = 0; r < 5; r++) { const z = -1.2 + r * 0.6; k.box('soil', 0, 0.04, z, 2.9, 0.1, 0.3, { t: 0.85 }); k.card(mat, 0, 0.08, z + 0.05, 2.9, h, { rep: 2, t: 0.92 + (r % 2) * 0.12 }); k.card(mat, 0.1, 0.08, z - 0.1, 2.8, h * 0.94, { rep: 2, t: t ?? 0.85 }); }
@@ -594,7 +601,19 @@ function portal(k) {
 }
 function crystals(k) { for (const [x, z, h, r, a, b] of [[0, 0, 1.9, 0.27, 0.05, 0], [-0.42, 0.1, 1.2, 0.2, 0.35, 0.1], [0.42, 0.05, 1.35, 0.2, -0.32, 0], [0.12, 0.4, 0.8, 0.15, -0.12, 0.45], [-0.2, -0.35, 1, 0.17, 0.2, -0.4], [0.65, 0.35, 0.55, 0.12, -0.55, 0.3]]) { const g = new THREE.CylinderGeometry(r, r * 0.8, h, 6), t = new THREE.ConeGeometry(r, h * 0.3, 6).translate(0, h * 0.65, 0); for (const q of [g, t]) k.add('crystal', q.translate(0, h / 2, 0).rotateZ(a).rotateX(b).translate(x, -0.05, z)); } for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2; k.lump('rock', Math.sin(a) * 0.65, 0.05, Math.cos(a) * 0.55, 0.24, 0.17, 0.22, { rough: 0.4, seed: i, t: 0.75 }); } k.light(0, 1, 0.7, 5, 1.3, [0.5, 0.8, 1, 1]); k.solidRod(0, 0, 0, 0.6, 1.5); }
 function altar(k) { k.box('marble', 0, 0, 0, 3, 0.2, 2.2, { t: 0.85 }); k.box('marble', 0, 0.2, 0, 2.4, 0.18, 1.6, { t: 0.95 }); for (const s of [-1, 1]) k.box('marble', s * 0.6, 0.38, 0, 0.35, 0.6, 0.7, { t: 0.9 }); k.box('marble', 0, 0.98, 0, 1.8, 0.2, 0.95); k.box('cloth', 0, 1.185, 0, 0.6, 0.015, 0.97, { t: '#8c2f45' }); k.box('cloth', 0, 0.68, 0.485, 0.6, 0.51, 0.015, { t: '#8c2f45' }); k.box(GOLD, 0, 0.66, 0.49, 0.6, 0.04, 0.02); for (const s of [-1, 1]) { for (const [d, h] of [[0, 0.24], [0.13, 0.15]]) { k.rod('cloth', s * (0.72 - d), 1.18, d, 0.04, h, { t: '#f3ead8', n: 7 }); k.lump('lamp', s * (0.72 - d), 1.24 + h, d, 0.025, 0.05, 0.025); } } k.lathe(GOLD, 0, 1.2, 0, [[0.12, 0], [0.04, 0.05], [0.03, 0.2], [0.14, 0.3], [0.15, 0.42], [0.12, 0.42]], { n: 10 }); k.light(0, 1.7, 0.6, 5, 1.2); k.solid(0, 0, 0, 2.2, 1.3, 1.4); }
-function graves(k) { [[-1.2, 0, 0.05], [0, 1, -0.04], [1.2, 2, 0.09]].forEach(([x, v, rz]) => k.at(x, 0, (v - 1) * 0.15, 0, () => { const s = new THREE.Shape(); s.moveTo(-0.32, -0.1); s.lineTo(-0.32, 0.72); if (v === 1) { s.lineTo(-0.12, 0.72); s.lineTo(-0.12, 1.2); s.lineTo(0.12, 1.2); s.lineTo(0.12, 0.72); } else s.absellipse(0, 0.72, 0.32, 0.3, PI, 0, true); s.lineTo(0.32, -0.1); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: false }), uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 2, p.getY(i) / 2); g.rotateZ(rz); k.add('rock', g, 1.05); if (v === 1) k.box('rock', 0, 0.86, 0.08, 0.62, 0.2, 0.17, { t: 1.05 }); for (let i = 0; i < 3; i++) k.box('#3b3a37', 0, 0.62 - i * 0.12, 0.165, 0.36 - i * 0.07, 0.03, 0.01); k.box('soil', 0, -0.03, 0.75, 0.72, 0.13, 1.1); if (v !== 1) k.card('flowers', 0, 0.03, 0.4, 0.5, 0.26); k.solid(0, 0, 0.08, 0.7, 1, 0.2); })); }
+/** Một ngôi mộ đá, bia nghiêng rz; v 1 là bia chữ thập, còn lại bia tròn đầu có hoa. */
+function grave(k, v, rz) {
+  const s = new THREE.Shape(); s.moveTo(-0.32, -0.1); s.lineTo(-0.32, 0.72); if (v === 1) { s.lineTo(-0.12, 0.72); s.lineTo(-0.12, 1.2); s.lineTo(0.12, 1.2); s.lineTo(0.12, 0.72); } else s.absellipse(0, 0.72, 0.32, 0.3, PI, 0, true); s.lineTo(0.32, -0.1); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: false }), uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 2, p.getY(i) / 2); g.rotateZ(rz); k.add('rock', g, 1.05); if (v === 1) k.box('rock', 0, 0.86, 0.08, 0.62, 0.2, 0.17, { t: 1.05 });
+  for (let i = 0; i < 3; i++) k.box('#3b3a37', 0, 0.62 - i * 0.12, 0.165, 0.36 - i * 0.07, 0.03, 0.01); k.box('soil', 0, -0.03, 0.75, 0.72, 0.13, 1.1); if (v !== 1) k.card('flowers', 0, 0.03, 0.4, 0.5, 0.26); k.solid(0, 0, 0.08, 0.7, 1, 0.2);
+}
+function graves(k) { [[-1.2, 0, 0.05], [0, 1, -0.04], [1.2, 2, 0.09]].forEach(([x, v, rz]) => k.at(x, 0, (v - 1) * 0.15, 0, () => grave(k, v, rz))); }
+/** Mộ mới đắp: đất còn tơi, cọc gỗ chữ thập thay bia, xẻng bỏ lại bên cạnh. */
+function freshGrave(k) {
+  k.box('soil', 0, -0.03, 0.75, 0.86, 0.2, 1.3); k.box('soil', 0, 0.15, 0.75, 0.6, 0.12, 1.02, { t: 1.1 });
+  k.box('beam', 0, 0, 0.04, 0.11, 1.1, 0.08, { grain: 1 }); k.box('beam', 0, 0.7, 0.05, 0.56, 0.11, 0.07, { grain: 1 });
+  k.bar('log', [0.6, 0, 0.5], [0.5, 1.05, 0.35], 0.025, { n: 5 }); k.box('#6d7278', 0.61, 0, 0.51, 0.2, 0.24, 0.03);
+}
 
 // ------------------------------------------------------------------ trại lính, hang ổ
 function campTent(k) {
@@ -618,10 +637,10 @@ const BUILD = {
   'bè tre': raft({ bamboo: true, n: 11, r: 0.075, len: 3.4, pole: true }), 'bè gỗ': raft({ n: 7, r: 0.15, len: 3, pole: true }), 'bè buồm': raft({ n: 8, r: 0.15, len: 3.6, sail: true }), 'bè chòi': raft({ n: 9, r: 0.16, len: 4.4, hut: true }),
   'thuyền buồm cuộn': furled(fishingBoat), 'tàu lớn cuộn': furled(bigShip), 'thuyền rồng cuộn': furled(longship), 'cầu cảng 4': dock(4), 'cầu cảng 8': dock(8), 'sàn cảng': dock(4, 4), 'hải đăng': lighthouse, 'chòi câu': stiltHut, 'giá lưới': netRack, 'giá cá': fishRack, 'cần cẩu': crane, 'mỏ neo': anchor,
   'tường thành': castleWall(false), 'tường thành đổ': castleWall(true), 'tháp thành': castleTower, 'cổng thành': castleGate, 'tháp canh': watchtower, 'tháp pháp sư': wizardTower,
-  'cối xay gió': windmill, 'cối xay nước': waterMill, 'nhà kho': barn, 'nhà tranh': thatchHut, 'chuồng gà': coop, 'bù nhìn': scarecrow, 'ruộng lúa': field('wheat', 0.95), 'ruộng rau': field('greens', 0.36), 'giàn nho': vineyard, 'máng nước': trough, 'xe bò': oxCart, 'cỏ khô': (k) => { k.hay(-0.5, 0, 0, 1, 0.1); k.hay(0.68, 0, 0.1, 1, -0.15); k.hay(0.1, 0.6, 0.02, 1, 0.25); k.solid(0, 0, 0, 2.2, 1, 0.8); }, 'đống củi': (k) => k.woodpile(0, 0),
+  'cối xay gió': windmill, 'cối xay nước': waterMill, 'nhà kho': barn, 'nhà tranh': thatchHut, 'chuồng gà': coop, 'bù nhìn': scarecrow, 'ruộng lúa': field('wheat', 0.95), 'ruộng rau': field('greens', 0.36), 'ruộng lúa rộng': wideField('wheat', 0.95, 12, 9), 'ruộng rau rộng': wideField('greens', 0.36, 12, 9), 'giàn nho': vineyard, 'máng nước': trough, 'xe bò': oxCart, 'cỏ khô': (k) => { k.hay(-0.5, 0, 0, 1, 0.1); k.hay(0.68, 0, 0.1, 1, -0.15); k.hay(0.1, 0.6, 0.02, 1, 0.25); k.solid(0, 0, 0, 2.2, 1, 0.8); }, 'đống củi': (k) => k.woodpile(0, 0),
   'sạp rau': stall('stripered', 'fringered', veg), 'sạp cá': stall('stripeblue', 'fringeblue', fishes), 'sạp bánh': stall('awning', 'fringe', breads), 'sạp vải': stall('stripeblue', 'fringeblue', cloths), 'sạp vũ khí': stall('stripered', 'fringered', arms), 'lều bói': marketTent,
   'đài phun': fountain, 'tượng hiệp sĩ': knight('marble'), 'chòi nghỉ': gazebo, 'giếng mái': wellRoof, 'bàn ăn': dining, 'chồng thùng': barrels, 'chồng hòm': crates, 'cột cờ': flagpole, 'biển gỗ': signpost, 'bồn hoa': planter, 'xích đu': swing, 'đe rèn': smithy, 'cổng đèn': lampArch,
-  'cột đá': column(3.4, true), 'cột gãy': column(1.7, false), 'cổng đổ': ruinArch, 'vòng đá': stoneCircle, 'cổng dịch chuyển': portal, 'tinh thể': crystals, 'bàn thờ': altar, 'tượng vỡ': knight('marble', true), 'mộ': graves,
+  'cột đá': column(3.4, true), 'cột gãy': column(1.7, false), 'cổng đổ': ruinArch, 'vòng đá': stoneCircle, 'cổng dịch chuyển': portal, 'tinh thể': crystals, 'bàn thờ': altar, 'tượng vỡ': knight('marble', true), 'mộ': graves, 'bia mộ tròn': (k) => grave(k, 0, 0.03), 'bia mộ chữ thập': (k) => grave(k, 1, -0.03), 'mộ mới': freshGrave,
   'lều lính': campTent, 'lửa trại': campfire, 'đuốc': torch, 'cọc nhọn': spikes, 'hình nộm': dummy, 'bia tập': target, 'cũi sắt': cage, 'máy bắn đá': catapult,
 };
 /** Hàm dựng của một vật theo tên, để ghép vào vật khác (city/models.js). */

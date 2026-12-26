@@ -22,6 +22,7 @@ import { WitherView } from '../ch1/witherView.js';
 import { loadMapData, WorldMap } from '../map/worldMap.js';
 import { RealmLife } from '../map/realmLife.js';
 import { REALM_SHEETS, placeAt } from '../map/realm.js';
+import { Graveyard } from '../map/graveyard.js';
 import { LAND, buildFrontier, extendData } from '../map/frontier.js';
 import { CELL, SOIL_TEX } from '../map/terrain.js';
 import { SeaSound } from '../map/sea.js';
@@ -115,6 +116,7 @@ export class Chapter1 {
     this.editor = new Editor(this);
     this.realm = new RealmLife(this);
     this.harbour = new Harbour(this);
+    this.graveyard = new Graveyard(host, this.map);
 
     const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')
       .map((o) => { const v = new THREE.Vector3().setFromMatrixPosition(o.matrix); return { x: v.x, z: v.z }; });
@@ -232,6 +234,7 @@ export class Chapter1 {
     for (const [z, grp] of Object.entries(this.world.zones)) grp.visible = z === '' ? out : !!h._zone_roots[z]?.visible;
     const lights = syncTree(h, this.camera);
     this.towns.update(tree.paused ? 0 : dt, pos, h._minutes, out, !this.free());
+    this.graveyard.update(dt);
     this.realm.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.harbour.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.light(out, pos, lights);
