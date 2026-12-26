@@ -1,7 +1,7 @@
 // Sprite3D kiểu Godot: mặt phẳng đứng quay về camera, texture sheet (hframes x vframes), lật ngang,
 // modulate (màu nhân, >1 thì sáng hơn), pixel_size và offset tính bằng điểm ảnh như bản Godot.
 import * as THREE from 'three';
-import { tex, crispSprite } from '../materials.js';
+import { tex } from '../materials.js';
 
 const DEPTH = new WeakMap(); // texture -> vật liệu bóng đổ (không để trong userData vì clone() chép userData bằng JSON)
 
@@ -21,7 +21,6 @@ export class SheetSprite {
       alphaTest: additive ? 0 : 0.5, side: THREE.DoubleSide, transparent: additive,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: !additive,
     });
-    if (shaded) this.mat.onBeforeCompile = (s) => { s.fragmentShader = crispSprite(s.fragmentShader); };
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.mat);
     this.mesh.castShadow = shadow;
     this.root.add(this.mesh);

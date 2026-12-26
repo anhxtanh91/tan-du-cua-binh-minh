@@ -1,6 +1,6 @@
 // Dân thành phố: ai cũng theo lịch (people.js), đi bằng đường tìm trên lưới, vẽ một lượt bằng instancing. Người ở xa Kael chỉ tính giờ tới nơi, không dò đường.
 import * as THREE from 'three';
-import { BASE, shared, crispSprite } from '../materials.js';
+import { BASE, shared } from '../materials.js';
 import { height, site } from './site.js';
 import { cargoArt } from './port.js';
 
@@ -108,14 +108,14 @@ export class Crowd {
           // áo thuỷ thủ: thân kẻ ngang, quần sẫm
           float rowY = floor(vC.y) - neck;
           vec3 dye = mix(vTn.rgb, rowY > 10.0 ? vec3(0.05, 0.07, 0.13) : mod(rowY, 4.0) < 2.0 ? vec3(0.8, 0.77, 0.7) : vTn.rgb, sea);
-          diffuseColor.rgb = mix(tx.rgb, dye * (l * 2.7 + 0.02), cloth);
+          diffuseColor.rgb = mix(tx.rgb, dye * (l * 2.1 + 0.012), cloth);
           // màu tóc riêng từng người; 6, 7: khăn trùm đầu của dân biển
           float hair = step(0.5, look) * step(floor(vC.y), neck - 1.0) * (1.0 - skin) * step(sr.b * 1.06, sr.r);
           vec3 hue = look < 1.5 ? vec3(0.09, 0.075, 0.08) : look < 2.5 ? vec3(0.62, 0.4, 0.13) : look < 3.5 ? vec3(0.5, 0.17, 0.05) : look < 4.5 ? vec3(0.42, 0.4, 0.38) : look < 5.5 ? vec3(0.16, 0.08, 0.04) : rowY > -9.0 ? vec3(0.09, 0.06, 0.05) : look < 6.5 ? vec3(0.5, 0.05, 0.04) : vec3(0.06, 0.13, 0.3);
           diffuseColor.rgb = mix(diffuseColor.rgb, hue * (l * 4.0 + 0.02), hair);`);
     };
     // ảnh đã lật dọc sẵn khi gộp nên hàng 0 nằm trên cùng
-    this.mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); { const f = vert(true); this.mat.onBeforeCompile = (s) => { f(s); s.fragmentShader = crispSprite(s.fragmentShader); }; } this.mat.customProgramCacheKey = () => 'dân';
+    this.mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); this.mat.onBeforeCompile = vert(true); this.mat.customProgramCacheKey = () => 'dân';
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); depth.onBeforeCompile = vert(false); depth.customProgramCacheKey = () => 'dân bóng';
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.customDepthMaterial = depth; this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.renderOrder = 3; this.U = U;
     // bóng tròn dưới chân
