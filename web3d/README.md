@@ -132,6 +132,14 @@ Theo `docs/chapter2/03.Chuong-2.md`, mở khi xong nhiệm vụ chính Chương 
 - Phòng trong nhà nằm trong `ZONE_OFFSETS` (peacehaven.js), đặt ở x 28 và 56. Đừng đặt ở x 84, sườn đồi bên dưới sẽ nâng Kael lên.
 - Nhân vật và đồ vật khai trong các bảng `*_CAST`, `*_THINGS`: chỗ đứng (`at`), lúc nào hiện (`when`), lúc nào có dấu nhiệm vụ (`goal`), ấn F làm gì (`act`).
 
+## Chặn đường theo cốt truyện, nhiệm vụ mở đường, xóm nhỏ
+
+- **Bảy vùng** (`src/map/zones.js`): Peacehaven và rừng (1), Bến Thuyền Gió (2), quanh Dawnlight và Làng Lúa Vàng (3), Blackmist và Sylvalen (4), Aurelia (5), miền tây (6), Đất Quỷ (7). `zoneAt(x, z)` tính theo giữa lòng sông, sống núi Iron-Soul, rìa sương, nên bắc thêm cầu bằng F2 cũng không đi tắt được.
+- **Chặn** (`src/map/gates.js`): Kael không bước được từ vùng thấp sang vùng cao còn khoá (đi bộ, lướt, cưỡi ngựa, qua `border` của `CharacterBody3D._free`); biển gỗ ở vùng khoá không hiện trong danh sách dịch chuyển. Chiều đi về luôn mở, nên bản lưu cũ đang ở xa vẫn về được. Đi vào sương Blackmist thì màn hình mờ trắng và Kael quay ra chỗ cũ.
+- **Mở vùng** (`src/map/roads.js`): vùng 2 mở khi hết Chương 1. Vùng 3 tới 7 mỗi vùng một nhiệm vụ, nhận lần lượt: Nhịp Cầu Gãy (thợ đá Odo, sau Chương 2), Đèn Trong Sương (bà đồng Ysolde), Thư Của Vua Elf (sứ giả Faelan, cho luôn thư để lấy giấy vào Dawnlight), Đá Lở Trên Đèo (thợ mìn Durga), Lá Chắn Phương Tây (đội trưởng Edric). Khoá trong bản lưu: cờ `zone_<n>`, `road/<n>/step`, `road/<n>/mask`. Thêm nhiệm vụ: thêm một dòng vào `ROADS`.
+- **Xóm nhỏ** (`src/map/hamlets.js`): chín xóm 3, 4 nhà, đặt lên bản đồ một lần (khoá JSON `xom`), sau đó sửa xoá được bằng F2.
+- **Đi thử**: ô "Mở mọi vùng" ở thanh dưới của F2 bỏ hết chỗ chặn, chỉ trên trình duyệt đó.
+
 ## Xưởng tàu và hải chiến
 - Chuỗi nhiệm vụ "Cờ Đen Ngoài Khơi" bắt đầu ở Ông cụ Torvin, bãi thuyền phía nam Bến Thuyền Gió: lấy lại gỗ sồi, gom vải buồm cho bà Mộc Miên, lấy khẩu pháo đồng ở chỗ Dorn Cá Mập (Bãi Xác Tàu), giữ xưởng trước bọn cướp đổ bộ. Xong thì xưởng mở. Các bước (`STEP`) và lời nhật ký ở `src/sea/quest.js`; cảnh, người, đồ nhặt, cửa hàng và lối lên tàu ở `src/sea/harbour.js` (toạ độ trong `AT` là toạ độ của làng).
 - Giá tàu, nâng cấp, tàu cướp, hang trùm: `src/sea/data.js`, chỉnh độ khó và giá ở đó là đủ.

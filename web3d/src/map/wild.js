@@ -8,6 +8,7 @@ import { CELL } from './terrain.js';
 import { BEACH } from './sea.js';
 import { PLANS, within } from './towns.js';
 import { isStage } from '../ch2/places.js';
+import { inXom } from './hamlets.js';
 import { HERDS, RARES, byStable, inYard } from '../horse/data.js';
 
 const TILE = 48, GRID = 12, STEP = TILE / GRID, SHOW = 168, KEEP = 226, MUST = 60;
@@ -79,7 +80,7 @@ export class Wild {
     for (let n = 0; n < GRID * GRID; n++) {
       const h = (k) => hash(i * 4096 + n, j, k), x = i * TILE + ((n % GRID) + 0.5 + (h(3) - 0.5) * 0.8) * STEP, z = j * TILE + (Math.floor(n / GRID) + 0.5 + (h(4) - 0.5) * 0.8) * STEP, f = wood(x, z), r = h(5), big = r < 0.018 + f * 0.6;
       if (!big && r > 0.018 + f * 0.6 + 0.17 + 0.2 * noise(x, z, 26, 6)) continue;
-      if ((big && openField(x, z)) || !this.soil(x, z, big, towns)) continue;
+      if ((big && openField(x, z)) || inXom(x, z, 8) || !this.soil(x, z, big, towns)) continue;
       const pine = ramp(0.35, 0.65, noise(x, z, 210, 7) + 0.6 * inside(x, z, BLACKMIST, 160) + 0.5 * ramp(-1200, -1700, z)) > h(8);
       let id = big ? pick(pine ? PINES : BROAD, h(9)) : pick(f > 0.45 ? FLOOR : MEADOW, h(9));
       if (big && x > 1950 && h(11) < 0.14) id = `${E}tree_dead.png`;

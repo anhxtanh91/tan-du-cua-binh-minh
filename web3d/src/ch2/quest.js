@@ -1,6 +1,7 @@
 // Tiến độ Chương 2 (kịch bản: docs/chapter2/03.Chuong-2.md) đọc từ bản lưu: dòng mục tiêu ở góc màn hình và các dòng trong nhật ký.
 // Phần diễn ở chapter2.js (dàn cảnh), mainline.js (nhiệm vụ chính), sides.js (4 nhiệm vụ phụ).
 import { SaveManager as S } from '../ch1/saveManager.js';
+import { roadJournal, roadObjective } from '../map/roads.js';
 
 export const MQ = 'MQ_02_BLIND_LIGHTHOUSE';
 export const SQ = { chuông: 'SQ_02_01_SUNKEN_BELL', dầu: 'SQ_02_02_WHALE_OIL_FLAME', sổ: 'SQ_02_03_WRECK_OF_THE_DAWN', hứa: 'SQ_02_04_PROMISE_TO_THE_DEEP' };
@@ -16,7 +17,7 @@ export const at = (k) => S.stage(SQ[k]);
 export function ch2Objective() {
   if (!opened()) return '';
   const n = S.stage(MQ);
-  if (n >= 4) return 'Hết Chương 2. Chương 3: tìm đường đến Đồi Windswept gần Trấn Dawnlight.';
+  if (n >= 4) return roadObjective();
   if (n === 3) return outcome('mq') ? 'Tìm trong phòng lưu trữ ở góc sau tầng đỉnh Hải đăng Bình Minh' : 'Quyết định ở Hải đăng Bình Minh';
   if (n === 2) return 'Quyết định số phận con tàu tị nạn ở Hải đăng Bình Minh';
   if (n === 1) return g('gate') ? 'Leo lên đỉnh Hải đăng Bình Minh' : 'Men theo bờ vịnh lên mỏm phía bắc, mở cổng đá chân Hải đăng Bình Minh';
@@ -37,7 +38,7 @@ const SIDE = {
 /** Các dòng cho nhật ký (ch1/gameMenu.js): [tên, loại, xong chưa, chi tiết]. */
 export function ch2Journal() {
   if (!opened()) return [];
-  const done = S.stage(MQ) >= 4, rows = [['Ngọn Hải Đăng Mù', 'Nhiệm vụ chính · Chương 2', done, ch2Objective()]];
+  const done = S.stage(MQ) >= 4, rows = [['Ngọn Hải Đăng Mù', 'Nhiệm vụ chính · Chương 2', done, done ? 'Đã hoàn thành.' : ch2Objective()]];
   for (const k in SIDE) if (at(k)) { const [name, steps, ends] = SIDE[k], end = at(k) >= 4; rows.push([name, 'Nhiệm vụ phụ · Chương 2', end, end ? ends[outcome(k)] : steps[at(k)]]); }
-  return rows;
+  return [...rows, ...roadJournal()];
 }

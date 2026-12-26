@@ -6,6 +6,7 @@ import { applyLight, lightAt } from '../daylight.js';
 import { shared } from '../materials.js';
 import { LAND } from './frontier.js';
 import { NAMES } from './towns.js';
+import { XOM } from './hamlets.js';
 import { HAMLETS, LAIRS, LAKES } from './realm.js';
 
 const K = 0.8, NEAR = 2, X0 = LAND.x0, Z0 = LAND.z0 - 6, TILT = Math.PI / 3;       // số điểm một mét của cả tấm và của mảnh quanh người chơi; nghiêng 60 độ để thấy mặt nhà và cây, kéo giãn cho mặt đất đúng tỉ lệ
@@ -15,7 +16,7 @@ export const CHART = { w: (LAND.x1 - X0) * K, h: (LAND.z1 + 6 - Z0) * K, k: K / 
 export const chartAt = (x, z) => ({ x: (LAND.x1 - x) * K, y: (z - Z0) * K });
 /** [tên, x, z, cỡ, chỉ hiện khi phóng to]. */
 const PLACES = [['Dãy Photonic', 860, -1560, 1.1], ['Dãy Photonic', 2500, -1850, 1.1], ['Dãy Iron-Soul', 1540, -600, 1.1], ['Rừng Dawnlight', -84, 2, 1, true], ['Peacehaven', 18.5, -40, 1.15], ['Rừng Blackmist', 90, -1200, 1], ['Sông Photonic', 340, -1000, 0.9], ['Biển Đông', -330, -1300, 1.2], ['Biển Nam', 100, 118, 1, true], ['Biển Tây', 3240, -400, 1.2],
-  ...HAMLETS.map((h) => [h.name, h.at[0], h.at[1] - 16, 0.8, true]), ...LAIRS.map((l) => [l.name, l.x, l.z - l.R, 0.8, true]), ...LAKES.map((l) => [l.name, l.x, l.z, 0.8, true]), ...STABLES.map((t) => [t.name, t.x, t.z, 0.8, true])];
+  ...XOM.map((h) => [h.name, h.at[0], h.at[1] - 16, 0.8, true]), ...HAMLETS.map((h) => [h.name, h.at[0], h.at[1] - 16, 0.8, true]), ...LAIRS.map((l) => [l.name, l.x, l.z - l.R, 0.8, true]), ...LAKES.map((l) => [l.name, l.x, l.z, 0.8, true]), ...STABLES.map((t) => [t.name, t.x, t.z, 0.8, true])];
 
 /** Mảnh chụp gần quanh người chơi cho bản đồ tròn: tâm (x, z), nửa cạnh w x h mét. */
 const near = { img: null, x: 0, z: 0, w: 0, h: 0 };
