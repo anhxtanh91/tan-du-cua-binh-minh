@@ -11,6 +11,7 @@ export const TONES = {
   nước: { meat: ['#2f8fa8', '#1f6c86'], rim: '#0b3042', bone: '#dff6f4', drop: ['#2fa3bd', '#1c7390', '#7ddcea'], pool: ['#17596f', '#23788f'] },
   hồn: { meat: ['#b9a6ee', '#8a74cf'], rim: '#3d2c74', bone: '#ffffff', drop: ['#a792ea', '#7c66c8', '#dcd2ff'] },
   quỷ: { meat: ['#6a2590', '#451268'], rim: '#1c062c', bone: '#ffd9ff', drop: ['#571480', '#370a58', '#8a35b4'], pool: ['#2f0a4c', '#4a1272'] },
+  sáng: { meat: ['#fff6ff', '#e2c8ff'], rim: '#a06ae0', bone: '#ffffff', drop: ['#f2dcff', '#cfa6ff', '#ffffff'] },
   ong: { meat: ['#c9b63a', '#9c8a22'], rim: '#4a3d0c', bone: '#f6efb4', drop: ['#b9b02c', '#8b8420', '#e2da62'], pool: ['#6f6a18', '#8d8722'] },
   cua: { meat: ['#e6d3c4', '#c3a99a'], rim: '#4c3a44', bone: '#ffffff', drop: ['#3f6fb4', '#2b4f8a', '#6d9bdc'], pool: ['#23406f', '#30558f'] },
 };

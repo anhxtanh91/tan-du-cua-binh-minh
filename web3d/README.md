@@ -128,7 +128,7 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 ## Đòn kết liễu trùm
 - `src/engine/finisher.js`: khựng hình, quay chậm (`game.slow`), máy quay áp sát, Kael bật nhảy chém xuyên qua trùm. Mốc giây thật nằm ở đầu file. Mở đầu (`prologue.js`) và Chương 1 (`ch1/host.js`, `finish()`) nối vào bằng hai bộ hàm riêng.
 - Sáu kiểu đòn ở `STYLES`, bốc xoay vòng (nhớ trong localStorage `tdbm_ket_lieu`), ra hết mới lặp lại. Thêm kiểu mới chỉ cần thêm một mục. Thử: `__ch1.host.finisher.play(foe, 'xoáy')`.
-- Trùm chết thì bị cắt đôi theo góc của nhát cuối (`src/engine/cut.js`): hai nửa trượt ra, đổ xuống, nằm lại tới khi Kael đi xa 80 m. Không nổ, không tan. Mặt cắt lộ thịt xương được vẽ vào ảnh lúc chém; máu bắn, vệt máu và vũng máu ở `src/engine/gore.js`. Trùm không phải máu đỏ thì ghi `gore` (khoá trong `TONES`: đá, nhựa, bùn, nước, hồn, quỷ, ong, cua).
+- Trùm chết thì phun máu, ngã nguyên người với vết chém trên thân và nằm lại tới khi Kael đi xa 80 m (`Fallen` trong `src/engine/corpse.js`). Không đứt đôi, không nổ. Riêng Malakor tan thành ánh sáng (`Radiance`). Máu bắn, vệt máu và vũng máu ở `src/engine/gore.js`; trùm không phải máu đỏ thì ghi `gore` (khoá trong `TONES`).
 - Trùm còn sống để nói chuyện: `spared` (Lyra, trùm có `spare` trong `BOSSES`) dùng kiểu `tha`, quỵ xuống chứ không nổ; trùm ngoài đồng sau đó đứng lại ở hang (`realmLife.js`, `spared()`).
 - Trùm dùng lớp `Boss` (Lyra, trùm nhiệm vụ phụ, trùm ngoài đồng) tự có, vì `play_death()` gọi `host.finish()`. Quái `SideEnemy` thì thêm loại của nó vào `CHIEFS` trong `sideQuests.js`.
 

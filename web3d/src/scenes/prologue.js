@@ -1,6 +1,6 @@
 // Mở đầu · Phế Tích Battlefield dưới chân Tháp Nhật Thực (500 năm trước) — chuyển từ scripts/hd2d/prologue_3d.gd.
 // Tranh mở màn có lời dẫn -> cảnh cắt trong game (Aelion bắn tên, Thrain dậm búa, ??? hô xung trận) ->
-// Đợt 1: 4 Quỷ Tro -> Đợt 2: 2 Quỷ Khiên Sắt -> Boss Quỷ Vương Malakor -> Malakor bị chém đứt đôi, lõi ánh sáng trào ra khỏi xác ->
+// Đợt 1: 4 Quỷ Tro -> Đợt 2: 2 Quỷ Khiên Sắt -> Boss Quỷ Vương Malakor -> Malakor tan dần thành ánh sáng, lõi sáng trào ra ->
 // Tiên và Người Lùn hét lên -> trắng xoá -> Chương 1.
 import * as THREE from 'three';
 import { tex, preload, srgb } from '../materials.js';
@@ -955,16 +955,16 @@ export class Prologue {
       if (e.spr.root.visible) g.tween(e.spr.root, 'scale', V3(1.3, 0.05, 1), 0.35).then(() => { e.spr.root.visible = false; });
     }
     const root = this.malakor.root, home = root.position.x;
-    await this.finisher.play({ pos: () => root.position, tall: 2.5, tint: (r, g, b) => (r === null ? this.malakor.tint(1, 1, 1) : this.malakor.tint(r, g, b)), shift: (x) => { root.position.x = home + x; }, gore: 'quỷ', mesh: () => this.malakor.mesh, hide: () => { root.visible = false; } });
+    await this.finisher.play({ pos: () => root.position, tall: 2.5, tint: (r, g, b) => (r === null ? this.malakor.tint(1, 1, 1) : this.malakor.tint(r, g, b)), shift: (x) => { root.position.x = home + x; }, gore: 'sáng', light: true, mesh: () => this.malakor.mesh, hide: () => { root.visible = false; } });
     const mp = this.malakor.root.position;
     this.camTarget = mp.clone().add(V3(0, -0.95, 2.3));
     this.sfx('clang', 0, 0.6);
     this.shake(0.35, 1.5);
     this.heart.pitch = 1.38;
-    // xác đứt đôi nằm yên; ánh sáng trong lõi trào ra từ vết cắt, mỗi lúc một gắt
+    // thân Malakor đang rã thành đốm sáng (corpse.js); ánh sáng trong lõi trào ra, mỗi lúc một gắt
     for (let step = 0; step < 9; step++) {
       const pct = (step + 1) / 9;
-      for (let c = 0; c < 3 + step; c++) this.fx.ember(mp.clone().add(V3(rand(-1.1, 1.1), rand(0.1, 0.9), 0.15)), Math.random() < 0.5 ? [0.86, 0.6, 1.0] : [1.0, 0.92, 0.7]);
+      for (let c = 0; c < 3 + step; c++) this.fx.ember(mp.clone().add(V3(rand(-1.1, 1.1), rand(0.2, 1.8), 0.15)), Math.random() < 0.5 ? [0.86, 0.6, 1.0] : [1.0, 0.92, 0.7]);
       this.chest.intensity = (2.8 + 13.2 * pct) * Math.PI * 0.5;
       this.chest.distance = 12 + 16 * pct;
       if (step % 2 === 0) {

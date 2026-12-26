@@ -267,7 +267,7 @@ export class Boss extends Node3D {
       await this._yield();
       return;
     }
-    // xác đã đứt đôi nằm lại đó (engine/cut.js), chỉ còn vầng sáng tắt dần
+    // xác nằm lại đó (engine/corpse.js), chỉ còn vầng sáng tắt dần
     let tw = this.create_tween();
     tw.tween_property(this._aura, 'light_energy', 0, 0.6);
     await tw.finished;
