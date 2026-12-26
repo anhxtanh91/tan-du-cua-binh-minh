@@ -52,7 +52,7 @@ export class Ch1Host extends Peacehaven {
     p.name = 'Kael3D';
     p.physics = physics;
     const s = this._player_spr = new Sprite3D();
-    Object.assign(s, { hframes: 12, vframes: 16, pixel_size: 0.035, offset: new Vector2(0, 27), shaded: true, alpha_cut: 1 });
+    Object.assign(s, { hframes: 12, vframes: 16, pixel_size: 0.0175, offset: new Vector2(0, 54), shaded: true, alpha_cut: 1 });
     p.add_child(s);
     const g = this._night_glow = new OmniLight3D();
     Object.assign(g, { position: new Vector3(0, 1.7, 1.7), omni_range: 5, omni_attenuation: 1.55, light_energy: 0 });
@@ -149,6 +149,7 @@ export class Ch1Host extends Peacehaven {
 
   // Đứng cạnh nước ở đâu cũng câu được; người và đồ vật gần đó vẫn được ưu tiên phím F.
   _find_nearest_interaction() {
+    if (this.horses?.busy) return new Dict();
     const near = super._find_nearest_interaction();
     if (!near.is_empty() || !this.water || this._cinematic_lock || !this.OUTDOOR_ZONES.includes(this._cur_zone)) return near;
     if (this._lyra_fight_on || this._side?.fight_on) return near;
@@ -192,6 +193,10 @@ export class Ch1Host extends Peacehaven {
 
   /** Bờ biển phía nam thuộc Chương 2, bản three.js chưa có. */
   _connect_south() {}
+
+  // ------------------------------------------------------------ cưỡi ngựa (horse/horses.js)
+  _update_player(delta) { if (this.horses?.busy) this.horses.drive(delta); else super._update_player(delta); }
+  _compute_cam_desired() { const v = super._compute_cam_desired(), r = this.horses?.riding; if (!r?.on) return v; const q = r.lead(); return $add(v, new Vector3(q.x, 0, q.z)); }
 
   // ------------------------------------------------------------ chiến đấu
   /** Nối đòn kết liễu trùm (engine/finisher.js) vào Kael và hiệu ứng của Chương 1. */
@@ -245,6 +250,7 @@ export class Ch1Host extends Peacehaven {
     this.comic.hit($add(pos, new Vector3(0, 1.5, 0)), Math.max(1, this._p_combo), amount >= 40);
   }
   _player_attack() {
+    this.horses?.riding.dismount();
     const cd = this._p_atk_cd;
     this._hits = 0;
     super._player_attack();

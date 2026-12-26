@@ -172,3 +172,29 @@ export function seaShot(kind, vol = 1) {
   src.connect(f).connect(g).connect(master);
   src.start();
 }
+
+const horse = {};
+/** Tiếng của ngựa và trường đua. kind: 'hoof' một nhịp vó, 'neigh' hí, 'snort' phì, 'whistle' huýt sáo gọi, 'crowd' khán đài reo, 'beep' đếm ngược, 'go' xuất phát. */
+export function horseSound(kind, vol = 1, pitch = 1) {
+  if (ctx.state !== 'running' || vol < 0.02) return;
+  const saw = (p) => 2 * (p - Math.floor(p + 0.5)), PI2 = 2 * Math.PI;
+  const [T, make, cut] = {
+    hoof: [0.13, (t, w, l) => l * 7 * Math.exp(-t * 34) + Math.sin(PI2 * (120 - 380 * t) * t) * 0.8 * Math.exp(-t * 42) + w * 0.14 * Math.exp(-t * 70), 1300],
+    // hí: giọng cao rung, tuột dần
+    neigh: [1.25, (t, w, l, s) => { const f = (930 - 430 * t + 120 * Math.sin(t * 5)) * (1 + 0.07 * Math.sin(PI2 * 13 * t)); s.p += f / ctx.sampleRate; return (saw(s.p) * 0.42 + Math.sin(PI2 * s.p * 2) * 0.24 + w * 0.12) * (0.62 + 0.38 * Math.sin(PI2 * 13 * t)) * Math.min(1, t * 16) * Math.min(1, (1.25 - t) * 2.6); }, 3000],
+    snort: [0.5, (t, w) => w * (0.5 + 0.5 * Math.sin(PI2 * 27 * t)) * Math.min(1, t * 30) * Math.exp(-t * 6) * 0.8, 1500],
+    whistle: [0.75, (t, w, l, s) => { const q = t < 0.3 ? t / 0.3 : (t - 0.36) / 0.39, f = t < 0.3 ? 1500 + 700 * q : 2300 - 500 * Math.abs(q - 0.4); s.p += f / ctx.sampleRate; return t > 0.3 && t < 0.36 ? 0 : (Math.sin(PI2 * s.p) * 0.5 + w * 0.04) * Math.min(1, Math.min(q, 1 - q) * 9); }, 6000],
+    crowd: [2.8, (t, w, l, s) => { s.b = (s.b ?? 0) + (w - (s.b ?? 0)) * 0.22; return (s.b * 1.7 + l * 1.5) * (0.62 + 0.24 * Math.sin(t * 9) * Math.sin(t * 5.3)) * Math.min(1, t * 2.6) * Math.min(1, (2.8 - t) * 0.9); }, 2300],
+    beep: [0.22, (t) => Math.sign(Math.sin(PI2 * 523 * t)) * 0.2 * Math.exp(-t * 9), 3500], go: [0.6, (t) => Math.sign(Math.sin(PI2 * 1046 * t)) * 0.2 * Math.exp(-t * 4), 4500],
+  }[kind];
+  if (!horse[kind]) {
+    const n = Math.floor(ctx.sampleRate * T), d = (horse[kind] = ctx.createBuffer(1, n, ctx.sampleRate)).getChannelData(0), s = { p: 0 };
+    let low = 0;
+    for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; low += (w - low) * 0.05; d[i] = make(i / ctx.sampleRate, w, low, s); }
+  }
+  const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  src.buffer = horse[kind]; src.playbackRate.value = pitch * (kind === 'hoof' ? 0.85 + Math.random() * 0.3 : 1);
+  f.type = 'lowpass'; f.frequency.value = cut; g.gain.value = 0.45 * vol;
+  src.connect(f).connect(g).connect(master);
+  src.start();
+}

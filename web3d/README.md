@@ -136,6 +136,21 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 - Trùm ở hang ngoài khơi xa (`LAIRS`), hạ xong `LAIR_WAIT` phút thật mới trở lại và khoẻ hơn (`angrier`).
 - Dữ liệu lưu nằm dưới `sea/` trong bản lưu (bước, tàu đã mua, nâng cấp, linh kiện `sea/part/`, lần hạ trùm `sea/boss/`, độ bền).
 
+## Ngựa hoang và trường đua
+
+- Sáu bầy ngựa hoang (`HERDS` trong `src/horse/data.js`) gặm cỏ ngoài đồng. Ngựa cúi xuống ăn thì bước lại, nó ngẩng nhìn thì đứng im; chìa cà rốt, táo thì nó tự lại gần. Nhảy lên lưng rồi giữ thăng bằng bằng A/D (`src/horse/herds.js`). Bầy khó có con đầu đàn riêng.
+- Bảy con ngựa hiếm (`RARES`), mỗi con có một trên đời: hoa văn và đốm sáng riêng (`PATTERNS`, `Sparks` trong `sprite.js`), chỉ ăn táo, có con chỉ ra lúc đêm, sáng sớm hay trời mưa. Làm nó hoảng thì nó bỏ sang chỗ kế tiếp trong `spots`; người giữ ngựa biết nó đang ở đâu. `hard`: nhát tới đâu, `buck`: quật khoẻ tới đâu (quá 2,1 thì gần như không thuần nổi).
+- Bảy khu chuồng (`STABLES`), mỗi thành, trấn, làng một khu, là nơi duy nhất đổi và thả ngựa. Nhà, rào, lối đi do `src/map/raceGround.js` dựng một lần cùng trường đua; ngựa gửi ở chuồng đi lại trong bãi quây (`src/horse/pen.js`). Giữ tối đa `MAX_OWN` con, bắt thêm thì chọn một con để thả.
+- Mỗi con có tốc độ, thể lực, thân thiết, một nết riêng và mức trần luyện tới được. R huýt sáo gọi ngựa, F lên xuống, Shift phi (tốn thể lực), Space nhảy; điều khiển ở `src/horse/riding.js`. Thân thiết tăng nhờ cho ăn, chải lông, cưỡi nhiều; tối đa thêm 15 tốc độ, 15 thể lực (`bonus`) và được cổ vũ nhiều lần hơn khi đua (E). Cà rốt mua ở chuồng, trường đua hoặc nhổ ngoài đồng (`src/horse/carrots.js`).
+- Ngựa sợ quái (`src/horse/fear.js`, số ở `FEAR`, `nerve`): quái càng đông càng gần càng sợ, đi xa thì nguôi, thân thiết cao thì sợ chậm. Đầy thanh thì nó hất Kael xuống rồi chạy mất, nguôi rồi mới gọi lại được. Quái ở trong 9 m thì không lên ngựa được.
+- Bốn trường đua là đường riêng ngoài đồng, trong rừng, không chạy qua phố: danh sách `TRACKS` trong `src/horse/data.js`. `src/map/raceGround.js` dựng đường, rào, khán đài lên bản đồ đúng một lần (khoá JSON `race`), sau đó sửa bằng F2 như mọi vật; kéo rào đi thì đường chạy tính điểm vẫn theo `TRACKS`.
+- Phí ghi danh, thưởng, sức đối thủ ba hạng: `TIERS`. Đối thủ dùng cùng luật thể lực với người chơi (`src/horse/race.js`).
+- Hình ngựa vẽ bằng `tools/horse/gen_horse.py` (mịn gấp đôi dân làng; mỗi bộ một ảnh mã `horse_*.png`, các động tác ở `SETS`); màu lông, áo yên, người cưỡi ghép lúc chạy ở `src/horse/sprite.js`. Tấm ảnh đã tô nặng hơn chục MB nên được đếm số con đang dùng rồi tự bỏ.
+- Thử nhanh trong console: `__ch1.horses.open()` mở bảng ngựa, `__ch1.horses.herds.focus` là con ngựa hoang gần nhất, tiến độ nằm trong bản lưu khoá `horse/`.
+
+## Hình Kael
+- Hình gốc 64 px nằm ở `tools/kael/goc`. `python3 tools/kael/sharpen.py` làm nét chúng thành ô 128 px (`anim8/kael.png`, `anim8/ext/kael.png`, `hd2d/kael_actions.png`, `hd2d/kael_lying_head.png`), giữ nguyên dáng, màu, động tác. Tay cầm kiếm trong các khung chém và đỡ (`kael_actions.png`, `kael_diag.png`) do `tools/kael/swing.py` vẽ: chỗ tay, góc kiếm, góc cẳng tay của từng khung là các bảng `SIDE`, `FRONT`, `BACK`. Cả ba đòn đều chém từ trên xuống; góc kiếm luôn nhỏ hơn góc cẳng tay, nếu không cổ tay bị bẻ ngược. Muốn sửa hình thì sửa ảnh gốc hoặc bảng rồi chạy lại `sharpen.py`. Dân làng vẫn là ô 64 px.
+
 ## Đòn kết liễu trùm
 - `src/engine/finisher.js`: khựng hình, quay chậm (`game.slow`), máy quay áp sát, Kael bật nhảy chém xuyên qua trùm. Mốc giây thật nằm ở đầu file. Chương 1 nối vào ở `ch1/host.js`, `finish()`.
 - Sáu kiểu đòn ở `STYLES`, bốc xoay vòng (nhớ trong localStorage `tdbm_ket_lieu`), ra hết mới lặp lại. Thêm kiểu mới chỉ cần thêm một mục. Thử: `__ch1.host.finisher.play(foe, 'xoáy')`.

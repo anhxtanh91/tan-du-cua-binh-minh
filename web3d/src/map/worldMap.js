@@ -12,6 +12,7 @@ import { fixFalls } from './fallfix.js';
 import { dropStray } from './strayRoad.js';
 import { settleFarm } from './farmVillage.js';
 import { freshGrave } from './graveyard.js';
+import { settleRace } from './raceGround.js';
 import { drape, foot } from './slides.js';
 import { Grove } from './grove.js';
 import { Mow } from './mow.js';
@@ -102,6 +103,7 @@ export class WorldMap {
     if (!d.deco) d = decorate(d);
     if (!d.farm) d = settleFarm(d);
     if (!d.grave) d = freshGrave(d);
+    if (!d.race) d = settleRace(d);
     this.towns = d.towns;
     this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && !(PLANS[t.id].port && home(t)) && within(t, x, z));
     this.terrain.paved = (x, z) => this.towns.some((t) => within(t, x, z, 0) && !PLANS[t.id].QUAY || PLANS[t.id].QUAY && Math.abs(z - t.z) <= PLANS[t.id].QUAY.z && PLANS[t.id].edge(t.x - x, z - t.z) < 0);      // mặt bằng lật trái phải so với toạ độ bản đồ
@@ -149,7 +151,7 @@ export class WorldMap {
       turned: 1,
       big: 2,
       village: 1,
-      falls: 1, beach: 1, farm: 1, grave: 1,
+      falls: 1, beach: 1, farm: 1, grave: 1, race: 1,
       deco: 1,
       towns: this.towns,
       objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s), ...(o.w ? { w: o.w } : {}) })),
@@ -453,6 +455,7 @@ export class WorldMap {
   }
   update(dt) {
     const h = this.host, p = h._player.position, live = h._side.world, out = h.OUTDOOR_ZONES.includes(h._cur_zone), list = h._side._enemies;
+    if (h.horses?.race) { for (const m of this.mobs) this.unhire(m); return; }      // đang đua: đường quang, không có quái
     for (const m of this.mobs) {
       const away = Math.hypot(m.x - p.x, m.z - p.z), on = !m.shift || (m.shift === 'night') === !!h._is_night;
       if (m.dead >= 0) m.dead += dt;

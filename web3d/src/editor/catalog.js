@@ -43,6 +43,9 @@ export const CATALOG = [
   ['Nông trại', [
     ['Cối xay gió', 'xây:cối xay gió'], ['Nhà cối xay nước', 'xây:cối xay nước'], ['Nhà kho đỏ', 'xây:nhà kho'], ['Nhà tranh', 'xây:nhà tranh'], ['Chuồng gà', 'xây:chuồng gà'], ['Bù nhìn', 'xây:bù nhìn'], ['Ruộng lúa mì', 'xây:ruộng lúa'], ['Ruộng rau', 'xây:ruộng rau'], ['Ruộng lúa mì rộng 12 x 9 m', 'xây:ruộng lúa rộng'], ['Ruộng rau rộng 12 x 9 m', 'xây:ruộng rau rộng'], ['Giàn nho', 'xây:giàn nho'], ['Máng nước', 'xây:máng nước'], ['Xe bò chở rơm', 'xây:xe bò'], ['Kiện cỏ khô', 'xây:cỏ khô'], ['Đống củi', 'xây:đống củi'],
   ]],
+  ['Trường đua ngựa', [
+    ['Rào đua 4 m', 'xây:rào đua 4'], ['Rào đua 8 m', 'xây:rào đua 8'], ['Khán đài', 'xây:khán đài'], ['Cổng xuất phát', 'xây:cổng đua'], ['Cổng xuất phát hẹp', 'xây:cổng đua hẹp'], ['Vạch đích', 'xây:vạch đích'], ['Cột cờ đua', 'xây:cột cờ đua'], ['Chuồng ngựa', 'xây:chuồng ngựa'], ['Biển chuồng ngựa', 'xây:biển chuồng ngựa'], ['Thân cây chắn đường', 'xây:cây chắn đua'], ['Biển mũi tên', 'xây:mũi tên đua'],
+  ]],
   ['Chợ', [
     ['Sạp rau quả', 'xây:sạp rau'], ['Sạp cá', 'xây:sạp cá'], ['Sạp bánh mì', 'xây:sạp bánh'], ['Sạp vải', 'xây:sạp vải'], ['Sạp vũ khí', 'xây:sạp vũ khí'], ['Lều bói toán', 'xây:lều bói'],
   ]],

@@ -1,5 +1,7 @@
 // Menu game kiểu Octopath (chuyển từ scripts/ui/game_menu.gd): Bản đồ · Nhật ký · Vật phẩm · Lưu game · Tuỳ chọn · Thoát.
 import { seaQuest } from '../sea/quest.js';
+import { FEED } from '../horse/data.js';
+import { current, feed, horseQuest, stable } from '../horse/store.js';
 import { BASE } from '../materials.js';
 import { setVolume } from '../engine/audio.js';
 import { GS, ITEMS } from './gameState.js';
@@ -13,6 +15,7 @@ const TABS = [
   ['journal', 'Nhật ký', 'Nhiệm vụ chính, nhiệm vụ phụ và Codex đã ghi lại.'],
   ['items', 'Vật phẩm', 'Thuốc, đồ dùng và vật phẩm quan trọng đang mang theo.'],
   ['fish', 'Sổ cá', 'Các loài đã câu được, nơi ở và giờ kiếm ăn của chúng.'],
+  ['horses', 'Ngựa', 'Xem chỉ số, cho ăn, tìm khu chuồng và tin ngựa hiếm.'],
   ['save', 'Lưu game', 'Lưu hoặc tải lại hành trình.'],
   ['options', 'Tuỳ chọn', 'Âm lượng, màn hình và giao diện.'],
   ['quit', 'Thoát', 'Rời khỏi hành trình.'],
@@ -140,12 +143,15 @@ export class GameMenu {
         if (pass || letter || SaveManager.flag('dawnlight_refused')) out.push({ text: 'Giấy vào Trấn Dawnlight', right: pass ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ', detail: pass ? 'Đã có giấy thông hành, vào được cả bốn cổng.' : letter ? 'Mang thư của Vua Caelor tới lính gác ở bất kỳ cổng nào của Trấn Dawnlight.' : 'Lính gác chỉ cấp giấy cho người có thư giới thiệu của Vua Caelor. Tìm đường tới Sylvalen, thành phố của người Elf, và xin nhà vua một lá thư.' });
         const sea = seaQuest();
         if (sea) out.push({ text: sea.name, right: sea.done ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ · Bến Thuyền Gió', detail: sea.text });
+        const horse = horseQuest();
+        if (horse) out.push({ text: horse.name, right: horse.done ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ · Ngựa hoang và trường đua', detail: horse.text });
         for (const id of SaveManager.g('codex_entries', [])) { const [type, name, text] = CODEX[id] || ['LORE', id, '']; out.push({ text: '◆ ' + name, desc: 'Codex · ' + type, detail: text }); }
         break;
       }
       case 'items': {
         for (const k of Object.keys(ITEMS)) { const n = GS.items[k]; if (n > 0) out.push({ text: ITEMS[k].name, right: '×' + n, desc: 'Đồ dùng' + (k === 'potion' ? ' · F: dùng' : ''), detail: ITEMS[k].desc, cb: k === 'potion' ? () => side.use_item(1) : null }); }
         for (const f of CATCH) { const n = inBag(f); if (n > 0) out.push({ text: f.name, right: '×' + n, desc: f.trash ? 'Rác câu được' : 'Cá trong giỏ', detail: `Haldor mua với giá ${f.price} vàng mỗi ${f.trash ? 'món' : 'con'}.`, fish: f }); }
+        for (const [k, f] of Object.entries(FEED)) if (feed(k)) out.push({ text: f.name, right: '×' + feed(k), desc: 'Đồ ăn cho ngựa', detail: `Thân thiết +${f.bond} khi cho ngựa ăn (mục Ngựa). Chìa ra thì ngựa hoang bớt sợ.` });
         if (st('honey')) out.push({ text: 'Lọ Mật Đen', right: '×' + st('honey'), desc: 'Phím 3 khi chơi', detail: 'Hồi 60% thể lực trong 5 giây. Giảm 10% HP tối đa trong cùng thời gian.' });
         if (st('medium')) out.push({ text: 'Bình Máu vừa', right: '×' + st('medium'), desc: 'Phím 4 khi chơi', detail: 'Hồi 60 HP.' });
         if (st('salve')) out.push({ text: 'Thuốc Mỡ Tử Thi', right: '×' + st('salve'), desc: 'Đồ dùng · F: dùng', detail: 'Hồi đầy máu nhưng tăng 2% Mục rữa.', cb: () => side.use_item(2) });
@@ -154,6 +160,9 @@ export class GameMenu {
       }
       case 'fish':
         for (const f of CATCH) out.push({ fish: f, cell: true, desc: caught(f) ? f.name : 'Chưa câu được', detail: fishNote(f) });
+        break;
+      case 'horses':
+        out.push({ text: stable().length ? `Xem ngựa (${stable().length} con)` : 'Xem ngựa', desc: 'F: mở', detail: current() ? `Đang dùng ${current().name}. Ngoài trời ấn R để gọi ngựa tới, đổi con khác thì tới khu chuồng.` : 'Chưa có ngựa. Ngựa hoang gặm cỏ ngoài các đồng cỏ.', cb: () => { this.close(); this.host.horses.open(); } });
         break;
       case 'save': {
         const no = this.cannotSave();
@@ -319,7 +328,7 @@ export class GameMenu {
   move(d) {
     if (this.focus === 'tabs') { this.tab = (this.tab + d + TABS.length) % TABS.length; this.row = 0; this.show(); } else if (this.rows.length) { this.row = (this.row + d + this.rows.length) % this.rows.length; this.sel(); }
   }
-  enter() { if (TABS[this.tab][0] === 'map') return; this.focus = 'pane'; this.row = 0; this.show(); }
+  enter() { if (TABS[this.tab][0] === 'map') return; if (TABS[this.tab][0] === 'horses') { this.close(); this.host.horses.open(); return; } this.focus = 'pane'; this.row = 0; this.show(); }
   activate() {
     const r = this.rows[this.row];
     if (!r || r.enabled === false || !r.cb) return;

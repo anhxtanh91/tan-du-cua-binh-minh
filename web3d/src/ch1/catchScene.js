@@ -205,7 +205,7 @@ export class CatchScene {
     c.imageSmoothingEnabled = false;
     c.clearRect(0, 0, 64 * D, 64 * D);
     back?.();
-    c.drawImage(this.host._kael_walk_tex.t.image, 0, row * 64, 64, 64, 0, 0, 64 * D, 64 * D);
+    c.drawImage(this.host._kael_walk_tex.t.image, 0, row * 128, 128, 128, 0, 0, 64 * D, 64 * D);
   }
   /** Một đoạn tay có viền, theo lưới điểm ảnh của Kael. */
   limb(x0, y0, x1, y1, cols) {

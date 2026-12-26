@@ -643,7 +643,7 @@ export class Peacehaven extends Node3D {
     // Close the gap with footsteps. Both actors retain their original sprite proportions.
     this._set_npc_motion('lyra_backroom', side > 0 ? 6 : 2, true);
     let approach = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT);
-    approach.tween_property(this._lyra_backroom, 'position', $add(stand_p, $mul($mul(Vector3.RIGHT, side), (0.91 - 20 * this._player_spr.pixel_size))), 0.4);
+    approach.tween_property(this._lyra_backroom, 'position', $add(stand_p, $mul($mul(Vector3.RIGHT, side), (0.91 - 40 * this._player_spr.pixel_size))), 0.4);
     await approach.finished;
     this._face_each_other('lyra_backroom');
     await medicine.serve();
@@ -1882,21 +1882,7 @@ export class Peacehaven extends Node3D {
       this._player.velocity.z = this._p_dash_dir.y * 11.2;
       this._p_moving = true;
     } else {
-      let ix = 0;
-      let iz = 0;
-      if (Input.is_key_pressed(KEY_A) || Input.is_key_pressed(KEY_LEFT)) {
-        ix -= 1;
-      }
-      if (Input.is_key_pressed(KEY_D) || Input.is_key_pressed(KEY_RIGHT)) {
-        ix += 1;
-      }
-      if (Input.is_key_pressed(KEY_W) || Input.is_key_pressed(KEY_UP)) {
-        iz -= 1;
-      }
-      if (Input.is_key_pressed(KEY_S) || Input.is_key_pressed(KEY_DOWN)) {
-        iz += 1;
-      }
-      let mv = new Vector2(ix, iz);
+      let mv = KaelDiagonal.input_axis();       // đã tính khung hình soi gương: A luôn là bên trái màn hình
       if (this.south != null && this._cur_zone === 'village' && $eq(mv, Vector2.ZERO) && Input.is_key_pressed(KEY_E)) {
         let here = new Vector2(this._player.position.x, this._player.position.z - SEAM);
         if (this._player.position.z >= 24 && this.south.coast.trail_distance(here) < 3.35) {
@@ -1928,6 +1914,12 @@ export class Peacehaven extends Node3D {
     }
     this._player.velocity.y = $t(this._player.is_on_floor()) ? -0.1 : (this._player.velocity.y - 18 * delta);
     this._player.move_and_slide();
+    this._keep_on_ground();
+    this._update_player_anim(delta);
+  }
+
+  /** Rơi khỏi thềm, ra khỏi đất liền thì về chỗ đứng chắc gần nhất. */
+  _keep_on_ground() {
     if (this._safe_zone === this._cur_zone) {
       let origin = $c(ZONE_OFFSETS[this._cur_zone]);
       let local = $sub(this._player.position, origin);
@@ -1947,7 +1939,6 @@ export class Peacehaven extends Node3D {
         this._safe_floor = this._player.position.copy();
       }
     }
-    this._update_player_anim(delta);
   }
 
   _vec_to_dir8(v) {
@@ -1982,7 +1973,7 @@ export class Peacehaven extends Node3D {
       if (!$eq(this._player_spr.texture, this._kael_ext_tex)) {
         this._player_spr.texture = this._kael_ext_tex;
         this._player_spr.hframes = 12;
-        this._player_spr.vframes = $idiv(this._kael_ext_tex.get_height(), 64);
+        this._player_spr.vframes = $idiv(this._kael_ext_tex.get_height(), 128);
       }
       this._player_spr.flip_h = false;
       this._p_anim_t += delta * 19;
@@ -1991,7 +1982,7 @@ export class Peacehaven extends Node3D {
       if (!$eq(this._player_spr.texture, this._kael_ext_tex)) {
         this._player_spr.texture = this._kael_ext_tex;
         this._player_spr.hframes = 12;
-        this._player_spr.vframes = $idiv(this._kael_ext_tex.get_height(), 64);
+        this._player_spr.vframes = $idiv(this._kael_ext_tex.get_height(), 128);
       }
       this._player_spr.flip_h = false;
       this._p_anim_t += delta * 4;
