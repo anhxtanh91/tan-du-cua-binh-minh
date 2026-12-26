@@ -28,13 +28,13 @@ const SIDE = -1;
 const SEE = 70, NEAR = 78;                   // nhìn xa về phía bắc; cách hàng rào hơn NEAR mét thì trấn không vẽ, dân đứng yên
 const LETTER = 'item_caelor_letter', PASS = 'item_dawnlight_pass';
 const LAMP = new THREE.Color('#ffc070');
-/** mine: phần mặt bằng mang vào bản đồ lớn, rừng và ruộng xa hơn đã có bản đồ lo. strict: hỏi giấy ở cổng; rim: nền đất ra ngoài hàng rào mấy mét. */
+/** mine: phần mặt bằng mang vào bản đồ lớn, rừng xa hơn đã có bản đồ lo. strict: hỏi giấy ở cổng; rim: nền đất ra ngoài hàng rào mấy mét. */
 const KINDS = {
   // trong rào, sát rào và đống gỗ thay cọc cạnh cổng bắc
   dawnlight: { site: DAWNLIGHT, strict: true, rim: 2.2, mine: (x, z, e) => e < 1.5 || (e < 11 && Math.abs(x) > 4 && Math.abs(x) < 22 && z < 0) },
   // cả ba lớp cổ thụ ôm quanh, nền rừng đi theo tới hết vòng cây
   sylvalen: { site: SYLVALEN, strict: false, rim: 17, apron: true, mine: (x, z, e) => e < 5 || (e < 19 && Math.min(Math.abs(x), Math.abs(z)) > 5) },
-  // ruộng lúa, vườn cây, cối xay quanh tường đi theo cả khối
+  // vườn cây, cối xay quanh tường đi theo cả khối
   aurelia: { site: AURELIA, strict: false, rim: 44, mine: (x, z, e) => e < 42 },
   // sàn tre ngoài biển và bãi cát; đất và biển bên dưới là của bản đồ
   bengio: { site: BENGIO, strict: false, rim: 6, mine: (x, z, e) => e < 8 },
@@ -54,7 +54,6 @@ export class TownSite {
     site.models(b, P);
     site.more(P, (h) => b.model(h.id).door * h.it.s);
     P.items = P.items.filter((i) => mine(i.x, i.z)); P.solids = P.solids.filter((i) => mine(i.x, i.z)); P.lamps = P.lamps.filter((l) => mine(l[0], l[1]));
-    if (P.spots.ruộng && KINDS[id].rim < 40) P.spots.ruộng = [];
     for (const it of P.items) b.add(it.id, it.x, it.z, it);
     b.build();
     t.world = new CityWorld(P);

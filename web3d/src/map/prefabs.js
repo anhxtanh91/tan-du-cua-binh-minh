@@ -54,6 +54,14 @@ export class Prefabs {
       const r = (v) => String(Math.round(v * 10) / 10);
       e.ref = [e.zone, r(e.nodes[0]?.mir ? flipX(c.x) : c.x), r(c.y), r(c.z), e.nodes.length].join('|');
     }
+    // bia vuông của nghĩa trang: thay bằng mộ đá đặt trên bản đồ (graveyard.js)
+    const yard = [...this.ents.values()].find((e) => e.ref === 'village|22|0|43|61'), low = (n) => n.xf[10] > 0.37 && n.xf[10] < 0.39;
+    if (yard) {
+      const stones = yard.parts.filter((p) => { const s = p.box.getSize(new THREE.Vector3()); return s.x < 1 && s.z < 1 && s.y > 0.6 && s.y < 0.9; }), cols = yard.colIx.filter((i) => low(physics.colliders[i].n));
+      this.setHidden({ parts: stones, nodes: [], colIx: cols }, true, physics);
+      yard.parts = yard.parts.filter((p) => !stones.includes(p)); yard.colIx = yard.colIx.filter((i) => !cols.includes(i));
+      yard.nodes = yard.nodes.filter((n) => !low(n)); yard.cols = yard.cols.filter((n) => !low(n));
+    }
     // cây mọc trên đồi đi theo đồi
     const hills = groups.filter((g) => g.hill);
     for (const e of this.ents.values()) {

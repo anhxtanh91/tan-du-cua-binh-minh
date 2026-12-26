@@ -43,6 +43,7 @@ export class Boss extends Node3D {
   orb_bounds = 6.9;
   home_pos = new Vector3(0, 0, 0.6); // chỗ boss đứng lại khi Kael gục và trận đấu bắt đầu lại
   shed = false; // lớp vỏ quái vật tan đi, để lộ người bên trong
+  gore = 'máu'; // chảy máu gì khi bị chém (engine/gore.js)
   spared = false; // còn sống sau trận (để nói chuyện): quỵ xuống chứ không nổ tung
   host = null;
   active = false;
@@ -266,7 +267,7 @@ export class Boss extends Node3D {
       await this._yield();
       return;
     }
-    // xác đã đứt đôi nằm lại đó (engine/cut.js), chỉ còn vầng sáng tắt dần
+    // xác nằm lại đó (engine/corpse.js), chỉ còn vầng sáng tắt dần
     let tw = this.create_tween();
     tw.tween_property(this._aura, 'light_energy', 0, 0.6);
     await tw.finished;

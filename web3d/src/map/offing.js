@@ -9,7 +9,9 @@ export class Verts extends Map {
   span(x0, x1, open) { this.x0 = x0 + COL; this.x1 = x1 + COL; this.open = open; return this; }
   /** Thêm biển tây: hàng mảng lưới cz thì từ mảng edge(cz) trở ra, trong các hàng c0 … c1. */
   beyond(edge, c0, c1) { this.c0 = c0 + ROW / 16; this.edge = Int32Array.from({ length: c1 - c0 + 1 }, (_, i) => edge(c0 + i) * 16 + COL); return this; }
-  far(k) { const c = k % SIDE; return (c >= this.x0 && c < this.x1) || c >= this.edge[Math.floor(k / SIDE / 16) - this.c0]; }
+  /** Thêm biển nam: các hàng đỉnh z0 … z1, cột nào cũng là biển khơi. */
+  below(z0, z1) { this.z0 = z0 + ROW; this.z1 = z1 + ROW; return this; }
+  far(k) { const c = k % SIDE, r = Math.floor(k / SIDE); return (r >= this.z0 && r <= this.z1) || (c >= this.x0 && c < this.x1) || c >= this.edge[Math.floor(k / SIDE / 16) - this.c0]; }
   get(k) { return super.get(k) ?? (this.far(k) ? this.open : undefined); }
   has(k) { return super.has(k) || this.far(k); }
   /** Có đỉnh riêng ghi ở đây không. */

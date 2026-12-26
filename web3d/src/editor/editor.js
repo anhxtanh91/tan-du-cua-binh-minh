@@ -54,6 +54,7 @@ const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) 
 const BRUSHES = [
   ['mesa', 'Đắp mảng đồi'], ['cut', 'Bỏ một tầng'], ['river', 'Sông, suối'], ['lake', 'Hồ sâu'], ['sea', 'Biển có sóng'], ['tide', 'Nâng hạ mực nước'], ['fill', 'Xoá sông'], ['dry', 'Xoá biển'], ['mount', 'Núi đá'], ['sink', 'Hạ thấp núi'], ['reset', 'Trả đất cũ'],
 ];
+const YARD = 'village|22|0|43|61';      // nghĩa trang (map/graveyard.js)
 const HINT = {
   town: 'Đang dời thành phố: rê chuột tới bãi đất bằng rồi bấm để đặt, Esc để trả về chỗ cũ',
   fall: 'Trỏ vào vách đồi, vách núi hoặc bờ sông cao: thác tự ôm theo vách. Bấm để đặt, + − đổi bề rộng, Esc thôi đặt',
@@ -541,6 +542,14 @@ export class Editor {
       test(box, () => ({ t: 'ent', e }));
     } }
     for (const t of this.map.towns) if (t.loose) { const q = this.ch.towns.get(t.id).loose.pick(r, bd); if (q) { bd = q.distance; best = { t: 'obj', o: q.o }; } }
+    // khu có rào (nghĩa trang): khung trùm cả khoảng trống bên trong, nên đồ đứng trong đó được chọn trước
+    if (best && !best.o?.pre?.hill && !best.e?.hill) {
+      const yard = this.boxOf(best), s = yard.getSize(new THREE.Vector3());
+      if (Math.min(s.x, s.z) > 9 && s.y < 5) {
+        bd = max;
+        for (const o of this.map.objects) if (o !== best.o && !o.pre.hill && o.x > yard.min.x && o.x < yard.max.x && o.z > yard.min.z && o.z < yard.max.z) { box.copy(o.pre.box).applyMatrix4(o.obj.matrixWorld); test(box, () => ({ t: 'obj', o })); }
+      }
+    }
     return best;
   }
   boxOf(s) { return s.t === 'obj' ? (s.o.box ?? s.o.pre.box).clone().applyMatrix4(s.o.obj.matrixWorld) : s.e.box; }
@@ -653,8 +662,8 @@ export class Editor {
       this.run({ do: () => { for (const o of d.thaw) o.do(); put(after, hillsAfter, rockAfter); }, undo: () => { for (const o of d.thaw) o.undo(); put(before, hillsBefore, rockBefore); } }, true);
       T.flush(); this.map.settle(box); this.map.rebuild(); this.syncMarks();
     } else if (d.k === 'move' && d.moved) {
-      const o = this.sel.o, a = d.start, b = { p: o.p, x: o.x, z: o.z, g: o.g, r: o.r }, put = (v) => { Object.assign(o, v); this.map.place(o); this.map.rebuild(); this.selBoxSync(); };
-      if (d.op) { const op = d.op; this.run({ do: () => { op.do(); put(b); }, undo: () => op.undo() }, true); } else this.run({ do: () => put(b), undo: () => put(a) }, true);
+      const o = this.sel.o, a = d.start, b = { p: o.p, x: o.x, z: o.z, g: o.g, r: o.r }, put = (v) => { Object.assign(o, v); this.map.place(o); this.ride(d.riders, v); this.map.rebuild(); this.selBoxSync(); };
+      if (d.op) { const op = d.op; this.run({ do: () => { op.do(); put(b); }, undo: () => { this.ride(d.riders, a); op.undo(); } }, true); } else this.run({ do: () => put(b), undo: () => put(a) }, true);
       this.map.rebuild();
     }
   }
@@ -745,6 +754,7 @@ export class Editor {
       if (this.sel.t === 'ent') d.op = this.detach(this.sel.e);
       const o = this.sel.o;
       d.moved = true; d.start = { p: o.p, x: o.x, z: o.z, g: o.g, r: o.r };
+      if (o.p === YARD) { const b = this.boxOf(this.sel); d.riders = this.map.objects.filter((q) => /mộ/.test(q.p) && q.x > b.min.x && q.x < b.max.x && q.z > b.min.z && q.z < b.max.z).map((q) => ({ q, x: q.x - o.x, z: q.z - o.z })); }
     }
     const o = this.sel.o;
     if (o.pre.fall) {      // thác bám sang vách mới; chỗ không có vách thì đứng yên
@@ -754,9 +764,11 @@ export class Editor {
     }
     if (o.pre.drape) { const f = this.map.slope(g.x, g.z); if (f) { Object.assign(o, f, { r: (Math.round(f.r) + 360) % 360, g: this.level({ x: f.x, y: g.y, z: f.z }) }); this.map.place(o); this.selBoxSync(); return; } }
     o.x = d.start.x + g.x - d.from.x; o.z = d.start.z + g.z - d.from.z; o.g = this.level(g);
-    this.map.place(o);
+    this.map.place(o); this.ride(d.riders, o);
     this.selBoxSync();
   }
+  /** Kéo nghĩa trang thì các ngôi mộ trong rào đi cùng. */
+  ride(riders, at) { for (const { q, x, z } of riders ?? []) { q.x = at.x + x; q.z = at.z + z; q.g = at.g; this.map.place(q); } }
   /** Đổi thuộc tính của vật đang chọn (hoặc của vật sắp đặt). */
   tweak(f) {
     if (!this.sel || this.sel.t === 'mob') return;

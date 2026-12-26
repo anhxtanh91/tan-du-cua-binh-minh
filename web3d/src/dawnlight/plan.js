@@ -184,7 +184,6 @@ export function makePlan(seed = 23) {
   put('xe gãy', 7, B + 14, { ry: 0.7 }, 1.4); put('xe gãy', -A - 16, 6.5, { ry: -0.2 }, [1.8, 1]); put('gỗ cọc', 14.5, -B - 8, {}, [1.8, 0.7]); put('gỗ cọc', 18.5, -B - 5, {}, [1.8, 0.7]);
   for (let i = 0; i < 2000; i++) { const x = -136 + rnd() * 272, z = -120 + rnd() * 240, d = edge(x, z), south = z > 42; if (d < (south ? 7 : 10) || (Math.abs(x) < 8 && z < 0) || Math.abs(z) < 8 || (Math.abs(x) < 4 && z < B + 22)) continue; const far = d > 20; put(pick(far || south ? ['cây thông to', 'cây thông', 'cây thông', 'cây sồi', 'cây thông to'] : ['cây sồi', 'bụi', 'khóm cỏ', 'khóm cỏ', 'cây dương']), x, z, { s: 0.8 + rnd() * 0.45 }, d > 10 ? 0.4 : 0); }
   for (let i = 0; i < 500; i++) { const q = rnd() * PI * 2, k = 1.05 + rnd() * 0.32, x = Math.cos(q) * A * k, z = Math.sin(q) * B * k; if (Math.abs(x) < 4.6 || Math.abs(z) < 4.6 || Math.abs(x) > 134 || Math.abs(z) > 118) continue; put(pick(['khóm cỏ', 'khóm cỏ', 'bụi', 'khóm bụi', 'khóm cỏ']), x, z, { s: 0.6 + rnd() * 0.6 }); }
-  for (let i = 0; i < 4; i++) for (const e of [-1, 1]) { const x = A + 17 + i * 6.4, z = e * 14; put(i % 2 ? 'ruộng rau' : 'ruộng lúa', x, z); paint(x - 2.6, z - 2.6, x + 2.6, z + 2.6, G.ruộng); spot('ruộng', x, z + 3, { dir: 4 }); }
 
   dress(P, { rnd, pick, put, paint, disc, arches });
   for (const h of P.marks) if (!h.empty && !h.prop) for (const e of h.w > 12 ? [-1, 1] : [0]) P.lamps.push([h.x + e * h.w * 0.3, h.front + 1.3, 2.7, 5, '#ffae5a', 1]);

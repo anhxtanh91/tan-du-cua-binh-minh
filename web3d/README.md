@@ -73,7 +73,7 @@ Bờ biển phía nam và Chương 2.
 - `people.js`: lịch sinh hoạt và lời thoại; hình người Elf được vẽ thêm tai nhọn, tóc dài từ hình có sẵn (`elven()` trong `src/city/crowd.js`). `air.js`: lá rơi ban ngày, đom đóm ban đêm.
 
 ## Kinh đô Aurelia
-- Đứng trong bản đồ lớn ở phía tây Dawnlight (`TOWNS` trong `src/map/towns.js`), mang theo ruộng lúa quanh thành, kéo cả khối được trong F2. Trang riêng `aurelia.html` vẫn chạy.
+- Đứng trong bản đồ lớn ở phía tây Dawnlight (`TOWNS` trong `src/map/towns.js`), kéo cả khối được trong F2. Trang riêng `aurelia.html` vẫn chạy.
 - `aurelia.html`, mã ở `src/aurelia/`: `plan.js` (tường 16 cạnh 410 × 472 m, hoàng thành, Học Thành Veritas, phố, đường), `great.js` (công trình lớn), `dress.js` (lấp chỗ trống), `people.js` (dân, lính, lời thoại), `aurelia.js` (tên và khai báo).
 - Thành phố Veritas nhập vào đây: Archivum, tháp pháp sư, đài thiên văn, hầm cấm, giảng đường, ký túc xá, nhà in, vườn dược nằm trong vòng tường riêng ở phía đông nam.
 - Tượng sư tử ngồi: `guardian()` trong `tools/statues/statues.js`, sửa xong chạy lại `node tools/bake-statues.mjs`.
@@ -126,11 +126,16 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 - `Wildlife` trong `src/animals.js`: chim, quạ, vịt, sóc, thỏ, nai, bướm mọc ra quanh Kael ngoài đồng, tới gần thì bay hoặc chạy.
 
 ## Đòn kết liễu trùm
-- `src/engine/finisher.js`: khựng hình, quay chậm (`game.slow`), máy quay áp sát, Kael bật nhảy chém xuyên qua trùm. Mốc giây thật nằm ở đầu file. Mở đầu (`prologue.js`) và Chương 1 (`ch1/host.js`, `finish()`) nối vào bằng hai bộ hàm riêng.
+- `src/engine/finisher.js`: khựng hình, quay chậm (`game.slow`), máy quay áp sát, Kael bật nhảy chém xuyên qua trùm. Mốc giây thật nằm ở đầu file. Chương 1 nối vào ở `ch1/host.js`, `finish()`.
 - Sáu kiểu đòn ở `STYLES`, bốc xoay vòng (nhớ trong localStorage `tdbm_ket_lieu`), ra hết mới lặp lại. Thêm kiểu mới chỉ cần thêm một mục. Thử: `__ch1.host.finisher.play(foe, 'xoáy')`.
-- Trùm chết thì bị cắt đôi theo góc của nhát cuối (`src/engine/cut.js`): hai nửa trượt ra, đổ xuống, nằm lại tới khi Kael đi xa 80 m. Không nổ, không tan.
+- Trùm chết thì phun máu, ngã nguyên người với vết chém trên thân và nằm lại tới khi Kael đi xa 80 m (`Fallen` trong `src/engine/corpse.js`). Không đứt đôi, không nổ. Malakor (Mở đầu) có cảnh chết riêng trong `prologue.js`: sáng rực rồi vỡ tung, quay chậm bằng `slowmo()`. Máu bắn, vệt máu và vũng máu ở `src/engine/gore.js`; trùm không phải máu đỏ thì ghi `gore` (khoá trong `TONES`).
 - Trùm còn sống để nói chuyện: `spared` (Lyra, trùm có `spare` trong `BOSSES`) dùng kiểu `tha`, quỵ xuống chứ không nổ; trùm ngoài đồng sau đó đứng lại ở hang (`realmLife.js`, `spared()`).
 - Trùm dùng lớp `Boss` (Lyra, trùm nhiệm vụ phụ, trùm ngoài đồng) tự có, vì `play_death()` gọi `host.finish()`. Quái `SideEnemy` thì thêm loại của nó vào `CHIEFS` trong `sideQuests.js`.
+
+## Làng Lúa Vàng và nghĩa trang
+- `src/map/farmVillage.js`: làng nông dân và cánh đồng khoảng 120 x 75 m ở (362, -26), phía nam Dawnlight. Đặt một lần cho mỗi bản đồ (khoá JSON `farm`), chừa nét vẽ và vật đã có. Dân làng ở `FARMERS`. Quanh các thành phố không còn ruộng.
+- Thửa liền 12 x 9 m: `ruộng lúa rộng`, `ruộng rau rộng` (tab Đặt, mục Nông trại).
+- `src/map/graveyard.js`: từng ngôi mộ là vật thường trong F2 (khoá JSON `grave`), kéo hàng rào thì các mộ bên trong đi cùng. Lão Mort, chìa khoá hầm mộ, Soren và đường bóng người trùm áo đi theo nghĩa trang và ngôi mộ khi chúng bị dời.
 
 ## Phá nhóm thành phố (F2)
 - Tab Chọn, mục "Phá nhóm thành phố": khoá `loose` của thành phố trong JSON. Phá rồi thì từng món chọn, dời, xoay, đổi cỡ, nâng, nhân đôi, xoá được; gộp lại vẫn giữ chỗ đã sửa.

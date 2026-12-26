@@ -229,7 +229,7 @@ export class Ch1Host extends Peacehaven {
     }
     await this.finisher.play({
       pos: () => foe.global_position, tall: Math.min(4.2, (s.sheet_h ?? (s.texture?.t?.image?.height ?? 64) / s.vframes) * s.pixel_size * 0.8),
-      tint: (r, g, b) => { s.modulate = r === null ? col.copy() : new Color(r, g, b, col.a); }, shift: (d) => { s.position.x = x + d; }, spared: !!foe.spared, mesh: () => s._msh, hide: () => { s.visible = false; },
+      tint: (r, g, b) => { s.modulate = r === null ? col.copy() : new Color(r, g, b, col.a); }, shift: (d) => { s.position.x = x + d; }, spared: !!foe.spared, gore: foe.gore, mesh: () => s._msh, hide: () => { s.visible = false; },
       // hình nhân vật được kéo về phía máy quay một chút: xác thì nằm đúng chỗ chân đứng
       base: () => { s._o3.updateWorldMatrix(true, false); const b = s._msh; return s.billboard ? b.matrixWorld : new Matrix4().multiplyMatrices(s._o3.matrixWorld, new Matrix4().makeRotationFromQuaternion(b.quaternion)); },
       kneel: (k) => { s.scale = new Vector3(1 + 0.06 * k, 1 - 0.24 * k, 1); },
