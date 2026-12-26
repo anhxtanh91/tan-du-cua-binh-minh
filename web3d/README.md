@@ -145,8 +145,11 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 - Ngựa sợ quái (`src/horse/fear.js`, số ở `FEAR`, `nerve`): quái càng đông càng gần càng sợ, đi xa thì nguôi, thân thiết cao thì sợ chậm. Đầy thanh thì nó hất Kael xuống rồi chạy mất, nguôi rồi mới gọi lại được. Quái ở trong 9 m thì không lên ngựa được.
 - Bốn trường đua là đường riêng ngoài đồng, trong rừng, không chạy qua phố: danh sách `TRACKS` trong `src/horse/data.js`. `src/map/raceGround.js` dựng đường, rào, khán đài lên bản đồ đúng một lần (khoá JSON `race`), sau đó sửa bằng F2 như mọi vật; kéo rào đi thì đường chạy tính điểm vẫn theo `TRACKS`.
 - Phí ghi danh, thưởng, sức đối thủ ba hạng: `TIERS`. Đối thủ dùng cùng luật thể lực với người chơi (`src/horse/race.js`).
-- Hình ngựa vẽ bằng `tools/horse/gen_horse.py` (mịn gấp đôi nhân vật; mỗi bộ một ảnh mã `horse_*.png`, các động tác ở `SETS`); màu lông, áo yên, người cưỡi ghép lúc chạy ở `src/horse/sprite.js`. Tấm ảnh đã tô nặng hơn chục MB nên được đếm số con đang dùng rồi tự bỏ.
+- Hình ngựa vẽ bằng `tools/horse/gen_horse.py` (mịn gấp đôi dân làng; mỗi bộ một ảnh mã `horse_*.png`, các động tác ở `SETS`); màu lông, áo yên, người cưỡi ghép lúc chạy ở `src/horse/sprite.js`. Tấm ảnh đã tô nặng hơn chục MB nên được đếm số con đang dùng rồi tự bỏ.
 - Thử nhanh trong console: `__ch1.horses.open()` mở bảng ngựa, `__ch1.horses.herds.focus` là con ngựa hoang gần nhất, tiến độ nằm trong bản lưu khoá `horse/`.
+
+## Hình Kael
+- Hình gốc 64 px nằm ở `tools/kael/goc`. `python3 tools/kael/sharpen.py` làm nét chúng thành ô 128 px (`anim8/kael.png`, `anim8/ext/kael.png`, `hd2d/kael_actions.png`, `hd2d/kael_lying_head.png`), giữ nguyên dáng, màu, động tác. Muốn sửa hình thì sửa ảnh gốc rồi chạy lại. Dân làng vẫn là ô 64 px.
 
 ## Đòn kết liễu trùm
 - `src/engine/finisher.js`: khựng hình, quay chậm (`game.slow`), máy quay áp sát, Kael bật nhảy chém xuyên qua trùm. Mốc giây thật nằm ở đầu file. Chương 1 nối vào ở `ch1/host.js`, `finish()`.

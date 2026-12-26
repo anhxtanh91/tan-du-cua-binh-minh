@@ -181,6 +181,16 @@ export class MedicineScene extends GdNode {
     return img;
   }
 
+  _overlay(fine, base, pose) {
+    const out = fine.duplicate(), a = base.cx.getImageData(0, 0, 64, 64).data, b = pose.cx.getImageData(0, 0, 64, 64).data;
+    for (let i = 0; i < a.length; i += 4) {
+      if (a[i] === b[i] && a[i + 1] === b[i + 1] && a[i + 2] === b[i + 2] && a[i + 3] === b[i + 3]) continue;
+      out.cx.fillStyle = `rgb(${b[i]},${b[i + 1]},${b[i + 2]})`;
+      out.cx.fillRect((i / 4 % 64) * 2, Math.floor(i / 256) * 2, 2, 2);
+    }
+    return out;
+  }
+
   _draw_bowl(img, p, index) {
     let ink = new Color('302020');
     // The far lip rises while the near edge stays at the mouth.
@@ -210,10 +220,13 @@ export class MedicineScene extends GdNode {
       source.decompress();
     }
     source.convert(Image.FORMAT_RGBA8);
-    let base = source.get_region(new Rect2i(0, 128, 64, 64));
-    let sheet = Image.create(64 * POSES.size(), 64, false, Image.FORMAT_RGBA8);
+    // tay và bát vẽ theo ô 64 điểm, phóng đôi rồi chồng lên hình mịn 128 điểm ở những chỗ có thay đổi
+    const fine = source.get_region(new Rect2i(0, 256, 128, 128)), base = Image.create(64, 64, false, Image.FORMAT_RGBA8);
+    base.cx.imageSmoothingEnabled = false;
+    base.cx.drawImage(fine.cv, 0, 0, 64, 64);
+    let sheet = Image.create(128 * POSES.size(), 128, false, Image.FORMAT_RGBA8);
     for (let i = 0, n1 = POSES.size(); i < n1; i++) {
-      sheet.blit_rect(this._pose(base, POSES[i], i), new Rect2i(0, 0, 64, 64), new Vector2i(i * 64, 0));
+      sheet.blit_rect(this._overlay(fine, base, this._pose(base, POSES[i], i)), new Rect2i(0, 0, 128, 128), new Vector2i(i * 128, 0));
     }
     let action = new Sprite3D();
     action.texture = ImageTexture.create_from_image(sheet);

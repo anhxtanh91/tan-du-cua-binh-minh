@@ -643,7 +643,7 @@ export class Peacehaven extends Node3D {
     // Close the gap with footsteps. Both actors retain their original sprite proportions.
     this._set_npc_motion('lyra_backroom', side > 0 ? 6 : 2, true);
     let approach = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT);
-    approach.tween_property(this._lyra_backroom, 'position', $add(stand_p, $mul($mul(Vector3.RIGHT, side), (0.91 - 20 * this._player_spr.pixel_size))), 0.4);
+    approach.tween_property(this._lyra_backroom, 'position', $add(stand_p, $mul($mul(Vector3.RIGHT, side), (0.91 - 40 * this._player_spr.pixel_size))), 0.4);
     await approach.finished;
     this._face_each_other('lyra_backroom');
     await medicine.serve();
@@ -1973,7 +1973,7 @@ export class Peacehaven extends Node3D {
       if (!$eq(this._player_spr.texture, this._kael_ext_tex)) {
         this._player_spr.texture = this._kael_ext_tex;
         this._player_spr.hframes = 12;
-        this._player_spr.vframes = $idiv(this._kael_ext_tex.get_height(), 64);
+        this._player_spr.vframes = $idiv(this._kael_ext_tex.get_height(), 128);
       }
       this._player_spr.flip_h = false;
       this._p_anim_t += delta * 19;
@@ -1982,7 +1982,7 @@ export class Peacehaven extends Node3D {
       if (!$eq(this._player_spr.texture, this._kael_ext_tex)) {
         this._player_spr.texture = this._kael_ext_tex;
         this._player_spr.hframes = 12;
-        this._player_spr.vframes = $idiv(this._kael_ext_tex.get_height(), 64);
+        this._player_spr.vframes = $idiv(this._kael_ext_tex.get_height(), 128);
       }
       this._player_spr.flip_h = false;
       this._p_anim_t += delta * 4;

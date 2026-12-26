@@ -265,7 +265,7 @@ export class Prologue {
   buildActors() {
     const P = this.p;
     this.player = V3(0, 0, 3.2);
-    this.kael = new SheetSprite('anim8/kael.png', { hf: 12, vf: 16, px: 0.027, offsetY: 28 });
+    this.kael = new SheetSprite('anim8/kael.png', { hf: 12, vf: 16, px: 0.0135, offsetY: 56 });
     this.kael.frame(0, 4);
     this.scene.add(this.kael.root);
     P.dir = 4;
