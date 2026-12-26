@@ -123,12 +123,17 @@ export class Harbour {
       if (line && dist(this.old, pos) < 13 && this.near?.who !== this.old) this.ch.realm.say(this.old, line);
     }
   }
-  /** Mốc vàng xoay trên đầu chỗ phải tới. */
+  /** Người đang chờ nói chuyện với Kael ở bước này. */
+  caller(stage) {
+    if (stage === STEP.NEW || stage === STEP.BRING || stage === STEP.SEWN || (stage === STEP.RAID && !g('gunBack', false)) || (stage === STEP.OPEN && !g('ship', ''))) return this.old;
+    return stage === STEP.CLOTH && (!g('met', false) || g('got') >= CLOTH.length) ? this.mien : null;
+  }
+  /** Người đang có dấu nhiệm vụ (map/questMarks.js). */
+  givers() { const a = this.caller(this.stage), p = this.h._player.position; return a ? [{ x: a.x, z: a.z, mark: this.stage === STEP.NEW ? 'phụ?' : 'phụ!', who: { on: dist(a, p) < LOOK, x: a.x, y: a.y, z: a.z } }] : []; }
+  /** Mốc vàng xoay trên món đồ phải tới (người thì có dấu ? và !). */
   point(pos, stage) {
-    let to = null, up = 2.6;
-    if (stage === STEP.NEW || stage === STEP.BRING || stage === STEP.SEWN || (stage === STEP.RAID && !g('gunBack', false)) || (stage === STEP.OPEN && !g('ship', ''))) to = this.old;
-    else if (stage === STEP.CLOTH && (!g('met', false) || g('got') >= CLOTH.length)) to = this.mien;
-    else { const l = this.things.filter((t) => t.when?.() ?? true); if (l.length) { to = l.reduce((a, b) => (dist(a, pos) < dist(b, pos) ? a : b)); up = 1.4; } }
+    let to = null, up = 1.4;
+    if (!this.caller(stage)) { const l = this.things.filter((t) => t.when?.() ?? true); if (l.length) { to = l.reduce((a, b) => (dist(a, pos) < dist(b, pos) ? a : b)); } }
     this.pin.visible = !!to && dist(to, pos) < LOOK;
     if (this.pin.visible) { const t = this.ch.g.time; this.pin.position.set(to.x, (to.y ?? 0) + up + Math.sin(t * 3) * 0.1, to.z); this.pin.rotation.y = t * 2; }
   }

@@ -27,7 +27,7 @@ export class Chapter2 {
     this.ch = ch; this.h = ch.host; this.near = null; this.boxes = []; this.foes = []; this.anims = []; this.bark = 3; this.fogK = 0;
     this.root = new THREE.Group(); this.root.name = 'chương 2'; ch.world.zoneGroup('').add(this.root);
     this.rooms = {}; for (const id in ROOMS) this.rooms[id] = buildRoom(ch, id);
-    this.cast = [...MAIN_CAST, ...SIDE_CAST].map((d) => ({ ...d, a: new Actor(this.h, { ...d, x: 0, z: 0 }) }));
+    this.cast = [...MAIN_CAST, ...SIDE_CAST].map((d) => ({ ...d, side: SIDE_CAST.includes(d), a: new Actor(this.h, { ...d, x: 0, z: 0 }) }));
     this.things = [...MAIN_THINGS, ...SIDE_THINGS].map((d) => Object.create(d));      // giữ nguyên các get goal()
     this.pin = model((k) => { k.lathe('gilt', 0, 0, 0, [[0, 0], [0.2, 0.32], [0, 0.72]], { n: 4 }); })(); this.pin.scale.setScalar(0.8); ch.scene.add(this.pin); this.pin.visible = false;
     this.h.ch2 = this;
@@ -99,7 +99,7 @@ export class Chapter2 {
       const here = c.zone ? c.zone === room?.id : out && !sail, d = here ? dist(c.acting ? c.a : c, pos) : 1e9, on = here && d < FAR && (c.acting || !!c.when(this));
       if (on && !c.ready) { if (d < FAR && !c.fixed) Object.assign(c, c.deck ? {} : this.land(c.x, c.z)); c.ready = true; Object.assign(c.a, { x: c.x, z: c.z }); if (c.face) c.a.look({ x: c.x + c.face[0], z: c.z + c.face[1] }); }
       c.on = on;
-      if (on && c.act && !c.acting) { if (d < 3 && !c.still) c.a.look(pos); offer(c.a, c.a.y + 2.05, c.text ?? 'Nói chuyện', c.act); if (c.goal?.(this) && d < gd) { gd = d; goal = [c.a.x, c.a.y + 2.6, c.a.z]; } }
+      if (on && c.act && !c.acting) { if (d < 3 && !c.still) c.a.look(pos); offer(c.a, c.a.y + 2.05, c.text ?? 'Nói chuyện', c.act); }
       c.a.draw(dt, on);
     }
     for (const q of this.things) {
@@ -118,6 +118,11 @@ export class Chapter2 {
     this.h._night_glow.omni_range = S.has_item('item_old_bronze_lantern') ? 7.5 : 5;
     if (dt && !busy && !sail) { mainTick(this, pos, dt, room); sideTick(this, pos, dt, room); this.chatter(dt, pos, out); }
     if (busy) this.near = null;
+  }
+  /** Người đang có việc cho Kael (map/questMarks.js). Ai ở trong nhà thì dấu trên bản đồ nằm ở ngọn hải đăng. */
+  givers() {
+    if (!opened() || !this.key) return [];
+    return this.cast.filter((c) => c.act && c.goal?.(this) && c.when(this)).map((c) => ({ x: c.zone ? this.lh.x : c.x, z: c.zone ? this.lh.z : c.z, mark: `${c.side ? 'phụ' : 'chính'}${c.fresh?.(this) ? '?' : '!'}`, who: { on: c.on && !c.acting, x: c.a.x, y: c.a.y, z: c.a.z } }));
   }
   prompt() { const n = this.near; if (n) this.ch.g.ui.setHeadPrompt(this.ch.realm.project(n.x, n.y, n.z), n.text); }
   act() { const n = this.near; if (!n) return false; n.act(this); return true; }

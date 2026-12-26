@@ -33,6 +33,7 @@ import { Voyage } from '../sea/voyage.js';
 import { Harbour } from '../sea/harbour.js';
 import { Horses } from '../horse/horses.js';
 import { GATE_SHEETS, Gates } from '../map/gates.js';
+import { QuestMarks } from '../map/questMarks.js';
 import { CH2_SHEETS, Chapter2 } from '../ch2/chapter2.js';
 import { HORSE_IMGS } from '../horse/sprite.js';
 import { RIDER_SHEETS } from '../horse/data.js';
@@ -124,7 +125,7 @@ export class Chapter1 {
     this.harbour = new Harbour(this);
     this.horses = host.horses = new Horses(this);
     this.ch2 = new Chapter2(this);
-    this.gates = new Gates(this);
+    this.gates = new Gates(this); this.marks = new QuestMarks(this);
     this.graveyard = new Graveyard(host, this.map);
 
     const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')
@@ -257,6 +258,7 @@ export class Chapter1 {
     this.horses.update(tree.paused || this.harbour.voyage ? 0 : dt, pos, out && !this.harbour.voyage, !this.free());
     this.ch2.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.gates.update(tree.paused || this.harbour.voyage ? 0 : dt, pos, out, !this.free());
+    this.marks.update(tree.paused ? 0 : dt, pos, !out && !this.ch2.rooms[h._cur_zone] || !!this.harbour.voyage || !this.free());
     this.light(out, pos, lights);
     h.view.update(dt, pos);
     this.comic.update(this.g.real);
@@ -360,7 +362,7 @@ export class Chapter1 {
     this.realm?.dispose();
     this.harbour?.dispose();
     this.horses?.dispose();
-    this.ch2?.dispose();
+    this.marks?.dispose(); this.ch2?.dispose();
     this.gates?.dispose();
     this.weather?.dispose();
     this.surf?.stop();

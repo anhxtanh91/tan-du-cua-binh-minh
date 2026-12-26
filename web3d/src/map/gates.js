@@ -176,8 +176,9 @@ export class Gates {
       const d = dist(a, pos), on = out && d < 62;
       if (on && d < 3) a.look(pos);
       a.draw(dt, on);
-      const s = a.road && step(a.road.n), want = a.road ? !zoneOpen(a.road.n) && ready(a.road.n) && (!s || a.road.steps[s - 1].talk) : this.papers(a);
-      if (on && want) mark(a.x, a.y + 2.6, a.z, d);
+      a.on = on;
+      const want = a.road ? this.wants(a.road) : this.papers(a);
+      if (on && want && !a.road) mark(a.x, a.y + 2.6, a.z, d);
       if (on && d < best) { best = d; this.near = { x: a.x, y: a.y + 2.05, z: a.z, text: 'Nói chuyện', act: () => (want && a.gate ? this.show(a) : a.road ? this.talk(a) : this.h._say([[a.name, a.say[a.n++ % a.say.length]]])) }; }
     }
     if (out) for (const q of this.spots) { const d = dist(q, pos); mark(q.x, q.y + 1.7, q.z, d); if (d < best) { best = d; this.near = { x: q.x, y: q.y + 1.3, z: q.z, text: q.text, act: () => this.pick(q) }; } }
@@ -190,6 +191,10 @@ export class Gates {
     if (hit && dt && !busy && out && this.quiet <= 0) this.refuse(hit, pos);
     if (dt && !busy && out) this.news();
   }
+  /** Người giao nhiệm vụ r có việc phải nói với Kael không. */
+  wants(r) { const s = step(r.n); return !zoneOpen(r.n) && ready(r.n) && (!s || !!r.steps[s - 1].talk); }
+  /** Người đang có dấu nhiệm vụ (questMarks.js). */
+  givers() { return this.people.filter((a) => a.road && this.wants(a.road)).map((a) => ({ x: a.x, z: a.z, mark: step(a.road.n) ? 'chính!' : 'chính?', who: a })); }
   prompt() { const n = this.near; if (n) this.ch.g.ui.setHeadPrompt(this.ch.realm.project(n.x, n.y, n.z), n.text); }
   act() { this.near?.act(); }
   /** Lính ở chốt a đang chờ xem giấy của Kael. */

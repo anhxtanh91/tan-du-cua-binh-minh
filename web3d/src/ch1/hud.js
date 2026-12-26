@@ -182,14 +182,15 @@ export class Hud {
 
   // Bản đồ tròn: cắt từ bản đồ thế giới quanh chỗ Kael đứng.
   _map() {
-    const p = mapCoord(this.host), q = mapSpot(this.host), near = nearAt(q.x, q.z, 84), k = near ? `${near.x.toFixed(0)},${near.y.toFixed(0)},gần ${near.n}` : `${p.x.toFixed(0)},${p.y.toFixed(0)},${CHART.version}`;
+    const p = mapCoord(this.host), q = mapSpot(this.host), near = nearAt(q.x, q.z, 84), k = near ? `${near.x.toFixed(0)},${near.y.toFixed(0)},gần ${near.n}` : `${p.x.toFixed(0)},${p.y.toFixed(0)},${CHART.version}`, marks = this.host.marks, sign = k + marks?.key;
     this.mapTitle.text = this.host.menu_region().toUpperCase();
-    if (k === this._mk || !CHART.img) return;
-    this._mk = k;
+    if (sign === this._mk || !CHART.img) return;
+    this._mk = sign;
     const c = this.mapCx, R = 84;
     c.fillStyle = '#3d6e9e'; c.fillRect(0, 0, 200, 200);
     const { img, x, y, r } = near ? { ...near, r: R } : { img: CHART.img, ...p, r: R * CHART.k };
     c.drawImage(img, x - r, y - r, 2 * r, 2 * r, 0, 0, 200, 200);
+    marks?.draw(c, (m) => { const u = (q.x - m.x) * 2 * (100 / R), v = (m.z - q.z) * 2 * (100 / R); return Math.hypot(u, v) > 92 ? null : [100 + u, 100 + v]; }, 1.5);
     c.fillStyle = '#33598c'; c.beginPath(); c.arc(100, 100, 11, 0, 7); c.fill();
     c.fillStyle = '#d9f2ff'; c.beginPath(); c.arc(100, 100, 7, 0, 7); c.fill();
   }

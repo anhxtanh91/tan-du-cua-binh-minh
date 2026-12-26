@@ -88,6 +88,7 @@ export class GameMenu {
     el.innerHTML = `
       <canvas class="map"></canvas>
       <div class="r" style="inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%, #0000 30%, #0f0803bf 100%)"></div>
+      <canvas class="qmk" style="position:absolute;pointer-events:none"></canvas>
       <img class="pin" src="${U}pin.png"><div class="r pinl ol" style="font-size:8px;color:#ffebcc">Kael</div>
       <div class="r left"><div class="r ol" style="left:10px;top:3px;font-size:11px;color:#f2d48c">Menu</div><div class="line" style="left:6px;top:19px;width:110px;height:1px"></div>
         ${TABS.map((t, i) => `<div class="tab" data-i="${i}" style="top:${26 + i * 21}px"><img src="${U}tab.png"><span class="ol">${t[1]}</span></div>`).join('')}<img class="hand" src="${U}hand.png"></div>
@@ -292,6 +293,13 @@ export class GameMenu {
       g.strokeText(t, u, v); g.fillText(t, u, v);
     }
   }
+  /** Dấu ? ! của những người đang có nhiệm vụ, đúng như trên đầu họ (map/questMarks.js). */
+  marks(map, x, y, sw, zoom, on) {
+    const cv = this.$('.qmk'), k = map.width / sw;
+    cv.width = map.width; cv.height = map.height; Object.assign(cv.style, { left: map.style.left, top: map.style.top, width: map.style.width, height: map.style.height, zIndex: zoom ? 3 : 1, display: on ? '' : 'none' });
+    const me = mapCoord(this.host);
+    this.host.marks?.draw(cv.getContext('2d'), (q) => { const c = chartAt(q.x, q.z), u = (c.x - x) * k, v = (c.y - y) * k; return u < 0 || v < 0 || u > cv.width || v > cv.height ? null : [u, v]; }, zoom ? 2.5 : 1.75, [(me.x - x) * k, (me.y - y) * k]);
+  }
   drawMap(on) {
     const cv = this.$('.map'), zoom = on && this.zoom, c = mapCoord(this.host), sw = zoom ? 720 : CHART.w, sh = zoom ? 378 : CHART.h;
     const x = Math.min(CHART.w - sw, Math.max(0, c.x - sw / 2)), y = Math.min(CHART.h - sh, Math.max(0, c.y - sh / 2));
@@ -299,9 +307,10 @@ export class GameMenu {
     cv.width = w * 4; cv.height = h * 4;
     Object.assign(cv.style, { left: px + 'px', top: py + 'px', width: w + 'px', height: h + 'px', zIndex: zoom ? 2 : 0 });
     if (CHART.img) this.chart(cv, x, y, sw, sh, zoom);
+    this.marks(cv, x, y, sw, zoom, on);
     const ax = px + ((c.x - x) * w) / sw, ay = py + ((c.y - y) * h) / sh, pin = this.$('.pin'), pl = this.$('.pinl');
-    Object.assign(pin.style, { left: ax - 4 + 'px', top: ay - 12 + 'px', transformOrigin: '4px 12px', display: on ? '' : 'none', zIndex: zoom ? 3 : 0 });
-    Object.assign(pl.style, { left: ax + 6 + 'px', top: ay - 14 + 'px', display: on ? '' : 'none', zIndex: zoom ? 3 : 0 });
+    Object.assign(pin.style, { left: ax - 4 + 'px', top: ay - 12 + 'px', transformOrigin: '4px 12px', display: on ? '' : 'none', zIndex: zoom ? 3 : 1 });
+    Object.assign(pl.style, { left: ax + 'px', top: ay - 1 + 'px', transform: 'translateX(-50%)', display: on ? '' : 'none', zIndex: zoom ? 3 : 1 });
   }
 
   // ------------------------------------------------------------ điều khiển; trả về true khi đã dùng phím
