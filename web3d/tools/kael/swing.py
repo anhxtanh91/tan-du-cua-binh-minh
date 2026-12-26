@@ -80,8 +80,8 @@ def cloak(b,back):
 def compose(body,s,spec,kind,cap=None,behind=False,size=21,arc=None,front=None,far=None):
     x,y,ang,turn=spec;h=np.array((x,y),float);u=unit(ang);a=arm(s,h,turn,kind);w=sword(h,ang,min([size]+[(62.5-q)/v for q,v in zip(h,u) if v>.05]));o=layer()
     if arc is not None: over(o,arc)
+    if far is not None: over(o,arm(*far,'glove',5));q=layer();ring(q,capsule(q,np.array(far[1])-(.3,0),np.array(far[1])+(.3,0),1.45,1.45,[c*.88 for c in SKIN]));over(o,q)      # tay phía xa nằm sau thân, chỉ ló cẳng tay
     if not behind: over(o,body)
-    if far is not None: over(o,arm(*far,'glove',4.8));q=layer();ring(q,capsule(q,np.array(far[1])-(.3,0),np.array(far[1])+(.3,0),1.45,1.45,[c*.88 for c in SKIN]));over(o,q)
     over(o,a)
     if cap is not None: over(o,cap)
     over(o,w);over(o,fist(h,ang,turn))
@@ -109,7 +109,7 @@ def side(act):
     for r,l in SIDE.items():
         for c,(x,y,ang,turn,n,lean) in enumerate(l):
             src=cell(r,c);fx=np.where(((src[...,3]>0)&(src[...,3]<250))[...,None],src,0);b,cap,s=body[n];b=shear(b,lean);ink(b)
-            k=lean*min(1,(56-s[1])/22);p=(s[0]+k,s[1]);far=((35+k,42.5),(40+k,43.5),-50) if c<2 and r<5 else None
+            k=lean*min(1,(56-s[1])/22);p=(s[0]+k,s[1]);far=((35+k,42.5),(41.5+k,44),-28) if c<2 and r<5 else None
             glow=trail(np.array(p),np.array((x,y)),ang,{1:-75,2:62,3:-112}[r],r,c==3) if r<5 and c in(2,3) else None
             o=compose(b,p,(x,y,ang,turn),'steel',shear(cap,lean),arc=glow,front=fx if r==5 else None,far=far)
             out[r*C:r*C+C,c*C:c*C+C]=np.clip(o,0,255).round()
