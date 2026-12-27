@@ -597,7 +597,7 @@ export class Peacehaven extends Node3D {
     wakeSpr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST;
     wakeSpr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD;
     wakeSpr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON;
-    wakeSpr.position = new Vector3(2.46, 0.36, -1.78);
+    wakeSpr.position = new Vector3(2.42, 0.34, -1.78);
     brRoot.add_child(wakeSpr);
 
     const riftLight = new OmniLight3D();
@@ -621,15 +621,15 @@ export class Peacehaven extends Node3D {
 
     // Gentle chest-breathing rise while asleep against pillow
     const b1 = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT);
-    b1.tween_property(wakeSpr, 'position:y', 0.39, 0.65);
+    b1.tween_property(wakeSpr, 'position:y', 0.37, 0.65);
     await b1.finished;
     const b2 = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT);
-    b2.tween_property(wakeSpr, 'position:y', 0.36, 0.60);
+    b2.tween_property(wakeSpr, 'position:y', 0.34, 0.60);
     await b2.finished;
 
     // Beat 2: Jolts awake -> swings to front edge of bed -> violet Rift pulse erupts on left forearm!
     wakeSpr.frame = 1;
-    wakeSpr.position = new Vector3(2.44, 0.40, -1.75);
+    wakeSpr.position = new Vector3(2.40, 0.39, -1.75);
     this._play_sfx('hiss', -8, 0.75);
     this._shake(0.14, 0.22);
     await wait(0.55);
@@ -694,7 +694,7 @@ export class Peacehaven extends Node3D {
       const k = s / steps;
       this._player.position = new Vector3(
         lerpf(floorStart.x, stoolStand.x, k),
-        0.05,
+        floorStart.y,
         lerpf(floorStart.z, stoolStand.z, k),
       );
       if (this._player_spr != null) {
