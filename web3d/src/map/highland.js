@@ -1,67 +1,36 @@
-// Nặn cao thấp cho cả lục địa một lần (khoá JSON `relief`), dựa trên những gì bản đồ đang có: thấp ở ven biển, lên dần theo từng bậc cao nguyên về phía núi.
-// Mỗi vùng cốt truyện (zones.js) có độ cao riêng nên ranh giới giữa hai vùng thành vách đá; sông chảy trong thung lũng; đường đi được xẻ dốc thoải qua vách.
-// Thành phố, xóm nhà, ruộng, trường đua nằm trọn trên một mặt bằng. Đất đã nặn xong thì sửa bằng cọ "Cao độ" của F2.
-// Độ cao tính theo bậc (relief.js, TALL mét một bậc): số lẻ .5 là chỗ có vách.
+// Nặn cao thấp cho cả lục địa một lần (khoá JSON `relief`), dựa trên những gì bản đồ đang có: thấp ở ven biển, lên dần theo từng cốt về phía núi.
+// rings.js chia đất thành khu; mỗi khu nằm phẳng trên một cốt, cả một vùng lớn thường chung một cốt. Chỗ đổi cốt là sườn thoải nằm dưới dải đồi quây khu, đường cái đi lên qua khe giữa hai đồi.
+// Thành phố, xóm nhà, ruộng nằm trọn trên một mặt bằng; đồng cỏ của đàn ngựa nghiêng thoải. Vách đứng chỉ có ở các mỏm ngắm cảnh. Đất đã nặn xong thì sửa bằng cọ "Cao độ" của F2.
+// Độ cao tính theo bậc (relief.js, TALL mét một bậc).
 import { TRACKS, STABLES } from '../horse/data.js';
 import { BLUFFS, dressing } from './bluffs.js';
 import { COAST } from './frontier.js';
-import { span } from './climb.js';
+import { isClimb, span } from './climb.js';
+import { Heap, clamp, nearest as around, noise, soft } from './field.js';
 import { GRID, H, STEP, W, X0, Z0, relief } from './relief.js';
 import { key } from './gridkey.js';
 import { unpack } from './pack.js';
+import { belts, home, layout } from './rings.js';
 import { inlet, seaside } from './south.js';
 import { BARE, CELL, coat, cover } from './terrain.js';
 import { PLANS } from './towns.js';
 import { curve, reach } from './turn.js';
-import { ROADS } from './roads.js';
-import { BORDERS, zoneAt } from './zones.js';
+import { zoneAt } from './zones.js';
 
 const N = W * H, INF = 1e9;
-/** Độ cao mốc của từng vùng: [x, z, bậc, bán kính phẳng (đồng bằng)]. */
+/** Độ cao mốc của từng vùng: [x, z, bậc]. */
 const LEVELS = {
   1: [[0, 0, 0]],
   2: [[-20, -170, 1], [40, -300, 1], [-150, -360, 1], [90, -220, 1]],
-  3: [[362, -26, 1, 130], [520, 60, 1], [160, 20, 0], [308, -379, 2, 120], [312, -612, 3, 80], [480, -520, 3], [560, -330, 2, 90], [560, -760, 4], [820, -950, 5], [440, -900, 4], [520, -1200, 5]],
-  4: [[-15, -783, 3, 150], [-60, -520, 2], [120, -560, 3], [80, -1028, 4, 80], [150, -900, 4], [250, -1200, 5], [0, -1300, 4], [150, -1550, 6], [-150, -1500, 4]],
-  5: [[1012, -599, 3, 260], [1130, -290, 3, 150], [775, -290, 2, 110], [800, -700, 3, 80], [700, -100, 2], [650, 90, 1], [1000, 60, 1], [1250, 60, 1], [1320, -300, 3], [1180, -900, 4], [1260, -1130, 5]],
-  6: [[1330, -1400, 6], [1500, -1500, 6], [1700, -1450, 6], [1800, -1200, 5], [1920, -980, 4, 130], [2100, -1450, 5], [2400, -1500, 6], [2020, -640, 3], [2350, -1000, 4, 110], [2450, -780, 3], [2244, -568, 2, 90], [2200, -300, 1, 110], [2050, -100, 2], [2150, -20, 1], [2586, -184, 0]],
-  7: [[2850, -960, 4], [3000, -1150, 5], [2850, -1400, 6], [3200, -1300, 6, 120], [3450, -1200, 5], [3100, -1650, 7], [3500, -1650, 6]],
+  3: [[362, -26, 1], [520, 60, 1], [160, 20, 0], [308, -379, 2], [312, -612, 3], [480, -520, 3], [560, -330, 2], [560, -760, 4], [820, -950, 5], [440, -900, 4], [520, -1200, 5]],
+  4: [[-15, -783, 3], [-60, -520, 2], [120, -560, 3], [80, -1028, 4], [150, -900, 4], [250, -1200, 5], [0, -1300, 4], [150, -1550, 6], [-150, -1500, 4]],
+  5: [[1012, -599, 3], [1130, -290, 3], [775, -290, 2], [800, -700, 3], [700, -100, 2], [650, 90, 1], [1000, 60, 1], [1250, 60, 1], [1320, -300, 3], [1180, -900, 4], [1260, -1130, 5]],
+  6: [[1330, -1400, 6], [1500, -1500, 6], [1700, -1450, 6], [1800, -1200, 5], [1920, -980, 4], [2100, -1450, 5], [2400, -1500, 6], [2020, -640, 3], [2350, -1000, 4], [2450, -780, 3], [2244, -568, 2], [2200, -300, 1], [2050, -100, 2], [2150, -20, 1], [2586, -184, 0]],
+  7: [[2850, -960, 4], [3000, -1150, 5], [2850, -1400, 6], [3200, -1300, 6], [3450, -1200, 5], [3100, -1650, 7], [3500, -1650, 6]],
 };
 
 const at = (i, j) => j * W + i;
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), soft = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const hash = (a, b, c) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 2147483629); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-const noise = (x, z, s, k) => { x /= s; z /= s; const i = Math.floor(x), j = Math.floor(z), u = x - i, w = z - j, a = u * u * (3 - 2 * u), b = w * w * (3 - 2 * w), l = (p, q, t) => p + (q - p) * t; return l(l(hash(i, j, k), hash(i + 1, j, k), a), l(hash(i, j + 1, k), hash(i + 1, j + 1, k), a), b); };
-
-/** Khoảng cách (m) từ mỗi ô tới ô gần nhất có on, và ô ấy là ô nào. */
-function nearest(on) {
-  const d = new Float32Array(N).fill(INF), src = new Int32Array(N).fill(-1), up = new Int32Array(N).fill(-1);
-  // dọc theo cột: ô có on gần nhất trong cùng cột
-  for (let i = 0; i < W; i++) {
-    let last = -1;
-    for (let j = 0, k = i; j < H; j++, k += W) { if (on(k)) last = j; up[k] = last; }
-    last = -1;
-    for (let j = H - 1, k = (H - 1) * W + i; j >= 0; j--, k -= W) { if (up[k] === j) last = j; if (last >= 0 && (up[k] < 0 || last - j < j - up[k])) up[k] = last; }
-  }
-  // ngang theo hàng: đường bao dưới của các parabol
-  const v = new Int32Array(W), z = new Float64Array(W + 1), g = new Float64Array(W);
-  for (let j = 0; j < H; j++) {
-    const o = j * W;
-    let n = -1;
-    for (let i = 0; i < W; i++) {
-      const q = up[o + i];
-      if (q < 0) continue;
-      g[i] = (q - j) * (q - j);
-      let s = -INF;
-      while (n >= 0 && (s = (g[i] + i * i - g[v[n]] - v[n] * v[n]) / (2 * (i - v[n]))) <= z[n]) n--;
-      if (n < 0) s = -INF;
-      v[++n] = i; z[n] = s;
-    }
-    if (n < 0) continue;
-    for (let i = 0, q = 0; i < W; i++) { while (q < n && z[q + 1] < i) q++; const c = v[q]; d[o + i] = Math.sqrt((c - i) * (c - i) + g[c]) * STEP; src[o + i] = up[o + c] * W + c; }
-  }
-  return { d, src };
-}
+const nearest = (on) => around(on, W, H, STEP);
 /** Làm mềm n lượt; fix(k): ô giữ nguyên. */
 function blur(f, n, fix = null) {
   const hold = fix && Uint8Array.from({ length: N }, (_, k) => (fix(k) ? 1 : 0)), g = new Float32Array(N);
@@ -70,13 +39,6 @@ function blur(f, n, fix = null) {
     for (let k = 0, j = 0; j < H; j++) for (let i = 0; i < W; i++, k++) { if (hold?.[k]) continue; const lo = step === 1 ? i > 0 : j > 0, hi = step === 1 ? i < W - 1 : j < H - 1; f[k] = ((lo ? g[k - step] : g[k]) + 2 * g[k] + (hi ? g[k + step] : g[k])) / 4; }
   }
   return f;
-}
-/** Hàng đợi ưu tiên nhỏ nhất ra trước. */
-class Heap {
-  constructor() { this.a = []; }
-  push(v, k) { const a = this.a; let i = a.push([v, k]) - 1; while (i) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
-  pop() { const a = this.a, top = a[0], end = a.pop(); if (a.length) { a[0] = end; for (let i = 0; ;) { let m = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < a.length && a[c][0] < a[m][0]) m = c; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return top; }
-  get size() { return this.a.length; }
 }
 const AROUND = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.415], [1, -1, 1.415], [-1, 1, 1.415], [-1, -1, 1.415]];
 const each8 = (k, f) => { const i = k % W, j = (k - i) / W; for (const [a, b, c] of AROUND) { const x = i + a, z = j + b; if (x >= 0 && z >= 0 && x < W && z < H) f(at(x, z), c * STEP); } };
@@ -115,7 +77,7 @@ export function raise(d) {
   for (let i = 0; i + 4 < P.length; i += 5) { const [x, z, R, h] = [P[i], P[i + 1], P[i + 2] * 0.8, P[i + 3]]; for (let j = Math.ceil((z - R - Z0) / STEP); j <= (z + R - Z0) / STEP; j++) for (let n = Math.ceil((x - R - X0) / STEP); n <= (x + R - X0) / STEP; n++) if (n >= 0 && j >= 0 && n < W && j < H && Math.hypot(X0 + n * STEP - x, Z0 + j * STEP - z) < R) rock[at(n, j)] = h > 0 ? 1 : 0; }
 
   // ------------------------------------------------ mặt bằng của nhà cửa
-  const F = new Float32Array(N), home = (x, z) => x > -200 && x < 146 && z > -88;      // làng và rừng Chương 1 giữ nguyên cao độ của bản nướng
+  const F = new Float32Array(N);
   const disc = (x, z, R) => { for (let j = Math.ceil((z - R - Z0) / STEP); j <= (z + R - Z0) / STEP; j++) for (let i = Math.ceil((x - R - X0) / STEP); i <= (x + R - X0) / STEP; i++) if (i >= 0 && j >= 0 && i < W && j < H && Math.hypot(X0 + i * STEP - x, Z0 + j * STEP - z) <= R) pad[at(i, j)] = 1; };
   for (const o of d.objects ?? []) if (!PLANTS.test(o.p) && !home(o.x, o.z)) disc(o.x, o.z, (/ruộng/.test(o.p) ? 13 : 9) * Math.max(1, o.s ?? 1));
   for (const t of TRACKS) for (const [x, z] of t.l) disc(x, z, 15);
@@ -129,18 +91,18 @@ export function raise(d) {
   const bridges = (d.objects ?? []).filter((o) => /cầu (đá|gỗ|gãy)/.test(o.p));
 
   // ------------------------------------------------ hình thế chung
-  const far = nearest((k) => sea[k]).d, zone = new Uint8Array(N), G = new Float32Array(N), calm = new Float32Array(N);
+  const far = nearest((k) => sea[k]).d, G = new Float32Array(N);
   for (let k = 0; k < N; k++) {
-    const x = X(k), z = Z(k), q = zone[k] = zoneAt(x, z);
-    let s = 0, w = 0, flat = 0;
-    for (const [u, v, h, R] of LEVELS[q]) { const m = (u - x) * (u - x) + (v - z) * (v - z), e = R ? Math.sqrt(m) : 0, y = Math.sqrt(m + 900), g = 1 / ((m + 900) * y * Math.sqrt(y)); s += h * g; w += g; if (R) flat = Math.max(flat, 1 - soft(R * 0.75, R * 1.25, e)); }
-    calm[k] = flat;
+    const x = X(k), z = Z(k), q = zoneAt(x, z);
+    let s = 0, w = 0;
+    for (const [u, v, h] of LEVELS[q]) { const m = (u - x) * (u - x) + (v - z) * (v - z), y = Math.sqrt(m + 900), g = 1 / ((m + 900) * y * Math.sqrt(y)); s += h * g; w += g; }
     let h = s / w;
-    if (q !== 1) h += (1 - flat) * (1.15 * (noise(x, z, 170, 31) - 0.5) + 0.5 * (noise(x, z, 64, 32) - 0.5));
-    G[k] = clamp(h, 0, 8);
+    G[k] = home(x, z) ? 0 : clamp(Math.min(h, (far[k] - 22) / 42), 0, 8);
   }
   blur(G, 5);
-  const cap = (k) => Math.max(0, (far[k] - 22) / 42);
+  // chia khu (rings.js): cả khu nằm phẳng trên một cốt, nhiều khu liền nhau chung một cốt; chỗ đổi cốt là sườn thoải nằm dưới dải đồi
+  const L = layout(d, G), cap = (k) => Math.max(0, (far[k] - 14) / 20);
+  G.set(L.G); blur(G, 12);
   for (let k = 0; k < N; k++) G[k] = home(X(k), Z(k)) ? 0 : Math.min(G[k], cap(k));
 
   // ------------------------------------------------ mỏm cao (bluffs.js): bãi trống gần chỗ muốn đặt nhất, có đường cái đi ngang gần đó
@@ -148,6 +110,9 @@ export function raise(d) {
   {
     const busy = nearest((k) => pad[k] || wet[k] || sea[k] || hill[k] || rock[k] || home(X(k), Z(k))).d, lane = nearest((k) => road[k]);
     for (const q of BLUFFS) {
+      // bản nháp đã có mỏm này từ lần nặn trước: đứng nguyên chỗ cũ, lối leo và đồ trên đỉnh cũng giữ
+      const had = d.relief?.views?.find((v) => v.id === q.id), kc = had ? cell(had.x, had.z) : -1;
+      if (kc >= 0) { for (let c = 0; c < N; c++) if (pad[c] && Math.hypot(X(c) - had.x, Z(c) - had.z) < q.r + 12) pad[c] = 0; mounds.push({ q, x: had.x, z: had.z, top: Math.round(G[kc]) + q.up, kept: true }); continue; }
       let best = q.fix && { x: q.fix[0], z: q.fix[1], k: cell(...q.fix) }, m = 1e9;
       if (!best) for (let k = 0; k < N; k++) {
         const x = X(k), z = Z(k), away = Math.hypot(x - q.near[0], z - q.near[1]);
@@ -181,7 +146,7 @@ export function raise(d) {
   // sông: từ cửa biển ngược lên nguồn, chỉ lên chứ không xuống; hồ nằm phẳng
   const low = blur(G.slice(), 24), shore = nearest((k) => !wet[k]).d, seen = new Uint8Array(N);
   for (const l of clumps(wet)) {
-    const heap = new Heap(), aim = (k) => Math.max(0, Math.min(low[k] - 1.15, G[k]));
+    const heap = new Heap(), aim = (k) => Math.max(0, Math.min(low[k] - 0.5, G[k]));
     for (const k of l) { if (fixed[k] === 1) { F[k] = 0; heap.push(0, k); seen[k] = 1; } else { let by = false; each8(k, (n) => { if (sea[n] || fixed[n] === 1) by = true; }); if (by) { F[k] = 0; heap.push(0, k); seen[k] = 1; } } }
     if (!heap.size) { const m = Math.min(...l.map((k) => Math.min(low[k], G[k]))), h = Math.max(0, Math.round(m)); for (const k of l) { F[k] = h; fixed[k] = 3; } continue; }
     while (heap.size) {
@@ -260,43 +225,32 @@ export function raise(d) {
     const sheer = surf[k] < 14; if (e <= R + 8) { crag[k] = e <= R ? 2 : sheer ? 3 : 1; out[k] = top + (out[k] - top) * clamp((e - R) / (sheer ? 2.5 : 7), 0, 1); }
   }
 
-  // ------------------------------------------------ vách hay sườn thoải
-  const lines = Object.values(BORDERS).map((b) => b.line), nearLine = new Uint8Array(N);
-  for (const l of lines) for (let i = 1; i < l.length; i++) { const [p, q] = [l[i - 1], l[i]], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / STEP); for (let s = 0; s <= n; s++) { const k = cell(p[0] + ((q[0] - p[0]) * s) / n, p[1] + ((q[1] - p[1]) * s) / n); if (k >= 0) nearLine[k] = 1; } }
-  const gate = nearest((k) => nearLine[k]).d, E = new Float32Array(N), U = new Float32Array(N);
-  for (let k = 0; k < N; k++) {
-    const i = k % W, j = (k - i) / W, x = X(k), z = Z(k), gx = (out[at(Math.min(W - 1, i + 1), j)] - out[at(Math.max(0, i - 1), j)]) / (2 * STEP), gz = (out[at(i, Math.min(H - 1, j + 1))] - out[at(i, Math.max(0, j - 1))]) / (2 * STEP), g = Math.hypot(gx, gz);
-    const wall = clamp(g * 1.0, 0.03, 0.5), walk = Math.max(1 - soft(4, 10, C.d[k]), 1 - soft(3, 8, B.d[k]), rock[k]);
-    // xa ranh giới: xen kẽ từng quãng sườn cỏ thoải, chỗ ấy đi tắt lên được. Sườn quay về bắc (khuất máy quay) thì thoải nhiều hơn
-    const open = soft(50, 90, gate[k]) * soft(0.52 - 0.12 * clamp(gz * 60, 0, 1), 0.62, noise(x, z, 95, 33));
-    E[k] = crag[k] ? 0.07 : race[k] ? 0.5 : wall + (0.5 - wall) * Math.max(walk, open);
-    const still = Math.max(calm[k] * 0.85, 1 - soft(6, 26, A.d[k]), 1 - soft(8, 24, B.d[k]), 1 - soft(30, 70, far[k]));
-    U[k] = crag[k] === 2 ? 0 : (1 - still) * (1.5 * (noise(x, z, 46, 34) - 0.35) + 0.5 * (noise(x, z, 19, 35) - 0.5)) * (1 - 0.6 * (1 - soft(3, 9, C.d[k])));
-  }
-  // người, quái, đồ nhiệm vụ đứng đâu thì quanh đó không có vách
-  const stand = [...(d.objects ?? []).filter((o) => /^người:|biển gỗ/.test(o.p)), ...(d.spawns ?? []), ...ROADS.flatMap((q) => JSON.stringify(q.steps ?? q).match(/"x":-?[\d.]+,"z":-?[\d.]+/g) ?? []).map((t) => JSON.parse(`{${t}}`))];
-  for (const { x, z } of stand) for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const k = cell(x + i * STEP, z + j * STEP); if (k >= 0 && !crag[k]) E[k] = Math.max(E[k], 0.5 - 0.45 * soft(1.6, 3.2, Math.hypot(i, j))); }
-  blur(E, 1); blur(U, 2);
-  for (const { q, x, z } of mounds) for (let k = 0; k < N; k++) if (surf[k] < 14 && Math.hypot(X(k) - x, Z(k) - z) < q.r + 16) { E[k] = 0.5; U[k] = 0; }
+  // chỉ mỏm cao mới có vách đứng, còn lại là sườn thoải: việc chặn đường để cho đồi
+  const E = Float32Array.from({ length: N }, (_, k) => (crag[k] ? 0.07 : 0.5));
+  blur(E, 1);
+  for (const { q, x, z } of mounds) for (let k = 0; k < N; k++) if (surf[k] < 14 && Math.hypot(X(k) - x, Z(k) - z) < q.r + 16) E[k] = 0.5;
   const g = [];
   for (let k = 0; k < N; k++) g.push(Math.round(out[k] * 256));
   for (let k = 0; k < N; k++) g.push(Math.round(clamp(E[k], 0.03, 0.5) * 100));
-  for (let k = 0; k < N; k++) g.push(Math.round(U[k] * 20));
-  return Object.defineProperty({ v: 1, grid: GRID, views: mounds.map(({ q, x, z }) => ({ id: q.id, x, z, r: q.r })), relief: g }, 'log', { value: { clash, pinch, mounds, trails } });
+  for (let k = 0; k < N; k++) g.push(0);
+  return Object.defineProperty({ v: 1, grid: GRID, views: mounds.map(({ q, x, z }) => ({ id: q.id, x, z, r: q.r })), relief: g }, 'log', { value: { clash, pinch, mounds, trails, L } });
 }
 
 /** Phần thêm vào bản đồ: cao thấp, lối leo, đồ trên các mỏm và đường mòn dẫn tới. */
 export function plan(d) {
   const data = raise(d), { mounds, trails } = data.log, objects = [];
   relief.load(data);
-  for (const { q, x, z, w, cx, cz, turn } of mounds) {
+  for (const { q, x, z, w, cx, cz, turn, kept } of mounds) {
+    if (kept) continue;
     objects.push({ p: `xây:${q.climb}`, x: cx, z: cz, g: 0, dy: 0, r: Math.round(180 - (turn * 180) / Math.PI), s: 1 }, ...dressing(q, x, z, w));
     // lối leo dài ngắn theo vách thật: đường mòn đi hết lối rồi mới rẽ
-    const l = trails[mounds.findIndex((m) => m.q === q)], { L, dx, dz } = span(objects.findLast((o) => o.p === `xây:${q.climb}`)), t = [cx + dx * (L / 2 + 1.5), cz + dz * (L / 2 + 1.5)], far = Math.hypot(x - t[0], z - t[1]) || 1, go = Math.min(4, far * 0.5);
+    const l = trails[mounds.filter((m) => !m.kept).findIndex((m) => m.q === q)], { L, dx, dz } = span(objects.findLast((o) => o.p === `xây:${q.climb}`)), t = [cx + dx * (L / 2 + 1.5), cz + dz * (L / 2 + 1.5)], far = Math.hypot(x - t[0], z - t[1]) || 1, go = Math.min(4, far * 0.5);
     l.splice(0, 6, [t[0] + ((x - t[0]) / far) * go, t[1] + ((z - t[1]) / far) * go], t, ...[0.3, 0, -0.3, -0.5].map((k) => [cx + dx * L * k, cz + dz * L * k]), [cx - dx * (L / 2 + 3), cz - dz * (L / 2 + 3)]);
   }
   for (const o of objects) { o.x = Math.round(o.x * 100) / 100; o.z = Math.round(o.z * 100) / 100; }
-  return { relief: data, objects, trails: trails.map((l) => l.map((p) => p.map((v) => Math.round(v * 10) / 10))) };
+  const ring = belts(data.log.L, d, { climbs: [...objects, ...(d.objects ?? [])].filter((o) => isClimb(o.p)).map((o) => ({ x: o.x, z: o.z, r: span(o).L / 2 + 3 })), trails, views: data.views });
+  if (ring.shut.length) console.warn('khu không có đường tới', ring.shut);
+  return Object.defineProperty({ relief: data, objects: [...objects, ...ring.trees], hills: ring.hills, trails: trails.map((l) => l.map((p) => p.map((v) => Math.round(v * 10) / 10))) }, 'ring', { value: ring });
 }
 /** Ghép phần thêm p của plan() vào bản đồ d. */
 export function settleRelief(d, p = plan(d)) {
@@ -333,5 +287,5 @@ export function settleRelief(d, p = plan(d)) {
     return m > mom?.r - 3 && m < mom?.r + 5 ? { ...o, x: mom.x + ((o.x - mom.x) * (mom.r - 3)) / m, z: mom.z + ((o.z - mom.z) * (mom.r - 3)) / m } : o;
   };
   const old = (d.objects ?? []).map((o) => (!mom || !o.p.startsWith('xây:') || Math.hypot(o.x - mom.x, o.z - mom.z) > 22 ? o : o.p === 'xây:hải đăng' ? { ...o, p: 'xây:hải đăng lớn' } : pull(o)));
-  return { ...d, cao: 1, spawns: mom ? (d.spawns ?? []).map(pull) : d.spawns, relief: p.relief, terrain: { ...d.terrain, a }, objects: [...old, ...p.objects] };
+  return { ...d, cao: 2, hills: p.hills, spawns: mom ? (d.spawns ?? []).map(pull) : d.spawns, relief: p.relief, terrain: { ...d.terrain, a }, objects: [...old, ...p.objects] };
 }

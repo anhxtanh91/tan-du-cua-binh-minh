@@ -91,7 +91,7 @@ for (const s of Object.values(THREE.ShaderLib)) if (s.uniforms) Object.assign(s.
 // phía mã JS: khung nhìn (bỏ vật khuất), điểm chiếu lên màn hình, đèn điểm cũng phải biết độ cao
 const ball = new THREE.Sphere(), inFrame = THREE.Frustum.prototype.intersectsSphere;
 THREE.Frustum.prototype.intersectsSphere = function (s) {
-  if (!relief.on || !(s.radius < 1e4)) return inFrame.call(this, s);
+  if (relief.at[1] !== 1 || !(s.radius < 1e4)) return inFrame.call(this, s);
   const [lo, hi] = relief.range(s.center.x, s.center.z, s.radius), m = (lo + hi) / 2;
   ball.center.set(s.center.x, s.center.y + m - relief.at[0], s.center.z); ball.radius = s.radius + (hi - lo) / 2;
   return inFrame.call(this, ball);

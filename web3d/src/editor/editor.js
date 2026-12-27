@@ -734,7 +734,7 @@ export class Editor {
     }
     if (d.k === 'land' && (d.before.size || d.hills.size || d.peaks.length !== this.map.terrain.peaks.list.length)) {
       const T = this.map.terrain, after = new Map([...d.before.keys()].map((k) => [k, T.v.get(k) ?? null])), before = d.before, box = d.box.expandByScalar(1);
-      const hillsBefore = d.hills, hillsAfter = new Map([...d.hills.keys()].map((k) => [k, T.mesa.v.get(k) ?? null]));
+      const hillsBefore = d.hills, hillsAfter = new Map([...d.hills.keys()].map((k) => [k, T.mesa.get(...unkey(k)) ?? null]));
       const rockBefore = d.peaks, rockAfter = T.peaks.list.slice();
       const put = (m, hills, rock) => { T.peaks.replace(rock); for (const [k, v] of m) T.set(...unkey(k), v); for (const [k, v] of hills) T.mesa.set(...unkey(k), v); T.flush(); this.map.settle(box); this.map.rebuild(); this.syncMarks(); this.selBoxSync(); };
       this.run({ do: () => { for (const o of d.thaw) o.do(); put(after, hillsAfter, rockAfter); }, undo: () => { for (const o of d.thaw) o.undo(); put(before, hillsBefore, rockBefore); } }, true);

@@ -38,14 +38,15 @@ Từ Chương 3 trở đi.
 
 ## Cao thấp của mặt đất
 
-- Cả lục địa lên xuống theo tầng đồi (`TIER` = 1,4 m): thấp ở bờ biển, cao dần vào trong và về dãy núi, vách đá tự chặn đường giữa các vùng, đồng bằng và thành phố nằm trọn trên một cao độ. Một bậc lớn của đất (`TALL`) bằng 3 tầng đồi, nên đồi 3 tầng cao ngang đúng một bậc.
+- Cả lục địa lên xuống theo tầng đồi (`TIER` = 1,4 m): thấp ở bờ biển, cao dần vào trong và về dãy núi. Một bậc lớn của đất (`TALL`) bằng 3 tầng đồi. Đất trong một khu nằm phẳng, cả một vùng lớn thường chung một cốt; đổi cốt bằng sườn thoải nằm dưới dải đồi. Thành phố, xóm, ruộng nằm trọn trên một mặt bằng, đồng cỏ của đàn ngựa rộng và nghiêng thoải.
+- Đồi quây khu (`src/map/rings.js`): `layout()` chia đất thành khu theo đường, đồng cỏ, xóm, hang ổ, trại quái; `belts()` đắp dải đồi trên ranh giới các khu, chừa khe giữa hai đồi (`gates` trên đường cái, `lanes` ở chỗ khác), bịt khe ngoài ý muốn và lấp hốc kín. Muốn chặn đường thì chặn ở khe. Khu nào cũng có ít nhất một lối vào.
 - Luật chơi vẫn tính trên mặt phẳng: độ cao chỉ cộng vào lúc vẽ, trong shader (`src/engine/bend.js`), và cộng vào `Vector3.project`, nên nhãn, dấu trên đầu người đặt như cũ. Muốn biết độ cao thật thì gọi `relief.h(x, z)`; `relief.slope`, `relief.grade`, `relief.steep` cho độ dốc và chỗ không đi qua được (`src/map/relief.js`).
-- `src/map/highland.js` nặn đất từ bản đồ đúng một lần (cờ `cao` trong `settle.js`): đọc biển, sông, đường, thành phố, cầu, trường đua rồi chọn bậc cho từng vùng. Bản đồ kèm game được nặn sẵn lúc `npm run build`; bản nháp trong F2 nặn khi mở lần đầu rồi cất lại. Sửa cách nặn thì tăng `LIFT` trong `worldMap.js`.
+- `src/map/highland.js` nặn đất và gọi `rings.js` đúng một lần (cờ `cao: 2` trong `settle.js`): đọc biển, sông, đường, thành phố, cầu, trường đua rồi chọn bậc cho từng khu. Bản đồ kèm game được nặn sẵn lúc `npm run build`; bản nháp trong F2 nặn khi mở lần đầu rồi cất lại. Bản nháp nặn theo cách cũ (`cao: 1`) được nặn lại: đồi tự đắp và mỏm ngắm cảnh giữ nguyên, nét cọ "Cao độ" thì mất. Sửa cách nặn thì tăng `LIFT` trong `worldMap.js`.
 - Dữ liệu nằm ở khoá JSON `relief`, lưới 4 m. Mỗi nút có bậc `F`, độ gắt của sườn `E` và hai phần bù cho bậc chẵn, bậc lẻ; `keep()` đặt một nút về đúng độ cao cần có mà không làm gồ chỗ bên cạnh.
 - Lối leo là vật thường của F2: `xây:bậc đá`, `xây:đường dốc` (`src/map/climb.js`). Đặt lên vách thì vách tự khoét vừa khít; dời đi thì vách liền lại.
 - Các mỏm ngắm cảnh (`src/map/summits.js`): mỗi mỏm có một việc để lên, chẳng hạn mở khoá các biển gỗ dịch chuyển nhìn thấy từ trên đó, hay lấy đồ. Hải đăng Chương 2 (`xây:hải đăng lớn`, cao 24 m) đứng trên vách sát biển; cổng, bệ đá, người quanh chân tháp lùi ra theo `Chapter2.wide`. Không nhiệm vụ nào bắt phải leo mỏm.
 - F2, tab "Cao độ" (`src/editor/heightTab.js`): nâng, hạ, san bằng, dựng vách, làm thoải, tính theo tầng.
-- Máy quay ngẩng lên khi có vách ngay phía nam Kael (`Chapter1.rise`). Vách quay lưng về máy quay thì vẽ như cỏ (`bend_away`).
+- Máy quay ngẩng lên khi có vách ngay phía nam Kael (`Chapter1.rise`). Vách quay lưng về máy quay thì vẽ như cỏ (`bend_away`). Vách đứng của đất nay chỉ còn ở các mỏm ngắm cảnh.
 - Vật mới: vật cứng được nâng nguyên khối theo chỗ đặt, còn tấm trải (đường, rào, bóng) uốn theo đất. Thử vật mới trên một sườn dốc trước khi dùng rộng.
 
 ### Chi tiết trên đồi, vách
@@ -57,7 +58,7 @@ Từ Chương 3 trở đi.
 - Mở bằng F2 khi đang ở ngoài trời, F2 ở màn hình đầu, hoặc `?scene=chapter1&edit`. Mã ở `src/editor/` (giao diện) và `src/map/` (vật thể, địa hình, quái, lưu).
 - Bản đồ là JSON: bản nháp nằm trong IndexedDB `tdbm`/`map` (bản nháp cũ trong localStorage `tdbm_map_ch1` vẫn đọc được), bản đi kèm game là `public/map/ch1.json`. File người dùng tải về chép đè vào đó là thành bản đồ chung.
 - Vật có sẵn được gọi bằng vị trí (`vùng|x|y|z|số mảnh`), không theo tên nút, vì tên đổi mỗi lần nướng lại. Danh mục đặt được: `src/editor/catalog.js`.
-- Đồi là từng mảng cỏ phẳng, vách đứng, cao 1,4 m mỗi tầng (bằng một thềm làng), tối đa 6 tầng: `src/map/mesa.js`, lưu ở khoá `mesa`. Số tầng chọn bằng thanh "Đồi cao" (mặc định 1); tô lên đồi có sẵn thì đồi đổi về đúng số tầng đó. Suối, hồ và chất liệu mặt đất nằm ở `src/map/terrain.js`.
+- Đồi là từng mảng cỏ phẳng, vách đứng, cao 1,4 m mỗi tầng (bằng một thềm làng), tối đa 6 tầng: `src/map/mesa.js`, lưu ở khoá `mesa`, và khoá `hills` (theo từng đoạn thẳng, gọn hơn) khi đóng gói. Đồi dựng theo ô 48 m: gần Kael dựng kỹ, ở xa dựng thô, xa nữa thì bỏ (`stream`); chụp bản đồ thì chờ `ready()`. Số tầng chọn bằng thanh "Đồi cao" (mặc định 1); tô lên đồi có sẵn thì đồi đổi về đúng số tầng đó. Suối, hồ và chất liệu mặt đất nằm ở `src/map/terrain.js`.
 - Suối, hồ: mỗi đỉnh nước có mực nước riêng (thanh "Nước thấp hơn bờ"). Nét suối mới gần nước có sẵn thì dốc dần về mực nước đó; cọ "Nâng hạ mực nước" chỉnh và cọ "Xoá sông" lấp được cả suối nướng sẵn. Lòng suối nướng sẵn đọc từ lưới `stream_water` và `ravine_ledges`.
 - Xoá sông: `src/map/banks.js` lấp luôn các bậc bờ của khúc suối có sẵn đã bị lấp, và nặn mượt bờ nếu sông mới đào đè lên. Chạy khi buông cọ "Xoá sông", và một lần với bản lưu cũ (cờ `m` < 3 trong `terrain`).
 - Tô mặt đất: mỗi đỉnh lưu độ phủ 0..1 của từng chất liệu theo khoảng cách tới mép cọ, nên mép cong mượt; ô chỉ tô thì phủ lên nền gốc. "Đường đất" dùng đúng ảnh và toạ độ của đường trong làng nên chạm nhau là liền.

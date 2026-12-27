@@ -1,6 +1,5 @@
 // Tab "Cao độ" của F2: nâng, hạ, san bằng, dựng vách, làm thoải mặt đất (map/relief.js). Cọ sửa bản gốc F, E, U trên lưới 4 m; lối leo gần đó tự khoét lại cho vừa vách mới.
 import { TALL, TIER, STEP, W, H, X0, Z0, height, keep, relief } from '../map/relief.js';
-import { unkey } from '../map/gridkey.js';
 import { carve } from '../map/climb.js';
 
 const TOOLS = [['up', 'Nâng đất'], ['down', 'Hạ đất'], ['flat', 'San bằng'], ['wall', 'Dựng vách'], ['soft', 'Làm thoải']];
@@ -93,8 +92,7 @@ export class HeightTab {
     const m = this.ed.map;
     relief.bake(box);
     for (const o of carve(m.objects)) m.place(o);
-    const M = m.terrain.mesa, hit = [...M.v.keys()].some((k) => { const [i, j] = unkey(k); return i / 2 > box[0] && i / 2 < box[2] && j / 2 > box[1] && j / 2 < box[3]; });
-    if (hit) { M.dirty = true; m.terrain.flush(); }      // mặt đồi đắp gập lại theo vách mới
+    m.terrain.mesa.fold(...box); m.terrain.flush();      // mặt đồi đắp gập lại theo vách mới
     m.relaid = performance.now() + 300; m.flora.clear();
   }
 }

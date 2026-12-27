@@ -69,8 +69,9 @@ export class Wild {
     if (inCore(x, z) || x < LAND.x0 + 4 || x > LAND.x1 - 3 || z < LAND.z0 + 3 || z > LAND.z1 - 3 || towns.some((t) => within(t, x, z))) return false;
     const T = this.map.terrain, s = T.sample(x, z);
     if (relief.on && (relief.slope(x, z, big ? 1.6 : 0.7) > (big ? 0.5 : 0.7) || relief.cuts.some(({ box: b }) => x > b[0] && x < b[2] && z > b[1] && z < b[3]) || (big && relief.views.some((v) => Math.hypot(v.x - x, v.z - z) < v.r + 1)))) return false;      // vách, lối leo; đỉnh mỏm ngắm cảnh thì để quang
-    if (s && (s.wet || s.hill || s.slope > 0.8)) return false;
-    const r = big ? 2.6 : 1.1;
+    if (s && (s.wet || s.slope > 0.8)) return false;
+    const r = big ? 2.6 : 1.1, top = s?.hill ? T.mesa.at(x, z)?.y : 0;
+    if (s?.hill) return s.y === top && [[1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]].every(([u, w]) => T.mesa.at(x + u, z + w)?.y === top);      // trên lưng đồi, không sát mép
     for (const [u, w] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) {
       const e = T.get(Math.round((x + u) / CELL), Math.round((z + w) / CELL));
       if (e && (e.w || e.q > BEACH || e.p.some((v, i) => i && v > 0.2))) return false;
@@ -81,10 +82,10 @@ export class Wild {
   grow(i, j) {
     const { map } = this, P = map.prefabs, kinds = new Map(), towns = map.towns.filter((t) => { const { A, B } = PLANS[t.id]; return Math.abs((i + 0.5) * TILE - t.x) < A + TILE + 60 && Math.abs((j + 0.5) * TILE - t.z) < B + TILE + 60; });
     for (let n = 0; n < GRID * GRID; n++) {
-      const h = (k) => hash(i * 4096 + n, j, k), x = i * TILE + ((n % GRID) + 0.5 + (h(3) - 0.5) * 0.8) * STEP, z = j * TILE + (Math.floor(n / GRID) + 0.5 + (h(4) - 0.5) * 0.8) * STEP, f = wood(x, z), r = h(5), big = r < 0.018 + f * 0.6;
+      const h = (k) => hash(i * 4096 + n, j, k), x = i * TILE + ((n % GRID) + 0.5 + (h(3) - 0.5) * 0.8) * STEP, z = j * TILE + (Math.floor(n / GRID) + 0.5 + (h(4) - 0.5) * 0.8) * STEP, hill = !!map.terrain.mesa.at(x, z), f = Math.max(wood(x, z), hill ? 0.72 * ramp(0.34, 0.6, noise(x, z, 34, 12)) : 0), r = h(5), big = r < 0.018 + f * 0.6;      // lưng đồi hay có từng đám thông
       if (!big && r > 0.018 + f * 0.6 + 0.17 + 0.2 * noise(x, z, 26, 6)) continue;
       if ((big && openField(x, z)) || inXom(x, z, 8) || !this.soil(x, z, big, towns)) continue;
-      const pine = ramp(0.35, 0.65, noise(x, z, 210, 7) + 0.6 * inside(x, z, BLACKMIST, 160) + 0.5 * ramp(-1200, -1700, z)) > h(8);
+      const pine = ramp(0.35, 0.65, noise(x, z, 210, 7) + 0.6 * inside(x, z, BLACKMIST, 160) + 0.5 * ramp(-1200, -1700, z) + (hill ? 0.35 : 0)) > h(8);
       let id = big ? pick(pine ? PINES : BROAD, h(9)) : pick(f > 0.45 ? FLOOR : MEADOW, h(9));
       if (big && x > 1950 && h(11) < 0.14) id = `${E}tree_dead.png`;
       const pre = P.get(id);

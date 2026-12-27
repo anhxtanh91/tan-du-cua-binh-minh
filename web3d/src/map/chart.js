@@ -33,6 +33,7 @@ export function nearAt(x, z, r) {
 export function closeUp(ch, p) {
   const made = ch.towns.list.length + !ch.map.terrain.haze.size;      // thêm một thành phố dựng xong, đất ở xa tô xong: chụp lại
   if (near.img && near.made === made && Math.abs(p.x - near.x) < near.w * 0.5 && Math.abs(p.z - near.z) < near.h * 0.5) return;
+  if (!ch.map.terrain.mesa.ready(p.x, p.z, Math.hypot(ch.g.renderer.domElement.width, ch.g.renderer.domElement.height) / NEAR / 2 + 20, 4, 'gần')) return;
   shoot(ch, NEAR, (tile, W, H) => {
     Object.assign(near, { made, n: (near.n ?? 0) + 1, x: p.x, z: p.z, w: W / NEAR / 2, h: H / NEAR / 2 });
     near.img ??= document.createElement('canvas'); near.img.width = W; near.img.height = H;
@@ -76,7 +77,9 @@ export function chartStep(ch) {
   // chỗ có thành phố chưa dựng xong thì để sau
   const n = j.todo.findLastIndex(([x, y]) => !ch.towns.missing(X0 + (x + TILE[0] / 2) / K, Z0 + (y + TILE[1] / 2) / K, TILE[0] / 2 / K, TILE[1] / 2 / K));
   if (n < 0) return;
-  const [[x0, y0]] = j.todo.splice(n, 1);
+  const [x0, y0] = j.todo[n];
+  if (!map.terrain.mesa.ready(X0 + (x0 + TILE[0] / 2) / K, Z0 + (y0 + TILE[1] / 2) / K, Math.hypot(...TILE) / 2 / K + 40, 5, 'cả tấm')) return;      // đồi ở xa: dựng dần rồi mới chụp
+  j.todo.splice(n, 1);
   F.visible = false;        // hoa cỏ quanh Kael không vào bản đồ
   shoot(ch, K, (tile) => {
     // cửa sổ nhỏ hơn một ô thì chụp làm mấy mảnh
@@ -119,7 +122,7 @@ function shoot(ch, K, work, W, H) {
     layAll(X, Z, Math.max(W, H) / K / 2 + 20, K === NEAR);
     R.setRenderTarget(rt); R.clear(); level(() => R.render(scene, cam), 'phẳng');
     R.setRenderTarget(null); R.setViewport(0, 0, W / dpr, H / dpr);
-    output.render(R, null, rt);
+    level(() => output.render(R, null, rt));      // tấm phủ màn hình nằm ở gốc toạ độ, không tính theo cao độ chỗ Kael đứng
     R.setViewport(view);
     cx.drawImage(R.domElement, 0, size.y - H, W, H, x, y, W, H);
   }, W, H, () => { R.setRenderTarget(rt); return R.compileAsync(scene, cam); });
