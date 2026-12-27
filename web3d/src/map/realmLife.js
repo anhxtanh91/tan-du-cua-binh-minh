@@ -72,8 +72,13 @@ export class RealmLife {
     return s.name;
   }
   open(s) { return !!SaveManager.flag(`way_${s.id}`); }
+  /** Vùng còn bị chặn thì biển ở đó coi như chưa tới: bản lưu cũ lỡ mở rồi thì khoá lại, vùng mở ra phải đi tới mới dùng được. Chạy lúc vào game và mỗi khi vùng đóng mở (gates.js); "Mở mọi vùng" của F2 đang bật thì không vùng nào đóng nên không mất gì. */
+  relock() {
+    for (const s of this.signs()) if (this.open(s) && this.shut(s)) SaveManager.set_flag(`way_${s.id}`, false);
+  }
+  shut(s) { return this.ch.gates.shut(s.o.x, s.o.z); }
   unlock(s) {
-    if (this.open(s)) return false;
+    if (this.open(s) || this.shut(s)) return false;
     SaveManager.set_flag(`way_${s.id}`, true);
     this.h._play_sfx('clang', -12, 1.5);
     this.h._toast(`Đã mở khoá điểm dịch chuyển: ${this.nameOf(s)}`);
@@ -81,7 +86,7 @@ export class RealmLife {
   }
   /** Mở bản đồ để chọn nơi tới: chỉ những biển đã mở khoá và không nằm trong vùng còn bị chặn. */
   travel(here) {
-    const list = this.signs().filter((s) => s !== here && this.open(s) && !this.ch.gates.shut(s.o.x, s.o.z)).sort((a, b) => dist(a.o, here.o) - dist(b.o, here.o));
+    const list = this.signs().filter((s) => s !== here && this.open(s) && !this.shut(s)).sort((a, b) => dist(a.o, here.o) - dist(b.o, here.o));
     this.map = new TravelMap(this.ch.hud.ui, { name: this.nameOf(here), x: here.o.x, z: here.o.z }, list.map((s) => ({ name: this.nameOf(s), far: this.far(here.o, s.o), x: s.o.x, z: s.o.z, go: () => this.jump(s) })));
   }
   far(a, b) { const d = dist(a, b); return d < 950 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`; }
@@ -113,6 +118,7 @@ export class RealmLife {
   update(dt, pos, out, busy) {
     this.near = null;
     if (this.moved !== spots.version) this.resettle();
+    if (this.gated !== this.ch.gates.built && !this.ch.editor.on) { this.gated = this.ch.gates.built; this.relock(); }
     this.bosses.update(dt, pos, out);
     this.spared();
     const el = this.hud.el.style;

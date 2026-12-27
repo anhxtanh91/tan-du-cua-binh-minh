@@ -152,7 +152,7 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 - `SCENES` là các cảnh nhỏ (miếu, vườn quả, xe hỏng, phế tích...) deco.js bày dọc đường chừng 40 m một chỗ, giữa đồng chừng 100 m một chỗ.
 - `src/map/flora.js`: hoa cỏ, nấm, đá, lau sậy, hoa súng mọc theo từng ô 24 m quanh Kael, không ghi vào bản đồ; hình ở `assets/hd2d/flora.png` (8 x 8 ô, mỗi ô 48 điểm). Chém được như bụi cỏ.
 - `WorldMap.gather()` chỉ giữ trong cảnh những vật cách Kael dưới 170 m; chế độ xây dựng và lúc chụp bản đồ thì gắn lại tất cả.
-- `src/map/realmLife.js`: biển gỗ (tới gần thì mở khoá, cờ `way_<mã>`; F để mở bản đồ `src/map/travelMap.js`, chỉ hiện các biển đã mở khoá, bấm vào biển hoặc chọn bằng WASD rồi F là tới), người đi đường, việc nhờ hạ trùm (`bounty_<mã>`). `src/ch1/wildBoss.js`: trùm ngoài đồng, hạ rồi thì cờ `wild_<mã>`, quân canh cùng sào huyệt (khoá `l` của chỗ ra quái) cũng thôi quay lại.
+- `src/map/realmLife.js`: biển gỗ (tới gần thì mở khoá, cờ `way_<mã>`; biển trong vùng còn bị chặn thì khoá lại, cả với bản lưu cũ; F để mở bản đồ `src/map/travelMap.js`, chỉ hiện các biển đã mở khoá, bấm vào biển hoặc chọn bằng WASD rồi F là tới), người đi đường, việc nhờ hạ trùm (`bounty_<mã>`). `src/ch1/wildBoss.js`: trùm ngoài đồng, hạ rồi thì cờ `wild_<mã>`, quân canh cùng sào huyệt (khoá `l` của chỗ ra quái) cũng thôi quay lại.
 - `src/map/roadEvents.js`: 16 sự kiện dọc đường; đi 110 tới 210 m trên đường thì xảy ra một chuyện. Thử ngay: `__ch1.realm.events.choose = () => 'đoàn buôn'; __ch1.realm.events.walked = 999` rồi đi vài bước trên đường.
 - `Wildlife` trong `src/animals.js`: chim, quạ, vịt, sóc, thỏ, nai, bướm mọc ra quanh Kael ngoài đồng, tới gần thì bay hoặc chạy.
 
