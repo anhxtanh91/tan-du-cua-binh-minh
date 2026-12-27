@@ -586,11 +586,11 @@ export class Peacehaven extends Node3D {
       if (on && kb.get_children) {
         for (const ch of kb.get_children()) {
           if (ch.texture && String(ch.name || '').includes('Sprite3D')) {
-            ch.position = new Vector3(2.60, 0.545, -1.73);
-            ch.rotation = new Vector3(-1.38, 0, -Math.PI / 2);
+            ch.position = new Vector3(2.60, 0.625, -1.73);
+            ch.rotation = new Vector3(-0.44, 0, -Math.PI / 2);
             ch.offset = new Vector2(0, 0);
             ch.centered = true;
-            ch.pixel_size = 0.0165;
+            ch.pixel_size = 0.0175;
           }
         }
       }
