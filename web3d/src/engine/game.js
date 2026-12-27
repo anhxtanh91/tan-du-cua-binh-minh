@@ -36,6 +36,7 @@ class Game {
     this.composer.addPass(new OutputPass());
     this.post = new ShaderPass(OctoShader);
     this.composer.addPass(this.post);
+    for (const p of this.composer.passes) if (p._fsQuad) p._fsQuad._mesh.frustumCulled = false;      // tấm phủ màn hình không nằm trong thế giới, đừng nâng theo mặt đất (bend.js)
     this.ui = new UI();
     this.ui.sleep = (s) => this.wait(s);
     this.time = 0;        // giây trong game (chạy cả khi đang hội thoại)

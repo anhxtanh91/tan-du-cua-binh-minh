@@ -68,6 +68,7 @@ function groundMaterial() {
     vec2 ws = vWpos.xz;
     vec2 g2 = vec2(ws.x, -ws.y);
     vec3 nw = normalize(vNw);
+    if (dot(vBend.xy, vBend.xy) > 0.01) { nw.xz -= vBend.xy * nw.y; nw = normalize(nw); }
     vec4 w = vSoil, w2 = vSoil2;
     float steep = smoothstep(0.24, 0.42, 1.0 - nw.y);
     // mép giữa hai chất liệu lởm chởm tự nhiên, lấm tấm như mép đường làng
@@ -92,7 +93,7 @@ function groundMaterial() {
     float k3 = vMoss + j * 2.0 * step(0.001, vMoss);
     if (k3 > top) { c = texture2D(tMoss, g2 * 0.4).rgb * vec3(1.0, 1.12, 0.78); next = top; top = k3; } else next = max(next, k3);
     float edge = g >= top ? 1.0 : min(0.5 + (top - next) * 0.5, k.x >= top ? 1.0 : vOwn + j);
-    vec3 an = abs(nw); vec2 side = an.x > an.z ? vec2(vWpos.z, vWpos.y) : vec2(vWpos.x, vWpos.y);
+    vec3 an = abs(nw); vec2 side = dot(vBend.xy, vBend.xy) > 0.3 ? vec2(bend_along(vWpos.xz), vWpos.y + vBend.z) : vec2(an.x > an.z ? vWpos.z : vWpos.x, vWpos.y + vBend.z);
     if (steep + j > 0.5) { c = texture2D(tRock, (an.y > 0.86 ? g2 : side) * 0.42).rgb; edge = steep + j; }
     c *= mix(0.72, 1.0, smoothstep(0.5, 0.62, edge));
     diffuseColor.rgb = mix(c, c * vec3(0.12, 0.26, 0.28), vWet) * forest_shadow(ws);`);

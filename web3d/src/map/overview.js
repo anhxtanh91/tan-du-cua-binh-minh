@@ -2,6 +2,7 @@
 // Mảng lưới nào terrain.js đang dựng thật thì tấm ảnh chừa chỗ đó ra.
 import * as THREE from 'three';
 import { customLambert } from '../bake.js';
+import { Carpet } from './carpet.js';
 import { tex } from '../materials.js';
 import { partial } from './digmask.js';
 import { BEACH, SEA } from './sea.js';
@@ -34,20 +35,20 @@ export class Overview {
     const t = this.tex = new THREE.DataTexture(this.data, this.w, this.h, THREE.RGBAFormat, THREE.UnsignedByteType);
     t.colorSpace = THREE.SRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; partial(t);
     const X = x0 * 8, Z = z0 * 8, W = (x1 - x0) * 8, H = (z1 - z0) * 8;
-    const m = this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2).translate(X + W / 2, 0.04, Z + H / 2), customLambert(
+    const m = { material: customLambert(
       { tFar: { value: t }, uBox: { value: new THREE.Vector4(X, Z, W, H) } },
-      'vec4 far = texture2D(tFar, (vWpos.xz - uBox.xy) / uBox.zw); if (far.a < 0.02) discard; diffuseColor = vec4(far.rgb * forest_shadow(vWpos.xz), min(1., far.a * 2.));', { transparent: true }));
+      'vec4 far = texture2D(tFar, (vWpos.xz - uBox.xy) / uBox.zw); if (far.a < 0.02) discard; far.rgb = mix(far.rgb, vec3(.075, .055, .036), smoothstep(.6, .8, length(vBend.xy))); diffuseColor = vec4(far.rgb * forest_shadow(vWpos.xz), min(1., far.a * 2.));', { transparent: true }) };
     m.material.depthWrite = false; m.material.polygonOffset = true; m.material.polygonOffsetFactor = m.material.polygonOffsetUnits = -4;
     // mảng chìm trọn dưới biển thì vẽ ở đúng mực nước, để cầu tàu và thuyền không bị che: 0 là không có, sáng dần theo độ sâu
     this.wet = new Uint8Array(this.w * this.h);
     const s = this.sea = new THREE.DataTexture(this.wet, this.w, this.h, THREE.RedFormat, THREE.UnsignedByteType);
     s.minFilter = s.magFilter = THREE.NearestFilter; s.unpackAlignment = 1; partial(s);
     const srgb = (c) => new THREE.Color().setRGB(...c.map((v) => v / 255), THREE.SRGBColorSpace);
-    const o = new THREE.Mesh(m.geometry.clone().translate(0, -SEA - 0.06, 0), customLambert({ tSea: { value: s }, uBox: { value: new THREE.Vector4(X, Z, W, H) }, uLow: { value: srgb(SHALLOW) }, uDeep: { value: srgb(DEEP) } },
-      'float s = texture2D(tSea, (vWpos.xz - uBox.xy) / uBox.zw).r; if (s < 0.15) discard; diffuseColor = vec4(mix(uLow, uDeep, clamp((s - 0.35) / 0.65, 0., 1.)), 1.);'));
+    const o = customLambert({ tSea: { value: s }, uBox: { value: new THREE.Vector4(X, Z, W, H) }, uLow: { value: srgb(SHALLOW) }, uDeep: { value: srgb(DEEP) } },
+      'float s = texture2D(tSea, (vWpos.xz - uBox.xy) / uBox.zw).r; if (s < 0.15) discard; diffuseColor = vec4(mix(uLow, uDeep, clamp((s - 0.35) / 0.65, 0., 1.)), 1.);');
     // tấm đất cao hơn tấm biển 1,3 m, nhìn chếch thấy khe hở dưới mép bờ: lót một nền màu nước ở dưới cùng để khe không trắng
-    const under = new THREE.Mesh(m.geometry.clone().translate(0, -7, 0), customLambert({ uDeep: { value: srgb(DEEP) } }, 'diffuseColor = vec4(uDeep, 1.);'));
-    for (const q of [under, m, o]) { q.receiveShadow = true; q.renderOrder = -2; q.name = 'ground'; q.frustumCulled = false; q.matrixAutoUpdate = false; group.add(q); }
+    const under = customLambert({ uDeep: { value: srgb(DEEP) } }, 'diffuseColor = vec4(uDeep, 1.);');
+    for (const [y, q] of [[-7, under], [0.04, m.material], [-SEA - 0.06, o]]) new Carpet(group, [X, Z, X + W, Z + H], y, q, { look: (q) => { q.renderOrder = -2; } });
   }
   /** Vẽ mảng (cx, cz) theo các đỉnh của T; on = false: chừa trống vì ở đó có lưới thật; deep: cả mảng nằm dưới biển. */
   paint(T, cx, cz, on = true, deep = false) {

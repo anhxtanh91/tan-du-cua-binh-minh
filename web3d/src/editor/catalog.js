@@ -25,6 +25,7 @@ export const CATALOG = [
   ['Chặn đường theo cốt truyện', [
     ['Dải sương', 'sương:chắn'], ['Cầu gãy nhịp giữa', 'xây:cầu gãy'], ['Lính gác', 'người:guard1'], ['Lính gác 2', 'người:guard2'], ['Lính giáp nặng', 'người:iron_guard'], ['Đống đá hộc', 'xây:đá hộc'], ['Đèn Elf đã tắt', 'xây:đèn tắt'], ['Cờ đen', 'xây:cờ đen'], ['Thùng thuốc nổ', 'xây:thùng nổ'],
   ]],
+  ['Lối leo lên vách', [['Bậc đá', 'xây:bậc đá'], ['Đường dốc', 'xây:đường dốc']]],
   ['Vật chắn đường', [
     ['Đá tảng to', 'xây:đá tảng'], ['Đá tảng phủ rêu', 'xây:đá tảng rêu'], ['Đống đá tảng', 'xây:đống đá tảng'], ['Dãy đá chắn đường', 'xây:dãy đá 4'], ['Dãy đá chắn dài', 'xây:dãy đá 8'],
     ['Đất đá lở từ núi', 'xây:lở núi'], ['Đất đá lở từ núi, rộng', 'xây:lở núi rộng'], ['Đất đá sạt lở', 'xây:sạt lở 5'], ['Đất đá sạt lở rộng', 'xây:sạt lở 9'], ['Hố sụp', 'xây:hố sụp'], ['Đường sụp', 'xây:đường sụp'], ['Cây to đổ ngang', 'xây:cây đổ'],

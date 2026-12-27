@@ -3,6 +3,8 @@
 // Rừng ở xa hơn tầm đó vẽ bằng tán cây phẳng trên mặt đất (Canopy).
 import * as THREE from 'three';
 import { customLambert } from '../bake.js';
+import { Carpet } from './carpet.js';
+import { relief } from './relief.js';
 import { LAND, inCore } from './frontier.js';
 import { CELL } from './terrain.js';
 import { BEACH } from './sea.js';
@@ -66,6 +68,7 @@ export class Wild {
   soil(x, z, big, towns) {
     if (inCore(x, z) || x < LAND.x0 + 4 || x > LAND.x1 - 3 || z < LAND.z0 + 3 || z > LAND.z1 - 3 || towns.some((t) => within(t, x, z))) return false;
     const T = this.map.terrain, s = T.sample(x, z);
+    if (relief.on && (relief.slope(x, z, big ? 1.6 : 0.7) > (big ? 0.5 : 0.7) || relief.cuts.some(({ box: b }) => x > b[0] && x < b[2] && z > b[1] && z < b[3]) || (big && relief.views.some((v) => Math.hypot(v.x - x, v.z - z) < v.r + 1)))) return false;      // vách, lối leo; đỉnh mỏm ngắm cảnh thì để quang
     if (s && (s.wet || s.hill || s.slope > 0.8)) return false;
     const r = big ? 2.6 : 1.1;
     for (const [u, w] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) {
@@ -128,10 +131,10 @@ class Canopy {
     this.data = new Uint8Array(this.w * this.h);
     const t = this.tex = new THREE.DataTexture(this.data, this.w, this.h, THREE.RedFormat, THREE.UnsignedByteType);
     t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2).translate(LAND.x0 + W / 2, 0.06, LAND.z0 + H / 2), customLambert(
+    const m = { material: customLambert(
       { tWood: { value: t }, uBox: { value: new THREE.Vector4(LAND.x0, LAND.z0, this.w * S, this.h * S) }, uEye: { value: this.eye } },
       /* glsl */`
-      vec2 p = vWpos.xz; if (distance(p, uEye.xy) < uEye.z) discard;
+      vec2 p = vWpos.xz; if (dot(vBend.xy, vBend.xy) > 0.3 || distance(p, uEye.xy) < uEye.z) discard;
       float f = texture2D(tWood, (p - uBox.xy) / uBox.zw).r; if (f < 0.02) discard;
       vec3 c = vec3(0.045, 0.085, 0.028); float a = 0.0, px = max(fwidth(p.x), fwidth(p.y)); vec2 g = floor(p / 5.0);
       for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) {
@@ -142,10 +145,9 @@ class Canopy {
       }
       float far = smoothstep(1.6, 4.0, px); a = mix(a, f * 0.62, far); c = mix(c, vec3(0.048, 0.088, 0.028), far);
       if (a < 0.02) discard;
-      diffuseColor = vec4(c, a);`, { transparent: true }));
+      diffuseColor = vec4(c, a);`, { transparent: true }) };
     m.material.depthWrite = false; m.material.polygonOffset = true; m.material.polygonOffsetFactor = m.material.polygonOffsetUnits = -6;
-    m.renderOrder = -1.5; m.name = 'ground'; m.frustumCulled = false; m.matrixAutoUpdate = false;
-    zone.add(m);
+    new Carpet(zone, [LAND.x0, LAND.z0, LAND.x1, LAND.z1], 0.06, m.material, { far: SHOW - 14, look: (q) => { q.renderOrder = -1.5; } });
   }
   /** Ghi lại rừng theo đất đai và các thành phố bây giờ. */
   draw({ terrain: T, towns }) {

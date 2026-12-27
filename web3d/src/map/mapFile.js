@@ -1,6 +1,6 @@
 // Tệp bản đồ kèm game, ch1.bin.gz: JSON của bản đồ, trong đó các dãy số nguyên dài (đất, đồi) tách ra ghi theo cột, mỗi số là hiệu với số ngay trên nó.
 // Bố cục: độ dài phần JSON (4 byte), JSON, rồi các dãy số; trong JSON chỗ của dãy số là {$: [số cột, số hàng]}, theo đúng thứ tự.
-const LONG = 400, COLS = { run: 7, a: 6, mesa: 4 };
+const LONG = 400, COLS = { run: 7, a: 6, mesa: 4, relief: 1038 };
 
 export function encode(d) {
   const out = [], put = (v) => { v = v < 0 ? -2 * v - 1 : 2 * v; while (v > 127) { out.push((v % 128) + 128); v = Math.floor(v / 128); } out.push(v); };

@@ -1,6 +1,7 @@
 // Nạp thế giới Chương 1 đã "nướng" từ bản Godot (tests/bake_world.gd -> bake/world.json + world.bin.gz)
 // và dựng lại bằng three.js: lưới, vật liệu (kể cả các shader riêng của game), sprite, đèn, va chạm.
 import * as THREE from 'three';
+import { BEND, BEND_PARS, BEND_ROCK } from './engine/bend.js';
 import { boneMesh } from './map/bones.js';
 import { shiftVillage } from './map/village.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -119,7 +120,7 @@ export function customLambert(uniforms, body, { side = THREE.FrontSide, transpar
           vWpos = (modelMatrix * vec4(transformed, 1.0)).xyz;
         #endif`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vUv0; varying vec3 vWpos; varying vec4 vCol0; uniform float uTime;\n${decl}\n${ground ? DIG_PARS : ''}\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vUv0; varying vec3 vWpos; varying vec4 vCol0; uniform float uTime;\n${decl}\n${ground ? DIG_PARS : ''}\n${NOISE}${BEND_ROCK}`)
       .replace('#include <map_fragment>', `vec3 emis = vec3(0.0);\n${ground ? cut(ground)('vWpos') : ''}\n${body}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;');
   };
@@ -227,11 +228,12 @@ function shaderMaterial(d) {
       return m;
     }
     case 'valley_floor.gdshader': {
-      const u = { whole: { value: !!p.whole }, grass: { value: texNR(p.grass, true) }, channel: { value: !!p.channel }, coast_open: { value: !!p.coast_open }, drought: { value: P(p, 'drought', 0) }, grove_loss: { value: P(p, 'grove_loss', 0) } };
+      const u = { tCliff: { value: texNR('hd2d/octo/cliff_roots.png', true) }, whole: { value: !!p.whole }, grass: { value: texNR(p.grass, true) }, channel: { value: !!p.channel }, coast_open: { value: !!p.coast_open }, drought: { value: P(p, 'drought', 0) }, grove_loss: { value: P(p, 'grove_loss', 0) } };
       return customLambert(u, /* glsl */`
         if (!whole && !channel && vWpos.x > -32. && vWpos.x < -2. && vWpos.z > 18. && vWpos.z < 76.) discard;
         if (coast_open && vWpos.z > 43.25 && vWpos.x > -28.0) discard;
-        diffuseColor.rgb = texture2D(grass, vec2(vWpos.x, -vWpos.z) * 0.25).rgb * forest_shadow(vWpos.xz);
+        diffuseColor.rgb = texture2D(grass, vec2(vWpos.x, -vWpos.z) * 0.25).rgb;
+        diffuseColor.rgb = bend_rock(diffuseColor.rgb, tCliff, vWpos.xz, (vnoise(vWpos.xz * 1.7) - 0.5) * 0.3) * forest_shadow(vWpos.xz);
         if (channel) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19,.12,.064)*vec3(.19,.12,.064)*(.86+.4*diffuseColor.r), 1.-smoothstep(.46,.99,vCol0.g));`, { vcol: true, ground: true });
     }
     case 'stream_water.gdshader': {
@@ -281,9 +283,9 @@ function shaderMaterial(d) {
     case 'dawn_air.gdshader': {
       const h = p.hue ?? [1, 1, 1, 0.15];
       const m = new THREE.ShaderMaterial({
-        uniforms: { hue: { value: new THREE.Vector4(...h) }, phase: { value: P(p, 'phase', 0) }, mist: { value: !!p.mist }, uTime: shared.uTime },
+        uniforms: { hue: { value: new THREE.Vector4(...h) }, phase: { value: P(p, 'phase', 0) }, mist: { value: !!p.mist }, uTime: shared.uTime, ...BEND },
         transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        vertexShader: BEND_PARS + 'varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.0); w.y += bend(modelMatrix[3].xz); gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: /* glsl */`
           uniform vec4 hue; uniform float phase; uniform bool mist; uniform float uTime; varying vec2 vUv;
           void main(){
@@ -302,12 +304,12 @@ function shaderMaterial(d) {
     case 'flame_sprite.gdshader': {
       const sheet = texOf(p.sheet);
       return new THREE.ShaderMaterial({
-        uniforms: { sheet: { value: sheet }, frames: { value: P(p, 'frames', 8) }, fps: { value: P(p, 'fps', 9) }, boost: { value: P(p, 'boost', 1.35) }, uTime: shared.uTime },
+        uniforms: { sheet: { value: sheet }, frames: { value: P(p, 'frames', 8) }, fps: { value: P(p, 'fps', 9) }, boost: { value: P(p, 'boost', 1.35) }, uTime: shared.uTime, ...BEND },
         side: THREE.DoubleSide,
-        vertexShader: /* glsl */`
+        vertexShader: BEND_PARS + /* glsl */`
           varying vec2 vUv; varying vec3 vNode;
           void main(){ vUv = uv; vNode = (modelMatrix * vec4(0.,0.,0.,1.)).xyz;
-            vec4 mv = viewMatrix * vec4(vNode, 1.0); mv.xy += position.xy * vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
+            vec4 mv = viewMatrix * vec4(vNode + vec3(0., bend(vNode.xz), 0.), 1.0); mv.xy += position.xy * vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
             gl_Position = projectionMatrix * mv; }`,
         fragmentShader: /* glsl */`
           uniform sampler2D sheet; uniform float frames, fps, boost, uTime; varying vec2 vUv; varying vec3 vNode;
