@@ -1,5 +1,5 @@
 import {
-  $add, $consts, $fmt, $len, $mul, BaseMaterial3D, Color, Dict, GdObject, Image, ImageTexture, Rect2, 
+  $add, $consts, $fmt, $mul, Color, Dict, GdObject, Rect2,
   StandardMaterial3D, TAU, Tween, Vector2, Vector3,
 } from './gd.js';
 import { bagPrice, emptyBag } from './fishData.js';
@@ -63,27 +63,27 @@ export class Haldor extends GdObject {
   }
 
   ambush(i) {
-    let crab = this.q.get_ref()._spawn_enemy('village', 'river_crab', new Dict({ display_name: 'Sinh Vật Rìa Suối', max_hp: 104, dmg: 12, speed: 3.8, gold_drop: 0, sheet_path: '', bounds: new Rect2(-19, 15, 15, 10) }), $add(POINTS[i], new Vector3(0, 0, 1.32)));
-    let img = Image.create(25, 14, false, Image.FORMAT_RGBA8);
-    let rows = ['..v..v.............v..v..', '.vpb.v.............v.bpv.', 'vppbbv.............vbbppv', 'vpppbv..r.......r..vbpppv', '.vbbv..bvbbbbbbbvb..vbbv.', '..bb..bbvpppppppvbb..bb..', '...bbbvvppvvvvvppvvbbb...', '.....bvvrwvvvvvwrvvb.....', '..bbbbvvrrvvvvvrrvvbbbb..', '.bb..bbvvvvvvvvvvvbb..bb.', 'bb.bbb.bbbpppppbbb.bbb.bb', '..bb..bb.bbbbbbb.bb..bb..', '.bb..bb...........bb..bb.', '....bb.............bb....'];
-    let colors = new Dict({ v: '463364', p: '9460bc', b: '181329', r: 'ff3941', w: 'fff4c5' });
-    for (let y = 0; y < rows.size(); y++) {
-      for (let x = 0; x < $len(rows[y]); x++) {
-        if (colors.has(rows[y][x])) {
-          img.set_pixel(x, y, new Color(colors[rows[y][x]]));
-        }
-      }
-    }
-    crab._spr.texture = ImageTexture.create_from_image(img);
-    crab._spr.hframes = 1;
-    crab._spr.vframes = 1;
-    crab._spr.frame = 0;
+    let crab = this.q.get_ref()._spawn_enemy('village', 'river_crab', new Dict({
+      display_name: 'Sinh Vật Rìa Suối',
+      max_hp: 140,
+      dmg: 13,
+      speed: 3.4,
+      gold_drop: 0,
+      sheet_path: 'res://assets/boss_hd8/river_crab.png',
+      rows: 24,
+      px: 0.036,
+      tall: 2.05,
+      windup_t: 0.62,
+      cd_base: 1.55,
+      reach: 2.0,
+      hit: { kind: 'giậm', range: 2.5, r: 1.85 },
+      gore: 'cua',
+      bounds: new Rect2(-19, 15, 15, 10),
+    }), $add(POINTS[i], new Vector3(0, 0, 1.32)));
+    crab.aquatic = true;
     crab._spr.flip_h = false;
-    crab._spr.alpha_cut = 1;
-    crab._spr.pixel_size = 0.092;
-    crab._spr.offset = new Vector2(0, 7);
-    crab._spr.billboard = BaseMaterial3D.BILLBOARD_ENABLED;
-    this.h._spawn_hit_burst_3d($add(crab.global_position, $mul(Vector3.UP, 0.3)), Color.AQUA, 2, Color.WHITE, 14);
+    crab._spr.offset = new Vector2(0, 33);
+    this.h._spawn_hit_burst_3d($add(crab.global_position, $mul(Vector3.UP, 0.5)), Color.AQUA, 2.8, new Color(0.72, 0.35, 1.0), 18);
     crab.died.connect((...a) => this.defeat(...a));
   }
 
