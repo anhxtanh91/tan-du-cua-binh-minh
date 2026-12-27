@@ -585,26 +585,26 @@ export class Peacehaven extends Node3D {
       }
     }
 
-    // Create full-body, sword-free, portrait-matched volumetric Kael wake-up sprite (NO flat squashing!)
+    // Create full-body, sword-free wake-up sprite matching _player_spr (anim8/kael.png) 1:1 in height (1.19m), offset & lighting!
     const wakeSpr = new Sprite3D();
     wakeSpr.texture = load('res://assets/hd2d/kael_wake.png');
     wakeSpr.hframes = 6;
     wakeSpr.vframes = 1;
     wakeSpr.frame = 0;
-    wakeSpr.pixel_size = 0.035;
-    wakeSpr.offset = new Vector2(0, 27);
-    wakeSpr.shaded = false;
+    wakeSpr.pixel_size = 0.0175;
+    wakeSpr.offset = new Vector2(0, 54);
+    wakeSpr.shaded = true;
     wakeSpr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST;
     wakeSpr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD;
     wakeSpr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON;
-    wakeSpr.position = new Vector3(2.42, 0.34, -1.78);
+    wakeSpr.position = new Vector3(2.48, 0.41, -1.72);
     brRoot.add_child(wakeSpr);
 
     const riftLight = new OmniLight3D();
     riftLight.light_color = new Color(0.76, 0.24, 1.0);
     riftLight.light_energy = 0;
     riftLight.omni_range = 4.2;
-    riftLight.position = new Vector3(2.05, 0.95, -1.05);
+    riftLight.position = new Vector3(1.62, 0.85, -0.82);
     brRoot.add_child(riftLight);
 
     const wait = (s) => this.get_tree().create_timer(s).timeout;
@@ -613,7 +613,7 @@ export class Peacehaven extends Node3D {
     this._hud?.ui?.cinemaBars?.(true, 0.05);
     this._cam_target = $sub($add(ZONE_OFFSETS.backroom, new Vector3(2.25, 0.78, -1.68)), this._cam_look_add);
     this._cam.position = $add(this._cam_target, this._cam_offset);
-    this._frame_shot($add(ZONE_OFFSETS.backroom, new Vector3(1.98, 0.78, -1.62)), 1.75);
+    this._frame_shot($add(ZONE_OFFSETS.backroom, new Vector3(2.02, 0.78, -1.58)), 1.75);
     const fadeIn = this.create_tween();
     fadeIn.tween_property(this._fade_rect, 'color:a', 0, 1.5);
     this._play_sfx('drip', -6, 0.9);
@@ -621,36 +621,36 @@ export class Peacehaven extends Node3D {
 
     // Gentle chest-breathing rise while asleep against pillow
     const b1 = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT);
-    b1.tween_property(wakeSpr, 'position:y', 0.37, 0.65);
+    b1.tween_property(wakeSpr, 'position:y', 0.44, 0.65);
     await b1.finished;
     const b2 = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT);
-    b2.tween_property(wakeSpr, 'position:y', 0.34, 0.60);
+    b2.tween_property(wakeSpr, 'position:y', 0.41, 0.60);
     await b2.finished;
 
-    // Beat 2: Jolts awake -> swings to front edge of bed -> violet Rift pulse erupts on left forearm!
+    // Beat 2: Jolts awake -> swings smoothly to front edge of bed -> violet Rift pulse erupts on left forearm!
     wakeSpr.frame = 1;
-    wakeSpr.position = new Vector3(2.40, 0.39, -1.75);
+    wakeSpr.position = new Vector3(2.46, 0.42, -1.70);
     this._play_sfx('hiss', -8, 0.75);
     this._shake(0.14, 0.22);
     await wait(0.55);
 
     if (kb != null) kb.visible = false;
     wakeSpr.frame = 2;
-    this._frame_shot($add(ZONE_OFFSETS.backroom, new Vector3(1.82, 0.74, -1.16)), 0.72);
+    this._frame_shot($add(ZONE_OFFSETS.backroom, new Vector3(1.82, 0.68, -1.04)), 0.72);
     const sitTw = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT);
-    sitTw.tween_property(wakeSpr, 'position', new Vector3(1.85, 0.28, -1.04), 0.42);
+    sitTw.tween_property(wakeSpr, 'position', new Vector3(1.85, 0.12, -0.94), 0.42);
     await sitTw.finished;
     await wait(0.32);
 
     // Painful Rift corruption pulse straight off Kael's bandaged left forearm!
     wakeSpr.frame = 3;
-    riftLight.position = new Vector3(1.62, 0.92, -0.82);
+    riftLight.position = new Vector3(1.58, 0.78, -0.78);
     riftLight.light_energy = 2.6;
     this._play_sfx('glitch', -4, 0.85);
     this._shake(0.30, 0.40);
     this._flash(new Color(0.36, 0.06, 0.56, 0.48), 0.42);
-    const armPos = $add(ZONE_OFFSETS.backroom, new Vector3(1.58, 0.96, -0.92));
-    this._spawn_hit_burst_3d(armPos, new Color(1.35, 0.45, 1.85, 1), 2.0, new Color(0.76, 0.28, 1.0), 14);
+    const armPos = $add(ZONE_OFFSETS.backroom, new Vector3(1.58, 0.76, -0.84));
+    this._spawn_hit_burst_3d(armPos, new Color(1.35, 0.45, 1.85, 1), 1.8, new Color(0.76, 0.28, 1.0), 14);
     if (this._hud != null && this._hud.has_method('blink_rot')) this._hud.blink_rot(3.4);
     const ltDecay = this.create_tween();
     ltDecay.tween_property(riftLight, 'light_energy', 0.45, 0.75);
@@ -662,7 +662,7 @@ export class Peacehaven extends Node3D {
       ['???', 'Đầu trống rỗng... chẳng nhớ được gì cả. Đây là đâu...?'],
     ]);
 
-    // Beat 4: Rise off the bed edge -> step down onto wooden floor -> walk cautiously to stool
+    // Beat 4: Rise off the bed edge -> step down onto wooden floor (exact 1:1 height & lighting match!)
     const ltOff = this.create_tween();
     ltOff.tween_property(riftLight, 'light_energy', 0, 0.4);
     wakeSpr.frame = 4;
@@ -671,9 +671,9 @@ export class Peacehaven extends Node3D {
     await stepTw.finished;
     this._play_sfx('clang', -14, 0.52);
     wakeSpr.frame = 5;
-    await wait(0.45);
+    await wait(0.42);
 
-    // Seamless handoff to Kael's 8-direction walk sprite moving right toward bedside stool
+    // Seamless 1:1 handoff to Kael's 8-direction walk sprite moving right toward bedside stool
     const floorStart = $add(ZONE_OFFSETS.backroom, new Vector3(1.85, 0.05, -0.68));
     const stoolStand = $add(ZONE_OFFSETS.backroom, new Vector3(0.90, 0.05, -1.05));
     this._player.position = floorStart.copy();
@@ -1102,6 +1102,7 @@ export class Peacehaven extends Node3D {
       spr.texture = $c(n.base_tex);
       spr.vframes = 16;
     }
+    spr.flip_h = false;
     spr.frame_coords = new Vector2i(0, $int(n.dir));
     if (!$eq(this._player_spr.texture, this._kael_walk_tex)) {
       this._player_spr.texture = this._kael_walk_tex;
@@ -2420,6 +2421,7 @@ export class Peacehaven extends Node3D {
         let is_mv = n.get('moving', false);
         let row_i = is_mv ? ($int(n.dir) + 8) : $int(n.dir);
         let fps = is_mv ? 11.5 : 5.8;
+        spr.flip_h = false;
         spr.frame_coords = new Vector2i($int(floor((this._time_acc + ph) * fps)) % 12, row_i);
       }
       let marker = this._quest_texture($str(n.id));
@@ -2950,6 +2952,7 @@ export class Peacehaven extends Node3D {
       spr.vframes = $idiv(tex.get_height(), 64);
     }
     let f = $int(floor((this._time_acc + ph) * fps)) % 12;
+    spr.flip_h = false;
     spr.frame_coords = new Vector2i(f, row);
     // Tia lửa khi búa nện xuống đe / rìu bổ vào củi
     if ((striking || tex === ext) && (act === 'hammer' || act === 'chop') && f === 7 && $int(n.last_f) !== 7 && $str(n.zone) === this._cur_zone) {

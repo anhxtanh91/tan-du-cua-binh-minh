@@ -72,18 +72,31 @@ def find_art(prefix: str) -> str:
 # ---------------------------------------------------------------------------
 # 1. Border-BFS Magenta Chroma Key + Fringe Cleanup
 # ---------------------------------------------------------------------------
-def remove_magenta_bg(img: Image.Image) -> Image.Image:
+def remove_magenta_bg(img: Image.Image, allow_purple_fx: bool = False) -> Image.Image:
     rgba = img.convert("RGBA")
     arr = np.array(rgba, dtype=np.int16)
     h, w, _ = arr.shape
     r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
 
-    is_mag = (
-        (r > 155) & (b > 155) & (g < 130)
-        & ((r - g) > 55) & ((b - g) > 55)
-        & (np.abs(r - b) < 75)
-    )
-    is_pure_mag = (r > 200) & (b > 200) & (g < 75) & (np.abs(r - b) < 50)
+    # True chroma magenta has R ≈ B >> G (violet armor/spells have B > R + 25; skin has R > B + 35)
+    if allow_purple_fx:
+        is_mag = (
+            (r > 155) & (b > 150) & (g < 115)
+            & ((r - g) > 55) & ((b - g) > 55)
+            & (np.abs(r - b) < 62)
+        )
+        is_pure_mag = (r > 195) & (b > 190) & (g < 80) & (np.abs(r - b) < 48)
+    else:
+        is_mag = (
+            (r > 118) & (b > 105) & (g < 138)
+            & ((r - g) > 30) & ((b - g) > 26)
+            & (np.abs(r - b) < 72)
+        )
+        is_pure_mag = (
+            (r > 142) & (b > 128)
+            & ((r - g) > 48) & ((b - g) > 40)
+            & (np.abs(r - b) < 62)
+        )
 
     bg = np.zeros((h, w), dtype=bool)
     q = deque()
@@ -124,7 +137,7 @@ def remove_magenta_bg(img: Image.Image) -> Image.Image:
     out = np.array(rgba, dtype=np.uint8)
     out[bg, 3] = 0
 
-    for _ in range(2):
+    for _ in range(3):
         alpha = out[:, :, 3] > 0
         adj_bg = np.zeros((h, w), dtype=bool)
         adj_bg[1:, :] |= ~alpha[:-1, :]
@@ -132,12 +145,31 @@ def remove_magenta_bg(img: Image.Image) -> Image.Image:
         adj_bg[:, 1:] |= ~alpha[:, :-1]
         adj_bg[:, :-1] |= ~alpha[:, 1:]
         rr, gg, bb = out[:, :, 0].astype(np.int16), out[:, :, 1].astype(np.int16), out[:, :, 2].astype(np.int16)
-        hard = alpha & adj_bg & (rr > 140) & (bb > 140) & ((rr - gg) > 45) & ((bb - gg) > 45)
+        hard = alpha & adj_bg & (rr > 118) & (bb > 102) & ((rr - gg) > 34) & ((bb - gg) > 28) & (np.abs(rr - bb) < 70)
+        if allow_purple_fx:
+            hard &= (rr > 160) & (bb > 155) & (gg < 100)
         out[hard, 3] = 0
-        soft = (out[:, :, 3] > 0) & adj_bg & ((rr - gg) > 16) & ((bb - gg) > 16) & (bb > 80)
-        out[soft, 0], out[soft, 1], out[soft, 2] = 44, 28, 22
+        soft = (out[:, :, 3] > 0) & adj_bg & ((rr - gg) > 14) & ((bb - gg) > 12) & (bb > 62) & (np.abs(rr - bb) < 75)
+        if allow_purple_fx:
+            soft &= (np.abs(rr - bb) < 48)
+        # Neutralize magenta spill to dark warm-charcoal outline instead of leaving pink fringe
+        if soft.any():
+            slum = ((rr[soft] * 3 + gg[soft] * 6 + bb[soft]) // 10).clip(20, 72)
+            out[soft, 0] = (slum * 105 // 100).clip(0, 255).astype(np.uint8)
+            out[soft, 1] = (slum * 92 // 100).clip(0, 255).astype(np.uint8)
+            out[soft, 2] = (slum * 84 // 100).clip(0, 255).astype(np.uint8)
 
-    # Remove tiny stray dust specs
+    # Also neutralize any isolated interior dark-magenta pixel on tool/staff edges (non-violet-FX characters)
+    if not allow_purple_fx:
+        rr, gg, bb = out[:, :, 0].astype(np.int16), out[:, :, 1].astype(np.int16), out[:, :, 2].astype(np.int16)
+        int_mag = (out[:, :, 3] > 0) & ((rr - gg) > 24) & ((bb - gg) > 20) & (rr > 88) & (bb > 80) & (np.abs(rr - bb) < 62)
+        if int_mag.any():
+            slum = ((rr[int_mag] * 3 + gg[int_mag] * 6 + bb[int_mag]) // 10).clip(28, 120)
+            out[int_mag, 0] = (slum * 102 // 100).clip(0, 255).astype(np.uint8)
+            out[int_mag, 1] = (slum * 94 // 100).clip(0, 255).astype(np.uint8)
+            out[int_mag, 2] = (slum * 86 // 100).clip(0, 255).astype(np.uint8)
+
+    # Remove tiny stray dust specs AND neighbor-cell weapon tips touching the crop border (e.g. thrain hammer in boy)
     alpha = out[:, :, 3] > 0
     visited = np.zeros((h, w), dtype=bool)
     comps = []
@@ -148,9 +180,15 @@ def remove_magenta_bg(img: Image.Image) -> Image.Image:
         comp = []
         dq = deque([(y0, x0)])
         visited[y0, x0] = True
+        min_x = max_x = x0
+        min_y = max_y = y0
         while dq:
             cy, cx = dq.popleft()
             comp.append((cy, cx))
+            if cx < min_x: min_x = cx
+            if cx > max_x: max_x = cx
+            if cy < min_y: min_y = cy
+            if cy > max_y: max_y = cy
             for dy in (-1, 0, 1):
                 for dx in (-1, 0, 1):
                     if dy == 0 and dx == 0:
@@ -159,18 +197,27 @@ def remove_magenta_bg(img: Image.Image) -> Image.Image:
                     if 0 <= ny < h and 0 <= nx < w and alpha[ny, nx] and not visited[ny, nx]:
                         visited[ny, nx] = True
                         dq.append((ny, nx))
-        comps.append(comp)
+        comps.append((comp, min_x, min_y, max_x, max_y))
     if comps:
-        max_len = max(len(c) for c in comps)
+        main_comp, m_x0, m_y0, m_x1, m_y1 = max(comps, key=lambda c: len(c[0]))
+        max_len = len(main_comp)
         min_keep = max(18, int(max_len * 0.008))
-        for c in comps:
-            if len(c) < min_keep:
-                for cy, cx in c:
+        for comp, cx0, cy0, cx1, cy1 in comps:
+            touches_edge = (cx0 <= 1 or cx1 >= w - 2 or cy0 <= 1 or cy1 >= h - 2)
+            # Disconnected edge fragment far from the main body (neighbor sprite bleed)
+            x_gap = max(0, max(cx0 - m_x1, m_x0 - cx1))
+            y_gap = max(0, max(cy0 - m_y1, m_y0 - cy1))
+            is_bleed = touches_edge and len(comp) < max_len * 0.28 and (x_gap > w * 0.05 or y_gap > h * 0.05)
+            if len(comp) < min_keep or is_bleed:
+                for cy, cx in comp:
                     out[cy, cx, 3] = 0
 
     res = Image.fromarray(out, "RGBA")
     bbox = res.getbbox()
     return res.crop(bbox) if bbox else res
+
+
+PURPLE_FX_NAMES = {"lyra_dark", "knight", "necromancer", "mushroom", "imp", "boss_lyra", "boss_clara", "malakor", "bc_cast", "bc_lunge", "bl_cast", "bl_wave", "m_idle", "m_up", "m_cleave", "m_slam"}
 
 
 def extract_grid(sheet_path: str, cols: int, rows: int, names: list[str]) -> dict[str, Image.Image]:
@@ -186,14 +233,14 @@ def extract_grid(sheet_path: str, cols: int, rows: int, names: list[str]) -> dic
         y0 = int(round(r * ch + ch * 0.008))
         x1 = int(round((c + 1) * cw - cw * 0.008))
         y1 = int(round((r + 1) * ch - ch * 0.008))
-        out[name] = remove_magenta_bg(im.crop((x0, y0, x1, y1)))
+        out[name] = remove_magenta_bg(im.crop((x0, y0, x1, y1)), allow_purple_fx=(name in PURPLE_FX_NAMES))
     return out
 
 
 # ---------------------------------------------------------------------------
 # 2. Crisp Pixel-Art Scaling, Back-View & VFX Primitives
 # ---------------------------------------------------------------------------
-def fit_pixel_sprite(src: Image.Image, target_h: int, max_w: int) -> Image.Image:
+def fit_pixel_sprite(src: Image.Image, target_h: int, max_w: int, allow_purple_fx: bool = False) -> Image.Image:
     sw, sh = src.size
     if sw == 0 or sh == 0:
         return Image.new("RGBA", (1, 1), (0, 0, 0, 0))
@@ -222,8 +269,13 @@ def fit_pixel_sprite(src: Image.Image, target_h: int, max_w: int) -> Image.Image
     adj_bg[:, 1:] |= ~alpha[:, :-1]
     adj_bg[:, :-1] |= ~alpha[:, 1:]
     rr, gg, bb = arr[:, :, 0].astype(np.int16), arr[:, :, 1].astype(np.int16), arr[:, :, 2].astype(np.int16)
-    spill = alpha & adj_bg & ((rr - gg) > 28) & ((bb - gg) > 28) & (rr > 100) & (bb > 100)
-    arr[spill, 0], arr[spill, 1], arr[spill, 2] = 42, 26, 20
+    if not allow_purple_fx:
+        spill = alpha & ((rr - gg) > 26) & ((bb - gg) > 22) & (rr > 72) & (bb > 64) & (np.abs(rr - bb) < 82)
+        if spill.any():
+            slum = ((rr[spill] * 3 + gg[spill] * 6 + bb[spill]) // 10).clip(28, 72)
+            arr[spill, 0] = (slum * 102 // 100).clip(0, 255).astype(np.uint8)
+            arr[spill, 1] = (slum * 94 // 100).clip(0, 255).astype(np.uint8)
+            arr[spill, 2] = (slum * 86 // 100).clip(0, 255).astype(np.uint8)
     lum = (rr * 3 + gg * 6 + bb) // 10
     be = alpha & adj_bg & (lum > 150)
     arr[be, 0] = (arr[be, 0].astype(np.int16) * 48 // 100).clip(0, 255)
@@ -232,64 +284,146 @@ def fit_pixel_sprite(src: Image.Image, target_h: int, max_w: int) -> Image.Image
     return Image.fromarray(arr, "RGBA")
 
 
-def make_back_view(front: Image.Image, kind: str = "humanoid") -> Image.Image:
-    """Create a clean back view matching hair/hood/helmet WITHOUT touching weapons, staffs, or wings!"""
+HAT_NPCS = {"farmer", "orin", "merchant", "bard", "doran", "boy2", "oldman", "tide"}
+HELMET_NPCS = {"guard", "guard1", "guard2", "hq_g1", "hq_g2", "pg1", "pg2", "knight", "iron_guard"}
+HOODED_NPCS = {"mage", "aldous", "toma", "walker", "vex", "ranger"}
+
+
+def make_back_view(front: Image.Image, kind: str = "humanoid", name: str = "") -> Image.Image:
+    """Create a clean back view matching hair/hood/helmet/hat WITHOUT smearing over the neck, chest, or weapons!"""
     arr = np.array(front, dtype=np.uint8).copy()
     h, w, _ = arr.shape
     alpha = arr[:, :, 3] > 0
 
     if kind in ("humanoid", "robed"):
-        # Measure actual head center from y=14%..26%
-        hy_sample = min(h - 1, int(h * 0.20))
-        row_xs = np.where(alpha[hy_sample])[0]
-        # Ignore thin distant weapon pixels (keep largest contiguous span at head height)
-        if len(row_xs) >= 4:
+        # Measure actual central head span (ignore distant staffs/weapons!)
+        y_head_top = max(0, int(h * 0.04))
+        y_head_bot = min(h, int(h * 0.34))
+        head_centers, head_halfs = [], []
+        head_mask = np.zeros((h, w), dtype=bool)
+        for y in range(y_head_top, y_head_bot):
+            row_xs = np.where(alpha[y])[0]
+            if len(row_xs) < 3:
+                continue
             splits = np.where(np.diff(row_xs) > 2)[0] + 1
             runs = np.split(row_xs, splits)
-            head_run = max(runs, key=len)
-            h_cx = (head_run[0] + head_run[-1]) * 0.5
-            h_r = (head_run[-1] - head_run[0]) * 0.40
+            run = max(runs, key=len)
+            # Only trust runs reasonably near image midline or broad enough to be a head
+            if len(run) >= max(4, int(w * 0.14)):
+                head_mask[y, run[0]:run[-1] + 1] = alpha[y, run[0]:run[-1] + 1]
+                head_centers.append((run[0] + run[-1]) * 0.5)
+                head_halfs.append((run[-1] - run[0]) * 0.5)
+
+        if head_centers:
+            h_cx = float(np.median(head_centers))
+            h_r = float(np.median(head_halfs))
         else:
             h_cx, h_r = w * 0.5, w * 0.25
 
-        # Sample hair/helmet/hood color from crown strictly inside head span
-        ty0, ty1 = max(1, int(h * 0.05)), max(3, int(h * 0.20))
-        xs_mask = (np.arange(w) >= h_cx - h_r) & (np.arange(w) <= h_cx + h_r)
-        top_region = arr[ty0:ty1, xs_mask, :3][alpha[ty0:ty1, xs_mask]]
-        if len(top_region) > 0:
-            non_dark = top_region[top_region.mean(axis=1) > 40]
-            hair_col = np.median(non_dark if len(non_dark) > 4 else top_region, axis=0)
+        # Detect true FACE skin pixels strictly inside the head region (y=12%..34% — stops BEFORE collar/chest!)
+        rr = arr[:, :, 0].astype(np.int16)
+        gg = arr[:, :, 1].astype(np.int16)
+        bb = arr[:, :, 2].astype(np.int16)
+        is_skin = (
+            head_mask
+            & (rr > 132) & (gg > 84)
+            & ((rr - gg) > 16) & ((rr - bb) > 32)
+            & (gg >= bb - 6)
+        )
+        # Keep only skin pixels within horizontal head radius
+        xs_grid = np.arange(w)[None, :]
+        ys_grid = np.arange(h)[:, None]
+        face_band = (ys_grid >= int(h * 0.12)) & (ys_grid <= int(h * 0.34)) & (np.abs(xs_grid - h_cx) <= h_r * 0.92)
+        face_skin = is_skin & face_band
+
+        if face_skin.sum() >= 6:
+            fy_list, fx_list = np.where(face_skin)
+            fy0 = max(int(h * 0.11), int(np.percentile(fy_list, 5)) - 1)
+            fy1 = min(int(h * 0.34), int(np.percentile(fy_list, 95)) + 1)
+            fx0 = max(0, int(np.percentile(fx_list, 5)) - 1)
+            fx1 = min(w - 1, int(np.percentile(fx_list, 95)) + 1)
         else:
-            hair_col = np.array([92.0, 62.0, 44.0])
+            fy0, fy1 = int(h * 0.15), int(h * 0.31)
+            fx0 = max(0, int(h_cx - h_r * 0.62))
+            fx1 = min(w - 1, int(h_cx + h_r * 0.62))
 
-        # Paint back of hair/hood ONLY over the central face oval (never over weapons/ears!)
-        fy0, fy1 = int(h * 0.16), int(h * 0.41)
-        for y in range(fy0, min(fy1, h)):
-            t = (y - fy0) / max(1, fy1 - fy0)
-            shade = 1.06 - 0.34 * t
-            hw = max(1.0, h_r * (1.0 - 0.14 * (t * t)))
-            for x in range(max(0, int(h_cx - hw)), min(w, int(h_cx + hw) + 1)):
-                if not alpha[y, x]:
-                    continue
-                dx = abs(x - h_cx) / hw
-                cyl = 1.0 - 0.22 * (dx * dx)
-                strand = 0.92 + 0.14 * (((x * 3 + y) % 5) / 4.0)
-                if t > 0.85 and arr[y, x, :3].mean() < 55:
-                    continue
-                arr[y, x, :3] = np.clip(hair_col * shade * cyl * strand, 22, 244).astype(np.uint8)
+        # Clamp strictly so hair/helmet back NEVER covers the shirt/apron/neck!
+        fy1 = min(fy1, int(h * 0.35))
+        if fy1 <= fy0:
+            fy1 = fy0 + 3
 
-        # Slightly shade front chest emblem/buttons so back tunic reads cleanly
-        my0, my1 = int(h * 0.45), int(h * 0.68)
-        mid_pix = arr[my0:my1, xs_mask, :3][alpha[my0:my1, xs_mask]]
+        # Choose authentic back-of-head material color (NO straw-hat smear over farmer face!)
+        if name in HAT_NPCS:
+            # Dark hair under brim for hatted villagers (except white-haired oldman)
+            hair_col = np.array([175.0, 170.0, 162.0]) if name == "oldman" else np.array([76.0, 56.0, 42.0])
+        elif name in HELMET_NPCS:
+            # Brushed steel/iron helmet back color sampled from crown
+            sample_y0, sample_y1 = max(1, int(h * 0.04)), max(3, fy0)
+            xm = (np.arange(w) >= h_cx - h_r * 0.65) & (np.arange(w) <= h_cx + h_r * 0.65)
+            top_pix = arr[sample_y0:sample_y1, xm, :3][alpha[sample_y0:sample_y1, xm]]
+            non_dark = top_pix[top_pix.mean(axis=1) > 45] if len(top_pix) else top_pix
+            hair_col = np.median(non_dark if len(non_dark) > 4 else top_pix, axis=0) if len(top_pix) else np.array([118.0, 124.0, 134.0])
+        else:
+            # Sample hair / hood color strictly from crown ABOVE face (never from face/beard/collar!)
+            sample_y0, sample_y1 = max(1, int(h * 0.03)), max(int(h * 0.08), fy0)
+            xm = (np.arange(w) >= h_cx - h_r * 0.72) & (np.arange(w) <= h_cx + h_r * 0.72)
+            top_pix = arr[sample_y0:sample_y1, xm, :3][alpha[sample_y0:sample_y1, xm]]
+            if len(top_pix) > 0:
+                lum = top_pix.mean(axis=1)
+                non_dark = top_pix[(lum > 36) & (lum < 238)]
+                hair_col = np.median(non_dark if len(non_dark) > 3 else top_pix, axis=0)
+            else:
+                hair_col = np.array([86.0, 58.0, 42.0])
+
+        # Paint rounded organic back of head ONLY inside face ellipse (zero plank stripes!)
+        fcx = 0.5 * (fx0 + fx1)
+        fhw = max(2.2, 0.54 * (fx1 - fx0) + 1.0)
+        fhh = max(2.0, fy1 - fy0)
+        for y in range(fy0, fy1 + 1):
+            t = (y - fy0) / fhh  # 0 = crown edge, 1 = bottom nape line
+            # Rounded inward curve near bottom nape so head looks sculptural, not boxy!
+            hw_y = fhw * (1.0 - 0.30 * (t * t) if t > 0.45 else 1.0)
+            shade = 0.96 - 0.28 * (t ** 1.3)
+            for x in range(max(0, int(math.floor(fcx - hw_y))), min(w, int(math.ceil(fcx + hw_y)) + 1)):
+                if not head_mask[y, x] or not alpha[y, x]:
+                    continue
+                # Preserve dark crisp outer pixel outlines
+                cur_lum = float(arr[y, x, :3].mean())
+                if cur_lum < 34 and (t > 0.80 or abs(x - fcx) > hw_y * 0.78):
+                    continue
+                dx = (x - fcx) / max(1.0, hw_y)
+                cyl = 1.0 - 0.24 * (dx * dx)
+                # Subtle organic hair tuft dither (gentle +/- 6%, NOT harsh vertical bars!)
+                tuft = 0.95 + 0.09 * math.sin(x * 1.9 + y * 0.55)
+                if name in HELMET_NPCS:
+                    # Smooth brushed steel specular arc across helmet back
+                    spec = 1.18 if abs(dx + 0.18) < 0.28 and 0.15 < t < 0.65 else 1.0
+                    c_out = hair_col * shade * cyl * spec
+                elif name in HOODED_NPCS:
+                    fold = 0.90 + 0.16 * (1.0 - abs(dx))
+                    c_out = hair_col * shade * fold
+                else:
+                    c_out = hair_col * shade * cyl * tuft
+                # Crisp soft rim at nape bottom
+                if y == fy1:
+                    c_out *= 0.74
+                arr[y, x, :3] = np.clip(c_out, 20, 240).astype(np.uint8)
+
+        # Slightly mute bright front chest emblems/buttons/apron ties so back torso reads naturally
+        my0, my1 = int(h * 0.40), int(h * 0.68)
+        xm_b = (np.arange(w) >= h_cx - h_r * 0.80) & (np.arange(w) <= h_cx + h_r * 0.80)
+        mid_pix = arr[my0:my1, xm_b, :3][alpha[my0:my1, xm_b]]
         if len(mid_pix) > 0:
-            non_dark = mid_pix[mid_pix.mean(axis=1) > 42]
+            non_dark = mid_pix[mid_pix.mean(axis=1) > 40]
             back_col = np.median(non_dark if len(non_dark) > 4 else mid_pix, axis=0)
             for y in range(my0, min(my1, h)):
-                for x in range(max(0, int(h_cx - h_r * 0.85)), min(w, int(h_cx + h_r * 0.85) + 1)):
-                    if alpha[y, x] and arr[y, x, :3].mean() > 50:
-                        arr[y, x, :3] = np.clip(arr[y, x, :3] * 0.55 + back_col * 0.40, 20, 236).astype(np.uint8)
+                for x in range(max(0, int(h_cx - h_r * 0.80)), min(w, int(h_cx + h_r * 0.80) + 1)):
+                    if alpha[y, x] and arr[y, x, :3].mean() > 48:
+                        # Blend softly (keep clothing color identity, mute buttons/skin neck v-necks)
+                        is_chest_skin = (rr[y, x] > 140) and (rr[y, x] - bb[y, x] > 35)
+                        w_back = 0.85 if is_chest_skin else 0.36
+                        arr[y, x, :3] = np.clip(arr[y, x, :3] * (1.0 - w_back) + back_col * w_back * 0.88, 20, 236).astype(np.uint8)
     else:
-        # Subtle rear rim darkening for creatures/animals (never flattens silhouette!)
         arr[:, :, :3] = np.clip(arr[:, :, :3].astype(np.float32) * 0.88, 0, 255).astype(np.uint8)
 
     return Image.fromarray(arr, "RGBA")
@@ -366,128 +500,311 @@ def draw_diamond_glint(canvas: Image.Image, cx: int, cy: int, radius: int, color
 # ---------------------------------------------------------------------------
 # 3. Clean Intact-Weapon & Proper-Species Frame Animators (ZERO Sliced Weapons!)
 # ---------------------------------------------------------------------------
+def _detect_body_span(alpha: np.ndarray, y_row: int, fallback_cx: float, fallback_hw: float) -> tuple[float, float]:
+    """Find the central contiguous body run at y_row, ignoring detached distant weapons/staffs."""
+    h, w = alpha.shape
+    y_c = max(0, min(h - 1, y_row))
+    xs = np.where(alpha[y_c])[0]
+    if len(xs) < 3:
+        return fallback_cx, fallback_hw
+    splits = np.where(np.diff(xs) > 2)[0] + 1
+    runs = np.split(xs, splits)
+    # Prefer the widest run close to fallback_cx
+    best = max(runs, key=lambda r: len(r) - abs(0.5 * (r[0] + r[-1]) - fallback_cx) * 0.35)
+    return 0.5 * (best[0] + best[-1]), max(3.0, 0.5 * (best[-1] - best[0]))
+
+
+def _paste_sheared_rows(canvas: Image.Image, src_arr: np.ndarray, px: int, py: int, dx_fn, shade_mult: float = 1.0, dy_offset: int = 0) -> None:
+    """Paste scanline-by-scanline with smooth integer shear & optional depth shading (ZERO cracks, crisp 1:1 pixel art!)."""
+    sh, sw, _ = src_arr.shape
+    cw, ch = canvas.size
+    dst = np.array(canvas, dtype=np.uint8)
+    for y in range(sh):
+        row = src_arr[y]
+        if not (row[:, 3] > 0).any():
+            continue
+        dy = y + py + dy_offset
+        if dy < 0 or dy >= ch:
+            continue
+        ox = int(round(dx_fn(y)))
+        xs = np.where(row[:, 3] > 0)[0]
+        if len(xs) == 0:
+            continue
+        for x in xs:
+            dx = x + px + ox
+            if 0 <= dx < cw:
+                if shade_mult < 0.999:
+                    dst[dy, dx, 0] = int(row[x, 0] * shade_mult)
+                    dst[dy, dx, 1] = int(row[x, 1] * shade_mult)
+                    dst[dy, dx, 2] = int(row[x, 2] * shade_mult)
+                    dst[dy, dx, 3] = 255
+                else:
+                    dst[dy, dx] = row[x]
+    canvas.paste(Image.fromarray(dst, "RGBA"), (0, 0))
+
+
 def anim_humanoid_frame(base: Image.Image, cs: tuple[int, int], foot_y: int, dir8: int, f: int, n: int, mode: str, kind: str = "humanoid") -> Image.Image:
     """
-    Weapon-safe articulated animation:
-      - Upper body + arms + head + weapons/lanterns/staffs stay 100% INTACT (ZERO floating broken blades!)
-      - Only the bottom leg/foot region (below 74% height, constrained to inner body span so long staffs/spears
-        on the outer side stay attached!) articulates left vs right during walk/run!
+    TRUE continuous crack-free humanoid skeletal rig:
+      - Joint hierarchy: Pelvis (hip_y) -> Knees (knee_y) -> Boots (sh-1), Waist (waist_y) -> Shoulders -> Head
+      - 5-row continuous pelvis overlap + crotch bridge so ZERO horizontal gaps/cracks EVER appear at hip, waist, or neck!
+      - Weapon-safe central leg detection: staffs, spears, halberds, pitchforks & lanterns stay 100% locked to upper body!
+      - Waist-pivoted continuous affine forward lean (zero broken NEAREST rotate pinholes!).
+      - Robed characters use smooth row-wise sine cloth wave (NEVER sliced horizontally!).
       - Head & body ALWAYS face the exact same direction!
     """
     phase = 2.0 * math.pi * f / n
     s = math.sin(phase)
     c = math.cos(phase)
-    sw, sh = base.size
+    arr = np.array(base.convert("RGBA"), dtype=np.uint8)
+    sh, sw, _ = arr.shape
+    alpha = arr[:, :, 3] > 0
+    cw, ch = cs
+
     dir_sign = -1 if dir8 in (1, 2, 3) else (1 if dir8 in (5, 6, 7) else 0)
     is_side = dir8 in (2, 6)
     is_diag = dir8 in (1, 3, 5, 7)
+    is_back = dir8 in (3, 4, 5)
+
+    # Measure TRUE central pelvis/hip & waist centerline (ignoring protruding side weapons!)
+    mid_cx, mid_hw = _detect_body_span(alpha, int(sh * 0.60), sw * 0.5, sw * 0.30)
+    hip_cx, hip_hw = _detect_body_span(alpha, int(sh * 0.72), mid_cx, mid_hw)
+    hip_y = max(6, int(round(sh * 0.69)))
+    waist_y = max(4, int(round(sh * 0.56)))
+    knee_y = min(sh - 2, max(hip_y + 2, int(round(sh * 0.84))))
+
+    px = (cw - sw) // 2
+    py = foot_y - sh
 
     if mode == "idle":
-        # Gentle organic chest breathe + subtle head/upper-body rise (feet planted solidly!)
-        split_y = max(4, int(sh * 0.72))
-        upper = base.crop((0, 0, sw, split_y))
-        lower = base.crop((0, split_y, sw, sh))
-        breath_y = -1 if s > 0.45 else 0
-        cv = Image.new("RGBA", cs, (0, 0, 0, 0))
-        px = (cs[0] - sw) // 2
-        py = foot_y - sh
-        cv.paste(lower, (px, py + split_y), lower)
-        cv.paste(upper, (px, py + breath_y), upper)
-        return cv
+        # Continuous elastic breathing above hip_y (feet planted 100%, ZERO sliced row gap!)
+        breath = 1 if s > 0.32 else 0
+        out = np.zeros((ch, cw, 4), dtype=np.uint8)
+        for dy_loc in range(-breath, sh):
+            if dy_loc >= hip_y:
+                sy = dy_loc
+            elif breath > 0:
+                # Stretch gently across torso/chest: map [0..hip_y-1] over [-1..hip_y-1] continuously!
+                sy = int(round((dy_loc + breath) * (hip_y - 1) / max(1, hip_y - 1 + breath)))
+            else:
+                sy = dy_loc
+            sy = max(0, min(sh - 1, sy))
+            dst_y = py + dy_loc
+            if 0 <= dst_y < ch:
+                xs = np.where(alpha[sy])[0]
+                if len(xs) > 0:
+                    # Clip strictly inside canvas width
+                    dst_xs = xs + px
+                    ok = (dst_xs >= 0) & (dst_xs < cw)
+                    out[dst_y, dst_xs[ok]] = arr[sy, xs[ok]]
+        return Image.fromarray(out, "RGBA")
 
     if mode == "attack":
-        # Intact weapon-safe attack: windup lean back + glint -> explosive lunge forward -> ease recover!
+        # Continuous waist-pivoted windup lean back -> explosive lunge shear forward -> ease recover!
         vx = -0.8 if dir8 in (1, 2, 3) else (0.8 if dir8 in (5, 6, 7) else 0.0)
-        vy = 0.5 if dir8 in (0, 1, 7) else (-0.5 if dir8 in (3, 4, 5) else 0.0)
+        vy = 0.45 if dir8 in (0, 1, 7) else (-0.45 if dir8 in (3, 4, 5) else 0.0)
         side_s = -1 if dir8 in (1, 2, 3) else 1
         if f <= 4:
             t = f / 4.0
-            dx, dy = int(round(-vx * 5 * t)), int(round(-vy * 2 * t + 2 * t))
-            return place_sprite(cs, base, foot_y, dx=dx, dy=dy, angle=side_s * 14 * t, sx=1.0 + 0.05 * t, sy=1.0 - 0.06 * t)
+            dx_root = int(round(-vx * 5 * t))
+            dy_root = int(round(-vy * 2 * t + 1 * t))
+            slope = -side_s * 0.22 * t
         elif f <= 8:
             t = (f - 4) / 4.0
             lunge = math.sin(t * math.pi * 0.88)
-            dx, dy = int(round(vx * 9 * lunge)), int(round(vy * 3 * lunge - 2 * lunge))
-            return place_sprite(cs, base, foot_y, dx=dx, dy=dy, angle=-side_s * 16 * lunge, sx=1.0 + 0.06 * lunge, sy=1.0 - 0.04 * lunge)
+            dx_root = int(round(vx * 9 * lunge))
+            dy_root = int(round(vy * 3 * lunge - 2 * lunge))
+            slope = side_s * 0.28 * lunge
         else:
             t = 1.0 - (f - 8) / 4.0
-            return place_sprite(cs, base, foot_y, dx=int(round(vx * 4 * t)), angle=-side_s * 6 * t)
-
-    # WALK / RUN
-    running = (mode == "run")
-    bob = -int(round(abs(s) * (3.0 if running else 1.8)))
-    lean_ang = -dir_sign * (11.0 if running else 3.5) + (c * 2.0 if running else 0.0)
-    lean_dx = dir_sign * (1 if abs(s) > 0.35 or running else 0)
-
-    if kind == "robed":
-        # Graceful robed walk: dress hem intact with rhythmic sway + bob, zero split!
-        split_y = max(4, int(sh * 0.78))
-        upper = base.crop((0, 0, sw, split_y))
-        lower = base.crop((0, split_y, sw, sh))
-        hem_dx = int(round(s * (1.8 if running else 1.1)))
+            dx_root = int(round(vx * 4 * t))
+            dy_root = 0
+            slope = side_s * 0.10 * t
         cv = Image.new("RGBA", cs, (0, 0, 0, 0))
-        px = (cs[0] - sw) // 2
-        py = foot_y - sh
-        cv.paste(lower, (px + hem_dx, py + split_y + (bob // 2)), lower)
-        up_r = upper.rotate(lean_ang * 0.5, resample=Image.Resampling.NEAREST, expand=True) if abs(lean_ang) >= 2.0 else upper
-        ux = px + lean_dx - (up_r.size[0] - sw) // 2
-        uy = py + bob - (up_r.size[1] - split_y) // 2
-        cv.paste(up_r, (ux, uy), up_r)
+        _paste_sheared_rows(cv, arr, px + dx_root, py + dy_root, lambda y: (waist_y - y) * slope)
         return cv
 
-    # Humanoid with legs: detect TRUE leg zone (inner width at bottom 24% height)
-    # Keep upper torso overlapping hip by 2px and cap leg gap cleanly so ZERO horizontal split appears!
-    split_y = max(4, int(sh * 0.74))
-    arr = np.array(base, dtype=np.uint8)
-    leg_half = max(4, int(sw * 0.34))
-    cx = sw // 2
+    # --- WALK / RUN ---
+    running = (mode == "run")
+    bob = -int(round(abs(s) * (2.2 if running else 1.0)))
+    # Natural forward lean shear (user req: run leans strongly forward into stride!)
+    lean_slope = dir_sign * (0.145 if running else 0.048) + (dir_sign * 0.025 * c if running else 0.0)
+    lean_dx = int(round(dir_sign * (1.2 if running else 0.35)))
 
+    if kind == "robed":
+        # Graceful continuous cloth wave from waist downward — ZERO horizontal slice, ZERO floating hem!
+        out = np.zeros((ch, cw, 4), dtype=np.uint8)
+        sway_amp = 1.75 if running else 1.15
+        for y in range(sh):
+            if y < waist_y:
+                dx = (waist_y - y) * lean_slope * 0.72 + lean_dx
+                dy = bob
+            else:
+                t = (y - waist_y) / max(1.0, sh - 1 - waist_y)
+                # Subtle organic robe swing + alternating hem flutter at bottom
+                dx = s * sway_amp * (t ** 1.18) + lean_dx * (1.0 - 0.5 * t)
+                dy = int(round(bob * (1.0 - 0.65 * t)))
+            dst_y = py + y + dy
+            if not (0 <= dst_y < ch):
+                continue
+            ox = int(round(dx))
+            xs = np.where(alpha[y])[0]
+            if len(xs) > 0:
+                dst_xs = xs + px + ox
+                ok = (dst_xs >= 0) & (dst_xs < cw)
+                out[dst_y, dst_xs[ok]] = arr[y, xs[ok]]
+                # Bridge any 1px vertical step gap caused by integer bob compression between waist & hem
+                if dst_y + 1 < ch and dy < 0:
+                    below_empty = out[dst_y + 1, dst_xs[ok], 3] == 0
+                    if below_empty.any() and y >= waist_y - 1 and y < sh - 2:
+                        out[dst_y + 1, dst_xs[ok][below_empty]] = arr[y, xs[ok][below_empty]]
+        return Image.fromarray(out, "RGBA")
+
+    # --- HUMANOID WITH LEGS: TRUE 2-SEGMENT HIP -> KNEE -> FOOT RIG ---
+    # 1. Compute exact connected leg mask strictly inside central pelvis span (weapons stay 100% intact on upper body!)
+    pelvis_top = max(4, hip_y - 5)  # 5 full rows rooted deep inside pelvis -> IMPOSSIBLE to tear open a hip crack!
+    leg_half = max(5, int(round(hip_hw + 1.5)))
+    split_x = int(round(hip_cx))
+
+    # Measure leg-row masks using connected horizontal range anchored near hip_cx
+    leg_l_arr = np.zeros_like(arr)
+    leg_r_arr = np.zeros_like(arr)
     upper_arr = arr.copy()
-    legs_l_arr = np.zeros_like(arr)
-    legs_r_arr = np.zeros_like(arr)
 
-    for y in range(split_y, sh):
-        for x in range(max(0, cx - leg_half), min(sw, cx + leg_half)):
-            if arr[y, x, 3] > 0:
-                if x < cx:
-                    legs_l_arr[y, x] = arr[y, x]
+    for y in range(pelvis_top, sh):
+        row_xs = np.where(alpha[y])[0]
+        if len(row_xs) == 0:
+            continue
+        # Only take pixels near central body span (skip distant spear/staff/halberd shafts!)
+        valid_x = [x for x in row_xs if abs(x - hip_cx) <= leg_half]
+        if not valid_x:
+            continue
+        # Exclude isolated outer weapon pixels separated by >= 2 transparent px from the closest leg run
+        in_x_arr = np.array(valid_x)
+        runs = np.split(in_x_arr, np.where(np.diff(in_x_arr) > 2)[0] + 1)
+        leg_xs = []
+        for run in runs:
+            # Keep runs within leg_half and overlapping central leg zone (or pairs of legs near center!)
+            rcx = 0.5 * (run[0] + run[-1])
+            if abs(rcx - hip_cx) <= max(6.0, hip_hw * 0.95) or len(run) >= 3:
+                leg_xs.extend(run.tolist())
+        for x in leg_xs:
+            if y < hip_y + 2:
+                # Overlap belt/hip band: copy INTO BOTH legs (with 1px crotch overlap) AND keep in upper torso!
+                if x <= split_x + 1:
+                    leg_l_arr[y, x] = arr[y, x]
+                if x >= split_x - 1:
+                    leg_r_arr[y, x] = arr[y, x]
+            else:
+                if x < split_x:
+                    leg_l_arr[y, x] = arr[y, x]
                 else:
-                    legs_r_arr[y, x] = arr[y, x]
-                if y >= split_y + 2:
-                    upper_arr[y, x, 3] = 0
+                    leg_r_arr[y, x] = arr[y, x]
+                # Erase original static lower leg pixels below hip overlap so no double-ghost boot appears
+                upper_arr[y, x, 3] = 0
 
-    upper_im = Image.fromarray(upper_arr, "RGBA")
-    ll_im = Image.fromarray(legs_l_arr[split_y:sh], "RGBA")
-    rl_im = Image.fromarray(legs_r_arr[split_y:sh], "RGBA")
+    # Fill 1-px vertical crotch/pelvis anchor bridge on rows [hip_y-2 .. hip_y+3] so shifting legs never expose holes
+    for y in range(max(0, hip_y - 2), min(sh, hip_y + 3)):
+        if (leg_l_arr[y, :, 3] > 0).any() and (leg_r_arr[y, :, 3] > 0).any():
+            continue
+        src_y = max(0, hip_y - 2)
+        if not (leg_l_arr[y, :, 3] > 0).any():
+            leg_l_arr[y] = leg_l_arr[src_y]
+        if not (leg_r_arr[y, :, 3] > 0).any():
+            leg_r_arr[y] = leg_r_arr[src_y]
 
-    # Smooth hip-connected stride displacement
-    bob = -1 if abs(s) > 0.45 else 0
-    stride_px = 2.4 if running else 1.8
-    lift_px = 1.6 if running else 1.1
-    if is_side or is_diag:
-        ldx = int(round(s * stride_px))
-        rdx = -ldx
+    # 2. Compute smooth 2-segment stride kinematics for Left (phase) and Right (phase + pi)
+    stride_px = 2.8 if running else 2.0
+    lift_px = 2.0 if running else 1.25
+    head_bob = bob
+
+    def leg_dx_fn(leg_s: float):
+        def fn(y: int) -> float:
+            if y <= hip_y:
+                return 0.0
+            if not (is_side or is_diag):
+                # Subtle weight shift front/back without sideways scissor!
+                return leg_s * 0.35
+            t = (y - hip_y) / max(1.0, sh - 1 - hip_y)
+            # Thigh bends less, shin+boot swings cleanly forward/back (true articulated arc!)
+            return leg_s * stride_px * (t ** 1.15)
+        return fn
+
+    def leg_dy_off(leg_s: float) -> int:
+        # Lift foot slightly on forward passing swing; clamp to [-2..0] so hip overlap ALWAYS holds!
+        return -int(round(max(0.0, leg_s) * lift_px)) if (is_side or is_diag) else -int(round(max(0.0, leg_s) * (lift_px + 0.5)))
+
+    # Order: draw back-swinging leg first (darkened 14% for crisp depth!), front leg second, torso+weapons ON TOP!
+    out_arr = np.zeros((ch, cw, 4), dtype=np.uint8)
+
+    def draw_leg(leg_arr: np.ndarray, leg_s: float) -> None:
+        dx_f = leg_dx_fn(leg_s)
+        dy_lift = leg_dy_off(leg_s)
+        shade = 0.84 if leg_s < -0.18 else 1.0
+        for y in range(pelvis_top, sh):
+            xs = np.where(leg_arr[y, :, 3] > 0)[0]
+            if len(xs) == 0:
+                continue
+            # Hip-root stays anchored to pelvis bob; lower shin/foot smoothly receives swing lift!
+            t = max(0.0, (y - hip_y) / max(1.0, sh - 1 - hip_y))
+            dy_local = int(round(head_bob * (1.0 - t) + dy_lift * t))
+            dst_y = py + y + dy_local
+            ox = int(round(dx_f(y)))
+            if 0 <= dst_y < ch:
+                for x in xs:
+                    dx = x + px + ox
+                    if 0 <= dx < cw:
+                        if shade < 0.999:
+                            out_arr[dst_y, dx, 0] = int(leg_arr[y, x, 0] * shade)
+                            out_arr[dst_y, dx, 1] = int(leg_arr[y, x, 1] * shade)
+                            out_arr[dst_y, dx, 2] = int(leg_arr[y, x, 2] * shade)
+                            out_arr[dst_y, dx, 3] = 255
+                        else:
+                            out_arr[dst_y, dx] = leg_arr[y, x]
+            # Guarantee continuous thigh connection: if foot/knee lifts 1px leaving row below pelvis empty, bridge 1px
+            if y >= hip_y and y < sh - 2 and dst_y + 1 < ch and dy_local < 0:
+                for x in xs:
+                    dx = x + px + ox
+                    if 0 <= dx < cw and out_arr[dst_y + 1, dx, 3] == 0:
+                        out_arr[dst_y + 1, dx] = leg_arr[y, x]
+
+    ls_l, ls_r = s, -s
+    if ls_l < ls_r:
+        draw_leg(leg_l_arr, ls_l)
+        draw_leg(leg_r_arr, ls_r)
     else:
-        ldx = 0
-        rdx = 0
-    ldy = -int(round(max(0.0, s) * lift_px))
-    rdy = -int(round(max(0.0, -s) * lift_px))
+        draw_leg(leg_r_arr, ls_r)
+        draw_leg(leg_l_arr, ls_l)
 
-    cv = Image.new("RGBA", cs, (0, 0, 0, 0))
-    px = (cs[0] - sw) // 2
-    py = foot_y - sh
+    # 3. Draw continuous intact upper body + arms + head + weapons pivoted smoothly around waist_y!
+    u_alpha = upper_arr[:, :, 3] > 0
+    for y in range(sh):
+        xs = np.where(u_alpha[y])[0]
+        if len(xs) == 0:
+            continue
+        # Subtle arm/chest follow-through opposite leg swing on non-back side views
+        arm_twist = 0.0
+        if is_side and waist_y - 4 <= y <= hip_y - 2:
+            arm_twist = -s * 0.45 * dir_sign
+        dx = (waist_y - y) * lean_slope + lean_dx + arm_twist
+        # At hip overlap row, smoothly ease x back toward 0 so torso stays glued to hip top!
+        if y >= waist_y:
+            dx *= max(0.0, 1.0 - (y - waist_y) / max(1.0, hip_y - waist_y))
+        ox = int(round(dx))
+        dst_y = py + y + head_bob
+        if 0 <= dst_y < ch:
+            for x in xs:
+                dx_px = x + px + ox
+                if 0 <= dx_px < cw:
+                    out_arr[dst_y, dx_px] = upper_arr[y, x]
+        # Solidify seam at lowest torso rows when bobbing up on passing pose (zero waist gap!)
+        if head_bob < 0 and waist_y <= y <= hip_y + 1 and dst_y + 1 < ch:
+            for x in xs:
+                dx_px = x + px + ox
+                if 0 <= dx_px < cw and out_arr[dst_y + 1, dx_px, 3] == 0:
+                    out_arr[dst_y + 1, dx_px] = upper_arr[y, x]
 
-    # Legs first, then intact upper torso overlapping hips solidly!
-    cv.paste(ll_im, (px + ldx, py + split_y + ldy), ll_im)
-    cv.paste(rl_im, (px + rdx, py + split_y + rdy), rl_im)
-    if abs(lean_ang) >= 2.0:
-        up_r = upper_im.rotate(lean_ang, resample=Image.Resampling.NEAREST, expand=True)
-        ux = px + lean_dx - (up_r.size[0] - sw) // 2
-        uy = py + bob - (up_r.size[1] - sh) // 2
-        cv.paste(up_r, (ux, uy), up_r)
-    else:
-        cv.paste(upper_im, (px + lean_dx, py + bob), upper_im)
-    return cv
+    return Image.fromarray(out_arr, "RGBA")
 
 
 def anim_creature_frame(base: Image.Image, cs: tuple[int, int], foot_y: int, dir8: int, f: int, n: int, mode: str, category: str) -> Image.Image:
@@ -595,11 +912,15 @@ def anim_creature_frame(base: Image.Image, cs: tuple[int, int], foot_y: int, dir
     return place_sprite(cs, base, foot_y - 5, dy=hover, angle=-dir_sign * (6.0 if mode != "idle" else 0.0), sx=flap_sx, sy=flap_sy)
 
 
-def make_8dir_consistent(front_right: Image.Image, kind: str, is_creature: bool = False) -> dict[int, Image.Image]:
+# Master cutouts whose original hand-drawn pose faced LEFT (flipped to RIGHT before building 8-dir sheets so ALL NPCs match kael & mirror.k=-1!)
+FLIP_LEFT_MASTER = {"garan", "boy", "oldman", "knight"}
+
+
+def make_8dir_consistent(front_right: Image.Image, kind: str, is_creature: bool = False, name: str = "") -> dict[int, Image.Image]:
     """
     Build all 8 direction bases (0:S, 1:SW, 2:W, 3:NW, 4:N, 5:NE, 6:E, 7:SE)
     with ZERO head-vs-body direction mismatch!
-    ALL master cutouts face RIGHT / front-right, so Left dirs (1, 2, 3) flip the ENTIRE sprite cleanly.
+    ALL master cutouts are normalized to face RIGHT / front-right, so Left dirs (1, 2, 3) flip the ENTIRE sprite cleanly.
     """
     def sq_x(im: Image.Image, r: float) -> Image.Image:
         nw = max(4, int(round(im.size[0] * r)))
@@ -612,12 +933,12 @@ def make_8dir_consistent(front_right: Image.Image, kind: str, is_creature: bool 
         w = front_right.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         sw = w
         s = sq_x(front_right, 0.84)
-        n = sq_x(make_back_view(front_right, "creature"), 0.84)
-        ne = make_back_view(front_right, "creature")
+        n = sq_x(make_back_view(front_right, "creature", name=name), 0.84)
+        ne = make_back_view(front_right, "creature", name=name)
         nw = ne.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         return {0: s, 1: sw, 2: w, 3: nw, 4: n, 5: ne, 6: e, 7: se}
 
-    back = make_back_view(front_right, kind)
+    back = make_back_view(front_right, kind, name=name)
     s = front_right
     se = front_right
     e = sq_x(front_right, 0.90)
@@ -635,6 +956,8 @@ def make_8dir_consistent(front_right: Image.Image, kind: str, is_creature: bool 
 def build_one_worker(job: tuple) -> str:
     name, cut_bytes, cut_size, cfg = job
     cut = Image.frombytes("RGBA", cut_size, cut_bytes)
+    if name in FLIP_LEFT_MASTER:
+        cut = cut.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     cell = cfg["cell"]
     foot_y = cfg["foot_y"]
     th = cfg["target_h"]
@@ -646,9 +969,9 @@ def build_one_worker(job: tuple) -> str:
     full_ext = cfg["full_ext"]
     build_batk = cfg["build_boss_atk"]
 
-    fitted = fit_pixel_sprite(cut, th, mw)
+    fitted = fit_pixel_sprite(cut, th, mw, allow_purple_fx=(name in PURPLE_FX_NAMES))
     is_creature = cat in ("bird_ground", "quadruped", "arachnid", "rider", "slime_blob", "spirit_float", "winged_flier")
-    bases = make_8dir_consistent(fitted, cat, is_creature=is_creature)
+    bases = make_8dir_consistent(fitted, cat, is_creature=is_creature, name=name)
     cs = (cell, cell)
     rows = 24 if has_atk else 16
     sheet = Image.new("RGBA", (12 * cell, rows * cell), (0, 0, 0, 0))

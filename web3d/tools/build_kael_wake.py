@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """
-Build crisp, full-body, SWORD-FREE Octopath II HD-2D wake-up sprite sheet for Kael
-matched 1:1 to his dialogue portrait & anim8/kael.png (from kael_portrait_poses_v2 fw0!):
-  web3d/public/assets/hd2d/kael_wake.png (6 cols x 1 row, 64x64 cells, foot_y=59)
+Build exact 1:1 matched, sword-free wake-up sprite sheet for Kael derived DIRECTLY from anim8/kael.png cell (0,0)!
+  web3d/public/assets/hd2d/kael_wake.png (6 cols x 1 row, 128x128 cells, foot_y=118)
+
+Rendered in peacehaven.js with the EXACT same Sprite3D settings as _player_spr:
+  pixel_size = 0.0175, offset = (0, 54), shaded = true  -> world_h = 68 * 0.0175 = 1.19m (ZERO shrink/jump!)
 
 Frames:
-  0: asleep_prop   - Eyes closed, resting propped gently on pillow, bandaged left arm across chest
-  1: gasp_awake    - Jolted upright awake, eyes wide, faint purple Rift shimmer on left arm
-  2: sit_edge      - Sitting upright on bed edge, boots dangling, bandaged left arm clearly visible
-  3: clutch_pain   - Hunched forward in pain, dark-violet Rift sparks arcing directly off left forearm
-  4: stand_rise    - Pushing up off bed into cautious stance, left arm pulsing violet
-  5: stand_steady  - Full upright standing swordless Kael, matching portrait & anim8/kael.png 1:1
+  0: asleep_prop   - Eyes closed peacefully, propped against pillow, bandaged left arm across chest
+  1: gasp_awake    - Eyes wide open, jolted upright awake, faint violet Rift shimmer on bandaged forearm
+  2: sit_edge      - Sitting upright on front bed edge (continuous hip/thigh fold, zero cracks!), boots dangling
+  3: clutch_pain   - Hunched forward in pain (continuous waist shear!), dark-violet Rift sparks off left forearm
+  4: stand_rise    - Pushing up cautiously into crouch step-down off bed onto floor
+  5: stand_steady  - Exact 1:1 upright Kael matching anim8/kael.png row 0 col 0 (42x68, foot_y=118)!
 """
 
 import os
@@ -19,203 +21,227 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(__file__))
-from rebuild_all_octo_sprites import (
-    ASSETS_DIR, SCRATCH_DIR, find_art, extract_grid, fit_pixel_sprite,
-)
-from build_side_quest_bosses_8dir import clean_magenta_edges
+ASSETS_DIR = "/home/antigravity/anhxtanh91/tan-du-cua-binh-minh/web3d/public/assets"
+SCRATCH_DIR = "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/7758080e-d8ba-427a-b171-2cafa864fb80/scratch"
+os.makedirs(SCRATCH_DIR, exist_ok=True)
 
-CS = (64, 64)
-FOOT_Y = 59
+CELL = 128
+CS = (CELL, CELL)
+FOOT_Y = 118  # Exact foot baseline of anim8/kael.png (rows 0..15)!
 
 
-def strip_sword_from_kael_v2(im: Image.Image) -> Image.Image:
-    """Remove the greatsword hilt (upper-left behind shoulder) and scabbard tip (lower-right) cleanly."""
-    arr = np.array(im.convert("RGBA"), dtype=np.uint8).copy()
-    h, w, _ = arr.shape
-    for y in range(h):
-        for x in range(w):
+def strip_sword_hilt(cell: Image.Image) -> Image.Image:
+    """Remove the entire upper-left protruding greatsword pommel/hilt/crossguard behind Kael's right shoulder."""
+    arr = np.array(cell.convert("RGBA"), dtype=np.uint8).copy()
+    for y in range(56, 78):
+        max_x = 54 if y <= 71 else (50 if y <= 73 else 49)
+        for x in range(40, max_x + 1):
             if arr[y, x, 3] == 0:
                 continue
             r, g, b = int(arr[y, x, 0]), int(arr[y, x, 1]), int(arr[y, x, 2])
-            sat = max(r, g, b) - min(r, g, b)
-            lum = 0.299 * r + 0.587 * g + 0.114 * b
-            # Upper-left protruding sword pommel/hilt behind shoulder
-            if x < w * 0.28 and y < h * 0.36 and (sat < 38 or lum > 110):
-                arr[y, x, 3] = 0
-            # Lower-right diagonal steel sword/scabbard protruding past cape
-            if x > w * 0.72 and y > h * 0.62 and (sat < 36 or (abs(r - b) < 22 and lum < 115)):
-                arr[y, x, 3] = 0
-    return clean_magenta_edges(Image.fromarray(arr, "RGBA"))
-
-
-def wrap_real_left_arm_bandage(im: Image.Image, pulse: float = 0.0) -> Image.Image:
-    """
-    Paint linen bandage & dark-violet Rift corruption directly ON Kael's actual left forearm pixels
-    (viewer's right side when facing South) — ZERO floating boxes, ZERO stiff geometric rings!
-    """
-    arr = np.array(im.convert("RGBA"), dtype=np.uint8).copy()
-    h, w, _ = arr.shape
-    # Find rightmost solid torso/arm pixels in forearm band (y=46%..64%)
-    y0, y1 = int(h * 0.45), int(h * 0.64)
-    painted = []
-    for y in range(y0, y1):
-        xs = np.where(arr[y, :, 3] > 0)[0]
-        if len(xs) < 6:
-            continue
-        rx_end = int(xs[-1])
-        # Wrap the actual outer forearm sleeve (4..6 px wide from rightmost edge, skipping cloak outline)
-        x_start = max(int(w * 0.58), rx_end - 6)
-        for x in range(x_start, rx_end):
-            if arr[y, x, 3] == 0:
+            if y >= 72 and x >= 48 and g > r + 4:
                 continue
-            lum = 0.299 * arr[y, x, 0] + 0.587 * arr[y, x, 1] + 0.114 * arr[y, x, 2]
-            if lum < 26:
-                continue  # keep crisp dark outline!
-            stripe = ((y - y0) % 3)
-            if stripe == 0:
-                col = np.array([220, 212, 198])  # cream linen wrap
-            elif stripe == 1:
-                col = np.array([186, 174, 178])  # shaded fold
-            else:
-                col = np.array([86, 44, 108]) if pulse > 0.25 else np.array([128, 108, 122])  # stained purple-dark seepage!
-            # Subtle Rift glow blend on inner crack pixels when pulsing
-            if pulse > 0.35 and stripe == 2 and (x == rx_end - 3 or x == rx_end - 4):
-                col = np.clip(col * (1.0 - pulse * 0.6) + np.array([205, 92, 255]) * (pulse * 0.6), 0, 255)
-            arr[y, x, :3] = col.astype(np.uint8)
-            painted.append((x, y))
-    out = Image.fromarray(arr, "RGBA")
-    if pulse > 0.55 and painted:
-        cx = int(np.mean([p[0] for p in painted]))
-        cy = int(np.mean([p[1] for p in painted]))
-        dr = ImageDraw.Draw(out)
-        # Organic jagged pixel purple Rift wisps leaping directly off forearm!
-        sparks = [
-            [(cx + 2, cy - 2), (cx + 6, cy - 6), (cx + 9, cy - 4)],
-            [(cx + 3, cy + 1), (cx + 7, cy + 3), (cx + 9, cy + 7)],
-            [(cx - 1, cy - 3), (cx + 1, cy - 8), (cx - 2, cy - 11)],
-            [(cx + 1, cy + 3), (cx + 3, cy + 7)],
-        ]
-        for seg in sparks:
-            dr.line(seg, fill=(185, 78, 255, 240), width=1)
-        for px, py in ((cx + 6, cy - 6), (cx + 7, cy + 3), (cx + 1, cy - 8), (cx, cy)):
-            if 0 <= px < w and 0 <= py < h:
-                dr.point((px, py), fill=(250, 224, 255, 255))
-    return out
-
-
-def close_eyes_v2(im: Image.Image) -> Image.Image:
-    """Close both of Kael's eyes peacefully using exact dark iris row scan."""
-    arr = np.array(im.convert("RGBA"), dtype=np.uint8).copy()
-    h, w, _ = arr.shape
-    skin = np.array([224, 174, 134, 255], dtype=np.uint8)
-    lid = np.array([196, 146, 110, 255], dtype=np.uint8)
-    lash = np.array([58, 34, 24, 255], dtype=np.uint8)
-    for ex0, ex1 in ((int(w * 0.30), int(w * 0.48)), (int(w * 0.52), int(w * 0.70))):
-        best_y, best_x, best_l = None, None, 999
-        for yy in range(int(h * 0.16), int(h * 0.32)):
-            for xx in range(ex0, ex1):
-                if arr[yy, xx, 3] == 0:
-                    continue
-                l = 0.299 * arr[yy, xx, 0] + 0.587 * arr[yy, xx, 1] + 0.114 * arr[yy, xx, 2]
-                if l < best_l:
-                    best_l, best_y, best_x = l, yy, xx
-        if best_y is not None and best_l < 110:
-            for dx in (-1, 0, 1):
-                xx = best_x + dx
-                if 0 <= xx < w:
-                    if 0 <= best_y - 1 < h and arr[best_y - 1, xx, 3] > 0:
-                        arr[best_y - 1, xx] = lid
-                    if arr[best_y, xx, 3] > 0:
-                        arr[best_y, xx] = lash
-                    if 0 <= best_y + 1 < h and arr[best_y + 1, xx, 3] > 0:
-                        arr[best_y + 1, xx] = skin
+            # Clear protruding steel crossguard & hilt outline completely (never touch hair/face at x>=55!)
+            arr[y, x, 3] = 0
+    # Neutralize any tiny dark magenta outline pixels on cape left edge from LANCZOS downscale
+    rr, gg, bb = arr[:, :, 0].astype(np.int16), arr[:, :, 1].astype(np.int16), arr[:, :, 2].astype(np.int16)
+    mag = (arr[:, :, 3] > 0) & ((rr - gg) > 26) & ((bb - gg) > 22) & (np.abs(rr - bb) < 72)
+    if mag.any():
+        slum = ((rr[mag] * 3 + gg[mag] * 6 + bb[mag]) // 10).clip(20, 68)
+        arr[mag, 0] = slum.astype(np.uint8)
+        arr[mag, 1] = (slum * 92 // 100).astype(np.uint8)
+        arr[mag, 2] = (slum * 84 // 100).astype(np.uint8)
     return Image.fromarray(arr, "RGBA")
 
 
-def build_seated(base: Image.Image) -> Image.Image:
-    bw, bh = base.size
-    hip_y = int(bh * 0.65)
-    knee_y = int(bh * 0.79)
-    upper = base.crop((0, 0, bw, hip_y + 2))
-    thighs = base.crop((0, hip_y, bw, knee_y + 1)).resize((bw + 2, max(4, int((knee_y - hip_y) * 0.70))), Image.Resampling.NEAREST)
-    boots = base.crop((0, knee_y, bw, bh))
-    out_h = hip_y + thighs.height + boots.height - 2
-    out = Image.new("RGBA", (bw + 4, out_h), (0, 0, 0, 0))
-    out.alpha_composite(boots, (2, hip_y + thighs.height - 3))
-    out.alpha_composite(thighs, (1, hip_y - 1))
-    out.alpha_composite(upper, (2, 0))
+def wrap_left_arm_bandage(cell: Image.Image, pulse: float = 0.0, sparks: bool = False) -> Image.Image:
+    """
+    Wrap Kael's real leather left forearm (y=78..96, viewer's right side) in neat linen bandage + subtle Rift seepage.
+    Leaves steel pauldron (y<=75) and bare hand (y>=97) cleanly intact!
+    """
+    arr = np.array(cell.convert("RGBA"), dtype=np.uint8).copy()
+    painted = []
+    for y in range(78, 97):
+        xs = np.where(arr[y, :, 3] > 0)[0]
+        if len(xs) < 10:
+            continue
+        rx_end = int(xs[-1])
+        # Wrap the actual outer forearm sleeve (5..7 px inside right edge, keeping crisp 1px dark outline!)
+        x_start = max(int(rx_end - 7), 70)
+        for x in range(x_start, rx_end):
+            if arr[y, x, 3] == 0:
+                continue
+            r, g, b = int(arr[y, x, 0]), int(arr[y, x, 1]), int(arr[y, x, 2])
+            lum = 0.299 * r + 0.587 * g + 0.114 * b
+            if lum < 28:
+                continue
+            stripe = (y - 78) % 3
+            if stripe == 0:
+                col = np.array([218, 210, 194])
+            elif stripe == 1:
+                col = np.array([182, 170, 174])
+            else:
+                col = np.array([92, 48, 114]) if pulse > 0.25 else np.array([132, 112, 126])
+            if pulse > 0.35 and stripe == 2 and (rx_end - 5 <= x <= rx_end - 2):
+                col = np.clip(col * (1.0 - pulse * 0.58) + np.array([205, 92, 255]) * (pulse * 0.58), 0, 255)
+            arr[y, x, :3] = col.astype(np.uint8)
+            painted.append((x, y))
+    out = Image.fromarray(arr, "RGBA")
+    if sparks and painted:
+        cx = int(np.mean([p[0] for p in painted]))
+        cy = int(np.mean([p[1] for p in painted]))
+        dr = ImageDraw.Draw(out)
+        bolts = [
+            [(cx + 3, cy - 2), (cx + 8, cy - 7), (cx + 12, cy - 5)],
+            [(cx + 4, cy + 1), (cx + 9, cy + 4), (cx + 12, cy + 9)],
+            [(cx + 1, cy - 4), (cx + 3, cy - 10), (cx - 1, cy - 14)],
+            [(cx + 2, cy + 4), (cx + 5, cy + 9)],
+        ]
+        for seg in bolts:
+            dr.line(seg, fill=(186, 78, 255, 245), width=2)
+            dr.line(seg, fill=(246, 218, 255, 255), width=1)
     return out
 
 
+def close_eyes_kael(cell: Image.Image) -> Image.Image:
+    """Close both eyes peacefully at exact anim8/kael.png eye iris coordinates (y=63..64, x=58..59 & x=63..64)."""
+    arr = np.array(cell.convert("RGBA"), dtype=np.uint8).copy()
+    skin = np.array([218, 168, 128, 255], dtype=np.uint8)
+    lid = np.array([186, 136, 102, 255], dtype=np.uint8)
+    lash = np.array([52, 30, 20, 255], dtype=np.uint8)
+    for ex0, ex1 in ((58, 60), (63, 66)):
+        for xx in range(ex0, ex1):
+            arr[62, xx] = lid
+            arr[63, xx] = skin
+            arr[64, xx] = lash
+    return Image.fromarray(arr, "RGBA")
+
+
+def shear_waist(cell: Image.Image, slope: float, waist_y: int = 88, dy_off: int = 0) -> Image.Image:
+    """Smooth waist-pivoted continuous affine lean (zero rotation cracks, 1:1 crisp pixels!)."""
+    arr = np.array(cell.convert("RGBA"), dtype=np.uint8)
+    out = np.zeros_like(arr)
+    for y in range(CELL):
+        xs = np.where(arr[y, :, 3] > 0)[0]
+        if len(xs) == 0:
+            continue
+        ox = int(round((waist_y - y) * slope))
+        ny = y + dy_off
+        if 0 <= ny < CELL:
+            nx = xs + ox
+            ok = (nx >= 0) & (nx < CELL)
+            out[ny, nx[ok]] = arr[y, xs[ok]]
+    return Image.fromarray(out, "RGBA")
+
+
+def build_seated_128(cell: Image.Image) -> Image.Image:
+    """
+    Continuous crack-free seated bed-edge pose on 128x128:
+      - Upper body stays full 1:1 scale (head, chest, arms intact!)
+      - Thigh rows (96..106) compact cleanly with continuous overlap into boots (106..118)
+      - Feet planted at foot_y = 118 (dangling right above floor when seated on bed edge!)
+    """
+    arr = np.array(cell.convert("RGBA"), dtype=np.uint8)
+    out = np.zeros_like(arr)
+    # Copy boots/shins (107..117 -> 107..117, anchored at foot_y=118!)
+    out[107:118] = arr[107:118]
+    # Compacted thighs (94..107 -> 100..108, 2px overlap into boots & 2px into waist!)
+    thigh_strip = Image.fromarray(arr[94:108], "RGBA").resize((CELL, 9), Image.Resampling.NEAREST)
+    t_arr = np.array(thigh_strip, dtype=np.uint8)
+    for y in range(9):
+        mask = t_arr[y, :, 3] > 0
+        out[100 + y, mask] = t_arr[y, mask]
+    # Shift upper body down by +6px so waist sits solidly on folded thighs (y=56..101!)
+    for y in range(48, 96):
+        mask = arr[y, :, 3] > 0
+        out[y + 6, mask] = arr[y, mask]
+    return Image.fromarray(out, "RGBA")
+
+
+def build_crouch_rise_128(cell: Image.Image) -> Image.Image:
+    """Slight cautious crouch step-down (foot_y=118, continuous 64px height transitioning smoothly to 68px!)."""
+    arr = np.array(cell.convert("RGBA"), dtype=np.uint8)
+    out = np.zeros_like(arr)
+    # Keep legs & boots anchored solidly at foot_y=118, shift torso down 3px with thigh overlap, slight forward lean
+    out[102:118] = arr[102:118]
+    for y in range(48, 102):
+        mask = arr[y, :, 3] > 0
+        out[y + 3, mask] = arr[y, mask]
+    return shear_waist(Image.fromarray(out, "RGBA"), slope=0.04, waist_y=94)
+
+
+def make_bust_128(cell: Image.Image, tilt_slope: float = -0.08, crop_bot: int = 89) -> Image.Image:
+    """Crop cleanly to Kael's propped upper body resting on pillow (bottom aligned at FOOT_Y=118 for exact bed seating!)."""
+    arr = np.array(cell.convert("RGBA"), dtype=np.uint8)
+    sub = np.zeros_like(arr)
+    sub[:crop_bot] = arr[:crop_bot]
+    tilted = shear_waist(Image.fromarray(sub, "RGBA"), slope=tilt_slope, waist_y=crop_bot - 4)
+    t_arr = np.array(tilted, dtype=np.uint8)
+    ys = np.where(t_arr[:, :, 3] > 0)[0]
+    shift = (FOOT_Y - 1) - int(ys[-1]) if len(ys) else 0
+    out = np.zeros_like(t_arr)
+    for y in range(CELL):
+        ny = y + shift
+        if 0 <= ny < CELL:
+            out[ny] = t_arr[y]
+    return Image.fromarray(out, "RGBA")
+
+
 def main() -> None:
-    # Load Kael TRUE 1:1 portrait-matched front pose (row 3, col 1 = fw0)
-    poses = extract_grid(find_art("kael_portrait_poses_v2"), 4, 3, [
-        "w0", "w1", "w2", "w3",
-        "r0", "r1", "r2", "r3",
-        "fw0", "fw1", "bw0", "bw1",
-    ])
-    raw_k = strip_sword_from_kael_v2(poses["fw0"])
-    k = clean_magenta_edges(fit_pixel_sprite(raw_k, 50, 44))
-    kw, kh = k.size
-    bust_h = int(kh * 0.64)
+    kael_sheet = Image.open(os.path.join(ASSETS_DIR, "anim8/kael.png")).convert("RGBA")
+    # Extract EXACT anim8/kael.png row 0 col 0 cell!
+    raw_c0 = kael_sheet.crop((0, 0, CELL, CELL))
+    base = strip_sword_hilt(raw_c0)
 
-    sheet = Image.new("RGBA", (6 * 64, 64), (0, 0, 0, 0))
+    sheet = Image.new("RGBA", (6 * CELL, CELL), (0, 0, 0, 0))
 
-    # 0: asleep_prop — eyes peacefully closed, propped gently against pillow, bandaged left arm
-    f0 = Image.new("RGBA", CS, (0, 0, 0, 0))
-    k_slp = wrap_real_left_arm_bandage(close_eyes_v2(k), pulse=0.10)
-    bust0 = k_slp.crop((0, 0, kw, bust_h)).rotate(12, resample=Image.Resampling.NEAREST, expand=True)
-    f0.alpha_composite(bust0, ((64 - bust0.width) // 2, FOOT_Y - bust0.height - 7))
-    sheet.paste(f0, (0 * 64, 0))
+    # 0: asleep_prop — eyes peacefully closed, propped slightly back against pillow
+    f0 = make_bust_128(wrap_left_arm_bandage(close_eyes_kael(base), pulse=0.10), tilt_slope=-0.09, crop_bot=88)
+    # 1: gasp_awake — eyes snapped open, jolting upright against pillow
+    f1 = make_bust_128(wrap_left_arm_bandage(base, pulse=0.32), tilt_slope=0.0, crop_bot=90)
+    # 2: sit_edge — seated upright on bed front edge, boots dangling
+    f2 = build_seated_128(wrap_left_arm_bandage(base, pulse=0.28))
+    # 3: clutch_pain — hunched forward with crisp violet Rift sparks shooting off bandaged left forearm!
+    f3_base = shear_waist(build_seated_128(wrap_left_arm_bandage(base, pulse=0.95, sparks=False)), slope=0.075, waist_y=94)
+    # Draw crisp un-sheared pixel sparks directly on bandaged left forearm
+    f3 = ImageDraw.Draw(f3_base)
+    for seg in (
+        [(80, 86), (85, 81), (89, 83)],
+        [(81, 90), (86, 93), (89, 98)],
+        [(78, 84), (80, 78), (76, 74)],
+        [(79, 94), (82, 99)],
+    ):
+        f3.line(seg, fill=(186, 78, 255, 245), width=2)
+        f3.line(seg, fill=(246, 218, 255, 255), width=1)
+    # 4: stand_rise — pushing up cautiously off bed onto wooden floor
+    f4 = build_crouch_rise_128(wrap_left_arm_bandage(base, pulse=0.45))
+    # 5: stand_steady — EXACT 1:1 height (68px), width (42px), palette & foot_y=118 matching anim8/kael.png!
+    f5 = wrap_left_arm_bandage(base, pulse=0.18)
 
-    # 1: gasp_awake — eyes snap wide open, jolting upright
-    f1 = Image.new("RGBA", CS, (0, 0, 0, 0))
-    k_aw = wrap_real_left_arm_bandage(k, pulse=0.35)
-    bust1 = k_aw.crop((0, 0, kw, bust_h + 2))
-    f1.alpha_composite(bust1, ((64 - bust1.width) // 2, FOOT_Y - bust1.height - 8))
-    sheet.paste(f1, (1 * 64, 0))
-
-    # 2: sit_edge — seated upright on bed edge, boots dangling, bandaged left arm visible
-    f2 = Image.new("RGBA", CS, (0, 0, 0, 0))
-    seat = build_seated(wrap_real_left_arm_bandage(k, pulse=0.30))
-    f2.alpha_composite(seat, ((64 - seat.width) // 2, FOOT_Y - seat.height))
-    sheet.paste(f2, (2 * 64, 0))
-
-    # 3: clutch_pain — hunched forward with dark-violet Rift sparks arcing directly off bandaged left forearm!
-    f3 = Image.new("RGBA", CS, (0, 0, 0, 0))
-    pain_k = wrap_real_left_arm_bandage(k, pulse=0.95)
-    hunch = build_seated(pain_k).rotate(-8, resample=Image.Resampling.NEAREST, expand=True)
-    # Re-apply crisp un-rotated sparks around forearm so lines stay razor sharp
-    f3.alpha_composite(hunch, ((64 - hunch.width) // 2 + 1, FOOT_Y - hunch.height + 2))
-    sheet.paste(f3, (3 * 64, 0))
-
-    # 4: stand_rise — pushing up cautiously off bed, slight crouch lean, Rift pulse fading
-    f4 = Image.new("RGBA", CS, (0, 0, 0, 0))
-    k_rise = wrap_real_left_arm_bandage(k, pulse=0.50)
-    rise = k_rise.resize((kw + 2, kh - 3), Image.Resampling.NEAREST).rotate(-4, resample=Image.Resampling.NEAREST, expand=True)
-    f4.alpha_composite(rise, ((64 - rise.width) // 2, FOOT_Y - rise.height + 1))
-    sheet.paste(f4, (4 * 64, 0))
-
-    # 5: stand_steady — full upright standing swordless Kael matching dialogue portrait 1:1!
-    f5 = Image.new("RGBA", CS, (0, 0, 0, 0))
-    k_st = wrap_real_left_arm_bandage(k, pulse=0.22)
-    f5.alpha_composite(k_st, ((64 - kw) // 2, FOOT_Y - kh))
-    sheet.paste(f5, (5 * 64, 0))
+    for i, fr in enumerate((f0, f1, f2, f3_base, f4, f5)):
+        sheet.paste(fr, (i * CELL, 0))
+        bb = fr.getbbox()
+        print(f"frame {i}: bbox={bb} h={(bb[3]-bb[1]) if bb else 0} foot={bb[3] if bb else 0}")
 
     out_p = os.path.join(ASSETS_DIR, "hd2d/kael_wake.png")
     sheet.save(out_p, optimize=True)
     print(f"Saved {out_p} ({sheet.size})")
 
-    # Visual audit 2x
-    aud = Image.new("RGBA", (6 * 128, 128 + 24), (36, 42, 50, 255))
-    dr = ImageDraw.Draw(aud)
+    # Visual comparison: Row 0 = anim8/kael.png (col 0 S, W, N, E, S, S), Row 1 = kael_wake.png frames 0..5 at 1:1 scale!
+    cmp = Image.new("RGBA", (6 * CELL, 2 * CELL + 28), (34, 40, 48, 255))
+    dr = ImageDraw.Draw(cmp)
+    dr.line([(0, 14 + FOOT_Y), (6 * CELL, 14 + FOOT_Y)], fill=(90, 120, 150, 180))
+    dr.line([(0, 28 + CELL + FOOT_Y), (6 * CELL, 28 + CELL + FOOT_Y)], fill=(90, 120, 150, 180))
+    for i, r in enumerate((0, 2, 4, 6, 0, 0)):
+        c = kael_sheet.crop((0, r * CELL, CELL, (r + 1) * CELL))
+        cmp.alpha_composite(c, (i * CELL, 14))
+        dr.text((i * CELL + 28, 2), f"anim8 r{r}", fill=(215, 225, 240, 255))
     for i, lb in enumerate(["0:asleep", "1:awake", "2:sit", "3:pain", "4:rise", "5:stand"]):
-        dr.text((i * 128 + 38, 6), lb, fill=(240, 235, 220, 255))
-        cell = sheet.crop((i * 64, 0, (i + 1) * 64, 64)).resize((128, 128), Image.Resampling.NEAREST)
-        aud.alpha_composite(cell, (i * 128, 24))
-    out_a = os.path.join(SCRATCH_DIR, "kael_wake_audit.png")
-    aud.save(out_a)
-    print(f"Saved audit: {out_a}")
+        cmp.alpha_composite(sheet.crop((i * CELL, 0, (i + 1) * CELL, CELL)), (i * CELL, 28 + CELL))
+        dr.text((i * CELL + 34, 16 + CELL), lb, fill=(245, 232, 200, 255))
+    out_c = os.path.join(SCRATCH_DIR, "kael_wake_vs_anim8_after.png")
+    cmp.save(out_c)
+    print(f"Saved comparison: {out_c}")
 
 
 if __name__ == "__main__":
