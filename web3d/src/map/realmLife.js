@@ -10,10 +10,11 @@ import { RoadEvents } from './roadEvents.js';
 import { PATHS, BOSSES, FOLK, WAYS } from './realm.js';
 import { XOM_FOLK } from './hamlets.js';
 import { FARMERS } from './farmVillage.js';
+import { TravelMap } from './travelMap.js';
 import { off } from './turn.js';
 import { shiftOf, spots } from './spots.js';
 
-const SHOW = 56, SIGN = 'xây:biển gỗ', PAGE = 7;
+const SHOW = 56, SIGN = 'xây:biển gỗ';
 const lines = PATHS.map((p) => p.l);
 /** Chỗ trên đường gần (x, z) nhất: {x, z, tx, tz (hướng đường), d (cách bao xa)}. */
 export function onRoad(x, z) {
@@ -78,12 +79,10 @@ export class RealmLife {
     this.h._toast(`Đã mở khoá điểm dịch chuyển: ${this.nameOf(s)}`);
     return true;
   }
-  travel(here, page = 0) {
+  /** Mở bản đồ để chọn nơi tới: chỉ những biển đã mở khoá và không nằm trong vùng còn bị chặn. */
+  travel(here) {
     const list = this.signs().filter((s) => s !== here && this.open(s) && !this.ch.gates.shut(s.o.x, s.o.z)).sort((a, b) => dist(a.o, here.o) - dist(b.o, here.o));
-    if (!list.length) { this.ch.hud.show_dialog([['', `Biển ghi: ${this.nameOf(here)}. Mũi tên chỉ đi nhiều nơi, nhưng bạn chưa tới nơi nào trong số đó.`], ['', 'Tới gần các biển gỗ khác để mở khoá, rồi từ biển nào cũng dịch chuyển qua lại được.']]); return; }
-    const opts = list.slice(page * PAGE, (page + 1) * PAGE).map((s) => ({ text: `${this.nameOf(s)} · ${this.far(here.o, s.o)}`, cb: () => this.jump(s) }));
-    if (list.length > PAGE) opts.push({ text: `Trang ${((page + 1) % Math.ceil(list.length / PAGE)) + 1}/${Math.ceil(list.length / PAGE)}`, cb: () => this.travel(here, (page + 1) % Math.ceil(list.length / PAGE)) });
-    this.ch.hud.show_menu(this.nameOf(here), `Dịch chuyển tới đâu? Đã mở ${this.signs().filter((s) => this.open(s)).length}/${this.signs().length} nơi.`, opts, true);
+    this.map = new TravelMap(this.ch.hud.ui, { name: this.nameOf(here), x: here.o.x, z: here.o.z }, list.map((s) => ({ name: this.nameOf(s), far: this.far(here.o, s.o), x: s.o.x, z: s.o.z, go: () => this.jump(s) })));
   }
   far(a, b) { const d = dist(a, b); return d < 950 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`; }
   async jump(s) {
