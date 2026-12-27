@@ -275,8 +275,10 @@ export class SideEnemy extends Node3D {
       this._spr.scale.y = 1 + 0.09 * Math.sin(4 * this._anim);
     } else if (this.rows > 16 && (this._windup > 0 || this._strike > 0)) {
       let f = this._windup > 0 ? Math.min(6, $int((1 - this._windup / this.windup_t) * 9)) : this.hit?.kind === 'húc' ? (this._rush > 0 ? 7 + ($int(this._rush * 13) % 4) : 11) : 7 + Math.min(4, $int((1 - this._strike / 0.4) * 5));
+      this._spr.flip_h = false;
       this._spr.frame_coords = new Vector2i(f, this._dir + 16);
     } else {
+      this._spr.flip_h = false;
       this._spr.frame_coords = new Vector2i($int(this._anim) % 12, this._dir + (moving || this.disguise > 0 ? 8 : 0));
     }
     // không đứng chồng lên Kael

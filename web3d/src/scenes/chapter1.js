@@ -50,7 +50,7 @@ const BOSS_ART = /^(boss_lyra|boss_guardian|boss_clara|boss_atk|boss_hd8)\//;
 const WILD_BOSS_ATK = ['smith', 'vex', 'thrain', 'traitor', 'porter', 'wolf_silver', 'iron_guard'].map((n) => `boss_atk/${n}.png`);
 const BOSS_HD8 = [
   'boss_lyra', 'boss_guardian', 'boss_clara',
-  'gurk', 'sarn', 'brakk', 'harven', 'dorn', 'rang_bang', 'thuy_yeu', 'co_thu', 'ba_chua', 'thach_tuong', 'giap_rong',
+  'gurk', 'sarn', 'brakk', 'harven', 'dorn', 'rang_bang', 'thuy_yeu', 'co_thu', 'ba_chua', 'thach_tuong', 'giap_rong', 'river_crab',
 ].map((n) => `boss_hd8/${n}.png`);
 
 const texList = (data) => {
