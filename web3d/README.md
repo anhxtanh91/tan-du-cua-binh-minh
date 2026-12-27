@@ -36,6 +36,18 @@ Từ Chương 3 trở đi.
 - Bản đồ phím M chụp từng ô trong lúc chơi (`src/map/chart.js`), chụp xong cất trong IndexedDB để lần sau lấy ra ngay.
 - Đất ở xa (`Terrain.haze`) cũng tô dần. Chỗ nào cho máy quay nhìn rất xa thì gọi `terrain.clearHaze()` trước.
 
+## Cao thấp của mặt đất
+
+- Cả lục địa lên xuống theo tầng đồi (`TIER` = 1,4 m): thấp ở bờ biển, cao dần vào trong và về dãy núi, vách đá tự chặn đường giữa các vùng, đồng bằng và thành phố nằm trọn trên một cao độ. Một bậc lớn của đất (`TALL`) bằng 3 tầng đồi, nên đồi 3 tầng cao ngang đúng một bậc.
+- Luật chơi vẫn tính trên mặt phẳng: độ cao chỉ cộng vào lúc vẽ, trong shader (`src/engine/bend.js`), và cộng vào `Vector3.project`, nên nhãn, dấu trên đầu người đặt như cũ. Muốn biết độ cao thật thì gọi `relief.h(x, z)`; `relief.slope`, `relief.grade`, `relief.steep` cho độ dốc và chỗ không đi qua được (`src/map/relief.js`).
+- `src/map/highland.js` nặn đất từ bản đồ đúng một lần (cờ `cao` trong `settle.js`): đọc biển, sông, đường, thành phố, cầu, trường đua rồi chọn bậc cho từng vùng. Bản đồ kèm game được nặn sẵn lúc `npm run build`; bản nháp trong F2 nặn khi mở lần đầu rồi cất lại. Sửa cách nặn thì tăng `LIFT` trong `worldMap.js`.
+- Dữ liệu nằm ở khoá JSON `relief`, lưới 4 m. Mỗi nút có bậc `F`, độ gắt của sườn `E` và hai phần bù cho bậc chẵn, bậc lẻ; `keep()` đặt một nút về đúng độ cao cần có mà không làm gồ chỗ bên cạnh.
+- Lối leo là vật thường của F2: `xây:bậc đá`, `xây:đường dốc` (`src/map/climb.js`). Đặt lên vách thì vách tự khoét vừa khít; dời đi thì vách liền lại.
+- Các mỏm ngắm cảnh (`src/map/summits.js`): mỗi mỏm có một việc để lên, chẳng hạn mở khoá các biển gỗ dịch chuyển nhìn thấy từ trên đó, hay lấy đồ. Hải đăng Chương 2 đứng trên vách sát biển. Không nhiệm vụ nào bắt phải leo mỏm.
+- F2, tab "Cao độ" (`src/editor/heightTab.js`): nâng, hạ, san bằng, dựng vách, làm thoải, tính theo tầng.
+- Máy quay ngẩng lên khi có vách ngay phía nam Kael (`Chapter1.rise`). Vách quay lưng về máy quay thì vẽ như cỏ (`bend_away`).
+- Vật mới: vật cứng được nâng nguyên khối theo chỗ đặt, còn tấm trải (đường, rào, bóng) uốn theo đất. Thử vật mới trên một sườn dốc trước khi dùng rộng.
+
 ## Chế độ xây dựng (F2)
 
 - Mở bằng F2 khi đang ở ngoài trời, F2 ở màn hình đầu, hoặc `?scene=chapter1&edit`. Mã ở `src/editor/` (giao diện) và `src/map/` (vật thể, địa hình, quái, lưu).
@@ -184,6 +196,7 @@ Theo `docs/chapter2/03.Chuong-2.md`, mở khi xong nhiệm vụ chính Chương 
 - Mỗi con có tốc độ, thể lực, thân thiết, một nết riêng và mức trần luyện tới được. R huýt sáo gọi ngựa, F lên xuống, Shift phi (tốn thể lực), Space nhảy; điều khiển ở `src/horse/riding.js`. Thân thiết tăng nhờ cho ăn, chải lông, cưỡi nhiều; tối đa thêm 15 tốc độ, 15 thể lực (`bonus`) và được cổ vũ nhiều lần hơn khi đua (E). Cà rốt mua ở chuồng, trường đua hoặc nhổ ngoài đồng (`src/horse/carrots.js`).
 - Ngựa sợ quái (`src/horse/fear.js`, số ở `FEAR`, `nerve`): quái càng đông càng gần càng sợ, đi xa thì nguôi, thân thiết cao thì sợ chậm. Đầy thanh thì nó hất Kael xuống rồi chạy mất, nguôi rồi mới gọi lại được. Quái ở trong 9 m thì không lên ngựa được.
 - Bốn trường đua là đường riêng ngoài đồng, trong rừng, không chạy qua phố: danh sách `TRACKS` trong `src/horse/data.js`. `src/map/raceGround.js` dựng đường, rào, khán đài lên bản đồ đúng một lần (khoá JSON `race`, số bây giờ là `RACE`; bản lưu số cũ thì gỡ đúng những chỗ ở `WAS` rồi dựng lại), sau đó sửa bằng F2 như mọi vật; kéo rào đi thì đường chạy tính điểm vẫn theo `TRACKS`.
+- Đường đua lên dốc xuống dốc (nặn ở `highland.js`), rào nghiêng theo dốc. Lên dốc ngựa chậm và tốn sức hơn, xuống dốc thì ngược lại, cho cả Kael lẫn đối thủ: `pull`, `strain` trong `src/horse/data.js`.
 - Phí ghi danh, thưởng, sức đối thủ ba hạng: `TIERS`. Đối thủ dùng cùng luật thể lực với người chơi (`src/horse/race.js`).
 - Hình ngựa vẽ bằng `tools/horse/gen_horse.py` (mịn gấp đôi dân làng; mỗi bộ một ảnh mã `horse_*.png`, các động tác ở `SETS`); màu lông, áo yên, người cưỡi ghép lúc chạy ở `src/horse/sprite.js`. Tấm ảnh đã tô nặng hơn chục MB nên được đếm số con đang dùng rồi tự bỏ.
 - Thử nhanh trong console: `__ch1.horses.open()` mở bảng ngựa, `__ch1.horses.herds.focus` là con ngựa hoang gần nhất, tiến độ nằm trong bản lưu khoá `horse/`.
