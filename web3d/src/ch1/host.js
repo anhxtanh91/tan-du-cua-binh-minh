@@ -152,6 +152,7 @@ export class Ch1Host extends Peacehaven {
     if (this.horses?.busy) return new Dict();
     const near = super._find_nearest_interaction();
     if (!near.is_empty() || !this.water || this._cinematic_lock || !this.OUTDOOR_ZONES.includes(this._cur_zone)) return near;
+    if (!SaveManager.has_item('steel_hook')) return near; // chưa xong nhiệm vụ của Haldor thì chưa có lưỡi câu, không hiện lời mời câu cá
     if (this._lyra_fight_on || this._side?.fight_on) return near;
     const p = this._player.position, w = this.water.near(p);
     if (!w) return near;
