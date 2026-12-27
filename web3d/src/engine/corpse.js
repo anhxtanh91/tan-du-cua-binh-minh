@@ -1,11 +1,11 @@
-// Trùm gục sau đòn kết liễu (finisher.js gọi): ngã xuống nguyên người với vết chém trên thân, nằm lại tới khi Kael đi xa. Trùm sói thì khuỵu xuống, nằm một lát rồi tan dần (melt).
+// Trùm gục sau đòn kết liễu (finisher.js gọi): ngã xuống nguyên người với vết chém trên thân, nằm một lát rồi tan dần cùng vệt máu (rot).
 // Vết chém và máu lem được vẽ thẳng vào ảnh của trùm (gash); máu bắn, vũng máu ở gore.js.
 import * as THREE from 'three';
 import { TONES } from './gore.js';
 
 const V2 = (x, y) => new THREE.Vector2(x, y), part = (t, a, b) => THREE.MathUtils.clamp((t - a) / (b - a), 0, 1);
 
-const LIE = 2.5, MELT = 2; // xác sói nằm lại, rồi tan, trong bao nhiêu giây
+const LIE = 2.5, MELT = 2; // xác nằm lại, rồi tan, trong bao nhiêu giây
 const PAD = 10; // viền trống quanh khung hình, chừa chỗ cho mặt cắt nhô ra
 /** Chép khung hình có bốn góc uv cho trước (trên trái, trên phải, dưới trái, dưới phải) ra tấm vẽ riêng, đúng chiều đang thấy, thêm viền trống. */
 function copy(map, uv) {
@@ -87,9 +87,9 @@ function gash(f, cx, cy, ang, tone) {
 }
 
 export class Fallen {
-  /** src: lưới hình trùm; base: ma trận chỗ đứng thật; at: chân trùm; ang: góc nhát chém (radian, 0 là ngang); dx: chiều chém; way: ngã về bên nào (-1, 1); blood: máu của trùm (gore.js); beast: chắc chắn là thú bốn chân, hình nhìn thẳng mặt cũng không lật ngang; melt: nằm một lát rồi tan. */
-  constructor(scene, src, base, at, ang, dx, way, blood, { beast = false, melt = false } = {}) {
-    const b = Object.assign(this, { scene, at, t: 0, way, melt, blood }, stand(scene, src, base)), { g, f, lo, hi, dots } = b;
+  /** src: lưới hình trùm; base: ma trận chỗ đứng thật; at: chân trùm; ang: góc nhát chém (radian, 0 là ngang); dx: chiều chém; way: ngã về bên nào (-1, 1); blood: máu của trùm (gore.js); beast: chắc chắn là thú bốn chân, hình nhìn thẳng mặt cũng khuỵu xuống chứ không lật ngang. */
+  constructor(scene, src, base, at, ang, dx, way, blood, beast = false) {
+    const b = Object.assign(this, { scene, at, t: 0, way, blood }, stand(scene, src, base)), { g, f, lo, hi, dots } = b;
     this.o = lo.clone().add(hi).multiplyScalar(0.5);
     this.floor = (at.y + 0.02 - g.position.y) / (new THREE.Vector3(0, 1, 0).applyQuaternion(g.quaternion).y || 1);
     b.m.geometry.translate(b.w / 2 - this.o.x, b.h / 2 - this.o.y, 0);
@@ -112,7 +112,7 @@ export class Fallen {
     this.update(0);
   }
   update(dt) {
-    if (this.t > 1.6) { if (this.melt) this.rot(dt); return; }
+    if (this.t > 1.6) { this.rot(dt); return; }
     this.t += dt;
     const { m, o, t, way, beast } = this, reel = Math.sin(part(t, 0, 0.45) * Math.PI) * 0.09, k = part(t, 0.4, 1.0) ** 2, bump = Math.sin(part(t, 1.0, 1.22) * Math.PI) * 0.05;
     const r = -way * (reel + (beast ? 0.1 : 1.5) * (k - bump)), c = Math.cos(r), q = Math.sin(r), sy = beast ? 1 - 0.42 * (k - bump) : 1;
