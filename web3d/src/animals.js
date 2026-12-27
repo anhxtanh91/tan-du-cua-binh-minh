@@ -1,9 +1,10 @@
 // Thú nhỏ sống trong thế giới mở: chó, mèo trong làng; chim sẻ trên đường (bay đi khi có người tới);
-// sóc quanh gốc cây trong rừng (thấy người thì chạy tới thân cây và leo lên).
+// sóc quanh gốc cây trong rừng (thấy người thì chạy tới thân cây, leo lên rồi khuất vào tán lá).
 // Ngoài đồng (Wildlife): chim, quạ, sóc, thỏ, nai, vịt trời, bướm mọc ra quanh chỗ Kael đi tới và dọn đi khi đã xa.
 // Sprite 2D pixel: assets/hd2d/animals/*.png, 3 hướng nhìn (chó chỉ có góc ngang), và bảng khung hình animalSheets.json (tools/gen_animals.py).
 import * as THREE from 'three';
 import { SheetSprite } from './engine/sprite.js';
+import { tex } from './materials.js';
 import SHEETS from './animalSheets.json';
 import { LAIRS, placeAt } from './map/realm.js';
 import { within } from './map/towns.js';
@@ -173,37 +174,45 @@ class Cat extends Critter {
 }
 
 /** Sóc: kiếm ăn quanh gốc cây; thấy Kael (< 4.5 m) thì nhảy tới thân cây và leo lên, đợi Kael đi xa mới xuống. */
+/** Tán lá bắt đầu ở đâu trên thân: phần chiều cao tính từ gốc, theo từng loại cây. */
+const LEAF = [[/pine_\d/, 0.13], [/birch/, 0.33], [/fruit/, 0.44], [/willow/, 0.36], [/cherry/, 0.38], [/tree_pine/, 0.22]];
 class Squirrel extends Critter {
   constructor(zoo, tree) {
     const a = Math.random() * Math.PI * 2;
     super(zoo, 'squirrel', 'hd2d/animals/squirrel.png', tree.x + Math.cos(a) * 1.6, tree.z + Math.sin(a) * 1.6 + 0.6);
-    this.tree = tree;
-    // leo ở mặt thân cây quay về camera
-    this.trunk = new THREE.Vector2(tree.x, tree.z + 0.22);
     this.home.set(tree.x, tree.z + 1.2);
-    this.climbH = 0;
+    this.climbH = 0; this.leaf = 1;
+    this.high = this.spr.ch * this.spr.px;
     this.set('sit', rnd(1, 3));
+  }
+  /** Cây đang thật sự đứng gần đây nhất (cây có thể đã bị xoá, dời bằng F2). Leo ở mặt thân quay về camera. */
+  spot() {
+    const t = this.zoo.tree(this.pos.x, this.pos.z, 7);
+    if (!t) return false;
+    this.trunk = new THREE.Vector2(t.x, t.z + 0.22); this.leaf = t.leaf;
+    return true;
   }
   update(dt) {
     this.t -= dt;
     const dk = this.distKael();
-    const base = this.zoo.ground(this.trunk.x, this.trunk.y, this.pos.y + 1) ?? this.pos.y;
-    if (dk < 4.5 && ['sit', 'hop', 'look'].includes(this.state)) { this.target = this.trunk.clone(); this.set('totree', 3); }
+    if (dk < 4.5 && ['sit', 'hop', 'look'].includes(this.state) && this.spot()) { this.target = this.trunk.clone(); this.set('totree', 3); }
+    const base = this.trunk ? this.zoo.ground(this.trunk.x, this.trunk.y, this.pos.y - this.climbH + 1) ?? this.pos.y - this.climbH : 0;
     switch (this.state) {
       case 'totree':
         this.play('hop');
-        if (this.moveTo(dt, 3.6, 0.12) || this.t < 0) { this.pos.x = this.trunk.x; this.pos.z = this.trunk.y; this.set('up', 0); this.topH = rnd(1.1, 1.7); }
+        if (this.moveTo(dt, 3.6, 0.12) || this.t < 0) {
+          if (Math.hypot(this.pos.x - this.trunk.x, this.pos.z - this.trunk.y) > 0.6) { this.target = null; this.set('hop', 1.5); break; }      // vướng bậc đất, không tới được gốc
+          this.pos.x = this.trunk.x; this.pos.z = this.trunk.y; this.set('up', 0);
+        }
         break;
       case 'up':
         this.play('climb');
-        this.climbH = Math.min(this.topH, this.climbH + dt * 2.2);
+        this.climbH = Math.min(this.leaf, this.climbH + dt * 2.2);
         this.pos.y = base + this.climbH;
-        if (this.climbH >= this.topH) this.set('cling', 4);
+        if (this.climbH >= this.leaf) this.set('hide', rnd(8, 14));
         break;
-      case 'cling':
-        this.play('climb'); this.at = 0;
-        this.pos.y = base + this.climbH;
-        if (dk < 7) this.t = Math.max(this.t, 3);
+      case 'hide': // trong tán lá: Kael còn quanh đây thì chưa xuống
+        if (dk < 9) this.t = Math.max(this.t, 5);
         if (this.t < 0) this.set('down', 0);
         break;
       case 'down':
@@ -225,6 +234,11 @@ class Squirrel extends Critter {
     // khi leo thì đầu hướng lên: sprite xoay sẵn trong sheet; nhích ra trước thân cây cho khỏi bị che
     this.spr.mesh.position.z = this.climbH > 0 ? 0.08 : 0;
     this.draw(dt);
+    // phần thân đã chui vào tán lá thì cắt khỏi hình
+    const { spr, high } = this, see = this.climbH > 0 ? THREE.MathUtils.clamp((this.leaf - this.climbH) / high, 0, 1) : 1;
+    spr.mesh.visible = see > 0.04;
+    if (!spr.mesh.visible) return;
+    spr.tex.repeat.y = see / spr.vf; spr.mesh.scale.y = high * see; spr.mesh.position.y = high * see * 0.5;
   }
 }
 
@@ -413,6 +427,19 @@ export class Zoo {
     trees.forEach((t, i) => { if (i % 6 === 0) this.all.push(new Squirrel(this, t)); });
   }
 
+  /** Cây to đang đứng gần (x, z) nhất trong r mét, kèm độ cao tán lá bắt đầu (m). */
+  tree(x, z, r) {
+    const P = this.physics.map?.prefabs;
+    let b = null, m = r;
+    for (const l of P ? [P.ents, P.wild] : []) for (const e of l.values()) {
+      if (!e.sprite || !/pine|oak|birch|tree_(fruit|willow)|cherry/.test(e.sprite.tex) || e.off || (e.parts?.length && P.gone(e))) continue;
+      const d = Math.hypot(e.at.x - x, e.at.z - z);
+      if (d < m) { m = d; b = e; }
+    }
+    if (!b) return null;
+    const h = b.box?.isEmpty?.() === false ? b.box.max.y - b.box.min.y : tex(b.sprite.tex).image.height * b.sprite.px;
+    return { x: b.at.x, z: b.at.z, leaf: Math.max(0.55, h * (LEAF.find(([q]) => q.test(b.sprite.tex))?.[1] ?? 0.36)) };
+  }
   /** Mặt nước ở (x, z), hoặc null nếu là đất. */
   wet(x, z) { const s = this.physics.map?.terrain.sample(x, z); return s?.wet ? s.lev : null; }
   ground(x, z, y) {
