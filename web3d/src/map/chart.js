@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { applyLight, lightAt } from '../daylight.js';
 import { shared } from '../materials.js';
-import { level } from '../engine/bend.js';
+import { PEEP, level } from '../engine/bend.js';
 import { layAll } from './carpet.js';
 import { LAND } from './frontier.js';
 import { NAMES } from './towns.js';
@@ -108,7 +108,7 @@ function shoot(ch, K, work, W, H) {
   for (const [z, g] of Object.entries(world.zones)) g.visible = z === '' || host.OUTDOOR_ZONES.includes(z);
   for (const [g] of was.roots) g.visible = true;
   if (ch.editor.gizmos) ch.editor.gizmos.visible = false;
-  shared.uPlayerScr.value.set(-1e5, -1e5); shared.uPlayerPos.value.set(0, 0, 1e5);
+  shared.uPlayerScr.value.set(-1e5, -1e5); PEEP.uPeepAt.value[1] = 1e6; shared.uPlayerPos.value.set(0, 0, 1e5);
   const w = W / K / 2, h = (H / K / 2) * Math.sin(TILT), n = 1, f = 2000;
   cam.projectionMatrix.set(1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / (f - n), -(f + n) / (f - n), 0, 0, 0, 1);
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();

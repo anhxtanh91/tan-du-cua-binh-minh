@@ -38,6 +38,8 @@ export const bonus = (h) => Math.floor(h.bond * 0.15);
 export const topSpeed = (h) => 8.6 + (h.speed + bonus(h)) * 0.05;
 export const CANTER = 0.62;                          // nước kiệu so với phi
 export const pool = (h) => 50 + (h.stam + bonus(h)) * 0.9;
+/** Dốc g (mét lên mỗi mét chạy, xuống thì âm): tốc độ nhân với pull, sức tốn khi phi nhân với strain. */
+export const pull = (g) => Math.max(0.76, Math.min(1.12, 1 - g * (g > 0 ? 0.85 : 0.5))), strain = (g) => Math.max(0.6, Math.min(1.7, 1 + g * 2.6));
 export const DRAIN = 7, REST = { stand: 13, walk: 9, canter: 2.6 };
 /** Thân tới đâu thì cổ vũ được bấy nhiêu lần trong một cuộc đua. */
 export const cheers = (h) => 1 + Math.floor(h.bond / 30);

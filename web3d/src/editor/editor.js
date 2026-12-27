@@ -24,7 +24,7 @@ import { ZONES } from '../map/zones.js';
 import { label } from './label.js';
 import { SpotMarks } from './spotMarks.js';
 import { ZoneTab } from './zoneTab.js';
-import { flatten } from '../engine/bend.js';
+import { PEEP, flatten } from '../engine/bend.js';
 import { HeightTab } from './heightTab.js';
 import { TreeBrush } from './treeBrush.js';
 import { dropThumbs, thumb } from './thumbs.js';
@@ -537,7 +537,7 @@ export class Editor {
     ch.fog.density *= 0.35 * Math.min(1, 60 / this.pos.y) ** 1.5;
     const u = ch.g.post.uniforms;
     u.dof_strength.value = 0; u.vignette_strength.value = 0;
-    shared.uPlayerScr.value.set(-1e5, -1e5);
+    shared.uPlayerScr.value.set(-1e5, -1e5); PEEP.uPeepAt.value[1] = 1e6;
     shared.uPlayerPos.value.set(0, 0, 1e5);
     this.spots.tick(this.gaze); if (this.zone.on) this.zone.tick();
     if (!this.drag) { this.map.raiseIsle(this.gaze); if (ch.harbour.key !== ch.harbour.sign()) ch.harbour.build(); }

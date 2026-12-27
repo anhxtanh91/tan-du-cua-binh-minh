@@ -107,6 +107,8 @@ class Relief {
     return (Math.floor(f0 - 0.5) !== Math.floor(f1 - 0.5) && e < 0.3) || this.cuts.some(({ box: b }) => b[2] > x && b[0] < x + s && b[3] > z && b[1] < z + s) ? 2 : 1;
   }
   slope(x, z, r = 0.3) { return Math.hypot(this.h(x + r, z) - this.h(x - r, z), this.h(x, z + r) - this.h(x, z - r)) / (2 * r); }
+  /** Đi theo hướng (dx, dz) thì đang lên dốc (dương) hay xuống dốc (âm) bao nhiêu mét mỗi mét. */
+  grade(x, z, dx, dz) { return this.at[1] ? (this.h(x + dx * 1.5, z + dz * 1.5) - this.h(x - dx * 1.5, z - dz * 1.5)) / 3 : 0; }
   /** Vách đứng, không bước qua được. */
   steep(x, z) { return this.at[1] > 0 && this.slope(x, z) > CLIFF; }
   /** Chỗ này trong khung hình được nâng lên bao nhiêu. */

@@ -5,7 +5,8 @@ import { SaveManager } from '../ch1/saveManager.js';
 import { horseSound } from '../engine/audio.js';
 import { TOWN } from '../map/town.js';
 import { buildProp } from '../map/props.js';
-import { CANTER, DRAIN, REST, RIVALS, TIERS, TRAITS, cheers, pool, topSpeed } from './data.js';
+import { CANTER, DRAIN, REST, RIVALS, TIERS, TRAITS, cheers, pool, pull, strain, topSpeed } from './data.js';
+import { relief } from '../map/relief.js';
 import { STEP } from './course.js';
 import { HorseSprite, gait } from './sprite.js';
 import { addBond, champion, g, s, save, train, wonAt } from './store.js';
@@ -37,9 +38,10 @@ class Rival {
     // đối thủ cũng biết cổ vũ ngựa: hạng càng cao càng được nhiều lần
     if (want && this.cheers && this.st < cap * 0.35 && Math.random() < dt * 0.6) { this.cheers--; this.st = Math.min(cap, this.st + 26); this.boost = 2.2; }
     if ((this.boost -= dt) > 0) want = Math.max(want, max * 1.12 * Math.min(1, want / (max * CANTER)));
+    const q = C.at(this.d, this.lane), hill = relief.grade(q.x, q.z, q.tx, q.tz); want *= pull(hill);
     if ((this.slow -= dt) > 0) want = Math.min(want, 4.5);
     this.v += Math.max(-9 * dt, Math.min(5 * dt, want - this.v));
-    this.st = Math.max(0, Math.min(cap, this.st + (this.fast && this.boost <= 0 ? -DRAIN : REST.canter) * dt));
+    this.st = Math.max(0, Math.min(cap, this.st + (this.fast && this.boost <= 0 ? -DRAIN * strain(hill) : REST.canter) * dt));
     // vượt: có ngựa chắn trước thì lách sang bên còn trống
     const w = C.half - 0.9;
     for (const o of R.all) if (o !== this && o.d > this.d && o.d - this.d < 5 && Math.abs(o.lane - this.lane) < 1.2 && o.v < this.v + 0.5) { const side = this.lane >= o.lane ? 1 : -1; this.goal = o.lane + side * 1.7; if (Math.abs(this.goal) > w) this.goal = o.lane - side * 1.7; }

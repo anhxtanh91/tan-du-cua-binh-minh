@@ -2,6 +2,7 @@
 // Logic chỉ đổi thuộc tính (texture, frame, modulate...); syncTree() mỗi khung hình chép sang three.js.
 import { mirror } from '../engine/mirror.js';
 import * as THREE from 'three';
+import { relief } from '../map/relief.js';
 import { shared, tex, srgb, crispSprite } from '../materials.js';
 import { Vector2, Vector3, Color, Rect2i } from './math.js';
 import { GdObject, GdNode, Node3D, Signal, viewport } from './nodes.js';

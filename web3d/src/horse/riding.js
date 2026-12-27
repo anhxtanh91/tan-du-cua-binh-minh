@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { Input, KEY_SHIFT, Vector2, Vector3 } from '../ch1/gd.js';
 import { KaelDiagonal } from '../ch1/kaelDiagonal.js';
 import { horseSound } from '../engine/audio.js';
-import { CANTER, DRAIN, REST, TRAITS, pool, topSpeed } from './data.js';
+import { CANTER, DRAIN, REST, TRAITS, pool, pull, strain, topSpeed } from './data.js';
+import { relief } from '../map/relief.js';
 import { HorseSprite, gait } from './sprite.js';
 import { addBond, current, save, train } from './store.js';
 
@@ -111,12 +112,13 @@ export class Riding {
     let goal = !want ? 0 : fast ? max : max * CANTER;
     if (this.boost > 0 && want) goal = max * 1.12;
     if (race) goal *= race.ground();
+    const hill = relief.grade(p.position.x, p.position.z, Math.cos(this.a), Math.sin(this.a)); goal *= pull(hill);
     if (h._p_hurt_t > 0) goal *= 0.6;
     const up = (fast || this.boost > 0 ? 5.5 : 7) * (T.accel ?? 1);
     this.v = this.v < goal ? Math.min(goal, this.v + up * dt) : Math.max(goal, this.v - (want ? 5 : 11) * dt);
     // thể lực
     const run = fast && this.v > max * 0.7 && this.boost <= 0;
-    if (run) this.st -= DRAIN * (T.drain ?? 1) * (race?.shelter ? 0.6 : 1) * dt; else this.st += (this.v < 0.4 ? REST.stand : this.v < 3 ? REST.walk : REST.canter * (T.rest ?? 1)) * dt;
+    if (run) this.st -= DRAIN * (T.drain ?? 1) * (race?.shelter ? 0.6 : 1) * strain(hill) * dt; else this.st += (this.v < 0.4 ? REST.stand : this.v < 3 ? REST.walk : REST.canter * (T.rest ?? 1)) * dt;
     this.st = Math.max(0, Math.min(cap, this.st));
     if (this.st <= 0 && !this.tired) { this.tired = true; horseSound('snort', 0.8); if (!race) h._toast(`${rec.name} mệt rồi, cho nó đi chậm lấy sức.`); } else if (this.tired && this.st > cap * 0.22) this.tired = false;
     const x0 = p.position.x, z0 = p.position.z;

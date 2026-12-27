@@ -118,10 +118,12 @@ export function raise(d) {
   const disc = (x, z, R) => { for (let j = Math.ceil((z - R - Z0) / STEP); j <= (z + R - Z0) / STEP; j++) for (let i = Math.ceil((x - R - X0) / STEP); i <= (x + R - X0) / STEP; i++) if (i >= 0 && j >= 0 && i < W && j < H && Math.hypot(X0 + i * STEP - x, Z0 + j * STEP - z) <= R) pad[at(i, j)] = 1; };
   for (const o of d.objects ?? []) if (!PLANTS.test(o.p) && !home(o.x, o.z)) disc(o.x, o.z, (/ruộng/.test(o.p) ? 13 : 9) * Math.max(1, o.s ?? 1));
   for (const t of TRACKS) for (const [x, z] of t.l) disc(x, z, 15);
+  const turf = Uint8Array.from({ length: N }, (_, k) => (pad[k] && TRACKS.some((t) => t.l.some(([x, z]) => Math.hypot(X(k) - x, Z(k) - z) <= 15)) ? 1 : 0));
   for (const { yard: y } of TRACKS) if (y) for (let x = y.x - y.a; x <= y.x + y.a; x += 8) for (let z = y.z - y.b; z <= y.z + y.b; z += 8) disc(x, z, 10);
   for (const s of STABLES) disc(s.x, s.z, 18);
   for (let k = 0; k < N; k++) if (hill[k] && !home(X(k), Z(k))) disc(X(k), Z(k), 7);
-  for (const t of d.towns ?? []) { const { A, B, edge, clear } = PLANS[t.id], g = Math.max(clear, 8) + 30; for (let z = t.z - B - g; z <= t.z + B + g; z += STEP) for (let x = t.x - A - g; x <= t.x + A + g; x += STEP) if (edge(t.x - x, z - t.z) < g) { const k = cell(x, z); if (k >= 0) pad[k] = 1; } }
+  // rìa bãi bằng quanh thành phố lượn ra lượn vào, không thành đường thẳng
+  for (const t of d.towns ?? []) { const { A, B, edge, clear } = PLANS[t.id], g = Math.max(clear, 8) + 30; for (let z = t.z - B - g; z <= t.z + B + g; z += STEP) for (let x = t.x - A - g; x <= t.x + A + g; x += STEP) if (edge(t.x - x, z - t.z) < g - 27 * noise(x, z, 34, 37)) { const k = cell(x, z); if (k >= 0) pad[k] = 1; } }
 
   const bridges = (d.objects ?? []).filter((o) => /cầu (đá|gỗ|gãy)/.test(o.p));
 
@@ -189,7 +191,7 @@ export function raise(d) {
     for (const k of l) if (!fixed[k]) fixed[k] = 3;
   }
   // cầu: đường hạ xuống sát sông rồi mới qua, hai đầu cầu và mặt nước ngang nhau
-  const cross = new Uint8Array(N), spans = clumps(Uint8Array.from({ length: N }, (_, k) => (bridges.some((o) => Math.hypot(o.x - X(k), o.z - Z(k)) < 14 * Math.max(1, o.s ?? 1)) ? 1 : 0)));
+  const cross = new Uint8Array(N), spans = clumps(Uint8Array.from({ length: N }, (_, k) => (bridges.some((o) => Math.hypot(o.x - X(k), o.z - Z(k)) < 14 * Math.max(1, o.s ?? 1)) || (wet[k] && turf[k]) ? 1 : 0)));
   for (const l of spans) {
     if (l.some((k) => fixed[k] === 1)) continue;
     const w = l.filter((k) => fixed[k] === 3), m = w.length ? w.reduce((s, k) => s + F[k], 0) / w.length : G[l[0]], h = Math.floor(m) + [0, 0.387, 0.613, 1].reduce((a, b) => (Math.abs(b - (m % 1)) < Math.abs(a - (m % 1)) ? b : a));      // đúng một số chẵn tầng đồi
@@ -197,13 +199,26 @@ export function raise(d) {
   }
   // mặt nước ngang bằng từ bờ này sang bờ kia
   for (let q = 0; q < 14; q++) { const g = F.slice(); for (let k = 0; k < N; k++) if (fixed[k] === 3 && !cross[k]) { let s = g[k], n = 1; each8(k, (m) => { if (fixed[m] === 3) { s += g[m]; n++; } }); F[k] = s / n; } }
-  // mặt bằng của nhà cửa: cụm nhỏ cạnh cầu thì ngang với cầu, cụm lớn thì lùi ra cho có chỗ thoải xuống
-  { const { d } = nearest((k) => cross[k]); for (const l of clumps(Uint8Array.from(pad, (v, k) => v && !cross[k] ? 1 : 0))) if (l.length > 160) { for (const k of l) if (d[k] < 22) pad[k] = 0; } else { const c = l.find((k) => d[k] <= STEP * 1.5); if (c !== undefined) for (const k of l) if (!fixed[k] && !wet[k]) { let h = 0; each8(c, (n) => { if (cross[n]) h = F[n]; }); fixed[k] = 2; F[k] = h; } } }
+  // mặt bằng của nhà cửa: cụm nhỏ cạnh cầu thì ngang với cầu, đường đua ven sông thì ngang với mặt nước, cụm lớn khác thì lùi ra cho có chỗ thoải xuống
+  { const { d } = nearest((k) => cross[k]); for (const l of clumps(Uint8Array.from(pad, (v, k) => v && !cross[k] ? 1 : 0))) if (l.length > 160 && !l.some((k) => turf[k])) { for (const k of l) if (d[k] < 22) pad[k] = 0; } else { const c = l.find((k) => d[k] <= STEP * 1.5); if (c !== undefined) for (const k of l) if (!fixed[k] && !wet[k]) { let h = 0; each8(c, (n) => { if (cross[n]) h = F[n]; }); fixed[k] = 2; F[k] = h; } } }
   for (const l of clumps(Uint8Array.from(pad, (v, k) => (v && fixed[k] !== 2 ? 1 : 0)))) {
     let s = 0, n = 0, low = false;
     for (const k of l) if (fixed[k]) low = true; else { s += G[k]; n++; }
-    const h = low && n < l.length * 0.7 ? 0 : Math.round(s / Math.max(1, n));
+    let h = low && n < l.length * 0.7 ? 0 : Math.round(s / Math.max(1, n));
+    for (const k of l) if (turf[k]) h = Math.min(h, Math.ceil(cap(k) + 0.4));      // cả đường đua nằm trên một cốt đất
     for (const k of l) if (!fixed[k] && !wet[k]) { fixed[k] = 2; F[k] = Math.min(h, Math.ceil(cap(k) + 0.4)); }
+  }
+
+  // đường đua lên dốc xuống dốc: sân có khán đài (phía bắc) thì nửa phía nam vắt qua một quả đồi ba tầng, vòng rừng thì ba con dốc, chỗ ven sông nằm thấp
+  const race = new Uint8Array(N);
+  for (const { l, yard: y } of TRACKS) {
+    const cx = (Math.min(...l.map((q) => q[0])) + Math.max(...l.map((q) => q[0]))) / 2, base = y && fixed[cell(y.x, y.z)] === 2 ? F[cell(y.x, y.z)] : -1, cz = (Math.min(...l.map((q) => q[1])) + Math.max(...l.map((q) => q[1]))) / 2;
+    for (let k = 0; k < N; k++) {
+      const x = X(k), z = Z(k);
+      if (y && !fixed[k] && !wet[k] && base >= 0 && Math.abs(x - y.x) < y.a + 11 && Math.abs(z - y.z) < y.b + 11) { fixed[k] = 2; F[k] = base; }      // khán đài, rào ngoài cũng nằm trọn trên nền sân
+      if (fixed[k] !== 2 || race[k] || !(turf[k] && l.some((q) => Math.hypot(q[0] - x, q[1] - z) <= 15)) && !(y && Math.abs(x - y.x) < y.a + 11 && Math.abs(z - y.z) < y.b + 11)) continue;
+      race[k] = 1; F[k] += y ? clamp((z - y.z + 2) / (y.b - 4), 0, 1) : clamp(0.5 + 0.9 * Math.sin(3 * Math.atan2(z - cz, (x - cx) / 1.2) + 5.15), 0, 1);
+    }
   }
 
   // ------------------------------------------------ đường: dốc không quá SLOPE bậc một mét
@@ -253,7 +268,7 @@ export function raise(d) {
     const wall = clamp(g * 1.0, 0.03, 0.5), walk = Math.max(1 - soft(4, 10, C.d[k]), 1 - soft(3, 8, B.d[k]), rock[k]);
     // xa ranh giới: xen kẽ từng quãng sườn cỏ thoải, chỗ ấy đi tắt lên được. Sườn quay về bắc (khuất máy quay) thì thoải nhiều hơn
     const open = soft(50, 90, gate[k]) * soft(0.52 - 0.12 * clamp(gz * 60, 0, 1), 0.62, noise(x, z, 95, 33));
-    E[k] = crag[k] ? 0.07 : wall + (0.5 - wall) * Math.max(walk, open);
+    E[k] = crag[k] ? 0.07 : race[k] ? 0.5 : wall + (0.5 - wall) * Math.max(walk, open);
     const still = Math.max(calm[k] * 0.85, 1 - soft(6, 26, A.d[k]), 1 - soft(8, 24, B.d[k]), 1 - soft(30, 70, far[k]));
     U[k] = crag[k] === 2 ? 0 : (1 - still) * (1.5 * (noise(x, z, 46, 34) - 0.35) + 0.5 * (noise(x, z, 19, 35) - 0.5)) * (1 - 0.6 * (1 - soft(3, 9, C.d[k])));
   }
