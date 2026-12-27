@@ -324,7 +324,7 @@ export class CharacterBody3D extends Node3D {
     const p = this._p, w = this.physics;
     w.curY = p.y;
     if (this._free(p.x, p.z)) return;
-    for (let r = 0.08; r <= 0.92; r += 0.08) {
+    for (let r = 0.08; r <= 2.2; r += (r < 0.92 ? 0.08 : 0.16)) {
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
         const nx = p.x + Math.cos(a) * r, nz = p.z + Math.sin(a) * r;

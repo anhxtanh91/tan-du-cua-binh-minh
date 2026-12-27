@@ -7,9 +7,9 @@ import { STAGE, UPRIGHT, bounds, drawFish, haste } from './fishMotion.js';
 
 const D = 6;                       // mỗi điểm ảnh của Kael chia thành D x D, đủ mịn để đặt hình cá vào
 const PX = 0.035;                  // cỡ điểm ảnh của Kael (m)
-const HEAVE = 0.2, FLY = 1, PUT = 0.68; // giây ghì cần trước khi cá bật khỏi nước; giây cá tới tay; tới phần nào của đường bay thì cất cần, chìa tay
-const KICKS = [0.3, 1], KICK = 0.55, REST = 0.3, HOLD = 1.85; // hai cái giãy, độ dài mỗi cái, độ quẫy lúc nghỉ, giây trước khi hiện thẻ
-const HANDS = 48, AXIS = 32;       // hàng của lòng bàn tay và trục thân trong khung 64 x 64
+const HEAVE = 0.2, FLY = 1.05, PUT = 0.56; // giây ghì cần trước khi cá bật khỏi nước; giây cá tới tay; tới phần nào của đường bay thì cất cần, chìa 2 tay đón cá
+const KICKS = [0.28, 0.86], KICK = 0.48, REST = 0.28, HOLD = 1.9; // hai cái giãy sinh động, độ dài mỗi cái, độ quẫy lúc nghỉ, giây trước khi hiện thẻ
+const HANDS = 43, AXIS = 32;       // hàng ngang ngực/bụng để ôm cá bằng 2 tay (trước là 48 quá thấp ngang đầu gối!)
 const ZOOM = 0.52, SIDE = 0.95;    // camera tiến lại gần và nhích sang phải để Kael đứng bên trái khung câu
 const ROD = 29, THROW = 0.3, DROP = 0.75; // cần dài bao nhiêu điểm ảnh; giây vung ra và giây phao chạm nước
 const INK = '#2d1b1c', SKIN = ['#eeb085', '#d3966c', '#a5663f'], GLOVE = ['#7d523b', '#603d2d', '#3e2821'], STEEL = ['#8f8785', '#675e5b', '#443a39'];
@@ -127,23 +127,37 @@ export class CatchScene {
   /** Tâm con cá trong khung của Kael (hàng điểm ảnh, tính từ trên). */
   get level() { return HANDS + 1 - this.half * 0.5; }
 
-  /** Cá bay từ mặt nước vào tay: bị dây kéo nên mồm hướng lên, gần tới tay thì ngả ngang. */
+  /** Cá bay từ mặt nước theo vòng cung vào 2 tay: đầu vọt lên lúc mới bật nước, hạ dần nằm ngang khớp khít lòng bàn tay. */
   soar(fly) {
     this.fish.visible = !!this.f && fly > 0 && fly < 1;
     if (!this.fish.visible) return;
-    const a = this.spot, b = this.at(AXIS, this.level, 0.55), u = 1 - fly;
-    // đường cong đi qua đỉnh cao hơn đầu Kael rồi rơi xuống tay
-    const my = 2 * (Math.max(a.y, b.y) + 1.1) - (a.y + b.y) / 2;
+    const ready = fly >= PUT ? ease((fly - PUT) / (1 - PUT)) : 0;
+    const landY = this.level - 1.2 * (1 - ready);
+    const a = this.spot, b = this.at(AXIS, landY, 0.52), u = 1 - fly;
+    // vòng cung cao mượt qua đỉnh trên đầu Kael rồi đáp thẳng xuống ngang ngực
+    const my = 2 * (Math.max(a.y, b.y) + 1.25) - (a.y + b.y) / 2;
     this.fish.position = new Vector3(mix(a.x, b.x, fly), a.y * u * u + 2 * my * u * fly + b.y * fly * fly, mix(a.z + 0.1, b.z, fly));
-    drawFish(this.air, this.f, this.t * this.rate, { k: this.f.trash ? 0 : 1 });
+    drawFish(this.air, this.f, this.t * this.rate, { k: this.f.trash ? 0 : 0.72 + 0.28 * Math.sin(this.t * 16) });
     const c = this.leap;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.imageSmoothingEnabled = false;
     c.clearRect(0, 0, 128, 128);
+    // giọt nước rơi dọc theo đuôi cá lúc bay trên không
+    if (!this.f.trash) {
+      c.fillStyle = '#d8f7f6';
+      for (let i = 0; i < 6; i++) {
+        const lag = (i + 1) * 0.14;
+        const dx = (i % 2 ? 1 : -1) * (4 + i * 2) + 2 * Math.sin(this.t * 18 + i);
+        const dy = 10 + i * 5 * (0.6 + 0.4 * Math.sin(this.clock * 12 + i));
+        c.fillRect(Math.round(64 + dx), Math.round(64 + dy * lag * 3), 2, 2);
+      }
+    }
     c.translate(64, 64);
-    // miệng cá: đầu bên trái hình, riêng loài vẽ đứng thì đầu ở trên
+    // miệng cá: gần tới tay (fly >= 0.88) xoay êm về nằm ngang tuyệt đối để không giật khung khi chạm 2 tay!
     const up = UPRIGHT.has(this.f.id), size = bounds(this.f), r = (size ? (up ? size.hh : size.hw) : 0) * this.fish.pixel_size * 0.9;
-    const spin = (up ? 0 : Math.PI / 2) * (1 - ease(Math.max(0, (fly - 0.5) / 0.5))) + 0.35 * Math.sin(this.t * 14) * (1 - fly), g = spin + (up ? Math.PI / 2 : 0);
+    const flatK = ease(Math.max(0, (fly - 0.35) / 0.55));
+    const wag = 0.28 * Math.sin(this.t * 15) * (1 - flatK);
+    const spin = (up ? 0 : Math.PI / 2) * (1 - flatK) + wag, g = spin + (up ? Math.PI / 2 : 0);
     c.rotate(spin);
     this.mouth = new Vector3(this.fish.position.x - r * Math.cos(g), this.fish.position.y + r * Math.sin(g), this.fish.position.z);
     c.drawImage(this.air.canvas, -STAGE.w / 2, -STAGE.h / 2);
@@ -261,50 +275,104 @@ export class CatchScene {
     for (const [x, y] of [g2, g]) { const u = Math.round(x), v = Math.round(y); this.box(u - 1, v - 1, 3, 3, SKIN[1]); this.box(u - 1, v - 1, 3, 1, SKIN[0]); this.box(u - 1, v + 1, 3, 1, SKIN[2]); }
   }
 
-  /** Kael nhìn thẳng, cần gác sau lưng, hai tay chìa ra đỡ; con cá nằm giữa cẳng tay và các ngón tay. */
+  /** Kael nhìn thẳng, cần gác sau lưng, hai tay gập khuỷu chìa ngang ngực đón cá; có nhịp đón, nhún tay hãm lực, nước văng, giãy đôi rồi giơ cao tự hào. */
   cradle(hold) {
-    const c = this.body, x = KICKS.map((k) => (hold - k) / KICK), kick = Math.max(...x.map(bump)), side = bump(x[0]) - bump(x[1]), sink = hold > 0 && hold < 0.16 ? 1 : 0;
-    this.stand(0, () => this.rod(26, 54, 0.95, 0.05, 1));
-    // xoá hai cẳng tay buông thõng, giữ vai và bắp tay
-    c.clearRect(21 * D, 46 * D, 4 * D, 6 * D);
-    c.clearRect(39 * D, 46 * D, 5 * D, 7 * D);
-    const y = HANDS + sink, sway = Math.round(side), g = this.grip;
-    for (const [d, sleeve] of [[-1, GLOVE], [1, STEEL]]) this.limb(AXIS + d * 8, 46, AXIS + d * g + sway, y + 1, sleeve);
+    const c = this.body;
+    const isWait = hold < 0;
+    const flyNow = this.f ? Math.min(1, Math.max(0, (this.t - HEAVE) / (FLY - HEAVE))) : 1;
+    const readyK = isWait ? ease(Math.max(0, (flyNow - PUT) / (1 - PUT))) : 1;
+    // Nhún lò xo giảm chấn ngay lúc cá rơi trúng 2 lòng bàn tay (tạo cảm giác trọng lượng ướt rõ rệt!)
+    const recoil = !isWait && hold < 0.36 ? Math.sin((hold / 0.36) * Math.PI) * 2.4 * Math.exp(-hold * 2.6) : 0;
+    const x = KICKS.map((k) => (hold - k) / KICK);
+    const kick = isWait ? 0 : Math.max(...x.map(bump));
+    const side = isWait ? 0 : bump(x[0]) - bump(x[1]);
+    // Sau 2 cái giãy, nhẹ nhàng nâng cá lên một chút để khoe chiến lợi phẩm
+    const liftProud = !isWait ? ease(Math.max(0, (hold - 1.25) / 0.35)) * 2.1 : 0;
+    const bodyDip = Math.round(recoil * 0.55 + kick * 0.45);
+
+    this.stand(0, () => this.rod(26, 52 + bodyDip, 0.95, 0.05, 1));
+    // Xoá 2 cẳng tay buông thõng đúng toạ độ thật trên anim8/kael.png (64x64: x=23..26 & x=38..41, y=41..49)
+    c.clearRect(22 * D, 41 * D, 4 * D, 9 * D);
+    c.clearRect(38 * D, 41 * D, 5 * D, 9 * D);
+    // Phục hồi viền áo choàng nhẹ bên hông khi giơ tay lên
+    for (let y = 41; y < 48; y++) {
+      this.box(24, y, 1, 1, y < 45 ? '#3a4228' : '#2f3822');
+      this.box(39, y, 1, 1, y < 45 ? '#3a4228' : '#2f3822');
+    }
+
+    const sway = Math.round(side * 1.15);
+    const reachUp = isWait ? -2.2 * (0.4 + 0.6 * readyK) : 0;
+    const handY = HANDS + reachUp + recoil - liftProud + bodyDip * 0.35;
+    const g = this.grip + (isWait ? Math.round((1 - readyK) * 2.5 + 1.5) : 0);
+
+    // Hai cánh tay gập khuỷu tự nhiên: Vai (AXIS±6, 38) -> Khuỷu (AXIS±10, 42.5) -> Cẳng tay ôm vào (AXIS±g, handY)
+    for (const [d, sleeve] of [[-1, GLOVE], [1, STEEL]]) {
+      const sx = AXIS + d * 6, sy = 38.5 + bodyDip * 0.3;
+      const ex = AXIS + d * (9.5 + (isWait ? 1.2 : 0.4)) + sway * 0.4, ey = 42.2 + bodyDip * 0.55;
+      const hx = AXIS + d * g + sway, hy = handY + 0.5;
+      this.limb(sx, sy, ex, ey, sleeve);
+      this.limb(ex, ey, hx, hy, sleeve);
+    }
+
     const box = this.box.bind(this);
-    if (hold >= 0) {
-      const lift = kick * 3.2, tilt = side * 0.22, w = STAGE.w * this.m, h = STAGE.h * this.m;
+    if (!isWait) {
+      const fLift = kick * 3.0, tilt = side * 0.24, w = STAGE.w * this.m, h = STAGE.h * this.m;
       drawFish(this.air, this.f, this.t * this.rate, { k: this.f.trash ? 0 : REST + (1 - REST) * kick });
       c.save();
-      c.translate((AXIS + 0.5 + sway) * D, Math.round((this.level + sink - lift) * D));
+      c.translate((AXIS + 0.5 + sway) * D, Math.round((this.level + recoil - liftProud - fLift) * D));
       c.rotate(this.f.trash ? 0 : tilt);
       c.drawImage(this.air.canvas, -w / 2, -h / 2, w, h);
       c.restore();
       if (!this.f.trash) this.drops(hold);
-    }
-    // lòng bàn tay và ngón tay ở trước con cá
-    for (const d of [-1, 1]) {
-      const x = AXIS + d * g + sway;
-      box(x - 2, y, 5, 3, INK);
-      box(x - 1, y - 1, 3, 3, SKIN[1]);
-      box(x - 1, y - 1, 3, 1, SKIN[0]);
-      box(x - 1, y + 1, 3, 1, SKIN[2]);
-      // kẽ ngón tay và ngón cái tì vào thân cá
-      c.fillStyle = SKIN[2];
-      for (const q of [-0.1, 0.9]) c.fillRect((x + q) * D, (y - 1) * D, D * 0.35, D * 1.6);
-      box(x - d * 2, y - 1, 1, 1, SKIN[1]);
-    }
+      // Tia lấp lánh vàng khi Kael giơ chiến lợi phẩm lên cuối nhịp
+      if (hold > 1.32 && hold < 1.82) {
+        const gt = Math.sin(((hold - 1.32) / 0.5) * Math.PI);
+        const gx = (AXIS + 0.5 + sway + (this.grip * 0.5)) * D;
+        const gy = (this.level - liftProud - 4) * D;
+        const r = Math.round(gt * 4.5 * D);
+        c.fillStyle = `rgba(255,244,185,${(gt * 0.92).toFixed(2)})`;
+        c.fillRect(gx - r, gy - 2, r * 2, 4);
+        c.fillRect(gx - 2, gy - r, 4, r * 2);
       }
+    }
 
-  /** Giọt nước văng ra ở mỗi cái giãy. */
+    // Lòng bàn tay khum đỡ trước bụng cá + ngón tay & ngón cái ôm sát thân
+    for (const d of [-1, 1]) {
+      const hx = Math.round(AXIS + d * g + sway), hy = Math.round(handY);
+      box(hx - 2, hy, 5, 3, INK);
+      box(hx - 1, hy - 1, 3, 3, SKIN[1]);
+      box(hx - 1, hy - 1, 3, 1, SKIN[0]);
+      box(hx - 1, hy + 1, 3, 1, SKIN[2]);
+      c.fillStyle = SKIN[2];
+      for (const q of [-0.1, 0.9]) c.fillRect((hx + q) * D, (hy - 1) * D, D * 0.35, D * 1.6);
+      box(hx - d * 2, hy - 1, 1, 2, SKIN[1]);
+      box(hx - d * 2, hy - 2, 1, 1, SKIN[0]);
+    }
+  }
+
+  /** Vòng nước tung toé lúc cá đáp vào 2 tay + giọt nước văng ở mỗi cái giãy. */
   drops(hold) {
     const c = this.body;
+    // Nước bắn ngay khoảnh khắc bắt dính cá (hold = 0..0.38s)
+    if (hold >= 0 && hold < 0.38) {
+      const ct = hold / 0.38;
+      for (let i = 0; i < 12; i++) {
+        const ang = -Math.PI + (i / 11) * Math.PI;
+        const spd = 6 + (i % 3) * 3.5;
+        const px = AXIS + Math.cos(ang) * (this.grip + spd * ct);
+        const py = this.level + Math.sin(ang) * (2 + spd * ct) + 9 * ct * ct;
+        c.fillStyle = i % 2 ? '#e7ffff' : '#8dd7e0';
+        c.fillRect(Math.round(px * D), Math.round(py * D), Math.round(D * (1 - ct * 0.45)), Math.round(D * (1 - ct * 0.45)));
+      }
+    }
+    // Giọt nước ở 2 cú giãy đuôi cá
     KICKS.forEach((k, n) => {
-      const t = (hold - k - 0.08) / 0.5;
+      const t = (hold - k - 0.06) / 0.48;
       if (t <= 0 || t >= 1) return;
-      for (let i = 0; i < 9; i++) {
-        const a = (((i * 5 + n * 3) % 9) / 8) * 2 - 1, v = 0.7 + ((i * 7) % 5) / 8;
+      for (let i = 0; i < 10; i++) {
+        const a = (((i * 5 + n * 3) % 10) / 9) * 2 - 1, v = 0.7 + ((i * 7) % 5) / 8;
         c.fillStyle = i % 3 ? '#d8f7f6' : '#8fd3dc';
-        c.fillRect(Math.round((AXIS + a * (8 + 16 * t * v)) * D), Math.round((this.level - 3 - 34 * v * t * (0.75 - t)) * D), D * 0.8, D * 0.8);
+        c.fillRect(Math.round((AXIS + a * (8 + 18 * t * v)) * D), Math.round((this.level - 3 - 32 * v * t * (0.72 - t)) * D), D * 0.85, D * 0.85);
       }
     });
   }

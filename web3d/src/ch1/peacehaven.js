@@ -585,10 +585,10 @@ export class Peacehaven extends Node3D {
       }
     }
 
-    // Create full-body, sword-free wake-up sprite matching _player_spr (anim8/kael.png) 1:1 in height (1.19m), offset & lighting!
+    // Create full-body, 8-frame wake-up sprite matching _player_spr (anim8/kael.png) 1:1 in height (1.19m), offset & lighting!
     const wakeSpr = new Sprite3D();
     wakeSpr.texture = load('res://assets/hd2d/kael_wake.png');
-    wakeSpr.hframes = 6;
+    wakeSpr.hframes = 8;
     wakeSpr.vframes = 1;
     wakeSpr.frame = 0;
     wakeSpr.pixel_size = 0.0175;
@@ -627,7 +627,7 @@ export class Peacehaven extends Node3D {
     b2.tween_property(wakeSpr, 'position:y', 0.41, 0.60);
     await b2.finished;
 
-    // Beat 2: Jolts awake -> swings smoothly to front edge of bed -> violet Rift pulse erupts on left forearm!
+    // Beat 2: Jolts awake -> swings RIGHT onto front mattress edge with BOTH legs dangling over floor!
     wakeSpr.frame = 1;
     wakeSpr.position = new Vector3(2.46, 0.42, -1.70);
     this._play_sfx('hiss', -8, 0.75);
@@ -635,14 +635,20 @@ export class Peacehaven extends Node3D {
     await wait(0.55);
 
     if (kb != null) kb.visible = false;
-    wakeSpr.frame = 2;
-    this._frame_shot($add(ZONE_OFFSETS.backroom, new Vector3(1.82, 0.68, -1.04)), 0.72);
+    wakeSpr.frame = 2; // sit_dangle: butt right on mattress edge y=0.41m, BOTH real boots dangling above floor at y=0.13m!
+    this._frame_shot($add(ZONE_OFFSETS.backroom, new Vector3(1.85, 0.56, -0.96)), 0.78);
     const sitTw = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT);
-    sitTw.tween_property(wakeSpr, 'position', new Vector3(1.85, 0.12, -0.94), 0.42);
+    sitTw.tween_property(wakeSpr, 'position', new Vector3(1.85, 0.13, -0.98), 0.44);
     await sitTw.finished;
-    await wait(0.32);
+    // Brief subtle dangling leg settle so player clearly sees Kael seated on bed edge with 2 legs hanging!
+    const dang1 = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT);
+    dang1.tween_property(wakeSpr, 'position:y', 0.145, 0.26);
+    await dang1.finished;
+    const dang2 = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT);
+    dang2.tween_property(wakeSpr, 'position:y', 0.13, 0.26);
+    await dang2.finished;
 
-    // Painful Rift corruption pulse straight off Kael's bandaged left forearm!
+    // Painful Rift corruption pulse straight off Kael's bandaged left forearm while sitting on bed edge!
     wakeSpr.frame = 3;
     riftLight.position = new Vector3(1.58, 0.78, -0.78);
     riftLight.light_energy = 2.6;
@@ -662,19 +668,42 @@ export class Peacehaven extends Node3D {
       ['???', 'Đầu trống rỗng... chẳng nhớ được gì cả. Đây là đâu...?'],
     ]);
 
-    // Beat 4: Rise off the bed edge -> step down onto wooden floor (exact 1:1 height & lighting match!)
+    // Beat 4: Push off bed edge -> parabolic JUMP into the air -> LAND on BOTH FEET with dust puff -> stand 1:1!
     const ltOff = this.create_tween();
-    ltOff.tween_property(riftLight, 'light_energy', 0, 0.4);
-    wakeSpr.frame = 4;
-    const stepTw = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT);
-    stepTw.tween_property(wakeSpr, 'position', new Vector3(1.85, 0.05, -0.68), 0.46);
-    await stepTw.finished;
-    this._play_sfx('clang', -14, 0.52);
-    wakeSpr.frame = 5;
-    await wait(0.42);
+    ltOff.tween_property(riftLight, 'light_energy', 0, 0.35);
+    wakeSpr.frame = 4; // push_prep: coiled forward, dangling legs tucked ready to hop!
+    const prepTw = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT);
+    prepTw.tween_property(wakeSpr, 'position', new Vector3(1.85, 0.12, -0.92), 0.22);
+    await prepTw.finished;
+
+    wakeSpr.frame = 5; // jump_air: crisp parabolic leap up (+0.32m peak above floor!)
+    const j0 = new Vector3(1.85, 0.14, -0.92);
+    const j1 = new Vector3(1.85, 0.05, -0.52);
+    const jumpSteps = 22;
+    for (let s = 1; s <= jumpSteps; s++) {
+      const k = s / jumpSteps;
+      const arc = 4 * 0.29 * k * (1 - k);
+      wakeSpr.position = new Vector3(
+        lerpf(j0.x, j1.x, k),
+        lerpf(j0.y, j1.y, k) + arc,
+        lerpf(j0.z, j1.z, k),
+      );
+      await wait(0.018);
+    }
+
+    // Two-foot grounded landing impact!
+    wakeSpr.frame = 6; // land_squash: knees bent, both real boots planted flat at y=0.05m
+    wakeSpr.position = j1.copy();
+    this._play_sfx('clang', -16, 0.42);
+    this._shake(0.11, 0.16);
+    this._spawn_hit_burst_3d($add(ZONE_OFFSETS.backroom, new Vector3(1.85, 0.08, -0.52)), new Color(0.95, 0.85, 0.68, 0.82), 1.0, new Color(0.88, 0.78, 0.60), 8);
+    await wait(0.24);
+
+    wakeSpr.frame = 7; // stand_steady: exact 1:1 height (1.19m), lighting & foot baseline matching anim8/kael.png!
+    await wait(0.36);
 
     // Seamless 1:1 handoff to Kael's 8-direction walk sprite moving right toward bedside stool
-    const floorStart = $add(ZONE_OFFSETS.backroom, new Vector3(1.85, 0.05, -0.68));
+    const floorStart = $add(ZONE_OFFSETS.backroom, j1);
     const stoolStand = $add(ZONE_OFFSETS.backroom, new Vector3(0.90, 0.05, -1.05));
     this._player.position = floorStart.copy();
     wakeSpr.visible = false;

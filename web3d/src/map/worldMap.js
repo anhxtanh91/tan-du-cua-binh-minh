@@ -404,6 +404,14 @@ export class WorldMap {
     if (!s || h > s.y + 0.05) return false;       // đang đứng trên cầu, trên vật
     if (s.wet) return true;                       // mép sàn cao cũng không bước hụt xuống nước
     if (y > s.y + 3) return false;
+    // If the player is already on a steep riverbank slope or wet edge, allow climbing back out onto drier/flatter ground!
+    const me = this.host?._player?.position;
+    if (me && Math.hypot(x - me.x, z - me.z) < 1.2) {
+      const cur = this.terrain.sample(me.x, me.z);
+      if (cur && (cur.wet || cur.slope > 1.15) && s.y <= y + 0.65 && (s.slope < 1.15 || s.slope < cur.slope)) {
+        return false;
+      }
+    }
     return s.y > y + 0.4 || (s.slope > 1.15 && s.y > y + 0.01);   // dốc đứng thì không leo được
   }
   /** Chỗ này của lòng suối cũ đã có cầu hoặc đã lấp đất chưa. */

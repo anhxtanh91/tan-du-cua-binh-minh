@@ -75,6 +75,11 @@ export class Haldor extends GdObject {
       }
     }
     crab._spr.texture = ImageTexture.create_from_image(img);
+    crab._spr.hframes = 1;
+    crab._spr.vframes = 1;
+    crab._spr.frame = 0;
+    crab._spr.flip_h = false;
+    crab._spr.alpha_cut = 1;
     crab._spr.pixel_size = 0.092;
     crab._spr.offset = new Vector2(0, 7);
     crab._spr.billboard = BaseMaterial3D.BILLBOARD_ENABLED;
