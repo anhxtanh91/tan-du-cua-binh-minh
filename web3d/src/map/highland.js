@@ -252,12 +252,12 @@ export function raise(d) {
   for (let k = 0; k < N; k++) if (fixed[k] === 1) out[k] = 0;
 
   // mỏm cao: đỉnh phẳng, vách dựng quanh; chân vách lượn nhẹ cho tự nhiên
-  const crag = new Uint8Array(N);
+  const crag = new Uint8Array(N), surf = nearest((k) => brine[k]).d;      // crag 3: mép sát biển, vách đổ một mạch xuống nước chứ không chừa thềm giữa chừng
   for (const { q, x, z, top } of mounds) for (let k = 0; k < N; k++) {
     const e = Math.hypot(X(k) - x, Z(k) - z);
     if (e > q.r + 16 || (brine[k] && e > q.r + 1)) continue;
     const a = Math.atan2(Z(k) - z, X(k) - x), R = q.r + 1.1 * Math.sin(3 * a + x) + 0.8 * Math.sin(5 * a + z);
-    if (e <= R + 8) { crag[k] = e <= R ? 2 : 1; out[k] = top + (out[k] - top) * clamp((e - R) / 7, 0, 1); }
+    const sheer = surf[k] < 14; if (e <= R + 8) { crag[k] = e <= R ? 2 : sheer ? 3 : 1; out[k] = top + (out[k] - top) * clamp((e - R) / (sheer ? 2.5 : 7), 0, 1); }
   }
 
   // ------------------------------------------------ vách hay sườn thoải
@@ -277,6 +277,7 @@ export function raise(d) {
   const stand = [...(d.objects ?? []).filter((o) => /^người:|biển gỗ/.test(o.p)), ...(d.spawns ?? []), ...ROADS.flatMap((q) => JSON.stringify(q.steps ?? q).match(/"x":-?[\d.]+,"z":-?[\d.]+/g) ?? []).map((t) => JSON.parse(`{${t}}`))];
   for (const { x, z } of stand) for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const k = cell(x + i * STEP, z + j * STEP); if (k >= 0 && !crag[k]) E[k] = Math.max(E[k], 0.5 - 0.45 * soft(1.6, 3.2, Math.hypot(i, j))); }
   blur(E, 1); blur(U, 2);
+  for (const { q, x, z } of mounds) for (let k = 0; k < N; k++) if (surf[k] < 14 && Math.hypot(X(k) - x, Z(k) - z) < q.r + 16) { E[k] = 0.5; U[k] = 0; }
   const g = [];
   for (let k = 0; k < N; k++) g.push(Math.round(out[k] * 256));
   for (let k = 0; k < N; k++) g.push(Math.round(clamp(E[k], 0.03, 0.5) * 100));
@@ -312,10 +313,11 @@ export function settleRelief(d, p = plan(d)) {
   // đỉnh mỏm phủ cỏ, kể cả chỗ trước là bãi cát
   for (let i = 0; i + 5 < a.length; i += 6) if ((a[i + 4] + 1) % 1000 === 0 && a[i + 5] && p.relief.views.some((v) => Math.hypot(a[i] * CELL - v.x, a[i + 1] * CELL - v.z) < v.r + 2)) a[i + 5] = 0;
   // mỏm nhô ra biển: phần cát, nước dưới chân nó thành đất liền
-  const had = new Map();
+  const had = new Map(); relief.load(p.relief);
   for (let i = 0; i + 5 < a.length; i += 6) had.set(key(a[i], a[i + 1]), i);
-  for (const v of p.relief.views) if (v.x < COAST + inlet(v.z) + 60) for (let iz = Math.ceil((v.z - v.r - 2) / CELL); iz * CELL <= v.z + v.r + 2; iz++) for (let ix = Math.ceil((v.x - v.r - 2) / CELL); ix * CELL <= v.x + v.r + 2; ix++) {
-    if (Math.hypot(ix * CELL - v.x, iz * CELL - v.z) > v.r + 1.6) continue;
+  for (const v of p.relief.views) if (v.x < COAST + inlet(v.z) + 60) for (let iz = Math.ceil((v.z - v.r - 4) / CELL); iz * CELL <= v.z + v.r + 4; iz++) for (let ix = Math.ceil((v.x - v.r - 4) / CELL); ix * CELL <= v.x + v.r + 4; ix++) {
+    const e = Math.hypot(ix * CELL - v.x, iz * CELL - v.z);
+    if (e > v.r + 1.6 && (e > v.r + 4 || relief.raw(ix * CELL, iz * CELL) < 3)) continue;
     const i = had.get(key(ix, iz));
     if (i === undefined) a.push(ix, iz, 0, 0, -1, 0); else if (a[i + 4] >= 0) a.splice(i + 2, 4, 0, 0, -1, 0);
   }
@@ -325,5 +327,11 @@ export function settleRelief(d, p = plan(d)) {
     if (i === undefined) a.push(ix, iz, 0, 0, -1, write(coat(BARE, 1, c)));
     else if (!a[i + 2] && a[i + 4] < 0) { const q = read(a[i + 5]); if (q.every((v, m) => m === 1 || v < 0.02) && c > q[1]) a[i + 5] = write(coat(BARE, 1, c)); }
   }
-  return { ...d, cao: 1, relief: p.relief, terrain: { ...d.terrain, a }, objects: [...(d.objects ?? []), ...p.objects] };
+  // hải đăng Chương 2 xứng với mỏm: tháp lớn thay tháp cũ, đồ sát mép thì kéo vào trong
+  const mom = p.relief.views.find((v) => v.id === 'hai_dang'), pull = (o) => {
+    const m = mom ? Math.hypot(o.x - mom.x, o.z - mom.z) : 99;
+    return m > mom?.r - 3 && m < mom?.r + 5 ? { ...o, x: mom.x + ((o.x - mom.x) * (mom.r - 3)) / m, z: mom.z + ((o.z - mom.z) * (mom.r - 3)) / m } : o;
+  };
+  const old = (d.objects ?? []).map((o) => (!mom || !o.p.startsWith('xây:') || Math.hypot(o.x - mom.x, o.z - mom.z) > 22 ? o : o.p === 'xây:hải đăng' ? { ...o, p: 'xây:hải đăng lớn' } : pull(o)));
+  return { ...d, cao: 1, spawns: mom ? (d.spawns ?? []).map(pull) : d.spawns, relief: p.relief, terrain: { ...d.terrain, a }, objects: [...old, ...p.objects] };
 }

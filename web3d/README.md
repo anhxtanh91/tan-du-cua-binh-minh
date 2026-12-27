@@ -43,7 +43,7 @@ Từ Chương 3 trở đi.
 - `src/map/highland.js` nặn đất từ bản đồ đúng một lần (cờ `cao` trong `settle.js`): đọc biển, sông, đường, thành phố, cầu, trường đua rồi chọn bậc cho từng vùng. Bản đồ kèm game được nặn sẵn lúc `npm run build`; bản nháp trong F2 nặn khi mở lần đầu rồi cất lại. Sửa cách nặn thì tăng `LIFT` trong `worldMap.js`.
 - Dữ liệu nằm ở khoá JSON `relief`, lưới 4 m. Mỗi nút có bậc `F`, độ gắt của sườn `E` và hai phần bù cho bậc chẵn, bậc lẻ; `keep()` đặt một nút về đúng độ cao cần có mà không làm gồ chỗ bên cạnh.
 - Lối leo là vật thường của F2: `xây:bậc đá`, `xây:đường dốc` (`src/map/climb.js`). Đặt lên vách thì vách tự khoét vừa khít; dời đi thì vách liền lại.
-- Các mỏm ngắm cảnh (`src/map/summits.js`): mỗi mỏm có một việc để lên, chẳng hạn mở khoá các biển gỗ dịch chuyển nhìn thấy từ trên đó, hay lấy đồ. Hải đăng Chương 2 đứng trên vách sát biển. Không nhiệm vụ nào bắt phải leo mỏm.
+- Các mỏm ngắm cảnh (`src/map/summits.js`): mỗi mỏm có một việc để lên, chẳng hạn mở khoá các biển gỗ dịch chuyển nhìn thấy từ trên đó, hay lấy đồ. Hải đăng Chương 2 (`xây:hải đăng lớn`, cao 24 m) đứng trên vách sát biển; cổng, bệ đá, người quanh chân tháp lùi ra theo `Chapter2.wide`. Không nhiệm vụ nào bắt phải leo mỏm.
 - F2, tab "Cao độ" (`src/editor/heightTab.js`): nâng, hạ, san bằng, dựng vách, làm thoải, tính theo tầng.
 - Máy quay ngẩng lên khi có vách ngay phía nam Kael (`Chapter1.rise`). Vách quay lưng về máy quay thì vẽ như cỏ (`bend_away`).
 - Vật mới: vật cứng được nâng nguyên khối theo chỗ đặt, còn tấm trải (đường, rào, bóng) uốn theo đất. Thử vật mới trên một sườn dốc trước khi dùng rộng.

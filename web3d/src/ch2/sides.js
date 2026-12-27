@@ -11,13 +11,15 @@ const over = (k, o) => at(k) >= 4 && outcome(k) === o;
 /** Vũng cát phía nam xưởng tàu, nơi xác tàu của Tide mắc lại. */
 const WRECK = { x: -121, z: -129.5 };
 
+/** Lena đứng gần mép mỏm, nhìn ra biển. */
+const lenaAt = (c) => c.wide ? { x: c.lh.x + 9, z: c.lh.z + 13.4 } : { x: c.lh.x + 12.5, z: c.lh.z + 17 };
 export const SIDE_CAST = [
   { id: 'tide', fresh: () => at('chuông') === 0, sheet: 'tide', deck: true, at: (c) => c.deck(43.6, 13), when: () => !over('chuông', 'EXPOSED_CAPTAIN'), goal: () => at('chuông') === 0 || at('chuông') === 2, act: (c) => tide(c), say: () => at('chuông') ? null : 'Nước rút rồi kìa...' },
   ...[['kin1', 'lady', 41.4, 11.6], ['kin2', 'oldman', 41.2, 14.6], ['kin3', 'farmer', 42, 16.8]].map(([id, sheet, x, z]) => ({ id, sheet, deck: true, tint: [0.92, 0.88, 0.88], at: (c) => c.deck(x, z), when: () => at('chuông') >= 2 && !over('chuông', 'COVERED_CAPTAIN'), act: (c) => c.say([KIN, over('chuông', 'EXPOSED_CAPTAIN') ? 'Sáu năm tôi mang cơm cho lão ta. Sáu năm.' : 'Con tôi đi chuyến tàu của lão Tide. Lão bảo sóng cuốn nó đi.']), say: () => over('chuông', 'EXPOSED_CAPTAIN') ? 'Sáng nay không ai thấy chiếc bè đâu nữa.' : null })),
   { id: 'hanna', fresh: () => at('dầu') === 0, sheet: 'hanna', deck: true, at: (c) => c.deck(-7.2, 12.4), when: () => true, goal: () => at('dầu') === 0 || at('dầu') === 2 || at('dầu') === 3, act: (c) => hanna(c), say: () => over('dầu', 'DELIVERED_TO_HANNA') ? ['Đêm qua cả bến sáng như ban ngày.', 'Dạo này ai cũng dụi mắt...'] : over('dầu', 'DESTROYED_TAINTED_OIL') ? 'Tiệm đóng cửa rồi.' : 'Khụ... khụ...' },
   { id: 'vex', sheet: 'vex', zone: 'lh_cellar', at: [1.2, -1], when: () => at('dầu') === 1 },
   { id: 'doran', fresh: () => at('sổ') === 0, sheet: 'doran', deck: true, at: (c) => c.deck(48.6, -7.6), when: () => !over('sổ', 'RETURNED_MANIFEST_PUBLIC'), goal: () => at('sổ') === 0 || at('sổ') === 2, act: (c) => doran(c), say: () => at('sổ') >= 4 ? 'Không nói gì hết... không nói gì hết...' : 'Rượu... còn giọt nào không?' },
-  { id: 'lena', fresh: () => at('hứa') === 0, sheet: 'lena', at: (c) => ({ x: c.lh.x + 12.5, z: c.lh.z + 17 }), face: [-1, 0], when: () => true, goal: () => at('hứa') === 0 || at('hứa') === 3, act: (c) => lena(c), say: () => over('hứa', 'KEPT_ILLUSION') ? 'Đêm nay sóng êm quá.' : at('hứa') >= 4 ? null : 'Con ơi...' },
+  { id: 'lena', fresh: () => at('hứa') === 0, sheet: 'lena', at: (c) => lenaAt(c), face: [-1, 0], when: () => true, goal: () => at('hứa') === 0 || at('hứa') === 3, act: (c) => lena(c), say: () => over('hứa', 'KEPT_ILLUSION') ? 'Đêm nay sóng êm quá.' : at('hứa') >= 4 ? null : 'Con ơi...' },
   { id: 'aldous', sheet: 'aldous', at: () => ({ x: -78.4, z: -186.6 }), when: () => at('hứa') < 4 || over('hứa', 'TOLD_TRUTH_TO_LENA') ? at('hứa') >= 1 && at('hứa') < 3 : false, goal: () => at('hứa') === 2, act: (c) => aldous(c), say: () => ['Lách cách... Lên sáu! Tiền về tay ta!', 'Ha ha ha! Rót nữa đi!'] },
   ...[['drunk1', 'porter', -80.6, -187.6], ['drunk2', 'noble', -79.8, -185.2]].map(([id, sheet, x, z]) => ({ id, sheet, tint: [0.85, 0.8, 0.8], at: () => ({ x, z }), when: () => at('hứa') >= 1 && at('hứa') < 3, act: (c) => c.say(['Gã say', 'Đang vui. Đừng có đứng chắn đèn của bọn ta.']) })),
 ];
@@ -32,7 +34,7 @@ export const SIDE_THINGS = [
   { id: 'ra hang', zone: 'sea_cave', at: [4.4, 3], when: () => true, goal: false, text: 'Ra ngoài bãi cát', act: (c) => { const q = c.thing('miệng hang'); return c.leave({ x: q.x, z: q.z + 3 }, 'Bờ Biển Phía Nam'); } },
   { id: 'hộp chì', zone: 'sea_cave', at: [1.9, -0.1], tip: 0.7, when: () => at('sổ') === 1, text: 'Phá khóa hộp chì', act: (c) => leadBox(c) },
   { id: 'kiếm gãy', piece: 'hòm sắt', at: (c) => { const p = c.deck(50, -8.6); return { ...p, y: 1.4 }; }, when: () => over('sổ', 'RETURNED_MANIFEST_PUBLIC') && !g('sword'), text: 'Lục chòi bỏ trống của Doran', act: (c) => { s('sword', true); S.give_item('item_flagship_broken_sword'); c.save(); } },
-  { id: 'dây chuyền', piece: 'dây chuyền', at: (c) => ({ x: c.lh.x - 5.6, z: c.lh.z + 5.4 }), tip: 0.8, show: () => at('hứa') === 1, when: () => at('hứa') === 1, text: 'Nhặt mặt dây chuyền san hô trắng', act: (c) => { S.give_item('item_white_coral_pendant'); step('hứa', 2); c.save(); } },
+  { id: 'dây chuyền', piece: 'dây chuyền', at: (c) => ({ x: c.lh.x - 5.6, z: c.lh.z + 5.4 + c.wide }), tip: 0.8, show: () => at('hứa') === 1, when: () => at('hứa') === 1, text: 'Nhặt mặt dây chuyền san hô trắng', act: (c) => { S.give_item('item_white_coral_pendant'); step('hứa', 2); c.save(); } },
   { id: 'bàn xúc xắc', piece: 'bàn xúc xắc', at: () => ({ x: -79.6, z: -186.7 }), solid: [[0, 0, 0.9, 0.9, 1]], when: () => at('hứa') >= 1 && at('hứa') < 3 },
   { id: 'đống hàng', piece: 'chồng hòm', at: () => ({ x: -82.6, z: -185.4 }), solid: [[0, 0, 1.6, 1.2, 1.6]], when: () => true },
   { id: 'kho báu', at: (c) => ({ x: c.lh.x + 37, z: c.lh.z + 28 }), when: () => S.has_item('item_west_treasure_map') && !g('dug'), text: 'Đào chỗ đánh dấu X', act: (c) => dig(c) },
@@ -213,7 +215,7 @@ async function aldous(c) {
     if (i === 0) { await c.say([ALDOUS, 'Khoan! Khoan đã! Đây, đủ 100, không thiếu một đồng!'], [K, 'Biến khỏi bến này.']); await c.black(() => step('hứa', 3)); c.h._toast('Mang 100 vàng và mặt dây chuyền về cho Lena.'); return; }
     await c.say([ALDOUS, 'Được, được... bỏ kiếm xuống đã...']);
     const L = c.cast.find((q) => q.id === 'lena'), ac = c.cast.find((q) => q.id === 'aldous');
-    await c.black(() => { const spot = c.land(c.lh.x + 12.5, c.lh.z + 17), p = c.h._player.position, k = c.land(spot.x + 1.8, spot.z + 2.2); p.x = k.x; p.y = 0.1; p.z = k.z; Object.assign(L, spot, { ready: true, acting: true }); Object.assign(L.a, spot); ac.acting = true; const q = c.land(spot.x - 1.9, spot.z + 0.7); Object.assign(a, q); a.look(L.a); L.a.look({ x: spot.x - 1, z: spot.z }); c.ch.map.stream(p); });
+    await c.black(() => { const spot = c.land(lenaAt(c).x, lenaAt(c).z), p = c.h._player.position, k = c.land(spot.x + 1.8, spot.z + 2.2); p.x = k.x; p.y = 0.1; p.z = k.z; Object.assign(L, spot, { ready: true, acting: true }); Object.assign(L.a, spot); ac.acting = true; const q = c.land(spot.x - 1.9, spot.z + 0.7); Object.assign(a, q); a.look(L.a); L.a.look({ x: spot.x - 1, z: spot.z }); c.ch.map.stream(p); });
     await c.wait(0.6);
     await c.say([ALDOUS, 'Xin biển nhận lấy đứa trẻ này, và trả nó lại cho giấc ngủ. Sóng đừng lay nó nữa. Đêm đừng gọi nó nữa.']);
     for (let j = 0; j < 4; j++) { c.burst({ x: L.a.x - 1 + Math.random(), y: 1 + j * 0.4, z: L.a.z }, [1.3, 1.15, 0.7], 6, 0.8); await c.wait(0.45); }

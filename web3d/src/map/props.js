@@ -294,6 +294,33 @@ function lighthouse(k) {
   k.light(0, 9.6, 1.4, 14, 2.2, [1, 0.88, 0.6, 1]);
   k.solidRod(0, 0, 0, 1.75, 9);
 }
+/** Ngọn hải đăng lớn đứng trên vách biển (Chương 2): cửa vừa người đi, thân cao gấp đôi `hải đăng`. */
+function bigLighthouse(k) {
+  k.lathe('rock', 0, 0, 0, [[4.1, 0], [4.1, 0.7], [3.85, 0.9], [3.85, 1.5], [3.6, 1.7], [3.2, 1.7]], { n: 24, t: 0.95 });
+  const R = (y) => 3.35 - y * 0.082, B = 2.4, top = 18.5;
+  for (let i = 0; i < 7; i++) k.lathe('plaster', 0, 1.7, 0, [[R(i * B), i * B], [R(i * B + B), i * B + B]], { n: 24, t: i % 2 ? '#c2473d' : '#f2ecdc' });
+  k.lathe('rock', 0, 9.95, 0, [[R(8.2) - 0.1, 0], [R(8.2) + 0.16, 0.08], [R(8.2) + 0.16, 0.3], [R(8.2) - 0.1, 0.4]], { n: 24, t: 1 });
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; k.at(Math.sin(a) * 2.2, top - 0.75, Math.cos(a) * 2.2, a, () => k.box('rock', 0, 0, 0, 0.26, 0.8, 0.8, { t: 0.85 })); }
+  k.lathe('rock', 0, top, 0, [[1.9, 0], [2.95, 0.1], [2.95, 0.4], [0, 0.4]], { n: 24, t: 0.9 });
+  const F = top + 0.4;
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * PI * 2, b = ((i + 1) / 18) * PI * 2, q = 2.75;
+    k.rod(IRON, Math.cos(a) * q, F, Math.sin(a) * q, 0.045, 1.05, { n: 5 });
+    for (const y of [0.55, 1.03]) k.bar(IRON, [Math.cos(a) * q, F + y, Math.sin(a) * q], [Math.cos(b) * q, F + y, Math.sin(b) * q], 0.04, { n: 4 });
+  }
+  k.lathe('rock', 0, F, 0, [[1.62, 0], [1.62, 0.5], [1.5, 0.6], [0, 0.6]], { n: 16, t: 1 });
+  k.rod('lamp', 0, F + 0.6, 0, 0.72, 2, { n: 10 });
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2, b = ((i + 1) / 10) * PI * 2, q = 1.45; k.bar(IRON, [Math.cos(a) * q, F + 0.5, Math.sin(a) * q], [Math.cos(a) * q, F + 2.9, Math.sin(a) * q], 0.06, { n: 4 }); k.bar(IRON, [Math.cos(a) * q, F + 1.7, Math.sin(a) * q], [Math.cos(b) * q, F + 1.7, Math.sin(b) * q], 0.04, { n: 4 }); }
+  k.lathe('tilegrey', 0, F + 2.85, 0, [[2.1, 0], [1.95, 0.2], [1.1, 1.05], [0.2, 2], [0, 2.05]], { n: 16, t: [1.7, 0.75, 0.6] }); k.lump(GOLD, 0, F + 5.05, 0, 0.24); k.rod(IRON, 0, F + 5.1, 0, 0.04, 0.9, { n: 4 });
+  // hiên cửa bằng đá, mái ngói
+  k.box('rock', 0, 0, 3.55, 2.5, 2.7, 1.9, { t: 1 });
+  k.slab('rock', [[-1.25, 0], [1.25, 0], [0, 0.95]], 3.55, 1.9, { y: 2.7, t: 1 });
+  for (const s of [-1, 1]) k.box('tilegrey', s * 0.74, 3.02, 3.62, 1.95, 0.14, 2.3, { rz: -s * 0.65, t: [1.7, 0.75, 0.6] });
+  k.door(0, 4.5, { mat: 'doorwood', frame: 'quoin', w: 1.15, h: 1.45, arch: 0.45 });
+  for (const [y, a] of [[5, 0], [8, 0.95], [8, -0.95], [11.8, 0], [15, 0.95], [15, -0.95], [15.6, 0]]) k.at(0, y, 0, a, () => k.window(0, 0, R(y - 1.2) - 0.02, { w: 0.62, h: 1, glass: 'warm' }));
+  k.light(0, F + 1.4, 2.2, 24, 2.6, [1, 0.88, 0.6, 1]);
+  k.solidRod(0, 0, 0, 3.7, 12); k.solid(0, 0, 3.6, 2.5, 3, 1.9);
+}
 function netRack(k) {
   for (const s of [-1, 1]) { k.bar('log', [s * 1.3, 0, 0.35], [s * 1.3, 1.95, -0.02], 0.055); k.bar('log', [s * 1.3, 0, -0.35], [s * 1.3, 1.95, 0.02], 0.055); }
   k.bar('log', [-1.6, 1.85, 0], [1.6, 1.85, 0], 0.05);
@@ -638,7 +665,7 @@ const BUILD = {
   ...BARRIERS, ...GATE_KIT, ...SLIDES, ...STILTS, ...RACE_KIT, ...CLIMB_KIT,
   'thuyền chèo': rowboat, 'thuyền buồm': fishingBoat, 'tàu lớn': bigShip, 'thuyền rồng': longship, 'độc mộc': dugout('trơn'), 'độc mộc phao': dugout('phao'), 'độc mộc mui': dugout('mui'),
   'bè tre': raft({ bamboo: true, n: 11, r: 0.075, len: 3.4, pole: true }), 'bè gỗ': raft({ n: 7, r: 0.15, len: 3, pole: true }), 'bè buồm': raft({ n: 8, r: 0.15, len: 3.6, sail: true }), 'bè chòi': raft({ n: 9, r: 0.16, len: 4.4, hut: true }),
-  'thuyền buồm cuộn': furled(fishingBoat), 'tàu lớn cuộn': furled(bigShip), 'thuyền rồng cuộn': furled(longship), 'cầu cảng 4': dock(4), 'cầu cảng 8': dock(8), 'sàn cảng': dock(4, 4), 'hải đăng': lighthouse, 'chòi câu': stiltHut, 'giá lưới': netRack, 'giá cá': fishRack, 'cần cẩu': crane, 'mỏ neo': anchor,
+  'thuyền buồm cuộn': furled(fishingBoat), 'tàu lớn cuộn': furled(bigShip), 'thuyền rồng cuộn': furled(longship), 'cầu cảng 4': dock(4), 'cầu cảng 8': dock(8), 'sàn cảng': dock(4, 4), 'hải đăng': lighthouse, 'hải đăng lớn': bigLighthouse, 'chòi câu': stiltHut, 'giá lưới': netRack, 'giá cá': fishRack, 'cần cẩu': crane, 'mỏ neo': anchor,
   'tường thành': castleWall(false), 'tường thành đổ': castleWall(true), 'tháp thành': castleTower, 'cổng thành': castleGate, 'tháp canh': watchtower, 'tháp pháp sư': wizardTower,
   'cối xay gió': windmill, 'cối xay nước': waterMill, 'nhà kho': barn, 'nhà tranh': thatchHut, 'chuồng gà': coop, 'bù nhìn': scarecrow, 'ruộng lúa': field('wheat', 0.95), 'ruộng rau': field('greens', 0.36), 'ruộng lúa rộng': wideField('wheat', 0.95, 12, 9), 'ruộng rau rộng': wideField('greens', 0.36, 12, 9), 'giàn nho': vineyard, 'máng nước': trough, 'xe bò': oxCart, 'cỏ khô': (k) => { k.hay(-0.5, 0, 0, 1, 0.1); k.hay(0.68, 0, 0.1, 1, -0.15); k.hay(0.1, 0.6, 0.02, 1, 0.25); k.solid(0, 0, 0, 2.2, 1, 0.8); }, 'đống củi': (k) => k.woodpile(0, 0),
   'sạp rau': stall('stripered', 'fringered', veg), 'sạp cá': stall('stripeblue', 'fringeblue', fishes), 'sạp bánh': stall('awning', 'fringe', breads), 'sạp vải': stall('stripeblue', 'fringeblue', cloths), 'sạp vũ khí': stall('stripered', 'fringered', arms), 'lều bói': marketTent,

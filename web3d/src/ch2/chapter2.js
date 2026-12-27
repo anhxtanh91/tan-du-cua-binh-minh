@@ -13,7 +13,7 @@ import { SIDE_CAST, SIDE_THINGS, sideTick } from './sides.js';
 const FAR = 62, DEEP = -1.15;
 export const CH2_SHEETS = ['guard', 'guard1', 'guard2', 'grandma', 'porter', 'farmer', 'ranger', 'lady', 'girl', 'bram', 'orin', 'ghost', 'tide', 'hanna', 'vex', 'doran', 'lena', 'aldous', 'coral', 'elder_f', 'noble', 'walker', 'oldman', 'shopper'];
 /** Ngọn hải đăng trong bản đồ gốc, phòng khi người chơi đã xoá nó bằng F2. */
-const LIGHT = { x: -147.4, z: -363.7, r: 0 };
+const BIG = 'xây:hải đăng lớn', LIGHT = { x: -147.4, z: -363.7, r: 0 };
 const FOES = { 'san hô': { display_name: 'Quái San Hô', sheet: 'coral', max_hp: 75, dmg: 11, speed: 2.3, gold_drop: 9, px: 0.05, tint: [1.35, 0.85, 0.85], aquatic: true } };
 
 /** Tên hiện trong F2 của người và vật chưa có tên. */
@@ -38,7 +38,9 @@ export class Chapter2 {
 
   // ------------------------------------------------------------ chỗ đứng
   /** Ngọn hải đăng trên bản đồ (dời bằng F2 thì cả cụm nhiệm vụ dời theo). */
-  light() { if (this.lh && this.ch.g.time < this.look) return this.lh; this.look = this.ch.g.time + 3; let best = LIGHT, m = 600; for (const o of this.ch.map.objects) if (o.p === 'xây:hải đăng') { const d = dist(o, LIGHT); if (d < m) { m = d; best = o; } } return best; }
+  light() { if (this.lh && this.ch.g.time < this.look) return this.lh; this.look = this.ch.g.time + 3; let best = LIGHT, m = 600; for (const o of this.ch.map.objects) if (o.p === 'xây:hải đăng' || o.p === BIG) { const d = dist(o, LIGHT); if (d < m) { m = d; best = o; } } return best; }
+  /** Tháp lớn thì cửa, cổng và đồ quanh chân nó đứng lùi ra thêm chừng này mét. */
+  get wide() { return this.lh?.p === BIG ? 2.9 : 0; }
   /** Toạ độ riêng của làng chài → bản đồ, chỗ đứng được gần nhất trên sàn. */
   deck(x, z) { return this.ch.harbour.free(x, z); }
   map(x, z) { return this.ch.harbour.map(x, z); }
@@ -57,7 +59,7 @@ export class Chapter2 {
   }
   /** Đặt chỗ cho mọi người và vật ở ngoài trời; làm lại khi làng hay hải đăng bị dời. */
   settle() {
-    const t = this.ch.harbour.town.group.position, l = this.light(), key = [t.x, t.z, l.x, l.z, spots.version].join();
+    const t = this.ch.harbour.town.group.position, l = this.light(), key = [t.x, t.z, l.x, l.z, l.p, spots.version].join();
     if (key === this.key) return;
     this.key = key; this.lh = l; this.built = null;
     for (const c of this.cast) { if (c.zone) { const o = this.h.ZONE_OFFSETS[c.zone], [x, z] = c.at; Object.assign(c, { x: o.x + x, z: o.z + z, ready: true }); c.a.y = c.a.afloat = o.y; Object.assign(c.a, { x: c.x, z: c.z }); } else { Object.assign(c, this.home('người', c)); c.ready = false; } }
@@ -140,12 +142,12 @@ export class Chapter2 {
   lamp() {
     const o = this.lh, fire = outcome('mq') === 'BURNED_OWN_ARM_FUEL';
     if (!this.bulb || this.bulb.of !== o || this.bulb.fire !== fire) {
-      const l = this.ch.world.lights.find((q) => q.placed && Math.hypot(q.pos.x - o.x, q.pos.z - o.z) < 2.5 && q.pos.y > 6); if (!l) return;
+      const l = this.ch.world.lights.find((q) => q.placed && Math.hypot(q.pos.x - o.x, q.pos.z - o.z) < 3.5 && q.pos.y > 6); if (!l) return;
       this.bulb = { of: o, fire, l }; l.off = !fire; if (fire) l.n = { ...l.n, col: [0.62, 0.32, 1, 1], e: 3.4, r: 26 };
     }
     this.beam ??= lightCone(46, 5);
     if (this.beam.parent !== this.root) this.root.add(this.beam);
-    this.beam.visible = fire; this.beam.position.set(o.x, 9.7, o.z); this.beam.rotation.y = this.ch.g.time * 0.35;
+    this.beam.visible = fire; this.beam.position.set(o.x, this.wide ? 20.4 : 9.7, o.z); this.beam.rotation.y = this.ch.g.time * 0.35;
   }
   /** Sương xám quanh vịnh khi hải đăng còn mù; tiệm đèn đóng cửa thì đêm ở bến tối hơn. */
   shade(fog, u) {

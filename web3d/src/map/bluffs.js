@@ -12,7 +12,7 @@ const at = (p, x, z, r = 0, s = 1) => ({ p: p.includes(':') || p.includes('|') ?
  * put: đồ trên đỉnh, toạ độ tính từ tâm. gift: việc trên đỉnh (summits.js), at: chỗ đứng để làm việc ấy.
  */
 export const BLUFFS = [
-  { id: 'hai_dang', name: 'Mỏm Hải Đăng', fix: [-145, -357], r: 17, up: 2, climb: 'bậc đá', gift: null, put: rail(-70, 40, 6) },
+  { id: 'hai_dang', name: 'Mỏm Hải Đăng', fix: [-145.5, -357.5], r: 16.5, up: 2, climb: 'bậc đá', gift: null, put: rail(-70, 40, 6) },
   { id: 'nghia_dia', name: 'Nghĩa Địa Trên Đồi', near: [250, -190], r: 13, up: 2, climb: 'bậc đá', gift: 'mộ', at: [0, -5.6],
     put: [...rail(-125, 125, 11), at('bia mộ tròn', -6, -4.5, 6), at('bia mộ chữ thập', 0, -8, 0), at('bia mộ tròn', 6.4, -4, -8), at('bia mộ chữ thập', 7, 1.5, -5), at('bia mộ tròn', -7.6, 1.2, 8), at('mộ mới', 5, 6, 0), at(DEAD, -8.6, -7.4, 0, 1.3), at(ROCK, 9.6, -5.6), at(FLOWER, 0.9, -6.6), at(FLOWER, -5.2, -3.4), at('đuốc', -3.2, -8.4)] },
   { id: 'thap_canh', name: 'Tháp Canh Rạng Đông', near: [540, -640], r: 13, up: 2, climb: 'đường dốc', gift: 'tháp', at: [2.4, 3.2],
