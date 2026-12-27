@@ -65,6 +65,8 @@ export class Ch1Host extends Peacehaven {
   begin(resume) {
     this._player_spr.texture = this._kael_walk_tex;
     this._interactables = this._interactables.filter((o) => !o.id.startsWith('sq_fish')); // thay bằng câu ở mọi chỗ có nước
+    // cuốn sách mở trên bệ thờ cũng xem được, vì ai vào nhà thờ cũng tìm tới đó trước
+    this._interactables.push(new Dict({ zone: 'church', id: 'mq_ledger_altar', label: 'Lén xem cuốn sổ trên bệ thờ', pos: new Vector3(0.42, 0, -3.7), radius: 1.5 }));
     SaveManager.s('kael_status/current_chapter', SaveManager.quest('MQ_02_BLIND_LIGHTHOUSE') === 'LOCKED' ? 1 : 2);
     if (SaveManager.g('kael_status/rot_corruption', 0) < 10) SaveManager.s('kael_status/rot_corruption', 10);
     if (['LOCKED', ''].includes(SaveManager.quest('MQ_01_ROTTING_PRAYER')) && !resume) {
