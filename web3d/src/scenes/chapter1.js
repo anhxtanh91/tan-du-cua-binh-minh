@@ -266,6 +266,7 @@ export class Chapter1 {
     const out = h.OUTDOOR_ZONES.includes(h._cur_zone), pos = this.pos ??= new THREE.Vector3();
     pos.set(p.position.x, p.position.y, p.position.z);
     this.summits.gaze(dt, pos, out);
+    this.rise(dt, pos, out);
     this.level(out, dt, pos, 260);
     this.focus(pos);
     if (this.zoo) {
@@ -307,6 +308,20 @@ export class Chapter1 {
     if (out) layAll(p.x, p.z, r, fine);
   }
 
+  /** Vách cao ngay phía nam Kael thì máy quay sẽ chui vào trong đất: ngẩng nó lên quanh cậu, vừa đủ để vượt qua mặt đất. */
+  rise(dt, p, out) {
+    const c = this.camera, dx = c.position.x - p.x, dy = c.position.y - p.y - 0.9, dz = c.position.z - p.z, L = Math.hypot(dy, dz), a0 = Math.atan2(dy, dz);
+    let to = 0;
+    if (out && relief.on && !this.host._cinematic_lock && !this.harbour.voyage) {
+      const g = relief.h(p.x, p.z) - 0.9;
+      const hid = (a) => { for (let t = 0.45; t < 1.05; t += 0.11) if (relief.h(p.x + dx * t, p.z + Math.cos(a) * L * t) - g > Math.sin(a) * L * t - 1.1) return true; return false; };
+      while (to < 0.8 && hid(a0 + to)) to += 0.1;
+    }
+    this.up = (this.up ?? 0) + (to - (this.up ?? 0)) * Math.min(1, dt * (to > (this.up ?? 0) ? 5 : 1.6));
+    if (this.up < 0.004) return;
+    c.position.y = p.y + 0.9 + Math.sin(a0 + this.up) * L; c.position.z = p.z + Math.cos(a0 + this.up) * L; c.rotation.x -= this.up; c.updateMatrixWorld();
+  }
+
   /** Khối va chạm bật/tắt được: cập nhật ma trận mỗi khung vì chúng có thể đang nghiêng / dịch chuyển. */
   syncBoxes() {
     const list = this.physics.boxes;
@@ -320,9 +335,10 @@ export class Chapter1 {
   }
 
   focus(pos) {
+    this.camera.updateMatrixWorld();
     const v = this.tmp.set(pos.x, pos.y + 0.85, pos.z).project(this.camera), el = this.g.renderer.domElement;
     shared.uPlayerScr.value.set((v.x * 0.5 + 0.5) * el.width, (v.y * 0.5 + 0.5) * el.height);
-    PEEP.uPeep.value.set(shared.uPlayerScr.value.x, shared.uPlayerScr.value.y, shared.uCutR.value * 1.1, 1); PEEP.uPeepAt.value.set(relief.h(pos.x, pos.z), pos.z);
+    PEEP.uPeep.value.set([shared.uPlayerScr.value.x, shared.uPlayerScr.value.y, shared.uCutR.value * 1.1, 1]); PEEP.uPeepAt.value.set([relief.h(pos.x, pos.z), pos.z]);
     shared.uPlayerZ.value = pos.z;
     shared.uPlayerPos.value.copy(pos);
   }

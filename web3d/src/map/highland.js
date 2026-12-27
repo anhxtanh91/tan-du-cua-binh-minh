@@ -164,11 +164,11 @@ export function raise(d) {
       const cx = x + u * rim + (down.ux * long) / 2, cz = z + v * rim + (down.uz * long) / 2, fx = cx + down.ux * (long / 2 + 3), fz = cz + down.uz * (long / 2 + 3);
       mounds.push({ q, x, z, top, w, long, cx, cz, turn: w + down.t });
       // đường mòn: từ chân lối leo ra đường cái, không cắt ngang chân mỏm
-      const l = [[x + u * (q.r - 5), z + v * (q.r - 5)], [fx, fz]], ex = lx - fx, ez = lz - fz, t = clamp(((x - fx) * ex + (z - fz) * ez) / (ex * ex + ez * ez || 1), 0, 1), px = fx + ex * t - x, pz = fz + ez * t - z, d0 = Math.hypot(px, pz) || 1;
+      const l = [[x + u * (q.r - 6), z + v * (q.r - 6)], ...[-1, -0.6, 0, 0.6].map((t) => [cx + (down.ux * long * t) / 2, cz + (down.uz * long * t) / 2]), [fx, fz]], at = l.length, ex = lx - fx, ez = lz - fz, t = clamp(((x - fx) * ex + (z - fz) * ez) / (ex * ex + ez * ez || 1), 0, 1), px = fx + ex * t - x, pz = fz + ez * t - z, d0 = Math.hypot(px, pz) || 1;
       if (d0 < q.r + 9) l.push([x + (px / d0) * (q.r + 12), z + (pz / d0) * (q.r + 12)]);
       l.push([(l[l.length - 1][0] + lx) / 2 - ez * 0.1, (l[l.length - 1][1] + lz) / 2 + ex * 0.1], [lx, lz]);
       trails.push(l);
-      for (let i = 2; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let c = 0; c <= n; c++) { const g = cell(a[0] + ((b[0] - a[0]) * c) / n, a[1] + ((b[1] - a[1]) * c) / n); if (g >= 0 && !wet[g] && !sea[g]) road[g] = 1; } }
+      for (let i = at; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let c = 0; c <= n; c++) { const g = cell(a[0] + ((b[0] - a[0]) * c) / n, a[1] + ((b[1] - a[1]) * c) / n); if (g >= 0 && !wet[g] && !sea[g]) road[g] = 1; } }
     }
   }
 

@@ -20,15 +20,18 @@ vec2 bend_slope(vec2 p) { return uReliefAt.y > 0.0 ? vec2(bend_h(p + vec2(0.3, 0
 export const BEND_ROCK = /* glsl */`
 // chạy ngang theo chân vách: hướng vách làm tròn về 8 phương để vân đá đứng thẳng mà không bị kéo giãn ở chỗ vách lượn
 float bend_along(vec2 w) { float a = floor(atan(vBend.y, vBend.x) / 0.3926991 + 0.5) * 0.3926991; return dot(w, vec2(-sin(a), cos(a))); }
+// vách quay lưng về phía máy quay chỉ thò ra mỗi mép trên: để nguyên cỏ, không thì thành vệt đá đứt đoạn
+float bend_away(vec2 w) { return smoothstep(0.4, 0.75, dot(normalize(vBend.xy + 1e-5), normalize(cameraPosition.xz - w))); }
 vec3 bend_rock(vec3 c, sampler2D rock, vec2 w, float j) {
-  float s = length(vBend.xy) + j;
+  float s = length(vBend.xy) * (1.0 - bend_away(w)) + j;
   if (s < 0.7) return c;
   vec3 r = texture2D(rock, vec2(bend_along(w), vBend.z) * 0.42).rgb;
   return s < 0.86 ? c * mix(0.9, 0.6, smoothstep(0.7, 0.86, s)) : r * mix(0.62, 1.0, smoothstep(0.86, 1.3, s));
 }
 `;
 /** Kael đứng dưới chân vách phía bắc thì đất phía trước che mất cậu: khoét lỗ thưa dần quanh cậu, như nhà cửa và cây. */
-export const PEEP = { uPeep: { value: new THREE.Vector4(0, 0, 0, 1) }, uPeepAt: { value: new THREE.Vector2(0, 1e6) } };      // tâm và bán kính trên màn hình, có bật không; độ cao đất và z của Kael
+// (mảng số chứ không phải Vector: three chép riêng Vector cho từng vật liệu, còn mảng số thì mọi vật liệu dùng chung)
+export const PEEP = { uPeep: { value: new Float32Array([0, 0, 1, 1]) }, uPeepAt: { value: new Float32Array([0, 1e6]) } };      // tâm và bán kính trên màn hình, có bật không; độ cao đất và z của Kael
 /** Cây cỏ, đồ vẽ gộp và nhân vật được nâng nguyên khối theo gốc của nó, không thì đứng trên dốc sẽ bị xô nghiêng. Tấm nền vẽ gộp thì đặt BEND_SOFT, hình phẳng của nhân vật đặt BEND_RIGID. */
 const RIGID = `
 #if defined( USE_INSTANCING ) && ! defined( BEND_SOFT )

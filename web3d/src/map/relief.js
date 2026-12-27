@@ -76,9 +76,20 @@ class Relief {
       const k = j * W2 + i, a = (j >> 1) * W + (i >> 1), r = i & 1, d = j & 1 ? W : 0;
       f[k] = (F[a] + F[a + r] + F[a + d] + F[a + r + d]) / 4; e[k] = (E[a] + E[a + r] + E[a + d] + E[a + r + d]) / 4; u[k] = (U[a] + U[a + r] + U[a + d] + U[a + r + d]) / 4; v[k] = (V[a] + V[a + r] + V[a + d] + V[a + r + d]) / 4;
     }
-    for (const { box: [a, b, c, d], at } of this.cuts) for (let j = Math.max(j0, Math.ceil((b - Z0) / FINE)); j <= Math.min(j1, (d - Z0) / FINE); j++) for (let i = Math.max(i0, Math.ceil((a - X0) / FINE)); i <= Math.min(i1, (c - X0) / FINE); i++) {
-      const y = at(X0 + i * FINE, Z0 + j * FINE), k = j * W2 + i;
-      if (y !== null) [, , u[k], v[k]] = keep(f, e, k, W2, y);
+    for (const { box: [a, b, c, d], at } of this.cuts) {
+      const on = [];
+      for (let j = Math.max(j0, 2, Math.ceil((b - Z0) / FINE)); j <= Math.min(j1, H2 - 3, (d - Z0) / FINE); j++) for (let i = Math.max(i0, 2, Math.ceil((a - X0) / FINE)); i <= Math.min(i1, W2 - 3, (c - X0) / FINE); i++) {
+        const y = at(X0 + i * FINE, Z0 + j * FINE);
+        if (y !== null) on.push(j * W2 + i, y);
+      }
+      // trong lối leo F trải đều từ bậc dưới lên bậc trên (hai nút kề nhau không nhảy cả bậc), rồi phần bù đưa về đúng độ cao của lối
+      for (let n = 0; n < 24; n++) for (let q = 0; q < on.length; q += 2) { const k = on[q]; f[k] = (f[k - 1] + f[k + 1] + f[k - W2] + f[k + W2]) / 4; }
+      const mine = new Set(), rim = new Map(), near = [-1, 1, -W2, W2, -W2 - 1, -W2 + 1, W2 - 1, W2 + 1], y = (k) => height(f[k], e[k], u[k], v[k]);
+      for (let q = 0; q < on.length; q += 2) mine.add(on[q]);
+      // nút đất bằng sát mép lối cũng cho ra một độ cao ở cả hai bậc, để chỗ giáp không hụt xuống
+      for (const k of mine) for (const o of near) { const n = k + o; if (!mine.has(n) && !rim.has(n) && near.every((r) => mine.has(n + r) || Math.abs(y(n + r) - y(n)) < 0.6)) rim.set(n, y(n)); }
+      for (const [k, h] of rim) [, , u[k], v[k]] = keep(f, e, k, W2, h);
+      for (let q = 0; q < on.length; q += 2) { const k = on[q]; [, , u[k], v[k]] = keep(f, e, k, W2, on[q + 1]); }
     }
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * W2 + i, q = k * 4; data[q] = half(f[k]); data[q + 1] = half(e[k]); data[q + 2] = half(u[k]); data[q + 3] = half(v[k]); }
     this.tex.needsUpdate = true; this.version++;

@@ -27,8 +27,8 @@ export function carve(objects) {
     if (!isClimb(o.p)) continue;
     const { L, lo, hi, w, dx, dz } = span(o), id = [o.p, o.x, o.z, o.r, o.s, L.toFixed(2), lo.toFixed(2), hi.toFixed(2)].join(' '), was = old.find((c) => c.id === id && c.o === o);
     if (was) { now.push(was); continue; }
-    const SKIRT = 3.4, R = Math.hypot(L / 2 + 2, w / 2 + 0.9 + SKIRT) + 1, side = w / 2 + 0.9;      // hai bên lối đắp taluy cho liền với vách
-    const c = { id, o, on: (x, z, m) => Math.abs((x - o.x) * dz - (z - o.z) * dx) < w / 2 + m && Math.abs((x - o.x) * dx + (z - o.z) * dz) < L / 2 + 2 + m, box: [o.x - R, o.z - R, o.x + R, o.z + R], at: (x, z) => { const s = (x - o.x) * dx + (z - o.z) * dz, t = Math.abs((x - o.x) * dz - (z - o.z) * dx); if (t > side + SKIRT || Math.abs(s) > L / 2 + 1.2) return null; const y = lo + (hi - lo) * Math.min(1, Math.max(0, s / L + 0.5)), k = Math.max(0, (t - side) / SKIRT); return y + (relief.raw(x, z) - y) * k * k * (3 - 2 * k); } };
+    const SKIRT = 3.4, R = Math.hypot(L / 2 + 2.6, w / 2 + 0.9 + SKIRT) + 1, side = w / 2 + 0.9;      // hai bên lối đắp taluy cho liền với vách
+    const c = { id, o, on: (x, z, m) => Math.abs((x - o.x) * dz - (z - o.z) * dx) < w / 2 + m && Math.abs((x - o.x) * dx + (z - o.z) * dz) < L / 2 + 2 + m, box: [o.x - R, o.z - R, o.x + R, o.z + R], at: (x, z) => { const s = (x - o.x) * dx + (z - o.z) * dz, t = Math.abs((x - o.x) * dz - (z - o.z) * dx); if (t > side + SKIRT || Math.abs(s) > L / 2 + 2.6) return null; const y = lo + (hi - lo) * Math.min(1, Math.max(0, s / L + 0.5)), k = Math.max(0, (t - side) / SKIRT); return y + (relief.raw(x, z) - y) * k * k * (3 - 2 * k); } };
     now.push(c); fresh.push(o); touched.push(c.box);
   }
   for (const c of old) if (!now.includes(c)) touched.push(c.box);
