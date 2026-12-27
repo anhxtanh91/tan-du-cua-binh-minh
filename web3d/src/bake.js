@@ -13,6 +13,8 @@ export const ROAD_TEX = 'hd2d/ground/dirt.png';     // mặt mọi con đường
 /** Tải world.json và world.bin.gz (giải nén ngay trong trình duyệt). */
 /** Vật còn trong bản nướng nhưng phải bỏ: cụm đá, mảnh thác đầu suối phía tây làng (người chơi yêu cầu); cỏ trại cướp bị bản nướng dồn hết vào một điểm. */
 const GONE = /\/WestSpring\/|\/@MultiMeshInstance3D@/;
+/** Vách vô hình quanh từng khu của rừng cũ (giếng, trại, hang sói, vách đá…). Bản Godot chỉ bật vách của khu Kael đang đứng; ở đây đất liền một dải nên bỏ hẳn. */
+export const isLimit = (n) => !!n.hidden && n.t === 'col' && n.box?.[1] === 4 && Math.max(n.box[0], n.box[2]) > 18 && Math.min(n.box[0], n.box[2]) < 1;
 export async function loadBake() {
   const [j, bin] = await Promise.all([
     fetch(DIR + 'world.json').then((r) => r.json()),

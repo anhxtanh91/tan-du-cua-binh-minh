@@ -6,7 +6,7 @@ import { carpets, layAll } from '../map/carpet.js';
 import { relief } from '../map/relief.js';
 import { Summits } from '../map/summits.js';
 import { BASE, preload, shared, srgb } from '../materials.js';
-import { loadBake, BakedWorld } from '../bake.js';
+import { loadBake, BakedWorld, isLimit } from '../bake.js';
 import { Physics } from '../physics.js';
 import { applyLight } from '../daylight.js';
 import { Q } from '../engine/game.js';
@@ -96,7 +96,7 @@ export class Chapter1 {
     extendData(this.data);
     this.world = new BakedWorld(this.data).build({ live: true });
     s.add(this.world.group);
-    this.physics = new Physics(this.world.colliders.filter(({ n }) => n.body === 'StaticBody3D'), this.data.bin);
+    this.physics = new Physics(this.world.colliders.filter(({ n }) => n.body === 'StaticBody3D' && !isLimit(n)), this.data.bin);
     this.comic = new Comic(this.camera);
 
     ui.prologue = false;

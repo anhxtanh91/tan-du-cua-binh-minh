@@ -49,6 +49,8 @@ const SEAM = 170;
 // Playable clearings, in metres around each quest origin. The same plan
 // controls both scenery placement and the visibility of neighbouring regions.
 const EXTENTS = new Dict({ woods: new Vector2(57, 36), village: new Vector2(44.5, 44.5), grove: new Vector2(12, 10), well: new Vector2(22, 10), camp: new Vector2(12, 10), den: new Vector2(13, 9.9), cliff: new Vector2(12, 10), wagon: new Vector2(12, 10) });
+/** Các khu nhiệm vụ trong rừng và lối vào của mỗi khu. */
+const CLEARINGS = { grove: 'sq_to_grove', well: 'sq_to_well', camp: 'sq_to_camp', wagon: 'sq_to_wagon', cliff: 'mq_to_cliff', den: 'mq_to_den' };
 
 export class Peacehaven extends Node3D {
   // Core 3D nodes & UI
@@ -1833,6 +1835,23 @@ export class Peacehaven extends Node3D {
       this._edge_busy = false;
       return;
     }
+    await this._check_clearing(p);
+  }
+
+  /** Đất rừng đi được mọi phía, nên vào hay ra một khu nhiệm vụ không qua đúng lối cũ thì vẫn phải đổi khu theo chỗ Kael đứng. */
+  async _check_clearing(p) {
+    const inside = (z, more) => { const o = ZONE_OFFSETS[z], e = EXTENTS[z]; return Math.abs(p.x - o.x) < e.x + more && Math.abs(p.z - o.z) < e.y + more; };
+    let next = '';
+    if (CLEARINGS[this._cur_zone]) {
+      if (!inside(this._cur_zone, 3)) next = p.x > -24 ? 'village' : 'woods';
+    } else if (['woods', 'village'].includes(this._cur_zone)) {
+      next = Object.keys(CLEARINGS).find((z) => inside(z, -4) && this._edge_exit_ok(CLEARINGS[z])) ?? '';      // lùi vào 4 m, quá các lối ra cũ, để không đổi qua đổi lại
+    }
+    if (next === '') return;
+    this._edge_busy = true;
+    if (next === 'den' || next === 'cliff') await this._interact_object(CLEARINGS[next]);      // hai khu này có lời thoại lần đầu
+    else this._enter_zone(next, $sub(p, ZONE_OFFSETS[next]), true);
+    this._edge_busy = false;
   }
 
   _find_nearest_interaction() {
