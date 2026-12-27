@@ -294,6 +294,7 @@ export class MainQuest extends GdObject {
     } else if (id === 'mq_crypt_key') {
       SaveManager.give_item('key_crypt_iron');
       this._hood_reset_silent();
+      this.refresh();     // nhặt là chìa khóa biến khỏi mặt đất ngay
       await this.h._say([['Kael', 'Một chiếc chìa khóa sắt cũ, quai khắc hình mặt trời... loại dùng cho cửa hầm.'], ['Kael', 'Còn vương mùi trầm hương. Đúng mùi nhang trong nhà thờ... và trên áo choàng của Trưởng làng Maren.']]);
       this.h._sync_hud();
     } else if (id === 'mq_f1_up') {
