@@ -147,6 +147,7 @@ export class Mesa {
     this.dirty = false;
     for (const m of this.meshes) { this.group.remove(m); m.geometry.dispose(); }
     this.meshes = [];
+    this.edges = [];      // điểm trên viền các tầng, để crags.js trồng dây leo
     if (!this.v.size) return;
     const tiers = [];
     for (const e of this.v.values()) { let t = tiers.find((q) => Math.abs(q.b - e.b) < 0.3); if (!t) tiers.push(t = { b: e.b, n: 0 }); t.n = Math.max(t.n, e.n); }
@@ -171,6 +172,7 @@ export class Mesa {
     const up = [0, 1, 0], top = y0 + TIER, shapes = [];
     for (const L of loops) {
       const n = L.length, N = L.map((p, i) => { const a = L[(i + n - 1) % n], c = L[(i + 1) % n], l = Math.hypot(c.x - a.x, c.y - a.y) || 1; return { x: (c.y - a.y) / l, y: -(c.x - a.x) / l }; });
+      for (let i = 0; i < n; i++) this.edges.push({ x: L[i].x, z: L[i].y, nx: N[i].x, nz: N[i].y, y: y0, first });
       const len = [0];
       for (let i = 0; i < n; i++) len.push(len[i] + Math.hypot(L[(i + 1) % n].x - L[i].x, L[(i + 1) % n].y - L[i].y));
       // số múi vân chẵn để mép cỏ khép kín
