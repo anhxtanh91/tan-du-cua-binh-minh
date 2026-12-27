@@ -1,7 +1,7 @@
 // During travel the dish, sleeve and fingers are pixels in the same frame.
 import {
   $add, $bind, $c, $consts, $float, $int, $mul, $sub, $t, Color, GdNode, Image, ImageTexture, Rect2i, Sprite3D, 
-  Vector2, Vector2i, Vector3,
+  Vector2, Vector2i, Vector3, load,
 } from './gd.js';
 
 // Coordinates in Kael's 64px west-facing frame. Elbow, palm, rim centre,
@@ -65,26 +65,34 @@ export class MedicineScene extends GdNode {
   }
 
   _carry_sheet(src, mode) {
+    // Use the clean redrawn Octopath II Lyra sheet directly for empty/open/rest/half
+    // and load clean hand-drawn bowl sprites (assets/allies/lyra_bowl_front.png & lyra_bowl_side.png)
+    // so Lyra's hood, face, braid and dress are NEVER scrambled by legacy hardcoded pixel edits!
+    if (mode !== 0) return this._original;
+    const sideTex = load('res://assets/allies/lyra_bowl_side.png');
+    const frontTex = load('res://assets/allies/lyra_bowl_front.png');
+    if (sideTex == null || frontTex == null) return this._original;
+    const si = sideTex.get_image(), fi = frontTex.get_image();
+    if (si == null || fi == null) return this._original;
+    si.convert(Image.FORMAT_RGBA8); fi.convert(Image.FORMAT_RGBA8);
     let sheet = Image.create(768, 1024, false, Image.FORMAT_RGBA8);
-    for (const row of [0, 2, 4, 6, 8, 10, 12, 14]) {
-      if (mode >= 2 && row !== 2 && row !== 6) {
+    for (let row = 0; row < 16; row++) {
+      const dir = row % 8;
+      if (dir === 3 || dir === 4 || dir === 5) {
+        for (let col = 0; col < 12; col++) {
+          const fr = src.get_region(new Rect2i(col * 64, row * 64, 64, 64));
+          sheet.blit_rect(fr, new Rect2i(0, 0, 64, 64), new Vector2i(col * 64, row * 64));
+        }
         continue;
       }
-      let dir = row % 8;
-      let source_dir = dir === 6 ? 2 : dir;
-      let still = src.get_region(new Rect2i(0, source_dir * 64, 64, 64));
+      const isFront = dir === 0;
+      const base = isFront ? fi : si;
+      const flip = dir === 1 || dir === 2; // side source faces RIGHT (E/SE)
       for (let col = 0; col < 12; col++) {
-        let frame_img = still.duplicate();
-        // Keep the walking skirt and boots; the serving arm stays bent.
-        if (row >= 8) {
-          frame_img.blit_rect(src, new Rect2i(col * 64 + 25, (source_dir + 8) * 64 + 52, 14, 12), new Vector2i(25, 52));
-        }
-        let bob = row >= 8 && [2, 3].includes(col % 6) ? 1 : 0;
-        this._carry_pose(frame_img, source_dir, mode, col, bob);
-        if (dir === 6) {
-          frame_img.flip_x();
-        }
-        sheet.blit_rect(frame_img, new Rect2i(0, 0, 64, 64), new Vector2i(col * 64, row * 64));
+        const fr = base.duplicate();
+        if (flip) fr.flip_x();
+        const bob = row >= 8 && [2, 3, 8, 9].includes(col) ? -1 : 0;
+        sheet.blit_rect(fr, new Rect2i(0, 0, 64, 64), new Vector2i(col * 64, row * 64 + bob));
       }
     }
     return ImageTexture.create_from_image(sheet);
@@ -99,39 +107,7 @@ export class MedicineScene extends GdNode {
     }));
   }
 
-  // Lyra vốn xách đèn: gỡ đèn cũ, giữ tay áo gốc rồi vẽ cẳng tay bưng bát, nên lúc nào cũng chỉ có hai tay.
-  _carry_pose(img, dir, mode, col, bob) {
-    const y = 45 + bob;
-    if (dir === 4) {
-      // Đi quay lưng: bát ở trước bụng nên không thấy. Nửa áo choàng bên xách đèn lấy đối xứng từ nửa bên kia.
-      const half = img.duplicate();
-      half.flip_x();
-      img.fill_rect(new Rect2i(33, 41, 15, 16), Color.TRANSPARENT);
-      img.blit_rect(half, new Rect2i(31, 41, 15, 16), new Vector2i(33, 41));   // trục thân ở x = 32,5
-      return;
-    }
-    if (dir === 0) {
-      // Chính diện: cánh tay không xách đèn vốn đã gập trước bụng, lấy đối xứng cho tay kia rồi đặt bát giữa hai bàn tay.
-      const other = img.duplicate();
-      other.flip_x();
-      img.fill_rect(new Rect2i(14, 41, 13, 23), Color.TRANSPARENT);
-      img.blit_rect(other, new Rect2i(20, 41, 6, 16), new Vector2i(24, 41));
-      this._draw_bowl(img, [0, 0, 0, 0, 34, y, 0, mode], col % 3);
-      for (const m of [null, 67]) this._stamp(img, HAND, 36, y + 1, m);
-      return;
-    }
-    this._stamp(img, SIDE_BODY, 24, 41);
-    if (mode === 3 || mode === 4) {
-      this._stamp(img, mode === 3 ? ARM_REST : ARM_HALF, 24, 46);
-      return;
-    }
-    this._stamp(img, ARM_REACH, 24, 46 + bob);
-    if (mode < 2) {
-      this._draw_bowl(img, [0, 0, 0, 0, 23, y, 0, mode], col % 3);
-    }
-    // bàn tay đỡ dưới đáy bát, ngón cái giữ thành bát
-    this._stamp(img, ['....t', '.ssss', '.kSSS', '..kkk'], 21, y + 2);
-  }
+  _carry_pose() {}
 
   _transfer_frame(action, i) {
     action.frame = i;

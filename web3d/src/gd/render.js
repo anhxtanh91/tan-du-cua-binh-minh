@@ -313,17 +313,46 @@ export class CharacterBody3D extends Node3D {
     for (let a = 0; a < 6; a++) { const t = (a / 6) * Math.PI * 2; if (w.blocked({ x: x + Math.cos(t) * 0.24, y: z + Math.sin(t) * 0.24 })) return false; }
     return true;
   }
+  _blockScore(x, z) {
+    const w = this.physics;
+    let s = this.border?.(x, z) ? 10 : 0;
+    if (w.blocked({ x, y: z })) s += 4;
+    for (let a = 0; a < 6; a++) { const t = (a / 6) * Math.PI * 2; if (w.blocked({ x: x + Math.cos(t) * 0.24, y: z + Math.sin(t) * 0.24 })) s += 1; }
+    return s;
+  }
+  _unstuck() {
+    const p = this._p, w = this.physics;
+    w.curY = p.y;
+    if (this._free(p.x, p.z)) return;
+    for (let r = 0.08; r <= 0.92; r += 0.08) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const nx = p.x + Math.cos(a) * r, nz = p.z + Math.sin(a) * r;
+        if (this._free(nx, nz)) { p.x = nx; p.z = nz; return; }
+      }
+    }
+  }
   move(dx, dz) {
     const p = this._p, n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.16)), w = this.physics;
     dx /= n; dz /= n;
     for (let i = 0; i < n; i++) {
       w.curY = p.y;
-      if (this._free(p.x + dx, p.z + dz)) { p.x += dx; p.z += dz; } else if (dx && this._free(p.x + dx, p.z)) p.x += dx; else if (dz && this._free(p.x, p.z + dz)) p.z += dz; else break;
+      if (this._free(p.x + dx, p.z + dz)) { p.x += dx; p.z += dz; }
+      else if (dx && this._free(p.x + dx, p.z)) p.x += dx;
+      else if (dz && this._free(p.x, p.z + dz)) p.z += dz;
+      else {
+        const cur = this._blockScore(p.x, p.z);
+        if (cur > 0 && this._blockScore(p.x + dx, p.z + dz) < cur) { p.x += dx; p.z += dz; }
+        else if (cur > 0 && dx && this._blockScore(p.x + dx, p.z) < cur) p.x += dx;
+        else if (cur > 0 && dz && this._blockScore(p.x, p.z + dz) < cur) p.z += dz;
+        else break;
+      }
     }
   }
   move_and_collide(v) { this.move(v.x, v.z); }
   move_and_slide() {
     const dt = this.dt, v = this.velocity, p = this._p;
+    this._unstuck();
     if (v.x || v.z) this.move(v.x * dt, v.z * dt);
     this.physics.curY = p.y;
     const g = this.physics.groundAt(p.x, p.z, p.y);
