@@ -559,39 +559,178 @@ export class Peacehaven extends Node3D {
     this._snap_schedules();
     this._enter_zone('backroom', new Vector3(0.9, 0.05, -1.05), false);
     if (this._hud != null && this._hud.has_method('set_vitals')) {
-      this._hud.set_vitals(false); // Hide HP/ST until Lyra gives herbal medicine (per 02.Chuong_1.md Cảnh 2!)
+      this._hud.set_vitals(false); // Hide HP/ST until Lyra gives herbal medicine
     }
     if (this._hud != null && this._hud.has_method('show_rot')) {
       this._hud.show_rot(false);
     }
+    if (this._hud != null) {
+      this._hud.head_prompt.visible = false;
+      this._hud.ui?.setHeadPrompt?.(null);
+    }
     this._fade_rect.color.a = 1;
     this._cinematic_lock = true;
-    this._set_kael_in_bed(true);
-    this._cam_target = $sub($add(ZONE_OFFSETS.backroom, new Vector3(2.25, 0.65, -1.6)), this._cam_look_add);
+    this._woke_moved = true;
+    if (this._player_spr != null) this._player_spr.visible = false;
+
+    const brRoot = this._zone_roots.backroom;
+    const kb = $get(this._zone_refs.get('backroom', new Dict()), 'kael_bed');
+    // Keep cozy folded blanket/sheet during Beat 1, permanently hide old detached flat head sprite!
+    if (kb != null) {
+      kb.visible = true;
+      if (kb.get_children) {
+        for (const ch of kb.get_children()) {
+          if (ch.texture && String(ch.name || '').includes('Sprite3D')) ch.visible = false;
+        }
+      }
+    }
+
+    // Create full-body, sword-free, portrait-matched volumetric Kael wake-up sprite (NO flat squashing!)
+    const wakeSpr = new Sprite3D();
+    wakeSpr.texture = load('res://assets/hd2d/kael_wake.png');
+    wakeSpr.hframes = 6;
+    wakeSpr.vframes = 1;
+    wakeSpr.frame = 0;
+    wakeSpr.pixel_size = 0.035;
+    wakeSpr.offset = new Vector2(0, 27);
+    wakeSpr.shaded = false;
+    wakeSpr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST;
+    wakeSpr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD;
+    wakeSpr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON;
+    wakeSpr.position = new Vector3(2.46, 0.36, -1.78);
+    brRoot.add_child(wakeSpr);
+
+    const riftLight = new OmniLight3D();
+    riftLight.light_color = new Color(0.76, 0.24, 1.0);
+    riftLight.light_energy = 0;
+    riftLight.omni_range = 4.2;
+    riftLight.position = new Vector3(2.05, 0.95, -1.05);
+    brRoot.add_child(riftLight);
+
+    const wait = (s) => this.get_tree().create_timer(s).timeout;
+
+    // Beat 1: Dawn light & quiet room fade-in with cinema letterbox bars
+    this._hud?.ui?.cinemaBars?.(true, 0.05);
+    this._cam_target = $sub($add(ZONE_OFFSETS.backroom, new Vector3(2.25, 0.78, -1.68)), this._cam_look_add);
     this._cam.position = $add(this._cam_target, this._cam_offset);
-    this._frame_shot($add(ZONE_OFFSETS.backroom, new Vector3(1.42, 0.86, -1.72)), 1.6);
-    let tw = this.create_tween();
-    tw.tween_property(this._fade_rect, 'color:a', 0, 1.65);
-    await tw.finished;
+    this._frame_shot($add(ZONE_OFFSETS.backroom, new Vector3(1.98, 0.78, -1.62)), 1.75);
+    const fadeIn = this.create_tween();
+    fadeIn.tween_property(this._fade_rect, 'color:a', 0, 1.5);
+    this._play_sfx('drip', -6, 0.9);
+    await fadeIn.finished;
+
+    // Gentle chest-breathing rise while asleep against pillow
+    const b1 = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT);
+    b1.tween_property(wakeSpr, 'position:y', 0.39, 0.65);
+    await b1.finished;
+    const b2 = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT);
+    b2.tween_property(wakeSpr, 'position:y', 0.36, 0.60);
+    await b2.finished;
+
+    // Beat 2: Jolts awake -> swings to front edge of bed -> violet Rift pulse erupts on left forearm!
+    wakeSpr.frame = 1;
+    wakeSpr.position = new Vector3(2.44, 0.40, -1.75);
+    this._play_sfx('hiss', -8, 0.75);
+    this._shake(0.14, 0.22);
+    await wait(0.55);
+
+    if (kb != null) kb.visible = false;
+    wakeSpr.frame = 2;
+    this._frame_shot($add(ZONE_OFFSETS.backroom, new Vector3(1.82, 0.74, -1.16)), 0.72);
+    const sitTw = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT);
+    sitTw.tween_property(wakeSpr, 'position', new Vector3(1.85, 0.28, -1.04), 0.42);
+    await sitTw.finished;
+    await wait(0.32);
+
+    // Painful Rift corruption pulse straight off Kael's bandaged left forearm!
+    wakeSpr.frame = 3;
+    riftLight.position = new Vector3(1.62, 0.92, -0.82);
+    riftLight.light_energy = 2.6;
+    this._play_sfx('glitch', -4, 0.85);
+    this._shake(0.30, 0.40);
+    this._flash(new Color(0.36, 0.06, 0.56, 0.48), 0.42);
+    const armPos = $add(ZONE_OFFSETS.backroom, new Vector3(1.58, 0.96, -0.92));
+    this._spawn_hit_burst_3d(armPos, new Color(1.35, 0.45, 1.85, 1), 2.0, new Color(0.76, 0.28, 1.0), 14);
+    if (this._hud != null && this._hud.has_method('blink_rot')) this._hud.blink_rot(3.4);
+    const ltDecay = this.create_tween();
+    ltDecay.tween_property(riftLight, 'light_energy', 0.45, 0.75);
+    await wait(0.52);
+
+    // Beat 3: Spoken monologue ONLY (no descriptive prose inside dialog box!)
+    await this._say([
+      ['???', 'Ưgh... đau quá... cánh tay trái của mình... chuyện gì thế này?'],
+      ['???', 'Đầu trống rỗng... chẳng nhớ được gì cả. Đây là đâu...?'],
+    ]);
+
+    // Beat 4: Rise off the bed edge -> step down onto wooden floor -> walk cautiously to stool
+    const ltOff = this.create_tween();
+    ltOff.tween_property(riftLight, 'light_energy', 0, 0.4);
+    wakeSpr.frame = 4;
+    const stepTw = this.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT);
+    stepTw.tween_property(wakeSpr, 'position', new Vector3(1.85, 0.05, -0.68), 0.46);
+    await stepTw.finished;
+    this._play_sfx('clang', -14, 0.52);
+    wakeSpr.frame = 5;
+    await wait(0.45);
+
+    // Seamless handoff to Kael's 8-direction walk sprite moving right toward bedside stool
+    const floorStart = $add(ZONE_OFFSETS.backroom, new Vector3(1.85, 0.05, -0.68));
+    const stoolStand = $add(ZONE_OFFSETS.backroom, new Vector3(0.90, 0.05, -1.05));
+    this._player.position = floorStart.copy();
+    wakeSpr.visible = false;
+    if (this._player_spr != null) {
+      this._player_spr.visible = true;
+      this._player_spr.texture = this._kael_walk_tex;
+      this._player_spr.hframes = 12;
+      this._player_spr.vframes = 16;
+      this._player_spr.flip_h = false;
+    }
+    const wDir = this._vec_to_dir8(new Vector2(-0.95, -0.37));
+    this._p_dir_idx = wDir;
+    this._p_facing_vec = new Vector2(-0.95, -0.37).normalized();
+    this._frame_shot($add(ZONE_OFFSETS.backroom, new Vector3(0.88, 0.62, -1.52)), 0.95);
+    const steps = 18;
+    for (let s = 1; s <= steps; s++) {
+      const k = s / steps;
+      this._player.position = new Vector3(
+        lerpf(floorStart.x, stoolStand.x, k),
+        0.05,
+        lerpf(floorStart.z, stoolStand.z, k),
+      );
+      if (this._player_spr != null) {
+        this._player_spr.frame_coords = new Vector2i(Math.floor(s * 0.7) % 12, 8 + wDir);
+      }
+      await wait(0.048);
+    }
+    if (this._player_spr != null) {
+      this._player_spr.frame_coords = new Vector2i(0, 4); // Face North/stool!
+    }
+    this._p_dir_idx = 4;
+    this._p_facing_vec = new Vector2(0, -1);
+
+    // Subtle golden glint over sword & nametag on stool
+    this._spawn_hit_burst_3d($add(ZONE_OFFSETS.backroom, new Vector3(0.62, 0.62, -2.18)), new Color(1.4, 1.25, 0.75, 0.95), 1.0, new Color(1.0, 0.88, 0.45), 8);
+    await wait(0.35);
+    await this._say([['???', 'Trên ghế đẩu kia... có một thanh kiếm và một tấm thẻ kim loại...']]);
+
+    // Beat 5: Clean handoff into free gameplay
+    wakeSpr.queue_free();
+    riftLight.queue_free();
+    this._hud?.ui?.cinemaBars?.(false, 0.45);
     await this._return_shot();
     this._cinematic_lock = false;
     this._sync_hud();
+    this._toast('Kiểm tra ghế đẩu cạnh giường [F] để nhặt Kiếm & Thẻ tên.');
   }
 
-  // Mở đầu Chương 1: Kael nằm trên giường cho tới lần cử động đầu tiên.
+  // Giữ ẩn đầu rời cũ nếu hàm này còn được gọi ở nơi khác.
   _set_kael_in_bed(on) {
     let kb = $get(this._zone_refs.get('backroom', new Dict()), 'kael_bed');
     if (kb != null) {
       kb.visible = on;
-      if (on && kb.get_children) {
+      if (kb.get_children) {
         for (const ch of kb.get_children()) {
-          if (ch.texture && String(ch.name || '').includes('Sprite3D')) {
-            ch.position = new Vector3(2.60, 0.625, -1.73);
-            ch.rotation = new Vector3(-0.44, 0, -Math.PI / 2);
-            ch.offset = new Vector2(0, 0);
-            ch.centered = true;
-            ch.pixel_size = 0.0175;
-          }
+          if (ch.texture && String(ch.name || '').includes('Sprite3D')) ch.visible = false;
         }
       }
     }
