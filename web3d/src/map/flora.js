@@ -87,7 +87,7 @@ export class Flora {
     const e = edge(u, w);
     if (e > clear) return true;
     const s = this.map.host.towns?.get(t.id);
-    if (bay || e < 1 || !s) return false;
+    if (bay || e < 1 || !s?.ready) return false;
     if (s.aprons && Math.min(Math.abs(u), Math.abs(w)) < 5) return false;
     const { x0, x1, z0, z1 } = s.site.WORLD, i = Math.floor((u - x0) * 2), j = Math.floor((w - z0) * 2), n = (x1 - x0) * 2;
     if (i < 0 || j < 0 || i >= n || j >= (z1 - z0) * 2) return true;

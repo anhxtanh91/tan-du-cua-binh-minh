@@ -1,9 +1,10 @@
 // Âm thanh bằng WebAudio: tải trước file wav/ogg, phát một lần hoặc lặp, chỉnh âm lượng (dB) và cao độ.
 import { BASE } from '../materials.js';
 
-const ctx = new (window.AudioContext || window.webkitAudioContext)();
-const master = ctx.createGain();
-master.connect(ctx.destination);
+// luồng tính nền (map/planWorker.js) cũng nạp tới file này mà không có âm thanh
+const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext, ctx = Ctx ? new Ctx() : null;
+const master = ctx?.createGain();
+master?.connect(ctx.destination);
 const buffers = new Map();
 
 // Trình duyệt chỉ cho phát tiếng sau khi người chơi bấm phím / chuột lần đầu.

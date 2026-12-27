@@ -12,11 +12,11 @@ const mixc = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const hex = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
 
 /** Đá cuội: ô Voronoi lệch hàng, mỗi viên một sắc, mép dưới tối, mép trên sáng. n viên mỗi cạnh. */
-function cobble(seed, cols, gap, { n = 9, m = n, jit = 0.34, round = 0.8, moss = null, light = 0.16, wide = 1 } = {}) {
+async function cobble(rest, seed, cols, gap, { n = 9, m = n, jit = 0.34, round = 0.8, moss = null, light = 0.16, wide = 1 } = {}) {
   const r = rng(seed), pts = [];
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) pts.push({ x: ((i + (j % 2) * 0.5 + 0.25 + (r() - 0.5) * jit) / n) * S, y: ((j + 0.5 + (r() - 0.5) * jit) / m) * S, c: mixc(hex(cols[Math.floor(r() * cols.length)]), hex(cols[Math.floor(r() * cols.length)]), r()), k: 0.94 + r() * 0.12 });
   const d = new Uint8ClampedArray(S * S * 4), g = hex(gap), step = 2, ax = n / S, ay = (m / S) * wide;
-  for (let y = 0; y < S; y += step) for (let x = 0; x < S; x += step) {
+  for (let y = 0; y < S; y += step) { await rest(); for (let x = 0; x < S; x += step) {
     let a = 1e9, b = 1e9, q = null, dx0 = 0, dy0 = 0;
     for (const p of pts) {
       let dx = x - p.x, dy = y - p.y;
@@ -29,21 +29,21 @@ function cobble(seed, cols, gap, { n = 9, m = n, jit = 0.34, round = 0.8, moss =
     if (edge < 0.10) c = mixc(moss && nz < moss[1] ? hex(moss[0]) : g, g, 0.3).map((v) => v * (0.92 + nz * 0.16));
     else { const t = Math.max(0, 1 - (edge - 0.1) * 5), l = q.k * (1 - (dy0 + dx0 * 0.4) * light * (0.4 + t)) * (0.97 + nz * 0.06); c = q.c.map((v) => v * l); if (nz > 0.985) c = c.map((v) => v * 0.86); }
     for (let b2 = 0; b2 < step; b2++) for (let a2 = 0; a2 < step; a2++) { const k = ((y + b2) * S + x + a2) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; }
-  }
+  } }
   return d;
 }
 /** Cỏ xen đá: phiến đá dẹt mép lượn nằm rời nhau trên thảm cỏ, cỏ mọc kín khe và lấn lên mép đá. grass: ảnh cỏ S x S. */
-function stepping(seed, cols, grass, n = 5) {
+async function stepping(rest, seed, cols, grass, n = 5) {
   const r = rng(seed), d = new Uint8ClampedArray(grass), stones = [];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (r() < 0.9) stones.push({ x: ((i + (j % 2) * 0.5 + 0.3 + (r() - 0.5) * 0.36) / n) * S, y: ((j + 0.5 + (r() - 0.5) * 0.36) / n) * S, a: (0.32 + r() * 0.11) / n * S, b: (0.27 + r() * 0.09) / n * S, t: (r() - 0.5) * 1.1, w: r() * 6, c: mixc(hex(cols[Math.floor(r() * cols.length)]), hex(cols[Math.floor(r() * cols.length)]), r()), k: 0.92 + r() * 0.14 });
   for (let i = 0; i < n * n * 0.8; i++) { const s = (0.07 + r() * 0.06) / n * S * 1.3; stones.push({ x: r() * S, y: r() * S, a: s * 1.3, b: s, t: r() * 3, w: r() * 6, c: hex(cols[Math.floor(r() * cols.length)]), k: 0.9, small: 1 }); }
-  for (let y = 0; y < S; y += 2) for (let x = 0; x < S; x += 2) {
+  for (let y = 0; y < S; y += 2) { await rest(); for (let x = 0; x < S; x += 2) {
     let e = 1e9, q = null, v = 0;
     for (const p of stones) { let dx = x - p.x, dy = y - p.y; dx -= Math.round(dx / S) * S; dy -= Math.round(dy / S) * S; const c = Math.cos(p.t), s = Math.sin(p.t), a = Math.atan2(dy, dx), f = Math.hypot((dx * c + dy * s) / p.a, (dy * c - dx * s) / p.b) * (1 + 0.07 * Math.sin(a * 3 + p.w) + 0.05 * Math.sin(a * 5 + p.w * 2)); if (f < e) { e = f; q = p; v = dy / p.b; } }
     const nz = r(), top = e < 0.93 + (nz - 0.5) * 0.12; let c = null;
     if (top) { const l = q.k * (1 - v * 0.09 - (e > 0.76 ? (v > 0 ? 0.13 : -0.09) : 0)) * (0.96 + nz * 0.07); c = q.c.map((u) => u * l); if (nz > 0.975 && !q.small) c = mixc(c, [96, 124, 66], 0.55); }
     for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const k = ((y + b) * S + x + a) * 4; if (c) { d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; } else if (e < 1.16) for (let u = 0; u < 3; u++) d[k + u] *= v > 0 ? 0.7 : 0.84; }
-  }
+  } }
   return d;
 }
 /** Đá lát chữ nhật xếp hàng so le. */
@@ -69,18 +69,25 @@ const image = (path, tint = [1, 1, 1]) => new Promise((res, rej) => {
   i.onerror = rej; i.src = BASE + path;
 });
 
-export async function groundTiles() {
+const free = async () => {}, made = new Map();
+/** Các tấm gạch chỉ khác nhau giữa nơi có rừng và nơi không, nên mọi thành phố trên bản đồ lớn dùng chung. rest: nghỉ tay giữa chừng cho game chạy tiếp (map/townsite.js). */
+export function groundTiles(rest = free) {
+  const { forest } = site;
+  if (!made.has(forest)) made.set(forest, tiles(rest, forest).catch((e) => { made.delete(forest); throw e; }));
+  return made.get(forest);
+}
+async function tiles(rest, forest) {
   const [grass, dirt, mud, sand] = await Promise.all([image('hd2d/octo/grass_top.png', [1.02, 1.02, 1]), image('hd2d/ground/dirt.png', [0.86, 0.84, 0.8]), image('hd2d/ground/mud.png', [1.1, 1.06, 1]), image('hd2d/ground/sand.png')]);
   const lawn = await image('hd2d/octo/grass_top.png', [0.92, 1.16, 0.9]);
   const field = await image('hd2d/ground/dirt.png', [0.86, 0.78, 0.7]);
   const list = [mud, grass, dirt, await image('hd2d/ground/dirt.png', [0.73, 0.87, 1.1]),
-    cobble(5, ['7d756b', '898074', '70695f', '908370', '787162'], '4d443b', { n: 11, m: 13, moss: ['66703f', 0.3] }),           // cuội cũ: đường khu nghèo
-    cobble(9, ['8f8d88', '9b978f', '83827d', 'a29c90', '8b867b'], '5a5752', { n: 9, m: 12, moss: ['7a8258', 0.1] }),             // cuội xám: phố khá giả
-    cobble(17, ['9c968a', 'aaa294', '8f8a80', 'a59a86', '98948b'], '625e57', { n: 6, m: 9, jit: 0.5, round: 0.55, moss: ['727a52', 0.14] }),                                                         // đá lát: đại lộ, quảng trường
+    await cobble(rest, 5, ['7d756b', '898074', '70695f', '908370', '787162'], '4d443b', { n: 11, m: 13, moss: ['66703f', 0.3] }),           // cuội cũ: đường khu nghèo
+    await cobble(rest, 9, ['8f8d88', '9b978f', '83827d', 'a29c90', '8b867b'], '5a5752', { n: 9, m: 12, moss: ['7a8258', 0.1] }),             // cuội xám: phố khá giả
+    await cobble(rest, 17, ['9c968a', 'aaa294', '8f8a80', 'a59a86', '98948b'], '625e57', { n: 6, m: 9, jit: 0.5, round: 0.55, moss: ['727a52', 0.14] }),                                                         // đá lát: đại lộ, quảng trường
     slabs(23, ['bfb7a6', 'cac3b4', 'b4ac9b'], '8e8676', 4, 32, 32, { bevel: 0.05, diamond: '6f7f98' }),                                // đá trắng: hoàng thành
     lawn, sand, field,
     slabs(31, ['76777a', '828282', '6c6e72', '88857d'], '45484b', 5, 24, 44, { bevel: 0.12 }),                                        // phiến lớn của cầu cảng
-    ...(site.forest ? [stepping(41, ['a9ab98', 'b8b9a4', '9a9e8b', 'b0ad95', 'a4ab98'], lawn), await image('hd2d/octo/grass_top.png', [0.74, 0.9, 0.78])] : [])];      // đá phủ rêu, nền rừng
+    ...(forest ? [await stepping(rest, 41, ['a9ab98', 'b8b9a4', '9a9e8b', 'b0ad95', 'a4ab98'], lawn), await image('hd2d/octo/grass_top.png', [0.74, 0.9, 0.78])] : [])];      // đá phủ rêu, nền rừng
   const data = new Uint8Array(S * S * 4 * list.length);
   list.forEach((d, i) => data.set(d, i * S * S * 4));
   const t = new THREE.DataArrayTexture(data, S, S, list.length);
@@ -142,9 +149,11 @@ function groundMaterial(tiles, plan, { rim = null } = {}) {
 
 const CHUNK = 30, RIM = 90;                  // đất vẽ lố ra ngoài rìa đi được để không lộ mép bản đồ
 export async function buildGround(scene, plan, opt = {}) {
-  const tiles = await groundTiles(), mat = groundMaterial(tiles, plan, opt), grp = new THREE.Group();
+  const rest = opt.rest ?? free, tiles = await groundTiles(rest);
+  await rest(true);
+  const mat = groundMaterial(tiles, plan, opt), grp = new THREE.Group();
   grp.userData.tiles = tiles;
-  for (let z0 = WORLD.z0 - RIM; z0 < WORLD.z1 + RIM; z0 += CHUNK) for (let x0 = WORLD.x0 - (site.sea ? 0 : RIM); x0 < WORLD.x1 + RIM; x0 += CHUNK) {
+  for (let z0 = WORLD.z0 - RIM; z0 < WORLD.z1 + RIM; z0 += CHUNK, await rest()) for (let x0 = WORLD.x0 - (site.sea ? 0 : RIM); x0 < WORLD.x1 + RIM; x0 += CHUNK) {
     if (opt.rim && (Math.abs(x0 + CHUNK / 2) > opt.rim[0] + CHUNK / 2 + Math.max(6, opt.rim[2] + 3) || Math.abs(z0 + CHUNK / 2) > opt.rim[1] + CHUNK / 2 + Math.max(6, opt.rim[2] + 3))) continue;
     // ô 1 m, chèn thêm đường chia ở mép thềm phố và bậc thang để vách dựng thẳng đứng
     const cuts = (a, keys) => { const l = []; for (let i = 0; i <= CHUNK; i++) l.push(a + i); for (const t of site.TERRACES) for (const q of [t, ...t.steps]) for (const k of keys) for (const e of [-0.01, 0.01]) if (q[k] + e > a && q[k] + e < a + CHUNK) l.push(q[k] + e); return l.sort((p, q) => p - q); };

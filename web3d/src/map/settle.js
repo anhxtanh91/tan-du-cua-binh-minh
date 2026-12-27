@@ -1,0 +1,40 @@
+// Đưa một bản đồ (JSON của F2) về đủ mọi cảnh của game: thành phố, đường, xóm, sân đua, trại quái, rào chắn, đảo… Cảnh nào bản đồ đã có thì thôi.
+// Bản đồ kèm game đã chạy sẵn các bước này lúc dựng (tools/pack-map.mjs); chỉ bản nháp cũ của người chơi mới phải chạy lại khi vào game.
+import { settleIsles } from '../sea/islands.js';
+import { decorate } from './deco.js';
+import { settleFarm } from './farmVillage.js';
+import { settleGates } from './gateKit.js';
+import { freshGrave } from './graveyard.js';
+import { settleHamlets } from './hamlets.js';
+import { unpack } from './pack.js';
+import { RACE, settleRace } from './raceGround.js';
+import { shrink, wide } from './shrink.js';
+import { loadSpots } from './spots.js';
+import { dropStray } from './strayRoad.js';
+import { TOWNS, settleTowns } from './towns.js';
+import { flipLand } from './villageLand.js';
+import { settleBands } from './warbands.js';
+import { loadZones } from './zones.js';
+
+/** Các khoá ghi trong JSON của một bản đồ đã đủ cảnh. */
+export const DONE = { village: 1, beach: 1, deco: 1, farm: 1, grave: 1, race: RACE, xom: 1, quai: 1, gates: 1, isles: 1 };
+const done = (d) => !wide(d) && Object.entries(DONE).every(([k, v]) => d[k] >= v) && TOWNS.every((t) => d.towns?.some((q) => q.id === t.id));
+
+/** d: bản đồ, đã mở gói hay chưa đều được; base: bản đồ gốc kèm game, đã mở gói, chưa dựng gì (chỉ cần khi d.race là 1). */
+export function settleMap(d, base) {
+  if (done(d)) { loadZones(d.zones); loadSpots(d.spots); return { ...d, towns: unpack({ towns: d.towns }).towns }; }
+  if (d.terrain?.run) d = unpack(d);
+  d = settleTowns(wide(d) ? shrink(d) : d);
+  if (!d.village) d = flipLand(d);
+  if (!d.beach) d = dropStray(d);
+  if (!d.deco) d = decorate(d);
+  if (!d.farm) d = settleFarm(d);
+  if (!d.grave) d = freshGrave(d);
+  if (!(d.race >= RACE)) d = settleRace(d, base);
+  if (!d.xom) d = settleHamlets(d);
+  if (!d.quai) d = settleBands(d);
+  loadZones(d.zones); loadSpots(d.spots);
+  if (!d.gates) d = settleGates(d);
+  if (!d.isles) d = settleIsles(d);
+  return { ...d, ...DONE };
+}

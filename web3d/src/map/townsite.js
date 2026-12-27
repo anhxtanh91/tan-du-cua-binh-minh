@@ -21,6 +21,7 @@ import { SYLVALEN } from '../sylvalen/sylvalen.js';
 import { mirror } from '../engine/mirror.js';
 import { Aprons } from './apron.js';
 import { CELL as GRID } from './terrain.js';
+import { planOf } from './plans.js';
 import { PLANS } from './towns.js';
 import { Loose } from './townEdit.js';
 
@@ -43,30 +44,41 @@ const KINDS = {
 };
 
 export class TownSite {
-  /** Nạp ảnh, lập mặt bằng và dựng hình; chưa gắn vào cảnh. */
-  static async load(id) {
-    const t = new TownSite(id), { A, B } = t, mine = (x, z) => t.mine(x, z);
+  /** Nạp ảnh, lập mặt bằng và dựng hình; chưa gắn vào cảnh. pace: nghỉ tay giữa chừng cho game chạy tiếp (Towns). */
+  async load(pace) {
+    const t = this, { id, A, B } = t, mine = (x, z) => t.mine(x, z), // hình người và gạch lát là của chung mọi thành phố, cảnh sau còn dùng: đã làm (calm) thì làm cho hết
+      calm = async (now) => { if (!now) await pace(); open(t.site); }, rest = async (now) => { await calm(now); if (t.town.gone) throw new Error('cảnh đã đóng'); };
     open(t.site);
-    t.group = new THREE.Group(); t.group.name = 'thành phố';
+    t.group.clear();
     t.tex = new TexArray(); t.crowd = new Crowd();
-    await Promise.all([t.tex.load([...TREES, ...(t.site.images ?? [])]), t.crowd.load(), site.load()]);
-    const P = t.plan = site.makePlan(), b = t.batch = new Batch(t.group, t.tex);
+    const [, , , P] = await Promise.all([t.tex.load([...TREES, ...(t.site.images ?? [])]), t.crowd.load(calm), t.site.load(), t.plot()]);
+    await rest();
+    t.plan = P;
+    const b = t.batch = new Batch(t.group, t.tex), bake = async (ids) => { for (const k of new Set(ids)) { b.model(k); await rest(); } };
     site.models(b, P);
+    await bake(P.marks.map((h) => h.id));
     site.more(P, (h) => b.model(h.id).door * h.it.s);
     P.items = P.items.filter((i) => mine(i.x, i.z)); P.solids = P.solids.filter((i) => mine(i.x, i.z)); P.lamps = P.lamps.filter((l) => mine(l[0], l[1]));
+    await rest();
     for (const it of P.items) b.add(it.id, it.x, it.z, it);
+    await bake(P.items.map((i) => i.id));
     b.build();
+    await rest();
     t.world = new CityWorld(P);
+    await rest();
     // ngoài cổng: lối đất do apron.js vẽ, ăn theo đường đã tô trên bản đồ
     if (KINDS[id].apron) P.ground.forEach((g, k) => { const x = WORLD.x0 + ((k % NX) + 0.5) * CELL, z = WORLD.z0 + (Math.floor(k / NX) + 0.5) * CELL; if ((g === G.đất || g === G.đáRêu) && t.edge(x, z) > 0.4) P.ground[k] = G.rừng; });
-    if (!site.water) { t.ground = await buildGround(t.group, P, { rim: [A, B, KINDS[id].rim] }); t.ground.position.y = 0.02; }
+    if (!site.water) { t.ground = await buildGround(t.group, P, { rim: [A, B, KINDS[id].rim], rest: calm }); await rest(true); t.ground.position.y = 0.02; }
     if (KINDS[id].apron) t.aprons = new Aprons(t, t.ground.userData.tiles);
-    return t;
   }
+  /** Mặt bằng tính ở luồng nền; gọi sớm thì lúc cần đã có sẵn. */
+  plot() { return this.plotted ??= planOf(this.id, () => { open(this.site); return this.site.makePlan(); }); }
   constructor(id) {
     const { site, strict, mine, rim } = KINDS[id], { A, B, edge, clear } = PLANS[id];
     Object.assign(this, { id, site, strict, A, B, edge, rim, mine: (x, z) => Math.abs(x) < A + Math.max(20, clear) && Math.abs(z) < B + Math.max(20, clear) && mine(x, z, edge(x, z)) });
     this.v = new THREE.Vector3(); this.me = { pos: new THREE.Vector3() }; this.cam = { position: new THREE.Vector3() }; this.look = new THREE.Vector3(); this.chat = 4; this.shown = false;
+    this.ready = false;      // đã dựng xong và đứng vào cảnh; chưa thì chỉ mới biết chỗ đứng
+    this.group = new THREE.Group(); this.group.name = 'thành phố';
   }
 
   doorOf(h) { const m = this.batch.model(h.id), k = h.it.s, u = m.door * k, v = Math.max(h.d / 2, h.ry ? 0 : m.box.max.z) + 0.55, c = Math.cos(h.ry), s = Math.sin(h.ry); return { x: h.x + u * c + v * s, z: h.z - u * s + v * c }; }
@@ -86,6 +98,7 @@ export class TownSite {
     this.place(at.x, at.z);
     ch.world.zoneGroup('').add(this.group);
     this.show(false);
+    this.ready = true;
   }
   /** Các cửa hiệu bấm F xem được. */
   hang() { this.doors = this.plan.marks.filter((h) => site.ABOUT[h.id] && !h.it.off).map((h) => ({ ...this.doorOf(h), id: h.id })); }
@@ -97,7 +110,7 @@ export class TownSite {
     for (let iz = Math.ceil((Z - half) / GRID); iz * GRID < Z + half; iz++) for (let ix = Math.ceil((X - x1) / GRID); ix * GRID < X - x0; ix++) if (this.world.kind(X - (ix + 0.5) * GRID, (iz + 0.5) * GRID - Z) === G.nước) o.push([ix, iz]);
     return o;
   }
-  place(x, z) { this.group.position.set(x, 0, z); this.group.scale.x = SIDE; this.group.updateMatrixWorld(true); this.seen = null; this.aprons?.fit(this.ch.map.terrain); }
+  place(x, z) { this.group.position.set(x, 0, z); this.group.scale.x = SIDE; this.group.updateMatrixWorld(true); this.seen = null; if (this.ch) this.aprons?.fit(this.ch.map.terrain); }
   local(p, out) { return out.set(SIDE * (p.x - this.group.position.x), p.y, p.z - this.group.position.z); }
   show(on) { if (on !== this.shown) { this.shown = on; this.stale = true; } this.group.visible = on; if (!on) this.hud.el.style.display = 'none'; }
 
@@ -124,9 +137,12 @@ export class TownSite {
   region(p) { const x = SIDE * (p.x - this.group.position.x), z = p.z - this.group.position.z; return this.edge(x, z) < Math.max(10, this.rim) ? this.site.district(x, z) : null; }
 
   // ------------------------------------------------------------ mỗi khung hình
+  /** Kael (hay tàu của cậu) đủ gần để phải thấy nơi này. */
+  close(far, high) { return far < (high ? 150 : NEAR) + Math.max(0, this.rim - 17); }
+  wanted(pos) { const p = this.local(pos, this.me.pos); return this.close(this.edge(p.x, p.z), !!this.town?.ch.harbour?.voyage); }
   /** busy: đang hội thoại, mở bảng, bị khoá điều khiển. */
   update(dt, pos, min, out, busy) {
-    const me = this.local(pos, this.me.pos), far = this.edge(me.x, me.z), high = !!this.ch.harbour?.voyage, on = out && far < (high ? 150 : NEAR) + Math.max(0, this.rim - 17);        // high: Kael đang lái tàu, máy quay ở trên cao
+    const me = this.local(pos, this.me.pos), far = this.edge(me.x, me.z), high = !!this.ch.harbour?.voyage, on = out && this.close(far, high);        // high: Kael đang lái tàu, máy quay ở trên cao
     if (on !== this.shown) this.show(on);
     // đang ở trong trấn mà không có giấy thì vẫn ra được; ra hẳn rồi mới bị chặn
     if (far < 0) this.came = true; else if (far > 5) this.came = false;
@@ -204,9 +220,7 @@ export class TownSite {
     this.aprons?.fit(this.ch.map.terrain, 20);
     this.crowd.update(0, min, m, { position: this.local(this.ch.camera.position, this.cam.position) }, this.me);
   }
-  /** Cả trấn cùng lúc, để chụp từ trên cao. */
-  showAll() { this.show(true); this.batch.show(0, 400, -400, 900, 900); this.seen = null; }
-  /** Như showAll nhưng chỉ phần nằm trong khung chữ nhật tâm (x, z), nửa cạnh w x h, để chụp bản đồ từng ô cho nhẹ. */
+  /** Hiện phần nằm trong khung chữ nhật tâm (x, z), nửa cạnh w x h, để chụp bản đồ từng ô cho nhẹ. */
   showIn(x, z, w, h) {
     const m = this.local({ x, y: 0, z }, this.look), r = this.rim + 20, on = Math.abs(m.x) < this.A + r + w && Math.abs(m.z) < this.B + r + h;
     this.show(on); this.seen = null;
@@ -229,28 +243,85 @@ export class TownSite {
   dispose() { this.hud?.dispose(); this.crowd.dispose(); }
 }
 
-/** Mọi thành phố của bản đồ lớn, cho phần còn lại của game hỏi như một nơi duy nhất. */
+/**
+ * Mọi thành phố của bản đồ lớn, cho phần còn lại của game hỏi như một nơi duy nhất.
+ * Dựng cả năm nơi mất nhiều giây, nên vào game trước rồi mới dựng dần từng nơi, gần Kael trước, mỗi khung hình một ít. Kael tới nơi chưa dựng xong thì game dừng chờ (hold).
+ */
 export class Towns {
-  /** ids nạp lần lượt chứ không cùng lúc, vì city/site.js chỉ mở được một nơi mỗi lúc. */
-  static async load() { const t = new Towns(); t.list = []; for (const id in KINDS) t.list.push(await TownSite.load(id)); return t; }
-  get(id) { return this.list.find((t) => t.id === id); }
-  start(ch, towns) { this.terrain = ch.map.terrain; for (const t of towns) this.get(t.id)?.start(ch, t); this.dig(); }
+  constructor() {
+    this.all = Object.keys(KINDS).map((id) => new TownSite(id));
+    for (const t of this.all) t.town = this;
+    this.rush = false; this.since = 0;
+  }
+  /** Những nơi đã dựng xong. */
+  get list() { return this.all.filter((t) => t.ready); }
+  get ready() { return this.all.every((t) => t.ready); }
+  get(id) { return this.all.find((t) => t.id === id); }
+  /** Lập mặt bằng trước ở luồng nền. */
+  plot() { for (const t of this.all) t.plot(); }
+  start(ch, towns) {
+    this.ch = ch; this.terrain = ch.map.terrain;
+    this.settle(towns);
+    this.dig();
+    this.work = this.build().catch((e) => { console.error('dựng thành phố', e); throw e; });
+    this.work.catch(() => {});
+  }
+  /** Nghỉ tay khi đã làm liền hơn 6 ms (máy yếu, khung hình lâu thì tới 15 ms), để game vẽ tiếp khung hình. Đang vội thì làm một mạch. */
+  pace = async () => {
+    if (this.rush || performance.now() - this.since < Math.max(6, this.ch.g.real * 300)) return;
+    await new Promise((r) => { this.wake = r; setTimeout(r, 10); });
+    this.since = performance.now();
+  };
+  /** city/site.js chỉ mở được một nơi mỗi lúc, nên dựng lần lượt chứ không cùng lúc. */
+  async build() {
+    for (;;) {
+      const p = this.ch.host._player.position, far = (t) => Math.hypot(t.group.position.x - p.x, t.group.position.z - p.z), t = this.all.filter((q) => !q.ready).sort((a, b) => far(a) - far(b))[0];
+      if (!t) return;
+      for (let n = 0; ; n++) {
+        try { await t.load(this.pace); break; } catch (e) { if (this.gone) return; if (n > 4) throw e; console.warn('tải lại', t.id, e); await new Promise((r) => setTimeout(r, 1500 * (n + 1))); }      // rớt mạng giữa chừng
+      }
+      if (this.gone) return;
+      const { map } = this.ch;
+      t.start(this.ch, map.towns.find((q) => q.id === t.id));
+      this.dig();
+      // cây cỏ quanh đó mọc lúc chưa biết nhà cửa đứng đâu: trồng lại
+      const { x, z } = t.group.position, r = 60;
+      map.flora.shade(); map.flora.redo({ min: { x: x - t.A - r, y: z - t.B - r }, max: { x: x + t.A + r, y: z + t.B + r } });
+      await this.pace();
+    }
+  }
+  /** Dựng nốt cho xong ngay (F2 cần đủ mọi nơi). */
+  async finish() { this.rush = true; this.wake?.(); try { await this.work; } finally { this.rush = false; } }
+  /** Kael đang ở sát một nơi chưa dựng xong: che màn hình, dừng game, dựng cho xong nơi đó. */
+  async hold(t) {
+    if (this.holding) return;
+    this.holding = this.rush = true; this.wake?.();
+    const { g } = this.ch, cover = await g.freeze();
+    while (!t.ready && !this.gone) await new Promise((r) => setTimeout(r, 60));
+    this.holding = this.rush = false;
+    cover.done();
+  }
   /** Khoét mặt đất của bản đồ ở chỗ có hào nước. Kéo thành phố bằng chuột thì chờ thả ra mới gọi. */
   dig() { this.terrain.punch(this.list.flatMap((t) => t.moat())); }
   /** Bản đồ vừa nạp lại: đứng vào chỗ mới. */
   settle(towns) { for (const t of towns) this.get(t.id)?.place(t.x, t.z); }
   /** Bản đồ vừa nạp lại: từng món trong phố cũng về đúng chỗ bản đồ ghi. */
-  sync(towns) { for (const t of towns) this.get(t.id)?.loose.apply(t.edits); }
-  floor(x, z) { for (const t of this.list) { const y = t.floor(x, z); if (y !== null) return y; } return null; }
+  sync(towns) { for (const t of towns) { const s = this.get(t.id); if (s?.ready) s.loose.apply(t.edits); } }
+  floor(x, z) { for (const t of this.all) { const y = t.floor(x, z); if (y !== null) return y; } return null; }
   blocked(x, z, y) { return this.list.some((t) => t.blocked(x, z, y)); }
-  region(p) { for (const t of this.list) { const r = t.region(p); if (r) return r; } return null; }
-  update(...a) { for (const t of this.list) t.update(...a); }
+  region(p) { for (const t of this.all) { const r = t.region(p); if (r) return r; } return null; }
+  update(dt, pos, min, out, busy) {
+    for (const t of this.list) t.update(dt, pos, min, out, busy);
+    const near = out && !this.ready && this.all.find((t) => !t.ready && t.wanted(pos));
+    if (near) this.hold(near);
+  }
   get near() { return this.list.find((t) => t.near) ?? null; }
   prompt() { this.near?.prompt(); }
   act() { return this.near?.act() ?? false; }
   survey(mid, min) { for (const t of this.list) t.survey(mid, min); }
-  showAll() { for (const t of this.list) t.showAll(); }
+  /** Khung w x h mét (nửa cạnh) quanh (x, z) có dính nơi nào chưa dựng xong không. */
+  missing(x, z, w, h) { return this.all.some((t) => !t.ready && Math.abs(x - t.group.position.x) < t.A + 80 + w && Math.abs(z - t.group.position.z) < t.B + 80 + h); }
   showIn(...a) { for (const t of this.list) t.showIn(...a); }
   light(...a) { for (const t of this.list) t.light(...a); }
-  dispose() { for (const t of this.list) t.dispose(); }
+  dispose() { this.gone = true; for (const t of this.list) t.dispose(); }
 }

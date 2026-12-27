@@ -50,22 +50,27 @@ function elven(g, x0, y0, cols, rows, long) {
   }
   g.putImageData(im, x0, y0);
 }
+/** Tấm hình dân chung cho mọi thành phố trên bản đồ lớn (mỗi tấm hơn trăm MB, năm nơi năm tấm thì quá nặng máy); trang riêng của một nơi thì chỉ có người Elf khi nơi đó có rừng. */
+let all = null;
+const shared5 = (rest) => all ??= sheetArray(true, rest).catch((e) => { all = null; throw e; });
 /** Gộp mọi bộ hình thành một mảng ảnh: mỗi lớp 12 x 16 ô; động tác lấy 6 trong 12 khung. */
-async function sheetArray() {
+async function sheetArray(elves, rest = async () => {}) {
   const S = {};
   const W = 768, H = 1024, layers = [], put = (draw) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.translate(0, H); g.scale(1, -1); draw(g); layers.push(g.getImageData(0, 0, W, H).data); return layers.length - 1; };
-  const imgs = await Promise.all(Object.entries(SHEETS).filter(([, s]) => !s.elf || site.forest).map(async ([id, s]) => [id, S[id] = { ...s }, await load(`anim8/${s.from ?? id}.png`), s.acts ? await load(`anim8/ext/${s.from ?? id}.png`) : null]));
-  for (const q of imgs) if (q[1].elf) {      // vẽ tai và tóc Elf lên bản sao của hai tấm hình trước khi gộp
+  const imgs = await Promise.all(Object.entries(SHEETS).filter(([, s]) => !s.elf || elves).map(async ([id, s]) => [id, S[id] = { ...s }, await load(`anim8/${s.from ?? id}.png`), s.acts ? await load(`anim8/ext/${s.from ?? id}.png`) : null]));
+  for (const q of imgs) if (q[1].elf) {
+    await rest();      // vẽ tai và tóc Elf lên bản sao của hai tấm hình trước khi gộp
     const copy = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); return [c, g]; }, [a, ga] = copy(q[2]), [b, gb] = copy(q[3]);
     for (const y of [0, 8]) elven(ga, 0, y * CELLP, 12, [0, 1, 2, 3, 4, 5, 6, 7], q[1].elf);
     for (const t of q[1].acts) elven(gb, 0, (8 + ACT_ROWS.indexOf(t) * 4) * CELLP, 12, [0, 2, 4, 6], q[1].elf);
     q[2] = a; q[3] = b;
   }
   for (const [, s, base, ext] of imgs) {
-    s.layer = put((g) => g.drawImage(base, 0, 0));
+    s.layer = put((g) => g.drawImage(base, 0, 0)); await rest();
     s.at = {};
     for (let q = 0; q < (s.acts?.length ?? 0); q += 8) {
       const part = s.acts.slice(q, q + 8), layer = put((g) => part.forEach((a, i) => { const row = (8 + ACT_ROWS.indexOf(a) * 4) * CELLP; for (let f = 0; f < 6; f++) g.drawImage(ext, f * 2 * CELLP, row, CELLP, 4 * CELLP, ((i & 1) * 6 + f) * CELLP, (i >> 1) * 4 * CELLP, CELLP, 4 * CELLP); }));
+      await rest();
       part.forEach((a, i) => { s.at[a] = [layer, (i & 1) * 6, (i >> 1) * 4]; });
     }
   }
@@ -77,7 +82,8 @@ async function sheetArray() {
 }
 
 export class Crowd {
-  async load() { [this.tex, this.sheets] = await sheetArray(); return this; }
+  /** rest: nơi này nằm trên bản đồ lớn, dùng tấm hình chung và nghỉ tay giữa chừng khi gộp ảnh. */
+  async load(rest) { [this.tex, this.sheets] = await (rest ? shared5(rest) : sheetArray(site.forest)); return this; }
   build(scene, plan, world, doorOf) {
     this.world = world;
     this.people = site.makePeople(plan, world, doorOf);

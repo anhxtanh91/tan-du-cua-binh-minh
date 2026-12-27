@@ -88,11 +88,11 @@ export class Harbour {
   /** Khối chắn đứng thẳng, w dọc x, d dọc z, cao h. */
   block(x, z, w, d, h) { const q = this.site(x, z); this.boxes.push({ inv: new THREE.Matrix4().makeTranslation(-q.x, -h / 2, -q.z), half: { x: w / 2, y: h / 2, z: d / 2 } }); }
   /** Chỗ đứng được gần nhất trên sàn làng. */
-  free(x, z) { const w = this.town.world; for (let r = 0; r < 5; r += 0.4) for (let a = 0; a < 6.3; a += 0.6) { const u = x + Math.cos(a) * r, v = z + Math.sin(a) * r; if (!w.solid(u, v, 0.55)) return this.map(u, v); } return this.map(x, z); }
+  free(x, z) { const w = this.town.world; if (w) for (let r = 0; r < 5; r += 0.4) for (let a = 0; a < 6.3; a += 0.6) { const u = x + Math.cos(a) * r, v = z + Math.sin(a) * r; if (!w.solid(u, v, 0.55)) return this.map(u, v); } return this.map(x, z); }
   item(kind, q, i, all, text) { const m = PIECE[kind](), y = this.ground(q); m.position.set(q.x, y, q.z); m.rotation.y = i * 1.3; this.root.add(m); this.things.push({ m, x: q.x, z: q.z, y, text, act: () => this.pick(i, all), when: () => kind !== 'gỗ' || !this.alive }); }
   ground(q) { const y = this.town.floor(q.x, q.z); return y ?? 0; }
   /** Thứ gì đổi thì phải dựng lại. */
-  sign() { const p = this.town.group.position; return [g('stage'), g('mask'), g('met', false), g('gunBack', false), g('ship', ''), this.look(), p.x, p.z, spots.version].join(); }
+  sign() { const p = this.town.group.position; return [g('stage'), g('mask'), g('met', false), g('gunBack', false), g('ship', ''), this.look(), p.x, p.z, spots.version, this.town.ready].join(); }
 
   // ------------------------------------------------------------ mỗi khung hình
   update(dt, pos, out, busy) {
@@ -288,6 +288,7 @@ export class Harbour {
     if (this.hp(id) < 0.12) { ch.hud.show_dialog([['', `${q.name} thủng nhiều chỗ, chưa ra khơi được. Nhờ Torvin sửa đã.`]]); return; }
     h._cinematic_lock = true;
     ch.g.keys.clear(); ch.g.mouse.left = false; ch.g.ui.setHeadPrompt(null);
+    ch.map.terrain.clearHaze();      // máy quay trên tàu nhìn được rất xa
     this.voyage = new Voyage(ch, {
       berth: this.berth, ship: id, up: this.up(id), hp: this.hp(id),
       parts: () => this.parts(), boss: (k) => { const b = g(`boss/${k}`, null); return { n: b?.n ?? 0, ready: !b || Date.now() - b.at > LAIR_WAIT * 6e4 }; }, onBoss: (k) => s(`boss/${k}`, { n: (g(`boss/${k}`, null)?.n ?? 0) + 1, at: Date.now() }),

@@ -2,7 +2,10 @@
 import * as THREE from 'three';
 
 let data = null, head = null;
-export async function loadStatues() {
+let once = null;
+/** Tải một lần cho mọi nơi có tượng. */
+export const loadStatues = () => once ??= fetchAll().catch((e) => { once = null; throw e; });
+async function fetchAll() {
   const r = await fetch('map/statues.bin');
   if (!r.ok) throw new Error('thiếu map/statues.bin');
   data = await r.arrayBuffer();

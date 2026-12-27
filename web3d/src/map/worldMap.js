@@ -1,7 +1,6 @@
 // Bản đồ tự xây: vật đặt thêm, vật có sẵn bị xoá / dời, địa hình đắp đào, chỗ ra quái.
 // Dữ liệu là một JSON. Trò chơi nạp public/map/ch1.json; bản nháp của chế độ xây dựng (localStorage) được ưu tiên.
 import * as THREE from 'three';
-import { flipLand } from './villageLand.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Color, Dict, Rect2, Vector3 } from '../ch1/gd.js';
 import { colliderGeometry } from '../physics.js';
@@ -9,63 +8,66 @@ import { Prefabs, TREE, TRUNK } from './prefabs.js';
 import { CELL, Terrain, WATER } from './terrain.js';
 import { fitFall } from './falls.js';
 import { fixFalls } from './fallfix.js';
-import { dropStray } from './strayRoad.js';
-import { settleHamlets } from './hamlets.js';
-import { settleFarm } from './farmVillage.js';
-import { freshGrave } from './graveyard.js';
-import { RACE, settleRace } from './raceGround.js';
+import { DONE, settleMap } from './settle.js';
+import { decode } from './mapFile.js';
 import { drape, foot } from './slides.js';
-import { dirOf, settleGates, standing } from './gateKit.js';
-import { loadZones, saveZones } from './zones.js';
-import { loadSpots, saveSpots } from './spots.js';
-import { growIsle, inSea, settleIsles } from '../sea/islands.js';
+import { dirOf, standing } from './gateKit.js';
+import { saveZones } from './zones.js';
+import { saveSpots } from './spots.js';
+import { growIsle, inSea } from '../sea/islands.js';
 import { Grove } from './grove.js';
 import { Mow } from './mow.js';
 import { WILD, Wild } from './wild.js';
 import { Flora } from './flora.js';
 import { MAX_TIERS, TIER } from './mesa.js';
 import { pack, unpack } from './pack.js';
-import { shrink, wide } from './shrink.js';
 import { fitShore } from './shorefit.js';
 import { BEACH, SEA, shapeSea } from './sea.js';
 import { LAND } from './frontier.js';
-import { PLANS, cleared, home, settleTowns, within } from './towns.js';
+import { PLANS, cleared, home, within } from './towns.js';
 import { onTrail } from './turn.js';
-import { decorate } from './deco.js';
 import { stableYard } from '../horse/data.js';
 import { quiet } from '../ch1/wildBoss.js';
 import { MOBS, mobCfg } from './mobs.js';
-import { settleBands } from './warbands.js';
 
 const DRAFT = 'tdbm_map_ch1';
 const spot2 = (p) => `${Math.floor(p.x / 2)},${Math.floor(p.z / 2)}`;
+/** Mặt sàn của mẫu vươn xa gốc nhất bao nhiêu: đứng ngoài tầm đó thì khỏi dò (deckAt). */
+const reach = (pre) => pre.reach ??= Math.max(...pre.decks.map(({ M: { elements: m }, w, d }) => Math.hypot(m[12], m[13], m[14]) + Math.hypot(w, d))) + 1;
 const VIEW = 170;                         // vật xa hơn chừng này (m) chìm trong sương, khỏi giữ trong cảnh
 export { MOBS };
 const RESPAWN = 90, FAR = 14, WAKE = 64, SLEEP = 78;
 
 /** Bản nháp để trong IndexedDB: bản đồ nhiều nét vẽ dài quá 5 triệu ký tự, localStorage không chứa nổi. Bản nháp cũ ở localStorage vẫn đọc được. */
-const box = (mode, f) => new Promise((ok, bad) => {
+export const box = (mode, f) => new Promise((ok, bad) => {
   const r = indexedDB.open('tdbm', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('map');
   r.onerror = () => bad(r.error);
   r.onsuccess = () => { const t = r.result.transaction('map', mode), q = f(t.objectStore('map')); t.oncomplete = () => { r.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { r.result.close(); bad(t.error); }; };
 });
+/** Khoá nhận ra bản đồ đang mở, để tấm bản đồ đã chụp (chart.js) lần sau khỏi chụp lại. */
+export let mapKey = 'gốc';
+const stamp = (s) => { let a = 7; for (let i = 0; i < s.length; i += 3) a = (Math.imul(a, 31) + s.charCodeAt(i)) | 0; mapKey = `${s.length} ${a}`; };
 export async function readDraft() {
-  try { const s = await box('readonly', (o) => o.get(DRAFT)); if (s) return JSON.parse(s); } catch { /* trình duyệt chặn lưu */ }
-  try { return JSON.parse(localStorage.getItem(DRAFT)); } catch { return null; }
+  try { const s = await box('readonly', (o) => o.get(DRAFT)); if (s) { stamp(s); return JSON.parse(s); } } catch { /* trình duyệt chặn lưu */ }
+  try { const s = localStorage.getItem(DRAFT); if (s) stamp(s); return JSON.parse(s); } catch { return null; }
 }
 /** Bản nháp đọc được: bản bây giờ, hoặc bản hồi đất còn rộng 6,4 km (shrink.js đưa về khung bây giờ). Cũ hơn nữa thì hình thế lục địa đã khác hẳn. */
 export const usable = (d) => !!d && d.version === 3 && d.big >= 1;
+/** Bản đồ kèm theo game. Bản dựng xong đọc map/ch1.bin.gz: vẫn là ch1.json nhưng đã trải sẵn mọi cảnh và nén gọn (tools/pack-map.mjs); lúc phát triển (npm run dev) thì đọc thẳng ch1.json. */
+const raw = async () => { try { return await (await fetch('./map/ch1.json')).json(); } catch { return {}; } };
+let base = null, plain = {}, origin = 'gốc';
+const shipped = () => base ??= import.meta.env.DEV ? raw() : fetch('./map/ch1.bin.gz').then((r) => { if (!r.ok) throw new Error(r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }).then((b) => { origin = `gốc ${b.byteLength} ${new Uint32Array(b, 0, b.byteLength >> 2).reduce((a, v) => (Math.imul(a, 31) + v) | 0, 7)}`; return decode(b); }).catch(raw);
 export async function loadMapData() {
   const own = await readDraft();
-  try { base = unpack(await (await fetch('./map/ch1.json')).json()); } catch { base = {}; }
   // cất lại một bản trước khi đổi khung đất hay bỏ bản quá cũ, phòng khi cần lấy lại
   if (own && !(own.big >= 2)) await box('readwrite', (o) => o.put(JSON.stringify(own), DRAFT + (own.big ? '_rong' : '_nho'))).catch(() => {});
-  return usable(own) ? unpack(own) : base;
+  if (!usable(own)) { const d = await shipped(); mapKey = origin; return d; }
+  if (own.race === 1) plain = unpack(await raw());      // sân đua kiểu cũ: phải so với bản đồ gốc mới gỡ ra được
+  return own;
 }
-let base = {};
 /** Bản đồ kèm theo game, để "xoá hết" trở về. */
-export const baseMap = () => JSON.parse(JSON.stringify(base));
+export const baseMap = async () => unpack(structuredClone(await shipped()));
 
 export class WorldMap {
   constructor(world, physics, host, data = {}) {
@@ -92,18 +94,7 @@ export class WorldMap {
 
   // ------------------------------------------------------------ dữ liệu
   load(d = {}) {
-    d = settleTowns(wide(d) ? shrink(d) : d);
-    if (!d.village) d = flipLand(d);
-    if (!d.beach) d = dropStray(d);
-    if (!d.deco) d = decorate(d);
-    if (!d.farm) d = settleFarm(d);
-    if (!d.grave) d = freshGrave(d);
-    if (!(d.race >= RACE)) d = settleRace(d, base);
-    if (!d.xom) d = settleHamlets(d);
-    if (!d.quai) d = settleBands(d);
-    loadZones(d.zones); loadSpots(d.spots);
-    if (!d.gates) d = settleGates(d);
-    if (!d.isles) d = settleIsles(d);
+    d = settleMap(d, plain);
     this.towns = d.towns;
     this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && !(PLANS[t.id].port && home(t)) && within(t, x, z));
     this.terrain.paved = (x, z) => this.towns.some((t) => within(t, x, z, 0) && !PLANS[t.id].QUAY || PLANS[t.id].QUAY && Math.abs(z - t.z) <= PLANS[t.id].QUAY.z && PLANS[t.id].edge(t.x - x, z - t.z) < 0);      // mặt bằng lật trái phải so với toạ độ bản đồ
@@ -118,9 +109,15 @@ export class WorldMap {
     });
     this.terrain.mesa.load(d.mesa);
     this.terrain.peaks.load(d.peaks);
-    this.terrain.load(d.terrain);
+    // mỗi bước dưới đây đều sửa đất, bờ biển: gom lại dựng một lần
+    const T = this.terrain;
+    T.hold = T.hazy = true;
+    T.load(d.terrain);
     for (const m of d.mend ?? []) this.mend(m);
-    for (const t of this.towns) if (PLANS[t.id].shore) fitShore(this.terrain, t, PLANS[t.id], home(t));
+    for (const t of this.towns) if (PLANS[t.id].shore) fitShore(T, t, PLANS[t.id], home(t));
+    T.hold = false; T.flush(); T.hazy = false;
+    if (this.loaded) T.clearHaze();      // nạp lại trong F2: đang nhìn từ trên cao
+    this.loaded = true;
     for (const o of d.objects || []) this.add({ ...o });
     this.spawns = (d.spawns || []).filter((s) => MOBS[s.k]).map((s) => ({ ...s }));
     this.settle();
@@ -150,10 +147,8 @@ export class WorldMap {
       version: 3,
       turned: 1,
       big: 2,
-      village: 1,
-      falls: 1, beach: 1, farm: 1, grave: 1, race: RACE, xom: 1, gates: 1, isles: 1, quai: 1,
+      falls: 1, ...DONE,
       ...saveZones(), ...saveSpots(),
-      deco: 1,
       towns: this.towns,
       objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s), ...(o.w ? { w: o.w } : {}), ...(o.n ? { n: o.n } : {}) })),
       removed: [...this.removed],
@@ -178,6 +173,11 @@ export class WorldMap {
     this.near = { x: p.x, z: p.z, n: this.objects.length };
     this.grove.gather(p, VIEW + 20);
     for (const o of this.objects) if (!o.pre.inst && !o.pre.isle) { const on = Math.hypot(o.x - p.x, o.z - p.z) < VIEW; if (on !== (o.obj.parent === this.group)) { if (on) this.group.add(o.obj); else this.group.remove(o.obj); } }
+  }
+  /** Chụp bản đồ (chart.js): chỉ giữ trong cảnh những vật cách (x, z) dưới far mét. Xong thì đặt near = null để gather() xếp lại quanh Kael. */
+  around(x, z, far) {
+    this.grove.gather({ x, z }, far);
+    for (const o of this.objects) if (!o.pre.inst && !o.pre.isle) { const on = Math.hypot(o.x - x, o.z - z) < far; if (on !== (o.obj.parent === this.group)) { if (on) this.group.add(o.obj); else this.group.remove(o.obj); } }
   }
   /** Người chơi (hay máy quay của F2) đang ở p: dựng dần đất, núi quanh đó. */
   stream(p, ms = 4, all = false) {
@@ -235,7 +235,7 @@ export class WorldMap {
   deckAt(x, z) {
     let best = null;
     const v = new THREE.Vector3();
-    for (const o of this.objects) for (const d of o.pre.decks ?? []) {
+    for (const o of this.objects) if (o.pre.decks?.length && Math.hypot(x - o.x, z - o.z) < reach(o.pre) * o.s) for (const d of o.pre.decks) {
       const m = d.M.elements;
       v.set(x, o.y, z); o.obj.worldToLocal(v);
       v.y = m[13] - ((v.x - m[12]) * m[4] + (v.z - m[14]) * m[6]) / m[5];       // điểm trên mặt sàn (sàn có thể dốc)

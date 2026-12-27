@@ -4,18 +4,47 @@ import * as THREE from 'three';
 import { COL, ROW, SIDE } from './gridkey.js';
 import { FAR, SEA, seaBed, seaMaterial } from './sea.js';
 
-/** Bảng đỉnh của địa hình: khoá nằm trong biển khơi (cột x0 … x1 - 1) mà chưa ai sửa thì trả về đỉnh open. */
-export class Verts extends Map {
+/**
+ * Bảng đỉnh của địa hình: khoá nằm trong biển khơi (cột x0 … x1 - 1) mà chưa ai sửa thì trả về đỉnh open.
+ * Dùng như Map (khoá là key() của gridkey.js), nhưng cất theo từng mảng 16 x 16 đỉnh: cả triệu đỉnh mà nạp, dò vẫn nhanh. Một đoạn đỉnh giống nhau dùng chung một vật, nên không được sửa tại chỗ.
+ */
+export class Verts {
+  constructor() { this.rows = new Array(1024).fill(null); this.size = 0; }
   span(x0, x1, open) { this.x0 = x0 + COL; this.x1 = x1 + COL; this.open = open; return this; }
   /** Thêm biển tây: hàng mảng lưới cz thì từ mảng edge(cz) trở ra, trong các hàng c0 … c1. */
   beyond(edge, c0, c1) { this.c0 = c0 + ROW / 16; this.edge = Int32Array.from({ length: c1 - c0 + 1 }, (_, i) => edge(c0 + i) * 16 + COL); return this; }
   /** Thêm biển nam: các hàng đỉnh z0 … z1, cột nào cũng là biển khơi. */
   below(z0, z1) { this.z0 = z0 + ROW; this.z1 = z1 + ROW; return this; }
-  far(k) { const c = k % SIDE, r = Math.floor(k / SIDE); return (r >= this.z0 && r <= this.z1) || (c >= this.x0 && c < this.x1) || c >= this.edge[Math.floor(k / SIDE / 16) - this.c0]; }
-  get(k) { return super.get(k) ?? (this.far(k) ? this.open : undefined); }
-  has(k) { return super.has(k) || this.far(k); }
+  far(k) { const c = k & (SIDE - 1), r = k >> 14; return (r >= this.z0 && r <= this.z1) || (c >= this.x0 && c < this.x1) || c >= this.edge[(k >> 18) - this.c0]; }
+  /** Đỉnh riêng ghi ở đây, undefined nếu không có. */
+  mine(k) { const p = this.rows[k >> 18]?.[(k >> 4) & 1023]; return p ? p[((k >> 10) & 240) | (k & 15)] : undefined; }
+  get(k) { return this.mine(k) ?? (this.far(k) ? this.open : undefined); }
+  has(k) { return this.mine(k) !== undefined || this.far(k); }
   /** Có đỉnh riêng ghi ở đây không. */
-  own(k) { return super.has(k); }
+  own(k) { return this.mine(k) !== undefined; }
+  set(k, e) {
+    const row = this.rows[k >> 18] ??= new Array(1024).fill(null), p = row[(k >> 4) & 1023] ??= new Array(256).fill(undefined), i = ((k >> 10) & 240) | (k & 15);
+    if (p[i] === undefined) this.size++;
+    p[i] = e;
+    return this;
+  }
+  delete(k) {
+    const p = this.rows[k >> 18]?.[(k >> 4) & 1023], i = ((k >> 10) & 240) | (k & 15);
+    if (!p || p[i] === undefined) return false;
+    p[i] = undefined; this.size--;
+    return true;
+  }
+  /** Chép mọi đỉnh riêng của bảng o (bảng này đang trống). */
+  copy(o) { this.rows = o.rows.map((r) => r && r.map((p) => p && p.slice())); this.size = o.size; return this; }
+  /** f(mảng 256 đỉnh, cx, cz) với từng mảng 16 x 16 có đỉnh; cx, cz như toạ độ mảng lưới của terrain.js. */
+  pages(f) { this.rows.forEach((r, j) => r?.forEach((p, i) => { if (p) f(p, i - COL / 16, j - ROW / 16); })); }
+  *[Symbol.iterator]() {
+    for (let j = 0; j < 1024; j++) for (let i = 0; this.rows[j] && i < 1024; i++) {
+      const p = this.rows[j][i], base = j * 16 * SIDE + i * 16;
+      if (p) for (let n = 0; n < 256; n++) if (p[n] !== undefined) yield [base + (n >> 4) * SIDE + (n & 15), p[n]];
+    }
+  }
+  *keys() { for (const [k] of this) yield k; }
 }
 export const openSea = (bare) => ({ d: -seaBed(FAR), b: 0, w: true, s: SEA, q: FAR, p: bare.map((_, i) => (i === 3 ? 1 : 0)) });
 

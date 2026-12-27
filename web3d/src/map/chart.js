@@ -7,6 +7,7 @@ import { shared } from '../materials.js';
 import { LAND } from './frontier.js';
 import { NAMES } from './towns.js';
 import { XOM } from './hamlets.js';
+import { box } from './worldMap.js';
 import { HAMLETS, LAIRS, LAKES } from './realm.js';
 
 const K = 0.8, NEAR = 2, X0 = LAND.x0, Z0 = LAND.z0 - 6, TILT = Math.PI / 3;       // số điểm một mét của cả tấm và của mảnh quanh người chơi; nghiêng 60 độ để thấy mặt nhà và cây, kéo giãn cho mặt đất đúng tỉ lệ
@@ -28,38 +29,75 @@ export function nearAt(x, z, r) {
 }
 /** Chụp lại mảnh gần khi người chơi đi gần tới mép nó. */
 export function closeUp(ch, p) {
-  if (near.img && Math.abs(p.x - near.x) < near.w * 0.5 && Math.abs(p.z - near.z) < near.h * 0.5) return;
+  const made = ch.towns.list.length + !ch.map.terrain.haze.size;      // thêm một thành phố dựng xong, đất ở xa tô xong: chụp lại
+  if (near.img && near.made === made && Math.abs(p.x - near.x) < near.w * 0.5 && Math.abs(p.z - near.z) < near.h * 0.5) return;
   shoot(ch, NEAR, (tile, W, H) => {
-    Object.assign(near, { n: (near.n ?? 0) + 1, x: p.x, z: p.z, w: W / NEAR / 2, h: H / NEAR / 2 });
+    Object.assign(near, { made, n: (near.n ?? 0) + 1, x: p.x, z: p.z, w: W / NEAR / 2, h: H / NEAR / 2 });
     near.img ??= document.createElement('canvas'); near.img.width = W; near.img.height = H;
     const cx = near.img.getContext('2d'); cx.setTransform(-1, 0, 0, 1, W, 0);
     tile(p.x, p.z, cx, 0, 0);
     cx.setTransform(1, 0, 0, 1, 0, 0); old(cx, W, H);
   });
 }
-const old = (cx, w, h) => { cx.fillStyle = 'rgba(120,84,40,0.13)'; cx.fillRect(0, 0, w, h); };
-/** Chụp lại cả bản đồ. */
-export function drawChart(ch) {
-  const cv = CHART.img ?? document.createElement('canvas');
-  cv.width = Math.round(CHART.w); cv.height = Math.round(CHART.h);
-  const cx = cv.getContext('2d'), { map } = ch;
-  map.gather(null, true); map.flora.group.visible = false;        // chụp cả bản đồ: vật ở xa cũng phải có mặt, hoa cỏ quanh Kael thì không
-  shoot(ch, K, (tile, W, H) => {
-    cx.setTransform(-1, 0, 0, 1, cv.width, 0);
-    for (let y = 0; y < CHART.h; y += H) for (let x = 0; x < CHART.w; x += W) tile(X0 + (x + W / 2) / K, Z0 + (y + H / 2) / K, cx, x, y);
-    cx.setTransform(1, 0, 0, 1, 0, 0);
-  });
-  map.near = null; map.flora.group.visible = true;
-  old(cx, cv.width, cv.height);
+const OLD = 'rgba(120,84,40,0.13)', old = (cx, w, h) => { cx.fillStyle = OLD; cx.fillRect(0, 0, w, h); };
+const TILE = [360, 280], EVERY = 5;       // mỗi lần chụp một ô nhỏ (điểm), cứ chừng này khung hình một ô, để game không khựng
+let job = null;
+/**
+ * Chụp lại cả bản đồ, từng ô một trong lúc chơi (chartStep). Trong lúc chờ thì phím M hiện tấm cũ hoặc giấy trắng, chụp tới đâu hiện tới đó.
+ * saved: khoá của bản đồ đang mở (worldMap.js); tấm đã chụp lần trước cho đúng bản đồ này thì lấy ra dùng luôn. Không đưa khoá: bản đồ vừa sửa bằng F2, phải chụp mới.
+ */
+export function drawChart(ch, saved = null) {
+  const cv = CHART.img ?? document.createElement('canvas'), W = Math.round(CHART.w), H = Math.round(CHART.h), cx = cv.getContext('2d');
+  if (saved || cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cx.fillStyle = '#c9b184'; cx.fillRect(0, 0, W, H); }
   near.img = null;
   CHART.img = cv; CHART.version++;
   CHART.labels = [...PLACES, ...ch.map.towns.map((t) => [NAMES[t.id], t.x, t.z, 1.15])].map(([t, x, z, s, close]) => { const p = chartAt(x, z); return [t, p.x, p.y, s, close]; });
+  const todo = [], p = ch.host._player.position, at = { x: (p.x - X0) * K, y: (p.z - Z0) * K };
+  for (let y = 0; y < H; y += TILE[1]) for (let x = 0; x < W; x += TILE[0]) todo.push([x, y]);
+  todo.sort((a, b) => far(b, at) - far(a, at));      // lấy từ cuối: gần Kael trước
+  const mine = job = { ch, todo, wait: 0, key: saved && `${import.meta.url} ${saved}` };
+  if (saved) {
+    mine.hold = true;
+    oldChart(mine.key).then((img) => { if (job === mine && img) { cx.drawImage(img, 0, 0); CHART.version++; job = null; } }).catch(() => {}).finally(() => { mine.hold = false; });
+  }
 }
-/** Dựng cảnh giữa trưa để chụp thẳng xuống, rồi trả mọi thứ về. Vẽ qua cùng loại đệm với khung hình chơi nên không phải biên dịch lại shader. */
-function shoot(ch, K, work) {
-  const R = ch.g.renderer, size = R.getDrawingBufferSize(new THREE.Vector2()), W = size.x, H = size.y;
-  const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType }), out = new OutputPass(), cam = new THREE.PerspectiveCamera();
-  out.renderToScreen = true;
+const far = ([x, y], p) => Math.hypot(x + TILE[0] / 2 - p.x, y + TILE[1] / 2 - p.y);
+async function oldChart(key) { const o = await box('readonly', (q) => q.get('chart')); return o?.key === key ? createImageBitmap(o.img) : null; }
+/** Gọi mỗi khung hình: chụp thêm một ô nếu còn. Đợi đất ở xa tô xong đã. */
+export function chartStep(ch) {
+  const j = job, { map } = ch, F = map.flora.group;
+  if (!j || j.ch !== ch || j.hold || map.terrain.haze.size || j.wait-- > 0) return;
+  j.wait = EVERY;
+  // lần đầu: nhờ card đồ hoạ biên dịch shader ngoài trời ở luồng nền rồi mới chụp, khỏi khựng game
+  if (!j.warm) { j.warm = j.hold = true; shoot(ch, K, (tile, W, H, warm) => warm()).catch(() => {}).finally(() => { j.hold = false; }); return; }
+  const cv = CHART.img, cx = cv.getContext('2d'), R = ch.g.renderer.getDrawingBufferSize(new THREE.Vector2()), w = Math.min(TILE[0], R.x), h = Math.min(TILE[1], R.y);
+  // chỗ có thành phố chưa dựng xong thì để sau
+  const n = j.todo.findLastIndex(([x, y]) => !ch.towns.missing(X0 + (x + TILE[0] / 2) / K, Z0 + (y + TILE[1] / 2) / K, TILE[0] / 2 / K, TILE[1] / 2 / K));
+  if (n < 0) return;
+  const [[x0, y0]] = j.todo.splice(n, 1);
+  F.visible = false;        // hoa cỏ quanh Kael không vào bản đồ
+  shoot(ch, K, (tile) => {
+    // cửa sổ nhỏ hơn một ô thì chụp làm mấy mảnh
+    for (let y = y0; y < Math.min(cv.height, y0 + TILE[1]); y += h) for (let x = x0; x < Math.min(cv.width, x0 + TILE[0]); x += w) {
+      const X = X0 + (x + w / 2) / K, Z = Z0 + (y + h / 2) / K;
+      map.around(X, Z, Math.hypot(w, h) / 2 / K + 40);
+      cx.setTransform(-1, 0, 0, 1, cv.width, 0);
+      tile(X, Z, cx, x, y);
+      cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = OLD; cx.fillRect(cv.width - x - w, y, w, h);
+    }
+  }, w, h);
+  map.near = null; F.visible = true;
+  if (j.todo.length) { if (j.todo.length % 6 === 0) CHART.version++; return; }
+  job = null; CHART.version++;
+  if (j.key) cv.toBlob((img) => { if (img) box('readwrite', (o) => o.put({ key: j.key, img }, 'chart')).catch(() => {}); }, 'image/webp', 0.92);
+}
+let output = null;      // giữ lại dùng cho mọi lần chụp, tạo mới thì phải biên dịch lại shader
+/** W x H: cỡ mỗi ô chụp (điểm), mặc định cả khung hình. Dựng cảnh giữa trưa để chụp thẳng xuống, rồi trả mọi thứ về. Vẽ qua cùng loại đệm với khung hình chơi nên không phải biên dịch lại shader. */
+function shoot(ch, K, work, W, H) {
+  output ??= Object.assign(new OutputPass(), { renderToScreen: true });
+  const R = ch.g.renderer, size = R.getDrawingBufferSize(new THREE.Vector2()), dpr = R.getPixelRatio(), view = R.getViewport(new THREE.Vector4());
+  W ??= size.x; H ??= size.y;
+  const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType }), cam = new THREE.PerspectiveCamera();
   const { sun, amb, hemi, fog, sky, scene, world, host } = ch, was = { sky: sky.visible, zones: Object.values(world.zones).map((g) => [g, g.visible]), roots: host.OUTDOOR_ZONES.map((z) => [host._zone_roots[z], host._zone_roots[z].visible]), ed: ch.editor.gizmos?.visible };
   applyLight(lightAt(720, 0), { sun, amb, hemi, fog, sky: ch.skyMat, post: ch.g.post, glow: ch.glow, fogK: 0 });
   amb.intensity *= 1.3; fog.density = 0; sky.visible = false;
@@ -72,16 +110,21 @@ function shoot(ch, K, work) {
   const w = W / K / 2, h = (H / K / 2) * Math.sin(TILT), n = 1, f = 2000;
   cam.projectionMatrix.set(1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / (f - n), -(f + n) / (f - n), 0, 0, 0, 1);
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-  work((X, Z, cx, x, y) => {
+  const time = shared.uTime.value; shared.uTime.value = 0;      // sóng nước đứng yên để các ô khớp nhau
+  const res = work((X, Z, cx, x, y) => {
     ch.towns.showIn(X, Z, W / K / 2, H / K / 2);
     cam.position.set(X, 800 * Math.sin(TILT), Z + 800 * Math.cos(TILT)); cam.lookAt(X, 0, Z); cam.updateMatrixWorld();
     R.setRenderTarget(rt); R.clear(); R.render(scene, cam);
-    out.render(R, null, rt);
-    cx.drawImage(R.domElement, x, y);
-  }, W, H);
+    R.setRenderTarget(null); R.setViewport(0, 0, W / dpr, H / dpr);
+    output.render(R, null, rt);
+    R.setViewport(view);
+    cx.drawImage(R.domElement, 0, size.y - H, W, H, x, y, W, H);
+  }, W, H, () => { R.setRenderTarget(rt); return R.compileAsync(scene, cam); });
+  shared.uTime.value = time;
   R.setRenderTarget(null);
-  rt.dispose(); out.dispose();
+  rt.dispose();
   sky.visible = was.sky;
   for (const [g, v] of [...was.zones, ...was.roots]) g.visible = v;
   if (ch.editor.gizmos) ch.editor.gizmos.visible = was.ed;
+  return res;
 }

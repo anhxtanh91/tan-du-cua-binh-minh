@@ -131,6 +131,7 @@ export class Terrain {
     this.wets = new Set();        // các đỉnh sông: mouth.js dò nước lợ từ đây
     this.wait = new Set();        // mảng lưới có đất đã sửa mà chưa dựng, vì ở xa
     this.deep = new Set();        // trong số đó, mảng chìm trọn dưới biển
+    this.haze = new Map();        // mảng còn nợ tấm ảnh nhìn xa
     this.watch = [];              // offing.js: báo mảng (cx, cz) vừa dựng hay vừa cất
     this.focus = { x: 0, z: 0 };
     this.chunks = new Map();
@@ -406,7 +407,7 @@ export class Terrain {
   flush(live = false) {
     if (this.mesa.dirty) { this.mesa.flush(); this.version = (this.version ?? 0) + 1; }
     if (this.peaks.flush()) this.version = (this.version ?? 0) + 1;
-    if (!this.dirty) return;
+    if (!this.dirty || this.hold) return;
     this.version = (this.version ?? 0) + 1;
     const stale = (k) => { const [x, z] = unkey(k); for (let b = -2; b < 2; b++) for (let a = -2; a < 2; a++) this.dirty.add(id2((x + a) >> 4, (z + b) >> 4)); };
     const diff = (a, b) => { for (const [k, s] of a) if (String(b.get(k)) !== String(s)) stale(k); for (const k of b.keys()) if (!a.has(k)) stale(k); return a; };
@@ -426,7 +427,12 @@ export class Terrain {
     if (on && this.sunken(cx, cz)) this.deep.add(n); else this.deep.delete(n);
     this.clear(cx, cz);
     if (on) this.wait.add(n); else this.wait.delete(n);
-    this.far.paint(this, cx, cz, on, this.deep.has(n));
+    if (this.hazy) this.haze.set(n, on); else this.far.paint(this, cx, cz, on, this.deep.has(n));
+  }
+  /** Tô tiếp tấm ảnh nhìn xa cho các mảng còn nợ, tối đa ms mỗi lần. Lúc mới nạp bản đồ để dành việc này lại cho nhanh vào game. */
+  clearHaze(ms = Infinity) {
+    const t = performance.now();
+    for (const [n, on] of this.haze) { this.haze.delete(n); this.far.paint(this, ...un2(n), on, this.deep.has(n)); if (performance.now() - t > ms) return; }
   }
   /** Mảng nằm trọn dưới nước biển. */
   sunken(cx, cz) { for (let j = 0; j <= CHUNK; j++) for (let i = 0; i <= CHUNK; i++) if (!(this.v.get(key(cx * CHUNK + i, cz * CHUNK + j))?.q > BEACH)) return false; return true; }
@@ -486,7 +492,7 @@ export class Terrain {
   build(cx, cz) {
     this.deep.delete(id2(cx, cz));
     this.clear(cx, cz);
-    this.wait.delete(id2(cx, cz)); this.far.paint(this, cx, cz, false);
+    this.wait.delete(id2(cx, cz)); this.haze.delete(id2(cx, cz)); this.far.paint(this, cx, cz, false);
     if (((cx + 1) * CHUNK <= BANK || cx >= west(cz)) && !this.touched(cx, cz)) return;      // biển khơi còn nguyên: offing.js vẽ
     const mask = this.dig.open(cx, cz), pos = [], nrm = [], soil = [], soil2 = [], moss = [], wet = [], own = [], idx = [], wp = [], wd = [], wi = [], sp = [], sd = [], sq = [], sf = [], sc = [], si = [], vid = new Map();
     for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
@@ -582,20 +588,38 @@ export class Terrain {
     for (let j = 0; j < this.rim.length; j++) { const q = this.rim[j] ?? -1; if (rim.length && rim[rim.length - 1] === q) rim[rim.length - 2]++; else rim.push(1, q); }
     return { v: 2, m: 3, rim, a };
   }
+  /** Ghi n đỉnh giống nhau từ (ix, iz) trở đi, bốn số như trong JSON. Chỉ dùng lúc nạp: chưa đánh dấu mảng lưới cần dựng lại (spoil lo). */
+  lay(ix, iz, n, d, b, w, p) {
+    const far = Math.floor((w + 1) / 1000), s = w - far * 1000, k = key(ix, iz);      // hàng nghìn: khoảng cách tới bờ biển
+    const e = { d: d / 100, b: b / 100, w: s >= 0, s: s >= 0 ? s / 100 : WATER, ...(far ? { q: (far - 1) / 20 } : {}), p: mix(p) };
+    if (far) this.hasSea = true;
+    for (let i = Math.max(0, EDGE - ix); i < n; i++) { this.v.set(k + i, e); if (e.w && !far) this.wets.add(k + i); }
+  }
+  /** Đánh dấu các mảng lưới phải dựng lại vì các đỉnh của mảng (cx, cz) vừa đổi, cùng quy tắc với set(). */
+  spoil(p, cx, cz) {
+    const D = this.dirty ??= new Set();
+    let l = 0, r = 0, any = 0, lt = 0, rt = 0, t = 0, lb = 0, rb = 0, b = 0;
+    for (let n = 0; n < 256; n++) {
+      if (p[n] === undefined) continue;
+      const i = n & 15, j = n >> 4, L = i < 2, R = i === 15;
+      any = 1; if (L) l = 1; if (R) r = 1;
+      if (j < 2) { t = 1; if (L) lt = 1; if (R) rt = 1; } else if (j === 15) { b = 1; if (L) lb = 1; if (R) rb = 1; }
+    }
+    for (const [on, i, j] of [[any, 0, 0], [l, -1, 0], [r, 1, 0], [t, 0, -1], [b, 0, 1], [lt, -1, -1], [rt, 1, -1], [lb, -1, 1], [rb, 1, 1]]) if (on) D.add(id2(cx + i, cz + j));
+  }
   load(d = []) {
     this.stale = true;
     if (d.rim) { this.rim = []; for (let i = 0; i < d.rim.length; i += 2) for (let n = 0; n < d.rim[i]; n++) { if (d.rim[i + 1] >= 0) this.rim[this.rim.length] = d.rim[i + 1]; else this.rim.length++; } } else this.rim = Terrain.rimOf(d.a);
     this.native = this.coastline(this.rim);
     const was = this.v;
-    this.v = this.verts();
-    for (const k of was.keys()) this.set(...unkey(k), null);
-    for (const [k, e] of this.native) this.set(...unkey(k), e);
+    this.v = this.verts().copy(this.native);
+    this.wets.clear();
     for (let z = SHORE[0]; z < SHORE[1]; z += CHUNK * CELL) this.set(BANK, z / CELL, this.v.own(key(BANK, z / CELL)) ? this.v.get(key(BANK, z / CELL)) : null);      // mảng lưới vắt ngang bờ luôn tự vẽ phần nước của nó
     if (Array.isArray(d)) this.loadOld(d);
-    else for (let i = 0, a = d.a; i + 5 < a.length; i += 6) {
-      const n = Math.floor((a[i + 4] + 1) / 1000), s = a[i + 4] - n * 1000;      // hàng nghìn: khoảng cách tới bờ biển
-      this.set(a[i], a[i + 1], { d: a[i + 2] / 100, b: a[i + 3] / 100, w: s >= 0, s: s >= 0 ? s / 100 : WATER, ...(n ? { q: (n - 1) / 20 } : {}), p: mix(a[i + 5]) });
-    }
+    else if (d.run) for (let i = 0, r = d.run; i + 6 < r.length; i += 7) this.lay(r[i + 1], r[i], r[i + 2], r[i + 3], r[i + 4], r[i + 5], r[i + 6]);
+    else for (let i = 0, a = d.a; i + 5 < a.length; i += 6) this.lay(a[i], a[i + 1], 1, a[i + 2], a[i + 3], a[i + 4], a[i + 5]);
+    this.v.pages((p, cx, cz) => this.spoil(p, cx, cz));
+    was.pages((p, cx, cz) => this.spoil(p, cx, cz));
     this.inland();
     if (this.hasSea && !(d.m > 1)) this.ebb();
     const old = this.v.size && !Array.isArray(d) && !(d.m > 1);      // lưu trước bản mouth.js này: nối lại cửa sông một lần
