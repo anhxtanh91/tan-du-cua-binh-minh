@@ -1968,7 +1968,7 @@ export class Peacehaven extends Node3D {
   }
 
   _update_player_anim(delta) {
-    if (this._slash_t > 0 && this._strike_dir % 2 === 1) {
+    if (this._slash_t > 0 && this._diagonal_tex != null) {
       KaelDiagonal.play(this._player_spr, this._diagonal_tex, this._strike_dir, this._slash_row, this._slash_t);
     } else if (this._slash_t > 0) {
       if (!$eq(this._player_spr.texture, this._kael_act_tex)) {

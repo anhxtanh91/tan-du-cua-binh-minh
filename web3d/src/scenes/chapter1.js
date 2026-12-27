@@ -42,10 +42,11 @@ import { Editor } from '../editor/editor.js';
 
 const N_LIGHTS = 8;
 const AMBIENT = 1.3 * 1.05 * Math.PI;
-const BOSS_ART = /^(boss_lyra|boss_guardian|boss_clara)\//;
+const BOSS_ART = /^(boss_lyra|boss_guardian|boss_clara|boss_atk)\//;
+const WILD_BOSS_ATK = ['smith', 'vex', 'thrain', 'traitor', 'porter', 'wolf_silver', 'iron_guard'].map((n) => `boss_atk/${n}.png`);
 
 const texList = (data) => {
-  const paths = new Set(['anim8/kael.png', ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, SHOT_IMG, ...SOIL_TEX]);
+  const paths = new Set(['anim8/kael.png', ...WILD_BOSS_ATK, ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, SHOT_IMG, ...SOIL_TEX]);
   const add = (t) => { if (typeof t === 'string') paths.add(t.startsWith('gen/') ? '../bake/' + t : t); else if (t?.atlas) add(t.atlas); };
   for (const m of data.materials) { add(m.tex); add(m.emission_tex); add(m.normal_tex); for (const v of Object.values(m.params || {})) add(v); }
   for (const n of data.nodes) if (n.t === 'sprite') add(n.tex);

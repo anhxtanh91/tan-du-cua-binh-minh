@@ -67,7 +67,7 @@ export class Prologue {
 
   async load() {
     const imgs = [
-      'anim8/kael.png', 'hd2d/kael_actions.png', 'hd2d/kael_diag.png', 'hd2d/thrall_combat.png', 'hd2d/guard_combat.png', 'hd2d/arrow_light.png',
+      'anim8/kael.png', 'anim8/ext/kael.png', 'hd2d/kael_actions.png', 'hd2d/kael_diag.png', 'hd2d/thrall_combat.png', 'hd2d/guard_combat.png', 'hd2d/arrow_light.png',
       'hd2d/fx/torch_flame_px.png', 'hd2d/fire_halo.png', 'hd2d/slash_hero.png', 'hd2d/slash_crimson.png', 'hd2d/slash_void.png',
       'hd2d/hit_starburst.png', 'hd2d/cobble.png', 'env/ground_void.png', 'hd2d/wall_stone.png', 'hd2d/rift_fissure.png',
       'hd2d/mountain_backdrop.png', 'world/tower_dark.png', 'world/dark_spire.png', 'hd2d/eclipse_corona.png',
@@ -570,7 +570,7 @@ export class Prologue {
       if (Math.abs(d.x) > 0.15) P.faceLeft = d.x < 0;
     }
     const ax = this.g.axis();
-    if (ax.x && ax.z) { ad.set(ax.x, ax.z).normalize(); P.faceLeft = ax.x < 0; }
+    if (ax.x || ax.z) { ad.set(ax.x, ax.z).normalize(); if (Math.abs(ax.x) > 0.15) P.faceLeft = ax.x < 0; }
     P.strikeDir = dir8(ad.x, ad.y);
     const SL = 'hd2d/slash_hero.png';
     if (P.combo === 1) this.fx.slash(this.player, ad, SL, [1.45, 1.38, 1.1, 1], 3.1, -64, 12, [1.0, 0.9, 0.54]);
@@ -705,14 +705,11 @@ export class Prologue {
 
   animPlayer(dt) {
     const P = this.p, k = this.kael;
-    if (P.slashT > 0 && P.strikeDir % 2 === 1) {
-      k.setSheet('hd2d/kael_diag.png', 6, 12);
+    if (P.slashT > 0) {
+      k.setSheet('hd2d/kael_diag.png', 6, 24);
       k.setFlip(false);
-      k.frame(Math.floor(clamp(1 - P.slashT / 0.28, 0, 0.999) * 6), Math.floor(P.strikeDir / 2) * 3 + P.slashRow - 1);
-    } else if (P.slashT > 0) {
-      k.setSheet('hd2d/kael_actions.png', 6, 6);
-      k.setFlip(P.faceLeft);
-      k.frame(Math.floor(clamp(1 - P.slashT / 0.28, 0, 0.999) * 6), P.slashRow);
+      const d8 = ((P.strikeDir % 8) + 8) % 8;
+      k.frame(Math.floor(clamp(1 - P.slashT / 0.28, 0, 0.999) * 6), d8 * 3 + P.slashRow - 1);
     } else if (P.dashT > 0) {
       k.setSheet('hd2d/kael_actions.png', 6, 6);
       k.setFlip(P.faceLeft);
@@ -722,10 +719,10 @@ export class Prologue {
       k.setFlip(P.faceLeft);
       k.frame(P.parryT > 0.14 ? 1 : P.parryT > 0 ? 2 : 0, 5);
     } else if (P.moving && P.sprint) {
-      k.setSheet('hd2d/kael_actions.png', 6, 6);
-      k.setFlip(P.faceLeft);
-      P.animT += dt * 13;
-      k.frame(Math.floor(P.animT) % 6, 0);
+      k.setSheet('anim8/ext/kael.png', 12, 88);
+      k.setFlip(false);
+      P.animT += dt * 19;
+      k.frame(Math.floor(P.animT) % 12, P.dir);
     } else {
       k.setSheet('anim8/kael.png', 12, 16);
       k.setFlip(false);

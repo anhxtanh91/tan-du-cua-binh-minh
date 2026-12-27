@@ -13,20 +13,34 @@ export const beaten = (id) => !!SaveManager.flag(`wild_${id}`);
 export const quiet = (lair) => BOSSES.some((b) => b.lair === lair && beaten(b.id));
 const rgb = (l, a = 1) => new Color(l[0], l[1], l[2], a);
 
-/** Trùm của Chương 1 cộng thêm màu da, tốc độ, và hình người lấy từ bảng anim8. */
+/** Trùm của Chương 1 cộng thêm màu da, tốc độ, và hình người lấy từ bảng anim8 + bảng đánh 8 hướng boss_atk. */
 class Foe extends Boss {
   setup(h) {
     super.setup(h);
     if (!this.sheet) return;
-    Object.assign(this._spr, { texture: load(`res://assets/anim8/${this.sheet}.png`), hframes: 12, vframes: 16, offset: new Vector2(0, 27) });
+    this._base_tex = load(`res://assets/anim8/${this.sheet}.png`);
+    const atkPath = `res://assets/boss_atk/${this.sheet}.png`;
+    this._atk_tex = load(atkPath);
+    Object.assign(this._spr, { texture: this._base_tex, hframes: 12, vframes: 16, offset: new Vector2(0, 27) });
     this._set_frame('idle', 0);
   }
-  /** Bảng anim8 không có thế đánh riêng: lúc gồng thì đứng khựng, ngả người; lúc đuổi thì chạy. */
+  /** Đi/chạy bằng anim8 8 hướng; khi gồng hoặc ra đòn (slam/cast) chuyển sang bảng boss_atk 8 hướng có vung vũ khí & chém thật. */
   _set_frame(kind, i) {
     if (!this.sheet) { super._set_frame(kind, i); return; }
-    const p = this.host._player.position, g = this.global_position, v = new Vector2(p.x - g.x, p.z - g.z), run = kind === 'idle' && this.active && v.length() > 1.8;
-    this._spr.frame_coords = new Vector2i(kind === 'idle' ? Math.floor(this._anim_t * (run ? 13 : 8)) % 12 : [0, 2, 5, 7][i % 4], (this.active ? this.host._vec_to_dir8(v) : 0) + (run ? 8 : 0));
-    this._spr.position.y = kind === 'slam' && i < 2 ? 0.16 : 0;
+    const p = this.host._player.position, g = this.global_position, v = new Vector2(p.x - g.x, p.z - g.z);
+    const dir = this.active ? this.host._vec_to_dir8(v) : 0;
+    const attacking = kind !== 'idle' && this._atk_tex != null;
+    if (attacking) {
+      if (this._spr.texture !== this._atk_tex) { this._spr.texture = this._atk_tex; this._spr.hframes = 12; this._spr.vframes = 8; }
+      const col = kind === 'slam' ? [1, 4, 6, 9][i % 4] : [2, 4, 6, 8][i % 4];
+      this._spr.frame_coords = new Vector2i(col, dir);
+      this._spr.position.y = kind === 'slam' && i === 1 ? 0.2 : 0;
+    } else {
+      if (this._spr.texture !== this._base_tex) { this._spr.texture = this._base_tex; this._spr.hframes = 12; this._spr.vframes = 16; }
+      const run = this.active && v.length() > 1.8;
+      this._spr.frame_coords = new Vector2i(Math.floor(this._anim_t * (run ? 13 : 8)) % 12, dir + (run ? 8 : 0));
+      this._spr.position.y = 0;
+    }
   }
   tick(dt) {
     if (this.sheet) this._spr.flip_h = false;
