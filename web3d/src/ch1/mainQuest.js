@@ -101,26 +101,44 @@ export class MainQuest extends GdObject {
 
   // Đẩy khúc gỗ: xoay lên thành con dốc từ mặt đất (x=-3.4) tới mép Tây gờ đá (x=2.3, y=2.4)
   async _raise_ramp(instant) {
-    let p = this.h._zone_roots.cliff;
-    let target_pos = new Vector3(-0.85, 0.9, -4.6);
-    let ang = Math.atan2(2.4, 5.6);
-    if (instant) {
-      this._ramp.position = target_pos.copy();
-      this._ramp.rotation.z = ang;
-    } else {
+    const p = this.h._zone_roots.cliff, r = this._ramp, { mid, ang } = this._ramp_line();
+    if (!instant) {
       let tw = this.h.create_tween();
       tw.set_parallel(true);
-      tw.tween_property(this._ramp, 'position', target_pos, 1.1).set_trans(Tween.TRANS_SINE);
-      tw.tween_property(this._ramp, 'rotation:z', ang, 1.1).set_trans(Tween.TRANS_SINE);
+      tw.tween_property(r, 'position', new Vector3(mid.x, mid.y - 0.28, mid.z), 1.1).set_trans(Tween.TRANS_SINE);
+      tw.tween_property(r, 'rotation:z', ang, 1.1).set_trans(Tween.TRANS_SINE);
       await tw.finished;
     }
-    // Va chạm của dốc (hộp nghiêng, đi lên được vì góc ~23°)
-    let col_root = new Node3D();
-    // mặt trên dốc chạm đúng mặt gờ (y 2.32) ở mép x≈1.9 để đi thẳng lên được
-    col_root.position = new Vector3(-0.85, 1.03, -4.6);
-    col_root.rotation.z = ang;
-    p.add_child(col_root);
-    Builders.add_box(col_root, Vector3.ZERO, new Vector3(6.4, 0.3, 1.6), this._mat(Color.WHITE), true, false).visible = false;
+    // Va chạm của dốc: hộp nghiêng, mặt trên chạm đúng mặt gờ để đi thẳng lên được
+    this._slope = new Node3D();
+    p.add_child(this._slope);
+    const box = Builders.add_box(this._slope, Vector3.ZERO, new Vector3(6.4, 0.3, 1.6), this._mat(Color.WHITE), true, false);
+    box.visible = false;
+    this._slope_shape = box.get_children()[0].get_children()[0].shape;
+    this._fit_ramp();
+  }
+
+  /** Đường dốc từ chân khúc gỗ lên mép gờ đá. Gờ có thể đã được đắp cao thêm hay nới ra bằng F2, nên đo lại trên bản đồ (toạ độ của khu vách đá). */
+  _ramp_line() {
+    const o = this.h.ZONE_OFFSETS.cliff, P = this.h._player.physics, z = -4.6, boxes = P.boxes;
+    P.boxes = [];      // chỉ đo đất đá, không tính chính khúc gỗ
+    const at = (x, q) => P.groundAt(o.x + x, o.z + q, 8) ?? 0;
+    let top = at(4, z), edge = 1.75;
+    if (top < 1 || top > 4.4) top = 2.32;      // gờ đã bị san mất, hay bị đắp thành núi: dựng như cũ
+    else { edge = 3.8; while (edge > -1 && [-0.6, 0, 0.6].every((q) => at(edge - 0.1, z + q) > top - 0.05)) edge -= 0.1; }
+    P.boxes = boxes;
+    const lx = -3.79, ly = -0.09, hx = edge + 0.2, hy = top + 0.03;
+    return { mid: new Vector3((lx + hx) / 2, (ly + hy) / 2, z), ang: Math.atan2(hy - ly, hx - lx), len: Math.hypot(hx - lx, hy - ly), top };
+  }
+  _fit_ramp() {
+    const { mid, ang, len, top } = this._ramp_line(), r = this._ramp, s = this._slope;
+    s.position = new Vector3(mid.x + Math.sin(ang) * 0.15, mid.y - Math.cos(ang) * 0.15, mid.z);
+    s.rotation.z = r.rotation.z = ang;
+    this._slope_shape.size = new Vector3(len, 0.3, 1.6);
+    r.position = new Vector3(mid.x, mid.y - 0.28, mid.z);
+    r.scale = new Vector3(len / 6.4, 1, 1);
+    const herb = this.h._zone_refs.cliff.herb;
+    herb.position = new Vector3(herb.position.x, top + 0.13, herb.position.z);
   }
 
   refresh() {
@@ -751,6 +769,7 @@ export class MainQuest extends GdObject {
 
   tick(delta) {
     this._tick_hood(delta);
+    if (this._slope && (this._fit_t = (this._fit_t ?? 0) - delta) < 0) { this._fit_t = 1; if (this.h._cur_zone === 'cliff') this._fit_ramp(); }
     // Bông hoa giữa trưa: khép nụ ngoài giờ, nở bung lúc giữa trưa
     if (this.h._cur_zone === 'woods') {
       let herbs = this.h._zone_refs.woods.herbs;
