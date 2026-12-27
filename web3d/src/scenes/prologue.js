@@ -1005,33 +1005,42 @@ export class Prologue {
     this.onDone?.();
   }
 
-  /** Cắt khung hình hiện tại của Malakor thành mảnh 3x3 điểm ảnh, vết nứt lan từ ngực ra; mảnh nóng trắng tím rồi nguội thành tro. */
+  /** Cắt đúng 1 ô khung hình hiện tại (80x80) của Malakor trong sprite sheet thành mảnh 3x3 điểm ảnh, vết nứt lan từ ngực ra; mảnh nóng trắng tím rồi nguội thành tro. */
   shatter() {
     const sp = this.malakor;
     const img = sp.tex.image;
+    const imgW = img.width, imgH = img.height;
+    const hf = sp.hf || 1, vf = sp.vf || 1;
+    const col = sp.col || 0, row = sp.row || 0;
+    const cw = Math.round(imgW / hf), ch = Math.round(imgH / vf);
+    const sx0 = col * cw, sy0 = row * ch;
     const c = document.createElement('canvas');
-    c.width = img.width; c.height = img.height;
+    c.width = cw; c.height = ch;
     const cx2 = c.getContext('2d');
-    cx2.drawImage(img, 0, 0);
-    const data = cx2.getImageData(0, 0, img.width, img.height).data;
-    const W = img.width, H = img.height, ps = sp.px, off = 34, flip = sp.flip;
+    cx2.drawImage(img, sx0, sy0, cw, ch, 0, 0, cw, ch);
+    const data = cx2.getImageData(0, 0, cw, ch).data;
+    const ps = sp.px, off = sp.offsetY ?? 33, flip = sp.flip;
     const base = sp.root.position.clone();
-    const chest = { x: W * 0.5, y: H * 0.42 };
-    const maxD = Math.hypot(W, H) * 0.6;
+    const chest = { x: cw * 0.5, y: ch * 0.42 };
+    const maxD = Math.hypot(cw, ch) * 0.6;
     const cs = 3;
     const geo = new THREE.PlaneGeometry(cs * ps, cs * ps);
-    for (let py = 0; py < H; py += cs) for (let px = 0; px < W; px += cs) {
+    for (let py = 0; py < ch; py += cs) for (let px = 0; px < cw; px += cs) {
       let op = 0;
-      for (let y = py; y < Math.min(py + cs, H); y++) for (let x = px; x < Math.min(px + cs, W); x++) if (data[(y * W + x) * 4 + 3] > 128) op++;
+      const rw = Math.min(cs, cw - px), rh = Math.min(cs, ch - py);
+      for (let y = py; y < py + rh; y++) for (let x = px; x < px + rw; x++) if (data[(y * cw + x) * 4 + 3] > 128) op++;
       if (op < 3) continue;
       const t = sp.tex.clone();
       t.needsUpdate = true;
-      t.repeat.set((flip ? -cs : cs) / W, cs / H);
-      t.offset.set((flip ? px + cs : px) / W, 1 - (py + cs) / H);
+      t.repeat.set((flip ? -rw : rw) / imgW, rh / imgH);
+      const uPx = sx0 + (flip ? px + rw : px);
+      const vPy = sy0 + py + rh;
+      t.offset.set(uPx / imgW, 1 - vPy / imgH);
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, transparent: true, side: THREE.DoubleSide }));
-      const cxp = px + cs * 0.5, cyp = py + cs * 0.5;
-      const lx = (flip ? W * 0.5 - cxp : cxp - W * 0.5) * ps;
-      const ly = (H * 0.5 - cyp + off) * ps;
+      m.scale.set(rw / cs, rh / cs, 1);
+      const cxp = px + rw * 0.5, cyp = py + rh * 0.5;
+      const lx = (flip ? cw * 0.5 - cxp : cxp - cw * 0.5) * ps;
+      const ly = (ch * 0.5 - cyp + off) * ps;
       m.position.copy(base).add(V3(lx, ly, 0.02));
       this.scene.add(m);
       const fc = { x: cxp - chest.x, y: cyp - chest.y };
