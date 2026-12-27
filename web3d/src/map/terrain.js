@@ -68,9 +68,8 @@ function groundMaterial() {
     vec2 ws = vWpos.xz;
     vec2 g2 = vec2(ws.x, -ws.y);
     vec3 nw = normalize(vNw);
-    if (dot(vBend.xy, vBend.xy) > 0.01) { nw.xz -= vBend.xy * nw.y; nw = normalize(nw); }
     vec4 w = vSoil, w2 = vSoil2;
-    float steep = smoothstep(0.24, 0.42, 1.0 - nw.y);
+    float steep = max(smoothstep(0.24, 0.42, 1.0 - nw.y), smoothstep(0.7, 1.02, length(vBend.xy)));
     // mép giữa hai chất liệu lởm chởm tự nhiên, lấm tấm như mép đường làng
     float j = (vnoise(ws * 1.7) - 0.5) * 0.16 + (vnoise(ws * 5.3) - 0.5) * 0.07 + (hsh(floor(ws * 56.0)) - 0.5) * 0.07;
     if (vOwn < 0.999 && vOwn + j < 0.5) discard;   // rìa lớp tô: để lộ đường, cỏ gốc

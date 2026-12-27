@@ -12,6 +12,7 @@ import { inlet, seaside } from './south.js';
 import { BARE, CELL, coat, cover } from './terrain.js';
 import { PLANS } from './towns.js';
 import { curve, reach } from './turn.js';
+import { ROADS } from './roads.js';
 import { BORDERS, zoneAt } from './zones.js';
 
 const N = W * H, INF = 1e9;
@@ -33,18 +34,30 @@ const noise = (x, z, s, k) => { x /= s; z /= s; const i = Math.floor(x), j = Mat
 
 /** Khoảng cách (m) từ mỗi ô tới ô gần nhất có on, và ô ấy là ô nào. */
 function nearest(on) {
-  const d = new Float32Array(N).fill(INF), src = new Int32Array(N).fill(-1);
-  for (let k = 0; k < N; k++) if (on(k)) { d[k] = 0; src[k] = k; }
-  const look = (k, i, j, n) => { const s = src[n]; if (s < 0 || !d[k]) return; const a = (s % W) - i, b = ((s / W) | 0) - j, e = Math.sqrt(a * a + b * b) * STEP; if (e < d[k]) { d[k] = e; src[k] = s; } };
-  for (let r = 0; r < 2; r++) {
-    for (let j = 0; j < H; j++) {
-      for (let i = 0; i < W; i++) { const k = at(i, j); if (i) look(k, i, j, k - 1); if (j) { look(k, i, j, k - W); if (i) look(k, i, j, k - W - 1); if (i < W - 1) look(k, i, j, k - W + 1); } }
-      for (let i = W - 2; i >= 0; i--) { const k = at(i, j); look(k, i, j, k + 1); }
+  const d = new Float32Array(N).fill(INF), src = new Int32Array(N).fill(-1), up = new Int32Array(N).fill(-1);
+  // dọc theo cột: ô có on gần nhất trong cùng cột
+  for (let i = 0; i < W; i++) {
+    let last = -1;
+    for (let j = 0, k = i; j < H; j++, k += W) { if (on(k)) last = j; up[k] = last; }
+    last = -1;
+    for (let j = H - 1, k = (H - 1) * W + i; j >= 0; j--, k -= W) { if (up[k] === j) last = j; if (last >= 0 && (up[k] < 0 || last - j < j - up[k])) up[k] = last; }
+  }
+  // ngang theo hàng: đường bao dưới của các parabol
+  const v = new Int32Array(W), z = new Float64Array(W + 1), g = new Float64Array(W);
+  for (let j = 0; j < H; j++) {
+    const o = j * W;
+    let n = -1;
+    for (let i = 0; i < W; i++) {
+      const q = up[o + i];
+      if (q < 0) continue;
+      g[i] = (q - j) * (q - j);
+      let s = -INF;
+      while (n >= 0 && (s = (g[i] + i * i - g[v[n]] - v[n] * v[n]) / (2 * (i - v[n]))) <= z[n]) n--;
+      if (n < 0) s = -INF;
+      v[++n] = i; z[n] = s;
     }
-    for (let j = H - 1; j >= 0; j--) {
-      for (let i = W - 1; i >= 0; i--) { const k = at(i, j); if (i < W - 1) look(k, i, j, k + 1); if (j < H - 1) { look(k, i, j, k + W); if (i < W - 1) look(k, i, j, k + W + 1); if (i) look(k, i, j, k + W - 1); } }
-      for (let i = 1; i < W; i++) { const k = at(i, j); look(k, i, j, k - 1); }
-    }
+    if (n < 0) continue;
+    for (let i = 0, q = 0; i < W; i++) { while (q < n && z[q + 1] < i) q++; const c = v[q]; d[o + i] = Math.sqrt((c - i) * (c - i) + g[c]) * STEP; src[o + i] = up[o + c] * W + c; }
   }
   return { d, src };
 }
@@ -110,12 +123,14 @@ export function raise(d) {
   for (let k = 0; k < N; k++) if (hill[k] && !home(X(k), Z(k))) disc(X(k), Z(k), 7);
   for (const t of d.towns ?? []) { const { A, B, edge, clear } = PLANS[t.id], g = Math.max(clear, 8) + 30; for (let z = t.z - B - g; z <= t.z + B + g; z += STEP) for (let x = t.x - A - g; x <= t.x + A + g; x += STEP) if (edge(t.x - x, z - t.z) < g) { const k = cell(x, z); if (k >= 0) pad[k] = 1; } }
 
+  const bridges = (d.objects ?? []).filter((o) => /cầu (đá|gỗ|gãy)/.test(o.p));
+
   // ------------------------------------------------ hình thế chung
   const far = nearest((k) => sea[k]).d, zone = new Uint8Array(N), G = new Float32Array(N), calm = new Float32Array(N);
   for (let k = 0; k < N; k++) {
     const x = X(k), z = Z(k), q = zone[k] = zoneAt(x, z);
     let s = 0, w = 0, flat = 0;
-    for (const [u, v, h, R] of LEVELS[q]) { const e = Math.hypot(u - x, v - z), g = 1 / (e * e + 900) ** 1.7; s += h * g; w += g; if (R) flat = Math.max(flat, 1 - soft(R * 0.75, R * 1.25, e)); }
+    for (const [u, v, h, R] of LEVELS[q]) { const m = (u - x) * (u - x) + (v - z) * (v - z), e = R ? Math.sqrt(m) : 0, y = Math.sqrt(m + 900), g = 1 / ((m + 900) * y * Math.sqrt(y)); s += h * g; w += g; if (R) flat = Math.max(flat, 1 - soft(R * 0.75, R * 1.25, e)); }
     calm[k] = flat;
     let h = s / w;
     if (q !== 1) h += (1 - flat) * (1.15 * (noise(x, z, 170, 31) - 0.5) + 0.5 * (noise(x, z, 64, 32) - 0.5));
@@ -160,12 +175,6 @@ export function raise(d) {
   // ------------------------------------------------ những ô đã định độ cao: biển, làng cũ, mặt bằng, nước
   const fixed = new Uint8Array(N);      // 1: biển, làng; 2: mặt bằng; 3: nước
   for (let k = 0; k < N; k++) if (sea[k] || home(X(k), Z(k))) fixed[k] = 1;
-  for (const l of clumps(pad)) {
-    let s = 0, n = 0, low = false;
-    for (const k of l) if (fixed[k]) low = true; else { s += G[k]; n++; }
-    const h = low && n < l.length * 0.7 ? 0 : Math.round(s / Math.max(1, n));
-    for (const k of l) if (!fixed[k] && !wet[k]) { fixed[k] = 2; F[k] = Math.min(h, Math.ceil(cap(k) + 0.4)); }
-  }
   // sông: từ cửa biển ngược lên nguồn, chỉ lên chứ không xuống; hồ nằm phẳng
   const low = blur(G.slice(), 24), shore = nearest((k) => !wet[k]).d, seen = new Uint8Array(N);
   for (const l of clumps(wet)) {
@@ -179,10 +188,23 @@ export function raise(d) {
     }
     for (const k of l) if (!fixed[k]) fixed[k] = 3;
   }
+  // cầu: đường hạ xuống sát sông rồi mới qua, hai đầu cầu và mặt nước ngang nhau
+  const cross = new Uint8Array(N), spans = clumps(Uint8Array.from({ length: N }, (_, k) => (bridges.some((o) => Math.hypot(o.x - X(k), o.z - Z(k)) < 14 * Math.max(1, o.s ?? 1)) ? 1 : 0)));
+  for (const l of spans) {
+    if (l.some((k) => fixed[k] === 1)) continue;
+    const w = l.filter((k) => fixed[k] === 3), h = w.length ? w.reduce((s, k) => s + F[k], 0) / w.length : G[l[0]];
+    for (const k of l) { cross[k] = 1; F[k] = h; if (!wet[k]) fixed[k] = 2; }
+  }
   // mặt nước ngang bằng từ bờ này sang bờ kia
-  const smoothW = F.slice();
-  for (let q = 0; q < 6; q++) { const g = smoothW.slice(); for (let k = 0; k < N; k++) if (fixed[k] === 3) { let s = g[k], n = 1; each8(k, (m) => { if (fixed[m] === 3) { s += g[m]; n++; } }); smoothW[k] = s / n; } }
-  for (let k = 0; k < N; k++) if (fixed[k] === 3) F[k] = smoothW[k];
+  for (let q = 0; q < 14; q++) { const g = F.slice(); for (let k = 0; k < N; k++) if (fixed[k] === 3 && !cross[k]) { let s = g[k], n = 1; each8(k, (m) => { if (fixed[m] === 3) { s += g[m]; n++; } }); F[k] = s / n; } }
+  // mặt bằng của nhà cửa: cụm nhỏ cạnh cầu thì ngang với cầu, cụm lớn thì lùi ra cho có chỗ thoải xuống
+  { const { d } = nearest((k) => cross[k]); for (const l of clumps(Uint8Array.from(pad, (v, k) => v && !cross[k] ? 1 : 0))) if (l.length > 160) { for (const k of l) if (d[k] < 22) pad[k] = 0; } else { const c = l.find((k) => d[k] <= STEP * 1.5); if (c !== undefined) for (const k of l) if (!fixed[k] && !wet[k]) { let h = 0; each8(c, (n) => { if (cross[n]) h = F[n]; }); fixed[k] = 2; F[k] = h; } } }
+  for (const l of clumps(Uint8Array.from(pad, (v, k) => (v && fixed[k] !== 2 ? 1 : 0)))) {
+    let s = 0, n = 0, low = false;
+    for (const k of l) if (fixed[k]) low = true; else { s += G[k]; n++; }
+    const h = low && n < l.length * 0.7 ? 0 : Math.round(s / Math.max(1, n));
+    for (const k of l) if (!fixed[k] && !wet[k]) { fixed[k] = 2; F[k] = Math.min(h, Math.ceil(cap(k) + 0.4)); }
+  }
 
   // ------------------------------------------------ đường: dốc không quá SLOPE bậc một mét
   const SLOPE = 0.05, way = new Uint8Array(N);
@@ -235,6 +257,9 @@ export function raise(d) {
     const still = Math.max(calm[k] * 0.85, 1 - soft(6, 26, A.d[k]), 1 - soft(8, 24, B.d[k]), 1 - soft(30, 70, far[k]));
     U[k] = crag[k] === 2 ? 0 : (1 - still) * (1.5 * (noise(x, z, 46, 34) - 0.35) + 0.5 * (noise(x, z, 19, 35) - 0.5)) * (1 - 0.6 * (1 - soft(3, 9, C.d[k])));
   }
+  // người, quái, đồ nhiệm vụ đứng đâu thì quanh đó không có vách
+  const stand = [...(d.objects ?? []).filter((o) => /^người:|biển gỗ/.test(o.p)), ...(d.spawns ?? []), ...ROADS.flatMap((q) => JSON.stringify(q.steps ?? q).match(/"x":-?[\d.]+,"z":-?[\d.]+/g) ?? []).map((t) => JSON.parse(`{${t}}`))];
+  for (const { x, z } of stand) for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const k = cell(x + i * STEP, z + j * STEP); if (k >= 0 && !crag[k]) E[k] = Math.max(E[k], 0.5 - 0.45 * soft(1.6, 3.2, Math.hypot(i, j))); }
   blur(E, 1); blur(U, 2);
   const g = [];
   for (let k = 0; k < N; k++) g.push(Math.round(out[k] * 256));

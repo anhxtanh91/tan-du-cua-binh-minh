@@ -44,7 +44,7 @@ export const MAIN_THINGS = [
   { id: 'lưu trữ', zone: 'lh_top', at: [-3.1, -1.6], when: () => stage() >= 3, get goal() { return stage() === 3 ? undefined : false; }, text: 'Vào phòng lưu trữ', act: (c) => c.enter('lh_archive') },
   { id: 'ra lưu trữ', zone: 'lh_archive', at: [3, 1.9], when: () => true, goal: false, text: 'Trở ra đỉnh tháp', act: (c) => c.h._enter_zone('lh_top', new Vector3(-2.7, 0.05, -1)) },
   { id: 'cuộn giấy', zone: 'lh_archive', at: [0.2, 0.75], up: 0.8, tip: 0.6, when: () => stage() === 3, text: 'Xem cuộn giấy cũ', act: (c) => archive(c) },
-  ...[[-128, -352, 0.4], [-124, -350, 1.3]].map(([x, z, ry], i) => ({ id: `mảnh ${i}`, piece: 'mảnh tàu', at: (c) => ({ x: c.lh.x + (x + 147.4) - 10, z: c.lh.z + (z + 363.7) + 6 + i * 2, ry }), when: () => stage() >= 3 && outcome('mq') === 'FREED_WRAITH' })),
+  ...[[18.4, 27.7, 0.4], [22.4, 31.7, 1.3]].map(([x, z, ry], i) => ({ id: `mảnh ${i}`, piece: 'mảnh tàu', at: (c) => ({ x: c.lh.x + x, z: c.lh.z + z, ry }), when: () => stage() >= 3 && outcome('mq') === 'FREED_WRAITH' })),
 ];
 
 /** Những cảnh tự diễn khi Kael tới nơi. */

@@ -43,7 +43,10 @@ function along({ line }, v, i = 1) {
   for (let k = 1; k < line.length; k++) if (v <= line[k][i]) { const a = line[k - 1], b = line[k]; return a[j] + ((b[j] - a[j]) * (v - a[i])) / (b[i] - a[i] || 1); }
   return line[line.length - 1][j];
 }
+let hull = null;
 function inside({ line: poly }, x, z) {
+  if (hull?.poly !== poly) hull = { poly, x0: Math.min(...poly.map((p) => p[0])), x1: Math.max(...poly.map((p) => p[0])), z0: Math.min(...poly.map((p) => p[1])), z1: Math.max(...poly.map((p) => p[1])) };
+  if (x < hull.x0 || x > hull.x1 || z < hull.z0 || z > hull.z1) return false;
   let odd = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [a, b] = poly[i], [c, d] = poly[j]; if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) odd = !odd; }
   return odd;

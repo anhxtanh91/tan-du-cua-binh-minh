@@ -21,9 +21,9 @@ export const BEND_ROCK = /* glsl */`
 float bend_along(vec2 w) { float a = floor(atan(vBend.y, vBend.x) / 0.3926991 + 0.5) * 0.3926991; return dot(w, vec2(-sin(a), cos(a))); }
 vec3 bend_rock(vec3 c, sampler2D rock, vec2 w, float j) {
   float s = length(vBend.xy) + j;
-  if (s < 0.5) return c;
+  if (s < 0.7) return c;
   vec3 r = texture2D(rock, vec2(bend_along(w), vBend.z) * 0.42).rgb;
-  return s < 0.72 ? c * mix(0.86, 0.6, smoothstep(0.5, 0.72, s)) : r * mix(0.62, 1.0, smoothstep(0.72, 1.2, s));
+  return s < 0.86 ? c * mix(0.9, 0.6, smoothstep(0.7, 0.86, s)) : r * mix(0.62, 1.0, smoothstep(0.86, 1.3, s));
 }
 `;
 /** Kael đứng dưới chân vách phía bắc thì đất phía trước che mất cậu: khoét lỗ thưa dần quanh cậu, như nhà cửa và cây. */
