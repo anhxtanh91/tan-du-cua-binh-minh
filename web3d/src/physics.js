@@ -3,6 +3,7 @@
 // (vách tầng dừng 0.3 m dưới mặt tầng như bản Godot) nhưng không leo lên được chỗ cao hơn 0.3 m.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { relief } from './map/relief.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const STEP = 0.3;
@@ -97,6 +98,7 @@ export class Physics {
 
   /** Có chắn ở (x,z) với độ cao hiện tại curY không (vách, hàng rào, bậc quá cao). */
   blocked(p) {
+    if (relief.on && relief.steep(p.x, p.y)) return true;      // vách đất (map/relief.js)
     if (this.towns?.blocked(p.x, p.y, this.curY)) return true;
     const h = this.groundAt(p.x, p.y, this.curY);
     if (h === null || this.map?.blocked(p.x, p.y, this.curY, h)) return true;

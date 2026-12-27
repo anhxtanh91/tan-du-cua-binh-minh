@@ -30,7 +30,7 @@ export const MAIN_CAST = [
 const rumour = () => ({ FREED_WRAITH: ['Sáng nay ván tàu dạt vào chân cầu. Cả một cái rương đồ trẻ con.', 'Hết tiếng còi rồi. Mà cũng hết cả con tàu.'], KEPT_TORTURE_BEACON: ['Tàu vào được, nhưng dịch bệnh cũng vào theo.', 'Đêm nào nó cũng thét. Dân bến nhét sáp vào tai mà ngủ.'], BURNED_OWN_ARM_FUEL: ['Tàu cập bến đủ cả người. Ta chưa thấy lửa hải đăng màu đó bao giờ.', 'Thuyền ra khơi lại được rồi!'] }[outcome('mq')] ?? 'Ba đêm rồi không có đèn...');
 
 /** Mỏm đá có hải đăng: (dx, dz) tính từ chân tháp. */
-const hill = (dx, dz, more = {}) => (c) => ({ x: c.lh.x + dx, z: c.lh.z + dz, ...more });
+const hill = (dx, dz, more = {}) => (c) => ({ x: c.lh.x + dx, z: c.lh.z + dz + c.wide, ...more });
 export const MAIN_THINGS = [
   { id: 'biển', piece: 'biển hai dòng', at: p(47.4, -31), show: () => true, when: () => true, goal: false, text: 'Xem biển chỉ đường', act: (c) => c.say(['Biển chỉ đường', 'Dòng trên ghi "Dawnlight". Dòng dưới vẽ một con cá. Ai đó đã đóng một chiếc đinh xuyên qua nó.'], [K, 'Vệt bánh xe bò còn mới. Theo nó hỏi đường xuống biển vậy.']) },
   { id: 'xe', piece: 'xe cá', at: () => before() ? { x: 26.2, z: -128, ry: 2.36 } : { x: 27.6, z: -135.4, ry: 2 }, when: () => stage() < 3 },
@@ -40,11 +40,11 @@ export const MAIN_THINGS = [
   { id: 'cổng mở', piece: 'cổng mở', at: hill(0, 7.4), solid: [[-3.1, 0, 4, 0.8, 3], [3.1, 0, 4, 0.8, 3]], when: () => g('gate') },
   ...[[-2.2, 5.2], [2.2, 5.2], [-2.4, 3], [2.4, 3]].map(([x, z], i) => ({ id: `bệ ${i}`, piece: 'bệ đá sáng', at: hill(x, z), solid: [[0, 0, 0.8, 0.8, 1]], when: () => true })),
   { id: 'cửa tháp', at: hill(0, 2.1), when: () => g('gate'), text: 'Leo lên đỉnh tháp', get goal() { return stage() < 4 ? undefined : false; }, act: (c) => c.enter('lh_top') },
-  { id: 'xuống', zone: 'lh_top', at: [3.1, 3.5], when: () => stage() !== 2, goal: false, text: 'Xuống chân tháp', act: (c) => c.leave({ x: c.lh.x, z: c.lh.z + 3.2 }, 'Hải Đăng Bình Minh') },
+  { id: 'xuống', zone: 'lh_top', at: [3.1, 3.5], when: () => stage() !== 2, goal: false, text: 'Xuống chân tháp', act: (c) => c.leave({ x: c.lh.x, z: c.lh.z + 3.2 + c.wide }, 'Hải Đăng Bình Minh') },
   { id: 'lưu trữ', zone: 'lh_top', at: [-3.1, -1.6], when: () => stage() >= 3, get goal() { return stage() === 3 ? undefined : false; }, text: 'Vào phòng lưu trữ', act: (c) => c.enter('lh_archive') },
   { id: 'ra lưu trữ', zone: 'lh_archive', at: [3, 1.9], when: () => true, goal: false, text: 'Trở ra đỉnh tháp', act: (c) => c.h._enter_zone('lh_top', new Vector3(-2.7, 0.05, -1)) },
   { id: 'cuộn giấy', zone: 'lh_archive', at: [0.2, 0.75], up: 0.8, tip: 0.6, when: () => stage() === 3, text: 'Xem cuộn giấy cũ', act: (c) => archive(c) },
-  ...[[-128, -352, 0.4], [-124, -350, 1.3]].map(([x, z, ry], i) => ({ id: `mảnh ${i}`, piece: 'mảnh tàu', at: (c) => ({ x: c.lh.x + (x + 147.4) - 10, z: c.lh.z + (z + 363.7) + 6 + i * 2, ry }), when: () => stage() >= 3 && outcome('mq') === 'FREED_WRAITH' })),
+  ...[[18.4, 27.7, 0.4], [22.4, 31.7, 1.3]].map(([x, z, ry], i) => ({ id: `mảnh ${i}`, piece: 'mảnh tàu', at: (c) => ({ x: c.lh.x + x, z: c.lh.z + z, ry }), when: () => stage() >= 3 && outcome('mq') === 'FREED_WRAITH' })),
 ];
 
 /** Những cảnh tự diễn khi Kael tới nơi. */

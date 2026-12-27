@@ -2,6 +2,7 @@
 // Logic chỉ đổi thuộc tính (texture, frame, modulate...); syncTree() mỗi khung hình chép sang three.js.
 import { mirror } from '../engine/mirror.js';
 import * as THREE from 'three';
+import { relief } from '../map/relief.js';
 import { shared, tex, srgb, crispSprite } from '../materials.js';
 import { Vector2, Vector3, Color, Rect2i } from './math.js';
 import { GdObject, GdNode, Node3D, Signal, viewport } from './nodes.js';
@@ -195,6 +196,7 @@ export class Sprite3D extends Node3D {
       if (!this.alpha_cut) o.depthWrite = false;
       if (this.no_depth_test) o.depthTest = false;
       const m = this.shaded ? softLit(new THREE.MeshLambertMaterial(o), crisp) : new THREE.MeshBasicMaterial(o);
+      m.defines = { ...m.defines, BEND_RIGID: 1 };
       if (!this._msh) { this._msh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m);
         // pháp tuyến chếch lên: nhân vật ăn sáng cả từ nắng trên cao lẫn đèn sau lưng, không thành bóng đen
         for (let i = 0; i < 4; i++) this._msh.geometry.attributes.normal.setXYZ(i, 0, 0.8, 0.6);
@@ -211,6 +213,7 @@ export class Sprite3D extends Node3D {
       if (msh.castShadow) {
         // hình được kéo về phía camera (DEPTH_PULL) nhưng bóng phải đổ từ đúng chỗ chân đứng, không thì trông như bay
         const d = msh.customDepthMaterial = new THREE.MeshDepthMaterial({ map: t, alphaTest: 0.5, depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+        d.defines = { ...d.defines, BEND_RIGID: 1 };
         d.onBeforeCompile = (s) => {
           s.uniforms.uPull = { value: msh.position };
           s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uPull;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed -= uPull;');
@@ -292,7 +295,7 @@ export class OmniLight3D extends Node3D {
 export class Camera3D extends Node3D {
   constructor(three) { super(); this.three = three; }
   _apply() { this._local(); this.three.position.set(this._p.x, this._p.y, this._p.z); this.three.rotation.order = 'YXZ'; this.three.rotation.set(this._r.x, this._r.y, this._r.z); this.three.updateMatrixWorld(); }
-  is_position_behind(p) { return new THREE.Vector3(p.x, p.y, p.z).applyMatrix4(this.three.matrixWorldInverse).z > 0; }
+  is_position_behind(p) { return new THREE.Vector3(p.x, p.y + relief.lift(p.x, p.z), p.z).applyMatrix4(this.three.matrixWorldInverse).z > 0; }
   /** Điểm trên khung giao diện 480 x 270 (có viền đen hai bên khi cửa sổ khác tỉ lệ 16:9). */
   unproject_position(p) {
     const v = new THREE.Vector3(p.x, p.y, p.z).project(this.three), W = innerWidth, H = innerHeight, k = Math.min(W / 480, H / 270);

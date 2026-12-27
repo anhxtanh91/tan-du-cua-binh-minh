@@ -44,8 +44,8 @@ export function buildFog() {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <project_vertex>', `
         vec4 at = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         float size = length((instanceMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz) * length(modelMatrix[1].xyz), ph = fract(at.x * 0.37 + at.z * 0.71) * 6.28;
-        vec4 mvPosition = viewMatrix * vec4(at.xyz + transformed * size + vec3(sin(uTime * 0.22 + ph) * 1.6, sin(uTime * 0.3 + ph * 2.0) * 0.25, 0.0), 1.0);
-        gl_Position = projectionMatrix * mvPosition;`);
+        vec4 mvPosition = viewMatrix * vec4(at.xyz + vec3(0.0, bend(at.xz), 0.0) + transformed * size + vec3(sin(uTime * 0.22 + ph) * 1.6, sin(uTime * 0.3 + ph * 2.0) * 0.25, 0.0), 1.0);
+        gl_Position = projectionMatrix * mvPosition; vBend = vec3(0.0); vBendZ = -1e6;`);
     };
     const geo = new THREE.PlaneGeometry(1, 0.55).translate(0, 0.2, 0).rotateX(-0.35), r = (i, q) => { const v = Math.sin((i + 3) * q) * 43758.5; return v - Math.floor(v); }, M = [];
     for (let k = 0, i = 0; k < 10; k++) for (const o of [-6, -2, 2, 6]) { i++; const s = 7 + r(i, 3.1) * 5; M.push(new THREE.Matrix4().makeScale(s, s, 1).setPosition(((k + r(i, 1.7)) / 10 - 0.5) * LONG, 0.4, o + (r(i, 2.3) - 0.5) * 4)); }

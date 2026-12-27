@@ -1,6 +1,7 @@
 // Lớp hoa cỏ nhỏ phủ mặt đất ngoài làng: cỏ, hoa mọc theo từng vạt, nấm, dương xỉ, sỏi đá, gỗ mục, lau sậy bên bờ, bèo hoa súng trên hồ.
 // Không ghi vào bản đồ: mỗi ô 24 m quanh Kael tự mọc theo chất đất, rừng hay đồng, gần nước hay gần đường; lần nào cũng mọc y như nhau.
 // Cả ô vẽ bằng một InstancedMesh, hình lấy từ bảng 8 x 8 (assets/hd2d/flora.png): hàng 0 cỏ, 1 hoa, 2 rừng, 3 đá gỗ, 4 bờ nước, 5 cây dại, 6 cây trồng, 7 nằm bẹt.
+import { relief } from './relief.js';
 import * as THREE from 'three';
 import { night } from '../city/batch.js';
 import { shared, tex } from '../materials.js';
@@ -119,6 +120,7 @@ export class Flora {
   /** Thứ mọc ở (x, z), r: các số ngẫu nhiên của chỗ đó. Trả về [mã hình, cỡ, độ cao] hoặc null. */
   what(x, z, r, towns) {
     if (inCore(x, z) || x < LAND.x0 + 2 || x > LAND.x1 - 2 || z < LAND.z0 + 2 || z > LAND.z1 - 2 || this.taken.has(this.spot(x, z))) return null;
+    if (relief.on && relief.slope(x, z, 0.7) > 0.6) return null;      // không mọc trên vách
     for (const t of towns) if (!this.outside(t, x, z)) return null;
     const T = this.map.terrain, at = (u, w) => T.get(Math.round((x + u) / CELL), Math.round((z + w) / CELL)), e = at(0, 0), a = r(1), b = r(2);
     if (e?.q > BEACH) return null;

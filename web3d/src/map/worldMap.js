@@ -8,7 +8,10 @@ import { Prefabs, TREE, TRUNK } from './prefabs.js';
 import { CELL, Terrain, WATER } from './terrain.js';
 import { fitFall } from './falls.js';
 import { fixFalls } from './fallfix.js';
-import { DONE, settleMap } from './settle.js';
+import { DONE, lift, settleMap } from './settle.js';
+import { carve, dress, inTheWay, isClimb } from './climb.js';
+import { Props } from './props.js';
+import { relief } from './relief.js';
 import { decode } from './mapFile.js';
 import { drape, foot } from './slides.js';
 import { dirOf, standing } from './gateKit.js';
@@ -63,9 +66,11 @@ export async function loadMapData() {
   // cất lại một bản trước khi đổi khung đất hay bỏ bản quá cũ, phòng khi cần lấy lại
   if (own && !(own.big >= 2)) await box('readwrite', (o) => o.put(JSON.stringify(own), DRAFT + (own.big ? '_rong' : '_nho'))).catch(() => {});
   if (!usable(own)) { const d = await shipped(); mapKey = origin; return d; }
+  if (!own.cao) lift.ready = await box('readonly', (o) => o.get('cao')).then((c) => (c?.key === LIFT + mapKey ? c.plan : null)).catch(() => null);
   if (own.race === 1) plain = unpack(await raw());      // sân đua kiểu cũ: phải so với bản đồ gốc mới gỡ ra được
   return own;
 }
+const LIFT = '1 ';      // đổi cách nặn đất (highland.js) thì tăng số này
 /** Bản đồ kèm theo game, để "xoá hết" trở về. */
 export const baseMap = async () => unpack(structuredClone(await shipped()));
 
@@ -95,6 +100,9 @@ export class WorldMap {
   // ------------------------------------------------------------ dữ liệu
   load(d = {}) {
     d = settleMap(d, plain);
+    if (lift.made) { const plan = lift.made; box('readwrite', (o) => o.put({ key: LIFT + mapKey, plan }, 'cao')).catch(() => {}); }
+    lift.made = lift.ready = null;
+    relief.load(d.relief); carve(d.objects ?? []);
     this.towns = d.towns;
     this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && !(PLANS[t.id].port && home(t)) && within(t, x, z));
     this.terrain.paved = (x, z) => this.towns.some((t) => within(t, x, z, 0) && !PLANS[t.id].QUAY || PLANS[t.id].QUAY && Math.abs(z - t.z) <= PLANS[t.id].QUAY.z && PLANS[t.id].edge(t.x - x, z - t.z) < 0);      // mặt bằng lật trái phải so với toạ độ bản đồ
@@ -135,8 +143,10 @@ export class WorldMap {
   }
   /** Cây cỏ có sẵn dưới chân thành phố và trên đường vào cổng, và chỗ thành phố khoét ra làm biển, thì ẩn; dời thành phố đi thì mọc lại. */
   clearTowns() {
+    this.relaid = 0;
     const back = [], gone = [], hid = this.townHid ??= new Set(), P = this.prefabs, out = (e) => cleared(this.towns, e.at.x, e.at.z) || stableYard(e.at.x, e.at.z) || (e.at.x > 50 && onTrail(e.at.x, e.at.z, 2.2))
-      || this.terrain.get(Math.round(e.at.x / CELL), Math.round(e.at.z / CELL))?.q > BEACH;      // chỗ vừa khoét thành biển
+      || this.terrain.get(Math.round(e.at.x / CELL), Math.round(e.at.z / CELL))?.q > BEACH      // chỗ vừa khoét thành biển
+      || inTheWay(e.at.x, e.at.z) || relief.views.some((v) => Math.hypot(v.x - e.at.x, v.z - e.at.z) < 90) && this.terrain.get(Math.round(e.at.x / CELL), Math.round(e.at.z / CELL))?.p[1] > 0.4;      // đường mòn lên mỏm
     for (const e of hid) if (this.removed.has(e.ref) || !out(e)) { if (!this.removed.has(e.ref)) P.setHidden(e, false, { setRemoved: (l) => back.push(...l) }); hid.delete(e); }
     for (const e of P.ents.values()) if (e.sprite && !e.off && out(e)) { P.setHidden(e, true, { setRemoved: (l) => gone.push(...l) }); hid.add(e); }
     this.physics.setRemoved(back, false); this.physics.setRemoved(gone, true);
@@ -154,6 +164,7 @@ export class WorldMap {
       removed: [...this.removed],
       spawns: this.spawns.map((s) => ({ k: s.k, x: r(s.x), y: r(s.y), z: r(s.z), n: s.n, r: s.r, ...(s.l ? { l: s.l } : {}) })),
       terrain: this.terrain.toJSON(),
+      ...(relief.on ? { relief: relief.toJSON() } : {}),
       mesa: this.terrain.mesa.toJSON(),
       peaks: this.terrain.peaks.toJSON(),
     };
@@ -181,6 +192,7 @@ export class WorldMap {
   }
   /** Người chơi (hay máy quay của F2) đang ở p: dựng dần đất, núi quanh đó. */
   stream(p, ms = 4, all = false) {
+    if (this.relaid && performance.now() > this.relaid) this.clearTowns();      // vừa dời một lối leo
     this.gather(p, all);
     this.terrain.stream(p, ms);
     this.wild.stream(p, ms);
@@ -277,6 +289,7 @@ export class WorldMap {
       const M = m.userData.face, p = new THREE.Vector3().setFromMatrixPosition(M);
       m.matrix.makeRotationY(-o.obj.rotation.y).multiply(M).setPosition(p);
     }
+    if (isClimb(o.p)) { if (this.objects.includes(o)) { carve(this.objects); this.relaid = performance.now() + 600; } dress(o, Props); }
     if (o.pre.drape) drape(o, (x, z) => this.skyline(x, z, false));
     if (o.pre.inst) { this.grove.dirty = true; o.obj.updateMatrix(); }
     o.obj.updateMatrixWorld(true);
@@ -323,6 +336,7 @@ export class WorldMap {
     this.objects.splice(this.objects.indexOf(o), 1);
     this.grove.dirty = true;
     if (o.pre.decks) this.restand();
+    if (isClimb(o.p)) { carve(this.objects); this.relaid = performance.now() + 600; }
   }
   erase(ref) {
     const e = this.prefabs.find(ref);

@@ -3,6 +3,7 @@
 // Cây sinh theo toạ độ của bản đồ cũ (đi từ bắc xuống nam) rồi mới đổi chỗ (turn.js), để mã của chúng trong bản đồ đã lưu không đổi.
 // Núi, sông và đường ở đây nằm trong public/map/ch1.json nên sửa được bằng F2; file này chỉ lo nền đất, cây và biển.
 import * as THREE from 'three';
+import { Carpet } from './carpet.js';
 import { buildOffing } from './offing.js';
 import { buildCoast, buildFar } from './sea.js';
 import { DEEP, SEACORNER, SOUTH, plantFar, plantSouth, seaside, west } from './south.js';
@@ -80,15 +81,8 @@ export function extendData(d) {
 /** Mặt cỏ nối liền với nền cũ (cùng vật liệu, vân theo toạ độ thế giới) và mặt biển phía tây. */
 export function buildFrontier(world, cell) {
   const zone = world.zoneGroup(''), n = world.d.nodes.find((q) => q.path === 'PeacehavenValley/ground'), mat = world.buildMesh(n).material;
-  const quad = (x0, z0, x1, z1, y, m) => {
-    const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2);
-    g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
-    const o = new THREE.Mesh(g, m);
-    o.receiveShadow = true;
-    zone.add(o);
-  };
   const out = 60;      // mặt cỏ vẽ quá mép đi được, để nhìn ra không thấy khoảng trống
-  quad(OLD.x1, LAND.z0, LAND.x1 + out, LAND.z1, 0, mat); quad(COAST, LAND.z0, OLD.x1, OLD.z0, 0, mat); quad(COAST, OLD.z1, OLD.x1, LAND.z1, 0, mat);
+  for (const b of [[OLD.x1, LAND.z0, LAND.x1 + out, LAND.z1], [COAST, LAND.z0, OLD.x1, OLD.z0], [COAST, OLD.z1, OLD.x1, LAND.z1]]) new Carpet(zone, b, 0, mat);
   buildFar(zone, COAST, DEEP - 1, LAND.x1 + out, SHORE[1]); buildFar(zone, LAND.x1 + 56, SHORE[0], LAND.x1 + 500, SHORE[1]);
   const [z0, z1] = SHORE, rim = buildCoast(zone, LAND.x0, cell, z0, z1), offing = buildOffing(zone, LAND.x0, COAST, z0, z1), deep = buildOffing(zone, SEACORNER, LAND.x1 + 60, z0, z1, (x, z) => x >= west(z));
   return (terrain) => { rim(terrain); offing(terrain); deep(terrain); };

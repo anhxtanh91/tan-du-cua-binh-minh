@@ -1,5 +1,6 @@
 // Quầng sáng đèn trên mặt đường, khói bếp và hơi nước nhà tắm của một thành phố; toạ độ tính theo gốc của parent.
 import * as THREE from 'three';
+import { BEND, BEND_PARS } from '../engine/bend.js';
 import { shared } from '../materials.js';
 import { height } from './site.js';
 
@@ -21,11 +22,11 @@ export function townFx(parent, plan, batch) {
   const puff = () => { src.forEach(([h, x, y, z], i) => { for (let n = 0; n < N; n++) at.set([h.x + x, h.it.off ? -99 : h.it.y + y, h.z + z, n / N], (i * N + n) * 4); }); if (geo.attributes.iAt) geo.attributes.iAt.needsUpdate = true; };
   puff();
   geo.setIndex(pl.index); geo.setAttribute('position', pl.attributes.position); geo.setAttribute('uv', pl.attributes.uv); geo.setAttribute('iAt', new THREE.InstancedBufferAttribute(at, 4)); geo.setAttribute('iPh', new THREE.InstancedBufferAttribute(ph, 2)); geo.instanceCount = src.length * N;
-  const smokeMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: shared.uTime, tone: { value: new THREE.Color() }, map: { value: tex }, view: { value: new THREE.Vector2() }, kael: shared.uPlayerPos },
-    vertexShader: `attribute vec4 iAt; attribute vec2 iPh; uniform float uTime; uniform vec2 view; uniform vec3 kael; varying vec2 vUv; varying float vA;
+  const smokeMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: shared.uTime, ...BEND, tone: { value: new THREE.Color() }, map: { value: tex }, view: { value: new THREE.Vector2() }, kael: shared.uPlayerPos },
+    vertexShader: BEND_PARS + `attribute vec4 iAt; attribute vec2 iPh; uniform float uTime; uniform vec2 view; uniform vec3 kael; varying vec2 vUv; varying float vA;
       void main() { float t = fract(uTime * 0.13 + iAt.w + iPh.x), big = 1.0 + iPh.y; vec3 p = iAt.xyz + vec3(sin(uTime * 0.5 + iPh.x * 30.0 + t * 3.0) * 0.25 * t + t * 1.1, t * 3.2, 0.0);
         vA = step(max(abs(iAt.x - view.x) - 14.0, abs(iAt.z - view.y)), 60.0) * step((modelMatrix * vec4(iAt.xyz, 1.0)).z, kael.z + 1.0) * smoothstep(0.0, 0.12, t) * (1.0 - t) * 0.42; vUv = uv;
-        gl_Position = projectionMatrix * (modelViewMatrix * vec4(p, 1.0) + vec4(position.xy * (0.45 + t * 1.5) * big, 0.0, 0.0)); if (vA <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+        gl_Position = projectionMatrix * (modelViewMatrix * vec4(p, 1.0) + viewMatrix * vec4(0.0, bend((modelMatrix * vec4(iAt.xyz, 1.0)).xz), 0.0, 0.0) + vec4(position.xy * (0.45 + t * 1.5) * big, 0.0, 0.0)); if (vA <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
     fragmentShader: 'uniform sampler2D map; uniform vec3 tone; varying vec2 vUv; varying float vA; void main() { vec2 q = floor(vUv * 14.0) / 14.0 + 0.035; float a = floor(texture2D(map, q).r * texture2D(map, q).a * 5.0 + 0.5) / 5.0; gl_FragColor = vec4(tone, a * vA); if (gl_FragColor.a < 0.01) discard; }' });
   const smoke = new THREE.Mesh(geo, smokeMat); smoke.frustumCulled = false; smoke.renderOrder = 5;
   parent.add(pools, halo, smoke);

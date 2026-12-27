@@ -1,12 +1,44 @@
 // Đồi từng mảng: mặt cỏ phẳng, vách đá đứng, mép cỏ rủ, chồng được nhiều tầng (giống các mỏm đất và thềm làng).
 // Người chơi quét cọ đánh dấu các đỉnh lưới 0,5 m; đường viền được bo tròn rồi dựng vách theo viền.
 import * as THREE from 'three';
+import { BEND_ROCK } from '../engine/bend.js';
+import { relief } from './relief.js';
 
 export const TIER = 1.4;                           // cao một tầng, bằng một thềm làng (vừa bậc thang gỗ)
 export const MAX_TIERS = 6;
 const CELL = 0.5;
 import { key, unkey } from './gridkey.js';
 const W3 = [1, 2, 1];
+
+/** Mặt đất dưới cạnh ab có gãy khúc không, tức kẻ thẳng từ a tới b thì lệch khỏi đất. */
+function broken(a, b) {
+  const l = Math.hypot(b.x - a.x, b.y - a.y);
+  if (l < 0.7) return 0;
+  if (l > 1.2 && relief.steep(a.x, a.y) !== relief.steep(b.x, b.y)) return l;      // chân vách và chỗ phẳng không chung một tam giác to, kẻo đá loang ra
+  const n = Math.min(16, Math.ceil(l / 1.5)) + 1, y0 = relief.h(a.x, a.y), y1 = relief.h(b.x, b.y);
+  for (let i = 1; i < n; i++) { const t = i / n; if (Math.abs(relief.h(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t) - y0 - (y1 - y0) * t) > 0.12) return l; }
+  return 0;
+}
+/** Chia nhỏ tam giác mặt đồi ở chỗ đất gãy khúc để nó gập theo vách. Chỉ xét từng cạnh nên hai tam giác chung cạnh vẫn khít nhau. */
+function drape([a, b, c], put, deep = 0) {
+  const l = relief.on && deep < 18 ? [broken(a, b), broken(b, c), broken(c, a)] : [0, 0, 0], m = Math.max(...l);
+  if (!m) { put(a); put(b); put(c); return; }
+  const [p, q, r] = m === l[0] ? [a, b, c] : m === l[1] ? [b, c, a] : [c, a, b], h = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+  drape([p, h, r], put, deep + 1); drape([h, q, r], put, deep + 1);
+}
+/** Mặt đồi đắp vắt qua vách của mặt đất: chỗ dốc đứng ốp đá như vách, không kéo giãn vân cỏ. */
+function rocky(m, rock) {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    prev.call(m, s, r);
+    s.uniforms.tBendRock = { value: rock };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vBendAt;').replace('#include <project_vertex>', '#include <project_vertex>\nvBendAt = bendAt;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vBendAt; uniform sampler2D tBendRock;\n${BEND_ROCK}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = bend_rock(diffuseColor.rgb, tBendRock, vBendAt, 0.0);');
+  };
+  m.customProgramCacheKey = () => `${key}|vách`;
+  m.needsUpdate = true;
+}
 
 export class Mesa {
   constructor(group, world) {
@@ -105,7 +137,7 @@ export class Mesa {
   mats() {
     if (this.mat) return this.mat;
     const pick = (t) => { const n = this.world.d.nodes.find((q) => q.t === 'mesh' && q.path.includes('RockSpur') && this.texOf(q) === t); return this.world.buildMesh(n).material; };
-    return this.mat = { wall: pick('hd2d/octo/cliff_roots.png'), cap: pick('hd2d/octo/grass_top.png'), lip: pick('hd2d/octo/grass_lip.png'), fringe: pick('hd2d/octo/grass_fringe.png') };
+    return this.mat = { wall: pick('hd2d/octo/cliff_roots.png'), cap: pick('hd2d/octo/grass_top.png'), lip: pick('hd2d/octo/grass_lip.png'), fringe: pick('hd2d/octo/grass_fringe.png') }, rocky(this.mat.cap, this.mat.wall.map), this.mat;
   }
   texOf(n) { const m = this.world.d.meshes[n.mesh].surfs[0].mat; return this.world.d.materials[m >= 0 ? m : n.mo]?.tex; }
 
@@ -168,7 +200,7 @@ export class Mesa {
       const mine = holes.filter((q) => inside(q.flat[0], o.flat)).map((q) => q.flat), all = [o.flat, ...mine].flat();
       for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(o.flat, mine)) {
         const A = all[a], B = all[b], C = all[c], cw = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x) > 0;
-        for (const q of cw ? [A, C, B] : [A, B, C]) { g.cap.p.push(q.x, top + 0.04, q.y); g.cap.n.push(0, 1, 0); g.cap.u.push(0, 0); }
+        drape(cw ? [A, C, B] : [A, B, C], (q) => { g.cap.p.push(q.x, top + 0.04, q.y); g.cap.n.push(0, 1, 0); g.cap.u.push(0, 0); });
       }
     }
   }

@@ -1,6 +1,10 @@
 // Chương 1 — Peacehaven. Thế giới tĩnh dựng từ dữ liệu nướng của bản Godot (bake.js); dân làng, quái, nhiệm vụ,
 // hội thoại do logic trong src/ch1 điều khiển (chuyển từ peacehaven_3d.gd và các file nhiệm vụ).
 import * as THREE from 'three';
+import { PEEP, follow } from '../engine/bend.js';
+import { carpets, layAll } from '../map/carpet.js';
+import { relief } from '../map/relief.js';
+import { Summits } from '../map/summits.js';
 import { BASE, preload, shared, srgb } from '../materials.js';
 import { loadBake, BakedWorld } from '../bake.js';
 import { Physics } from '../physics.js';
@@ -134,6 +138,7 @@ export class Chapter1 {
     this.ch2 = new Chapter2(this);
     this.gates = new Gates(this); this.marks = new QuestMarks(this); this.shots = new Shots(this);
     this.graveyard = new Graveyard(host, this.map);
+    this.summits = new Summits(this);
 
     const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')
       .map((o) => { const v = new THREE.Vector3().setFromMatrixPosition(o.matrix); return { x: v.x, z: v.z }; });
@@ -201,12 +206,13 @@ export class Chapter1 {
     if (e.code === 'KeyR' && free && h.OUTDOOR_ZONES.includes(h._cur_zone)) { this.horses.key(e.code); return; }
     if (e.code === 'KeyF' && free && this.horses.near) { e.stopImmediatePropagation(); this.horses.act(); return; }
     if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.towns.near) { e.stopImmediatePropagation(); this.towns.act(); return; }
+    if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.summits.near) { e.stopImmediatePropagation(); this.summits.act(); return; }
     if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.realm.near) { e.stopImmediatePropagation(); this.realm.act(); return; }
     this.input(new InputEventKey(e.code));
   }
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
   /** Những chỗ đứng khai trong mã mà F2 dời được (map/spots.js), gom từ mọi hệ thống. */
-  places() { return [this.gates, this.ch2, this.harbour, this.horses, this.realm].flatMap((q) => q.places()); }
+  places() { return [this.gates, this.ch2, this.harbour, this.horses, this.realm, this.summits].flatMap((q) => q.places()); }
   /** Vào chế độ xây dựng; nhìn từ trên cao nên thành phố, đất ở xa phải có đủ trước đã. */
   async build() {
     if (this.waiting) return;
@@ -259,6 +265,9 @@ export class Chapter1 {
     this.harbour.helm(tree.paused ? 0 : dt);
     const out = h.OUTDOOR_ZONES.includes(h._cur_zone), pos = this.pos ??= new THREE.Vector3();
     pos.set(p.position.x, p.position.y, p.position.z);
+    this.summits.gaze(dt, pos, out);
+    this.rise(dt, pos, out);
+    this.level(out, dt, pos, 260);
     this.focus(pos);
     if (this.zoo) {
       this.zoo.group.visible = out;
@@ -272,6 +281,7 @@ export class Chapter1 {
     const lights = syncTree(h, this.camera);
     this.towns.update(tree.paused ? 0 : dt, pos, h._minutes, out, !this.free());
     this.graveyard.update(dt);
+    this.summits.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.realm.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.harbour.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.horses.update(tree.paused || this.harbour.voyage ? 0 : dt, pos, out && !this.harbour.voyage, !this.free());
@@ -284,11 +294,32 @@ export class Chapter1 {
     this.comic.update(this.g.real);
     this.hud.update(dt);
     // việc ở xưởng tàu đứng trước nhãn câu cá: chỗ nào gần nước cũng câu được
-    const ask = [this.ch2, this.gates, this.harbour, this.horses, this.towns, this.realm].find((q) => q.near);
+    const ask = [this.ch2, this.gates, this.harbour, this.horses, this.towns, this.summits, this.realm].find((q) => q.near);
     if (ask && (ask === this.ch2 || ask === this.gates || ask === this.harbour || ask === this.horses || !this.hud.head_prompt.visible)) ask.prompt();
     const where = out && !this.harbour.voyage ? this.towns.region(pos) ?? placeAt(pos) : null;
     if (where && where !== this.where) this.g.ui.showRegion(where);
     this.where = where;
+  }
+
+  /** Cao thấp của mặt đất: chỉ ngoài trời mới có. Trải các tấm nền (carpet.js) quanh p, tầm r mét. */
+  level(out, dt, p, r, fine = true) {
+    if (relief.f) relief.at[1] = out ? 1 : 0;
+    follow(this.camera, dt, this.editor.on || this.host._cinematic_lock || this.harbour.voyage ? null : p);
+    if (out) layAll(p.x, p.z, r, fine);
+  }
+
+  /** Vách cao ngay phía nam Kael thì máy quay sẽ chui vào trong đất: ngẩng nó lên quanh cậu, vừa đủ để vượt qua mặt đất. */
+  rise(dt, p, out) {
+    const c = this.camera, dx = c.position.x - p.x, dy = c.position.y - p.y - 0.9, dz = c.position.z - p.z, L = Math.hypot(dy, dz), a0 = Math.atan2(dy, dz);
+    let to = 0;
+    if (out && relief.on && !this.host._cinematic_lock && !this.harbour.voyage) {
+      const g = relief.h(p.x, p.z) - 0.9;
+      const hid = (a) => { for (let t = 0.45; t < 1.05; t += 0.11) if (relief.h(p.x + dx * t, p.z + Math.cos(a) * L * t) - g > Math.sin(a) * L * t - 1.1) return true; return false; };
+      while (to < 0.8 && hid(a0 + to)) to += 0.1;
+    }
+    this.up = (this.up ?? 0) + (to - (this.up ?? 0)) * Math.min(1, dt * (to > (this.up ?? 0) ? 5 : 1.6));
+    if (this.up < 0.004) return;
+    c.position.y = p.y + 0.9 + Math.sin(a0 + this.up) * L; c.position.z = p.z + Math.cos(a0 + this.up) * L; c.rotation.x -= this.up; c.updateMatrixWorld();
   }
 
   /** Khối va chạm bật/tắt được: cập nhật ma trận mỗi khung vì chúng có thể đang nghiêng / dịch chuyển. */
@@ -304,8 +335,10 @@ export class Chapter1 {
   }
 
   focus(pos) {
+    this.camera.updateMatrixWorld();
     const v = this.tmp.set(pos.x, pos.y + 0.85, pos.z).project(this.camera), el = this.g.renderer.domElement;
     shared.uPlayerScr.value.set((v.x * 0.5 + 0.5) * el.width, (v.y * 0.5 + 0.5) * el.height);
+    PEEP.uPeep.value.set([shared.uPlayerScr.value.x, shared.uPlayerScr.value.y, shared.uCutR.value * 1.1, 1]); PEEP.uPeepAt.value.set([relief.h(pos.x, pos.z), pos.z]);
     shared.uPlayerZ.value = pos.z;
     shared.uPlayerPos.value.copy(pos);
   }
@@ -404,5 +437,7 @@ export class Chapter1 {
     tree.reset();
     this.scene.traverse((o) => { o.geometry?.dispose(); });
     this.g.renderer.renderLists.dispose();
+    for (const c of [...carpets]) c.dispose();
+    relief.clear();
   }
 }

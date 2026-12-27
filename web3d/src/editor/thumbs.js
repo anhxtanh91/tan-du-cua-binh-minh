@@ -1,5 +1,6 @@
 // Ảnh nhỏ của vật trong danh mục: vẽ bằng một renderer riêng cỡ nhỏ, ánh sáng đơn giản.
 import * as THREE from 'three';
+import { level } from '../engine/bend.js';
 
 const SIZE = 88;
 let r = null, scene, cam;
@@ -34,7 +35,7 @@ export function thumb(pre) {
   const dir = pre.sprite ? new THREE.Vector3(0, 0.05, 1) : new THREE.Vector3(0.45, 0.5, 1);
   cam.position.copy(c).addScaledVector(dir.normalize(), d / Math.sin(0.21) * (pre.sprite ? 0.86 : 0.92));
   cam.lookAt(c);
-  r.render(scene, cam);
+  level(() => r.render(scene, cam));
   scene.remove(o);
   return r.domElement.toDataURL();
 }

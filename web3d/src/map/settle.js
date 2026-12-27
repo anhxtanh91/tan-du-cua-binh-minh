@@ -6,6 +6,7 @@ import { settleFarm } from './farmVillage.js';
 import { settleGates } from './gateKit.js';
 import { freshGrave } from './graveyard.js';
 import { settleHamlets } from './hamlets.js';
+import { plan, settleRelief } from './highland.js';
 import { unpack } from './pack.js';
 import { RACE, settleRace } from './raceGround.js';
 import { shrink, wide } from './shrink.js';
@@ -17,9 +18,11 @@ import { settleBands } from './warbands.js';
 import { loadZones } from './zones.js';
 
 /** Các khoá ghi trong JSON của một bản đồ đã đủ cảnh. */
-export const DONE = { village: 1, beach: 1, deco: 1, farm: 1, grave: 1, race: RACE, xom: 1, quai: 1, gates: 1, isles: 1 };
+export const DONE = { village: 1, beach: 1, deco: 1, farm: 1, grave: 1, race: RACE, xom: 1, quai: 1, gates: 1, isles: 1, cao: 1 };
 const done = (d) => !wide(d) && Object.entries(DONE).every(([k, v]) => d[k] >= v) && TOWNS.every((t) => d.towns?.some((q) => q.id === t.id));
 
+/** Cao thấp nặn mất vài giây: ready là phần đã nặn từ lần trước cho đúng bản đồ này, made là phần vừa nặn, để worldMap.js cất lại. */
+export const lift = { ready: null, made: null };
 /** d: bản đồ, đã mở gói hay chưa đều được; base: bản đồ gốc kèm game, đã mở gói, chưa dựng gì (chỉ cần khi d.race là 1). */
 export function settleMap(d, base) {
   if (done(d)) { loadZones(d.zones); loadSpots(d.spots); return { ...d, towns: unpack({ towns: d.towns }).towns }; }
@@ -36,5 +39,6 @@ export function settleMap(d, base) {
   loadZones(d.zones); loadSpots(d.spots);
   if (!d.gates) d = settleGates(d);
   if (!d.isles) d = settleIsles(d);
+  if (!d.cao) d = settleRelief(d, lift.ready ?? (lift.made = plan(d)));
   return { ...d, ...DONE };
 }
