@@ -15,6 +15,7 @@ import {
   Tween, Vector2, Vector3, clampf,
 } from './gd.js';
 import { flip3 } from '../map/flip.js';
+import { mirror } from '../engine/mirror.js';
 import { SaveManager } from './saveManager.js';
 import { Builders } from './builders.js';
 import { Woods } from './woodsMap.js';
@@ -224,7 +225,9 @@ export class MainQuest extends GdObject {
     } else if (id === 'mq_herb_den') {
       return !$t(this.g('herb_den', false));
     } else if (id === 'mq_ledger') {
-      return this.active() && this.stage() >= 1 && !$t(this.g('ledger_done', false));
+      return this.ledger_open();
+    } else if (id === 'mq_ledger_altar') {
+      return this.ledger_open() && !this._lyra_in_church(); // Lyra quỳ ngay trước bệ thờ thì chỉ xem được cuốn trên bàn nhỏ
     } else if (id === 'mq_crypt_key') {
       return $t(this.g('key_dropped', false)) && !SaveManager.has_item('key_crypt_iron');
     } else if (id === 'mq_page_1') {
@@ -286,11 +289,12 @@ export class MainQuest extends GdObject {
       }
       this.sset('herb_den', true);
       this.collect_herb($add(this.h.ZONE_OFFSETS.den, new Vector3(-0.6, 0, -4.9)));
-    } else if (id === 'mq_ledger') {
+    } else if (id === 'mq_ledger' || id === 'mq_ledger_altar') {
       await this._read_ledger();
     } else if (id === 'mq_crypt_key') {
       SaveManager.give_item('key_crypt_iron');
       this._hood_reset_silent();
+      this.refresh();     // nhặt là chìa khóa biến khỏi mặt đất ngay
       await this.h._say([['Kael', 'Một chiếc chìa khóa sắt cũ, quai khắc hình mặt trời... loại dùng cho cửa hầm.'], ['Kael', 'Còn vương mùi trầm hương. Đúng mùi nhang trong nhà thờ... và trên áo choàng của Trưởng làng Maren.']]);
       this.h._sync_hud();
     } else if (id === 'mq_f1_up') {
@@ -401,16 +405,40 @@ export class MainQuest extends GdObject {
     this.h._cinematic_lock = false;
   }
 
+  ledger_open() {
+    return this.active() && this.stage() >= 1 && !$t(this.g('ledger_done', false));
+  }
+
+  _lyra_in_church() {
+    let ly = this.h._npc_dict('lyra_church');
+    return !ly.is_empty() && ly.node.visible;
+  }
+
+  // Dấu nhiệm vụ trên cuốn sổ ở bàn nhỏ, để người chơi khỏi phải đi mò khắp nhà thờ
+  _tick_ledger() {
+    if (this.h._cur_zone !== 'church') {
+      return;
+    }
+    if (this._ledger_mark == null) {
+      const m = this._ledger_mark = new Sprite3D();
+      Object.assign(m, { texture: this.h._main_offer_tex, flip_h: mirror.k < 0, pixel_size: 0.024, billboard: 1, shaded: false });
+      this.h.add_child(m);
+    }
+    this._ledger_mark.visible = this.ledger_open();
+    this._ledger_mark.position = $add(this.h.ZONE_OFFSETS.church, new Vector3(-4.7, 1.75 + Math.sin(this.h._time_acc * 5) * 0.05, -2.95));
+  }
+
   async _read_ledger() {
     // Lén đọc khi Lyra không để ý: lúc cô cầu nguyện (quay lưng về phía bàn thờ) hoặc khi cô không ở trong nhà thờ
     let ly = this.h._npc_dict('lyra_church');
-    if (!ly.is_empty() && ly.node.visible && ly.get('act', '') !== 'pray') {
+    let here = this._lyra_in_church();
+    if (here && ly.get('act', '') !== 'pray') {
       this.h._toast('Lyra đang ở ngay gần đây. Chờ lúc cô ấy quỳ cầu nguyện trước bàn thờ rồi hãy lén xem (khoảng 17:30–19:00).');
       return;
     }
     this.sset('ledger_done', true);
     SaveManager.add_codex('RELIC_MAREN_LEDGER');
-    await this.h._say([['Kael', '(Lyra đang quỳ cầu nguyện, không để ý) Sổ ghi chép của Trưởng làng Maren... toàn tên người.'], ['Sổ của Maren', '"Aldric, buôn vải — tháng Tro, đêm 3."  "Mira và con trai, hành hương — đêm 9."  "Gã đánh xe Hollis — đêm 16."'], ['Sổ của Maren', '"Lữ khách không tên, có hình xăm chim ưng — đêm 22."  "Edrin, người bán muối — đêm 27."'], ['Kael', 'Đúng năm cái tên trên bảng thông báo. Tên nào cũng bị gạch bằng một nét mực đỏ, cạnh đó vẽ một hình tròn nhỏ.'], ['Sổ của Maren', '"Toma, thương nhân từ Trấn Dawnlight — đêm ..."'], ['Kael', 'Dòng cuối chưa bị gạch. Chỗ ghi ngày vẫn để trống... như đang chờ điền vào.']]);
+    await this.h._say([['Kael', (here ? '(Lyra đang quỳ cầu nguyện, không để ý)' : '(Nhà thờ vắng tanh, không ai để ý)') + ' Sổ ghi chép của Trưởng làng Maren... toàn tên người.'], ['Sổ của Maren', '"Aldric, buôn vải — tháng Tro, đêm 3."  "Mira và con trai, hành hương — đêm 9."  "Gã đánh xe Hollis — đêm 16."'], ['Sổ của Maren', '"Lữ khách không tên, có hình xăm chim ưng — đêm 22."  "Edrin, người bán muối — đêm 27."'], ['Kael', 'Đúng năm cái tên trên bảng thông báo. Tên nào cũng bị gạch bằng một nét mực đỏ, cạnh đó vẽ một hình tròn nhỏ.'], ['Sổ của Maren', '"Toma, thương nhân từ Trấn Dawnlight — đêm ..."'], ['Kael', 'Dòng cuối chưa bị gạch. Chỗ ghi ngày vẫn để trống... như đang chờ điền vào.']]);
     this._after_clue();
   }
 
@@ -568,7 +596,7 @@ export class MainQuest extends GdObject {
           todo.push($fmt('hỏi dân làng về người mất tích (%d/%d)', this.witness_count(), NEED_WITNESSES));
         }
         if (!$t(this.g('ledger_done', false))) {
-          todo.push('lén xem sổ của Maren trong nhà thờ');
+          todo.push('lén xem sổ của Maren trong nhà thờ (trên bàn nhỏ góc phải)');
         }
         return 'Điều tra: ' + todo.join(', ');
       }
@@ -769,6 +797,7 @@ export class MainQuest extends GdObject {
 
   tick(delta) {
     this._tick_hood(delta);
+    this._tick_ledger();
     if (this._slope && (this._fit_t = (this._fit_t ?? 0) - delta) < 0) { this._fit_t = 1; if (this.h._cur_zone === 'cliff') this._fit_ramp(); }
     // Bông hoa giữa trưa: khép nụ ngoài giờ, nở bung lúc giữa trưa
     if (this.h._cur_zone === 'woods') {
