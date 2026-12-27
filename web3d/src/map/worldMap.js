@@ -66,11 +66,11 @@ export async function loadMapData() {
   // cất lại một bản trước khi đổi khung đất hay bỏ bản quá cũ, phòng khi cần lấy lại
   if (own && !(own.big >= 2)) await box('readwrite', (o) => o.put(JSON.stringify(own), DRAFT + (own.big ? '_rong' : '_nho'))).catch(() => {});
   if (!usable(own)) { const d = await shipped(); mapKey = origin; return d; }
-  if (!own.cao) lift.ready = await box('readonly', (o) => o.get('cao')).then((c) => (c?.key === LIFT + mapKey ? c.plan : null)).catch(() => null);
+  if (!(own.cao >= 2)) lift.ready = await box('readonly', (o) => o.get('cao')).then((c) => (c?.key === LIFT + mapKey ? c.plan : null)).catch(() => null);
   if (own.race === 1) plain = unpack(await raw());      // sân đua kiểu cũ: phải so với bản đồ gốc mới gỡ ra được
   return own;
 }
-const LIFT = '1 ';      // đổi cách nặn đất (highland.js) thì tăng số này
+const LIFT = '2 ';      // đổi cách nặn đất (highland.js) thì tăng số này
 /** Bản đồ kèm theo game, để "xoá hết" trở về. */
 export const baseMap = async () => unpack(structuredClone(await shipped()));
 
@@ -115,7 +115,7 @@ export class WorldMap {
       for (const r of [...this.removed]) this.restore(r);
       for (const r of d.removed || []) this.erase(r);
     });
-    this.terrain.mesa.load(d.mesa);
+    this.terrain.mesa.load(d.mesa, d.hills);
     this.terrain.peaks.load(d.peaks);
     // mỗi bước dưới đây đều sửa đất, bờ biển: gom lại dựng một lần
     const T = this.terrain;
@@ -195,6 +195,7 @@ export class WorldMap {
     if (this.relaid && performance.now() > this.relaid) this.clearTowns();      // vừa dời một lối leo
     this.gather(p, all);
     this.terrain.stream(p, ms);
+    this.terrain.mesa.stream(p, ms, all);
     this.wild.stream(p, ms);
     this.flora.stream(p, ms > 50 ? ms : 2);
   }

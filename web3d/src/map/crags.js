@@ -60,7 +60,7 @@ export class Crags {
     const plant = (list, x, y, z, a, b) => { if (free(x, z)) up.push([pick(list, a), x, y, z, 0.8 + b * 0.5, b, a]); };
     // vách của đồi đắp: cao một tầng, đi dọc viền
     let n = 0;
-    for (const e of this.map.terrain.mesa.edges ?? []) {
+    for (const e of this.map.terrain.mesa.edges(x0 - 1, z0 - 1, x0 + size + 1, z0 + size + 1)) {
       if (e.x < x0 - 1 || e.x > x0 + size + 1 || e.z < z0 - 1 || e.z > z0 + size + 1) continue;
       n++;
       if (!mine(e.x, e.z)) continue;
