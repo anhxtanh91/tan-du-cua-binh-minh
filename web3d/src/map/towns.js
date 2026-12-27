@@ -24,6 +24,15 @@ export const home = (t, T = TOWNS) => T.some((q) => q.id === t.id && q.x === t.x
 /** Điểm (x, z) nằm trong thành phố t. */
 export const within = (t, x, z, d = PLANS[t.id].clear) => { const { A, B, edge, clear } = PLANS[t.id], r = Math.max(21, clear); return Math.abs(x - t.x) < A + r && Math.abs(z - t.z) < B + r && edge(x - t.x, z - t.z) < d; };
 /** Dời thành phố id tới (x, z). Mọi thứ dưới chân chỗ mới (đất, biển, sông, đồi, đồ vật) cất vào `under` của nó, nhấc đi thì trả lại nguyên vẹn. Đường và cầu ngoài thành đứng yên: người chơi tự nối bằng cọ đường. */
+/** San mặt đất (khoá relief) trong khung b (đỉnh lưới 0,5 m), chỗ foot(x, z) đúng, về một cao độ cho thành phố đứng. */
+function evenOut(d, foot, b) {
+  if (!d.relief?.relief) return d;
+  const [gx, gz, s, w, h] = d.relief.grid, r = d.relief.relief.slice(), n = w * h, l = [];
+  for (let j = Math.max(0, Math.floor((b[1] * CELL - gz) / s)); j <= Math.min(h - 1, (b[3] * CELL - gz) / s); j++) for (let i = Math.max(0, Math.floor((b[0] * CELL - gx) / s)); i <= Math.min(w - 1, (b[2] * CELL - gx) / s); i++) if (foot(gx + i * s, gz + j * s)) l.push(j * w + i);
+  const y = Math.round(l.reduce((t, k) => t + r[k], 0) / Math.max(1, l.length) / 256) * 256;
+  for (const k of l) { r[k] = y; r[2 * n + k] = 0; if (r.length > 3 * n) r[3 * n + k] = 0; }
+  return { ...d, relief: { ...d.relief, relief: r } };
+}
 export function moveTown(d, id, x, z) {
   const t = d.towns.find((q) => q.id === id), P = PLANS[id], old = Array.isArray(t.under) ? { a: t.under } : t.under, { under: _, ...bare } = t, next = { ...bare, x, z }, under = { a: [], mesa: [], objects: [], spawns: [] };
   const foot = (q, u, w) => within(q, u, w) || (!!P.shore && inBay(P, q, u, w)), spot = (l, i) => [l[i] * CELL, l[i + 1] * CELL];
@@ -41,7 +50,7 @@ export function moveTown(d, id, x, z) {
   // làng, bến đứng trên biển: bờ dưới chân nó do shorefit.js khoét lại từ đất cũ
   if (P.shore) for (let i = 0; i < under.a.length; i += 6) if (!within(next, ...spot(under.a, i)) || P.bay) a.push(...under.a.slice(i, i + 6));
   const mesa = cells(d.mesa, 4, 'mesa'), objects = things(d.objects, 'objects'), spawns = things(d.spawns, 'spawns');
-  return fitTowns({ ...d, towns: d.towns.map((q) => (q === t ? { ...next, under } : q)), mesa, objects, spawns, terrain: { ...d.terrain, a }, mend: [box(t), box(next)] }, [next]);
+  return fitTowns({ ...evenOut(d, (u, w) => within(next, u, w, 10) || (!!P.shore && inBay(P, next, u, w)), box(next)), towns: d.towns.map((q) => (q === t ? { ...next, under } : q)), mesa, objects, spawns, terrain: { ...d.terrain, a }, mend: [box(t), box(next)] }, [next]);
 }
 /** Chỗ không để cây có sẵn đứng: trong thành phố, trên đường cái. */
 export const cleared = (T, x, z) => T.some((t) => within(t, x, z)) || onTrail(x, z, 2.6, TRAILS, true);

@@ -24,6 +24,8 @@ import { ZONES } from '../map/zones.js';
 import { label } from './label.js';
 import { SpotMarks } from './spotMarks.js';
 import { ZoneTab } from './zoneTab.js';
+import { flatten } from '../engine/bend.js';
+import { HeightTab } from './heightTab.js';
 import { TreeBrush } from './treeBrush.js';
 import { dropThumbs, thumb } from './thumbs.js';
 
@@ -31,7 +33,7 @@ const CSS = `
 .ed { position: fixed; inset: 0; z-index: 40; pointer-events: none; font: 14px/1.4 'Segoe UI','Noto Sans',Tahoma,sans-serif; color: #efe6d0; user-select: none; }
 .ed button, .ed input, .ed select { font: inherit; color: inherit; }
 .ed .side { position: absolute; left: 0; top: 0; bottom: 0; width: 292px; background: #17120ef2; border-right: 2px solid #6d5330; pointer-events: auto; display: flex; flex-direction: column; }
-.ed .tabs { display: grid; grid-template-columns: repeat(6, auto); }
+.ed .tabs { display: grid; grid-template-columns: repeat(4, 1fr); }
 .ed .tabs button { background: #221a13; border: 0; border-bottom: 2px solid #6d5330; padding: 10px 1px; cursor: pointer; white-space: nowrap; font-size: 12.5px; }
 .ed .tabs button.on { background: #4a3620; border-bottom-color: #e8b860; color: #ffe2a0; }
 .ed .body { flex: 1; overflow-y: auto; padding: 10px 12px; scrollbar-color: #6d5330 #17120e; }
@@ -69,6 +71,7 @@ const HINT = {
   pick: 'Giữ chuột vào thành phố rồi kéo để dời cả khối, muốn sửa từng nhà thì bấm nút Phá nhóm. Bấm vào vật để chọn, giữ và kéo để dời (hoặc bấm nút Dời, phím mũi tên để nhích). R xoay, + − đổi cỡ, PageUp / PageDown nâng hạ, Delete xoá, Ctrl+D nhân đôi',
   place: 'Bấm để đặt, đặt được nhiều lần. R xoay, + − đổi cỡ, Esc thôi đặt',
   land: 'Giữ chuột trái và kéo để tô đồi, núi, suối, đường. Chọn số tầng ở bảng bên, tô lên đồi có sẵn thì đồi đổi về đúng số tầng đó. [ ] đổi cỡ cọ',
+  height: 'Giữ chuột trái và kéo để nâng, hạ mặt đất, cả nét là một bước quay lại. [ ] đổi cỡ cọ',
   trees: 'Giữ chuột trái và kéo để rải cây, cả nét là một bước quay lại. [ ] đổi cỡ cọ',
   zones: 'Giữ chuột vào chấm vàng rồi kéo để dời đường ranh, giữ vào giữa đoạn để thêm chấm, Delete để bớt chấm đang chọn',
   mobs: 'Bấm xuống đất để đặt chỗ ra quái. Bấm vào chỗ đã đặt để chọn, Delete để xoá',
@@ -92,7 +95,7 @@ export class Editor {
     this.keys = new Set();
     this.rc = new THREE.Raycaster();
     this.spin = 0; this.scale = 1; this.vary = true;
-    this.trees = new TreeBrush(this); this.zone = new ZoneTab(this); this.spots = new SpotMarks(this);
+    this.trees = new TreeBrush(this); this.height = new HeightTab(this); this.zone = new ZoneTab(this); this.spots = new SpotMarks(this);
     this.gate = 0;             // vật sắp đặt chỉ có mặt khi vùng này chưa mở; 0 là luôn có
     this.noGates = false;      // đang giấu các vật chặn đường để xem cảnh khi đường đã mở
   }
@@ -188,7 +191,7 @@ export class Editor {
     if (!document.getElementById('ed-css')) { const s = h('style'); s.id = 'ed-css'; s.textContent = CSS; document.head.appendChild(s); }
     const el = this.el = h('div', 'ed'), side = h('div', 'side'), tabs = h('div', 'tabs');
     this.tabEl = {};
-    for (const [id, name] of [['pick', 'Chọn'], ['place', 'Đặt vật'], ['land', 'Địa hình'], ['trees', 'Vẽ cây'], ['mobs', 'Quái'], ['zones', 'Vùng']]) {
+    for (const [id, name] of [['pick', 'Chọn'], ['place', 'Đặt vật'], ['land', 'Địa hình'], ['trees', 'Vẽ cây'], ['mobs', 'Quái'], ['zones', 'Vùng'], ['height', 'Cao độ']]) {
       const b = this.tabEl[id] = h('button', '', name);
       b.onclick = () => this.setTab(id);
       tabs.appendChild(b);
@@ -252,7 +255,7 @@ export class Editor {
     const b = this.body;
     b.replaceChildren();
     b.scrollTop = 0;
-    if (id === 'pick') this.pickTab(b); else if (id === 'place') this.placeTab(b); else if (id === 'land') this.landTab(b); else if (id === 'trees') this.trees.tab(b); else if (id === 'zones') this.zone.tab(b); else this.mobTab(b);
+    if (id === 'pick') this.pickTab(b); else if (id === 'place') this.placeTab(b); else if (id === 'land') this.landTab(b); else if (id === 'trees') this.trees.tab(b); else if (id === 'zones') this.zone.tab(b); else if (id === 'height') this.height.tab(b); else this.mobTab(b);
     this.hint.textContent = HINT[id];
   }
   slider(host, name, min, max, step, get, set, unit = '') {
@@ -526,6 +529,7 @@ export class Editor {
     const mid = this.mid ??= new THREE.Vector3();
     const f = ch.camera.getWorldDirection(this.dir ??= new THREE.Vector3()), t = Math.min(28, f.y < -0.05 ? this.pos.y / -f.y : 28);
     mid.copy(this.pos).addScaledVector(f, t); mid.y = 0;
+    ch.level(true, dt, mid, Math.max(260, this.pos.y * 2.2), this.pos.y < 160);
     this.map.stream((this.gaze ??= new THREE.Vector3()).copy(this.pos).addScaledVector(f, f.y < -0.05 ? Math.min(this.pos.y / -f.y, 90 + this.pos.y) : 90), 8, true);
     ch.weather.update(dt, mid, true, true);
     ch.towns.survey(mid, this.clock);
@@ -542,9 +546,11 @@ export class Editor {
 
   // ------------------------------------------------------------ chuột
   aim(e) { this.mouse.set(((e.clientX / innerWidth) * 2 - 1) * mirror.k, 1 - (e.clientY / innerHeight) * 2); }
+  /** Bắn tia nhìn qua m, quy về mặt đất phẳng của mã (engine/bend.js). */
+  cast(m) { this.rc.setFromCamera(m, this.ch.camera); const T = this.map.terrain; flatten(this.rc.ray, (x, z) => Math.max(0, T.sample(x, z)?.y ?? 0)); return this.rc.ray; }
   /** Điểm chạm mặt đất của tia nhìn qua toạ độ màn hình m. */
   ground(m) {
-    this.rc.setFromCamera(m, this.ch.camera);
+    this.cast(m);
     const T = this.map.terrain, r = this.rc.ray, hit = T.bvh.raycastFirst(r, THREE.DoubleSide, 0, 4000);
     if (T.empty) return hit?.point ?? this.offing(r);
     const p = new THREE.Vector3(), end = (hit?.distance ?? 200) + 20;
@@ -561,7 +567,7 @@ export class Editor {
   offing(r) { const p = r.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), SEA), new THREE.Vector3()); return p && p.x < LAND.x0 ? p : null; }
   /** Chỗ con trỏ chỉ vào khi đặt hay dời vật: mặt sàn (map/stilts.js) che mặt đất hoặc mặt nước phía sau nó. */
   spot(m, pre) {
-    if (pre?.isle || pre?.sea) { this.rc.setFromCamera(m, this.ch.camera); return this.rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), SEA), new THREE.Vector3()); }
+    if (pre?.isle || pre?.sea) { return this.cast(m).intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), SEA), new THREE.Vector3()); }
     const g = this.ground(m);
     if (!pre || !this.map.stands(pre)) return g;
     const r = this.rc.ray, a = new THREE.Ray(), I = new THREE.Matrix4(), up = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), p = new THREE.Vector3();
@@ -577,13 +583,13 @@ export class Editor {
     return best;
   }
   onPlane(y) {
-    this.rc.setFromCamera(this.mouse, this.ch.camera);
+    this.cast(this.mouse);
     const p = this.rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), new THREE.Vector3());
     return p && p.distanceTo(this.rc.ray.origin) < 200 ? p : null;
   }
   /** Vật dưới con trỏ: vật đặt thêm hoặc vật có sẵn. */
   under() {
-    this.rc.setFromCamera(this.mouse, this.ch.camera);
+    this.cast(this.mouse);
     const r = this.rc.ray, v = new THREE.Vector3(), g = this.ground(this.mouse), max = g ? g.distanceTo(r.origin) + 1.5 : Math.max(300, this.pos.y * 3);
     let best = null, bd = max;
     const test = (box, res) => {
@@ -634,7 +640,7 @@ export class Editor {
     }
     if (this.tab === 'zones') { this.zone.hover(); return; }
     // đang tô thì giữ nguyên độ cao lúc bắt đầu, để cọ không nhảy khi mảng đồi nhô lên dưới con trỏ
-    const g = this.drag?.k === 'land' || this.drag?.k === 'trees' ? this.onPlane(this.drag.h) : this.spot(this.mouse, this.tab === 'place' ? this.ghost?.pre : this.drag ? this.sel?.o?.pre : null);
+    const g = this.drag?.k === 'land' || this.drag?.k === 'trees' || this.drag?.k === 'height' ? this.onPlane(this.drag.h) : this.spot(this.mouse, this.tab === 'place' ? this.ghost?.pre : this.drag ? this.sel?.o?.pre : null);
     if (!g) { if (this.ghost) this.ghost.obj.visible = false; return; }
     if (this.tab === 'place' && this.ghost) {
       this.ghost.obj.visible = true;
@@ -657,6 +663,9 @@ export class Editor {
     } else if (this.tab === 'trees') {
       if (this.drag?.k === 'trees') this.trees.stroke(g);
       this.drawRing(this.ring, g.x, this.level(g), g.z, this.trees.size);
+    } else if (this.tab === 'height') {
+      if (this.drag?.k === 'height') this.height.stroke(g);
+      this.height.tell(g); this.drawRing(this.ring, g.x, this.level(g), g.z, this.height.size);
     } else if (this.tab === 'mobs') this.drawRing(this.ring, g.x, this.level(g), g.z, this.range);
     if (this.drag?.k === 'move') this.dragTo(g);
   }
@@ -686,7 +695,7 @@ export class Editor {
       if (g) {
         this.landDrag(g);
       }
-    } else if (this.tab === 'trees') { if (g) this.trees.start(g); } else if (g) {
+    } else if (this.tab === 'trees') { if (g) this.trees.start(g); } else if (this.tab === 'height') { if (g) this.height.start(g); } else if (g) {
       const near = this.map.spawns.find((s) => Math.hypot(s.x - g.x, s.z - g.z) < 1.3);
       if (near) { this.select({ t: 'mob', s: near }); this.setTab('mobs'); } else {
         const s = { k: this.mob, x: g.x, y: g.y, z: g.z, n: this.count, r: this.range };
@@ -715,6 +724,7 @@ export class Editor {
     if (d?.carry) this.hint.textContent = HINT[this.tab];
     if (!d) return;
     if (d.k === 'trees') this.trees.end(d);
+    if (d.k === 'height') this.height.end(d);
     if (d.k === 'land' && this.brush === 'dry' && (d.rim ? !d.salt : !d.before.size)) this.say(d.rim ? 'Biển ngoài mép tây bản đồ là biển cố định, không xoá được' : 'Chỗ này không có biển. Sông suối thì dùng "Xoá sông"');
     if (d.k === 'land' && (this.brush === 'river' || this.brush === 'sea') && d.before.size) {
       joinSea(this.map.terrain, CELL, EDGE, (ix, iz, e) => { const k = key(ix, iz); if (!d.before.has(k)) d.before.set(k, e); d.box.expandByPoint(new THREE.Vector2(ix * CELL, iz * CELL)); });
@@ -1188,10 +1198,10 @@ export class Editor {
     else if (c === 'PageUp') this.lift(1);
     else if (c === 'PageDown') this.lift(-1);
     else if (c === 'Delete' || c === 'Backspace') this.del();
-    else if (c === 'BracketLeft' || c === 'BracketRight') { const b = this.tab === 'trees' ? this.trees : this; b.size = THREE.MathUtils.clamp(b.size + (c === 'BracketLeft' ? -0.5 : 0.5), b === this ? 0.5 : 1, 30); if (b !== this || this.tab === 'land') b.sizeUi(); }
+    else if (c === 'BracketLeft' || c === 'BracketRight') { const wide = this.tab === 'height', b = wide ? this.height : this.tab === 'trees' ? this.trees : this, by = wide ? 2 : 0.5; b.size = THREE.MathUtils.clamp(b.size + (c === 'BracketLeft' ? -by : by), wide ? 6 : b === this ? 0.5 : 1, wide ? 90 : 30); if (b !== this || this.tab === 'land') b.sizeUi(); }
     else if (c === 'Home') { this.yaw = 0; this.pitch = 0.72; }
     else if (c === 'Escape') { if (this.townMove) this.dropTown(); else if (this.drag?.carry) this.dropCarry(); else if (this.ghost) { this.setGhost(null); this.cards.forEach(([, x]) => x.classList.remove('on')); } else this.select(null); }
-    else if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(c)) this.setTab(['pick', 'place', 'land', 'trees', 'mobs', 'zones'][+c[5] - 1]);
+    else if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'].includes(c)) this.setTab(['pick', 'place', 'land', 'trees', 'mobs', 'zones', 'height'][+c[5] - 1]);
     else return;
     e.preventDefault();
   }

@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { applyLight, lightAt } from '../daylight.js';
 import { shared } from '../materials.js';
+import { level } from '../engine/bend.js';
+import { layAll } from './carpet.js';
 import { LAND } from './frontier.js';
 import { NAMES } from './towns.js';
 import { XOM } from './hamlets.js';
@@ -114,7 +116,8 @@ function shoot(ch, K, work, W, H) {
   const res = work((X, Z, cx, x, y) => {
     ch.towns.showIn(X, Z, W / K / 2, H / K / 2);
     cam.position.set(X, 800 * Math.sin(TILT), Z + 800 * Math.cos(TILT)); cam.lookAt(X, 0, Z); cam.updateMatrixWorld();
-    R.setRenderTarget(rt); R.clear(); R.render(scene, cam);
+    layAll(X, Z, Math.max(W, H) / K / 2 + 20, K === NEAR);
+    R.setRenderTarget(rt); R.clear(); level(() => R.render(scene, cam), 'phẳng');
     R.setRenderTarget(null); R.setViewport(0, 0, W / dpr, H / dpr);
     output.render(R, null, rt);
     R.setViewport(view);

@@ -110,6 +110,7 @@ export function seaMaterial() {
     s.vertexShader = s.vertexShader.replace('void main() {', `attribute float shore; attribute float deepness; attribute float fresh; attribute float calm; ${io}\n${WAVE}\nvoid main() {`);
     s.fragmentShader = s.fragmentShader.replace('void main() {', `${io}\n${WAVE}\n${RIVER}\nvoid main() {`);
   };
+  m.defines = { ...m.defines, BEND_SEA: 1 };
   return water = m;
 }
 /** Cát của bãi biển phía tây; mép trong lởm chởm tan vào cỏ. */

@@ -8,11 +8,12 @@ export const BEND = { uRelief: { value: relief.tex }, uReliefAt: { value: relief
 export const BEND_PARS = /* glsl */`
 uniform highp sampler2D uRelief; uniform vec2 uReliefAt;
 float bend_h(vec2 p) {
-  vec3 t = textureLod(uRelief, ((p - vec2(${X0}.0, ${Z0}.0)) / ${FINE}.0 + 0.5) / vec2(${W2}.0, ${H2}.0), 0.0).rgb;
+  vec4 t = textureLod(uRelief, ((p - vec2(${X0}.0, ${Z0}.0)) / ${FINE}.0 + 0.5) / vec2(${W2}.0, ${H2}.0), 0.0);
   float n = floor(t.x), e = max(t.y, 0.01);
-  return ${TALL.toFixed(2)} * (n + smoothstep(0.5 - e, 0.5 + e, t.x - n)) + t.z;
+  float s = smoothstep(0.5 - e, 0.5 + e, t.x - n);
+  return ${TALL.toFixed(2)} * (n + s) + (mod(n, 2.0) < 0.5 ? mix(t.z, t.w, s) : mix(t.w, t.z, s));
 }
-float bend(vec2 p) { return uReliefAt.y > 0.0 ? bend_h(p) - uReliefAt.x : 0.0; }
+float bend(vec2 p) { return uReliefAt.y == 1.0 ? bend_h(p) - uReliefAt.x : 0.0; }
 vec2 bend_slope(vec2 p) { return uReliefAt.y > 0.0 ? vec2(bend_h(p + vec2(0.3, 0.0)) - bend_h(p - vec2(0.3, 0.0)), bend_h(p + vec2(0.0, 0.3)) - bend_h(p - vec2(0.0, 0.3))) / 0.6 : vec2(0.0); }
 `;
 /** Vách và sườn dốc của mặt đất: đá rễ cây ốp đứng, mép trên rủ cỏ sẫm. c: màu đất, w: toạ độ thế giới, j: nhiễu cho mép lởm chởm. Cần `varying vec3 vBend`. */
@@ -46,15 +47,22 @@ C.common += `\n#if ${LIT}\nvarying vec3 vBend;\nvarying float vBendZ; uniform ve
 C.logdepthbuf_pars_vertex += BEND_PARS + RIGID;
 C.project_vertex = C.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;', /* glsl */`
 vec2 bendAt = BEND_AT( modelMatrix * mvPosition );
+#ifdef BEND_SEA
+float bendY = uReliefAt.y == 1.0 ? - uReliefAt.x : 0.0;      // mặt biển phẳng lì, không trèo lên chân vách
+#else
 float bendY = bend( bendAt );
+#endif
 mvPosition = modelViewMatrix * mvPosition + viewMatrix * vec4( 0.0, bendY, 0.0, 0.0 );
 #if ${LIT}
 vBend = vec3( 0.0 ); vBendZ = bendAt.y;
 if ( uReliefAt.y > 0.0 ) {
   #ifdef BEND_WHOLE
-  vBend = vec3( 0.0, 0.0, bendY + uReliefAt.x );
+  vBend = vec3( 0.0, 0.0, bend_h( bendAt ) );
   #else
-  vBend = vec3( bend_slope( bendAt ), bendY + uReliefAt.x );
+  vBend = vec3( bend_slope( bendAt ), bend_h( bendAt ) );
+  #ifdef BEND_SEA
+  vBend = vec3( 0.0 );
+  #endif
   #endif
   #if ! defined( FLAT_SHADED ) && ! defined( BEND_WHOLE )
   if ( dot( vBend.xy, vBend.xy ) > 1e-6 ) {
@@ -66,7 +74,7 @@ if ( uReliefAt.y > 0.0 ) {
   #endif
 }
 #endif`);
-C.worldpos_vertex = C.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;\nworldPosition.y += bend( BEND_AT( worldPosition ) );');
+C.worldpos_vertex = C.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;\n#ifdef BEND_SEA\nworldPosition.y += bendY;\n#else\nworldPosition.y += bend( BEND_AT( worldPosition ) );\n#endif');
 THREE.ShaderLib.sprite.vertexShader = THREE.ShaderLib.sprite.vertexShader.replace('vec4 mvPosition = modelViewMatrix[ 3 ];', 'vec4 mvPosition = modelViewMatrix[ 3 ] + viewMatrix * vec4( 0.0, bend( modelMatrix[ 3 ].xz ), 0.0, 0.0 );');
 C.clipping_planes_fragment += /* glsl */`
 #if ${LIT}
@@ -96,14 +104,14 @@ let last = null;
 export function follow(camera, dt, on = null) {
   if (!relief.on) return;
   camera.getWorldDirection(dir); eye.copy(camera.position);
-  const t = Math.min(60, eye.y / Math.max(0.12, -dir.y)), x = eye.x + dir.x * t, z = eye.z + dir.z * t, to = on ? relief.h(on.x, on.z) : relief.h(x, z);
+  const t = Math.min(Math.max(60, eye.y * 1.6), eye.y / Math.max(0.12, -dir.y)), x = eye.x + dir.x * t, z = eye.z + dir.z * t, to = on ? relief.h(on.x, on.z) : relief.h(x, z);
   if (!last || Math.hypot(x - last.x, z - last.z) > 25 || last.v !== relief.version) relief.at[0] = to; else relief.at[0] += (to - relief.at[0]) * (1 - Math.exp(-dt * 5));
   last = { x, z, v: relief.version };
 }
-/** Làm f khi thế giới tạm phẳng (vẽ hình nhỏ của vật ở gốc toạ độ), hoặc với mốc 0 cho sẵn. */
-export function level(f, zero = null) {
+/** Làm f khi thế giới tạm phẳng (vẽ hình nhỏ của vật ở gốc toạ độ). how 'phẳng': đất không nhô lên nhưng vẫn tô vách, đánh bóng sườn (chụp bản đồ thẳng từ trên xuống). */
+export function level(f, how = null) {
   const was = [...relief.at];
-  if (zero === null) relief.at.fill(0); else relief.at[0] = zero;
+  relief.at[1] = how && was[1] ? 2 : 0;
   try { return f(); } finally { relief.at.set(was); }
 }
 /** Tia nhìn (thế giới thật) đổi sang thế giới phẳng của mã: tìm chỗ tia chạm đất rồi hạ tia xuống đúng độ cao chỗ ấy. floor(x, z): mặt đất phẳng (đồi, núi đắp thêm). */

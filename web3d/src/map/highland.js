@@ -192,7 +192,7 @@ export function raise(d) {
   const cross = new Uint8Array(N), spans = clumps(Uint8Array.from({ length: N }, (_, k) => (bridges.some((o) => Math.hypot(o.x - X(k), o.z - Z(k)) < 14 * Math.max(1, o.s ?? 1)) ? 1 : 0)));
   for (const l of spans) {
     if (l.some((k) => fixed[k] === 1)) continue;
-    const w = l.filter((k) => fixed[k] === 3), h = w.length ? w.reduce((s, k) => s + F[k], 0) / w.length : G[l[0]];
+    const w = l.filter((k) => fixed[k] === 3), m = w.length ? w.reduce((s, k) => s + F[k], 0) / w.length : G[l[0]], h = Math.floor(m) + [0, 0.387, 0.613, 1].reduce((a, b) => (Math.abs(b - (m % 1)) < Math.abs(a - (m % 1)) ? b : a));      // đúng một số chẵn tầng đồi
     for (const k of l) { cross[k] = 1; F[k] = h; if (!wet[k]) fixed[k] = 2; }
   }
   // mặt nước ngang bằng từ bờ này sang bờ kia
