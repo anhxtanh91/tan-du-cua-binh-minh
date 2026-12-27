@@ -5,7 +5,8 @@
 import { TRACKS, STABLES } from '../horse/data.js';
 import { BLUFFS, dressing } from './bluffs.js';
 import { COAST } from './frontier.js';
-import { GRID, H, STEP, W, X0, Z0 } from './relief.js';
+import { span } from './climb.js';
+import { GRID, H, STEP, W, X0, Z0, relief } from './relief.js';
 import { key } from './gridkey.js';
 import { unpack } from './pack.js';
 import { inlet, seaside } from './south.js';
@@ -285,12 +286,16 @@ export function raise(d) {
 
 /** Phần thêm vào bản đồ: cao thấp, lối leo, đồ trên các mỏm và đường mòn dẫn tới. */
 export function plan(d) {
-  const relief = raise(d), { mounds, trails } = relief.log, objects = [];
+  const data = raise(d), { mounds, trails } = data.log, objects = [];
+  relief.load(data);
   for (const { q, x, z, w, cx, cz, turn } of mounds) {
     objects.push({ p: `xây:${q.climb}`, x: cx, z: cz, g: 0, dy: 0, r: Math.round(180 - (turn * 180) / Math.PI), s: 1 }, ...dressing(q, x, z, w));
+    // lối leo dài ngắn theo vách thật: đường mòn đi hết lối rồi mới rẽ
+    const l = trails[mounds.findIndex((m) => m.q === q)], { L, dx, dz } = span(objects.findLast((o) => o.p === `xây:${q.climb}`)), t = [cx + dx * (L / 2 + 1.5), cz + dz * (L / 2 + 1.5)], far = Math.hypot(x - t[0], z - t[1]) || 1, go = Math.min(4, far * 0.5);
+    l.splice(0, 6, [t[0] + ((x - t[0]) / far) * go, t[1] + ((z - t[1]) / far) * go], t, ...[0.3, 0, -0.3, -0.5].map((k) => [cx + dx * L * k, cz + dz * L * k]), [cx - dx * (L / 2 + 3), cz - dz * (L / 2 + 3)]);
   }
   for (const o of objects) { o.x = Math.round(o.x * 100) / 100; o.z = Math.round(o.z * 100) / 100; }
-  return { relief, objects, trails: trails.map((l) => l.map((p) => p.map((v) => Math.round(v * 10) / 10))) };
+  return { relief: data, objects, trails: trails.map((l) => l.map((p) => p.map((v) => Math.round(v * 10) / 10))) };
 }
 /** Ghép phần thêm p của plan() vào bản đồ d. */
 export function settleRelief(d, p = plan(d)) {

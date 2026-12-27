@@ -11,11 +11,11 @@ const kindOf = (p) => KIND[p.slice(4)];
 /** Lối leo đặt tại {x, z, r (độ), p} dài bao nhiêu, từ độ cao nào lên độ cao nào. */
 export function span({ x, z, r = 0, p, s = 1 }) {
   const { w, grade } = kindOf(p), a = (r * Math.PI) / 180, dx = -Math.sin(a), dz = -Math.cos(a);
-  // thử dài dần: lấy độ dài ngắn nhất leo hết vách mà không dốc quá
+  // thử dài dần: lấy độ dài ngắn nhất leo hết vách mà không dốc quá; đất thoải sẵn ở hai đầu thì không tính
   let L = 4, lo = relief.raw(x, z), hi = lo;
   for (let q = 4, last = 1e9; q < 46 && q < last + 14; q += 0.5) {
     const e = q / 2 + 1, a = relief.raw(x - dx * e, z - dz * e), b = relief.raw(x + dx * e, z + dz * e);
-    if (b - a > hi - lo + 0.25 && (b - a) / q <= grade) { [L, lo, hi] = [q, a, b]; last = q; }
+    if (b - a > hi - lo + 0.25 + 0.08 * (q - L) && (b - a) / q <= grade) { [L, lo, hi] = [q, a, b]; last = q; }
   }
   return { L, lo, hi: Math.max(lo, hi), w: w * s, dx, dz };
 }
