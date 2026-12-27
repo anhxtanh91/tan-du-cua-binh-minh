@@ -25,6 +25,10 @@ Bản đang có được nướng kèm hai sửa đổi của PR 16 (`village_le
 ## Chưa chuyển
 Từ Chương 3 trở đi.
 
+## Cầu cũ, bờ biển của Bến Thuyền Gió
+- Cầu gỗ nướng sẵn trong rừng (`deck_walk`) giữ mặt đi được dù lòng sông dưới nó đã đào lại (`WorldMap.span`).
+- Bến Thuyền Gió dời khỏi chỗ mặc định thì bờ do `shorefit.js` khoét; chỗ khoét cụt vào đất liền được nắn thành bãi cát (`softRim`). Đồ, người trên bãi đứng theo mặt cát thật, chỗ đã thành nước thì bỏ (`TownSite.beach`).
+
 ## Tải nhanh
 - `npm run build` nén thêm sau khi dựng (`vite.config.js`): `tools/pack-map.mjs` trải sẵn mọi cảnh lên `ch1.json` rồi ghi `map/ch1.bin.gz` (game chỉ đọc file này; hỏng thì mới đọc `ch1.json`); `tools/slim.mjs` chuyển ảnh PNG sang WebP không mất nét, giữ nguyên tên `.png`. Cứ sửa `ch1.json` và ảnh PNG như thường.
 - Các bước trải cảnh, hợp nhất bản đồ cũ nằm ở `src/map/settle.js`. Thêm bước mới thì thêm cờ vào `DONE`, để bản nháp cũ cũng chạy qua một lần.

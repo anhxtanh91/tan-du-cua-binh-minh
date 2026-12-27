@@ -391,9 +391,24 @@ export class WorldMap {
     this.ray.direction.copy(this.down);
     return this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, 40)?.point.y ?? null;
   }
+  /** Mặt cầu gỗ có sẵn trong rừng dưới điểm (x, z): độ cao, hoặc null. */
+  span(x, z) {
+    this.spans ??= this.physics.colliders.filter(({ n }) => /\/deck_walk\//.test(n.path)).map(({ n, M }) => ({ M, inv: M.clone().invert(), h: n.box.map((v) => v / 2) }));
+    let best = null;
+    for (const { M: { elements: m }, inv, h } of this.spans) {
+      if (Math.hypot(x - m[12], z - m[14]) > h[0] + h[2]) continue;
+      const v = new THREE.Vector3(x, m[13], z).applyMatrix4(inv);
+      if (Math.abs(v.x) > h[0] || Math.abs(v.z) > h[2]) continue;
+      const y = m[13] + (h[1] - (x - m[12]) * m[4] - (z - m[14]) * m[6]) / m[5];
+      if (best === null || y > best) best = y;
+    }
+    return best;
+  }
   groundAt(x, z, top, base) {
     const s = this.terrain.sample(x, z);
     let y = base;
+    // lòng sông đào lại dưới cầu có sẵn: người vẫn đi trên mặt cầu
+    if (s && base !== null && base > s.y && Math.abs(base - (this.span(x, z) ?? 1e9)) < 0.05) return Math.max(base, this.placedTop(x, z, top) ?? base);
     // dưới khối đồi không có gì để đứng: ai lọt vào thì đưa lên mặt đồi
     if (s && (s.hill || s.y <= top) && (base === null || base < s.y || Math.abs(base - s.b) < 0.6)) y = s.y;
     const p = this.placedTop(x, z, top);
@@ -417,7 +432,12 @@ export class WorldMap {
   /** Chỗ này của lòng suối cũ đã có cầu hoặc đã lấp đất chưa. */
   dry({ x, y, z }) {
     const s = this.terrain.sample(x, z), p = this.placedTop(x, z, y);
-    return (p !== null && p > y - 1.9) || (!!s && !s.wet && s.y > s.b - 0.3);
+    if ((p !== null && p > y - 1.9) || Math.abs(y - (this.span(x, z) ?? 1e9)) < 1.9) return true;
+    if (s) return !s.wet && s.y > s.b - 0.3;
+    // sát chỗ suối cũ đã đào lại: khối chắn cũ nằm trên đất khô thì thôi, kẻo kẹt vào khe giữa nó và bờ mới
+    if (![[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([a, b]) => this.terrain.sample(x + a, z + b))) return false;
+    const o = this.terrain.origin(x, z, 0);
+    return o.w === null && o.y !== null && o.y > -0.3;
   }
   touches(sphere) { return !!this.bvh?.intersectsSphere(sphere) || this.trunk(sphere); }
   wall(e) {

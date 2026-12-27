@@ -58,6 +58,7 @@ export class TownSite {
     site.models(b, P);
     await bake(P.marks.map((h) => h.id));
     site.more(P, (h) => b.model(h.id).door * h.it.s);
+    if (PLANS[id].bay) t.beach(P);
     P.items = P.items.filter((i) => mine(i.x, i.z)); P.solids = P.solids.filter((i) => mine(i.x, i.z)); P.lamps = P.lamps.filter((l) => mine(l[0], l[1]));
     await rest();
     for (const it of P.items) b.add(it.id, it.x, it.z, it);
@@ -70,6 +71,22 @@ export class TownSite {
     if (KINDS[id].apron) P.ground.forEach((g, k) => { const x = WORLD.x0 + ((k % NX) + 0.5) * CELL, z = WORLD.z0 + (Math.floor(k / NX) + 0.5) * CELL; if ((g === G.đất || g === G.đáRêu) && t.edge(x, z) > 0.4) P.ground[k] = G.rừng; });
     if (!site.water) { t.ground = await buildGround(t.group, P, { rim: [A, B, KINDS[id].rim], rest: calm }); await rest(true); t.ground.position.y = 0.02; }
     if (KINDS[id].apron) t.aprons = new Aprons(t, t.ground.userData.tiles);
+  }
+  /** Bãi biển thật trên bản đồ không khớp hẳn mặt bằng (người chơi đắp, lấp biển): đồ và người trên bãi đứng theo mặt cát thật, chỗ nào đã thành nước thì bỏ. */
+  beach(P) {
+    const { terrain: T, towns } = this.town.ch.map, at = towns.find((q) => q.id === this.id), { floor } = this.site;
+    const low = (q) => (floor(q.x, q.z, 0.3) === null ? T.sample(at.x + SIDE * q.x, at.z + q.z)?.y ?? 0 : 0), lost = [];
+    P.items = P.items.filter((q) => {
+      if (q.bob !== undefined || q.y !== 0 || /^(sàn|ván|lan can|cọc)/.test(q.id)) return true;
+      const y = low(q);
+      if (y < -0.75) { lost.push(q); return false; }
+      if (y < 0) q.y = y;
+      return true;
+    });
+    const gone = (q, r) => lost.some((c) => Math.hypot(c.x - q.x, c.z - q.z) < r);
+    P.solids = P.solids.filter((q) => !gone(q, 1.2));
+    P.lamps = P.lamps.filter((l) => !gone({ x: l[0], z: l[1] }, 1.2));
+    for (const k in P.spots) { const l = P.spots[k].filter((q) => low(q) > -0.75 && !(k === 'sửa thuyền' && gone(q, 1.6))); if (l.length) P.spots[k] = l; }
   }
   /** Mặt bằng tính ở luồng nền; gọi sớm thì lúc cần đã có sẵn. */
   plot() { return this.plotted ??= planOf(this.id, () => { open(this.site); return this.site.makePlan(); }); }
