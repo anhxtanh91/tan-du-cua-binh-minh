@@ -165,8 +165,8 @@ export const bounds = (f) => cell(f);
 /** Hệ số nhanh thêm để loài quẫy chậm cũng kịp giãy trọn vòng trong một cái giật ngắn. */
 export const haste = (f) => Math.max(1, 2.8 / Math.max(...(MOVES[f.id]?.slice(1) ?? [{ f: 3 }]).map((o) => o.f)));
 
-/** Vẽ con cá đang quẫy vào ctx (khung STAGE). tone: [r, g, b] thì chỉ hiện bóng một màu; k: độ mạnh, bỏ trống thì theo nhịp của loài. */
-export function drawFish(ctx, f, t, { tone = null, k = vigor(MOVES[f.id]?.[0] ?? [1, 1, 1], t) } = {}) {
+/** Vẽ con cá đang quẫy vào ctx (khung STAGE). k: độ mạnh, bỏ trống thì theo nhịp của loài. */
+export function drawFish(ctx, f, t, { k = vigor(MOVES[f.id]?.[0] ?? [1, 1, 1], t) } = {}) {
   const src = cell(f), { w: W, h: H } = STAGE;
   if (!src) return false;
   const out = ctx.createImageData(W, H), dst = new Uint32Array(out.data.buffer), { px, cx, cy, hw, hh } = src;
@@ -183,12 +183,7 @@ export function drawFish(ctx, f, t, { tone = null, k = vigor(MOVES[f.id]?.[0] ??
     for (const op of ops) op(q, t, k);
     const x = Math.round((up ? q.y : q.x) + cx), y = Math.round((up ? q.x : q.y) + cy);
     if (x < 0 || y < 0 || x >= SHEET.w || y >= SHEET.h) continue;
-    let v = px[y * SHEET.w + x];
-    if (tone && v >>> 24) {
-      const l = 0.3 + 0.7 * Math.min(1, ((v & 255) * 0.3 + ((v >> 8) & 255) * 0.59 + ((v >> 16) & 255) * 0.11) / 150);
-      v = (0xff000000 | ((tone[2] * l) << 16) | ((tone[1] * l) << 8) | (tone[0] * l)) >>> 0;
-    }
-    dst[i] = v;
+    dst[i] = px[y * SHEET.w + x];
   }
   ctx.putImageData(out, 0, 0);
   return true;

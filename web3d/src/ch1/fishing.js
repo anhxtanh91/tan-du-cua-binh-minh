@@ -7,8 +7,13 @@ import { RARITY, TONE, bite, cm, keep, sizeOf } from './fishData.js';
 import { STAGE, drawFish } from './fishMotion.js';
 import { SaveManager } from './saveManager.js';
 
-/** Độ khó khi kéo theo độ hiếm 1..5: nửa vùng xanh, tốc độ cá, tốc độ đầy thanh. */
-const RADIUS = [0, 36, 32, 28, 25, 22], PACE = [0, 46, 62, 78, 94, 108], GAIN = [0, 0.172, 0.162, 0.152, 0.142, 0.132];
+// Trong lúc câu không được để lộ món đang cắn: mọi món chung một hình cá, một màu, một cỡ vùng xanh; kéo lên rồi mới biết.
+/** Nửa vùng xanh. */
+const RADIUS = 32;
+/** Độ khó khi kéo theo sức ghì 1..5 (bằng độ hiếm, rác thì ngẫu nhiên): tốc độ cá, tốc độ đầy thanh. */
+const PACE = [0, 46, 62, 84, 108, 130], GAIN = [0, 0.172, 0.162, 0.152, 0.142, 0.132];
+/** Bóng cá chung: nửa bề dày của từng cột điểm ảnh, từ mõm tới chót đuôi. */
+const SHAPE = [1, 3, 4, 5, 6, 6, 7, 7, 7, 7, 6, 6, 5, 5, 4, 3, 2, 2, 3, 5, 6, 7, 5];
 const WAIT = 0, BITE = 1, REEL = 2, END = 3, HAUL = 4;
 // All heights measured from the bottom of a 178px water column.
 const HEIGHT = 178;
@@ -35,6 +40,7 @@ export class Fishing extends CanvasLayer {
   aim = 0;
   change = 0;
   prey = null;                     // món đang cắn câu
+  might = 1;                       // sức ghì 1..5, xem PACE
   got = null;                      // món vừa kéo lên: {f, size, first, best}
   stage = null;                    // cảnh Kael đỡ cá (catchScene.js), scenes/chapter1.js gắn vào
   rng = new RandomNumberGenerator();
@@ -63,11 +69,10 @@ export class Fishing extends CanvasLayer {
         this.rect(194 + SHIFT, 26 + i * 20, 6, 1, 'bdc8ae');
         this.rect(204 + SHIFT + fposmod(i * 23, 52), 203 - fposmod(i * 37 + t * 21, 172), 2, 2, '86bbc6');
       }
-      const r = this.radius(), top = 204 - this.marker - r, inside = Math.abs(this.marker - this.target) <= r;
+      const r = RADIUS, top = 204 - this.marker - r, inside = Math.abs(this.marker - this.target) <= r;
       this.rect(196 + SHIFT, top, 66, 2 * r, inside ? '67db9c99' : '65bf8d55');
       for (const y of [top, top + 2 * r - 2]) this.rect(196 + SHIFT, y, 66, 2, 'aaf5b7');
-      const y = 204 - this.target, x = 228 + SHIFT + Math.sin(t * 6) * 4, tone = TONE[this.prey.rare];
-      this.fish(this.prey, x, y, 0.5, t, { tone: [0, 2, 4].map((i) => parseInt(tone.slice(i, i + 2), 16)), k: inside ? 0.6 : 1 });
+      this.shadow(228 + SHIFT + Math.sin(t * 6) * 4, 204 - this.target, t, inside ? 0.6 : 1);
       this.rect(271 + SHIFT, 26, 14, 178, '071218');
       this.rect(273 + SHIFT, 204 - 178 * this.progress, 10, 178 * this.progress, inside ? 'ffcc65' : 'df8164');
       this.rect(62, 215, 356, 46, '0c1b25f5');
@@ -93,10 +98,19 @@ export class Fishing extends CanvasLayer {
     this.text((this.phase === WAIT ? 'F khi phao chìm' : this.phase === BITE ? 'F  •  Giật cần' : 'F  •  Thả lại') + '       X  •  Rời đi', mid, 200, 10, '93d8cb');
   }
 
+  /** Bóng cá chung cho mọi món đang cắn câu, tâm ở (x, y); k: độ mạnh khi quẫy. */
+  shadow(x, y, t, k) {
+    const x0 = Math.round(x - SHAPE.length / 2), y0 = Math.round(y);
+    const wag = (i) => Math.round(3 * k * (i / SHAPE.length) ** 1.5 * Math.sin(t * 14 - i * 0.18));
+    SHAPE.forEach((h, i) => this.rect(x0 + i - 1, y0 + wag(i) - h - 1, 3, 2 * h + 2, '10222b'));
+    SHAPE.forEach((h, i) => this.rect(x0 + i, y0 + wag(i) - h, 1, 2 * h, 'd5faf5'));
+    this.rect(x0 + 4, y0 - 3, 2, 2, '10222b');
+  }
+
   /** Con cá đang quẫy, tâm ở (x, y), mỗi điểm ảnh rộng s. */
-  fish(f, x, y, s, t, o) {
+  fish(f, x, y, s, t) {
     const c = this.brush ??= Object.assign(document.createElement('canvas'), { width: STAGE.w, height: STAGE.h }).getContext('2d');
-    if (!drawFish(c, f, t, o)) return;
+    if (!drawFish(c, f, t)) return;
     this.panel._cx.imageSmoothingEnabled = false;
     this.panel._cx.drawImage(c.canvas, x - (STAGE.w * s) / 2, y - (STAGE.h * s) / 2, STAGE.w * s, STAGE.h * s);
   }
@@ -138,6 +152,7 @@ export class Fishing extends CanvasLayer {
     this.got = null;
     this.stage?.cast();
     this.prey = bite(this.spot, this.hour(), this.sky(), this.rng.randf());
+    this.might = this.prey.rare || 1 + Math.floor(3 * this.rng.randf());
     this.timer = randf_range(1.3, 3.4);
     this.progress = 0.3;
     this.message = 'Chờ phao chìm…';
@@ -165,21 +180,15 @@ export class Fishing extends CanvasLayer {
     this.timer = 0.45;
   }
 
-  radius() {
-    return RADIUS[this.prey.rare];
-  }
-
   strike() {
     if (this.phase === WAIT) {
       this.finish('Giật quá sớm • Cá đã bơi đi');
-    } else if (this.phase === BITE && this.prey.trash) {
-      this.land(); // rác không giãy: giật là lên
     } else if (this.phase === BITE) {
       this.phase = REEL;
       this.speed = 0;
       this.fish_speed = 0;
       this.change = 0.55;
-      this.marker = this.radius();
+      this.marker = RADIUS;
       this.target = this.marker + 7;
       this.aim = this.target;
     } else if (this.phase === HAUL) {
@@ -192,7 +201,7 @@ export class Fishing extends CanvasLayer {
   }
 
   reel(dt, lift) {
-    let r = this.radius();
+    const r = RADIUS;
     this.speed = clampf(this.speed + (lift ? 510 : -395) * dt, -195, 184);
     this.marker += this.speed * dt;
     if (this.marker < r) {
@@ -203,9 +212,9 @@ export class Fishing extends CanvasLayer {
       this.speed = 0;
     }
     this.change -= dt;
-    let pace = PACE[this.prey.rare];
+    let pace = PACE[this.might];
     if (this.change <= 0) {
-      this.change = this.rng.randf_range(0.72, 1.68) - 0.06 * this.prey.rare;
+      this.change = this.rng.randf_range(0.72, 1.68) - 0.06 * this.might;
       this.aim = clampf(this.target + this.rng.randf_range(-1, 1) * pace * 1.5, 7, HEIGHT - 7);
       if (Math.abs(this.aim - this.target) < 26) {
         this.aim = clampf(this.target + (this.target < 90 ? 36 : -36), 7, HEIGHT - 7);
@@ -213,7 +222,7 @@ export class Fishing extends CanvasLayer {
     }
     this.fish_speed = move_toward(this.fish_speed, clampf((this.aim - this.target) * 4, -pace, pace), dt * pace * 6);
     this.target = clampf(this.target + this.fish_speed * dt, 6, HEIGHT - 6);
-    this.progress = clampf(this.progress + dt * (Math.abs(this.target - this.marker) <= r ? GAIN[this.prey.rare] : -0.19), 0, 1);
+    this.progress = clampf(this.progress + dt * (Math.abs(this.target - this.marker) <= r ? GAIN[this.might] : -0.19), 0, 1);
     if (this.progress <= 0) {
       this.finish('Cá đã tuột khỏi lưỡi câu');
     } else if (this.progress >= 1) {
@@ -256,7 +265,7 @@ export class Fishing extends CanvasLayer {
     } else if (this.timer <= 0) {
       if (this.phase === WAIT) {
         this.phase = BITE;
-        this.timer = 1.7 - 0.1 * this.prey.rare;
+        this.timer = 1.7 - 0.1 * this.might;
         this.message = 'PHAO CHÌM!   •   Nhấn F';
       } else if (this.phase !== END) {
         this.finish('Cá đã tuột khỏi lưỡi câu');
