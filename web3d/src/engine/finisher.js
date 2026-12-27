@@ -1,5 +1,5 @@
 // Đòn kết liễu trùm của Chương 1 (Malakor ở Mở đầu có cảnh chết riêng, scenes/prologue.js): khựng hình, quay chậm, máy quay áp sát, Kael ra đòn cuối.
-// Trùm trúng chém thì phun máu, ngã nguyên người và nằm lại đó (corpse.js), không đứt đôi, không nổ.
+// Trùm trúng chém thì phun máu, ngã nguyên người và nằm lại đó, riêng sói thì tan dần (corpse.js), không đứt đôi, không nổ.
 // Các kiểu đòn nằm ở STYLES (cuối file), bốc xoay vòng như bốc thăm nên phải ra hết mọi kiểu mới lặp lại.
 // Trùm còn sống để nói chuyện (foe.spared) thì dùng kiểu "tha": Kael dừng lưỡi kiếm lại, trùm quỵ xuống, không nổ.
 // Mốc thời gian tính bằng giây THẬT (game.real), còn mọi thứ khác trong cảnh chạy theo game.slow.
@@ -22,7 +22,7 @@ export class Finisher {
    */
   constructor(a) { this.a = a; this.fx = []; this.bodies = []; }
 
-  /** foe: { pos(): chân trùm, tall: chiều cao (m), spared, gore: chất máu (khoá TONES trong gore.js), mesh(): lưới hình trùm, base(): ma trận chỗ đứng thật của hình, hide(): cất hình trùm đi (thay bằng cái xác), tint(r, g, b) hoặc null để trả màu cũ, shift(x), kneel(0..1) }. Xong khi thời gian chạy lại bình thường. */
+  /** foe: { pos(): chân trùm, tall: chiều cao (m), beast: thú bốn chân (khuỵu xuống rồi tan), spared, gore: chất máu (khoá TONES trong gore.js), mesh(): lưới hình trùm, base(): ma trận chỗ đứng thật của hình, hide(): cất hình trùm đi (thay bằng cái xác), tint(r, g, b) hoặc null để trả màu cũ, shift(x), kneel(0..1) }. Xong khi thời gian chạy lại bình thường. */
   play(foe, style) {
     if (this.on) return Promise.resolve();
     const { a } = this, k = a.kael(), f = foe.pos(), d = V(f.x - k.x, 0, f.z - k.z);
@@ -95,7 +95,7 @@ export class Finisher {
   update(real) {
     this.fade(real);
     const k0 = this.a.kael();
-    this.bodies = this.bodies.filter((b) => { b.update(b === this.blood && this.on ? real * clamp(this.a.game.slow * 1.4, 0.3, 1) : real); if (Math.hypot(b.at.x - k0.x, b.at.z - k0.z) < FAR) return true; b.free(); return false; });
+    this.bodies = this.bodies.filter((b) => { b.update(b === this.blood && this.on ? real * clamp(this.a.game.slow * 1.4, 0.3, 1) : real); if (!b.gone && Math.hypot(b.at.x - k0.x, b.at.z - k0.z) < FAR) return true; b.free(); return false; });
     if (!this.on) return;
     const { a, foe, s } = this, t = (this.t += real), { brk } = s;
     this.sh = Math.max(0, this.sh - real * 0.5);
@@ -117,7 +117,7 @@ export class Finisher {
         m?.updateWorldMatrix(true, false);
         if (m?.material.map?.image?.width) {
           const b = foe.base?.() ?? m.matrixWorld;
-          this.bodies.push(new Fallen(a.scene, m, b, this.at, this.ang, Math.sign(this.d.x) || 1, a.kael().x > this.at.x ? -1 : 1, this.blood));
+          this.bodies.push(new Fallen(a.scene, m, b, this.at, this.ang, Math.sign(this.d.x) || 1, a.kael().x > this.at.x ? -1 : 1, this.blood, foe.beast ? { beast: true, melt: true } : {}));
         } // ảnh chưa tải kịp thì thôi xác
         foe.hide();
         a.sfx('clang', -3, 0.8); a.sfx('hiss', -8, 0.8);

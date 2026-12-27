@@ -77,6 +77,8 @@ export class Blood {
     });
     if (moved) this.mesh.instanceMatrix.needsUpdate = true;
   }
+  /** Nhạt dần: a từ 1 về 0. */
+  fade(a) { for (const { material: m } of [this.mesh, ...this.pools.map((p) => p.m)]) { if (!m.transparent) { m.transparent = true; m.depthWrite = false; m.needsUpdate = true; } m.opacity = a; if (m.map) m.alphaTest = 0.02 * a; } }
   free() {
     this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.dispose();
     for (const { m } of this.pools) { this.scene.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); }
