@@ -25,6 +25,13 @@ Bản đang có được nướng kèm hai sửa đổi của PR 16 (`village_le
 ## Chưa chuyển
 Từ Chương 3 trở đi.
 
+## Tải nhanh
+- `npm run build` nén thêm sau khi dựng (`vite.config.js`): `tools/pack-map.mjs` trải sẵn mọi cảnh lên `ch1.json` rồi ghi `map/ch1.bin.gz` (game chỉ đọc file này; hỏng thì mới đọc `ch1.json`); `tools/slim.mjs` chuyển ảnh PNG sang WebP không mất nét, giữ nguyên tên `.png`. Cứ sửa `ch1.json` và ảnh PNG như thường.
+- Các bước trải cảnh, hợp nhất bản đồ cũ nằm ở `src/map/settle.js`. Thêm bước mới thì thêm cờ vào `DONE`, để bản nháp cũ cũng chạy qua một lần.
+- 5 thành phố dựng ngầm khi đã vào game (`Towns` trong `src/map/townsite.js`), mặt bằng tính ở `planWorker.js`. `towns.list` chỉ có nơi đã dựng xong, `towns.all` là đủ cả 5. Người chơi tới sát nơi chưa xong thì màn hình che lại chờ; F2 chờ đủ cả 5.
+- Bản đồ phím M chụp từng ô trong lúc chơi (`src/map/chart.js`), chụp xong cất trong IndexedDB để lần sau lấy ra ngay.
+- Đất ở xa (`Terrain.haze`) cũng tô dần. Chỗ nào cho máy quay nhìn rất xa thì gọi `terrain.clearHaze()` trước.
+
 ## Chế độ xây dựng (F2)
 
 - Mở bằng F2 khi đang ở ngoài trời, F2 ở màn hình đầu, hoặc `?scene=chapter1&edit`. Mã ở `src/editor/` (giao diện) và `src/map/` (vật thể, địa hình, quái, lưu).

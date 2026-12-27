@@ -1162,7 +1162,7 @@ export class Editor {
     // các thao tác cũ trỏ tới vật đã bị thay: chỉ giữ lại bước vừa rồi
     this.undoList = this.undoList.slice(-1); this.buttons();
   }
-  clearAll() { this.swap(baseMap()); this.say('Đã trả bản đồ về như ban đầu'); }
+  async clearAll() { this.swap(await baseMap()); this.say('Đã trả bản đồ về như ban đầu'); }
   download() {
     const a = h('a'), url = URL.createObjectURL(new Blob([JSON.stringify(pack(this.map.toJSON()))], { type: 'application/json' }));
     a.href = url; a.download = 'ban_do_chuong_1.json'; a.click();

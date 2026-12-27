@@ -150,8 +150,16 @@ class Game {
     };
   }
 
+  /** Che màn hình và dừng game giữa cảnh để chờ tải nốt thứ gì; trả về màn che, gọi done() là chạy tiếp. */
+  async freeze() {
+    this.frozen = true;
+    const cover = await this.cover();
+    return { done: () => { this.frozen = false; this.keys.clear(); cover.done(); } };
+  }
+
   /** real: giây thật; slow: thời gian trong cảnh chạy nhanh bao nhiêu (đòn kết liễu trùm quay chậm). */
   step(real, draw = true) {
+    if (this.frozen) return;
     this.real = real;
     const dt = real * this.slow;
     this.time += dt;

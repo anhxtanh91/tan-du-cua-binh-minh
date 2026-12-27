@@ -19,7 +19,7 @@ import { Hud } from '../ch1/hud.js';
 import { GS } from '../ch1/gameState.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import { WitherView } from '../ch1/witherView.js';
-import { loadMapData, WorldMap } from '../map/worldMap.js';
+import { loadMapData, mapKey, WorldMap } from '../map/worldMap.js';
 import { RealmLife } from '../map/realmLife.js';
 import { REALM_SHEETS, placeAt } from '../map/realm.js';
 import { Graveyard } from '../map/graveyard.js';
@@ -28,7 +28,7 @@ import { CELL, SOIL_TEX } from '../map/terrain.js';
 import { SeaSound } from '../map/sea.js';
 import { Weather } from '../map/weather.js';
 import { Towns } from '../map/townsite.js';
-import { closeUp, drawChart } from '../map/chart.js';
+import { chartStep, closeUp, drawChart } from '../map/chart.js';
 import { Voyage } from '../sea/voyage.js';
 import { Harbour } from '../sea/harbour.js';
 import { Horses } from '../horse/horses.js';
@@ -73,8 +73,9 @@ export class Chapter1 {
   }
 
   async load() {
-    const [data, names, map, towns] = await Promise.all([loadBake(), fetch(BASE + 'manifest.json').then((r) => r.json()), loadMapData(), Towns.load(), loadSounds(SFX)]);
-    this.towns = towns;
+    this.towns = new Towns();
+    this.towns.plot();
+    const [data, names, map] = await Promise.all([loadBake(), fetch(BASE + 'manifest.json').then((r) => r.json()), loadMapData(), loadSounds(SFX)]);
     this.mapData = map;
     this.data = data;
     names.forEach((n) => manifest.add(n));
@@ -148,8 +149,8 @@ export class Chapter1 {
     host.begin(!!(this.args.resume || this.args.edit));
     this.map.stream(host._player.position);
     this.coast(this.map.terrain);
-    drawChart(this);
-    if (this.args.edit) this.editor.enter(); else this.map.spawnMobs();
+    drawChart(this, mapKey);
+    if (this.args.edit) this.openEditor(true); else this.map.spawnMobs();
     // ảnh boss khá nặng và chỉ cần về sau: tải ngầm khi đã vào game
     setTimeout(() => preload([...manifest].filter((n) => BOSS_ART.test(n))).catch(() => {}), 4000);
   }
@@ -206,9 +207,19 @@ export class Chapter1 {
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
   /** Những chỗ đứng khai trong mã mà F2 dời được (map/spots.js), gom từ mọi hệ thống. */
   places() { return [this.gates, this.ch2, this.harbour, this.horses, this.realm].flatMap((q) => q.places()); }
-  openEditor() {
+  /** Vào chế độ xây dựng; nhìn từ trên cao nên thành phố, đất ở xa phải có đủ trước đã. */
+  async build() {
+    if (this.waiting) return;
+    this.waiting = true;
+    this.map.terrain.clearHaze();
+    if (!this.towns.ready) { const cover = await this.g.freeze(); try { await this.towns.finish(); } catch { /* thiếu một nơi vẫn xây được */ } cover.done(); }
+    this.waiting = false;
+    if (this.g.cur === this) this.editor.enter();
+  }
+  openEditor(now) {
+    if (now) { this.build(); return; }
     const h = this.host, out = h.OUTDOOR_ZONES.includes(h._cur_zone);
-    if (out && !h._cinematic_lock && !this.hud.is_busy() && !this.fishing.visible && !tree.paused) { if (this.horses.busy) { this.g.ui.toast('Xuống ngựa rồi ấn F2 để vào chế độ xây dựng'); return; } Voyage.field = null; this.editor.enter(); return; }
+    if (out && !h._cinematic_lock && !this.hud.is_busy() && !this.fishing.visible && !tree.paused) { if (this.horses.busy) { this.g.ui.toast('Xuống ngựa rồi ấn F2 để vào chế độ xây dựng'); return; } Voyage.field = null; this.build(); return; }
     // chưa vào truyện (đang xem mở đầu) thì mở thẳng làng để xây; đang chơi dở thì không bỏ ngang
     if (SaveManager.quest('MQ_01_ROTTING_PRAYER') === 'LOCKED' && !out) { this.g.edit(); return; }
     this.g.ui.toast(out ? 'Xong cảnh này rồi ấn F2 để vào chế độ xây dựng' : 'Ra ngoài trời rồi ấn F2 để vào chế độ xây dựng');
@@ -232,6 +243,8 @@ export class Chapter1 {
   update(dt) {
     if (!this.editor.on && this.host.OUTDOOR_ZONES.includes(this.host._cur_zone)) { this.map.stream(this.host._player.position, 3); if (!this.harbour.voyage) closeUp(this, this.host._player.position); }
     this.coast(this.map.terrain);
+    this.map.terrain.clearHaze(3);      // cả khi ở trong nhà
+    if (!this.editor.on && !this.harbour.voyage) chartStep(this);
     if (this.editor.on) { this.shots.update(false); this.editor.update(dt); return; }
     const h = this.host, p = h._player;
     Input.keys = this.g.keys;
