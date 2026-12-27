@@ -7,6 +7,7 @@ import { settleGates } from './gateKit.js';
 import { freshGrave } from './graveyard.js';
 import { settleHamlets } from './hamlets.js';
 import { plan, settleRelief } from './highland.js';
+import { settleKnolls } from './knolls.js';
 import { unpack } from './pack.js';
 import { RACE, settleRace } from './raceGround.js';
 import { shrink, wide } from './shrink.js';
@@ -18,7 +19,7 @@ import { settleBands } from './warbands.js';
 import { loadZones } from './zones.js';
 
 /** Các khoá ghi trong JSON của một bản đồ đã đủ cảnh. */
-export const DONE = { village: 1, beach: 1, deco: 1, farm: 1, grave: 1, race: RACE, xom: 1, quai: 1, gates: 1, isles: 1, cao: 1 };
+export const DONE = { village: 1, beach: 1, deco: 1, farm: 1, grave: 1, race: RACE, xom: 1, quai: 1, gates: 1, isles: 1, cao: 1, doi: 1 };
 const done = (d) => !wide(d) && Object.entries(DONE).every(([k, v]) => d[k] >= v) && TOWNS.every((t) => d.towns?.some((q) => q.id === t.id));
 
 /** Cao thấp nặn mất vài giây: ready là phần đã nặn từ lần trước cho đúng bản đồ này, made là phần vừa nặn, để worldMap.js cất lại. */
@@ -40,5 +41,6 @@ export function settleMap(d, base) {
   if (!d.gates) d = settleGates(d);
   if (!d.isles) d = settleIsles(d);
   if (!d.cao) d = settleRelief(d, lift.ready ?? (lift.made = plan(d)));
+  if (!d.doi) d = settleKnolls(d);
   return { ...d, ...DONE };
 }

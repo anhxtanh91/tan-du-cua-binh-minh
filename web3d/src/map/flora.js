@@ -11,6 +11,7 @@ import { BEACH } from './sea.js';
 import { G } from '../city/kit.js';
 import { PLANS } from './towns.js';
 import { wood } from './wild.js';
+import { Crags } from './crags.js';
 
 const TILE = 24, N = 28, STEP = TILE / N, SHOW = 74, KEEP = 92, MUST = 14, AHEAD = 20, SIZE = 1.3;      // AHEAD: máy quay nhìn về phía bắc nên thấy xa hơn ở phía đó
 const hash = (a, b, c = 0) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 2147483629); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -38,6 +39,7 @@ export class Flora {
     this.group.name = 'flora';
     zone.add(this.group);
     this.eye = new THREE.Vector2();
+    this.crags = new Crags(map, this.eye);
     tex('hd2d/flora.png');                                         // tải sẵn từ lúc dựng cảnh
     this.geo = new THREE.PlaneGeometry(SIZE, SIZE).translate(0, SIZE / 2 - 0.03, 0);
     this.flat = new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2);
@@ -163,8 +165,16 @@ export class Flora {
     const { map } = this, up = [], low = [], towns = map.towns.filter((t) => { const { A, B, clear } = PLANS[t.id]; return Math.abs((i + 0.5) * TILE - t.x) < A + TILE + clear && Math.abs((j + 0.5) * TILE - t.z) < B + TILE + clear; });
     const tile = { i, j, ims: [] };
     this.tiles.set(`${i},${j}`, tile);
-    if (inCore(i * TILE, (j + 0.5) * TILE) && inCore((i + 1) * TILE, (j + 0.5) * TILE)) return;
-    for (let n = 0; n < N * N; n++) {
+    // đồ bám trên vách, kèm bụi, đá ở chân và mép vách
+    const T = map.terrain, free = (x, z) => {
+      if (this.taken.has(this.spot(x, z)) || towns.some((t) => !this.outside(t, x, z)) || (relief.on && relief.slope(x, z, 0.5) > 0.9)) return false;
+      const e = T.get(Math.round(x / CELL), Math.round(z / CELL)), s = T.sample(x, z);
+      return !e?.w && !(e?.q > BEACH) && !s?.wet && !(e?.p && Math.max(e.p[1], e.p[2], e.p[8]) > 0.15);
+    };
+    const wall = this.crags.grow(i, j, TILE, (n, k) => hash(i * 65536 + n, j, k + 90), free);
+    up.push(...wall.up);
+    if (wall.mesh) { this.group.add(wall.mesh); tile.wall = wall.mesh; }
+    if (!(inCore(i * TILE, (j + 0.5) * TILE) && inCore((i + 1) * TILE, (j + 0.5) * TILE))) for (let n = 0; n < N * N; n++) {
       const r = (k) => hash(i * 4096 + n, j, k + 40), x = i * TILE + ((n % N) + 0.5 + (r(3) - 0.5) * 0.95) * STEP, z = j * TILE + (Math.floor(n / N) + 0.5 + (r(4) - 0.5) * 0.95) * STEP, w = this.what(x, z, r, towns);
       if (w && r(8) < keep(w[0])) (w[0] >= FLAT ? low : up).push([w[0], x, w[2], z, w[1] * (0.8 + r(5) * 0.45), r(6), r(7)]);
     }
@@ -191,6 +201,6 @@ export class Flora {
     const t = this.tiles.get(k);
     this.tiles.delete(k);
     if (t.ims.length) this.map.mow.uproot(new Set(t.ims));
-    for (const m of t.ims) { this.group.remove(m); m.dispose(); m.geometry.dispose(); }
+    for (const m of t.wall ? [t.wall, ...t.ims] : t.ims) { this.group.remove(m); m.dispose(); m.geometry.dispose(); }
   }
 }
