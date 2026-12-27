@@ -8,8 +8,9 @@
 import {
   $add, $c, $consts, $float, $fmt, $get, $int, $iter, $str, $sub, $t, Color, Dict, Environment, GdObject, Rect2, 
   Tween, Vector2, Vector2i, Vector3, clampf, randi, round,
-  BaseMaterial3D, CylinderMesh, MeshInstance3D, Node3D, Sprite3D, SpriteBase3D, StandardMaterial3D, load,
+  Node3D, Sprite3D, SpriteBase3D, load,
 } from './gd.js';
+import { mirror } from '../engine/mirror.js';
 import { flip3, flipX } from '../map/flip.js';
 import { Apiary } from './apiary.js';
 import { Haldor } from './haldor.js';
@@ -27,7 +28,8 @@ export const CHIEFS = new Set(['vane', 'wl_alpha', 'mq_wolf', 'mq_keeper', 'ghos
 /** Trùm không chảy máu đỏ (engine/gore.js). */
 export const GORE = { ghost: 'hồn', queen: 'ong', river_crab: 'cua' };
 const REFUGEE_HOME = new Vector3(0.7, 0, 2.3);
-const MOURN_OFFS = { refugee_woman: new Vector3(-0.75, 0, 0.35), refugee_kid1: new Vector3(0.8, 0, 0.3), refugee_kid2: new Vector3(0.1, 0, -0.55) };
+// mirror.k = -1: world -x hiện bên phải (gần đầu/ngực cha), world +x bên trái (gần chân cha)
+const MOURN_OFFS = { refugee_woman: new Vector3(-0.92, 0, 0.18), refugee_kid1: new Vector3(0.92, 0, 0.18), refugee_kid2: new Vector3(-0.08, 0, -0.62) };
 const CURSES = {
   mother: ['Đồ sát nhân! Mi giết chồng ta chỉ vì mấy bao lúa mục... Cầu cho thứ lúa đó nghẹn chết mi!', 'Cút đi! Đừng có lại gần con ta, đồ quỷ đội lốt người!', 'Mi đeo kiếm để bảo vệ ai hả? Bảo vệ kho thóc của bọn nhà giàu à? Đồ chó săn!'],
   kid: ['Trả cha cho cháu! Đồ ác nhân!', 'Mẹ bảo chú là quái vật... Quái vật cút đi!', 'Cháu ghét chú! Cháu sẽ lớn lên rồi báo thù cho cha!'],
@@ -1022,19 +1024,38 @@ export class SideQuests extends GdObject {
     const root = new Node3D();
     root.position = pos.copy();
     this.h._zone_roots.wagon.add_child(root);
-    // vũng máu dưới thân
-    const pool = new MeshInstance3D(), disc = new CylinderMesh(), blood = new StandardMaterial3D();
-    Object.assign(disc, { top_radius: 0.5, bottom_radius: 0.5, height: 0.01 });
-    Object.assign(blood, { albedo_color: new Color(0.32, 0.05, 0.05, 0.85), transparency: BaseMaterial3D.TRANSPARENCY_ALPHA });
-    pool.mesh = disc;
-    pool.material_override = blood;
-    pool.position = new Vector3(0.05, 0.015, 0.05);
-    pool.scale = new Vector3(1.5, 1, 0.8);
+    const flip = mirror.k < 0; // khi canvas soi gương, lật ngang để đầu hướng về phía người vợ bên phải màn hình
+    // vũng máu loang + bóng tiếp đất sát mặt đất dưới thân
+    const pool = new Sprite3D();
+    Object.assign(pool, {
+      texture: load('res://assets/hd2d/refugee_blood_pool.png'),
+      hframes: 1, vframes: 1,
+      pixel_size: 0.0155,
+      flip_h: flip,
+      alpha_cut: 0,
+      transparent: true,
+      shaded: true,
+      cast_shadow: 0,
+      double_sided: true,
+      position: new Vector3(0, 0.022, 0.01),
+      scale: new Vector3(1.02, 0.9, 1),
+    });
+    pool.rotation_degrees = new Vector3(-90, 0, 0);
     root.add_child(pool);
-    // thân người nằm nghiêng, sắc tái
+    // xác người cha vẽ riêng góc 3/4 nằm tự nhiên trên mặt đất (không xoay đứng 90°)
     const spr = new Sprite3D();
-    Object.assign(spr, { texture: load('res://assets/anim8/porter.png'), hframes: 12, vframes: 16, frame_coords: new Vector2i(0, 2), pixel_size: 0.035, alpha_cut: SpriteBase3D.ALPHA_CUT_DISCARD, shaded: true, modulate: new Color(0.80, 0.76, 0.76), position: new Vector3(0, 0.22, 0) });
-    spr.rotation_degrees = new Vector3(-55, 0, 90);
+    Object.assign(spr, {
+      texture: load('res://assets/hd2d/refugee_corpse.png'),
+      hframes: 1, vframes: 1,
+      pixel_size: 0.0155,
+      flip_h: flip,
+      alpha_cut: SpriteBase3D.ALPHA_CUT_DISCARD,
+      shaded: true,
+      cast_shadow: 0,
+      double_sided: true,
+      position: new Vector3(0, 0.125, 0),
+    });
+    spr.rotation_degrees = new Vector3(-62, 0, 0);
     root.add_child(spr);
     return root;
   }
