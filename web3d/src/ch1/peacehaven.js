@@ -9,12 +9,12 @@
 import { mirror } from '../engine/mirror.js';
 import {
   $add, $c, $consts, $div, $eq, $float, $fmt, $get, $idiv, $in, $int, $iter, $len, $mul, $neg, $str, $sub, $t, 
-  BaseMaterial3D, BoxMesh, Color, Dict, Environment, Input, InputEventKey, InputEventMouseButton, KEY_1, KEY_2, 
+  BaseMaterial3D, BoxMesh, Color, Dict, Environment, GeometryInstance3D, Input, InputEventKey, InputEventMouseButton, KEY_1, KEY_2, 
   KEY_3, KEY_4, KEY_A, KEY_C, KEY_D, KEY_DOWN, KEY_E, KEY_F, KEY_J, KEY_K, KEY_KP_1, KEY_KP_2, KEY_KP_3, 
   KEY_KP_4, KEY_L, KEY_LEFT, KEY_N, KEY_RIGHT, KEY_S, KEY_SHIFT, KEY_SPACE, KEY_T, KEY_UP, KEY_W, 
-  MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MeshInstance3D, Node, Node3D, OmniLight3D, QuadMesh, StandardMaterial3D, 
+  MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MeshInstance3D, Node, Node3D, OmniLight3D, QuadMesh, Sprite3D, SpriteBase3D, StandardMaterial3D, 
   TAU, Time, TorusMesh, Tween, Vector2, Vector2i, Vector3, clampf, clampi, floor, fmod, fposmod, 
-  is_instance_valid, lerpf, move_toward, rad_to_deg, randf_range, randi, round, smoothstep,
+  is_instance_valid, lerpf, load, move_toward, rad_to_deg, randf_range, randi, round, smoothstep,
 } from './gd.js';
 import { flipX } from '../map/flip.js';
 import { Woods } from './woodsMap.js';
