@@ -583,6 +583,17 @@ export class Peacehaven extends Node3D {
     let kb = $get(this._zone_refs.get('backroom', new Dict()), 'kael_bed');
     if (kb != null) {
       kb.visible = on;
+      if (on && kb.get_children) {
+        for (const ch of kb.get_children()) {
+          if (ch.texture && String(ch.name || '').includes('Sprite3D')) {
+            ch.position = new Vector3(2.60, 0.545, -1.73);
+            ch.rotation = new Vector3(-1.38, 0, -Math.PI / 2);
+            ch.offset = new Vector2(0, 0);
+            ch.centered = true;
+            ch.pixel_size = 0.0165;
+          }
+        }
+      }
     }
     if (this._player_spr != null) {
       this._player_spr.visible = !on;

@@ -67,7 +67,7 @@ export class Prologue {
 
   async load() {
     const imgs = [
-      'anim8/kael.png', 'anim8/ext/kael.png', 'hd2d/kael_actions.png', 'hd2d/kael_diag.png', 'hd2d/thrall_combat.png', 'hd2d/guard_combat.png', 'hd2d/arrow_light.png',
+      'anim8/kael.png', 'anim8/ext/kael.png', 'boss_hd8/malakor.png', 'hd2d/kael_actions.png', 'hd2d/kael_diag.png', 'hd2d/thrall_combat.png', 'hd2d/guard_combat.png', 'hd2d/arrow_light.png',
       'hd2d/fx/torch_flame_px.png', 'hd2d/fire_halo.png', 'hd2d/slash_hero.png', 'hd2d/slash_crimson.png', 'hd2d/slash_void.png',
       'hd2d/hit_starburst.png', 'hd2d/cobble.png', 'env/ground_void.png', 'hd2d/wall_stone.png', 'hd2d/rift_fissure.png',
       'hd2d/mountain_backdrop.png', 'world/tower_dark.png', 'world/dark_spire.png', 'hd2d/eclipse_corona.png',
@@ -274,7 +274,9 @@ export class Prologue {
     this.thrain.setFlip(true);
     this.thrain.root.position.copy(this.thr.home);
     this.scene.add(this.thrain.root);
-    this.malakor = new FrameSprite(MALAKOR, { px: 0.038, offsetY: 34 });
+    this.malakor = new SheetSprite('boss_hd8/malakor.png', { hf: 12, vf: 24, px: 0.030, offsetY: 33 });
+    this.malakor.frame(0, 0);
+    this.malakor.show = (i) => { this.malakor.frame(i % 12, i >= 21 ? 16 : 0); };
     this.malakor.root.position.set(0, 0, -2.6);
     this.scene.add(this.malakor.root);
     this.chest = new THREE.PointLight(srgb(1.0, 0.96, 0.88), 0, 16, 1.2);
@@ -802,24 +804,31 @@ export class Prologue {
     const M = this.m, ms = this.malakor, mp = ms.root.position;
     M.hurtT = Math.max(0, M.hurtT - dt);
     if (this.stage >= 5 || M.state === 'explode') return;
-    if (M.hurtT > 0 && this.stage === 3 && M.state === 'chase') { ms.show(18); ms.tint(1.8, 0.7, 0.9); return; }
-    if (M.hurtT > 0) ms.tint(1.8, 0.7, 0.9); else ms.tint(1, 1, 1);
-    if (this.stage < 3) { ms.show(Math.floor(this.t * 2.5) % 2); return; }
-    M.stT -= dt; M.slamCd -= dt; M.chargeCd -= dt;
     const to = this.player.clone().sub(mp);
     const dist = to.length();
     const d2 = new THREE.Vector2(to.x, to.z).normalize();
-    if (['chase', 'windup_slash', 'windup_charge'].includes(M.state)) ms.setFlip(to.x < 0);
+    const mDir = dir8(to.x, to.z);
+    ms.setFlip(false);
+    if (M.hurtT > 0 && this.stage === 3 && M.state === 'chase') { ms.frame(9, 16 + mDir); ms.tint(1.8, 0.7, 0.9); return; }
+    if (M.hurtT > 0) ms.tint(1.8, 0.7, 0.9); else ms.tint(1, 1, 1);
+    if (this.stage < 3) { ms.frame(Math.floor(this.t * 6) % 12, mDir); return; }
+    M.stT -= dt; M.slamCd -= dt; M.chargeCd -= dt;
     switch (M.state) {
       case 'chase':
-        ms.show(2 + (Math.floor(this.t * 6.5) % 3));
-        if (dist > 2.2) { const d = to.clone().normalize(); mp.x = clamp(mp.x + d.x * 2.5 * dt, -7.2, 7.2); mp.z = clamp(mp.z + d.z * 2.5 * dt, -4.6, 4.4); }
+        if (dist > 2.2) {
+          const d = to.clone().normalize();
+          mp.x = clamp(mp.x + d.x * 2.5 * dt, -7.2, 7.2);
+          mp.z = clamp(mp.z + d.z * 2.5 * dt, -4.6, 4.4);
+          ms.frame(Math.floor(this.t * 11) % 12, 8 + mDir);
+        } else {
+          ms.frame(Math.floor(this.t * 7) % 12, mDir);
+        }
         if (M.slamCd <= 0) { M.state = 'windup_slam'; M.stT = 0.65; M.slamCd = 6.5; }
         else if (M.chargeCd <= 0 && dist > 3.2) { M.state = 'windup_charge'; M.stT = 0.48; M.chargeCd = 5; M.chargeDir.copy(to).normalize(); }
         else if (dist <= 2.7) { M.state = 'windup_slash'; M.stT = 0.52; }
         break;
       case 'windup_slash':
-        ms.show(M.stT > 0.25 ? 6 : 7); ms.tint(1.4, 0.75, 0.55);
+        ms.frame(M.stT > 0.25 ? 2 : 4, 16 + mDir); ms.tint(1.4, 0.75, 0.55);
         if (M.stT <= 0) {
           M.state = 'slash'; M.stT = 0.28;
           this.sfx('clang', -3, 0.68);
@@ -829,15 +838,18 @@ export class Prologue {
         }
         break;
       case 'slash':
-        ms.show(M.stT > 0.14 ? 8 : 9);
+        ms.frame(M.stT > 0.14 ? 6 : 8, 16 + mDir);
         if (M.stT <= 0) { M.state = 'recover'; M.stT = 0.7; }
         break;
-      case 'windup_charge':
-        ms.show(12); ms.tint(1.2, 0.55, 1.55);
+      case 'windup_charge': {
+        const cDir = dir8(M.chargeDir.x, M.chargeDir.z);
+        ms.frame(3, 16 + cDir); ms.tint(1.2, 0.55, 1.55);
         if (M.stT <= 0) { M.state = 'charge'; M.stT = 0.42; this.sfx('hiss', -3, 1.05); }
         break;
-      case 'charge':
-        ms.show(13 + (Math.floor(this.t * 12) % 2));
+      }
+      case 'charge': {
+        const cDir = dir8(M.chargeDir.x, M.chargeDir.z);
+        ms.frame(5 + (Math.floor(this.t * 12) % 3), 16 + cDir);
         mp.x = clamp(mp.x + M.chargeDir.x * 11.5 * dt, -7.4, 7.4);
         mp.z = clamp(mp.z + M.chargeDir.z * 11.5 * dt, -4.6, 4.6);
         if (Math.floor(this.t * 25) % 2 === 0) this.fx.ghost(ms, mp, [0.7, 0.3, 1.0, 0.42], 0.2);
@@ -848,8 +860,9 @@ export class Prologue {
         }
         if (M.stT <= 0) { M.state = 'recover'; M.stT = 0.72; }
         break;
+      }
       case 'windup_slam':
-        ms.show(6); ms.tint(0.95, 0.55, 1.6);
+        ms.frame(M.stT > 0.32 ? 2 : 4, 16 + mDir); ms.tint(0.95, 0.55, 1.6);
         if (M.stT <= 0) {
           M.state = 'slam'; M.stT = 0.35;
           this.sfx('hiss', -2, 0.8);
@@ -864,11 +877,11 @@ export class Prologue {
         }
         break;
       case 'slam':
-        ms.show(16);
+        ms.frame(6, 16 + mDir);
         if (M.stT <= 0) { M.state = 'recover'; M.stT = 0.9; }
         break;
       case 'recover':
-        ms.show(0);
+        ms.frame(0, mDir);
         if (M.stT <= 0) { M.state = 'chase'; M.stT = 0.5; }
         break;
       default: break;

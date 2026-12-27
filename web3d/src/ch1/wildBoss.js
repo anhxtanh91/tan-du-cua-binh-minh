@@ -13,10 +13,17 @@ export const beaten = (id) => !!SaveManager.flag(`wild_${id}`);
 export const quiet = (lair) => BOSSES.some((b) => b.lair === lair && beaten(b.id));
 const rgb = (l, a = 1) => new Color(l[0], l[1], l[2], a);
 
-/** Trùm của Chương 1 cộng thêm màu da, tốc độ, và hình người lấy từ bảng anim8 + bảng đánh 8 hướng boss_atk. */
+/** Trùm phụ / trùm ngoài đồng: dùng bảng boss_hd8 12×24 (đủ 8 hướng idle / đi / đánh + khung xương riêng cho từng trùm). */
 class Foe extends Boss {
   setup(h) {
     super.setup(h);
+    if (this.boss_id) {
+      const p8 = `res://assets/boss_hd8/${this.boss_id}.png`;
+      this._tex8 = load(p8);
+      Object.assign(this._spr, { texture: this._tex8, hframes: 12, vframes: 24, offset: new Vector2(0, 33), flip_h: false });
+      this._set_frame('idle', 0);
+      return;
+    }
     if (!this.sheet) return;
     this._base_tex = load(`res://assets/anim8/${this.sheet}.png`);
     const atkPath = `res://assets/boss_atk/${this.sheet}.png`;
@@ -24,8 +31,9 @@ class Foe extends Boss {
     Object.assign(this._spr, { texture: this._base_tex, hframes: 12, vframes: 16, offset: new Vector2(0, 27) });
     this._set_frame('idle', 0);
   }
-  /** Đi/chạy bằng anim8 8 hướng; khi gồng hoặc ra đòn (slam/cast) chuyển sang bảng boss_atk 8 hướng có vung vũ khí & chém thật. */
+  /** Ưu tiên bảng boss_hd8 12×24 (8 hướng idle / walk / attack riêng); rơi về anim8 + boss_atk nếu chưa có. */
   _set_frame(kind, i) {
+    if (this._tex8 != null) { super._set_frame(kind, i); return; }
     if (!this.sheet) { super._set_frame(kind, i); return; }
     const p = this.host._player.position, g = this.global_position, v = new Vector2(p.x - g.x, p.z - g.z);
     const dir = this.active ? this.host._vec_to_dir8(v) : 0;
@@ -43,15 +51,27 @@ class Foe extends Boss {
     }
   }
   tick(dt) {
-    if (this.sheet) this._spr.flip_h = false;
+    if (this._tex8 != null || this.sheet) this._spr.flip_h = false;
     super.tick(dt);
     if (!this.active) return;
+    if (this._tex8 != null) { this._spr.flip_h = false; return; }
     if (this.sheet) this._spr.flip_h = false;
     const m = this._spr.modulate, [r, g, b] = this.tint;
     this._spr.modulate = new Color(m.r * r * 1.1, m.g * g * 1.1, m.b * b * 1.1, m.a);
   }
-  /** Đứng chờ trong hang. */
-  idle(dt) { this._anim_t += dt; this._set_frame('idle', Math.floor(this._anim_t * 7)); this._spr.modulate = rgb(this.tint); }
+  /** Đứng chờ trong hang (8 hướng idle nhẹ nhàng). */
+  idle(dt) {
+    this._anim_t += dt;
+    this._moving = false;
+    if (this._tex8 != null) {
+      this._dir8 = 0;
+      this._set_frame('idle', Math.floor(this._anim_t * 7));
+      this._spr.modulate = Color.WHITE.copy();
+      return;
+    }
+    this._set_frame('idle', Math.floor(this._anim_t * 7));
+    this._spr.modulate = rgb(this.tint);
+  }
 }
 
 export class WildBosses {
@@ -66,9 +86,10 @@ export class WildBosses {
     const { c, R } = e, b = new Foe(), root = e.root = new Node3D(), w = R + 5;
     root.position = new Vector3(e.x, 0, e.z);
     this.h._zone_roots.village.add_child(root);
+    const hdPx = c.id === 'rang_bang' ? 0.044 : c.id === 'brakk' ? 0.036 : c.id === 'co_thu' || c.id === 'thach_tuong' ? 0.044 : 0.039;
     Object.assign(b, {
-      sheet: c.sheet, tint: c.tint, pace: c.speed, max_hp: c.hp, hp: c.hp, boss_name: c.name, px: c.px, dmg_mult: c.dmg, enrage_toast: c.mad, aura_color: rgb(c.glow), orb_albedo: rgb(c.orb), burst_color: rgb(c.glow), spike_modulate: rgb(c.spike ?? c.glow),
-      min_x: -w, max_x: w, min_z: -w, max_z: w, hazard_clamp: new Rect2(-w - 6, -w - 6, 2 * w + 12, 2 * w + 12), orb_bounds: w + 8, home_pos: new Vector3(0, 0, 0), hit_range: 2.3 + (c.px > 0.045 ? 0.4 : 0), sweep_radius: 2.6,
+      boss_id: c.id, sheet: c.sheet, tint: c.tint, pace: c.speed, max_hp: c.hp, hp: c.hp, boss_name: c.name, px: hdPx, dmg_mult: c.dmg, enrage_toast: c.mad, aura_color: rgb(c.glow), orb_albedo: rgb(c.orb), burst_color: rgb(c.glow), spike_modulate: rgb(c.spike ?? c.glow),
+      min_x: -w, max_x: w, min_z: -w, max_z: w, hazard_clamp: new Rect2(-w - 6, -w - 6, 2 * w + 12, 2 * w + 12), orb_bounds: w + 8, home_pos: new Vector3(0, 0, 0), hit_range: 2.3 + (hdPx > 0.04 ? 0.4 : 0), sweep_radius: 2.6,
     });
     b.spared = !!c.spare;
     b.gore = c.gore ?? 'máu';

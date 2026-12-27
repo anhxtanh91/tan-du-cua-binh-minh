@@ -11,7 +11,7 @@
 import {
   $add, $c, $float, $fmt, $get, $int, $mul, $sub, $t, BaseMaterial3D, Color, CylinderMesh, Dict, 
   GeometryInstance3D, MeshInstance3D, Node3D, OmniLight3D, Rect2, ResourceLoader, Signal, SphereMesh, Sprite3D, 
-  SpriteBase3D, StandardMaterial3D, TAU, Vector2, Vector3, clampf, deg_to_rad, load, move_toward, posmod, 
+  SpriteBase3D, StandardMaterial3D, TAU, Vector2, Vector2i, Vector3, clampf, deg_to_rad, load, move_toward, posmod, 
   randf_range,
 } from './gd.js';
 
@@ -66,8 +66,19 @@ export class Boss extends Node3D {
   _orbs = [];
   _spikes = [];
 
+  _tex8 = null;
+  _dir8 = 0;
+  _moving = false;
+
   setup(h) {
     this.host = $c(h);
+    const m = /assets\/(boss_lyra|boss_guardian|boss_clara)/.exec(this.tex_dir || '');
+    if (m) {
+      const p8 = `res://assets/boss_hd8/${m[1]}.png`;
+      if ($t(ResourceLoader.exists(p8))) {
+        this._tex8 = load(p8);
+      }
+    }
     for (const k of ['idle', 'cast', 'slam']) {
       let n = k === 'idle' ? 6 : 4;
       for (let i = 0, n1 = n; i < n1; i++) {
@@ -84,11 +95,18 @@ export class Boss extends Node3D {
       }
     }
     this._spr = new Sprite3D();
-    if (this._tex.idle.size() > 0) {
-      this._spr.texture = $c(this._tex.idle[0]);
+    if (this._tex8 != null) {
+      this._spr.texture = this._tex8;
+      this._spr.hframes = 12;
+      this._spr.vframes = 24;
+      this._spr.offset = new Vector2(0, 33);
+    } else {
+      if (this._tex.idle.size() > 0) {
+        this._spr.texture = $c(this._tex.idle[0]);
+      }
+      this._spr.offset = new Vector2(0, this.offset_y);
     }
     this._spr.pixel_size = this.px;
-    this._spr.offset = new Vector2(0, this.offset_y);
     this._spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST;
     // Không đổ bóng sáng tím lên thân để giữ màu nguyên bản của sprite
     this._spr.shaded = false;
@@ -180,7 +198,13 @@ export class Boss extends Node3D {
     let me = this.global_position.copy();
     let to_p = new Vector2(pp.x - me.x, pp.z - me.z);
     let dist = to_p.length();
-    if (Math.abs(to_p.x) > 0.3) {
+    if (this._tex8 != null) {
+      this._spr.flip_h = false;
+      if (dist > 0.15) {
+        this._dir8 = this.host._vec_to_dir8(to_p);
+      }
+      this._moving = false;
+    } else if (Math.abs(to_p.x) > 0.3) {
       this._spr.flip_h = to_p.x < 0;
     }
     this._update_hazards(delta);
@@ -191,18 +215,20 @@ export class Boss extends Node3D {
     this._aura.light_energy = (this.phase === 2 ? 2.1 : 1.4) + Math.sin(this._anim_t * 5) * 0.25;
     this._state_t += delta;
     if (this._state === 'idle') {
-      this._set_frame('idle', $int(this._anim_t * 7));
       if (this.root_t > 0) { // bị bùa E trói
+        this._set_frame('idle', $int(this._anim_t * 7));
         this.root_t -= delta;
         return;
       }
       // Trôi chậm về phía Kael
       if (dist > 1.8) {
+        this._moving = true;
         let spd = (this.phase === 2 ? 1.8 : 1.25) * this.pace;
         let mv = $mul($mul(to_p.normalized(), spd), delta);
         this.position.x = clampf(this.position.x + mv.x, this.min_x, this.max_x);
         this.position.z = clampf(this.position.z + mv.y, this.min_z, this.max_z);
       }
+      this._set_frame('idle', $int(this._anim_t * 7));
       this._cd -= delta;
       if (this._cd <= 0) {
         this._choose_attack(dist);
@@ -549,6 +575,25 @@ export class Boss extends Node3D {
   }
 
   _set_frame(kind, i) {
+    if (this._tex8 != null) {
+      if (this._spr.texture !== this._tex8) {
+        this._spr.texture = this._tex8;
+        this._spr.hframes = 12;
+        this._spr.vframes = 24;
+        this._spr.offset = new Vector2(0, 33);
+      }
+      this._spr.flip_h = false;
+      const d = ((this._dir8 % 8) + 8) % 8;
+      if (kind === 'idle') {
+        const row = this._moving ? (8 + d) : d;
+        const col = Math.floor(this._anim_t * (this._moving ? 11 : 7)) % 12;
+        this._spr.frame_coords = new Vector2i(col, row);
+      } else {
+        const col = kind === 'slam' ? [1, 4, 6, 9][posmod(i, 4)] : [2, 4, 7, 10][posmod(i, 4)];
+        this._spr.frame_coords = new Vector2i(col, 16 + d);
+      }
+      return;
+    }
     let arr = this._tex[kind];
     if (arr.is_empty()) {
       return;
