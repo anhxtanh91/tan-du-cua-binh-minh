@@ -1,6 +1,7 @@
 // Vật liệu dùng chung: texture pixel art (lọc nearest), cỏ chiếu theo toạ độ thế giới, sprite lay theo gió,
 // và lỗ nhìn xuyên (cây/vách che Kael thì thưa dần quanh Kael, thay cho việc làm mờ cả khối như bản Godot).
 import * as THREE from 'three';
+import { SOI, SOI_GLSL } from './engine/soi.js';
 
 export const BASE = './assets/';
 const loader = new THREE.TextureLoader();
@@ -176,7 +177,7 @@ export function waterMat(o = {}) {
     transparent: true,
     side: THREE.DoubleSide,
     uniforms: {
-      uTime: shared.uTime,
+      uTime: shared.uTime, ...SOI,
       deep: { value: lin(srgb(...(o.deep || [0.10, 0.28, 0.30]))) },
       shallow: { value: lin(srgb(...(o.shallow || [0.34, 0.58, 0.56]))) },
       foam: { value: lin(srgb(0.92, 0.97, 0.96)) },
@@ -192,6 +193,7 @@ export function waterMat(o = {}) {
       uniform float uTime, speed, edgeFoam, alphaMid, light;
       uniform vec3 deep, shallow, foam;
       varying vec2 vUv;
+      ${SOI_GLSL}
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
@@ -206,6 +208,7 @@ export function waterMat(o = {}) {
         c = mix(c, foam, max(streak * 0.55, bank * edgeFoam));
         c = floor(c * 14.0) / 14.0;
         gl_FragColor = vec4(c * light, mix(alphaMid, 0.98, bank));
+        gSoi = 0.8 * (1.0 - 0.8 * bank); gl_FragColor = soi_mix(gl_FragColor);
       }`,
   });
 }

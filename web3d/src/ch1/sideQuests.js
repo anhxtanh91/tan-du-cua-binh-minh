@@ -17,6 +17,7 @@ import { Haldor } from './haldor.js';
 import { SaveManager } from './saveManager.js';
 import { GS } from './gameState.js';
 import { SideEnemy } from './sideEnemy.js';
+import { duel } from './duel.js';
 import { Builders } from './builders.js';
 import { Woods } from './woodsMap.js';
 import { VillageLevels } from './villageLevels.js';
@@ -542,7 +543,7 @@ export class SideQuests extends GdObject {
       } else if (this.st('sq03') <= 1) {
         await this._sq03_wagon();
       } else if (this.sq('sq03') === 'SPARED_REFUGEES') {
-        await this.h._say([['Người Đàn Ông Tị Nạn', 'Cảm ơn anh... cả nhà tôi sẽ sống sót qua mùa đông này.']]);
+        await this.h._say([['Người Đàn Ông Tị Nạn', 'Hạt giống có vị tanh lắm, nhưng hai đứa nhỏ vẫn ăn. Từ đêm qua chúng nó sốt. Không ăn thì cũng chết đói... anh nhỉ?']]);
       } else {
         await this.h._say([['Người Đàn Ông Tị Nạn', 'Làm ơn hạ kiếm xuống!']]);
       }
@@ -558,6 +559,11 @@ export class SideQuests extends GdObject {
       return true;
     }
     return false;
+  }
+
+  /** Kael chọn trái ý người có mã id: đánh nhau với người ấy (duel.js). Trả về false nếu Kael bỏ chạy. */
+  duel(id, o) {
+    return duel(this.h, this.h._npc_dict(id), o);
   }
 
   // Bảng lựa chọn: mỗi lựa chọn là một câu Kael nói. Trả về chỉ số được chọn.
@@ -698,7 +704,11 @@ export class SideQuests extends GdObject {
   async _sq01_return() {
     this.h._face_each_other('garan_home');
     if (this.sq('sq01') === 'SPARED_FOREST') {
-      await this.h._say([['Kael', 'Ta đã tới hốc đá... nhưng ta không thể giết cả khu rừng để cứu một người.'], ['', 'Cậu bé Toby qua đời ngay trong đêm.'], ['', 'Garan đau đớn tột cùng, dập tắt lò rèn và đóng cửa tiệm rèn tại Làng Peacehaven vĩnh viễn, rồi rời bỏ làng ra đi.']]);
+      await this.h._say([['Kael', 'Ta đã tới hốc đá... nhưng ta không thể giết cả khu rừng để cứu một người.'], ['Thợ rèn Garan', 'Ngươi đã đứng ngay trước viên đá, rồi quay về tay không? Ngươi chọn mấy gốc cây thay cho con ta!']]);
+      if (!(await this.duel('garan_home', { name: 'Thợ rèn Garan', hp: 150, dmg: 13, speed: 2.4, toast: 'Garan vớ lấy cây búa rèn, lao vào Kael!' }))) {
+        return;
+      }
+      await this.h._say([['Thợ rèn Garan', 'Đánh ngã được ngươi thì Toby cũng đâu có khoẻ lại... Đi đi. Để ta ngồi với nó.'], ['', 'Cậu bé Toby qua đời ngay trong đêm.'], ['', 'Garan đau đớn tột cùng, dập tắt lò rèn và đóng cửa tiệm rèn tại Làng Peacehaven vĩnh viễn, rồi rời bỏ làng ra đi.']]);
     } else {
       if ($t(SaveManager.g('ch01_side/sq01_early', false))) {
         await this.h._say([['Thợ rèn Garan', 'Người lạ... Toby nhà ta dính sương độc từ Vết Nứt Balance hai đêm rồi, trong làng không ai còn thuốc...'], ['Thợ rèn Garan', 'Khoan đã... hơi ấm này... Thứ ngươi đang cầm là Đá Tâm Dương sao?! Các cụ kể chỉ có nó mới trung hòa được độc Hư Không!']]);
@@ -931,8 +941,12 @@ export class SideQuests extends GdObject {
         SaveManager.add_gold(150);
         await this.h._say([['Kael', '3 bao hạt giống đây.'], ['Thương nhân Bramwell', 'Tốt lắm. 150 Vàng của ngươi. Kho lương dự trữ của ta mở bán từ hôm nay.']]);
       } else {
+        await this.h._say([['Kael', 'Xe hàng đã cháy rụi.'], ['Thương nhân Bramwell', 'Cháy rụi?! Xe cháy mà áo ngươi không ám chút khói nào! Ngươi đem lúa của ta cho ai rồi?']]);
+        if (!(await this.duel('bram', { name: 'Thương nhân Bramwell', hp: 95, dmg: 9, speed: 2.5, toast: 'Bramwell rút con dao sau quầy, lao vào Kael!' }))) {
+          return true;
+        }
         SaveManager.s('ch01_side/bram_trade', false);
-        await this.h._say([['Kael', 'Xe hàng đã cháy rụi.'], ['Thương nhân Bramwell', 'Cháy rụi?! Vậy thì đừng mong ta bán cho ngươi thứ gì nữa!']]);
+        await this.h._say([['Thương nhân Bramwell', 'Thôi... thôi! Ta chịu. Nhưng từ nay đừng mong ta bán cho ngươi thứ gì nữa!']]);
       }
       this.set_st('sq03', 3);
       this.h._toast('Hoàn thành nhiệm vụ phụ: Kho Lương Thực Mùa Đông');
@@ -1154,7 +1168,13 @@ export class SideQuests extends GdObject {
     await this.h._say([['Dược Sĩ Soren', 'Hạ kiếm xuống đi, Kael! Nhìn kỹ thứ trong giỏ của ta đi — đó là rêu tử thi. Thảo dược sạch ngoài rừng chết hết rồi, không có thứ nấm mọc trên xác lạnh này, ta lấy gì để điều chế thuốc cầm máu cứu người trong làng?'], ['Dược Sĩ Soren', 'Cả lọ thuốc ngươi mua hôm qua cũng làm từ thứ này đấy! Nếu ngươi lôi ta ra quảng trường, bọn họ sẽ treo cổ ta ngay lập tức — và cả ngôi làng này sẽ chết dần vì nhiễm trùng. Ngươi chọn đi!']]);
     let k = await this._choose(['Người chết xứng đáng được yên nghỉ.', 'Cứ làm việc của ông đi, ta không thấy gì cả.']);
     if (k === 0) {
-      await this.h._say([['Kael', 'Người chết xứng đáng được yên nghỉ.'], ['', 'Kael giao nộp Soren cho Trưởng làng Maren. Soren bị xử tử sáng hôm sau vì tội xúc phạm mồ mả.'], ['Lão Mort', 'Nghĩa trang yên ổn rồi... 100 Vàng của ngươi đây.']]);
+      await this.h._say([['Kael', 'Người chết xứng đáng được yên nghỉ.'], ['Dược Sĩ Soren', 'Vậy thì ta không thể để ngươi bước ra khỏi nghĩa trang này.']]);
+      let won = await this.duel('soren_grave', { name: 'Dược Sĩ Soren', hp: 110, dmg: 11, speed: 2.6, windup: 0.8, cd: 2.4, hit: { kind: 'ném', shot: 'bào tử', range: 6.5, near: 2.5, r: 1.7, cloud: 2.5 }, toast: 'Soren ném lọ độc về phía Kael!' });
+      if (!won) {
+        this.h._cinematic_lock = false;
+        return;
+      }
+      await this.h._say([['Dược Sĩ Soren', 'Lấy ai cầm máu cho họ khi ta chết đây... Rồi các ngươi sẽ nhớ tới ta.'], ['', 'Kael giao nộp Soren cho Trưởng làng Maren. Soren bị xử tử sáng hôm sau vì tội xúc phạm mồ mả.'], ['Lão Mort', 'Nghĩa trang yên ổn rồi... 100 Vàng của ngươi đây.']]);
       this.set_sq('sq04', 'REPORTED_SOREN');
       SaveManager.set_flag('apothecary_shop_open', false);
       SaveManager.add_axis('light_zeal', 2);

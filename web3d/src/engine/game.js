@@ -6,6 +6,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { OctoShader } from '../post.js';
 import { shared } from '../materials.js';
+import { Echo } from './soi.js';
 import { UI } from './ui.js';
 
 export const Q = new URLSearchParams(location.search);
@@ -33,6 +34,7 @@ class Game {
     this.composer = new EffectComposer(renderer);
     this.renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
     this.composer.addPass(this.renderPass);
+    this.composer.addPass(this.echo = new Echo(this.composer, this.renderPass));      // cho mặt nước soi bóng
     this.composer.addPass(new OutputPass());
     this.post = new ShaderPass(OctoShader);
     this.composer.addPass(this.post);

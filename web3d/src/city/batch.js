@@ -2,14 +2,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { shared } from '../materials.js';
+import { wantSoi } from '../engine/soi.js';
 import { Props } from '../map/props.js';
+import { POOL, POOL_GLSL } from '../map/town.js';
 
 /** Vật liệu tự sáng: [độ sáng, luôn sáng]. Kính cửa sổ chỉ sáng khi trời tối và nhà có người thức. */
 const GLOW = { warm: 0.95, blue: 0.75, shop: 0.8, arched: 0.8, archwarm: 1, lancet: 0.8, rose: 0.9, wares: 0.7, potions: 0.8, books: 0.7, breadshelf: 0.7, jewels: 0.8, redpane: 1.1, redlamp: -1.2, lamp: -1.4, fire: -1.6, crystal: -0.75, paper: 0.8, 'kính lá': 0.95, 'kính tròn': 0.95, 'kính trăng': 0.7, 'dây sáng': -0.7, 'hoa chuông': -0.8, 'nấm sáng': -0.9, 'chữ elf': -1 };
 const TINTED = { roof: 1, slates: 1, wash: 2, clap: 2, 'nắp': 4, 'cụm lá': 1, 'cụm hoa': 1, 'mái lá': 1, straw: 1, fringestraw: 1 };
 
 export const night = { uNight: { value: 0 } };
-const PARS = 'varying vec3 vMat; varying vec3 vTint; varying vec3 vRoof; varying vec2 vMuv; varying float vLit; varying float vSign; varying float vHole; varying float vTop; varying vec3 vWp;';
+const PARS = 'varying vec3 vMat; varying vec3 vTint; varying vec3 vRoof; varying vec2 vMuv; varying float vLit; varying float vSign; varying float vHole; varying float vTop; varying vec3 vWp; varying float vPool;';
 
 /** Dựng một mẫu bằng Props rồi nén các đỉnh: vân thứ mấy, có tự sáng không, có nhận màu mái / màu tường riêng không. */
 export function bakeModel(fn, tex) {
@@ -22,7 +24,7 @@ export function bakeModel(fn, tex) {
   for (const { q, M } of k.spins) for (const [mat, list] of q.parts ?? []) for (const g of list) { g.applyMatrix4(M); if (!k.parts.has(mat)) k.parts.set(mat, []); k.parts.get(mat).push(g); }
   for (const [name, list] of k.parts) {
     const low = name.startsWith('thấp:'), mat = low ? name.slice(5) : name;
-    const plain = mat.startsWith('#') || mat === 'lamp', layer = tex.id(plain ? 'trắng' : mat === 'nắp' ? 'bigblock' : mat), base = plain ? new THREE.Color(mat === 'lamp' ? '#ffd88a' : mat) : null, glow = GLOW[mat] ?? 0;
+    const pool = mat.startsWith(POOL), plain = pool || mat.startsWith('#') || mat === 'lamp', layer = tex.id(plain ? 'trắng' : mat === 'nắp' ? 'bigblock' : mat), base = plain ? new THREE.Color(mat === 'lamp' ? '#ffd88a' : pool ? mat.slice(POOL.length) : mat) : null, glow = GLOW[mat] ?? 0;
     for (const g of list) {
       const n = g.attributes.position.count, C = g.attributes.color, N = g.attributes.normal, col = new Uint8Array(n * 4), nor = new Int8Array(n * 4), m = new Uint8Array(n * 4);
       for (let i = 0; i < n; i++) {
@@ -30,7 +32,8 @@ export function bakeModel(fn, tex) {
         if (base) { c[0] *= base.r; c[1] *= base.g; c[2] *= base.b; }
         for (let q = 0; q < 3; q++) col[i * 4 + q] = Math.min(255, Math.round(Math.sqrt(Math.max(0, c[q]) / 4) * 255));      // căn bậc hai để giữ nấc màu tối; tối đa gấp 4
         nor[i * 4] = Math.round(N.getX(i) * 127); nor[i * 4 + 1] = Math.round(N.getY(i) * 127); nor[i * 4 + 2] = Math.round(N.getZ(i) * 127);
-        m[i * 4] = layer; m[i * 4 + 1] = Math.round(Math.abs(glow) * 100); m[i * 4 + 2] = low ? (TINTED[mat] === 1 ? 5 : 6) : TINTED[mat] ?? (mat.startsWith('biển:') ? 3 : 0); m[i * 4 + 3] = glow < 0 ? (mat === 'fire' ? 2 : 1) : 0;
+        m[i * 4] = layer; m[i * 4 + 1] = pool ? 255 : Math.round(Math.abs(glow) * 100);      // 255: mặt nước
+        m[i * 4 + 2] = low ? (TINTED[mat] === 1 ? 5 : 6) : TINTED[mat] ?? (mat.startsWith('biển:') ? 3 : 0); m[i * 4 + 3] = glow < 0 ? (mat === 'fire' ? 2 : 1) : 0;
       }
       const o = new THREE.BufferGeometry();
       o.setAttribute('position', g.attributes.position); o.setAttribute('uv', g.attributes.uv);
@@ -47,7 +50,7 @@ const VERT = (depth) => (s) => {
   s.vertexShader = s.vertexShader
     .replace('#include <common>', `#include <common>\nattribute vec4 aCol; attribute vec4 aMat; attribute vec3 iTint; attribute vec3 iRoof; attribute vec3 iMisc; uniform float uTime; uniform float uNight;\nvarying vec3 vCol2; varying float vFire; varying float vFp; ${PARS}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vMat = vec3(aMat.x, aMat.y / 100.0, step(0.5, aMat.w)); vFire = step(1.5, aMat.w); vFp = instanceMatrix[3].x * 1.73 + instanceMatrix[3].z * 2.19 + position.x * 3.1; vMuv = uv; vCol2 = aCol.rgb * aCol.rgb * 4.0;
+      vPool = step(254.5, aMat.y); vMat = vec3(aMat.x, aMat.y / 100.0 * (1.0 - vPool), step(0.5, aMat.w)); vFire = step(1.5, aMat.w); vFp = instanceMatrix[3].x * 1.73 + instanceMatrix[3].z * 2.19 + position.x * 3.1; vMuv = uv; vCol2 = aCol.rgb * aCol.rgb * 4.0;
       vSign = step(2.5, aMat.z) * step(aMat.z, 3.5);
       vTint = aMat.z > 1.5 && aMat.z < 2.5 ? iTint : vec3(1.0); vRoof = (aMat.z > 0.5 && aMat.z < 1.5) || (aMat.z > 4.5 && aMat.z < 5.5) ? iRoof : vec3(1.0);
       vLit = step(fract(iMisc.x * 7.13 + floor(position.y * 0.45) * 0.37 + floor(position.x * 0.4) * 0.61), uNight);
@@ -123,6 +126,7 @@ export function cityMaterial(texture, o = {}) {
         float lum = max(tx.r, max(tx.g, tx.b));
         totalEmissiveRadiance += vMat.z > 0.5 ? diffuseColor.rgb * vMat.y * (vFire > 0.5 ? (0.85 + 0.65 * uNight) * fPulse : (0.35 + 0.95 * uNight)) : mix(tx.rgb, vec3(1.0, 0.5, 0.13) * lum, 0.86) * vMat.y * vLit * uNight * 0.8;`);
   };
+  wantSoi(m, `if (vPool > 0.5) { ${POOL_GLSL} }`);
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   d.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);

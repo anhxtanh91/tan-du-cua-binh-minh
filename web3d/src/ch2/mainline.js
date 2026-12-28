@@ -162,6 +162,11 @@ function orin(c) {
         await c.anim(0.9, (u) => { kid.lift = 0.62 - 0.55 * u; });
       };
       const fade = () => c.anim(2.2, (u) => { kid.lift = 0.07 + u * 2.6; const k = 1 - u * 0.95; kid.spr?.scale && (kid.spr.scale = new Vector3(k, k, k)); if (Math.random() < 0.3) c.burst({ x: kid.x + Math.random() - 0.5, y: o.y + 0.8 + u * 2.4, z: kid.z + 0.2 }, [0.45, 0.8, 1.4], 4, 0.7); R.lights.cage.light_energy = 2 * (1 - u); });
+      if (i !== 1) {      // thả bóng ma là trái ý Wystan
+        await c.say([K, i === 0 ? 'Không ai được sống nhờ tiếng khóc của nó.' : 'Ta sẽ thả nó ra. Lửa thì ta lo.'], [ORIN, 'Đụng vào sợi xích đó thì bước qua xác ta! Ta mù chứ tay ta chưa yếu!']);
+        await h._return_shot(); await c.duel('orin', { name: ORIN, hp: 135, dmg: 12, speed: 2.5, stay: true, toast: 'Wystan vung cây gậy sắt, lao vào Kael!' });
+        await c.say([ORIN, 'Khụ... ngươi không biết mình đang làm gì đâu...']);
+      }
       if (i === 0) {
         await free(); await c.say([GHOST, 'Cảm ơn... ấm quá...']); await fade();
         await c.say([ORIN, 'Không... không! Đám đá ngầm... ngươi giết hết họ rồi!']);

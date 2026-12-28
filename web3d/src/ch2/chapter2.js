@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Color, Dict, Rect2, Vector2, Vector3 } from '../ch1/gd.js';
 import { SaveManager as S } from '../ch1/saveManager.js';
+import { duel } from '../ch1/duel.js';
 import { Actor, dist } from '../map/actor.js';
 import { shiftOf, spots } from '../map/spots.js';
 import { MQ, at, g, opened, outcome, route, s } from './quest.js';
@@ -192,6 +193,8 @@ export class Chapter2 {
   /** Câu Kael chọn nói, trả về số thứ tự. */
   /** Bảng lựa chọn y như Chương 1: tên Kael, nằm dưới màn hình, mỗi dòng là một câu Kael nói. Trả về số thứ tự. */
   ask(...opts) { return this.h._side._choose(opts); }
+  /** Kael chọn trái ý người có mã id: đánh nhau với người ấy, xem ch1/duel.js. */
+  async duel(id, o) { const c = this.cast.find((q) => q.id === id), was = c.acting; c.acting = true; try { return await duel(this.h, c.a, o); } finally { c.acting = was; } }
   anim(dur, f) { return new Promise((done) => this.anims.push({ t: 0, dur, f, done })); }
   wait(t) { return this.anim(t, () => {}); }
   sfx(k, db = -6, pitch = 1) { this.h._play_sfx(k, db, pitch); }

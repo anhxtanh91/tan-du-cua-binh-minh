@@ -118,9 +118,13 @@ export class Haldor extends GdObject {
       this.hook.show();
       let n = await side._choose(['Cho Haldor xem cả Mảnh Vảy Đen', 'Giấu chiếc vảy, chỉ kể chuyện con quái']);
       if (n === 0) {
-        await this.h._say([['Kael', 'Không chỉ có giáp đâu, tôi còn đánh bắt được thứ này dưới suối.'], ['Haldor', 'Quả nhiên... thứ bóng tối ngoài biển đang lan ngược vào đất liền rồi. Ta không còn trẻ để cầm gươm nữa, nhưng ta biết cách sống sót.'], ['Haldor', 'Cầm lấy thứ này đi, khi nào ra tới Bến Cảng, chắc chắn ngươi sẽ cần nó.'], ['Haldor', 'Đừng vào trấn. Ngay trước cổng Dawnlight, rẽ xuống bờ suối rồi men theo rừng về đông. Qua cầu là tới cảng. Hải đăng ở phía đông bến.']]);
+        await this.h._say([['Kael', 'Không chỉ có giáp đâu, tôi còn đánh bắt được thứ này dưới suối.'], ['Haldor', 'Đưa ta coi nào... Á! Nó cắn vào tay ta!'], ['', 'Hai ngón tay Haldor đen lại, mất hết cảm giác. Kael áp tay trái lên, rút phần độc còn lại sang mình.'], ['Haldor', 'Hai ngón này coi như bỏ. Thứ bóng tối ngoài biển đang lan ngược vào đất liền rồi. Ta không cầm gươm được nữa, nhưng ta biết cách sống sót.'], ['Haldor', 'Cầm lấy thứ này đi, khi nào ra tới Bến Cảng, chắc chắn ngươi sẽ cần nó.'], ['Haldor', 'Đừng vào trấn. Ngay trước cổng Dawnlight, rẽ xuống bờ suối rồi men theo rừng về đông. Qua cầu là tới cảng. Hải đăng ở phía đông bến.']]);
       } else {
-        await this.h._say([['Kael', 'Chỉ là một con quái sông hoang thôi, tôi xử lý rồi. Chắc đám lính đánh rơi đồ khi đi tuần.'], ['Haldor', 'Ngươi không giỏi nói dối đâu, nhóc ạ. Nhưng thôi, ta cũng chẳng ép. Ít nhất ngươi đã dọn sạch dòng suối giúp ta. Cầm ít tiền đi đường này.']]);
+        await this.h._say([['Kael', 'Chỉ là một con quái sông hoang thôi, tôi xử lý rồi. Chắc đám lính đánh rơi đồ khi đi tuần.'], ['Haldor', 'Ngươi không giỏi nói dối đâu, nhóc ạ. Cả làng uống nước con suối này. Thứ ngươi giấu trong áo, bỏ ra đây!']]);
+        if (!(await side.duel('haldor', { name: 'Haldor', hp: 100, dmg: 10, speed: 2.4, toast: 'Haldor vớ lấy mái chèo, lao vào Kael!' }))) {
+          return;
+        }
+        await this.h._say([['Haldor', 'Hà... già rồi, vung mái chèo cũng hụt hơi. Ta chẳng ép nữa. Ít nhất ngươi đã dọn sạch dòng suối giúp ta. Cầm ít tiền đi đường này.']]);
       }
       await this.h._say([['Haldor', 'Lưỡi câu này ta vừa mài xong. Thử ngay khúc suối này đi. Có cá thì đem về đây, ta mua.']]);
       this.reward(n);
@@ -131,7 +135,8 @@ export class Haldor extends GdObject {
           this.sell();
         }
       } else {
-        await this.h._say([['Haldor', 'Có nước là có cá. Suối làng, suối rừng, chỗ nào cũng thả câu được. Đợi phao chìm rồi hẵng giật nhé.']]);
+        if (side.sq(KEY) === 'HIDE') await this.h._say([['Haldor', 'Từ hôm nọ ta không dám uống nước suối nữa. Cá thì ta vẫn mua, nhưng chỉ trả bảy phần giá. Cá của kẻ nói dối, ai biết bắt ở đâu.']]);
+        else await this.h._say([['Haldor', 'Có nước là có cá. Suối làng, suối rừng, chỗ nào cũng thả câu được. Đợi phao chìm rồi hẵng giật nhé.']]);
       }
     }
     this.h._sync_hud();
@@ -150,6 +155,7 @@ export class Haldor extends GdObject {
     SaveManager.give_item('steel_hook', true);
     if (n === 0) {
       SaveManager.take_item('black_scale');
+      SaveManager.add_rot(3); // độc của chiếc vảy Kael rút từ tay Haldor
       SaveManager.give_item('survival', true);
       if (side.apiary.remaining > 0) {
         side.apiary.normal_hp += 15;
@@ -161,11 +167,11 @@ export class Haldor extends GdObject {
     } else {
       SaveManager.add_gold(35);
     }
-    this.h._toast((n === 0 ? 'Bí Kíp Sinh Tồn • +15 HP tối đa' : '+35 vàng') + ' • Mở câu cá');
+    this.h._toast((n === 0 ? 'Bí Kíp Sinh Tồn • +15 HP tối đa • Mục rữa +3' : '+35 vàng') + ' • Mở câu cá');
   }
 
   fish_price() {
-    return bagPrice();
+    return Math.round(bagPrice() * (this.q.get_ref().sq(KEY) === 'HIDE' ? 0.7 : 1)); // giấu chiếc vảy thì Haldor không còn tin Kael, ép giá
   }
 
   sell() {

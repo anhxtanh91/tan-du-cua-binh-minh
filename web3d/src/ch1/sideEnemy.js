@@ -44,6 +44,7 @@ export class SideEnemy extends Node3D {
   _label = null;
   root_t = 0; // giây còn bị trói
   gore = 'máu'; // chảy máu gì khi bị chém (engine/gore.js)
+  yields = false; // hết máu thì chịu thua chứ không chết (duel.js)
   boss = false; // trùm: gục bằng đòn kết liễu
   // các loài có đòn riêng (map/mobs.js)
   rows = 16; // 24: tờ hình ô 80 px, có thêm tám hàng ra đòn
@@ -147,6 +148,12 @@ export class SideEnemy extends Node3D {
     }
     this.host._spawn_hit_burst_3d($add(me, new Vector3(0, 0.9, 0)), new Color(1.45, 1.18, 0.68, 1), 2.1, new Color(1, 0.80, 0.36), 10);
     this.host._on_hit(me, amount);
+    if (this.hp <= 0 && this.yields) {
+      this.dead = true;
+      this._bar.root.visible = false;
+      this.host._play_sfx('clang', -4, 0.6);
+      return true;
+    }
     if (this.hp <= 0) {
       this._dying = 0.5;
       this._bar.root.visible = false;

@@ -199,6 +199,7 @@ export class Chapter1 {
     const h = this.host, free = this.free();
     if (free && this.horses.race && (e.code === 'Escape' || e.code === 'KeyM')) return;      // đang đua thì không mở menu
     if (free && (e.code === 'Escape' || e.code === 'KeyM')) { this.hud.open_game_menu('map'); return; }
+    if (e.code === 'KeyF' && h._side.fight_on) return;      // đang đánh nhau với nhân vật hay trùm nhiệm vụ thì không bắt chuyện, không ra khỏi phòng
     if (e.code === 'KeyF' && free && this.ch2.near) { e.stopImmediatePropagation(); this.ch2.act(); return; }
     if (e.code === 'KeyF' && free && this.gates.near) { e.stopImmediatePropagation(); this.gates.act(); return; }
     if (e.code === 'KeyF' && free && this.harbour.near) { e.stopImmediatePropagation(); this.harbour.act(); return; }
@@ -225,7 +226,7 @@ export class Chapter1 {
   openEditor(now) {
     if (now) { this.build(); return; }
     const h = this.host, out = h.OUTDOOR_ZONES.includes(h._cur_zone);
-    if (out && !h._cinematic_lock && !this.hud.is_busy() && !this.fishing.visible && !tree.paused) { if (this.horses.busy) { this.g.ui.toast('Xuống ngựa rồi ấn F2 để vào chế độ xây dựng'); return; } Voyage.field = null; this.build(); return; }
+    if (out && !h._cinematic_lock && !h._side.fight_on && !this.hud.is_busy() && !this.fishing.visible && !tree.paused) { if (this.horses.busy) { this.g.ui.toast('Xuống ngựa rồi ấn F2 để vào chế độ xây dựng'); return; } Voyage.field = null; this.build(); return; }
     // chưa vào truyện (đang xem mở đầu) thì mở thẳng làng để xây; đang chơi dở thì không bỏ ngang
     if (SaveManager.quest('MQ_01_ROTTING_PRAYER') === 'LOCKED' && !out) { this.g.edit(); return; }
     this.g.ui.toast(out ? 'Xong cảnh này rồi ấn F2 để vào chế độ xây dựng' : 'Ra ngoài trời rồi ấn F2 để vào chế độ xây dựng');
@@ -295,7 +296,7 @@ export class Chapter1 {
     this.hud.update(dt);
     // việc ở xưởng tàu đứng trước nhãn câu cá: chỗ nào gần nước cũng câu được
     const ask = [this.ch2, this.gates, this.harbour, this.horses, this.towns, this.summits, this.realm].find((q) => q.near);
-    if (ask && (ask === this.ch2 || ask === this.gates || ask === this.harbour || ask === this.horses || !this.hud.head_prompt.visible)) ask.prompt();
+    if (ask && !h._side.fight_on && (ask === this.ch2 || ask === this.gates || ask === this.harbour || ask === this.horses || !this.hud.head_prompt.visible)) ask.prompt();
     const where = out && !this.harbour.voyage ? this.towns.region(pos) ?? placeAt(pos) : null;
     if (where && where !== this.where) this.g.ui.showRegion(where);
     this.where = where;
