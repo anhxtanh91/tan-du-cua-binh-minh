@@ -92,11 +92,11 @@ def main():
     is_blaze = on & (s < 0.22) & (lum > 0.62) & (xx > 142) & (xx < 208) & (yy > 34) & (yy < 152) & ~is_shine
     # Dark velvety nose/muzzle tip around nostrils & lips
     is_muzzle = on & (s < 0.38) & (lum < 0.68) & (xx > 152) & (yy > 106) & ~is_ink & ~is_blaze
-    # Dark flowing mane & forelock ONLY (exclude eye pocket and jaw-crease shadow!)
-    neck_mane_edge = np.where(yy < 56, 174, np.where(yy < 92, 122, 114))
+    # Dark flowing mane & forelock ONLY (exclude eye pocket, jaw-crease shadow, and neck sliver!)
+    neck_mane_edge = np.where(yy < 54, 206, np.where(yy < 92, 122, np.where(yy < 118, 102, 92)))
     is_mane = on & ~is_ink & ~is_eye & ~eye_box & ~is_blaze & ~is_muzzle & (xx < neck_mane_edge) & (yy < 160) & (
         ((s < 0.46) & (lum < 0.38))
-        | ((lum < 0.30) & (xx < 126))
+        | ((lum < 0.30) & (xx < neck_mane_edge))
     )
     # Inner ear soft shade
     is_ear = on & ~is_ink & ~is_mane & (yy < 40) & (xx > 118) & (xx < 168) & (s < 0.50) & (lum < 0.52)
