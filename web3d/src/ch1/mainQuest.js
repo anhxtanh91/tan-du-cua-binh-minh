@@ -11,7 +11,7 @@
 // apply_atmosphere(), region_name(), npc_marker(), objective(), curtain(), collect_herb(), run_aftermath().
 import {
   $add, $c, $consts, $float, $fmt, $in, $int, $iter, $mul, $str, $sub, $t, CollisionObject3D, CollisionShape3D, 
-  Color, Dict, Environment, GdObject, Node, Node3D, OmniLight3D, Sprite3D, SpriteBase3D, StandardMaterial3D, 
+  Color, Dict, Environment, GdObject, Node, Node3D, OmniLight3D, Rect2, Sprite3D, SpriteBase3D, StandardMaterial3D, 
   Tween, Vector2, Vector3, clampf,
 } from './gd.js';
 import { flip3 } from '../map/flip.js';
@@ -26,7 +26,16 @@ const MQ = 'MQ_01_ROTTING_PRAYER';
 const WITNESSES = ['hanna', 'elder_f', 'fenn', 'rolf', 'bram'];
 const NEED_WITNESSES = 4;
 // Thứ tự thắp nến: hành trình Mặt Trời — mọc (Đông), đứng bóng (Nam), lặn (Tây), nửa đêm (Bắc)
-const CANDLE_ORDER = ['w', 's', 'e', 'n'];     // khung hình soi gương (engine/mirror.js): giá nến tên 'w' nay đứng ở phía Tây
+const CANDLE_ORDER = ['w', 's', 'e', 'n'];     // khung hình soi gương (engine/mirror.js): giá nến tên 'w' nay đứng ở phía Đông
+// Thắp sai cả lượt thì bị phạt, lần sau nặng hơn lần trước: mất mấy phần máu, những xác nào chui lên (chỗ đứng trong Tầng Một).
+const CORPSE = { display_name: 'Xác Sống Hầm Mộ', sheet_path: 'res://assets/anim8/thrall.png', tint: [0.72, 0.66, 0.86], max_hp: 70, dmg: 10, speed: 2.4 };
+const KEEPER = { display_name: 'Kẻ Canh Mộ', sheet_path: 'res://assets/anim8/knight.png', tint: [0.62, 0.52, 0.78], max_hp: 170, dmg: 15, speed: 2.2, windup_t: 0.55 };
+const WRATH = [
+  { hurt: 0.2, foes: [[CORPSE, -3, -2.2], [CORPSE, 3, -2.2]] },
+  { hurt: 0.3, foes: [[CORPSE, -3, -2.2], [CORPSE, 3, -2.2], [CORPSE, -3, 2]] },
+  { hurt: 0.4, foes: [[CORPSE, -3, -2.2], [CORPSE, 3, -2.2], [KEEPER, 0, -2]] },
+];
+const DOWN_GOLD = 0.2;      // gục trong lúc bị phạt: rơi mấy phần vàng
 const NOON_FROM = 660;
 const NOON_TO = 780;
 const PAGES = new Dict({ '1': [['Trang nhật ký rách', '"Ngày 1. Họ gọi ta là Nữ Tu, dù ta chỉ là con gái của người giữ đền. Mẹ ta nói dòng máu nhà ta mang một lời thề cũ: giữ ánh sáng cho nơi nào cần đến nó."'], ['Trang nhật ký rách', '"Peacehaven cần đến nó. Lũ quỷ đã ăn hết đàn cừu nhà Fenn và lính tuần không về nữa."']], '2': [['Trang nhật ký rách', '"Ngày 6. Trưởng làng Maren mang tới một khối pha lê đào được dưới chân tháp canh đổ. Ông ấy nói chỉ có ta mới khiến nó phát sáng."'], ['Trang nhật ký rách', '"Ta đặt tay lên. Vòm sáng vàng trùm kín cả làng. Mọi người reo hò. Ta đã không hỏi cái giá."']], '3': [['Trang nhật ký rách', '"Ngày 9. Pha Lê mờ dần. Nó đòi sự sống. Một con hươu ngoài rừng... rồi không còn đủ nữa."'], ['Trang nhật ký rách', '"Maren dẫn xuống người lữ hành đầu tiên. Ta đã khóc suốt đêm. Đêm sau, ta không khóc nữa."']] });
@@ -40,6 +49,8 @@ export class MainQuest extends GdObject {
   h = null;
   _candles = new Dict(); // id -> {flame, light}
   _candle_seq = [];
+  _wrath = []; // xác chui lên vì thắp sai nến
+  _falling = false;
   _hooded = null;
   _hood = new Dict(); // trạng thái bám theo
   _ramp = null;
@@ -239,7 +250,7 @@ export class MainQuest extends GdObject {
     } else if (id === 'mq_f1_down') {
       return $t(this.g('f1_solved', false));
     } else if (id === 'mq_candle_e' || id === 'mq_candle_s' || id === 'mq_candle_w' || id === 'mq_candle_n') {
-      return !$t(this.g('f1_solved', false)) && !this._candle_seq.includes(id.substr(10));
+      return !$t(this.g('f1_solved', false)) && !this._candle_seq.includes(id.substr(10)) && this._candle_seq.length < CANDLE_ORDER.length && !this._wrath.length;
     } else if (id === 'mq_f2_door') {
       return $t(this.g('f2_cleared', false));
     }
@@ -453,21 +464,16 @@ export class MainQuest extends GdObject {
   }
 
   async _read_plaque() {
-    await this.h._say([['Dòng chữ khắc trên bệ đá', '"Kẻ nào muốn đi xuống, hãy thắp lại hành trình của Mặt Trời:"'], ['Dòng chữ khắc trên bệ đá', '"Nơi nó thức dậy, nơi nó đứng cao nhất, nơi nó ngã xuống... và nơi nó ngủ say."'], ['Kael', 'Mặt trời mọc ở phương Đông, đứng bóng về phương Nam, lặn ở phương Tây... và nửa đêm thì nằm khuất ở phương Bắc.']]);
+    await this.h._say([['Dòng chữ khắc trên bệ đá', '"Kẻ nào muốn đi xuống, hãy thắp lại hành trình của Mặt Trời:"'], ['Dòng chữ khắc trên bệ đá', '"Nơi nó thức dậy, nơi nó đứng cao nhất, nơi nó ngã xuống... và nơi nó ngủ say."'], ['Dòng chữ khắc trên bệ đá', '"Kẻ nào thắp sai sẽ đánh thức những người đang nằm lại nơi đây."']]);
   }
 
   async _light_candle(cid) {
     this._candle_seq.push(cid);
     this.h._play_sfx('horn', -12, 1.8);
     this.refresh();
-    let i = this._candle_seq.size() - 1;
-    if (CANDLE_ORDER[i] !== cid) {
-      await this.h.get_tree().create_timer(0.5).timeout;
-      this._candle_seq.clear();
-      this.h._play_sfx('hiss', -4, 0.9);
-      this.h._flash(new Color(0.25, 0.15, 0.40, 0.45), 0.4);
-      this.refresh();
-      this.h._toast('Một luồng gió lạnh thổi tắt tất cả ngọn nến. Sai thứ tự rồi.');
+    if (this._candle_seq.size() < CANDLE_ORDER.size()) return;      // thắp đủ bốn ngọn mới biết đúng sai, để không dò được từng ngọn
+    if (CANDLE_ORDER.some((c, i) => c !== this._candle_seq[i])) {
+      await this._candle_wrath();
       return;
     }
     if (this._candle_seq.size() === CANDLE_ORDER.size()) {
@@ -482,6 +488,60 @@ export class MainQuest extends GdObject {
       await this.h._say([['Kael', 'Bốn ngọn nến cháy sáng cùng lúc. Cánh cửa đá phía Bắc rùng mình trượt sang bên...']]);
       this.h._sync_hud();
     }
+  }
+
+  async _candle_wrath() {
+    const n = this.g('f1_wrong', 0), { hurt, foes } = WRATH[Math.min(n, WRATH.length - 1)], h = this.h;
+    this.sset('f1_wrong', n + 1);
+    h._cinematic_lock = true;
+    await h.get_tree().create_timer(0.7).timeout;
+    this._candle_seq.clear();
+    h._play_sfx('hiss', -2, 0.7);
+    h._flash(new Color(0.3, 0.05, 0.38, 0.6), 0.6);
+    h._shake(0.4, 0.6);
+    h._p_hp = Math.max(1, h._p_hp - h._p_max_hp * hurt);
+    h._p_hurt_t = 0.22;
+    for (const [{ tint, ...cfg }, x, z] of foes) {
+      const e = h._side._spawn_enemy('crypt_f1', 'xác thắp sai', new Dict({ ...cfg, tint: new Color(...tint), gold_drop: 0, aggro: 16, leash: 16, bar_color: new Color(0.7, 0.35, 0.95), bounds: new Rect2(-5.6, -4.2, 11.2, 8.6) }), new Vector3(x, 0, z));
+      e.died.connect(() => this._wrath_died());
+      this._wrath.push(e);
+    }
+    this.refresh();
+    h._sync_hud();
+    h._toast('Bốn ngọn nến phụt tắt. Nắp quan tài đá bật tung...');
+    h._cinematic_lock = false;
+  }
+
+  _wrath_died() {
+    if (this._wrath.some((e) => !e.dead)) return;
+    this._clear_wrath();
+    this.h._toast('Hầm mộ lặng trở lại. Bốn giá nến vẫn nguội lạnh.');
+  }
+
+  _clear_wrath() {
+    const list = this.h._side._enemies;
+    for (let i = list.length - 1; i >= 0; i--) if (this._wrath.includes(list[i].node)) list.splice(i, 1);
+    for (const e of this._wrath) e.queue_free();
+    this._wrath = [];
+  }
+
+  /** Cạn máu trong lúc bị phạt: ngất đi, tỉnh lại trên nhà thờ, mất một phần vàng, phải thắp lại từ đầu. */
+  async _wrath_down() {
+    const h = this.h;
+    this._falling = true;
+    h._cinematic_lock = true;
+    h._play_sfx('hiss', -2, 0.5);
+    h._flash(new Color(0.25, 0, 0.08, 0.92), 1.2);
+    await h.get_tree().create_timer(0.8).timeout;
+    this._clear_wrath();
+    const lost = Math.floor(SaveManager.g('kael_status/gold', 0) * DOWN_GOLD);
+    if (lost > 0) SaveManager.add_gold(-lost);
+    h._p_hp = Math.round(h._p_max_hp * 0.3);
+    h._p_dir_idx = 0;
+    await h._enter_zone('church', new Vector3(0, 0.05, -4.6), true);
+    h._sync_hud();
+    await h._say([['Kael', '(Tỉnh lại trên nền đá nhà thờ, vạt áo rách toạc) Chúng lôi mình lên tận đây... Lần sau phải nghĩ cho kỹ rồi hãy châm lửa.']]);
+    this._falling = false;
   }
 
   async _read_page(n) {
@@ -616,7 +676,7 @@ export class MainQuest extends GdObject {
         return 'Chờ tới đêm (22:00) rồi mở cửa hầm sau tấm rèm Nhà Thờ';
       }
       if (this.h._cur_zone === 'crypt_f1') {
-        return 'Hầm Mộ Tầng Một: thắp nến theo dòng chữ khắc trên bệ đá';
+        return 'Hầm Mộ Tầng Một: tìm cách mở cánh cửa đá';
       }
       if (this.h._cur_zone === 'crypt_f2') {
         return !$t(this.g('f2_cleared', false)) ? 'Hầm Mộ Tầng Hai: hạ lũ quái canh mộ, tìm lối vào phòng trong' : 'Đi qua cửa đá vào phòng trong';
@@ -796,6 +856,7 @@ export class MainQuest extends GdObject {
   }
 
   tick(delta) {
+    if (this._wrath.length && !this._falling && this.h._p_hp <= 1 && this.h._cur_zone === 'crypt_f1') this._wrath_down();
     this._tick_hood(delta);
     this._tick_ledger();
     if (this._slope && (this._fit_t = (this._fit_t ?? 0) - delta) < 0) { this._fit_t = 1; if (this.h._cur_zone === 'cliff') this._fit_ramp(); }

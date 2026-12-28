@@ -53,6 +53,11 @@ Từ Chương 3 trở đi.
 - Đồ bám vách (`src/map/crags.js`): dây leo, rễ, rêu rủ từ mép; đá nhô, thông lùn, nấm, tổ chim, tinh thể, hang nhỏ mọc từ mặt vách; bụi và đá ở chân, ở mép. Có trên cả đồi đắp lẫn vách cao nguyên. Như lớp hoa cỏ, nó không ghi vào bản đồ mà tự mọc theo hình vách, nên đắp đồi hay sửa cao độ trong F2 thì mọc lại theo. Hình vẽ bằng `tools/gen_cliff.py`.
 - Cảnh trên đồi (`src/map/knolls.js`, cờ `doi` trong `settle.js`): mỗi đỉnh đồi một cảnh trong `TOPS` (tháp canh, trại thợ săn, vòng đá, gốc anh đào…), cây trên thềm, đá tảng dưới chân đồi và chân vách. Đặt một lần vào chỗ trống, chừa đường, nước, chỗ ra quái, lối leo và thành phố; sau đó là vật bình thường của F2.
 
+## Câu đố thắp nến (Hầm Mộ Tầng Một)
+
+- `CANDLE_ORDER` trong `src/ch1/mainQuest.js`: Đông, Nam, Tây, Bắc. Manh mối duy nhất là chữ khắc trên bệ đá: Kael không giải hộ, giá nến không ghi phương hướng, thắp đủ bốn ngọn mới biết đúng sai.
+- Thắp sai thì bị phạt theo bảng `WRATH`, nặng dần theo số lần sai (`f1_wrong` trong bản lưu): mất máu và xác sống chui lên, hạ hết chúng mới thắp lại được. Cạn máu thì ngất, tỉnh lại trên nhà thờ, mất 20% vàng (`DOWN_GOLD`).
+
 ## Chế độ xây dựng (F2)
 
 - Mở bằng F2 khi đang ở ngoài trời, F2 ở màn hình đầu, hoặc `?scene=chapter1&edit`. Mã ở `src/editor/` (giao diện) và `src/map/` (vật thể, địa hình, quái, lưu).
