@@ -156,7 +156,7 @@
  },
  "deer": {
   "cols": 12,
-  "rows": 1,
+  "rows": 8,
   "anims": {
    "stand": [
     0,

@@ -14,7 +14,7 @@ export const ANIMAL_SHEETS = [
   ...DOGS.map((c) => `hd2d/animals/dog_${c}.png`), 'hd2d/animals/cat_grey.png', 'hd2d/animals/cat_orange.png',
   'hd2d/animals/squirrel.png', 'hd2d/animals/sparrow.png', ...['rabbit', 'deer', 'stag', 'duck', 'butterfly'].map((n) => `hd2d/animals/${n}.png`),
 ];
-const PX = { dog: 0.019, cat: 0.035, squirrel: 0.03, sparrow: 0.028, rabbit: 0.026, deer: 0.036, duck: 0.03, butterfly: 0.02 }; // dân làng là 0.035
+const PX = { dog: 0.019, cat: 0.035, squirrel: 0.03, sparrow: 0.028, rabbit: 0.026, deer: 0.025, duck: 0.03, butterfly: 0.02 }; // dân làng là 0.035
 // hàng của sheet theo góc nhìn: S (mặt về người chơi), E, N; hướng tây lật ngang
 const DIR_E = 1;
 
@@ -47,9 +47,15 @@ class Critter {
     if (this.anim !== name) { this.anim = name; this.at = 0; }
   }
 
-  /** Quay theo véc-tơ (x sang phải, z về phía người xem); có trễ để không nhấp nháy ở ranh giới hai hướng. */
+  /** Quay theo véc-tơ (x sang phải, z về phía người xem); sheet 8 hướng thì chọn đúng hàng, không lật. */
   face(x, z) {
     if (Math.hypot(x, z) < 1e-3) return;
+    if (this.rows === 8) {
+      // thứ tự hàng trùng anim8 / crowd.js: 0=S, 1=SW, 2=W, 3=NW, 4=N, 5=NE, 6=E, 7=SE
+      this.dir = [0, 7, 6, 5, 4, 3, 2, 1][((Math.round(Math.atan2(x, z) / (Math.PI / 4)) % 8) + 8) % 8];
+      this.spr.setFlip(false);
+      return;
+    }
     const a = Math.atan2(z, Math.abs(x)), lim = this.dir === DIR_E ? 1.0 : 0.75; // góc lệch khỏi phương ngang
     this.dir = a > lim ? 0 : a < -lim ? 2 : DIR_E;
     if (Math.abs(x) > 0.02 * Math.hypot(x, z)) this.spr.setFlip(x < 0);

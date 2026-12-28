@@ -21,6 +21,15 @@ const SHEETS = {
   // người Elf: hình nền của dân thường, thêm tai nhọn và tóc dài khi nạp (elven)
   elf_m: { from: 'farmer', elf: 6, neck: 41, acts: ['hammer', 'hoe', 'lift', 'chop', 'talk', 'sit', 'eat', 'doze', 'sweep', 'hawk', 'stir', 'lamp', 'draw_water', 'wave', 'stretch', 'read'] }, elf_f: { from: 'hanna', elf: 3, neck: 41, acts: ['sweep', 'draw_water', 'talk', 'knit', 'sit', 'hawk', 'wave', 'eat', 'water', 'stir', 'pray', 'doze', 'stretch', 'lift', 'read', 'hoe'] },
   elf_girl: { from: 'girl', elf: 2, neck: 46, acts: ['play', 'wave', 'sit', 'talk'] }, elf_boy: { from: 'boy1', elf: 3, neck: 46, acts: ['play', 'wave', 'sit', 'talk'] },
+  // dân làng chài Bến Thuyền Gió (nón lá, áo bà ba, đủ 8 hướng, giữ màu gốc k = 0)
+  fisher_m: { neck: 0, acts: ['lift', 'stir', 'talk', 'sit', 'eat', 'doze', 'hammer', 'chop', 'lamp'] },
+  fisher_f: { neck: 0, acts: ['lift', 'hawk', 'eat', 'doze', 'sweep', 'talk', 'stir', 'knit', 'water'] },
+  fisher_vendor: { neck: 0, acts: ['lift', 'hawk', 'eat', 'doze', 'sweep', 'talk'] },
+  boatwright: { neck: 0, acts: ['hammer', 'chop', 'stir', 'sit', 'doze', 'talk'] },
+  fisher_elder_m: { neck: 0, acts: ['sit', 'doze', 'read', 'talk', 'stir'] },
+  fisher_elder_f: { neck: 0, acts: ['talk', 'knit', 'sweep', 'water', 'stir', 'sit'] },
+  fisher_boy: { neck: 0, acts: ['play', 'sit', 'doze', 'talk'] },
+  fisher_girl: { neck: 0, acts: ['play', 'sit', 'talk'] },
   dog1: {}, cat: {}, gull1: {}, gull2: {}, chick_w: {}, chick_b: {},
 };
 const dir8 = (x, z) => [0, 7, 6, 5, 4, 3, 2, 1][((Math.round(Math.atan2(x, z) / (Math.PI / 4)) % 8) + 8) % 8];
@@ -90,7 +99,7 @@ export class Crowd {
     let seed = 5;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     for (const p of this.people) {
-      p.s = this.sheets[p.sheet]; p.c = new THREE.Color(p.tint).multiplyScalar((p.s.gain ?? 1) * (p.crown ? 1.5 : 1)); p.t = rnd() * 12; p.look = p.s.elf ? [2, 4, 2, 4, 3, 2, 5][Math.floor(rnd() * 7)] * 100 : ['farmer', 'hanna', 'girl', 'boy1', 'bram'].includes(p.sheet) ? (p.stripe && rnd() < 0.7 ? 6 + Math.floor(rnd() * 2) : Math.floor(rnd() * 6)) * 100 : 0; p.dir = 0; p.hidden = false; p.i = -1; p.wait = 0; p.leg = 0; p.big = p.beast ? 1 : (['girl', 'boy1', 'elf_girl', 'elf_boy'].includes(p.sheet) ? 1 : 0.97 + rnd() * 0.07);
+      p.s = this.sheets[p.sheet]; p.c = new THREE.Color(p.tint).multiplyScalar((p.s.gain ?? 1) * (p.crown ? 1.5 : 1)); p.t = rnd() * 12; p.look = p.s.elf ? [2, 4, 2, 4, 3, 2, 5][Math.floor(rnd() * 7)] * 100 : ['farmer', 'hanna', 'girl', 'boy1', 'bram'].includes(p.sheet) ? (p.stripe && rnd() < 0.7 ? 6 + Math.floor(rnd() * 2) : Math.floor(rnd() * 6)) * 100 : 0; p.dir = 0; p.hidden = false; p.i = -1; p.wait = 0; p.leg = 0; p.big = p.beast ? 1 : (['girl', 'boy1', 'elf_girl', 'elf_boy', 'fisher_boy', 'fisher_girl'].includes(p.sheet) ? 1 : 0.97 + rnd() * 0.07);
       if (p.route) { p.x = p.route.pts[0].x; p.z = p.route.pts[0].z; p.y = p.route.pts[0].y; p.leg = 0; p.way = 1; p.hidden = true; }
       p.sched = p.sched.filter(([, act, at]) => act === 'nhà' || at);
       if (!p.route) { p.x = p.home?.x ?? 0; p.z = p.home?.z ?? 0; p.y = 0; }
