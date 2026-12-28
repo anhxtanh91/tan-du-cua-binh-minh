@@ -13,7 +13,7 @@ import { addFeed, between, feed, g, newHorse, pick, s } from './store.js';
 const SEEN = 72, GONE = 100, ALL = [...HERDS, ...RARES], rnd = (a, b) => a + Math.random() * (b - a), gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Ngựa hiếm đang ở chỗ thứ mấy trong spots; bị làm hoảng thì sang chỗ kế tiếp. */
-export const spotOf = (def) => def.spots[g(`at/${def.id}`, 0) % def.spots.length];
+const spotOf = (def) => def.spots[g(`at/${def.id}`, 0) % def.spots.length];
 const place = (def) => { if (!def.rare) return spot(`ngựa/${def.id}`, def.x, def.z); const [x, z] = spotOf(def); return spot(`ngựa/${def.id}/${def.spots.findIndex((q) => q[0] === x && q[1] === z)}`, x, z); };
 /** Chỗ ở của các bầy và ngựa hiếm, F2 dời được (map/spots.js). */
 export const horsePlaces = () => [...HERDS.map((d) => ({ id: `ngựa/${d.id}`, name: d.name, x: d.x, z: d.z, note: `bầy ${d.n} con ngựa hoang` })), ...RARES.flatMap((d) => d.spots.map(([x, z], i) => ({ id: `ngựa/${d.id}/${i}`, name: `${d.name}, chỗ ${i + 1}`, x, z, note: 'ngựa hiếm' })))];
@@ -110,8 +110,7 @@ export class Herds {
       if (q) { if (d > GONE || (!up && !(q.list[0] && gap(q.list[0], pos) < 14))) { q.free(); this.live.delete(def.id); } continue; }
       if (!up || d > SEEN || (def.rare && g(`took/${def.id}`, false))) continue;
       this.live.set(def.id, new Herd(this.H, def));
-      if (dt && def.rare) h._toast(`${def.name} đang ở quanh đây. Xuống ngựa, đi thật khẽ.`);
-      else if (dt && !g(`met/${def.id}`, false)) { s(`met/${def.id}`, true); h._toast(`${def.name}: có ngựa hoang quanh đây.`); }
+      if (dt && !def.rare && !g(`met/${def.id}`, false)) { s(`met/${def.id}`, true); h._toast(`${def.name}: có ngựa hoang quanh đây.`); }
     }
     if (!dt) return;
     const riding = this.H.riding.on, vel = this.H.h._player.velocity, noise = riding ? 9 : Math.hypot(vel.x, vel.z);
