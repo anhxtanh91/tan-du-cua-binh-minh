@@ -25,7 +25,7 @@ const CONFIRM = {
   load: 'Tải bản lưu? Tiến trình hiện tại chưa lưu sẽ mất.\nF: đồng ý · Esc: huỷ',
   title: 'Về màn mở đầu? Tiến trình chưa lưu sẽ mất.\nF: đồng ý · Esc: huỷ',
 };
-const ZOOM = 720, CLOSEST = 96, CROWD = 1200, NOOK = 520, MAP = [480, 252], METRE = CHART.k * 2;      // phím M phóng tới đâu; lăn chuột gần nhất tới đâu (96 điểm là 120 m); rộng hơn CROWD thì giấu tên xóm, hang ổ, rộng hơn NOOK thì giấu tên nhà, khu phố; số điểm một mét
+const OPEN_SEA = '#519faa', ZOOM = 720, CLOSEST = 96, CROWD = 1200, NOOK = 520, MAP = [480, 252], METRE = CHART.k * 2;      // phím M phóng tới đâu; lăn chuột gần nhất tới đâu (96 điểm là 120 m); rộng hơn CROWD thì giấu tên xóm, hang ổ, rộng hơn NOOK thì giấu tên nhà, khu phố; số điểm một mét
 const OPT_KEY = 'tan-du-cua-binh-minh/options';
 
 /** Chỗ Kael trên bản đồ (map/chart.js); đang ở trong nhà thì chỉ vào giữa làng. */
@@ -79,6 +79,7 @@ function fishNote(f) {
 export class GameMenu {
   visible = false; tab = 0; focus = 'tabs'; row = 0; rows = []; confirm = ''; zoom = false; t = 0;
   view = { cx: 0, cy: 0, sw: ZOOM };      // khung nhìn khi phóng to: tâm và bề rộng, tính bằng điểm của tấm bản đồ
+  moved = false;      // người chơi đã kéo khung nhìn đi chỗ khác; chưa kéo thì phóng luôn lấy chỗ Kael đứng làm tâm
   /** actions: {reload(), title()} — cảnh tự chuyển màn. */
   constructor(hud, actions) {
     this.hud = hud;
@@ -275,7 +276,7 @@ export class GameMenu {
   /** Vẽ phần [x, y, sw, sh] của bản đồ kèm tên các vùng. */
   chart(cv, x, y, sw, sh, zoom) {
     const g = cv.getContext('2d'), k = cv.width / sw;
-    g.imageSmoothingQuality = 'high';
+    g.imageSmoothingQuality = 'high'; g.fillStyle = OPEN_SEA; g.fillRect(0, 0, cv.width, cv.height);      // Kael đứng gần mép thì phần ngoài bản đồ là biển
     g.drawImage(CHART.img, x, y, sw, sh, 0, 0, cv.width, cv.height);
     if (zoom && DETAIL.img) {
       const D = DETAIL, p = chartAt(D.x + D.w, D.z - D.h), box = [(p.x - x) * k, (p.y - y) * k, D.w * 2 * METRE * k, D.h * 2 * METRE * k];
@@ -305,7 +306,8 @@ export class GameMenu {
   }
   drawMap(on) {
     const cv = this.$('.map'), zoom = on && this.zoom, c = mapCoord(this.host), V = this.view, sw = zoom ? V.sw : CHART.w, sh = zoom ? (sw * MAP[1]) / MAP[0] : CHART.h;
-    if (zoom) { V.cx = clamp(V.cx, sw / 2, CHART.w - sw / 2); V.cy = clamp(V.cy, sh / 2, CHART.h - sh / 2); }
+    if (zoom && !this.moved) { V.cx = c.x; V.cy = c.y; }
+    if (zoom) { V.cx = clamp(V.cx, 0, CHART.w); V.cy = clamp(V.cy, 0, CHART.h); }
     const x = zoom ? V.cx - sw / 2 : 0, y = zoom ? V.cy - sh / 2 : 0;
     this.seen = `${CHART.version},${DETAIL.n}`;
     const [px, py, w, h] = this.frame = zoom ? [0, 0, ...MAP] : [242 - (245 * CHART.w) / CHART.h / 2, 4, (245 * CHART.w) / CHART.h, 245];
@@ -319,35 +321,33 @@ export class GameMenu {
     Object.assign(pl.style, { left: ax + 'px', top: ay - 1 + 'px', transform: 'translateX(-50%)', display: on ? '' : 'none', zIndex: zoom ? 3 : 1 });
   }
 
-  /** Phóng bản đồ f lần quanh điểm p (đơn vị giao diện): lăn vào từ toàn cảnh thì phóng to, lăn ra hết cỡ thì về toàn cảnh. */
-  zoomBy(f, p) {
-    const V = this.view, [px, py, w] = this.frame, widest = Math.min(CHART.w, (CHART.h * MAP[0]) / MAP[1]), was = this.zoom ? V.sw : CHART.w;
+  /** Phóng bản đồ f lần, chỗ Kael đứng nằm giữa; đã kéo sang chỗ khác thì giữ tâm chỗ đang xem. Lăn vào từ toàn cảnh thì phóng to, lăn ra hết cỡ thì về toàn cảnh. */
+  zoomBy(f) {
+    const V = this.view, widest = Math.min(CHART.w, (CHART.h * MAP[0]) / MAP[1]), was = this.zoom ? V.sw : CHART.w, first = !this.zoom;
     if (!this.zoom && f > 1) return;
     if (this.zoom && f > 1 && V.sw >= widest - 1) { this.zoom = false; lookAway(); this.show(); return; }
-    // điểm của bản đồ dưới con trỏ nằm yên một chỗ
-    const u = clamp((p.x - px) / w, 0, 1) * was + (this.zoom ? V.cx - was / 2 : 0), v = clamp(((p.y - py) / w) * was + (this.zoom ? V.cy - (was * MAP[1]) / MAP[0] / 2 : 0), 0, CHART.h), first = !this.zoom;
     V.sw = clamp(was * f, CLOSEST, widest);
-    V.cx = u - (p.x / MAP[0] - 0.5) * V.sw; V.cy = v - ((p.y - MAP[1] / 2) / MAP[0]) * V.sw;
+    if (first) this.moved = false;
     this.zoom = true;
     if (first) this.show(); else this.drawMap(true);
     this.look();
   }
-  pan(dx, dy) { this.view.cx += dx; this.view.cy += dy; this.drawMap(true); this.look(); }
+  pan(dx, dy) { this.moved = true; this.view.cx += dx; this.view.cy += dy; this.drawMap(true); this.look(); }
   look() { const V = this.view; lookAt(V.cx, V.cy, V.sw / METRE); }
   /** Lăn chuột để phóng, giữ chuột trái để kéo; chỉ ở mục Bản đồ thế giới. */
   mapMouse(el) {
     const at = (e) => { const r = el.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * 480, y: ((e.clientY - r.top) / r.width) * 480 }; }, here = () => TABS[this.tab][0] === 'map' && !this.confirm;
     let grab = null;
-    el.addEventListener('wheel', (e) => { if (!here()) return; e.preventDefault(); this.zoomBy(e.deltaY > 0 ? 1.25 : 0.8, at(e)); }, { passive: false });
+    el.addEventListener('wheel', (e) => { if (!here()) return; e.preventDefault(); this.zoomBy(e.deltaY > 0 ? 1.25 : 0.8); }, { passive: false });
     el.addEventListener('pointerdown', (e) => { if (e.button || !this.zoom || !here()) return; grab = at(e); el.style.cursor = 'grabbing'; try { el.setPointerCapture(e.pointerId); } catch { /* con trỏ đã nhả */ } });
     el.addEventListener('pointermove', (e) => { if (!grab || !this.zoom) return; const p = at(e), k = this.view.sw / MAP[0]; this.pan((grab.x - p.x) * k, (grab.y - p.y) * k); grab = p; });
     for (const ev of ['pointerup', 'pointercancel']) el.addEventListener(ev, () => { grab = null; el.style.cursor = ''; });
   }
   /** Phím khi đang xem bản đồ: +, - phóng; đã phóng to thì WASD dời khung nhìn. */
   mapKey(k) {
-    const mid = { x: MAP[0] / 2, y: MAP[1] / 2 }, d = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] }[k];
-    if (k === 'Equal' || k === 'NumpadAdd') this.zoomBy(0.8, mid);
-    else if (k === 'Minus' || k === 'NumpadSubtract') this.zoomBy(1.25, mid);
+    const d = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] }[k];
+    if (k === 'Equal' || k === 'NumpadAdd') this.zoomBy(0.8);
+    else if (k === 'Minus' || k === 'NumpadSubtract') this.zoomBy(1.25);
     else if (d && this.zoom) this.pan(d[0] * this.view.sw * 0.08, d[1] * this.view.sw * 0.08);
     else return false;
     return true;
@@ -356,7 +356,7 @@ export class GameMenu {
   toggleZoom() {
     this.zoom = !this.zoom;
     if (!this.zoom) { lookAway(); return; }
-    const c = mapCoord(this.host); Object.assign(this.view, { cx: c.x, cy: c.y, sw: ZOOM });
+    const c = mapCoord(this.host); Object.assign(this.view, { cx: c.x, cy: c.y, sw: ZOOM }); this.moved = false;
     this.look();
   }
 
