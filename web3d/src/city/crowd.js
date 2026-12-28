@@ -154,9 +154,44 @@ export class Crowd {
     p.hidden = false;
     p.trip = { x: p.x, z: p.z, len: d * 1.25 };
   }
-  arrive(p) { p.trip = p.path = null; p.x = p.goal.x; p.z = p.goal.z; p.dir = p.goal.dir ?? 0; p.moving = false; p.hidden = p.act === 'nhà'; p.wait = p.beast ? 1.5 + Math.random() * 6 : p.doing === 'play' ? 0.8 + Math.random() * 2.5 : p.doing === 'lamp' ? 1.6 : p.doing === 'lift' ? 1.8 + Math.random() : 5 + Math.random() * 9; }
+  /** Đẩy điểm đứng ra vòng xoắn gần nhất chưa có người đứng để tránh nhiều NPC chồng khít tại 1 điểm. */
+  freeSpot(p, x, z, minD = 0.78) {
+    const busy = (u, v) => {
+      for (const q of this.people) {
+        if (q === p || q.hidden || q.beast || q.patrol || q.route || q.trip) continue;
+        if (Math.hypot(q.x - u, q.z - v) < minD) return true;
+      }
+      return false;
+    };
+    if (!busy(x, z)) return [x, z];
+    const ok = (u, v) => !this.world.solid(u, v, 0.2) && (!this.world.reach || this.world.reach[this.world.idx(u, v)] === 1);
+    for (let ring = 1; ring <= 3; ring++) {
+      const r = ring * 0.82;
+      const n = 6 + ring * 2;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + ring * 0.4;
+        const u = x + Math.cos(a) * r, v = z + Math.sin(a) * r;
+        if (ok(u, v) && !busy(u, v)) return [u, v];
+      }
+    }
+    return [x, z];
+  }
+  arrive(p) {
+    p.trip = p.path = null;
+    const hide = p.act === 'nhà';
+    if (!hide && !p.beast && !p.patrol && !p.route) {
+      const [sx, sz] = this.freeSpot(p, p.goal.x, p.goal.z);
+      p.x = sx; p.z = sz;
+    } else {
+      p.x = p.goal.x; p.z = p.goal.z;
+    }
+    p.dir = p.goal.dir ?? 0; p.moving = false; p.hidden = hide;
+    p.wait = p.beast ? 1.5 + Math.random() * 6 : p.doing === 'play' ? 0.8 + Math.random() * 2.5 : p.doing === 'lamp' ? 1.6 : p.doing === 'lift' ? 1.8 + Math.random() : 5 + Math.random() * 9;
+  }
   /** Đặt cả thành vào đúng chỗ của giờ này (lúc vào cảnh, lúc chỉnh giờ). */
   settle(min) {
+    // Ẩn hết trước để freeSpot chỉ tính những người đã đặt xong, tránh xê dịch dây chuyền.
+    for (const p of this.people) p.hidden = true;
     for (const p of this.people) {
       if (p.patrol) { p.on = this.duty(p, min); p.hidden = !p.on; this.beat(p, Math.random() * 40); continue; }
       if (p.route) { p.hidden = !this.duty(p, min); const L = p.route.pts, k = Math.floor(Math.random() * L.length), q = L[k]; p.x = q.x; p.y = q.y; p.z = q.z; p.leg = k; p.way = k === L.length - 1 ? -1 : k ? (Math.random() < 0.5 ? 1 : -1) : 1; p.idle = Math.random() * 4; p.doing = q.act; p.moving = false; continue; }
@@ -207,6 +242,7 @@ export class Crowd {
     this.world.step(3000);
     const A = this.buf.array;
     this.U.uPull.value.subVectors(camera.position, view).normalize().multiplyScalar(0.45);
+    const nearList = [];
     let n = 0;
     for (const m of this.packs) m.count = 0;
     for (const p of this.people) {
@@ -226,6 +262,7 @@ export class Crowd {
       if (p.hidden || !close || n >= MAX) continue;
       if (p.patrol?.y != null && this.sunk?.(p.x, p.z)) continue;      // đoạn tường đang hạ xuống thì lính trên đó cũng ẩn
       if (p.patrol?.y == null && !p.route) { const y = height(p.x, p.z); p.y += (y - p.y) * Math.min(1, dt * 14 + (Math.abs(y - p.y) > 1.5 ? 1 : 0)); }
+      if (!p.beast && !p.patrol && !p.route) nearList.push(p);
       p.t += dt * (p.moving ? 7.2 * Math.max(1, p.speed * 0.55) : 6);
       const act = !p.moving && p.s.at?.[p.doing], s = p.s;
       let layer = s.layer, col = Math.floor(p.t) % 12, row = p.moving ? p.dir + 8 : p.dir;
@@ -236,6 +273,30 @@ export class Crowd {
       if (p.load !== undefined && p.moving && p.leg !== p.from) this.carry(p.load, p); else if (p.route?.load !== undefined && p.way === p.route.way && !p.idle) this.carry(p.route.load, p);
       this.blob.setMatrixAt(n, this.m4.makeTranslation(p.x, p.y + 0.03, p.z + 0.04));
       n++;
+    }
+    // Tách nhẹ các NPC đứng quá sát nhau trong tầm nhìn để không bao giờ bị trùng hình tại 1 điểm
+    if (dt > 0 && nearList.length > 1) {
+      const minD = 0.72;
+      for (let i = 0; i < nearList.length; i++) {
+        const a = nearList[i];
+        if (a === this.talking || a.moving) continue;
+        for (let j = i + 1; j < nearList.length; j++) {
+          const b = nearList[j];
+          if (b === this.talking || Math.abs(a.y - b.y) > 0.8) continue;
+          let dx = a.x - b.x, dz = a.z - b.z;
+          let d = Math.hypot(dx, dz);
+          if (d >= minD) continue;
+          if (d < 1e-3) { dx = Math.cos(i * 2.1 + j); dz = Math.sin(i * 2.1 + j); d = 1; }
+          const push = Math.min(0.08, (minD - d) * 0.35);
+          const ux = dx / d, uz = dz / d;
+          const ax = a.x + ux * push, az = a.z + uz * push;
+          if (!this.world.solid(ax, az, 0.2)) { a.x = ax; a.z = az; }
+          if (!b.moving) {
+            const bx = b.x - ux * push, bz = b.z - uz * push;
+            if (!this.world.solid(bx, bz, 0.2)) { b.x = bx; b.z = bz; }
+          }
+        }
+      }
     }
     this.count = n;
     this.mesh.geometry.instanceCount = n; this.buf.needsUpdate = true; this.blob.count = n; this.blob.instanceMatrix.needsUpdate = true;

@@ -28,6 +28,39 @@ export function townFx(parent, plan, batch) {
         vA = step(max(abs(iAt.x - view.x) - 14.0, abs(iAt.z - view.y)), 60.0) * step((modelMatrix * vec4(iAt.xyz, 1.0)).z, kael.z + 1.0) * smoothstep(0.0, 0.12, t) * (1.0 - t) * 0.42; vUv = uv;
         gl_Position = projectionMatrix * (modelViewMatrix * vec4(p, 1.0) + viewMatrix * vec4(0.0, bend((modelMatrix * vec4(iAt.xyz, 1.0)).xz), 0.0, 0.0) + vec4(position.xy * (0.45 + t * 1.5) * big, 0.0, 0.0)); if (vA <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
     fragmentShader: 'uniform sampler2D map; uniform vec3 tone; varying vec2 vUv; varying float vA; void main() { vec2 q = floor(vUv * 14.0) / 14.0 + 0.035; float a = floor(texture2D(map, q).r * texture2D(map, q).a * 5.0 + 0.5) / 5.0; gl_FragColor = vec4(tone, a * vA); if (gl_FragColor.a < 0.01) discard; }' });
+  // tia lửa (embers) bốc lên lấp lánh trên mọi bếp lửa/chậu lửa
+  const fires = L.filter((q) => q[4] === '#ff8a3a' || q[4] === '#ff7a2a');
+  if (fires.length) {
+    const EN = 10, eg = new THREE.InstancedBufferGeometry(), ep = new THREE.PlaneGeometry(0.08, 0.08);
+    const ea = new Float32Array(fires.length * EN * 4);
+    fires.forEach(([x, z, y], i) => {
+      for (let k = 0; k < EN; k++) ea.set([x, y - 0.55, z, k / EN + (i * 0.17) % 1], (i * EN + k) * 4);
+    });
+    eg.setIndex(ep.index); eg.setAttribute('position', ep.attributes.position); eg.setAttribute('iAt', new THREE.InstancedBufferAttribute(ea, 4));
+    eg.instanceCount = fires.length * EN;
+    const emMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: shared.uTime, ...BEND },
+      vertexShader: BEND_PARS + `attribute vec4 iAt; uniform float uTime; varying float vLife;
+        void main() {
+          float t = fract(uTime * (0.55 + fract(iAt.w * 7.3) * 0.45) + iAt.w);
+          vLife = t;
+          float ang = iAt.w * 37.0 + t * 5.0;
+          float rad = 0.08 + t * 0.28;
+          vec3 p = iAt.xyz + vec3(cos(ang) * rad, t * 1.15, sin(ang) * rad * 0.6);
+          gl_Position = projectionMatrix * (modelViewMatrix * vec4(p, 1.0) + viewMatrix * vec4(0.0, bend((modelMatrix * vec4(iAt.xyz, 1.0)).xz), 0.0, 0.0) + vec4(position.xy * (1.1 - t * 0.6), 0.0, 0.0));
+        }`,
+      fragmentShader: `varying float vLife;
+        void main() {
+          vec3 col = vLife < 0.35 ? vec3(1.0, 0.94, 0.58) : vLife < 0.72 ? vec3(1.0, 0.56, 0.16) : vec3(0.9, 0.22, 0.06);
+          float a = smoothstep(0.0, 0.12, vLife) * (1.0 - vLife);
+          gl_FragColor = vec4(col, a);
+        }`,
+    });
+    const embers = new THREE.Mesh(eg, emMat);
+    embers.frustumCulled = false; embers.renderOrder = 6;
+    parent.add(embers);
+  }
   const smoke = new THREE.Mesh(geo, smokeMat); smoke.frustumCulled = false; smoke.renderOrder = 5;
   parent.add(pools, halo, smoke);
   return { pools, halo, smoke, smokeMat, glow, puff };

@@ -30,7 +30,7 @@ export function bakeModel(fn, tex) {
         if (base) { c[0] *= base.r; c[1] *= base.g; c[2] *= base.b; }
         for (let q = 0; q < 3; q++) col[i * 4 + q] = Math.min(255, Math.round(Math.sqrt(Math.max(0, c[q]) / 4) * 255));      // căn bậc hai để giữ nấc màu tối; tối đa gấp 4
         nor[i * 4] = Math.round(N.getX(i) * 127); nor[i * 4 + 1] = Math.round(N.getY(i) * 127); nor[i * 4 + 2] = Math.round(N.getZ(i) * 127);
-        m[i * 4] = layer; m[i * 4 + 1] = Math.round(Math.abs(glow) * 100); m[i * 4 + 2] = low ? (TINTED[mat] === 1 ? 5 : 6) : TINTED[mat] ?? (mat.startsWith('biển:') ? 3 : 0); m[i * 4 + 3] = glow < 0 ? 1 : 0;
+        m[i * 4] = layer; m[i * 4 + 1] = Math.round(Math.abs(glow) * 100); m[i * 4 + 2] = low ? (TINTED[mat] === 1 ? 5 : 6) : TINTED[mat] ?? (mat.startsWith('biển:') ? 3 : 0); m[i * 4 + 3] = glow < 0 ? (mat === 'fire' ? 2 : 1) : 0;
       }
       const o = new THREE.BufferGeometry();
       o.setAttribute('position', g.attributes.position); o.setAttribute('uv', g.attributes.uv);
@@ -45,13 +45,20 @@ export function bakeModel(fn, tex) {
 
 const VERT = (depth) => (s) => {
   s.vertexShader = s.vertexShader
-    .replace('#include <common>', `#include <common>\nattribute vec4 aCol; attribute vec4 aMat; attribute vec3 iTint; attribute vec3 iRoof; attribute vec3 iMisc; uniform float uTime; uniform float uNight;\nvarying vec3 vCol2; ${PARS}`)
+    .replace('#include <common>', `#include <common>\nattribute vec4 aCol; attribute vec4 aMat; attribute vec3 iTint; attribute vec3 iRoof; attribute vec3 iMisc; uniform float uTime; uniform float uNight;\nvarying vec3 vCol2; varying float vFire; varying float vFp; ${PARS}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vMat = vec3(aMat.x, aMat.y / 100.0, aMat.w); vMuv = uv; vCol2 = aCol.rgb * aCol.rgb * 4.0;
+      vMat = vec3(aMat.x, aMat.y / 100.0, step(0.5, aMat.w)); vFire = step(1.5, aMat.w); vFp = instanceMatrix[3].x * 1.73 + instanceMatrix[3].z * 2.19 + position.x * 3.1; vMuv = uv; vCol2 = aCol.rgb * aCol.rgb * 4.0;
       vSign = step(2.5, aMat.z) * step(aMat.z, 3.5);
       vTint = aMat.z > 1.5 && aMat.z < 2.5 ? iTint : vec3(1.0); vRoof = (aMat.z > 0.5 && aMat.z < 1.5) || (aMat.z > 4.5 && aMat.z < 5.5) ? iRoof : vec3(1.0);
       vLit = step(fract(iMisc.x * 7.13 + floor(position.y * 0.45) * 0.37 + floor(position.x * 0.4) * 0.61), uNight);
       vTop = iMisc.z; vHole = step(9e3, iMisc.z) * step(iMisc.y, 0.0);
+      if (vFire > 0.5) {
+        float h = clamp(uv.y, 0.0, 1.0);
+        float flick = 0.88 + 0.22 * sin(uTime * 9.5 + vFp) + 0.09 * sin(uTime * 17.3 + vFp * 1.7);
+        transformed.y *= mix(1.0, flick, h);
+        transformed.x += h * h * (0.095 * sin(uTime * 7.8 + vFp + h * 2.4) + 0.04 * sin(uTime * 14.6 + vFp * 2.1));
+        transformed.z += h * h * 0.055 * cos(uTime * 8.4 + vFp * 1.3 + h * 2.0);
+      }
       if (aMat.z > 3.5 && aMat.z < 4.5) transformed.y = min(position.y, (vTop - 0.02 - instanceMatrix[3].y) / length(instanceMatrix[1].xyz));   // nắp đá trồi theo mặt cắt, lúc thường khuất trong lòng khối
       if (aMat.z > 4.5) {   // vân 'thấp:' (city/low.js): y = 0 là mặt cắt, chỉ hiện khi công trình hạ; sáng bù bóng của chính nó
         transformed = vTop < 4e3 ? vec3(position.x, position.y + (vTop - instanceMatrix[3].y) / length(instanceMatrix[1].xyz), position.z) : vec3(0.0, -90.0, 0.0);
@@ -71,7 +78,7 @@ export function cityMaterial(texture, o = {}) {
     Object.assign(s.uniforms, U);
     VERT(false)(s);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray tArr; uniform vec2 uPlayerScr; uniform vec3 uPlayerPos; uniform float uCutR; uniform float uNight; varying vec3 vCol2; ${PARS}
+      .replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray tArr; uniform float uTime; uniform vec2 uPlayerScr; uniform vec3 uPlayerPos; uniform float uCutR; uniform float uNight; varying vec3 vCol2; varying float vFire; varying float vFp; ${PARS}
         float bay(vec2 p) { ivec2 q = ivec2(mod(floor(p), 4.0)); float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[q.x + q.y * 4] + 0.5) / 16.0; }`)
       .replace('#include <map_fragment>', `
         // cây cối, đồ đạc đứng giữa máy quay và Kael thì thưa đi quanh cậu; nhà, tường, tháp, tàu thì không bao giờ bị khoét
@@ -82,17 +89,39 @@ export function cityMaterial(texture, o = {}) {
         }
         // công trình che Kael hạ cả khối xuống chân tường, mặt cắt có nắp đậy nên không hở ruột
         if (vWp.y > vTop) discard;
-        vec4 tx = texture(tArr, vec3(vMuv, floor(vMat.x + 0.5)));
-        if (vSign > 0.5) {   // chữ trên biển: lấy trung bình bốn điểm để không vỡ nét khi nhìn xa
-          vec2 a = dFdx(vMuv) * 0.5, b = dFdy(vMuv) * 0.5; float l = floor(vMat.x + 0.5);
-          #define TAP(u, v) textureGrad(tArr, vec3(vMuv + a * u + b * v, l), a, b)
-          tx = 0.25 * (TAP(0.5, 0.5) + TAP(-0.5, 0.5) + TAP(0.5, -0.5) + TAP(-0.5, -0.5));
+        vec2 fuv = vMuv;
+        float fPulse = 1.0;
+        if (vFire > 0.5) {
+          vec2 p = floor(vMuv * 16.0) / 16.0;
+          float wave = sin(p.y * 15.0 - uTime * 11.0 + vFp) * 0.65 + sin(p.y * 27.0 - uTime * 16.5 - vFp * 1.4) * 0.35;
+          fuv.x = clamp(p.x + wave * p.y * 0.14, 0.02, 0.98);
+          fuv.y = clamp(p.y + sin(uTime * 12.0 + p.x * 9.0 + vFp) * 0.045 * p.y, 0.0, 0.99);
+          fPulse = 0.85 + 0.28 * sin(uTime * 13.0 + vFp) + 0.12 * sin(uTime * 23.0 + p.y * 8.0);
         }
-        if (tx.a < 0.5) discard;
-        diffuseColor.rgb = tx.rgb * vCol2 * vTint * vRoof * 0.88;`)
+        vec4 tx = texture(tArr, vec3(fuv, floor(vMat.x + 0.5)));
+        if (vFire > 0.5) {
+          vec2 q = floor(vMuv * 16.0) / 16.0;
+          float distX = abs(q.x - 0.5) * 2.0;
+          float tongue = sin(q.x * 11.0 + uTime * 7.2 + vFp) * 0.12 + sin(q.y * 16.0 - uTime * 12.5 + vFp) * 0.11;
+          float core = 1.0 - smoothstep(0.15, 0.98, distX + q.y * 0.72 + tongue);
+          if (tx.a < 0.5 && core < 0.28) discard;
+          // Lửa pixel chuyển màu trắng-vàng ở lõi -> cam rực -> đỏ sẫm ở ngọn lưỡi
+          float heat = clamp(1.0 - q.y * 0.85 - distX * 0.55 + tongue * 0.65, 0.0, 1.0);
+          vec3 fireCol = heat > 0.72 ? vec3(1.0, 0.96, 0.72) : heat > 0.44 ? vec3(1.0, 0.64, 0.18) : vec3(0.92, 0.26, 0.08);
+          diffuseColor.rgb = fireCol * fPulse * 0.95;
+          tx.a = 1.0;
+        } else {
+          if (vSign > 0.5) {   // chữ trên biển: lấy trung bình bốn điểm để không vỡ nét khi nhìn xa
+            vec2 a = dFdx(vMuv) * 0.5, b = dFdy(vMuv) * 0.5; float l = floor(vMat.x + 0.5);
+            #define TAP(u, v) textureGrad(tArr, vec3(vMuv + a * u + b * v, l), a, b)
+            tx = 0.25 * (TAP(0.5, 0.5) + TAP(-0.5, 0.5) + TAP(0.5, -0.5) + TAP(-0.5, -0.5));
+          }
+          if (tx.a < 0.5) discard;
+          diffuseColor.rgb = tx.rgb * vCol2 * vTint * vRoof * 0.88;
+        }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float lum = max(tx.r, max(tx.g, tx.b));
-        totalEmissiveRadiance += vMat.z > 0.5 ? diffuseColor.rgb * vMat.y * (0.35 + 0.95 * uNight) : mix(tx.rgb, vec3(1.0, 0.5, 0.13) * lum, 0.86) * vMat.y * vLit * uNight * 0.8;`);
+        totalEmissiveRadiance += vMat.z > 0.5 ? diffuseColor.rgb * vMat.y * (vFire > 0.5 ? (0.85 + 0.65 * uNight) * fPulse : (0.35 + 0.95 * uNight)) : mix(tx.rgb, vec3(1.0, 0.5, 0.13) * lum, 0.86) * vMat.y * vLit * uNight * 0.8;`);
   };
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   d.onBeforeCompile = (s) => {

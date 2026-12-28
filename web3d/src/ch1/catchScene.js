@@ -9,7 +9,7 @@ const D = 6;                       // mỗi điểm ảnh của Kael chia thành
 const PX = 0.035;                  // cỡ điểm ảnh của Kael (m)
 const HEAVE = 0.2, FLY = 1.05, PUT = 0.56; // giây ghì cần trước khi cá bật khỏi nước; giây cá tới tay; tới phần nào của đường bay thì cất cần, chìa 2 tay đón cá
 const KICKS = [0.28, 0.86], KICK = 0.48, REST = 0.28, HOLD = 1.9; // hai cái giãy sinh động, độ dài mỗi cái, độ quẫy lúc nghỉ, giây trước khi hiện thẻ
-const HANDS = 43, AXIS = 32;       // hàng ngang ngực/bụng để ôm cá bằng 2 tay (trước là 48 quá thấp ngang đầu gối!)
+const HANDS = 46.2, AXIS = 31.5;   // ngang ngực dưới/bụng (khớp tâm thân anim8/kael.png), không che mắt & râu Kael
 const ZOOM = 0.52, SIDE = 0.95;    // camera tiến lại gần và nhích sang phải để Kael đứng bên trái khung câu
 const ROD = 29, THROW = 0.3, DROP = 0.75; // cần dài bao nhiêu điểm ảnh; giây vung ra và giây phao chạm nước
 const INK = '#2d1b1c', SKIN = ['#eeb085', '#d3966c', '#a5663f'], GLOVE = ['#7d523b', '#603d2d', '#3e2821'], STEEL = ['#8f8785', '#675e5b', '#443a39'];
@@ -282,60 +282,163 @@ export class CatchScene {
     for (const [x, y] of [g2, g]) { const u = Math.round(x), v = Math.round(y); this.box(u - 1, v - 1, 3, 3, SKIN[1]); this.box(u - 1, v - 1, 3, 1, SKIN[0]); this.box(u - 1, v + 1, 3, 1, SKIN[2]); }
   }
 
-  /** Kael nhìn thẳng, cần gác sau lưng, hai tay gập khuỷu chìa ngang ngực đón cá; có nhịp đón, nhún tay hãm lực, nước văng, giãy đôi rồi giơ cao tự hào. */
+  /** Bộ giải động học ngược 2 đốt xương (vai S -> khuỷu E -> cổ tay W) đúng tỉ lệ xương Kael, khuỷu luôn buông tự nhiên bên hông. */
+  solveIK(sx, sy, wx, wy, l1, l2, bend) {
+    const dx = wx - sx, dy = wy - sy;
+    const raw = Math.hypot(dx, dy) || 1e-4;
+    const d = Math.min(l1 + l2 - 0.12, Math.max(Math.abs(l1 - l2) + 0.12, raw));
+    const ux = dx / raw, uy = dy / raw;
+    const cosA = Math.min(1, Math.max(-1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)));
+    const along = l1 * cosA;
+    const perp = l1 * Math.sqrt(Math.max(0, 1 - cosA * cosA)) * bend * 0.85;
+    // hướng khuỷu ra ngoài sườn và hạ tự nhiên xuống ngang thắt lưng thay vì chống nạnh cao
+    const ex = sx + ux * along - uy * perp;
+    const ey = Math.max(sy + 3.1, sy + uy * along + ux * perp * 0.35 + 1.0);
+    return [ex, ey];
+  }
+
+  /** Vẽ một đốt xương ở đúng độ phân giải 128x128 (H = D/2) với viền mực mảnh khớp anim8/kael.png. */
+  bone(x0, y0, x1, y1, r0, r1, cols, cuff = false) {
+    const c = this.body, H = D / 2;
+    const minX = Math.max(0, Math.floor((Math.min(x0, x1) - Math.max(r0, r1) - 1) * 2));
+    const maxX = Math.min(127, Math.ceil((Math.max(x0, x1) + Math.max(r0, r1) + 1) * 2));
+    const minY = Math.max(0, Math.floor((Math.min(y0, y1) - Math.max(r0, r1) - 1) * 2));
+    const maxY = Math.min(127, Math.ceil((Math.max(y0, y1) + Math.max(r0, r1) + 1) * 2));
+    const vx = x1 - x0, vy = y1 - y0, len2 = vx * vx + vy * vy || 1e-6;
+    const pts = [];
+    const inside = (px, py, pad) => {
+      const t = Math.min(1, Math.max(0, ((px - x0) * vx + (py - y0) * vy) / len2));
+      const cx = x0 + vx * t, cy = y0 + vy * t;
+      const r = r0 + (r1 - r0) * t + pad;
+      return [Math.hypot(px - cx, py - cy) <= r, t, px - cx, py - cy, r];
+    };
+    for (let gy = minY; gy <= maxY; gy++) for (let gx = minX; gx <= maxX; gx++) {
+      const px = gx / 2 + 0.25, py = gy / 2 + 0.25;
+      const [hit, t, ox, oy, r] = inside(px, py, 0);
+      if (hit) {
+        const s = (ox * -0.45 + oy * -0.85) / Math.max(0.2, r);
+        const pal = cuff && t > 0.72 && t < 0.88 ? ['#d7bc8e', '#b49468', '#7c6244'] : cols;
+        pts.push([gx, gy, s > 0.35 ? pal[0] : s > -0.35 ? pal[1] : pal[2]]);
+      } else if (inside(px, py, 0.52)[0]) {
+        pts.push([gx, gy, '#221515']);
+      }
+    }
+    for (const [gx, gy, col] of pts) {
+      c.fillStyle = col;
+      c.fillRect(gx * H, gy * H, H, H);
+    }
+  }
+
+  /** Vẽ bàn tay khum nâng bụng cá ở đúng độ phân giải 128x128 (ngón tay cong ôm thân, ngón cái tì hông). */
+  cuppedHand(wx, wy, side, open) {
+    const c = this.body, H = D / 2;
+    const ox = Math.round(wx * 2), oy = Math.round(wy * 2);
+    const rows = open
+      ? [
+        '...####...',
+        '..#HHM#...',
+        '.#HHMMS#..',
+        '.#HMSSS#..',
+        '..#SSS#...',
+        '...###....',
+      ]
+      : [
+        '..######..',
+        '.#HHMHM#..',
+        '#HMMSMS#..',
+        '#HSMMSM#..',
+        '.#SSSS#...',
+        '..####....',
+      ];
+    const pal = { '#': '#221515', H: '#f2bb8e', M: '#d6976c', S: '#9c603e' };
+    rows.forEach((line, ry) => {
+      for (let rx = 0; rx < line.length; rx++) {
+        const ch = line[side < 0 ? rx : line.length - 1 - rx];
+        if (ch === '.') continue;
+        c.fillStyle = pal[ch];
+        c.fillRect((ox - 4 + rx) * H, (oy - 3 + ry) * H, H, H);
+      }
+    });
+  }
+
+  /** Kael nhìn thẳng, cần gác sau lưng; khung xương 2 đốt IK từ vai thật (26.5/36.5, 39.6) ôm bụng cá tự nhiên không che mặt, không lòi 4 tay. */
   cradle(hold) {
-    const c = this.body;
+    const c = this.body, H = D / 2;
+    const axis = 31.5; // tâm thật của mặt & thân Kael trong anim8/kael.png row 0
+    const waistY = 47.4; // tầm bụng/thắt lưng: giữ rõ mắt, mũi, miệng & râu Kael kể cả lúc cá giãy
     const isWait = hold < 0;
     const flyNow = this.f ? Math.min(1, Math.max(0, (this.t - HEAVE) / (FLY - HEAVE))) : 1;
     const readyK = isWait ? ease(Math.max(0, (flyNow - PUT) / (1 - PUT))) : 1;
-    // Nhún lò xo giảm chấn ngay lúc cá rơi trúng 2 lòng bàn tay (tạo cảm giác trọng lượng ướt rõ rệt!)
-    const recoil = !isWait && hold < 0.36 ? Math.sin((hold / 0.36) * Math.PI) * 2.4 * Math.exp(-hold * 2.6) : 0;
+    const recoil = !isWait && hold < 0.36 ? Math.sin((hold / 0.36) * Math.PI) * 1.6 * Math.exp(-hold * 2.6) : 0;
     const x = KICKS.map((k) => (hold - k) / KICK);
     const kick = isWait ? 0 : Math.max(...x.map(bump));
     const side = isWait ? 0 : bump(x[0]) - bump(x[1]);
-    // Sau 2 cái giãy, nhẹ nhàng nâng cá lên một chút để khoe chiến lợi phẩm
-    const liftProud = !isWait ? ease(Math.max(0, (hold - 1.25) / 0.35)) * 2.1 : 0;
-    const bodyDip = Math.round(recoil * 0.55 + kick * 0.45);
+    const liftProud = !isWait ? ease(Math.max(0, (hold - 1.25) / 0.35)) * 1.1 : 0;
+    const bodyDip = Math.round((recoil * 0.4 + kick * 0.25) * 2) / 2;
 
+    // 1) Thân gốc nguyên vẹn từ anim8/kael.png (giữ nguyên áo choàng xanh rêu, giáp da, thắt lưng, đầu & chân!)
     this.stand(0, () => this.rod(26, 52 + bodyDip, 0.95, 0.05, 1));
-    // Xoá 2 cẳng tay buông thõng đúng toạ độ thật trên anim8/kael.png (64x64: x=23..26 & x=38..41, y=41..49)
-    c.clearRect(22 * D, 41 * D, 4 * D, 9 * D);
-    c.clearRect(38 * D, 41 * D, 5 * D, 9 * D);
-    // Phục hồi viền áo choàng nhẹ bên hông khi giơ tay lên
-    for (let y = 41; y < 48; y++) {
-      this.box(24, y, 1, 1, y < 45 ? '#3a4228' : '#2f3822');
-      this.box(39, y, 1, 1, y < 45 ? '#3a4228' : '#2f3822');
+
+    // 2) Chép dải vải áo choàng & vạt da ngay sát bên trong lên đúng vị trí 2 cẳng tay cũ đang buông xuống (không tạo mảng màu phẳng, không hở lỗ!)
+    const src = this.host._kael_walk_tex.t.image;
+    c.drawImage(src, 55, 86, 6, 15, 48 * H, 86 * H, 6 * H, 15 * H); // bên trái màn hình (tay phải cũ x=24..27, y=43..50.5)
+    c.drawImage(src, 66, 86, 7, 15, 72 * H, 86 * H, 7 * H, 15 * H); // bên phải màn hình (tay trái cũ x=36..39.5, y=43..50.5)
+    // Giữ lại đúng đường viền áo choàng bên ngoài
+    c.drawImage(src, 46, 86, 2, 16, 46 * H, 86 * H, 2 * H, 16 * H);
+    c.drawImage(src, 78, 86, 3, 16, 78 * H, 86 * H, 3 * H, 16 * H);
+
+    // 3) Khung xương 2 đốt IK từ đúng ổ vai thật của anim8/kael.png
+    const sway = side * 0.9;
+    const fishHalf = Math.min(7.8, Math.max(4.4, (this.grip ?? 6.5) * 0.82));
+    const fishCy = waistY - 1.6 + recoil - liftProud - kick * 1.6 + bodyDip * 0.3;
+    const fishTilt = isWait ? 0 : this.f.trash ? 0 : side * 0.2;
+    const bellyOff = Math.min(4.4, Math.max(2.4, this.half * 0.52));
+    const reachUp = isWait ? -1.0 * (0.4 + 0.6 * readyK) : 0;
+
+    // Đích cổ tay trái/phải bám đúng theo đường cong bụng cá (khi cá nghiêng giãy, 2 tay nâng/hạ theo!)
+    const wrists = [-1, 1].map((d) => {
+      const span = fishHalf + (isWait ? (1 - readyK) * 1.1 + 0.4 : 0);
+      const localX = d * span;
+      const localY = bellyOff + reachUp;
+      if (isWait) return [d, axis + localX, waistY + 0.4 + reachUp];
+      const cs = Math.cos(fishTilt), sn = Math.sin(fishTilt);
+      return [d, axis + sway + localX * cs - localY * sn, fishCy + localX * sn + localY * cs];
+    });
+
+    // Chiều dài xương chuẩn theo tay thật Kael (vai y=39.6 -> khuỷu y~44 -> cổ tay y~47..48)
+    const L1 = 4.4, L2 = 4.6;
+    const arms = wrists.map(([d, wx, wy]) => {
+      const sx = d < 0 ? 26.5 : 36.5;
+      const sy = 39.6 + bodyDip * 0.3;
+      const [ex, ey] = this.solveIK(sx, sy, wx, wy, L1, L2, d < 0 ? 1 : -1);
+      return { d, sx, sy, ex, ey, wx, wy };
+    });
+
+    // Vẽ bắp tay & cẳng tay (ở phía sau cá) trước để bàn tay ôm phía trước bụng cá đúng chiều sâu!
+    for (const a of arms) {
+      const upCols = a.d < 0 ? ['#744d38', '#563727', '#3a241a'] : ['#6a605d', '#4f4645', '#342c2d'];
+      const lowCols = a.d < 0 ? ['#8b5a3d', '#68412b', '#44281b'] : ['#9c9492', '#706867', '#484041'];
+      this.bone(a.sx, a.sy, a.ex, a.ey, 1.38, 1.18, upCols, false);
+      this.bone(a.ex, a.ey, a.wx, a.wy, 1.22, 1.0, lowCols, true);
     }
 
-    const sway = Math.round(side * 1.15);
-    const reachUp = isWait ? -2.2 * (0.4 + 0.6 * readyK) : 0;
-    const handY = HANDS + reachUp + recoil - liftProud + bodyDip * 0.35;
-    const g = this.grip + (isWait ? Math.round((1 - readyK) * 2.5 + 1.5) : 0);
+    // Dán lại miếng giáp vai thép (bên phải màn hình) đè lên ổ vai S_R cho ăn khớp liền mạch
+    c.drawImage(src, 70, 74, 10, 8, 35 * D, 37 * D, 5 * D, 4 * D);
 
-    // Hai cánh tay gập khuỷu tự nhiên: Vai (AXIS±6, 38) -> Khuỷu (AXIS±10, 42.5) -> Cẳng tay ôm vào (AXIS±g, handY)
-    for (const [d, sleeve] of [[-1, GLOVE], [1, STEEL]]) {
-      const sx = AXIS + d * 6, sy = 38.5 + bodyDip * 0.3;
-      const ex = AXIS + d * (9.5 + (isWait ? 1.2 : 0.4)) + sway * 0.4, ey = 42.2 + bodyDip * 0.55;
-      const hx = AXIS + d * g + sway, hy = handY + 0.5;
-      this.limb(sx, sy, ex, ey, sleeve);
-      this.limb(ex, ey, hx, hy, sleeve);
-    }
-
-    const box = this.box.bind(this);
+    // 4) Vẽ con cá ở giữa lồng tay (thấp ngang bụng/ngực dưới, giữ rõ mặt Kael!)
     if (!isWait) {
-      const fLift = kick * 3.0, tilt = side * 0.24, w = STAGE.w * this.m, h = STAGE.h * this.m;
+      const w = STAGE.w * this.m, h = STAGE.h * this.m;
       drawFish(this.air, this.f, this.t * this.rate, { k: this.f.trash ? 0 : REST + (1 - REST) * kick });
       c.save();
-      c.translate((AXIS + 0.5 + sway) * D, Math.round((this.level + recoil - liftProud - fLift) * D));
-      c.rotate(this.f.trash ? 0 : tilt);
+      c.translate((axis + sway) * D, Math.round(fishCy * D));
+      c.rotate(fishTilt);
       c.drawImage(this.air.canvas, -w / 2, -h / 2, w, h);
       c.restore();
-      if (!this.f.trash) this.drops(hold);
-      // Tia lấp lánh vàng khi Kael giơ chiến lợi phẩm lên cuối nhịp
+      if (!this.f.trash) this.drops(hold, fishCy);
       if (hold > 1.32 && hold < 1.82) {
         const gt = Math.sin(((hold - 1.32) / 0.5) * Math.PI);
-        const gx = (AXIS + 0.5 + sway + (this.grip * 0.5)) * D;
-        const gy = (this.level - liftProud - 4) * D;
+        const gx = (axis + sway + fishHalf * 0.55) * D;
+        const gy = (fishCy - 5) * D;
         const r = Math.round(gt * 4.5 * D);
         c.fillStyle = `rgba(255,244,185,${(gt * 0.92).toFixed(2)})`;
         c.fillRect(gx - r, gy - 2, r * 2, 4);
@@ -343,22 +446,15 @@ export class CatchScene {
       }
     }
 
-    // Lòng bàn tay khum đỡ trước bụng cá + ngón tay & ngón cái ôm sát thân
-    for (const d of [-1, 1]) {
-      const hx = Math.round(AXIS + d * g + sway), hy = Math.round(handY);
-      box(hx - 2, hy, 5, 3, INK);
-      box(hx - 1, hy - 1, 3, 3, SKIN[1]);
-      box(hx - 1, hy - 1, 3, 1, SKIN[0]);
-      box(hx - 1, hy + 1, 3, 1, SKIN[2]);
-      c.fillStyle = SKIN[2];
-      for (const q of [-0.1, 0.9]) c.fillRect((hx + q) * D, (hy - 1) * D, D * 0.35, D * 1.6);
-      box(hx - d * 2, hy - 1, 1, 2, SKIN[1]);
-      box(hx - d * 2, hy - 2, 1, 1, SKIN[0]);
+    // 5) Hai bàn tay khum nâng đỡ ngay dưới bụng cá (vẽ đè nhẹ lên viền bụng cá cho cảm giác thật!)
+    for (const a of arms) {
+      this.cuppedHand(a.wx, a.wy, a.d, isWait);
     }
+    void H;
   }
 
   /** Vòng nước tung toé lúc cá đáp vào 2 tay + giọt nước văng ở mỗi cái giãy. */
-  drops(hold) {
+  drops(hold, fy = this.level) {
     const c = this.body;
     // Nước bắn ngay khoảnh khắc bắt dính cá (hold = 0..0.38s)
     if (hold >= 0 && hold < 0.38) {
@@ -367,7 +463,7 @@ export class CatchScene {
         const ang = -Math.PI + (i / 11) * Math.PI;
         const spd = 6 + (i % 3) * 3.5;
         const px = AXIS + Math.cos(ang) * (this.grip + spd * ct);
-        const py = this.level + Math.sin(ang) * (2 + spd * ct) + 9 * ct * ct;
+        const py = fy + Math.sin(ang) * (2 + spd * ct) + 9 * ct * ct;
         c.fillStyle = i % 2 ? '#e7ffff' : '#8dd7e0';
         c.fillRect(Math.round(px * D), Math.round(py * D), Math.round(D * (1 - ct * 0.45)), Math.round(D * (1 - ct * 0.45)));
       }
@@ -379,7 +475,7 @@ export class CatchScene {
       for (let i = 0; i < 10; i++) {
         const a = (((i * 5 + n * 3) % 10) / 9) * 2 - 1, v = 0.7 + ((i * 7) % 5) / 8;
         c.fillStyle = i % 3 ? '#d8f7f6' : '#8fd3dc';
-        c.fillRect(Math.round((AXIS + a * (8 + 18 * t * v)) * D), Math.round((this.level - 3 - 32 * v * t * (0.72 - t)) * D), D * 0.85, D * 0.85);
+        c.fillRect(Math.round((AXIS + a * (8 + 18 * t * v)) * D), Math.round((fy - 3 - 32 * v * t * (0.72 - t)) * D), D * 0.85, D * 0.85);
       }
     });
   }

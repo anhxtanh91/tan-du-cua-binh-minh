@@ -21,7 +21,16 @@ export function makePeople(plan, world, doorOf) {
   const add = (sheet, talk, tint, home, plan, o = {}) => rawAdd(sheet, talk, tint, home, plan, sheet === 'ranger' ? o : { k: 0, ...o });
   // đồ đạc rải sau có thể chắn mất vài chỗ đứng: bỏ những chỗ ấy
   for (const k in S) { const l = S[k].filter((p) => { const [x, z] = world.at(world.near(p.x, p.z)); return Math.hypot(x - p.x, z - p.z) < 1.1 && !world.solid(p.x, p.z, 0.05); }); if (l.length) S[k] = l; }
-  const by = (...z) => homes.filter((d) => z.includes(d.h.zone)), DAY = { jit: 0.5 }, meal = (i) => at(S['bếp'], i * 3 + 1);
+  const by = (...z) => homes.filter((d) => z.includes(d.h.zone)), DAY = { jit: 0.5 };
+  const meals = [];
+  S['bếp'].forEach((a) => {
+    meals.push(a);
+    for (const [dx, dz] of [[0.9, 0.5], [-0.9, 0.5], [0.6, -0.8], [-0.6, -0.8], [1.25, -0.2], [-1.25, 0.2]]) {
+      const m = near(a, dx, dz, a.dir);
+      if (!meals.some((q) => Math.hypot(q.x - m.x, q.z - m.z) < 0.72)) meals.push(m);
+    }
+  });
+  const meal = (i) => meals[(i * 3 + Math.floor(i / meals.length)) % meals.length];
 
   // chợ: người bán mỗi quầy, khách ghé
   S['sạp'].forEach((a, i) => { const f = i % 2; add(f ? 'fisher_f' : 'fisher_vendor', 'chợ', pick(SEA), home(a), [[0, 'nhà'], [5.6, 'lift', a], [6.5, 'hawk', a], [11.8, 'eat', a], [12.8, i % 3 ? 'hawk' : 'doze', a], [17.6, 'sweep', a], [18.4, 'talk', meal(i)], [21, 'nhà']], DAY); const b = S['khách'][i]; add(['fisher_f', 'fisher_m', 'fisher_elder_f', 'ranger'][i % 4], ['mẹ', 'chài', 'cụbà', 'khách'][i % 4], pick(SEA), home(b), [[0, 'nhà'], [7 + (i % 4) * 0.7, i % 4 === 3 ? 'idle' : 'talk', b], [10.8, 'vòng:', [at(S['dạo'], i * 7), at(S['khách'], i + 3), at(S['dạo'], i * 11 + 4)]], [12, 'nhà'], [14.6 + (i % 3) * 0.6, 'talk', at(S['khách'], i + 4)], [17.4, 'talk', meal(i + 5)], [20.6, 'nhà']]); });
