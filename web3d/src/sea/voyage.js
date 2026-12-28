@@ -22,7 +22,8 @@ import { buildWater } from './water.js';
 const GRAV = 22, BALL = 46, EYE = [0, 62, 47], FOV = 34, HARBOUR_SAFE = 62, ease = (k) => k * k * (3 - 2 * k), clamp = THREE.MathUtils.clamp;
 
 export class Voyage {
-  /** o: {berth: {x, z, h} chỗ tàu đậu (toạ độ biển), ship, up, hp 0..1, onEarn(vàng, vật phẩm, linh kiện), boss(mã trùm) → {n: đã hạ mấy lần, ready: đã trở lại chưa}, onBoss(mã trùm), onEnd(kết quả)} */
+  /** o: {berth: {x, z, h} chỗ tàu đậu (toạ độ biển), ship, up, hp 0..1, onEarn(vàng, vật phẩm, linh kiện), boss(mã trùm) → {n: đã hạ mấy lần, ready: đã trở lại chưa}, onBoss(mã trùm), onEnd(kết quả);
+   * phần truyện (tale.js): flag, relic(mã trùm) → thứ thêm trong rương, hunt() đang đi tìm Hắc Kình, hail() nó thấy cờ sao, parley() nó hết đường đánh} */
   constructor(ch, o) {
     this.ch = ch; this.g = ch.g; this.o = o;
     const s = this.scene = new THREE.Group();
@@ -32,7 +33,7 @@ export class Voyage {
     s.add(isles()); raise(o.berth.x, o.berth.z, 190, 99);
     this.water = buildWater(s, this.field);
     this.fx = new Fx(s);
-    this.stat = fitted(shipOf(o.ship), o.up);
+    this.stat = fitted(shipOf(o.ship), o.up); this.stat.look += o.flag ?? '';
     this.me = new Vessel(s, o.ship, this.stat, o.berth.x, o.berth.z, o.berth.h);
     this.me.hp = Math.max(1, Math.round(this.stat.hp * o.hp)); this.me.wait = 0;
     this.home = new THREE.Vector3(o.berth.x, 0, o.berth.z);
@@ -141,16 +142,25 @@ export class Voyage {
   }
   loud(p) { return Math.max(0, 1 - p.distanceTo(this.me.pos) / 130); }
   hurt(v, n, p) {
-    if (v.sunk !== undefined || this.over) return;
+    if (v.sunk !== undefined || this.over || this.truce) return;
     v.hp -= n; v.kick += (Math.random() - 0.5) * 0.12;
     if (v.foe && v.pos.distanceTo(this.home) > HARBOUR_SAFE) this.rouse(v);
     // cả loạt đạn trúng cùng lúc cộng vào một con số
     if (v.sum && v.sum.t < 0.45) { v.sum.n += n; v.sum.t = 0.05; v.sum.d.textContent = `-${Math.round(v.sum.n)}`; } else { v.sum = this.hud.num(`-${Math.round(n)}`, p, v === this.me ? 'me' : '', 1.7); v.sum.n = n; }
     if (v === this.me) this.shake = Math.min(1.2, (this.shake ?? 0) + n * 0.03);
-    if (v.hp <= 0) this.down(v);
+    if (v.hp <= 0) { if (v.id === 'hackinh' && this.o.hunt?.()) this.parley(v); else this.down(v); }
   }
   /** Một tàu thấy Kael thì cả toán cùng quay lại đánh. */
-  rouse(f) { if (f.band) for (const q of this.crew(f.band)) q.mad = true; f.mad = true; }
+  rouse(f) { if (f.band?.boss?.id === 'hackinh' && !this.hailed && this.o.hunt?.()) { this.hailed = true; this.after(1.2, () => { if (!this.over && !this.docking) this.o.hail(); }); } if (f.band) for (const q of this.crew(f.band)) q.mad = true; f.mad = true; }
+  /** Hắc Kình ngừng bắn để Kael nói chuyện với người cầm lái, xong mới chìm. Trong lúc đó không ai trúng đạn. */
+  async parley(v) {
+    this.truce = true; v.hp = 1; v.gas = 0;
+    for (const f of this.foes) { f.aim = null; f.lane.visible = false; f.mad = false; f.calm = 40; }
+    const end = await this.o.parley(); if (this.dead) return;
+    if (end === 'biển') { const a = Math.atan2(v.pos.z - this.me.pos.z, v.pos.x - this.me.pos.x); this.volley(this.me, a, v.pos.distanceTo(this.me.pos), false); }
+    this.after(1.4, () => { this.down(v); this.hud.big('Sao Mai chìm xuống', 'Mấy chiếc xuồng chở thủy thủ chèo về phía bến.', 5); });
+    this.after(6, () => { this.truce = false; });
+  }
   down(v) {
     v.hp = 0; v.sink();
     for (let i = 0; i < (v.k.boss ? 12 : 6); i++) { const p = v.at((Math.random() - 0.5) * v.L * 0.8, (Math.random() - 0.5) * v.W * 0.6, 1.5); this.after(i * 0.14, () => { this.fx.blast(p.x, p.y, p.z, v.k.boss ? 2 : 1.4); seaShot('hit', this.loud(p)); }); }
@@ -168,7 +178,7 @@ export class Voyage {
     const boss = v.k.boss, items = {}, out = (r) => { for (let i = 0; i < 24; i++) { const a = Math.random() * 6.28, x = v.pos.x + Math.cos(a) * r, z = v.pos.z + Math.sin(a) * r; if (shoreAt(x, z) > 4.5) return { x, z }; } return this.open(v.pos.x, v.pos.z, 0, 40) ?? v.pos; };
     for (const [k, id] of TREASURE) if (boss || Math.random() < k) items[id] = (items[id] ?? 0) + (boss && id === 'potion' ? 3 : 1);
     const c = out(v.W * 0.7 + 1.5);
-    this.drop('chest', c.x, c.z, { gold: v.k.gold, items, parts: spoils(v.id, v.k.old ? 1 : 0), big: boss });
+    this.drop('chest', c.x, c.z, { gold: v.k.gold, items, parts: spoils(v.id, v.k.old ? 1 : 0), big: boss, tell: this.o.relic?.(v.id) });
     for (let i = 0; i < 2 + (v.k.crates ?? 0); i++) { const p = out(v.W * 0.6 + 2.5 + Math.random() * 6), wood = i % 2 === 0; this.drop(wood ? 'wreck' : 'crate', p.x, p.z, wood ? { fix: 0.06, parts: Math.random() < 0.2 ? { plank: 1 } : null } : { gold: 12 + Math.round(Math.random() * 16) }); }
     for (let i = 0; i < 5; i++) this.fx.ripple(c.x + (Math.random() - 0.5) * 6, c.z + (Math.random() - 0.5) * 6, 0.5, 4, 1.2);
     if (v.pos.distanceTo(this.me.pos) < 90) seaShot('splash', 0.6);
@@ -243,6 +253,7 @@ export class Voyage {
   }
   think(f, dt) {
     if (f.sunk !== undefined) { f.sunk += dt; f.move(dt); if (Math.random() < dt * 5) { const p = f.at((Math.random() - 0.5) * f.L, 0); this.fx.ripple(p.x, p.z, 0.5, 3.5, 1); } return; }
+    if (this.truce) { f.gas = 0; f.move(dt); return; }
     const k = f.k, me = this.me, b = f.band, dm = f.pos.distanceTo(me.pos);
     if (dm > 210 && !f.mad) { f.v = 0; return; }        // ở xa quá thì đứng yên cho nhẹ
     const dx = me.pos.x - f.pos.x, dz = me.pos.z - f.pos.z, d = Math.hypot(dx, dz), to = Math.atan2(dz, dx);
@@ -340,10 +351,10 @@ export class Voyage {
   reach(p) { return this.me.inside(p.x, p.z, 6.5); }
   /** Một lần bấm F gom hết những gì trong tầm với. */
   collect() {
-    const got = { gold: 0, fix: 0, items: {}, parts: {} }, me = this.me;
+    const got = { gold: 0, fix: 0, items: {}, parts: {}, tell: [] }, me = this.me;
     for (let i = this.loot.length - 1; i >= 0; i--) {
       const l = this.loot[i]; if (!this.reach(l.m.position) || this.t - l.t < 0.8) continue;
-      got.gold += l.gold ?? 0; got.fix += l.fix ?? 0; for (const k in l.items) got.items[k] = (got.items[k] ?? 0) + l.items[k]; for (const k in l.parts) got.parts[k] = (got.parts[k] ?? 0) + l.parts[k];
+      if (l.tell) got.tell.push(l.tell); got.gold += l.gold ?? 0; got.fix += l.fix ?? 0; for (const k in l.items) got.items[k] = (got.items[k] ?? 0) + l.items[k]; for (const k in l.parts) got.parts[k] = (got.parts[k] ?? 0) + l.parts[k];
       this.fx.splash(l.m.position.x, l.m.position.z, 0.8); l.m.removeFromParent(); this.loot.splice(i, 1);
     }
     const lines = [];
@@ -355,6 +366,7 @@ export class Voyage {
     seaShot('splash', 0.35); this.ch.host._play_sfx('clang', -12, 1.7);
     this.o.onEarn(got.gold, got.items, got.parts);
     const gem = Object.keys(got.parts).find((k) => PARTS[k].rare); if (gem) this.hud.big(PARTS[gem].name, 'Linh kiện hiếm! Mang về cho Torvin lắp vào tàu.', 4);
+    for (const f of got.tell) f(this.hud);
   }
 
   // ------------------------------------------------------------ máy quay, bảng

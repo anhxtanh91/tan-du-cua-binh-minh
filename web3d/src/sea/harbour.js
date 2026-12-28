@@ -1,4 +1,4 @@
-// Xưởng đóng tàu ở bãi cát Bến Thuyền Gió và chuỗi nhiệm vụ "Cờ Đen Ngoài Khơi" mở nó ra. chapter1.js gọi update, prompt, act.
+// Xưởng đóng tàu ở bãi cát Bến Thuyền Gió và chuỗi nhiệm vụ "Cờ Đen Ngoài Khơi" mở nó ra (truyện sau khi xưởng mở: tale.js). chapter1.js gọi update, prompt, act.
 // Tiến độ nằm trong bản lưu, khoá sea/: stage (bước nhiệm vụ), got (đã nhặt mấy món), own, ship, up, hp (tàu của Kael), part (linh kiện), boss (hạ trùm mấy lần, lúc nào).
 import * as THREE from 'three';
 import { Color, Dict, Rect2, Vector2, Vector3 } from '../ch1/gd.js';
@@ -14,12 +14,13 @@ import { defineTex } from '../map/townTex.js';
 import { LANDMARKS } from '../city/landmarks.js';
 import { FOES, LAIRS as SEA_LAIRS, PARTS, LAIR_WAIT, ROAM, SHIPS, UPGRADES, fitted, partsFor, repairCost, shipOf, upgradeCost } from './data.js';
 import { HULLS, shipModel } from './ships.js';
-import { CHAIN, CLOTH, STEP, WOOD, g, s, seaQuest } from './quest.js';
+import { CHAIN, CLOTH, STEP, TALE, WOOD, g, s, seaQuest } from './quest.js';
 import { GS } from '../ch1/gameState.js';
+import { MIEN, TORVIN, Tale } from './tale.js';
 import { Voyage } from './voyage.js';
 import { YardPanel } from './yardPanel.js';
 
-const PI = Math.PI, TORVIN = 'Ông cụ Torvin', MIEN = 'Bà cụ Mộc Miên', LOOK = 60;
+const PI = Math.PI, LOOK = 60;
 /** Toạ độ riêng của làng (+x đông, +z nam, như bengio/plan.js). */
 const AT = { yard: [-2, 50], torvin: [-1, 56.6], mien: [-21, 38.2], ship: [11.6, 36.4, 0.5], plank: [7.4, 45.2], step: [7.8, 47], camp: [-47, 27] };
 const LAIR = LAIRS.find((l) => l.id === 'xac_tau'), GUN = { x: LAIR.x + 3.5, z: LAIR.z - 1 };
@@ -34,6 +35,10 @@ const PIECE = {
   xưởng: model((k) => { const card = k.card.bind(k); k.card = (m, ...a) => card(m.startsWith('biển:') ? 'bảng xưởng' : m, ...a); LANDMARKS['xưởng tàu'][2](k); }),
   // bãi xưởng bỏ hoang: chỉ còn nhà cưa và sống tàu trơ
   hoang: model((k) => { for (const [x, h] of [[-6, 1.2], [-1, 1.4], [4, 1.1]]) for (const e of [-1, 1]) k.bar('beam', [x, 0, e * 1.6], [x, h, e * 0.7], 0.12, { t: 0.7 }); k.bar('beam', [-8, 0.75, 0], [5.5, 0.95, 0], 0.22, { n: 4, t: 0.7 }); for (const [x, h] of [[-6.5, 2.2], [-4.8, 2.9], [-3, 1.7]]) for (const e of [-1, 1]) k.bar('beam', [x, 0.9, 0], [x + 0.1, h, e * 1.9], 0.09, { t: 0.75 }); k.bar('beam', [6, 0.1, 2.4], [9, 0.25, 1.6], 0.14, { t: 0.7 }); k.at(-11.2, 0, 0, 0, () => { for (const x of [-1.8, 1.8]) for (const z of [-2, 2]) k.box('beam', x, 0, z, 0.22, 2.7, 0.22, { grain: 1, t: 0.8 }); k.gable('roof', 0, 2.7, 0, 4.4, 4, 1.5, { over: 0.3, ends: 0.3 }); }); }),
+  túi: model((k) => { k.sack(0, 0, 0, 0.5, '#6b4a30'); k.box('paper', 0.42, 0.03, 0.12, 0.34, 0.02, 0.24, { ry: 0.5 }); }),
+  ụ: model((k) => { k.lump('#cdb78a', 0, 0, 0, 1.1, 0.34, 0.9, { rough: 0.3 }); k.lump('#cdb78a', 1, 0, 0.5, 0.5, 0.2, 0.45, { rough: 0.4 }); k.bar('log', [-0.7, 0.1, 0.5], [-1.1, 1.3, 0.2], 0.04); k.box('#5a5f66', -0.66, 0, 0.52, 0.28, 0.3, 0.06, { rz: 0.3 }); }),
+  // chuông Sao Mai treo trên khung gỗ
+  chuông: model((k) => { for (const e of [-1, 1]) k.box('beam', e * 0.72, 0, 0, 0.16, 1.9, 0.16, { grain: 1 }); k.box('beam', 0, 1.9, 0, 1.9, 0.16, 0.2, { grain: 1 }); k.lathe('gilt', 0, 1.02, 0, [[0.36, 0], [0.34, 0.08], [0.25, 0.3], [0.2, 0.55], [0.08, 0.68], [0, 0.7]], { n: 14 }); k.rod('beam', 0, 1.68, 0, 0.04, 0.24, { n: 6 }); k.lump('gilt', 0, 0.98, 0, 0.08, 0.1, 0.08); }),
   mốc: model((k) => { k.lathe('gilt', 0, 0, 0, [[0, 0], [0.2, 0.32], [0, 0.72]], { n: 4 }); }),
 };
 const PIRATE = { cướp: { display_name: 'Cướp biển', sheet: 'ranger', tint: [0.7, 0.62, 0.72], max_hp: 60, dmg: 9, speed: 2.8, gold_drop: 8 }, rìu: { display_name: 'Thủy thủ cướp', sheet: 'porter', tint: [0.86, 0.66, 0.62], max_hp: 85, dmg: 12, speed: 2.4, gold_drop: 12, px: 0.038 }, móc: { display_name: 'Thuyền phó Móc Sắt', sheet: 'vex', tint: [0.9, 0.55, 0.5], max_hp: 330, dmg: 16, speed: 2.7, gold_drop: 0, px: 0.047 } };
@@ -43,6 +48,7 @@ export class Harbour {
     this.ch = ch; this.h = ch.host; this.near = null; this.town = ch.towns.get('bengio'); this.boxes = []; this.foes = []; this.things = []; this.bark = 2;
     this.root = new THREE.Group(); this.root.name = 'xưởng tàu'; ch.world.zoneGroup('').add(this.root);
     this.old = new Actor(this.h, { sheet: 'oldman2', x: 0, z: 0, name: TORVIN }); this.mien = new Actor(this.h, { sheet: 'oldwoman', x: 0, z: 0, name: MIEN });
+    this.tale = new Tale(this);
     this.pin = PIECE.mốc(); this.pin.scale.setScalar(0.8); this.root.add(this.pin);
     this.build();
   }
@@ -84,6 +90,7 @@ export class Harbour {
     } else this.moored = null;
     const [t, m] = [this.site(...AT.torvin), this.site(...AT.mien, 'mien')];
     Object.assign(this.old, t); Object.assign(this.mien, m); this.old.home = t; this.old.look({ x: t.x, z: t.z + 1 }); this.mien.look({ x: m.x, z: m.z + 1 });
+    this.tale.build(set, PIECE);
   }
   /** Khối chắn đứng thẳng, w dọc x, d dọc z, cao h. */
   block(x, z, w, d, h) { const q = this.site(x, z); this.boxes.push({ inv: new THREE.Matrix4().makeTranslation(-q.x, -h / 2, -q.z), half: { x: w / 2, y: h / 2, z: d / 2 } }); }
@@ -92,22 +99,23 @@ export class Harbour {
   item(kind, q, i, all, text) { const m = PIECE[kind](), y = this.ground(q); m.position.set(q.x, y, q.z); m.rotation.y = i * 1.3; this.root.add(m); this.things.push({ m, x: q.x, z: q.z, y, text, act: () => this.pick(i, all), when: () => kind !== 'gỗ' || !this.alive }); }
   ground(q) { const y = this.town.floor(q.x, q.z); return y ?? 0; }
   /** Thứ gì đổi thì phải dựng lại. */
-  sign() { const p = this.town.group.position; return [g('stage'), g('mask'), g('met', false), g('gunBack', false), g('ship', ''), this.look(), p.x, p.z, spots.version, this.town.ready].join(); }
+  sign() { const p = this.town.group.position; return [g('stage'), g('mask'), g('met', false), g('gunBack', false), g('tale'), g('dug', false), g('ship', ''), this.look(), p.x, p.z, spots.version, this.town.ready].join(); }
 
   // ------------------------------------------------------------ mỗi khung hình
   update(dt, pos, out, busy) {
     this.near = null;
     this.root.visible = out;
-    if (this.voyage) { this.old.draw(dt, true); this.mien.draw(dt, true); this.pin.visible = false; const n = this.voyage.near; this.near = n && { ...n, x: -n.x, y: n.y - SEA }; return; }
-    if (!out) { this.old.draw(0, false); this.mien.draw(0, false); this.clear(); return; }
+    if (this.voyage) { this.old.draw(dt, true); this.mien.draw(dt, true); this.tale.hide(); this.pin.visible = false; const n = this.voyage.near; this.near = n && { ...n, x: -n.x, y: n.y - SEA }; return; }
+    if (!out) { this.old.draw(0, false); this.mien.draw(0, false); this.tale.hide(); this.clear(); return; }
     if (this.key !== this.sign()) this.build();
     const { stage } = this, home = this.old.home, d = Math.hypot(pos.x - home.x, pos.z - home.z), close = d < LOOK + 40;
     let best = 2.3;
     const offer = (o, text, act, who, r = 0) => { const e = dist(o, pos) - r; if (e < best) { best = e; this.near = { x: o.x, y: (o.y ?? 0) + (who ? 2.05 : 1.3), z: o.z, text, act, who }; } };
     if (!stage && d < 46 && dt && !g('heard', false)) { s('heard', true); this.h._toast(`Nhật ký: ${CHAIN}. Có người gọi ở bãi thuyền.`); }
     for (const a of [this.old, this.mien]) { const e = dist(a, pos); if (e < 3) a.look(pos); a.draw(dt, e < LOOK); }
-    if (dist(this.old, pos) < LOOK) offer(this.old, stage >= STEP.OPEN ? 'Xưởng đóng tàu' : 'Nói chuyện', () => this.torvin(), this.old);
+    if (dist(this.old, pos) < LOOK) offer(this.old, stage >= STEP.OPEN && this.tale.caller() !== this.old ? 'Xưởng đóng tàu' : 'Nói chuyện', () => this.torvin(), this.old);
     if (dist(this.mien, pos) < LOOK) offer(this.mien, 'Nói chuyện', () => this.sew(), this.mien);
+    this.tale.update(dt, pos, offer, busy);
     for (const t of this.things) if (t.when?.() ?? true) offer(t, t.text, t.act);
     if (this.moored) {
       const q = this.site(...AT.step), t = this.ch.g.time;
@@ -125,6 +133,7 @@ export class Harbour {
   }
   /** Người đang chờ nói chuyện với Kael ở bước này. */
   caller(stage) {
+    const a = this.tale.caller(); if (a) return a;
     if (stage === STEP.NEW || stage === STEP.BRING || stage === STEP.SEWN || (stage === STEP.RAID && !g('gunBack', false)) || (stage === STEP.OPEN && !g('ship', ''))) return this.old;
     return stage === STEP.CLOTH && (!g('met', false) || g('got') >= CLOTH.length) ? this.mien : null;
   }
@@ -133,7 +142,7 @@ export class Harbour {
   /** Mốc vàng xoay trên món đồ phải tới (người thì có dấu ? và !). */
   point(pos, stage) {
     let to = null, up = 1.4;
-    if (!this.caller(stage)) { const l = this.things.filter((t) => t.when?.() ?? true); if (l.length) { to = l.reduce((a, b) => (dist(a, pos) < dist(b, pos) ? a : b)); } }
+    if (!this.caller(stage)) { const l = this.things.filter((t) => !t.quiet && (t.when?.() ?? true)); if (l.length) { to = l.reduce((a, b) => (dist(a, pos) < dist(b, pos) ? a : b)); } }
     this.pin.visible = !!to && dist(to, pos) < LOOK;
     if (this.pin.visible) { const t = this.ch.g.time; this.pin.position.set(to.x, (to.y ?? 0) + up + Math.sin(t * 3) * 0.1, to.z); this.pin.rotation.y = t * 2; }
   }
@@ -143,8 +152,8 @@ export class Harbour {
 
   // ------------------------------------------------------------ đánh nhau trên bãi
   get alive() { return this.foes.filter((f) => !f.node.dead).length; }
-  foe(kind, x, z, wake = 7.5) {
-    const h = this.h, { sheet, tint, ...k } = PIRATE[kind], zone = h._cur_zone, o = h.ZONE_OFFSETS[zone], q = this.site(x, z, this.stage === STEP.WOOD ? 'trại' : 'xưởng');
+  foe(kind, x, z, wake = 7.5, of = this.stage === STEP.WOOD ? 'trại' : 'xưởng') {
+    const h = this.h, { sheet, tint, ...k } = PIRATE[kind], zone = h._cur_zone, o = h.ZONE_OFFSETS[zone], q = this.site(x, z, of);
     const node = h._side._spawn_enemy(zone, 'cướp biển', new Dict({ ...k, sheet_path: `res://assets/anim8/${sheet}.png`, tint: new Color(...tint), aggro: wake, leash: 40, bounds: new Rect2(q.x - o.x - 40, q.z - o.z - 40, 80, 80) }), new Vector3(q.x - o.x, 0, q.z - o.z)), list = h._side._enemies, f = { node, row: list[list.length - 1], kind };
     const p = h._player.position; node._dir = h._vec_to_dir8(new Vector2(p.x - q.x, p.z - q.z));
     this.foes.push(f);
@@ -154,6 +163,7 @@ export class Harbour {
   fights(dt, pos, busy) {
     const { h, stage } = this, camp = this.site(...AT.camp, 'trại'), yard = this.old.home;
     for (const f of this.foes) if (!f.node.dead) { const p = f.node.global_position, y = this.ch.map.physics.groundAt(p.x, p.z, p.y, 1.2); if (y !== null) f.node.position.y += y - p.y; f.row.zone = h._cur_zone; }
+    if (this.tale.guard(dt, pos, camp)) return;
     if (stage === STEP.WOOD) {
       const d = dist(camp, pos);
       if (!this.foes.length && !g('camp', false) && d < 40 && dt) for (const [k, x, z] of [['cướp', -2, 1.6], ['cướp', 2.2, 2.6], ['rìu', 0.4, -1.4], ['cướp', 4, -1]]) this.foe(k, AT.camp[0] + x, AT.camp[1] + z, 8);
@@ -181,17 +191,17 @@ export class Harbour {
     if (n === 1) { h._toast('Cướp biển đổ bộ! Giữ lấy xưởng tàu!'); near.forEach(([x, z], i) => this.foe(i % 2 ? 'rìu' : 'cướp', x, z, 60)); return; }
     this.foe('móc', 0, 60.5, 60).node.boss = true; this.foe('cướp', -6, 61, 60); this.foe('cướp', 6, 59.5, 60);
     this.h._cinematic_lock = true;
-    await h._say([['Thuyền phó Móc Sắt', 'Lão già còn dám dựng xưởng à? Lần trước ta lấy pháo. Lần này ta lấy cả cái bãi này.'], ['Kael', 'Ra khỏi đây. Hoặc ở lại luôn.']]);
+    await h._say([['Thuyền phó Móc Sắt', 'Thuyền trưởng dặn lấy đủ gỗ, đủ buồm, đủ pháo. Còn dặn không ai được đụng tới lão già. Trí nhớ ta thì kém lắm.'], ['Kael', 'Ra khỏi đây. Hoặc ở lại luôn.']]);
     this.h._cinematic_lock = false;
   }
 
   // ------------------------------------------------------------ các bước nhiệm vụ
-  pick(i, all) {
+  async pick(i, all) {
     s('mask', g('mask') | (1 << i)); s('got', g('got') + 1);
     const n = g('got'), wood = this.stage === STEP.WOOD;
     this.h._play_sfx('clang', -14, wood ? 0.8 : 1.6);
     this.h._toast(`${wood ? 'Gỗ sồi' : 'Vải buồm'} ${n}/${all}`);
-    if (n >= all) { if (wood) this.to(STEP.BRING); else this.h._toast('Đủ vải rồi, mang về cho bà Mộc Miên.'); }
+    if (n >= all) { if (wood) { await this.h._say([['Kael', 'Bó nào cũng khắc một ngôi sao nhỏ ở đầu gỗ. Khúc nào không có dấu thì chúng vứt lại. Cướp biển mà chọn gỗ kỹ vậy sao?']]); this.to(STEP.BRING); } else this.h._toast('Đủ vải rồi, mang về cho bà Mộc Miên.'); }
   }
   to(st) { s('stage', st); s('got', 0); s('mask', 0); this.sweep = 6; const q = seaQuest(); if (q && st < STEP.OPEN) this.h._toast(q.text); }
   give(n) { SaveManager.add_gold(n); this.h._sync_hud(); }
@@ -199,37 +209,38 @@ export class Harbour {
     const { h, stage } = this, say = (...l) => h._say(l.map((t) => (Array.isArray(t) ? t : [TORVIN, t])));
     this.old.look(h._player.position);
     if (stage === STEP.NEW) {
-      await say('Ta là Torvin. Bốn mươi năm đóng tàu ở bãi này, giờ chỉ còn mỗi cái sống tàu trơ ra đó.', 'Cướp Biển Hư Không treo cờ đen ngoài khơi. Chúng vào tận bãi, lấy gỗ, lấy cả khẩu pháo đồng của ta. Không còn ai dám ra khơi.', ['Kael', 'Ông cần gì để đóng lại một con tàu?'], 'Gỗ, buồm, và pháo. Gỗ sồi của ta chúng còn chất ở bãi cát phía tây bắc, chưa kịp chở đi. Lấy lại được thì ta dựng xưởng.');
-      this.ch.hud.show_menu(CHAIN, 'Giúp Torvin dựng lại xưởng tàu? Xong việc cậu sẽ mua được tàu chiến ở đây.', [{ text: '"Tôi sẽ lấy lại gỗ."', cb: () => { this.to(STEP.WOOD); } }, { text: '"Để khi khác."', cb: () => {} }]);
+      await say('Ta là Torvin. Bốn mươi năm đóng tàu ở bãi này, giờ chỉ còn mỗi cái sống tàu trơ ra đó.', 'Cướp Biển Hư Không treo cờ đen ngoài khơi. Tháng trước chúng vào tận bãi. Vàng bạc trong nhà chúng không ngó tới, chỉ lấy gỗ sồi với khẩu pháo đồng của ta.', ['Kael', 'Cướp biển mà đi lấy gỗ?'], 'Ta già rồi, hơi đâu mà đoán bụng cướp.', ['Kael', 'Ông cần gì để đóng lại một con tàu?'], 'Gỗ, buồm, và pháo. Gỗ sồi chúng còn chất ở bãi cát phía tây bắc, chưa kịp chở đi. Lấy lại được thì ta dựng xưởng, rồi cậu muốn mua tàu nào ta đóng tàu đó.');
+      if (await h._side._choose(['Tôi sẽ lấy lại gỗ cho ông.', 'Để khi khác.']) === 0) this.to(STEP.WOOD);
       return;
     }
     if (stage === STEP.WOOD) { await say('Bãi cát phía tây bắc, đi qua chân cầu ván rồi cứ men theo mép nước. Chúng đốt lửa ở đó, dễ thấy lắm.'); return; }
-    if (stage === STEP.BRING) { await say('Đúng gỗ sồi của ta. Khô, thẳng, không một vết mọt.', 'Giờ tới buồm. Bà Mộc Miên may buồm ở chân cầu ván vào làng. Bảo bà ấy là Torvin lại đóng tàu.', 'Cầm chút vàng này, công cậu đánh bọn kia.'); this.give(60); this.to(STEP.CLOTH); return; }
+    if (stage === STEP.BRING) { await say('Đúng gỗ sồi của ta. Khô, thẳng, không một vết mọt.', ['Kael', 'Chúng chỉ chọn những khúc có khắc ngôi sao. Dấu gì vậy?'], 'Dấu xưởng cũ. Lâu rồi ta không dùng nữa.', 'Giờ tới buồm. Bà Mộc Miên may buồm ở chân cầu ván vào làng. Bảo bà ấy là Torvin lại đóng tàu. Đừng nói gì thêm.', 'Cầm chút vàng này, công cậu đánh bọn kia.'); this.give(60); this.to(STEP.CLOTH); return; }
     if (stage === STEP.CLOTH) { await say('Bà Mộc Miên ở chân cầu ván, chỗ lối từ bãi cát lên làng.'); return; }
     if (stage === STEP.SEWN) {
-      await say('Buồm đẹp thật. Tay bà ấy chưa hề run.', 'Còn khẩu pháo đồng. Kẻ mua lại nó là Dorn Cá Mập, ở Bãi Xác Tàu bờ biển phía nam, gần Xóm Muối.', ...(beaten('dorn') ? [['Kael', 'Dorn chết rồi. Khẩu pháo chắc vẫn nằm lại ngoài bãi.']] : ['Hắn chặt cả cột buồm bằng một nhát. Chuẩn bị cho kỹ rồi hãy đi.']));
+      await say('Buồm đẹp thật. Tay bà ấy chưa hề run.', ['Kael', 'Bà ấy kể chuyện Rowan.'], 'Chuyện đó cũ rồi. Nói việc trước mắt đi.', 'Còn khẩu pháo đồng. Kẻ mua lại nó là Dorn Cá Mập, ở Bãi Xác Tàu bờ biển phía nam, gần Xóm Muối.', ...(beaten('dorn') ? [['Kael', 'Dorn chết rồi. Khẩu pháo chắc vẫn nằm lại ngoài bãi.']] : ['Hắn chặt cả cột buồm bằng một nhát. Chuẩn bị cho kỹ rồi hãy đi.']));
       this.to(STEP.GUN); return;
     }
     if (stage === STEP.GUN) { await say('Bãi Xác Tàu ở bờ biển phía nam. Có biển gỗ dịch chuyển ở Xóm Muối, từ đó đi sang phía tây là thấy cột buồm.'); return; }
     if (stage === STEP.RAID) {
-      if (!g('gunBack', false)) { await say('Nó đây rồi! Sáu trăm cân đồng, tiếng nổ nghe tới tận Peacehaven.', 'Khoan. Nghe tiếng tù và không? Chúng thấy ta dựng xưởng nên quay lại rồi.', ['Kael', 'Ông vào trong nhà cưa đi. Để đó cho tôi.']); s('gunBack', true); this.wave = 0; this.won = false; return; }
+      if (!g('gunBack', false)) { await say('Nó đây rồi! Sáu trăm cân đồng, tiếng nổ nghe tới tận Peacehaven.', ['Kael', 'Dưới nòng có chữ Sao Mai. Tên một con tàu à?'], 'Để sau. Nghe tiếng tù và không? Chúng thấy ta dựng xưởng nên quay lại rồi.', ['Kael', 'Ông vào trong nhà cưa đi. Để đó cho tôi.']); s('gunBack', true); this.wave = 0; this.won = false; return; }
       await say('Chúng còn ở ngoài kia!'); return;
     }
-    this.yard();
+    if (this.tale.torvin() === false) this.yard();
   }
   async sew() {
     const { h, stage } = this, say = (...l) => h._say(l.map((t) => (Array.isArray(t) ? t : [MIEN, t])));
     this.mien.look(h._player.position);
+    if (stage >= STEP.OPEN && this.tale.mien() !== false) return;
     if (stage < STEP.CLOTH) { await say('Hồi trước mỗi mùa ta may hai chục cánh buồm. Giờ chỉ vá lưới. Có tàu nào ra khơi nữa đâu.'); return; }
     if (stage > STEP.CLOTH) { await say(stage >= STEP.OPEN ? 'Thấy buồm trắng ngoài khơi là ta biết cậu về. Nhớ về nhé.' : 'Buồm ta gửi qua xưởng rồi. Bảo lão Torvin buộc dây cho chặt vào.'); return; }
-    if (!g('met', false)) { await say('Torvin lại đóng tàu? Lão già gàn ấy... Được, ta may.', 'Có điều trận gió đêm qua cuốn mất bốn cuộn vải buồm. Chúng mắc đâu đó trên các sàn tre trong làng. Cậu còn trẻ, chạy giúp bà một vòng.'); s('met', true); s('got', 0); s('mask', 0); h._toast(seaQuest().text); return; }
+    if (!g('met', false)) { await say('Torvin lại đóng tàu? Mười hai năm nay lão ấy không bước qua nổi cái cầu ván này để nói với ta một câu.', ['Kael', 'Hai người quen nhau lâu rồi?'], 'Vợ chồng đấy. Hồi còn có chuyện để nói. Thôi được, ta may.', 'Có điều trận gió đêm qua cuốn mất bốn cuộn vải buồm. Chúng mắc đâu đó trên các sàn tre trong làng. Cậu còn trẻ, chạy giúp bà một vòng.'); s('met', true); s('got', 0); s('mask', 0); h._toast(seaQuest().text); return; }
     if (g('got') < CLOTH.length) { await say(`Mới được ${g('got')} cuộn thôi. Tìm trên sàn chợ, bến cá, xóm tây, sàn giữa làng ấy.`); return; }
     await say('Đủ cả bốn. Đợi bà một lát.');
     await this.black(() => { h._set_clock(h._minutes + 120); });
-    await say('Xong. Đường kim này chịu được bão. Ta cho người mang qua xưởng, cậu báo lão ấy một tiếng.');
+    await say('Xong. Đường kim này chịu được bão.', 'Hồi trước cánh buồm nào ta cũng thêu một ngôi sao mai ở góc. Cánh cuối cùng là cho Rowan, con trai ta. Tàu nó chìm trong bão, lão Torvin về báo như vậy. Từ đó ta thôi thêu.', 'Buồm ta cho người mang qua xưởng. Cậu báo lão ấy một tiếng.');
     this.give(60); this.to(STEP.SEWN);
   }
-  async takeGun() { await this.h._say([['Kael', 'Khẩu pháo đồng của Torvin. Nặng thật, phải nhờ dân Xóm Muối chở về bằng thuyền.']]); this.h._play_sfx('clang', -6, 0.6); this.to(STEP.RAID); }
+  async takeGun() { await this.h._say([['Kael', 'Khẩu pháo đồng của Torvin. Dưới nòng có hàng chữ bị ai lấy đục phá đi, chỉ còn đọc được hai chữ Sao Mai.'], ['Kael', 'Nặng thật, phải nhờ dân Xóm Muối chở về bằng thuyền.']]); this.h._play_sfx('clang', -6, 0.6); this.to(STEP.RAID); }
   /** Màn đen một nhịp, giữa chừng làm f. */
   async black(f) {
     const { h } = this; h._cinematic_lock = true;
@@ -244,15 +255,17 @@ export class Harbour {
     await this.black(() => { s('stage', STEP.OPEN); h._set_clock(h._minutes + 180); });
     this.ch.g.ui.showRegion('Xưởng Đóng Tàu');
     h._play_sfx('clang', -4, 1.2);
-    await h._say([[TORVIN, 'Chạy hết rồi! Cả bãi này ai cũng thấy. Dân chài kéo tới phụ, chưa hết buổi đã dựng xong xưởng.'], [TORVIN, 'Từ giờ cậu muốn tàu nào ta đóng tàu đó. Làng góp chừng này, coi như đặt cọc con đầu tiên.'], ['Kael', 'Vậy tới lượt tôi ra khơi tìm chúng.']]);
+    await h._say([[TORVIN, 'Chạy hết rồi! Cả bãi này ai cũng thấy. Dân chài kéo tới phụ, chưa hết buổi đã dựng xong xưởng.'], [TORVIN, 'Từ giờ cậu muốn tàu nào ta đóng tàu đó. Làng góp chừng này, coi như đặt cọc con đầu tiên.'], ['Kael', 'Thuyền phó của chúng đánh rơi cái túi ngoài bãi. Để tôi xem đã.']]);
     this.give(300);
-    h._toast(`Hoàn thành: ${CHAIN}. Xưởng đóng tàu đã mở!`);
+    h._toast('Xưởng đóng tàu đã mở!');
     SaveManager.add_axis('light_zeal', 2);
   }
 
   // ------------------------------------------------------------ xưởng tàu
   /** Dáng nâng cấp hiếm của tàu đang dùng (ships.js LOOKS). */
-  look() { const id = g('ship', ''); return id ? fitted(shipOf(id), this.up(id)).look : ''; }
+  look() { const id = g('ship', ''); return id ? fitted(shipOf(id), this.up(id)).look + this.flag : ''; }
+  /** Từ lúc bà Mộc Miên may cờ sao thì tàu nào của Kael cũng treo nó (LOOKS trong ships.js). */
+  get flag() { return this.tale.at >= TALE.HUNT ? 'm' : ''; }
   own(id) { return g(`own/${id}`, false); }
   up(id) { return Object.fromEntries(UPGRADES.map((u) => [u.id, g(`up/${id}/${u.id}`)])); }
   hp(id) { return g(`hp/${id}`, 1); }
@@ -291,8 +304,9 @@ export class Harbour {
     ch.map.terrain.clearHaze();      // máy quay trên tàu nhìn được rất xa
     this.voyage = new Voyage(ch, {
       berth: this.berth, ship: id, up: this.up(id), hp: this.hp(id),
-      parts: () => this.parts(), boss: (k) => { const b = g(`boss/${k}`, null); return { n: b?.n ?? 0, ready: !b || Date.now() - b.at > LAIR_WAIT * 6e4 }; }, onBoss: (k) => s(`boss/${k}`, { n: (g(`boss/${k}`, null)?.n ?? 0) + 1, at: Date.now() }),
+      parts: () => this.parts(), boss: (k) => { const b = g(`boss/${k}`, null); return { n: b?.n ?? 0, ready: !b || this.tale.wants(k) || Date.now() - b.at > LAIR_WAIT * 6e4 }; }, onBoss: (k) => s(`boss/${k}`, { n: (g(`boss/${k}`, null)?.n ?? 0) + 1, at: Date.now() }),
       onEarn: (gold, items = {}, parts = {}) => { for (const k in parts) s(`part/${k}`, this.part(k) + parts[k]); if (gold) SaveManager.add('kael_status/gold', gold); for (const k in items) GS.items[k] = (Number(GS.items[k]) || 0) + items[k]; h._sync_hud(); },
+      flag: this.flag, relic: (k) => this.tale.relic(k), hunt: () => this.tale.at === TALE.HUNT, hail: () => this.tale.hail(), parley: () => this.tale.parley(),
       onEnd: (r) => this.ashore(r, id),
     });
     this.moored.visible = false;
@@ -302,7 +316,7 @@ export class Harbour {
   helm(dt) { if (this.voyage) { this.h._cinematic_lock = true; this.voyage.update(dt, this.ch.camera); } }
   /** Về tới bến (home), hay tàu chìm được dân chài kéo về (sunk). */
   async ashore(r, id) {
-    const { h, ch } = this, last = !g('calm', false) && g('boss/hackinh', null)?.n > 0, land = () => {
+    const { h, ch } = this, last = !g('calm', false) && this.tale.at < TALE.HUNT && g('boss/hackinh', null)?.n > 0, land = () => {
       const q = this.site(...AT.step), p = h._player.position;
       this.voyage.dispose(); this.voyage = null; this.near = null; this.key = null;
       p.x = q.x; p.y = 0; p.z = q.z + 0.6;
@@ -317,7 +331,8 @@ export class Harbour {
     }
     land();
     if (!g('partsTold', false) && Object.values(this.parts()).some((n) => n > 0)) { s('partsTold', true); h._toast('Có linh kiện trong khoang. Gặp Torvin để nâng cấp tàu.'); }
-    if (last) { s('calm', true); await h._say([[TORVIN, 'Hắc Kình chìm rồi! Đêm nay cả làng thắp đèn, dân chài lại ra khơi được.'], ['Kael', 'Vùng biển này là của mọi người. Từ trước tới giờ vẫn vậy.']]); }
+    if (last) { s('calm', true); await h._say([[TORVIN, 'Cậu đánh chìm Hắc Kình à? Mai nó lại nổi lên thôi. Lần nào cũng vậy.']]); }
+    if (this.tale.at === TALE.HOME) await this.tale.finale();
   }
-  dispose() { this.voyage?.dispose(); this.voyage = null; this.clear(); this.old.free(); this.mien.free(); this.root.removeFromParent(); }
+  dispose() { this.voyage?.dispose(); this.voyage = null; this.clear(); this.old.free(); this.mien.free(); this.tale.free(); this.root.removeFromParent(); }
 }

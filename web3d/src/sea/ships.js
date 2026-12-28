@@ -12,6 +12,7 @@ defineTex({
   // mui bạt sọc xanh của thuyền buôn lậu, hàng ván có khe, lưới sàn khoang, cờ đầu lâu
   stripegreen: [64, 64, (p) => { for (let x = 0; x < 64; x++) for (let y = 0; y < 64; y += 2) p((x >> 3) % 2 ? '1f5a4c' : (x >> 3) % 4 ? 'c9d8a0' : '3f8a6a', x, y, 1, 2, 0.94 + ((x * 3 + y * 5) % 7) * 0.02); }, 5],
   grating: [16, 16, (p) => { p('2a1a10', 0, 0, 16, 16); for (let i = 0; i < 16; i += 4) { p('8a5f36', i, 0, 2, 16); p('a87848', 0, i, 16, 1); } }, 5],
+  starflag: [32, 22, (p) => { p('27406e', 0, 0, 32, 22); p('c9a24a', 0, 0, 32, 2); p('c9a24a', 0, 20, 32, 2); for (let i = -7; i <= 7; i++) { const w = Math.max(0, Math.round((7 - Math.abs(i)) ** 1.5 / 4)); p('fff3c4', 16 + i, 11 - w, 1, w * 2 + 1); } }, 5],
   skullflag: [32, 22, (p) => { p('16151b', 0, 0, 32, 22); p('e9e2cf', 11, 4, 10, 8); p('e9e2cf', 13, 12, 6, 3); p('16151b', 13, 7, 2, 3); p('16151b', 17, 7, 2, 3); for (let i = 0; i < 16; i++) { p('e9e2cf', 8 + i, 12 + (i >> 1), 2, 1); p('e9e2cf', 23 - i, 12 + (i >> 1), 2, 1); } }, 5],
 });
 
@@ -83,7 +84,7 @@ export const buildShip = (o) => (k) => {
       }
     });
     for (const s of [-1, 1]) for (const e of [-0.6, 0, 0.6]) k.bar('#5d4c33', [x, h * 0.66, 0], [x + e, H * 0.78, s * W * 0.44], 0.022, { n: 4 });
-    k.at(x, h, 0, o.furled ? 0 : 0.5, () => { if (o.flag === 'skullflag' && mx === o.masts[Math.min(1, o.masts.length - 1)][0]) k.slab('skullflag', [[0, -0.5], [0, 0.55], [-1.9, 0.45], [-1.9, -0.4]], -0.015, 0.03, { fit: [-1.9, -0.5, 1.9, 1.05] }); else k.slab('cloth', [[0, -0.05], [0, 0.45], [-1.7, 0.2]], 0, 0.03, { t: o.pennant ?? trim }); });
+    k.at(x, h, 0, o.furled ? 0 : 0.5, () => { if (o.flag && mx === o.masts[Math.min(1, o.masts.length - 1)][0]) k.slab(o.flag, [[0, -0.5], [0, 0.55], [-1.9, 0.45], [-1.9, -0.4]], -0.015, 0.03, { fit: [-1.9, -0.5, 1.9, 1.05] }); else k.slab('cloth', [[0, -0.05], [0, 0.45], [-1.7, 0.2]], 0, 0.03, { t: o.pennant ?? trim }); });
   }
   if (o.lateen) for (const [x, h, w] of o.lateen) { k.rod('log', x, y1, 0, 0.14, h, { top: 0.08 }); sail(k, cloth, [[x + w * 0.72, y1 + 0.9, 0.05], [x - w * 0.42, y1 + 1.3, w * 0.22], [x - w * 0.12, y1 + h, 0.1], [x + 0.04, y1 + h * 1.04, 0]], [0, 0, w * 0.18], { t: sailT, yard: [[x + w * 0.76, y1 + 0.85, 0], [x - w * 0.16, y1 + h * 1.08, 0.05], 0.06], roll: 0.13 }); k.slab('cloth', [[0, 0], [0, 0.45], [-1.4, 0.22]], 0, 0.03, { x, y: y1 + h, t: o.pennant ?? trim }); }
   // cột mũi, buồm tam giác mũi, tượng đầu mũi
@@ -121,8 +122,8 @@ export const HULLS = {
   buon: { L: 18, W: 5.8, H: 3.2, wood: 0.98, trim: '#3f7a4a', masts: [[-3.2, 11.4, 5.2], [3.2, 12.2, 5.6]], castle: 1, guns: 0, cargo: 8, pennant: '#3f7a4a' },
 };
 const cache = new Map();
-/** Nâng cấp hiếm nhìn thấy được: g pháo mạ vàng, h vỏ sẫm bọc giáp gai, s buồm tím Hư Không. */
-const LOOKS = { g: { gilded: 1 }, h: { wood: '#5b5360', rimT: 0.8, spikes: 1 }, s: { sailT: '#7d68b8' } };
+/** Nâng cấp hiếm nhìn thấy được: g pháo mạ vàng, h vỏ sẫm bọc giáp gai, s buồm tím Hư Không, m cờ sao của Sao Mai. */
+const LOOKS = { g: { gilded: 1 }, h: { wood: '#5b5360', rimT: 0.8, spikes: 1 }, s: { sailT: '#7d68b8' }, m: { flag: 'starflag' } };
 /** Mẫu tàu (make() cho một bản mới dùng chung hình khối). furled: buồm cuộn, để đậu ở bến. */
 export function shipModel(id, furled = false, look = '') {
   const key = id + furled + look;
