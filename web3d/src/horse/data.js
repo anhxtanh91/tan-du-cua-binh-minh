@@ -20,6 +20,11 @@ export const COATS = {
   sao: coat('Trời sao', '4c52a4 303378 201f54 151338', 'e8bcff a878f4 6e48c4 442c86', { muzzle: '3c3c80 28285c 1b1a42 12112e', hoof: 'c8d4ff 90a0e0 5c68a8 3c4478', pattern: 'sao', glow: 'c4ccff' }),
   đào: coat('Hoa đào', 'fff4f6 fad2dc dc9cb0 a66a84', 'ffa4c6 ee709f ba487b 803058', { muzzle: 'f0b8c4 c88898 945c70 663e50', sock: 1, pattern: 'hoa', glow: 'ffb0cc' }),
   lôi: coat('Mây giông', '8e9cb4 64728c 444e68 2c334a', 'feffb4 f6e64c cca828 84681a', { muzzle: '5c6880 434c62 2f3548 202434', hoof: 'fff08c dcb83c 98781f 5e4a16', pattern: 'chớp', glow: 'fff27a' }),
+  băng: coat('Băng tuyết', 'eef8ff c6e6fa 8ab8dc 567ea8', 'ffffff d4f2ff 78b8e8 3c72b0', { muzzle: 'b4d2ec 88a8c8 5e7ca0 3e5676', hoof: 'e0f4ff 9ec8e8 5c88b4 36547a', sock: 1, pattern: 'tuyết', glow: 'a8f0ff' }),
+  hồng_ngọc: coat('Hồng ngọc', '8e3446 662234 441624 2c0e18', 'ffcad4 f86e8a c83254 801c34', { muzzle: '6a2838 4c1b28 32121c 200b12', hoof: 'ffd2b4 f08c78 b84e48 702c2c', pattern: 'vân_đá', glow: 'ff6e8e' }),
+  cực_quang: coat('Cực quang', '3a5a72 243d54 17283c 0e1a28', 'b8fff0 5ee6be 4ca0c8 7c58c4', { muzzle: '2e485c 1e3142 14212e 0d1520', hoof: 'a4ffe8 62d8c0 3a9890 225c5c', pattern: 'cực_quang', glow: '7dffdc' }),
+  bướm_đêm: coat('Bướm đêm', '5c447e 3e2e5c 2a1e42 1b132b', 'ffefc2 e6b0ff 9a64d8 5c3494', { muzzle: '4a3666 32244a 221834 160f22', hoof: 'f0c8ff b884d8 784e9c 4c3068', sock: 1, star: 1, pattern: 'bướm', glow: 'dfa8ff' }),
+  phượng_hoàng: coat('Phượng hoàng', 'f68854 d65836 9c3426 661e1c', 'fff6c4 ffca4c f26e24 b42c1a', { muzzle: 'c4583c 943c2c 682620 441816', hoof: 'fff0a8 f4ba40 c47420 7c3e14', blaze: 1, pattern: 'lông_vũ', glow: 'ffc064' }),
 };
 
 /** Tính nết: nhân với gia tốc, hao sức, độ nhát, tốc độ thân thiết. */
@@ -79,6 +84,11 @@ export const RARES = [
   rare('loi', 'lôi', 'Lôi Vũ', 88, 74, 'nóng', 1.95, 1.8, 'mưa', [[412, -114, 'đồng cỏ phía bắc Làng Lúa Vàng'], [496, 40, 'phía tây Làng Lúa Vàng'], [664, -296, 'đồng cỏ giữa Dawnlight và Aurelia']]),
   rare('hoa', 'lửa', 'Hỏa Vân', 90, 80, 'nóng', 2.05, 1.88, null, [[1462, -1482, 'phía nam Ngã Rẽ Khaz-Rûn'], [1280, -1552, 'phía đông Ngã Rẽ Khaz-Rûn'], [1644, -1412, 'phía tây nam Ngã Rẽ Khaz-Rûn']]),
   rare('sao', 'sao', 'Tinh Vân', 90, 88, 'điềm', 2.15, 1.95, 'đêm', [[2454, -842, 'phía đông Chốt Lính Aethelport'], [2580, -954, 'phía bắc Chốt Lính Aethelport'], [2300, -1108, 'thảo nguyên đông bắc Chốt Lính Aethelport']]),
+  rare('bang', 'băng', 'Băng Tuyết', 82, 82, 'điềm', 1.85, 1.75, 'đêm', [[210, -1210, 'bờ bắc Bãi Trăng'], [122, -1111, 'đồng cỏ phía bắc Hồ Sương'], [350, -1290, 'thảo nguyên lạnh đông bắc Hồ Sương']]),
+  rare('hongngoc', 'hồng_ngọc', 'Hồng Ngọc', 88, 78, 'nóng', 2.0, 1.85, null, [[1530, -1420, 'thảo nguyên nam Khaz-Rûn'], [1378, -1510, 'phía tây nam Khaz-Rûn'], [1715, -1361, 'đồng cỏ đông nam Khaz-Rûn']]),
+  rare('cucquang', 'cực_quang', 'Cực Quang', 86, 86, 'điềm', 2.05, 1.9, 'đêm', [[1073, -951, 'đồng cỏ tây bắc Aurelia'], [1203, -1097, 'bờ đông Hồ Gương'], [880, -950, 'đồi cỏ bắc Aurelia']]),
+  rare('buomdem', 'bướm_đêm', 'Mộng Điệp', 80, 80, 'quấn', 1.8, 1.7, 'đêm', [[180, -590, 'đồng cỏ nam Trường Đua Dawnlight'], [360, -230, 'cánh đồng bắc Lúa Vàng'], [610, -420, 'bờ tây Đồng Cỏ Ven Hồ']]),
+  rare('phuong', 'phượng_hoàng', 'Phượng Hoàng', 92, 84, 'gan', 2.2, 1.98, 'sớm', [[1201, -253, 'đồng cỏ phía đông Aurelia'], [1870, -900, 'bìa bắc Thảo Nguyên Gió'], [2371, -923, 'thảo nguyên ven biển Aethelport']]),
 ];
 
 /** Hạng đua: phí, thưởng ba người đầu, chỉ số đối thủ. */
