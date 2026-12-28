@@ -1,6 +1,6 @@
 import {
-  $add, $c, $consts, $int, BaseMaterial3D, Color, Dict, GdObject, Rect2, StandardMaterial3D, Vector2, Vector3, 
-  fposmod,
+  $add, $c, $consts, $int, BaseMaterial3D, Color, Dict, GdObject, Rect2, Sprite3D, SpriteBase3D, StandardMaterial3D, Vector2, Vector3,
+  fposmod, load,
 } from './gd.js';
 import { flip3 } from '../map/flip.js';
 import { Woods } from './woodsMap.js';
@@ -16,6 +16,7 @@ export class Apiary extends GdObject {
   h = null;
   orin = null;
   hive = null;
+  _hive_2d = null;
   smoker = null;
   swarm = [];
   remaining = 0;
@@ -27,12 +28,63 @@ export class Apiary extends GdObject {
     return m;
   }
 
+  _ensure_hive_2d() {
+    if (this._hive_2d || !this.hive) return;
+    // Ẩn khối tổ ong 3D cũ, thay bằng sprite 2D tổ ong nhiễm mật đen cùng phong cách boss cua
+    if ('mesh' in this.hive) this.hive.mesh = null;
+    if (this.hive.get_children) {
+      for (const ch of this.hive.get_children()) {
+        if (ch && ch !== this._hive_2d) ch.visible = false;
+      }
+    }
+    const spr = new Sprite3D();
+    Object.assign(spr, {
+      texture: load('res://assets/hd2d/beehive_2d.png'),
+      hframes: 1,
+      vframes: 1,
+      frame: 0,
+      pixel_size: 0.022,
+      offset: new Vector2(0, 72),
+      flip_h: false,
+      billboard: BaseMaterial3D.BILLBOARD_ENABLED,
+      alpha_cut: SpriteBase3D.ALPHA_CUT_DISCARD,
+      shaded: true,
+      cast_shadow: 1,
+      position: new Vector3(0, 0, 0),
+    });
+    this.hive.add_child(spr);
+    this._hive_2d = spr;
+  }
+
   spawn() {
+    this._ensure_hive_2d();
     this.hive.show();
-    let queen = this.q.get_ref()._spawn_enemy('woods', 'queen', new Dict({ display_name: 'Ong Chúa Đột Biến', max_hp: 135, dmg: 13, speed: 3.7, gold_drop: 0, venom: true, bounds: new Rect2(OAK.x - 5, OAK.z - 4, 10, 12), sheet_path: '' }), $add(OAK, new Vector3(0, 0, 1.6)));
-    queen._spr.texture = $c(this.swarm[0].texture);
-    queen._spr.pixel_size = 0.085;
-    queen._spr.offset = new Vector2(0, 12);
+    if (this._hive_2d) this._hive_2d.visible = true;
+    // Đồng bộ cấu hình sheet 12x24 8 hướng giống river_crab để boss không bao giờ biến mất
+    let queen = this.q.get_ref()._spawn_enemy('woods', 'queen', new Dict({
+      display_name: 'Ong Chúa Đột Biến',
+      max_hp: 135,
+      dmg: 13,
+      speed: 3.7,
+      gold_drop: 0,
+      venom: true,
+      sheet_path: 'res://assets/boss_hd8/queen.png',
+      rows: 24,
+      px: 0.044,
+      tall: 2.35,
+      windup_t: 0.56,
+      cd_base: 1.48,
+      reach: 2.1,
+      hit: { kind: 'giậm', range: 2.5, r: 1.75 },
+      gore: 'ong',
+      bounds: new Rect2(OAK.x - 5, OAK.z - 4, 10, 12),
+    }), $add(OAK, new Vector3(0, 0, 1.6)));
+    queen._spr.hframes = 12;
+    queen._spr.vframes = 24;
+    queen._spr.frame = 0;
+    queen._spr.flip_h = false;
+    queen._spr.alpha_cut = 1;
+    queen._spr.offset = new Vector2(0, 33);
     queen._spr.billboard = BaseMaterial3D.BILLBOARD_ENABLED;
     queen.died.connect((...a) => this.defeated(...a));
   }
@@ -44,6 +96,7 @@ export class Apiary extends GdObject {
     }
     side.set_st(KEY, 2);
     this.hive.hide();
+    if (this._hive_2d) this._hive_2d.visible = false;
     this.h._spawn_hit_burst_3d($add(this.hive.global_position, Vector3.UP), Color.GOLD, 2, Color.ORANGE, 16);
     SaveManager.give_item('dark_jar', true);
     SaveManager.give_item('wax', true);
@@ -58,6 +111,10 @@ export class Apiary extends GdObject {
   tick(dt) {
     this.tick_honey(dt);
     let s = this.q.get_ref().st(KEY);
+    if (this.hive) {
+      this._ensure_hive_2d();
+      if (this._hive_2d) this._hive_2d.visible = s < 2 && this.hive.visible;
+    }
     let t = this.h._time_acc;
     this.smoker.rotation.z = s < 2 ? 0.28 * Math.sin(17 * t) : 0;
     for (let i = 0; i < this.swarm.size(); i++) {

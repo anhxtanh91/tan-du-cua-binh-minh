@@ -1030,32 +1030,34 @@ export class SideQuests extends GdObject {
     Object.assign(pool, {
       texture: load('res://assets/hd2d/refugee_blood_pool.png'),
       hframes: 1, vframes: 1,
-      pixel_size: 0.0155,
+      pixel_size: 0.0178,
       flip_h: flip,
       alpha_cut: 0,
       transparent: true,
       shaded: true,
       cast_shadow: 0,
       double_sided: true,
-      position: new Vector3(0, 0.022, 0.01),
-      scale: new Vector3(1.02, 0.9, 1),
+      render_priority: 0,
+      position: new Vector3(0, 0.048, 0.01),
+      scale: new Vector3(1.06, 0.96, 1),
     });
     pool.rotation_degrees = new Vector3(-90, 0, 0);
     root.add_child(pool);
-    // xác người cha vẽ riêng góc 3/4 nằm tự nhiên trên mặt đất (không xoay đứng 90°)
+    // xác người cha nằm sát mặt đất (tránh cắm xuống nền gây cắt ngang thân)
     const spr = new Sprite3D();
     Object.assign(spr, {
       texture: load('res://assets/hd2d/refugee_corpse.png'),
       hframes: 1, vframes: 1,
-      pixel_size: 0.0155,
+      pixel_size: 0.0175,
       flip_h: flip,
       alpha_cut: SpriteBase3D.ALPHA_CUT_DISCARD,
       shaded: true,
       cast_shadow: 0,
       double_sided: true,
-      position: new Vector3(0, 0.125, 0),
+      render_priority: 1,
+      position: new Vector3(0, 0.088, 0),
     });
-    spr.rotation_degrees = new Vector3(-62, 0, 0);
+    spr.rotation_degrees = new Vector3(-86, 0, 0);
     root.add_child(spr);
     return root;
   }
