@@ -3,6 +3,10 @@
 // menu lựa chọn, lớp mờ dần / chớp sáng / thanh điện ảnh.
 import { BASE } from '../materials.js';
 
+const TYPE_STEP = 0.022;   // giây giữa hai ký tự hiện ra (khoảng 45 chữ cái mỗi giây)
+const CLOSE_HOLD = 0.35;   // bấm F ở trang cuối: bảng thoại nán lại chừng này giây
+const CLOSE_FADE = 0.25;   // rồi mờ dần trong chừng này giây
+
 const css = /* css */`
 #ui { position: fixed; left: 0; top: 0; width: 480px; height: 270px; transform-origin: 0 0; pointer-events: none;
   font-family: 'Segoe UI', 'Noto Sans', Tahoma, sans-serif; color: #fff; z-index: 5; }
@@ -30,6 +34,11 @@ const css = /* css */`
   background: rgba(13,13,23,0.95); border: 1px solid #c9a24a; border-radius: 3px; box-shadow: 0 0 0 1px #0008; }
 #ui-dialog .who { font-size: 9px; color: #ffd27a; font-weight: 600; min-height: 11px; }
 #ui-dialog .txt { font-size: 8px; line-height: 1.32; min-height: 32px; margin-top: 2px; }
+/* chữ hiện dần từ trái qua phải: mỗi ký tự một span, trễ theo thứ tự; cả câu đã nằm sẵn chỗ nên dòng không nhảy */
+#ui-dialog .txt span { visibility: hidden; animation: ui-type 1ms forwards; }
+#ui-dialog .txt.done span { visibility: visible; animation: none; }
+@keyframes ui-type { to { visibility: visible; } }
+#ui-dialog.closing, #ui-bust.closing { opacity: 0; transition: opacity ${CLOSE_FADE}s; }
 #ui-dialog .hint { font-size: 6.5px; color: #b3b3cc; text-align: right; margin-top: 2px; }
 #ui-menu { position: absolute; left: 64px; top: 70px; width: 352px; display: none; padding: 6px 10px;
   background: rgba(15,15,26,0.92); border: 1px solid #c9a24a; border-radius: 3px; }
@@ -209,6 +218,7 @@ export class UI {
         }
         if (cur.trim()) pages.push([w, cur.trim()]);
       }
+      this.hideDialog();   // bảng trước còn đang mờ dần thì dứt luôn
       this.dialog = { pages, i: 0, res, opened: performance.now() };
       this.el.dialog.style.display = 'block';
       this.showPage();
@@ -217,8 +227,24 @@ export class UI {
   showPage() {
     const [w, t] = this.dialog.pages[this.dialog.i];
     this.el.who.textContent = w;
-    this.el.txt.textContent = t;
+    this.typeText(t);
     this.setBust(w);
+  }
+  typeText(t) {
+    const chars = [...t.normalize('NFC')], box = this.el.txt;
+    box.classList.remove('done');
+    box.replaceChildren(...chars.map((c, i) => {
+      const s = document.createElement('span');
+      s.textContent = c;
+      s.style.animationDelay = `${(i * TYPE_STEP).toFixed(3)}s`;
+      return s;
+    }));
+    this.dialog.typedAt = performance.now() + chars.length * TYPE_STEP * 1000;
+  }
+  /** Cất hẳn bảng thoại, kể cả khi đang mờ dần. */
+  hideDialog() {
+    clearTimeout(this._closeT);
+    for (const el of [this.el.dialog, this.el.bust]) { el.style.display = 'none'; el.classList.remove('closing'); }
   }
   setBust(speaker) {
     let hit = null;
@@ -244,23 +270,27 @@ export class UI {
     b.style.filter = hit[2] || '';
     b.src = `${BASE}portraits/${id}.png`;
   }
+  /** Chữ còn đang chạy thì hiện hết câu; hiện hết rồi thì sang trang; trang cuối thì nán lại một chút rồi mờ đi. */
   advance() {
-    const d = this.dialog;
-    if (!d || performance.now() - d.opened < 180) return;
-    d.opened = performance.now();
-    d.i++;
-    if (d.i >= d.pages.length) {
+    const d = this.dialog, now = performance.now();
+    if (!d || d.closing || now - d.opened < 180) return;
+    d.opened = now;
+    if (now < d.typedAt) { d.typedAt = 0; this.el.txt.classList.add('done'); return; }
+    if (++d.i < d.pages.length) { this.showPage(); return; }
+    d.closing = true;   // this.dialog vẫn còn: game chưa chạy tiếp và phím F không lọt sang việc khác
+    this._closeT = setTimeout(() => {
       this.dialog = null;
-      this.el.dialog.style.display = 'none';
-      this.el.bust.style.display = 'none';
-      d.res();
-    } else this.showPage();
+      for (const el of [this.el.dialog, this.el.bust]) el.classList.add('closing');
+      this._closeT = setTimeout(() => this.hideDialog(), CLOSE_FADE * 1000);
+      d.res();   // câu tiếp hoặc menu mở ngay thì tự dứt phần mờ dần
+    }, CLOSE_HOLD * 1000);
   }
 
   // ------------------------------------------------------------ menu lựa chọn
   /** options: [{text, enabled=true}] — trả về chỉ số được chọn (hoặc -1 nếu huỷ). */
   choose(title, desc, options, { cancelable = false, bottom = false } = {}) {
     return new Promise((res) => {
+      if (!this.dialog) this.hideDialog();
       const m = this.el.menu;
       m.classList.toggle('bottom', bottom);
       m.querySelector('.title').textContent = stripNotes(title || '');
