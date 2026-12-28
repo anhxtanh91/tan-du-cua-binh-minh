@@ -11,7 +11,7 @@ import { CHART, nearAt } from '../map/chart.js';
 
 const css = /* css */`
 #c1 { position: absolute; inset: 0; }
-#c1.talk #c1-map, #c1.talk #c1-items, #c1.talk #c1-skills { visibility: hidden; }
+#ui.boxed #c1-map, #ui.boxed #c1-items, #ui.boxed #c1-skills, #ui.boxed #seap .map, #ui.boxed #seap .hull, #ui.boxed #seap .tip, #ui.boxed #hs .fr, #ui.boxed #hs .map { visibility: hidden; }
 #c1.sail #c1-map, #c1.sail #c1-items, #c1.sail #c1-skills { display: none; }
 #c1 img { image-rendering: pixelated; }
 #c1-clock { position: absolute; left: 422px; top: 2px; width: 56px; height: 72px; text-align: center; transform: scale(0.8); transform-origin: 100% 0; }
@@ -177,8 +177,9 @@ export class Hud {
     this._head();
     const s = this.host.skills, set = (k, v, max) => { const o = this.skills[k]; o.cd.style.height = `${(Math.max(0, v) / max) * 18}px`; o.n.text = v > 0.95 ? String(Math.ceil(v)) : ''; };
     set(0, s.q_cd, Q_COOLDOWN); set(1, s.e_cd, E_COOLDOWN); set(2, this.host._p_dash_cd, 0.5); set(3, 0, 1);
-    const talk = !!this.ui.dialog;
-    if (talk !== this._talk) { this._talk = talk; this.el.classList.toggle('talk', talk); }
+    // khung thoại, bảng lựa chọn nằm sát đáy: giấu bản đồ tròn và các ô phím; nán lại một chút để không nháy giữa lời thoại và lựa chọn
+    this._box_t = ui.boxed ? 0.2 : Math.max(0, (this._box_t ?? 0) - dt);
+    ui.root.classList.toggle('boxed', this._box_t > 0);
     this._clock();
     this._map();
     this.menu.update(dt);
@@ -207,5 +208,5 @@ export class Hud {
     c.fillStyle = '#d9f2ff'; c.beginPath(); c.arc(100, 100, 7, 0, 7); c.fill();
   }
 
-  dispose() { this.menu.dispose(); this.el.remove(); GS.hud = null; this.ui.setHeadPrompt(null); this.ui.setBoss(null); }
+  dispose() { this.menu.dispose(); this.ui.root.classList.remove('boxed'); this.el.remove(); GS.hud = null; this.ui.setHeadPrompt(null); this.ui.setBoss(null); }
 }

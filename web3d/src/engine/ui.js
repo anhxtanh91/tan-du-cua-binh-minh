@@ -290,6 +290,8 @@ export class UI {
 
   // ------------------------------------------------------------ menu lựa chọn
   /** options: [{text, enabled=true}] — trả về chỉ số được chọn (hoặc -1 nếu huỷ). */
+  /** Khung thoại hay bảng lựa chọn còn hiện trên màn hình, tính cả lúc khung đang mờ dần. */
+  get boxed() { return ['dialog', 'menu'].some((k) => this.el[k].style.display === 'block'); }
   choose(title, desc, options, { cancelable = false, bottom = false } = {}) {
     return new Promise((res) => {
       if (!this.dialog) this.hideDialog();
