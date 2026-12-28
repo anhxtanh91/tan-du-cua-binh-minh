@@ -6,6 +6,8 @@ import { applyLight, lightAt } from '../daylight.js';
 import { shared } from '../materials.js';
 import { PEEP, level } from '../engine/bend.js';
 import { layAll } from './carpet.js';
+import { TREE } from './prefabs.js';
+import { DEEP } from './south.js';
 import { LAND } from './frontier.js';
 import { key } from './gridkey.js';
 import { CELL } from './terrain.js';
@@ -59,7 +61,7 @@ export function closeUp(ch, p) {
     const cx = near.img.getContext('2d'); cx.setTransform(-1, 0, 0, 1, W, 0);
     tile(p.x, p.z, cx, 0, 0);
     cx.setTransform(1, 0, 0, 1, 0, 0); old(cx, W, H);
-  });
+  }, undefined, undefined, true);
 }
 /** Mảnh chụp nét cho chỗ đang phóng to trong bản đồ (phím M): tâm (x, z), nửa cạnh w x h mét, n tăng mỗi lần chụp lại. */
 export const DETAIL = { img: null, roads: null, x: 0, z: 0, w: 0, h: 0, n: 0 };
@@ -83,8 +85,12 @@ export function detailStep(ch) {
     DETAIL.img ??= document.createElement('canvas'); DETAIL.img.width = W; DETAIL.img.height = H;
     const cx = DETAIL.img.getContext('2d'); cx.setTransform(-1, 0, 0, 1, W, 0);
     tile(q.x, q.z, cx, 0, 0);
-    cx.setTransform(1, 0, 0, 1, 0, 0); old(cx, W, H);
-  });
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    // dưới mép nam của bản đồ (DEEP trong south.js) lộ nền cỏ: tô tiếp biển cho liền
+    const rim = H / 2 + (DEEP - 2 - q.z) * k;
+    if (rim < H) { cx.fillStyle = 'rgb(68,170,189)'; cx.fillRect(0, rim, W, H - rim); }
+    old(cx, W, H);
+  }, undefined, undefined, k >= CLOSE);
   map.near = null; F.visible = true;
   Object.assign(DETAIL, { x: q.x, z: q.z, w, h, n: DETAIL.n + 1 });
   drawRoads(map.terrain);
@@ -157,9 +163,11 @@ export function chartStep(ch) {
   job = null; CHART.version++;
   if (j.key) cv.toBlob((img) => { if (img) box('readwrite', (o) => o.put({ key: j.key, img }, 'chart')).catch(() => {}); }, 'image/webp', 0.92);
 }
+const CLOSE = 2.5;      // từ chừng này điểm một mét thì vẽ cây thật
+const PLANT = new RegExp(`${TREE.source}|bush|grass_clump|fern|flower`);      // ảnh cây cỏ dựng đứng, nhìn từ trên xuống thì xấu
 let output = null;      // giữ lại dùng cho mọi lần chụp, tạo mới thì phải biên dịch lại shader
-/** W x H: cỡ mỗi ô chụp (điểm), mặc định cả khung hình. Dựng cảnh giữa trưa để chụp thẳng xuống, rồi trả mọi thứ về. Vẽ qua cùng loại đệm với khung hình chơi nên không phải biên dịch lại shader. */
-function shoot(ch, K, work, W, H) {
+/** W x H: cỡ mỗi ô chụp (điểm), mặc định cả khung hình. near: chụp gần (bản đồ tròn, chỗ phóng to), giữ cây thật. Dựng cảnh giữa trưa để chụp thẳng xuống, rồi trả mọi thứ về. Vẽ qua cùng loại đệm với khung hình chơi nên không phải biên dịch lại shader. */
+function shoot(ch, K, work, W, H, near = false) {
   output ??= Object.assign(new OutputPass(), { renderToScreen: true });
   const R = ch.g.renderer, size = R.getDrawingBufferSize(new THREE.Vector2()), dpr = R.getPixelRatio(), view = R.getViewport(new THREE.Vector4());
   W ??= size.x; H ??= size.y;
@@ -176,18 +184,26 @@ function shoot(ch, K, work, W, H) {
   const w = W / K / 2, h = (H / K / 2) * Math.sin(TILT), n = 1, f = 2000;
   cam.projectionMatrix.set(1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / (f - n), -(f + n) / (f - n), 0, 0, 0, 1);
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  // cây cỏ có sẵn quanh làng nhìn thẳng xuống chỉ còn đốm đen: thay bằng tán rừng phẳng như mọi nơi khác
+  const trees = [];
+  if (!near) for (const g of Object.values(world.zones)) g.traverse((o) => { if (o.visible && PLANT.test(o.userData.node?.tex ?? '')) trees.push(o); });
+  if (!near) ch.map.group.traverse((o) => { if (o.visible && o.isInstancedMesh && PLANT.test(o.material.map?.image?.src ?? '')) trees.push(o); });
+  for (const o of trees) o.visible = false;
+  shared.uChart.value = 1; if (!near) ch.map.wild.flat(true);
+  const wet = shared.uWet.value; shared.uWet.value = 0;         // đang mưa cũng chụp đất khô, không thì ô chụp lúc mưa sẫm hơn ô bên cạnh
   const time = shared.uTime.value; shared.uTime.value = 0;      // sóng nước đứng yên để các ô khớp nhau
   const res = work((X, Z, cx, x, y) => {
     ch.towns.showIn(X, Z, W / K / 2, H / K / 2);
     cam.position.set(X, 800 * Math.sin(TILT), Z + 800 * Math.cos(TILT)); cam.lookAt(X, 0, Z); cam.updateMatrixWorld();
-    layAll(X, Z, Math.max(W, H) / K / 2 + 20, K >= NEAR);
+    layAll(X, Z, Math.max(W, H) / K / 2 + 20, K >= NEAR, !near);
     R.setRenderTarget(rt); R.clear(); level(() => R.render(scene, cam), 'phẳng');
     R.setRenderTarget(null); R.setViewport(0, 0, W / dpr, H / dpr);
     level(() => output.render(R, null, rt));      // tấm phủ màn hình nằm ở gốc toạ độ, không tính theo cao độ chỗ Kael đứng
     R.setViewport(view);
     cx.drawImage(R.domElement, 0, size.y - H, W, H, x, y, W, H);
   }, W, H, () => { R.setRenderTarget(rt); return R.compileAsync(scene, cam); });
-  shared.uTime.value = time;
+  shared.uTime.value = time; shared.uWet.value = wet; shared.uChart.value = 0; ch.map.wild.flat(false);
+  for (const o of trees) o.visible = true;
   R.setRenderTarget(null);
   rt.dispose();
   sky.visible = was.sky;

@@ -14,6 +14,7 @@ export const shared = {
   uPlayerZ: { value: 0 },
   uCutR: { value: 120 },
   uWet: { value: 0 },       // mặt đất ngoài trời ướt mưa tới đâu (map/weather.js)
+  uChart: { value: 0 },     // 1 lúc chụp bản đồ (map/chart.js): mọi mặt nước một màu phẳng, không sóng, không bọt, không soi bóng
   uSwell: { value: 1 },     // sóng biển to nhỏ theo gió
   uLitCap: { value: 99 },   // trong nhà: chặn đèn gần làm cháy trắng nhân vật
   uPlayerPos: { value: new THREE.Vector3() },
@@ -170,6 +171,8 @@ export function trailMat(width) {
   return m;
 }
 
+/** Màu nước sông trên bản đồ, đã nhân sẵn ánh nắng trưa vì suối có sẵn trong làng không chịu ánh sáng; khớp với RIVER trong map/overview.js. */
+const CHART_UNLIT = 'vec3(0.20, 0.42, 0.42)';
 /** Nước suối / thác (chuyển từ stream_water.gdshader). Không chịu ánh sáng, màu lượng tử theo ô pixel. */
 export function waterMat(o = {}) {
   const lin = (c) => new THREE.Vector3(c.r, c.g, c.b);
@@ -177,7 +180,7 @@ export function waterMat(o = {}) {
     transparent: true,
     side: THREE.DoubleSide,
     uniforms: {
-      uTime: shared.uTime, ...SOI,
+      uTime: shared.uTime, uChart: shared.uChart, ...SOI,
       deep: { value: lin(srgb(...(o.deep || [0.10, 0.28, 0.30]))) },
       shallow: { value: lin(srgb(...(o.shallow || [0.34, 0.58, 0.56]))) },
       foam: { value: lin(srgb(0.92, 0.97, 0.96)) },
@@ -190,7 +193,7 @@ export function waterMat(o = {}) {
       varying vec2 vUv;
       void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */`
-      uniform float uTime, speed, edgeFoam, alphaMid, light;
+      uniform float uTime, uChart, speed, edgeFoam, alphaMid, light;
       uniform vec3 deep, shallow, foam;
       varying vec2 vUv;
       ${SOI_GLSL}
@@ -209,6 +212,7 @@ export function waterMat(o = {}) {
         c = floor(c * 14.0) / 14.0;
         gl_FragColor = vec4(c * light, mix(alphaMid, 0.98, bank));
         gSoi = 0.8 * (1.0 - 0.8 * bank); gl_FragColor = soi_mix(gl_FragColor);
+        if (uChart > 0.5) gl_FragColor = vec4(${CHART_UNLIT}, 1.0);
       }`,
   });
 }

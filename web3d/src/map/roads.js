@@ -52,13 +52,13 @@ export const ROADS = [
       { text: 'Gom ba thùng thuốc nổ quanh Xóm Thợ Mỏ và dọc đường lên đèo', pick: [{ x: 1164, z: -1084, piece: 'thùng nổ', text: 'Lấy thùng thuốc nổ', note: 'Nhận: Thùng thuốc nổ' }, { x: 1196, z: -1158, piece: 'thùng nổ', text: 'Lấy thùng thuốc nổ', note: 'Nhận: Thùng thuốc nổ', foes: [['raider', -4, 3], ['raider', 4, 3]] }, { x: 1192, z: -1176, piece: 'thùng nổ', text: 'Lấy thùng thuốc nổ', note: 'Nhận: Thùng thuốc nổ' }] },
       { text: 'Đặt thuốc nổ vào chân đống đá lở trên đèo rồi châm ngòi', pick: [{ x: 1218, z: -1186, piece: 'ngòi nổ', text: 'Châm ngòi', note: 'Ngòi cháy xèo xèo.' }] }],
     after: 'Tiếng nổ hay nhất đời tôi đấy.' },
-  { n: 7, name: 'Lá Chắn Phương Tây', giver: { name: EDRIC, sheet: 'iron_guard', x: 2606.5, z: -952.5 }, pay: 200, done: 'Lính Aethelport đã mở cầu qua Sông Đen.',
+  { n: 7, name: 'Lá Chắn Phương Tây', giver: { name: EDRIC, sheet: 'iron_guard', x: 2606.5, z: -952.5 }, pay: 200, done: 'Lính Aethelport đã mở cổng Luỹ Đen.',
     wait: ['Đây là tiền đồn cuối cùng của loài người. Quay về đi.'],
-    ask: [[EDRIC, 'Bên kia Sông Đen là đất quỷ. Đêm qua một toán đã lọt sang, đang đóng ở phía đông nam xóm này.'], [K, 'Tôi sẽ lo chúng. Đổi lại, cho tôi qua cầu.'], [EDRIC, 'Hạ được cả toán thì tôi tin anh sống nổi ở bên kia. Nhổ luôn cờ của chúng về đây.']],
+    ask: [[EDRIC, 'Bên kia Luỹ Đen là đất quỷ. Đêm qua một toán đã lọt sang, đang đóng ở phía đông nam xóm này.'], [K, 'Tôi sẽ lo chúng. Đổi lại, cho tôi qua cổng.'], [EDRIC, 'Hạ được cả toán thì tôi tin anh sống nổi ở bên kia. Nhổ luôn cờ của chúng về đây.']],
     busy: 'Toán quỷ đóng quanh lá cờ đen, phía đông nam xóm.',
     steps: [
       { text: 'Hạ toán quỷ và nhổ lá cờ đen gần Xóm Cuối Đường', pick: [{ x: 2540, z: -904, piece: 'cờ đen', text: 'Nhổ cờ', note: 'Nhận: Lá cờ đen', foes: [['thrall', -5, 2], ['thrall', 5, 2], ['thrall', -2, 6], ['knight', 3, 6]] }] },
-      { text: 'Mang lá cờ về cho đội trưởng Edric ở Xóm Cuối Đường', talk: true, say: [[EDRIC, 'Cờ của Hư Không. Anh làm được thật.'], [EDRIC, 'Mở cầu cho người này. Kael, bên kia không có ai cứu anh đâu.']] }],
+      { text: 'Mang lá cờ về cho đội trưởng Edric ở Xóm Cuối Đường', talk: true, say: [[EDRIC, 'Cờ của Hư Không. Anh làm được thật.'], [EDRIC, 'Mở cổng cho người này. Kael, bên kia không có ai cứu anh đâu.']] }],
     after: 'Bên kia không có ai cứu anh đâu. Đi cẩn thận.' },
 ];
 
@@ -71,7 +71,7 @@ export const setStep = (n, v) => { S.s(`road/${n}/mask`, 0); S.s(`road/${n}/step
 /** Đã tới lúc nhận nhiệm vụ mở vùng n chưa. */
 export const ready = (n) => (n === 3 ? S.stage(MQ) >= 4 : zoneOpen(n - 1) || freed.has(n - 1));
 
-const HINT = { 3: 'Hết Chương 2. Tìm thợ đá Odo ở cầu đá phía tây Peacehaven, hỏi đường sang Làng Lúa Vàng', 4: 'Tìm bà đồng Ysolde ở Xóm Bờ Tây, hỏi đường qua Rừng Blackmist', 5: 'Tìm sứ giả Faelan ở Xóm Đèn Sương, phía nam Sylvalen', 6: 'Tìm thợ mìn Durga ở Xóm Thợ Mỏ, dưới chân đèo sang miền tây', 7: 'Tìm đội trưởng Edric ở Xóm Cuối Đường, gần cầu Sông Đen' };
+const HINT = { 3: 'Hết Chương 2. Tìm thợ đá Odo ở cầu đá phía tây Peacehaven, hỏi đường sang Làng Lúa Vàng', 4: 'Tìm bà đồng Ysolde ở Xóm Bờ Tây, hỏi đường qua Rừng Blackmist', 5: 'Tìm sứ giả Faelan ở Xóm Đèn Sương, phía nam Sylvalen', 6: 'Tìm thợ mìn Durga ở Xóm Thợ Mỏ, dưới chân đèo sang miền tây', 7: 'Tìm đội trưởng Edric ở Xóm Cuối Đường, gần cổng Luỹ Đen' };
 const now = (r) => { const s = r.steps[step(r.n) - 1]; return s.pick?.length > 1 ? `${s.text} (${s.pick.filter((_, i) => mask(r.n) & (1 << i)).length}/${s.pick.length})` : s.text; };
 /** Dòng mục tiêu ở góc màn hình sau khi hết Chương 2. */
 const nextRoad = () => ROADS.find((q) => !zoneOpen(q.n) && !freed.has(q.n));

@@ -25,7 +25,7 @@ export const XOM = [
   { name: 'Xóm Cát Trắng', at: [2456, -632], road: [2480, -629], flip: true, homes: ['nhà tranh', 'nhà gạch', 'nhà tranh', 'nhà kho'], yard: ['chuồng gà', 'giá lưới', 'chồng thùng', 'giếng mái'],
     folk: [['merchant', 'Lái buôn Tamsin', 5, 5, ['Từ đây xuống Aethelport nửa ngày xe. Hàng quý thì thuê lính đi cùng.']], ['boy', 'Cu Rook', -3, 5, ['Lớn lên em làm lính cảng!'], [3, 1]]] },
   { name: 'Xóm Cuối Đường', at: [2604, -956], road: [2613, -933], homes: ['nhà đá', 'nhà đá', 'nhà hồi gỗ'], yard: ['lửa trại', 'cọc nhọn', 'chồng hòm', 'bia tập'],
-    folk: [['guard2', 'Lính tiền đồn', -5, 5, ['Ban đêm nhìn sang bên kia sông, thấy mắt chúng sáng như đom đóm.']], ['oldwoman', 'Bà cụ Mads', 5, 5, ['Con trai tôi canh cầu. Tôi ở đây, nó về là thấy nhà ngay.']]] },
+    folk: [['guard2', 'Lính tiền đồn', -5, 5, ['Ban đêm nhìn sang bên kia luỹ, thấy mắt chúng sáng như đom đóm.']], ['oldwoman', 'Bà cụ Mads', 5, 5, ['Con trai tôi canh cổng luỹ. Tôi ở đây, nó về là thấy nhà ngay.']]] },
 ];
 /** Chỗ nhà và đồ quanh sân; hai món cuối của YARD luôn là đèn và ghế. */
 const HOMES = [[-10, -6.5, 5], [0, -9.5, -3], [10, -7, -5], [-12.5, 4, 4]], YARD = [[12.6, 3.5, 10], [-4.6, 0.6, 0], [5.6, -2, -15], [-9, 9.5, 20]], EXTRA = [['cột đèn', 5.2, -5.6], ['cột đèn', -5.4, 7.4], ['ghế dài', -4.6, -4], ['dây phơi', 14, -2.4], ['bồn hoa', 3.6, -5.8]];

@@ -96,8 +96,8 @@ export class ZoneTab {
     if (!this.drag.moved && Math.hypot(dx, dz) < this.ed.pos.y * 0.01) return;
     this.drag.moved = true;
     const l = base.map((p, j) => { const d = Math.hypot(p[0] - base[i][0], p[1] - base[i][1]), t = j === i ? 1 : this.pull ? THREE.MathUtils.smoothstep(this.pull - d, 0, this.pull) : 0; return t ? [r(p[0] + dx * t), r(p[1] + dz * t)] : p; });
-    if (b.by) {      // đường phải luôn đi tới theo một chiều, nếu không thì hai bên lẫn vào nhau
-      const c = b.by === 'x' ? 0 : 1, set = (j, v) => { l[j] = [...l[j]]; l[j][c] = r(v); };
+    if (b.by === 'x') {      // đường ngang phải luôn đi tới theo một chiều, nếu không thì hai bên lẫn vào nhau; đường dọc theo sông thì uốn lượn được
+      const c = 0, set = (j, v) => { l[j] = [...l[j]]; l[j][c] = r(v); };
       if (!this.pull) set(i, Math.min((l[i + 1]?.[c] ?? 1e9) - 0.5, Math.max((l[i - 1]?.[c] ?? -1e9) + 0.5, l[i][c])));
       for (let j = i + 1; j < l.length; j++) if (l[j][c] < l[j - 1][c] + 0.4) set(j, l[j - 1][c] + 0.5);
       for (let j = i - 1; j >= 0; j--) if (l[j][c] > l[j + 1][c] - 0.4) set(j, l[j + 1][c] - 0.5);

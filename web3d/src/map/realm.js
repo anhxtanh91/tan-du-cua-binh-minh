@@ -37,17 +37,22 @@ export const ROADS = {
   'cửa đất quỷ': [2.8, [[2563, -396], [2556, -440], [2520, -478], [2496, -560], [2502, -690], [2548, -820], [2620, -920], [2700, -990], [2790, -1060], [2880, -1130]]],
 };
 
-/** Sông: từ chân núi xuống biển. Nửa bề rộng của nước rồi các điểm. */
+/** Sông vẽ lần đầu: từ chân núi xuống biển. Nửa bề rộng của nước rồi các điểm. Đường cái uốn theo dòng này; dòng nước thật bây giờ nằm ở courses.js. */
 export const RIVERS = {
   'Sông Gương': [3.6, [[1292, -1625], [1302, -1510], [1274, -1400], [1236, -1300], [1186, -1200], [1154, -1100], [1122, -1010], [1040, -968], [950, -930], [850, -898], [742, -868], [660, -800], [622, -710], [604, -610], [588, -510], [560, -430], [506, -350], [452, -276], [430, -180], [450, -80], [462, 10], [470, 70], [474, 116]]],
   'Suối Sương': [2.8, [[70, -1650], [42, -1500], [88, -1350], [112, -1175], [40, -1092], [-60, -1072], [-130, -1082], [-196, -1088]]],
   'Sông Sậy': [4.4, [[2250, -1756], [2204, -1600], [2162, -1400], [2100, -1250], [2132, -1050], [2092, -860], [2130, -640], [2074, -440], [2112, -220], [2082, -60], [2098, 14]]],
   'Sông Đen': [4.2, [[2640, -1706], [2602, -1400], [2684, -1160], [2660, -980], [2688, -850]]],
 };
-/** Hồ: tâm, nửa trục x, nửa trục z. */
-export const LAKES = [
+/** Hồ vẽ lần đầu, sông chảy xuyên qua: đường cái uốn theo chỗ này. */
+export const OLD_LAKES = [
   { name: 'Hồ Gương', x: 1122, z: -1010, a: 44, b: 32 }, { name: 'Hồ Dawnlight', x: 556, z: -430, a: 36, b: 26 }, { name: 'Hồ Sậy Lớn', x: 2100, z: -1250, a: 76, b: 50 },
   { name: 'Hồ Sương', x: 104, z: -1172, a: 42, b: 30 }, { name: 'Ao Trăng', x: 2330, z: -700, a: 28, b: 20 }, { name: 'Ao Ếch', x: 690, z: -690, a: 18, b: 13 },
+];
+/** Hồ bây giờ, nằm riêng, không sông nào chảy vào: tâm, nửa trục x, nửa trục z. */
+export const LAKES = [
+  { name: 'Hồ Gương', x: 1098, z: -1031, a: 31, b: 20 }, { name: 'Hồ Dawnlight', x: 666, z: -392, a: 40, b: 29 }, { name: 'Hồ Sương', x: 111, z: -1165, a: 27, b: 20 },
+  ...OLD_LAKES.filter((l) => !['Hồ Gương', 'Hồ Dawnlight', 'Hồ Sương'].includes(l.name)),
 ];
 
 /** Đồi cỏ: [x, z, bán kính, số tầng]. Vướng đường, sông thì tự nhích sang chỗ trống gần đó. */
@@ -179,7 +184,7 @@ export const BOSSES = [
   { id: 'co_thu', gore: 'nhựa', lair: 'co_thu', name: 'CỔ THỤ HỐC RỖNG', art: 'boss_guardian', offset: 40, px: 0.042, tint: [1, 0.66, 0.5], hp: 620, dmg: 1.2, speed: 0.8, glow: rêu, orb: [0.9, 0.6, 0.3], spike: [0.75, 0.6, 0.35], mad: 'Thân cây nứt toác, nhựa đen trào ra quanh gốc!', win: [210, 3] },
   { id: 'ba_chua', gore: 'bùn', lair: 'dam_lay', name: 'BÀ CHÚA ĐẦM LẦY', who: 'Bà Chúa Đầm Lầy', art: 'boss_clara', offset: 32, px: 0.042, tint: [0.6, 1, 0.62], hp: 640, dmg: 1.3, speed: 1.3, glow: bùn, orb: [0.6, 1, 0.4], spike: [0.45, 0.8, 0.4], say: 'Ở lại với ta... dưới nước không ai còn đau nữa...', mad: 'Bùn trào lên mắt cá chân, tiếng khóc vang khắp đầm!', win: [240, 3] },
   { id: 'thach_tuong', gore: 'đá', lair: 'cua_dwarf', name: 'THẠCH TƯỚNG GÁC CỔNG', who: 'Thạch Tướng', art: 'boss_guardian', offset: 40, px: 0.046, tint: [0.72, 0.78, 0.95], hp: 720, dmg: 1.4, speed: 0.8, glow: thép, orb: [0.7, 0.85, 1], spike: [0.7, 0.75, 0.9], say: 'KHAZ-RÛN ĐÓNG CỬA. KẺ NGOÀI QUAY LẠI.', mad: 'Những đường rune trên thân đá bừng sáng!', win: [260, 3] },
-  { id: 'giap_rong', gore: 'quỷ', lair: 'cua_quy', name: 'HIỆP SĨ GIÁP RỖNG', who: 'Hiệp Sĩ Giáp Rỗng', sheet: 'iron_guard', px: 0.052, tint: [1.25, 1.1, 1.35], hp: 880, dmg: 1.6, speed: 1.6, glow: tím, orb: [0.85, 0.45, 1], say: 'Qua khỏi cây cầu kia, không ai còn tên. Đưa tên ngươi đây.', mad: 'Bộ giáp mở ra, bên trong chỉ có bóng tối cuộn xoáy!', win: [400, 5] },
+  { id: 'giap_rong', gore: 'quỷ', lair: 'cua_quy', name: 'HIỆP SĨ GIÁP RỖNG', who: 'Hiệp Sĩ Giáp Rỗng', sheet: 'iron_guard', px: 0.052, tint: [1.25, 1.1, 1.35], hp: 880, dmg: 1.6, speed: 1.6, glow: tím, orb: [0.85, 0.45, 1], say: 'Qua khỏi luỹ kia, không ai còn tên. Đưa tên ngươi đây.', mad: 'Bộ giáp mở ra, bên trong chỉ có bóng tối cuộn xoáy!', win: [400, 5] },
 ];
 
 /** Biển gỗ dịch chuyển: [mã, tên, gần chỗ nào trên đường, cách tim đường]. Mã đứng luôn trong bản đồ (vật "biển gỗ" có khoá w). */
@@ -212,13 +217,13 @@ export const FOLK = [
   { name: 'Thợ mỏ Karl', sheet: 'toma', at: [1960, -884], off: 4, boss: 'brakk', pay: 120, say: ['Brakk Búa Sắt chiếm mỏ cũ, bắt anh em tôi đào không công. Tôi trốn ra được có một mình.', 'Lối vào mỏ cứ theo đường này đi về phía đông, tới chân núi là thấy.'] },
   { name: 'Bác chăn bò Hulda', sheet: 'elder_f', at: [1985, -960], off: -4.6, say: ['Đồng cỏ phía tây rộng lắm, nhưng bò cứ mất dần. Vết chân thì không phải của sói.', 'Đêm nằm nghe tiếng khóc từ phía Hồ Sậy Lớn. Đừng có đi theo tiếng khóc đó.'] },
   { name: 'Thầy thuốc Imre', sheet: 'sage', at: [1994, -928], off: 4.8, boss: 'ba_chua', pay: 130, sell: 22, say: ['Bệnh sốt bùn lan ra từ Đầm Bà Chúa. Tôi chữa được người, không chữa được cái đầm.', 'Muốn dứt bệnh thì phải có người vào đầm, phía tây Hồ Sậy Lớn.'] },
-  { name: 'Lính đào ngũ Jory', sheet: 'guard', at: [2016, -684], off: 4.2, boss: 'harven', pay: 140, say: ['Tôi từng ở dưới quyền Harven. Ông ấy không xấu, cho tới mùa đông thứ hai.', 'Đồn Biên nằm phía tây, qua sông rồi đi tiếp. Nói với ông ấy... thôi, đừng nói gì cả.'] },
-  { name: 'Thương nhân Quill', sheet: 'walker', at: [2168, -470], off: 4.6, sell: 25, say: ['Qua cầu Sậy là hết lo cướp. À mà trước cầu thì vẫn phải lo.'] },
+  { name: 'Lính đào ngũ Jory', sheet: 'guard', at: [2016, -684], off: 4.2, boss: 'harven', pay: 140, say: ['Tôi từng ở dưới quyền Harven. Ông ấy không xấu, cho tới mùa đông thứ hai.', 'Đồn Biên nằm phía tây, cứ theo đường mà đi tiếp. Nói với ông ấy... thôi, đừng nói gì cả.'] },
+  { name: 'Thương nhân Quill', sheet: 'walker', at: [2168, -470], off: 4.6, sell: 25, say: ['Qua khúc cua này là hết lo cướp. À mà trước khúc cua thì vẫn phải lo.'] },
   { name: 'Bà cụ Marga', sheet: 'grandma', at: [2176, -452], off: -4.8, say: ['Cháu gầy quá. Ăn bát cháo rồi hãy đi.', 'Con trai tôi gác ở chốt phía bắc cảng. Gặp nó thì nhắc nó quàng khăn.'] },
   { name: 'Lính canh cảng', sheet: 'guard2', at: [2244, -238], off: 4.2, say: ['Aethelport là cái khiên của loài người. Phía bắc kia là đất quỷ, không có cảng này thì chúng tràn xuống từ lâu.', 'Có việc ở cảng thì vào, không thì đi tiếp. Đừng đứng giữa đường.'] },
-  { name: 'Dân chài Finn', sheet: 'porter', at: [2212, -30], off: 4.4, say: ['Cửa sông Sậy nhiều cá đối lắm. Thả câu lúc nước lên.', 'Bờ này đẹp, chỉ tội không ai đi ngang.'] },
-  { name: 'Chỉ huy Anselm', sheet: 'iron_guard', scale: 0.8, at: [2574, -858], off: -5, boss: 'giap_rong', pay: 300, say: ['Đây là chốt cuối. Bên kia sông Đen là đất quỷ. Không ai qua đó mà quay về nguyên vẹn.', 'Hiệp Sĩ Giáp Rỗng giữ đầu cầu bên kia. Hạ được nó thì cảng này ngủ yên một mùa.'] },
-  { name: 'Lính canh Bo', sheet: 'guard1', at: [2556, -832], off: 4.4, say: ['Ban đêm nghe tiếng giáp sắt đi qua cầu. Mà không thấy ai.'] },
+  { name: 'Dân chài Finn', sheet: 'porter', at: [2212, -30], off: 4.4, say: ['Bãi này nhiều cá đối lắm. Thả câu lúc nước lên.', 'Bờ này đẹp, chỉ tội không ai đi ngang.'] },
+  { name: 'Chỉ huy Anselm', sheet: 'iron_guard', scale: 0.8, at: [2574, -858], off: -5, boss: 'giap_rong', pay: 300, say: ['Đây là chốt cuối. Bên kia Luỹ Đen là đất quỷ. Không ai qua đó mà quay về nguyên vẹn.', 'Hiệp Sĩ Giáp Rỗng giữ con đường bên kia. Hạ được nó thì cảng này ngủ yên một mùa.'] },
+  { name: 'Lính canh Bo', sheet: 'guard1', at: [2556, -832], off: 4.4, say: ['Ban đêm nghe tiếng giáp sắt đi dọc chân luỹ. Mà không thấy ai.'] },
   { name: 'Cung thủ Tiên Tộc Ilys', sheet: 'aelion', at: [128, -788], off: 4.4, boss: 'co_thu', pay: 120, say: ['Cây cổ thụ già nhất rừng bắc đã rỗng ruột. Thứ đang mặc vỏ cây ấy không phải cây.', 'Lên Hồ Sương, vòng qua bờ tây hồ. Rừng sẽ biết ơn anh.'] },
   { name: 'Thợ săn Brannoch', sheet: 'ranger', at: [390, -783], off: -4.6, boss: 'rang_bang', pay: 110, say: ['Vua Sói Răng Băng. Tôi bắn trúng nó hai lần, tên gãy cả hai.', 'Nó nằm ở mũi đá dưới chân Photonic, theo lối mòn phía bắc đường này.'] },
   { name: 'Bà cụ hái nấm', sheet: 'oldwoman', at: [214, -870], off: 4, walk: 16, say: ['Rừng này nhiều nấm lắm. Nấm sáng thì đừng ăn, nấm sáng thì để soi đường.', 'Hồ Sương buổi sớm chẳng thấy bờ đâu.'] },
@@ -265,7 +270,7 @@ export const PATHS = (() => {
       const a = l[Math.max(0, i - 2)], b = l[Math.min(l.length - 1, i + 2)], dx = b[0] - a[0], dz = b[1] - a[1], e = Math.hypot(dx, dz) || 1;
       let k = Math.min(...ends.map(([u, w]) => ramp(5, 34, Math.hypot(u - x, w - z))));
       for (const [w, q] of water) k = Math.min(k, ramp(w + 7, w + 34, reach(x, z, [q])));
-      for (const q of LAKES) k = Math.min(k, ramp(1.15, 1.8, Math.hypot((x - q.x) / q.a, (z - q.z) / q.b)));
+      for (const q of OLD_LAKES) k = Math.min(k, ramp(1.15, 1.8, Math.hypot((x - q.x) / q.a, (z - q.z) / q.b)));
       for (const q of LAIRS) k = Math.min(k, ramp(q.R + 5, q.R + 26, Math.hypot(x - q.x, z - q.z)));
       const wide = 1 - 0.35 * sway(run / 120, n + 7), o = k * (CALM[id] ?? 1) * (34 * sway(run / 58, n) + 34 * wide * sway(run / 29, n + 31));
       const Z = z + (dx / e) * o;

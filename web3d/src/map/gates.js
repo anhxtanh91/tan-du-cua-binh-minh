@@ -24,7 +24,7 @@ export const GATE_SHEETS = ['guard1', 'guard2', 'smith', 'elder_f', 'elder_m', '
 /** Kael chạm ranh giới giữa hai vùng, ở chỗ không có ai để nói. */
 const WHY = {
   12: ['Cổng bắc còn đóng. Làng đang có chuyện, chưa đi đâu được.'], 13: ['Nhịp giữa cầu đã sập, bước nữa là rơi xuống sông.'],
-  24: 'sương', 34: 'sương', 35: ['Lính Aurelia chặn hết các cây cầu qua Sông Gương.'], 36: ['Đá lở lấp kín đường sang miền tây. Phải chờ người dọn.'], 56: ['Đá lở lấp kín đường sang miền tây. Phải chờ người dọn.'], 67: ['Bên kia Sông Đen là đất quỷ. Chưa phải lúc.'],
+  24: 'sương', 34: 'sương', 35: ['Lính Aurelia chặn hết các cây cầu qua Sông Gương.'], 36: ['Đá lở lấp kín đường sang miền tây. Phải chờ người dọn.'], 56: ['Đá lở lấp kín đường sang miền tây. Phải chờ người dọn.'], 67: ['Bên kia Luỹ Đen là đất quỷ. Chưa phải lúc.'],
 };
 const LOST = ['Sương đặc quánh. Kael đi một hồi lâu, rồi lại thấy mình ở đúng chỗ cũ.', 'Có tiếng lá xì xào như ai đang nói. Sương lại đưa Kael quay ra.', 'Rừng Blackmist không cho người lạ vào.'];
 
@@ -33,7 +33,7 @@ const POSTS = {
   'bắc 1': { name: 'Lính gác cổng bắc', no: ['Trưởng làng Maren ra lệnh đóng cổng bắc. Trong làng còn người mất tích, chưa ai được đi.', 'Đêm xuống lũ quái kéo ra đầy đồng. Lo cho xong chuyện trong làng đã.'], yes: ['Cổng mở rồi. Đi đường cẩn thận.'] },
   'bắc 2': { name: 'Lính gác trẻ', no: ['Tôi cũng muốn ra ngoài kia lắm. Nhưng lệnh là lệnh.'], yes: ['Chốt lính của trấn ở ngay phía trước đấy.'] },
   aurelia: { name: 'Lính gác Aurelia', no: ['Không có giấy của kinh đô thì không được qua cầu.', 'Vua Aldric lệnh phong toả Sông Gương. Quay lại trấn đi.'] },
-  aethelport: { name: 'Lính Aethelport', no: ['Bên kia là đất quỷ. Chúng tôi đứng đây để không thứ gì sang được, cả hai chiều.', 'Không ai qua Sông Đen mà quay về cả.'] },
+  aethelport: { name: 'Lính Aethelport', no: ['Bên kia là đất quỷ. Chúng tôi đứng đây để không thứ gì sang được, cả hai chiều.', 'Không ai qua Luỹ Đen mà quay về cả.'] },
 };
 /** Người canh đặt thêm bằng F2. */
 const POST = { name: 'Lính gác', no: ['Đường này chưa đi được. Quay lại sau nhé.'], yes: ['Đi đường cẩn thận.'] };

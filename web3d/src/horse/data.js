@@ -78,7 +78,7 @@ export const HERDS = [
 const rare = (id, coat, name, speed, stam, trait, hard, buck, when, spots) => ({ id, name, rare: true, n: 1, hard, buck, when, spots, lead: { name, coat, speed, stam, trait, rare: true } });
 export const RARES = [
   rare('dao', 'đào', 'Anh Đào', 76, 74, 'quấn', 1.7, 1.6, null, [[96, -912, 'bìa rừng tây bắc Sylvalen'], [-30, -1010, 'đồng cỏ phía bắc Sylvalen'], [292, -996, 'bờ tây Hồ Sương']]),
-  rare('suong', 'nguyệt', 'Nguyệt Ảnh', 78, 82, 'điềm', 1.75, 1.65, 'đêm', [[270, -1180, 'Bãi Trăng, tây bắc Hồ Sương'], [52, -1202, 'đồng cỏ đông bắc Hồ Sương'], [430, -1314, 'chân núi, xa về phía tây bắc Hồ Sương']]),
+  rare('suong', 'nguyệt', 'Nguyệt Ảnh', 78, 82, 'điềm', 1.75, 1.65, 'đêm', [[270, -1180, 'Bãi Trăng, tây bắc Hồ Sương'], [52, -1202, 'đồng cỏ bên kia sông, đông bắc Hồ Sương'], [430, -1314, 'chân núi, xa về phía tây bắc Hồ Sương']]),
   rare('ngoc', 'ngọc', 'Thanh Ngọc', 78, 86, 'ham', 1.8, 1.7, null, [[1132, -922, 'phía tây bắc kinh đô Aurelia'], [1188, -1132, 'bờ tây bắc Hồ Gương'], [922, -894, 'ngoài cổng bắc kinh đô, về phía Dawnlight']]),
   rare('kim', 'kim', 'Kim Dương', 84, 76, 'gan', 1.85, 1.75, 'sớm', [[548, -748, 'đồng cỏ đông bắc Quán Ngã Ba'], [730, -706, 'giữa Quán Ngã Ba và Aurelia'], [674, -468, 'phía nam Quán Ngã Ba']]),
   rare('loi', 'lôi', 'Lôi Vũ', 88, 74, 'nóng', 1.95, 1.8, 'mưa', [[412, -114, 'đồng cỏ phía bắc Làng Lúa Vàng'], [496, 40, 'phía tây Làng Lúa Vàng'], [664, -296, 'đồng cỏ giữa Dawnlight và Aurelia']]),

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { customLambert } from '../bake.js';
 import { Carpet } from './carpet.js';
+import { TREE } from './prefabs.js';
 import { relief } from './relief.js';
 import { LAND, inCore } from './frontier.js';
 import { CELL } from './terrain.js';
@@ -44,6 +45,8 @@ export class Wild {
   clear() { for (const k of [...this.tiles.keys()]) this.drop(k); this.at = null; }
   /** Đất đai, thành phố vừa nạp xong. */
   reset() { this.clear(); this.canopy.draw(this.map); }
+  /** Lúc chụp bản đồ: rừng ở đâu cũng vẽ bằng tán cây phẳng, kể cả quanh Kael và quanh làng, để cả tấm một kiểu. */
+  flat(on) { this.group.visible = !on; this.canopy.whole.value = on ? 1 : 0; }
 
   stream(p, ms) {
     this.canopy.eye.set(p.x, p.z, SHOW - 14);
@@ -129,14 +132,15 @@ class Canopy {
   constructor(zone) {
     const S = 8, W = LAND.x1 - LAND.x0, H = LAND.z1 - LAND.z0;
     Object.assign(this, { S, w: Math.ceil(W / S), h: Math.ceil(H / S), eye: new THREE.Vector3(0, 0, SHOW) });
-    this.data = new Uint8Array(this.w * this.h);
-    const t = this.tex = new THREE.DataTexture(this.data, this.w, this.h, THREE.RedFormat, THREE.UnsignedByteType);
+    this.data = new Uint8Array(this.w * this.h * 2);      // hai số mỗi ô: rừng hoang, và rừng kể cả cây có sẵn quanh làng (chỉ dùng cho bản đồ)
+    this.whole = { value: 0 };
+    const t = this.tex = new THREE.DataTexture(this.data, this.w, this.h, THREE.RGFormat, THREE.UnsignedByteType);
     t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1;
     const m = { material: customLambert(
-      { tWood: { value: t }, uBox: { value: new THREE.Vector4(LAND.x0, LAND.z0, this.w * S, this.h * S) }, uEye: { value: this.eye } },
+      { tWood: { value: t }, uBox: { value: new THREE.Vector4(LAND.x0, LAND.z0, this.w * S, this.h * S) }, uEye: { value: this.eye }, uWhole: this.whole },
       /* glsl */`
-      vec2 p = vWpos.xz; if (dot(vBend.xy, vBend.xy) > 0.3 || distance(p, uEye.xy) < uEye.z) discard;
-      float f = texture2D(tWood, (p - uBox.xy) / uBox.zw).r; if (f < 0.02) discard;
+      vec2 p = vWpos.xz; if (dot(vBend.xy, vBend.xy) > 0.3 || (uWhole < 0.5 && distance(p, uEye.xy) < uEye.z)) discard;
+      vec2 fs = texture2D(tWood, (p - uBox.xy) / uBox.zw).rg; float f = uWhole > 0.5 ? fs.g : fs.r; if (f < 0.02) discard;
       vec3 c = vec3(0.045, 0.085, 0.028); float a = 0.0, px = max(fwidth(p.x), fwidth(p.y)); vec2 g = floor(p / 5.0);
       for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) {
         vec2 q = g + vec2(i, j); float h = hsh(q);
@@ -151,18 +155,21 @@ class Canopy {
     new Carpet(zone, [LAND.x0, LAND.z0, LAND.x1, LAND.z1], 0.06, m.material, { far: SHOW - 14, look: (q) => { q.renderOrder = -1.5; } });
   }
   /** Ghi lại rừng theo đất đai và các thành phố bây giờ. */
-  draw({ terrain: T, towns }) {
+  draw({ terrain: T, towns, prefabs, objects }) {
     const { S, w, h, data } = this, base = this.base ??= Float32Array.from({ length: w * h }, (_, k) => { const x = LAND.x0 + ((k % w) + 0.5) * S, z = LAND.z0 + (Math.floor(k / w) + 0.5) * S; return inCore(x, z) ? 0 : wood(x, z); });
-    for (let k = 0; k < data.length; k++) {
+    for (let k = 0; k < base.length; k++) {
       let f = base[k];
       if (f > 0.02) {
         const x = LAND.x0 + ((k % w) + 0.5) * S, z = LAND.z0 + (Math.floor(k / w) + 0.5) * S;
         if (towns.some((t) => within(t, x, z))) f = 0;
         else for (const [u, v] of [[0, 0], [2, 2], [-2, 2], [2, -2], [-2, -2]]) { const e = T.get(Math.round((x + u) / CELL), Math.round((z + v) / CELL)); if (e && (e.w || e.p.some((q, i) => i && q > 0.3))) { f = 0; break; } }
       }
-      data[k] = Math.round(f * 255);
+      data[k * 2] = data[k * 2 + 1] = Math.round(f * 255);
     }
-    for (const s of T.peaks.list) { const r = s.r, i0 = Math.floor((s.x - r - LAND.x0) / S), i1 = (s.x + r - LAND.x0) / S, j0 = Math.floor((s.z - r - LAND.z0) / S), j1 = (s.z + r - LAND.z0) / S; for (let j = Math.max(0, j0); j <= j1 && j < h; j++) for (let i = Math.max(0, i0); i <= i1 && i < w; i++) if (s.h > 0) data[j * w + i] = 0; }
+    const grow = (x, z) => { const i = Math.floor((x - LAND.x0) / S), j = Math.floor((z - LAND.z0) / S), k = (j * w + i) * 2 + 1; if (i >= 0 && j >= 0 && i < w && j < h) data[k] = Math.min(255, data[k] + 110); };
+    for (const e of prefabs.ents.values()) if (e.sprite && !e.wild && !e.off && TREE.test(e.sprite.tex ?? '')) grow(e.at.x, e.at.z);
+    for (const o of objects) if (o.p.startsWith('spr:') && TREE.test(o.p)) grow(o.x, o.z);
+    for (const s of T.peaks.list) { const r = s.r, i0 = Math.floor((s.x - r - LAND.x0) / S), i1 = (s.x + r - LAND.x0) / S, j0 = Math.floor((s.z - r - LAND.z0) / S), j1 = (s.z + r - LAND.z0) / S; for (let j = Math.max(0, j0); j <= j1 && j < h; j++) for (let i = Math.max(0, i0); i <= i1 && i < w; i++) if (s.h > 0) data[(j * w + i) * 2] = data[(j * w + i) * 2 + 1] = 0; }
     this.tex.needsUpdate = true;
   }
 }

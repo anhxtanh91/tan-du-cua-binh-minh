@@ -117,7 +117,8 @@ export class Ch1Host extends Peacehaven {
     const out = this.OUTDOOR_ZONES.includes(this._cur_zone);
     for (const z of this.OUTDOOR_ZONES) {
       const o = this.ZONE_OFFSETS[z], c = this._area_center(z), half = this.EXTENTS[z], root = this._zone_roots[z], m = root.visible ? 23 : 20;
-      root.visible = out && (z === this._cur_zone || (Math.abs(p.x - o.x - c.x) < half.x + m && Math.abs(p.z - o.z - c.y) < half.y + m));
+      // người và quái ngoài đồng trên cả lục địa đều gắn vào gốc của làng: ra khỏi làng bằng lối rừng thì khu đang đứng vẫn là rừng, ẩn làng đi là họ mất hình mà vẫn nói
+      root.visible = out && (z === 'village' || z === this._cur_zone || (Math.abs(p.x - o.x - c.x) < half.x + m && Math.abs(p.z - o.z - c.y) < half.y + m));
     }
   }
 
