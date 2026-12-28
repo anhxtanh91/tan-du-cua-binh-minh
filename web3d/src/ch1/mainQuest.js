@@ -975,9 +975,7 @@ export class MainQuest extends GdObject {
       await this.h._say([['Trưởng làng Maren', '(Run lên vì giận) Ngươi nhìn đi! Sáu mươi phần trăm dân làng ta nằm dưới tấm vải trắng kia. Không phải quỷ giết họ. Là ngươi!']]);
       let k = await this._choose(['Các người nuôi kết giới bằng mạng người. Ta chỉ cắt đứt sợi dây trói.', '...Ta sẽ mang theo cái giá này.']);
       if (k === 0) {
-        await this.h._say([['Kael', 'Các người nuôi kết giới bằng mạng người. Ta chỉ cắt đứt sợi dây trói.'], ['Trưởng làng Maren', 'Sợi dây ấy là thứ duy nhất giữ chúng ta còn sống! Năm kẻ lạ đổi lấy cả một ngôi làng. Ta sẽ làm lại điều đó, một ngàn lần. Bắt đầu từ ngươi!']]);
-        await this.h._side.duel('maren', { name: 'Trưởng làng Maren', hp: 100, dmg: 10, speed: 2.5, stay: true, toast: 'Maren rút con dao găm, lao vào Kael!' });
-        await this.h._say([['Trưởng làng Maren', '(Quỳ một gối trên đá lát) Giết thêm một bà già nữa thì có là gì với ngươi...']]);
+        await this.h._say([['Kael', 'Các người nuôi kết giới bằng mạng người. Ta chỉ cắt đứt sợi dây trói.'], ['Trưởng làng Maren', 'Sợi dây ấy là thứ duy nhất giữ chúng ta còn sống! Năm kẻ lạ đổi lấy cả một ngôi làng. Ta sẽ làm lại điều đó, một ngàn lần.']]);
       } else {
         await this.h._say([['Kael', '...Ta sẽ mang theo cái giá này.'], ['Trưởng làng Maren', 'Mang theo? Ngươi mang được bao nhiêu cái xác trên lưng, người lạ?']]);
       }
@@ -986,9 +984,7 @@ export class MainQuest extends GdObject {
       await this.h._say([['Trưởng làng Maren', 'Ngươi đã thấy tất cả, và ngươi đã quay đi. Tốt. Từ giờ ngươi cũng giống chúng ta rồi.'], ['Trưởng làng Maren', '(Dúi vào tay Kael một túi tiền) Coi như tiền công hái thảo mộc. Và để ngươi nhớ rằng mình cũng có phần trong chuyện này.']]);
       let k2 = await this._choose(['Ta không cần tiền của các người.', '...Ta sẽ giữ lời.']);
       if (k2 === 0) {
-        await this.h._say([['Kael', 'Ta không cần tiền của các người.'], ['Trưởng làng Maren', 'Kẻ không nhận tiền là kẻ sẽ đi nói. Ta không để ngươi mang chuyện này qua cổng làng đâu!']]);
-        await this.h._side.duel('maren', { name: 'Trưởng làng Maren', hp: 100, dmg: 10, speed: 2.5, stay: true, toast: 'Maren rút con dao găm, lao vào Kael!' });
-        await this.h._say([['Trưởng làng Maren', '(Thở dốc, cất túi tiền đi) Tùy ngươi. Im lặng thì vẫn là im lặng, dù có nhận tiền hay không.']]);
+        await this.h._say([['Kael', 'Ta không cần tiền của các người.'], ['Trưởng làng Maren', '(Nhún vai, cất túi tiền đi) Tùy ngươi. Im lặng thì vẫn là im lặng, dù có nhận tiền hay không.']]);
       } else {
         SaveManager.add_gold(60);
         await this.h._say([['Kael', '...Ta sẽ giữ lời.'], ['Trưởng làng Maren', 'Khôn ngoan đấy. Peacehaven sẽ luôn mở cửa cho ngươi... chừng nào ngươi còn nhớ lời hứa.']]);
@@ -997,9 +993,7 @@ export class MainQuest extends GdObject {
       await this.h._say([['Trưởng làng Maren', 'Ngươi đã cứu được thằng Toma bằng chính cánh tay mình. Ta không biết nên cảm ơn hay nguyền rủa ngươi.'], ['Trưởng làng Maren', 'Kết giới chỉ còn một nửa. Mùa đông tới, ai sẽ trả nốt phần còn lại? Ngươi chăng?']]);
       let k3 = await this._choose(['Không ai phải chết thêm nữa. Hãy tìm cách khác.', 'Nếu cần, ta sẽ quay lại.']);
       if (k3 === 0) {
-        await this.h._say([['Kael', 'Không ai phải chết thêm nữa. Hãy tìm cách khác.'], ['Trưởng làng Maren', 'Lần nào có kẻ nói câu đó, làng này lại chôn thêm người! Tránh ra, để ta tự lo cho dân của ta!']]);
-        await this.h._side.duel('maren', { name: 'Trưởng làng Maren', hp: 100, dmg: 10, speed: 2.5, stay: true, toast: 'Maren rút con dao găm, lao vào Kael!' });
-        await this.h._say([['Trưởng làng Maren', 'Cách khác... (cười khan) Kinh Đô Aurelia đã bỏ rơi chúng ta. Nếu ngươi tìm được cách khác, hãy mang nó về đây trước khi tuyết rơi.']]);
+        await this.h._say([['Kael', 'Không ai phải chết thêm nữa. Hãy tìm cách khác.'], ['Trưởng làng Maren', 'Cách khác... (cười khan) Kinh Đô Aurelia đã bỏ rơi chúng ta. Nếu ngươi tìm được cách khác, hãy mang nó về đây trước khi tuyết rơi.']]);
       } else {
         await this.h._say([['Kael', 'Nếu cần, ta sẽ quay lại.'], ['Trưởng làng Maren', 'Đừng hứa điều ngươi không giữ được. Cánh tay đó sẽ không chịu thêm lần nữa đâu.']]);
       }

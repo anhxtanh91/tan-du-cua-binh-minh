@@ -167,8 +167,7 @@ async function doran(c) {
   if (i === 1) return;
   await c.scene(async () => {
     const a = c.who('doran'); c.h._shake(0.1, 0.3);
-    await c.say([K, 'Hàng trăm người uống sỏi thay thuốc. Tên họ ở trong này đủ cả.'], [DORAN, 'Im lặng? Chỉ có người chết mới im lặng!']);
-    if (!await c.duel('doran', { name: DORAN, hp: 125, dmg: 13, speed: 2.5, toast: 'Doran đập vỡ chai rượu, lao vào Kael!' })) return;
+    await c.say([K, 'Hàng trăm người uống sỏi thay thuốc. Tên họ ở trong này đủ cả.']);
     await c.walk('doran', a.x + 1, a.z - 0.6, 2.6); c.sfx('clang', -12, 0.6); await c.wait(0.5); await c.walk('doran', a.x - 1, a.z + 0.6, 2.6); a.look(c.pos);
     c.sfx('hiss', -8, 1.1); c.burst({ x: a.x, y: a.y + 0.6, z: a.z + 0.3 }, [1.4, 0.7, 0.2], 14, 1.3); S.take_item('item_fleet_manifest');
     await c.say([DORAN, 'Cầm đi... cầm hết chỗ vàng với chiếc nhẫn này đi, đừng nói với ai cả!']);
@@ -229,8 +228,6 @@ async function aldous(c) {
     await c.say([ALDOUS, 'Con mụ điên trên mỏm đá ấy hả? Nhỏ vài giọt nước muối, lẩm bẩm ba câu vớ vẩn là vét gọn 100 Vàng! Đứa con chết rồi còn làm lễ cầu siêu gì cho tốn công!']);
     const i = await c.ask('Trả lại đủ 100 Vàng của cô ấy, ngay.', 'Đứng dậy. Ra mỏm đá, làm một buổi lễ tử tế cho con cô ấy.');
     const a = c.who('aldous'); a.look(c.pos);
-    await c.say([ALDOUS, 'Tiền đã vào túi ta thì là của ta. Muốn sai bảo ta hả? Bước qua xác ta đã!']);
-    if (!await c.duel('aldous', { name: ALDOUS, hp: 115, dmg: 11, speed: 2.7, toast: 'Aldous hất đổ bàn xúc xắc, lao vào Kael!' })) return;
     c.sfx('clang', -4, 1.1); c.h._shake(0.15, 0.25);
     if (i === 0) { await c.say([ALDOUS, 'Khoan! Khoan đã! Đây, đủ 100, không thiếu một đồng!'], [K, 'Biến khỏi bến này.']); await c.black(() => step('hứa', 3)); c.h._toast('Mang 100 vàng và mặt dây chuyền về cho Lena.'); return; }
     await c.say([ALDOUS, 'Được, được... bỏ kiếm xuống đã...']);

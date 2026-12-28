@@ -704,11 +704,7 @@ export class SideQuests extends GdObject {
   async _sq01_return() {
     this.h._face_each_other('garan_home');
     if (this.sq('sq01') === 'SPARED_FOREST') {
-      await this.h._say([['Kael', 'Ta đã tới hốc đá... nhưng ta không thể giết cả khu rừng để cứu một người.'], ['Thợ rèn Garan', 'Ngươi đã đứng ngay trước viên đá, rồi quay về tay không? Ngươi chọn mấy gốc cây thay cho con ta!']]);
-      if (!(await this.duel('garan_home', { name: 'Thợ rèn Garan', hp: 150, dmg: 13, speed: 2.4, toast: 'Garan vớ lấy cây búa rèn, lao vào Kael!' }))) {
-        return;
-      }
-      await this.h._say([['Thợ rèn Garan', 'Đánh ngã được ngươi thì Toby cũng đâu có khoẻ lại... Đi đi. Để ta ngồi với nó.'], ['', 'Cậu bé Toby qua đời ngay trong đêm.'], ['', 'Garan đau đớn tột cùng, dập tắt lò rèn và đóng cửa tiệm rèn tại Làng Peacehaven vĩnh viễn, rồi rời bỏ làng ra đi.']]);
+      await this.h._say([['Kael', 'Ta đã tới hốc đá... nhưng ta không thể giết cả khu rừng để cứu một người.'], ['Thợ rèn Garan', 'Ngươi đã đứng ngay trước viên đá, rồi quay về tay không? Ngươi chọn mấy gốc cây thay cho con ta... Đi đi. Để ta ngồi với nó.'], ['', 'Cậu bé Toby qua đời ngay trong đêm.'], ['', 'Garan đau đớn tột cùng, dập tắt lò rèn và đóng cửa tiệm rèn tại Làng Peacehaven vĩnh viễn, rồi rời bỏ làng ra đi.']]);
     } else {
       if ($t(SaveManager.g('ch01_side/sq01_early', false))) {
         await this.h._say([['Thợ rèn Garan', 'Người lạ... Toby nhà ta dính sương độc từ Vết Nứt Balance hai đêm rồi, trong làng không ai còn thuốc...'], ['Thợ rèn Garan', 'Khoan đã... hơi ấm này... Thứ ngươi đang cầm là Đá Tâm Dương sao?! Các cụ kể chỉ có nó mới trung hòa được độc Hư Không!']]);
@@ -941,12 +937,8 @@ export class SideQuests extends GdObject {
         SaveManager.add_gold(150);
         await this.h._say([['Kael', '3 bao hạt giống đây.'], ['Thương nhân Bramwell', 'Tốt lắm. 150 Vàng của ngươi. Kho lương dự trữ của ta mở bán từ hôm nay.']]);
       } else {
-        await this.h._say([['Kael', 'Xe hàng đã cháy rụi.'], ['Thương nhân Bramwell', 'Cháy rụi?! Xe cháy mà áo ngươi không ám chút khói nào! Ngươi đem lúa của ta cho ai rồi?']]);
-        if (!(await this.duel('bram', { name: 'Thương nhân Bramwell', hp: 95, dmg: 9, speed: 2.5, toast: 'Bramwell rút con dao sau quầy, lao vào Kael!' }))) {
-          return true;
-        }
+        await this.h._say([['Kael', 'Xe hàng đã cháy rụi.'], ['Thương nhân Bramwell', 'Cháy rụi?! Xe cháy mà áo ngươi không ám chút khói nào! Đừng mong ta bán cho ngươi thứ gì nữa!']]);
         SaveManager.s('ch01_side/bram_trade', false);
-        await this.h._say([['Thương nhân Bramwell', 'Thôi... thôi! Ta chịu. Nhưng từ nay đừng mong ta bán cho ngươi thứ gì nữa!']]);
       }
       this.set_st('sq03', 3);
       this.h._toast('Hoàn thành nhiệm vụ phụ: Kho Lương Thực Mùa Đông');

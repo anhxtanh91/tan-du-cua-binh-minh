@@ -194,17 +194,11 @@ export class Apiary extends GdObject {
       await this.h._say([['Orin', 'Về rồi à? Lạ thật... tiếng vo ve quanh chòi ta bỗng nhiên im bặt. Ngươi tìm thấy gì ngoài đó?']]);
       let n = await side._choose(['Đốt tổ ong nhiễm bệnh', 'Đưa Orin xem Hũ Mật Đen', 'Khuyên Orin dọn vào làng']);
       let kael = ['Tôi đã thiêu rụi cái tổ đó rồi. Thứ mật đen ấy không dùng được đâu.', 'Tôi thu được một ít mật đen này. Có vẻ nó chứa thứ năng lượng rất lạ.', 'Rừng Dawnlight đang biến đổi rồi. Ông nên dọn chòi vào sâu bên trong kết giới đi.'];
-      let answer = ['Đốt là phải. Nhưng đó là tổ mẹ, ngươi hiểu không? Sáng nay mấy thùng ong sau chòi ta rụng chết đầy đất. Bốn mươi năm nuôi ong của ta tắt theo cái tổ đó rồi.', 'Ngươi định giữ thứ quái quỷ đó à? Đưa đây! Ta đập nát nó trước khi nó hại thêm ai!', 'Ta hỏi Maren rồi. Muốn vào trong thì phải nộp vàng chỗ ở, rồi ghi tên vào cuốn sổ của làng. Bà ấy hỏi ta còn người thân nào không. Ta bảo không, thì bà ấy gật đầu. Ta không có vàng. Ngươi khuyên thì ngươi trả giúp ta.'];
+      let answer = ['Đốt là phải. Nhưng đó là tổ mẹ, ngươi hiểu không? Sáng nay mấy thùng ong sau chòi ta rụng chết đầy đất. Bốn mươi năm nuôi ong của ta tắt theo cái tổ đó rồi.', 'Ngươi định giữ thứ quái quỷ đó à? Thôi tùy ngươi... ta không dám chạm vào đâu. Cứ cầm lấy 3 lọ này đi, nhưng uống vào đừng có trách ta.', 'Ta hỏi Maren rồi. Muốn vào trong thì phải nộp vàng chỗ ở, rồi ghi tên vào cuốn sổ của làng. Bà ấy hỏi ta còn người thân nào không. Ta bảo không, thì bà ấy gật đầu. Ta không có vàng. Ngươi khuyên thì ngươi trả giúp ta.'];
       if (n === 1) {
         this.orin.position.z -= 0.38;
       }
       await this.h._say([['Kael', $c(kael[n])], ['Orin', $c(answer[n])]]);
-      if (n === 1) {
-        if (!(await side.duel('beekeeper', { name: 'Orin', hp: 85, dmg: 8, speed: 2.4, toast: 'Orin vung cây gậy, lao tới giật hũ mật!' }))) {
-          return;
-        }
-        await this.h._say([['Orin', 'Khụ... thôi được, tùy ngươi. Cứ cầm lấy 3 lọ này đi, nhưng uống vào đừng có trách ta.']]);
-      }
       this.reward(n);
     } else if (m1 === 3) {
       if (side.sq(KEY) === 'MOVE' && $int(SaveManager.g('kael_status/current_chapter', 1)) >= 2) {
