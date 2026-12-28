@@ -90,7 +90,7 @@ export function detailStep(ch) {
   drawRoads(map.terrain);
 }
 const DIRT = 1, STONE = 2;      // hai chất đất làm đường (SOILS trong terrain.js)
-/** Nét đường đi trong mảnh nét, tô sáng có viền để nhìn ra lối ngay cả khi lẫn giữa cây. Đọc từ đất đã tô nên có cả đường người chơi tự vẽ. */
+/** Nét đường đi trong mảnh nét, tô đúng màu lối mòn có sẵn trong làng, thêm viền để nhìn ra lối ngay cả khi lẫn giữa cây. Đọc từ đất đã tô nên có cả đường người chơi tự vẽ. */
 function drawRoads(T) {
   const D = DETAIL, W = 640, H = Math.round((W * D.h) / D.w), c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d'), px = g.createImageData(W, H), m = (D.w * 2) / W;
   for (let j = 0, i = 3; j < H; j++) for (let u = 0; u < W; u++, i += 4) {
@@ -99,7 +99,7 @@ function drawRoads(T) {
   }
   g.putImageData(px, 0, 0);
   const tint = (col) => { const o = Object.assign(document.createElement('canvas'), { width: W, height: H }), q = o.getContext('2d'); q.drawImage(c, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, W, H); return o; };
-  const out = D.roads = Object.assign(document.createElement('canvas'), { width: W * 2, height: H * 2 }), o = out.getContext('2d'), dark = tint('#5a3413'), light = tint('#ffdf9a');
+  const out = D.roads = Object.assign(document.createElement('canvas'), { width: W * 2, height: H * 2 }), o = out.getContext('2d'), dark = tint('#5a3413'), light = tint('#d6b17b');
   o.globalAlpha = 0.5; for (let a = 0; a < 8; a++) o.drawImage(dark, 2.2 * Math.cos(a * 0.7854), 2.2 * Math.sin(a * 0.7854), W * 2, H * 2);
   o.globalAlpha = 1; o.drawImage(light, 0, 0, W * 2, H * 2);
 }
