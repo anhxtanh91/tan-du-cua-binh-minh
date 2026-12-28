@@ -9,7 +9,7 @@ const { k: K, lines: DEFAULT_LINES, dirs: DIRS = 5, zones, shades, sets } = SHEE
 const PEOPLE = DIRS === 8 ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 7, 6, 5, 4];      // hàng anim8 khớp đúng 8 hướng S, SW, W, NW, N, NE, E, SE
 const LINES_OF = (set) => sets[set].lines ?? DEFAULT_LINES;
 const path = (set) => `hd2d/animals/horse_${set}.png`;
-export const HORSE_IMGS = Object.keys(sets).map(path);
+export const HORSE_IMGS = [...Object.keys(sets).map(path), 'hd2d/animals/horse_head.png'];
 const FIXED = {
   sock: 'f0e6d2 d6c6ae a8967f 7c6a5c', white: 'fbf3e2 eadcc4 c4b298 96836f', saddle: '9a5a34 74402a 532c20 3a1e1a', cloth: 'c8483c 9c2f30 702026 4c161e', strap: '6e4630 50301f 3a2218 2a1814',
   pants: '6e5840 54412f 3e2f24 2c211c', boot: '5e3e2c 452c20 312018 241612', eye: '1c1014 1c1014 1c1014 1c1014', ink: '2b1418 2b1418 2b1418 2b1418', shine: 'ffffff ffffff ffffff ffffff', trim: 'f4cc5c cc9a34 98701f 684a16', steel: 'f0f0f4 b8bcc8 80848f 565a66',
@@ -106,11 +106,31 @@ function paint(coat, set, rider, cloth) {
   const idle = [...made.values()].filter((o) => !o.refs); for (const o of idle.slice(0, Math.max(0, idle.length - SPARE))) { o.t.dispose(); made.delete(o.key); }
   return e;
 }
-/** Hình bán thân góc 3/4 trước (SE) của ngựa cho khung ảnh đại diện. */
-export function portrait(coat, geared = true) {
-  const set = geared ? 'gear' : 'bare', { anims } = sets[set], src = onCanvas(tint(coat, set, null, ...cell(set, anims.stand[0], DIRS === 8 ? 7 : 1), 1, 1).im);
-  const c = document.createElement('canvas'); c.width = 76; c.height = 59;
-  c.getContext('2d').drawImage(src, 52, 22, 76, 59, 0, 0, 76, 59);
+/** Ảnh chân dung bán thân phần đầu độ phân giải cao (228x176), không dùng sprite nhỏ trong game. */
+export function portrait(coat) {
+  const img = tex('hd2d/animals/horse_head.png')?.image;
+  if (!img) {
+    const c = document.createElement('canvas'); c.width = 76; c.height = 59;
+    return c;
+  }
+  const W = img.width, H = img.height, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const src = g.getImageData(0, 0, W, H), d = src.data, pal = palette(coat, null), draw = PATTERNS[COATS[coat].pattern], spotted = SPOTTED.map((z) => z * 12), seen = new Map();
+  const px = new Uint32Array(src.data.buffer);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, n = d[i * 4];
+    if (!n) { px[i] = 0; continue; }
+    let col = pal[n];
+    if (draw) {
+      const z = n - 1 - ((n - 1) % 12);
+      if (spotted.includes(z)) {
+        const m = draw(x >> 1, y >> 1, Math.floor(((n - 1 - z) >> 1) * 0.6));
+        if (m) { if (!seen.has(m)) seen.set(m, abgr(rgb(m))); col = seen.get(m); }
+      }
+    }
+    px[i] = col;
+  }
+  g.putImageData(src, 0, 0);
   return c;
 }
 /** Nước chạy hợp với tốc độ v khi sức phi là max: [dáng, nhịp chân]. */
