@@ -17,6 +17,8 @@ export const CODEX = {
     "\"Ngày nào Mặt Trời bị mây đen che khuất, Thủy Triều sẽ dong buồm cứu viện...\" Dân chài Bến Thuyền Gió than: Void-Bound Corsairs chặn tuyến biển quanh Aethelport, còn người trong đất liền chẳng ai nhớ lời thề giữa Solaria và Aethelmark nữa."],
   "RELIC_PLAGUE_TREATISE": ["RELIC", "Hồ Sơ Y Thuật Cổ",
     "Ghi chép về Lúa Mì Kháng Độc có thể kìm hãm sự ăn mòn của Hư Không, được trồng tại Đồi Windswept gần Trấn Dawnlight."],
+  "RELIC_CORSAIR_LEDGER": ["RELIC", "Sổ Nợ Của Răng Vàng",
+    "Cướp Biển Hư Không vốn là thủy thủ bị Hội Đồng Aethelport quỵt lương. Một chủ nợ giấu tên trả thay bằng vàng đúc từ năm trăm năm trước, đổi lại mỗi người mang một mảnh tinh thể dưới da. Cuối trang là con dấu đen."],
   "RELIC_VOID_SHARD": ["RELIC", "Mảnh Pha Lê Tím",
     "Nhặt cạnh xác một con hươu bị hút cạn sự sống ngoài Rừng Dawnlight. Thợ rèn Garan nhận ra đó là kim loại Hư Không, thứ rỉ ra từ Vết Nứt Balance, vỡ ra từ một khối pha lê lớn hơn được nuôi bằng sự sống."],
   "RELIC_MAREN_LEDGER": ["RELIC", "Sổ ghi chép của Trưởng làng Maren",
@@ -72,6 +74,8 @@ export const ITEM_NAMES = {
   "item_void_shard": "Mảnh Pha Lê Tím",
   "item_void_shard_wrapped": "Mảnh Pha Lê Tím (Garan bọc trong vải dầu)",
   // Giấy tờ vào Trấn Dawnlight (map/townsite.js): thư của vua Elf đổi lấy giấy ở cổng
+  "item_debt_ledger": "Sổ Nợ Của Răng Vàng",
+  "item_sao_mai_bell": "Chuông Tàu Sao Mai",
   "item_caelor_letter": "Thư giới thiệu của Vua Caelor (đưa cho lính gác cổng Trấn Dawnlight)",
   "item_dawnlight_pass": "Giấy thông hành Trấn Dawnlight",
   "key_crypt_iron": "Chìa Khóa Sắt Khắc Mặt Trời",

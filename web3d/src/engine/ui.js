@@ -64,6 +64,7 @@ const css = /* css */`
 `;
 
 const PORTRAITS = [
+  ['Thuyền trưởng Hắc Kình', 'ranger', 'brightness(0.55) hue-rotate(40deg)'], ['Rowan', 'ranger', 'saturate(0.7) brightness(0.92)'], ['Móc Sắt', 'porter', 'brightness(0.6)'],
   ['Haldor', 'haldor'], ['Bóng Ma Non', 'village_boy', 'grayscale(1) sepia(0.5) hue-rotate(165deg) saturate(2.4) brightness(1.15) opacity(0.82)'], ['Lão gác tháp Wystan', 'elder', 'grayscale(0.6) brightness(0.9)'], ['Người bán cá', 'elder_f'], ['Trưởng bến cảng Corwin', 'lord', 'brightness(0.85)'], ['Đội trưởng tuần tra', 'guard'], ['Lính trẻ', 'guard', 'brightness(1.15)'], ['Người tị nạn nữ', 'refugee_woman'], ['Hành khách', 'ranger', 'brightness(0.75)'], ['Người nhà nạn nhân', 'refugee_woman', 'brightness(0.85)'], ['Orin', 'orin_bees'], ['Eron', 'eron'], ['Mira', 'mira'],
   ['Kael', 'kael'], ['???', 'kael'],
   ['Vệ Thần', 'guardian'], ['Clara', 'clara'], ['Julian', 'noble'], ['Soren', 'mage'], ['Mort', 'elder', 'brightness(0.82)'],

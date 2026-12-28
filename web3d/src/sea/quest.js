@@ -1,4 +1,4 @@
-// Tiến độ chuỗi nhiệm vụ "Cờ Đen Ngoài Khơi" mở xưởng đóng tàu, đọc được cả từ nhật ký (ch1/gameMenu.js). Phần diễn ở harbour.js.
+// Tiến độ chuỗi nhiệm vụ "Cờ Đen Ngoài Khơi" (mở xưởng đóng tàu, rồi tìm người cầm lái Hắc Kình), đọc được cả từ nhật ký (ch1/gameMenu.js). Phần diễn ở harbour.js và tale.js.
 import { SaveManager } from '../ch1/saveManager.js';
 import { beaten } from '../ch1/wildBoss.js';
 
@@ -9,10 +9,26 @@ export const g = (k, d = 0) => SaveManager.g(`sea/${k}`, d), s = (k, v) => SaveM
 /** Các bước. 7: xưởng đã mở. */
 export const STEP = { NEW: 0, WOOD: 1, BRING: 2, CLOTH: 3, SEWN: 4, GUN: 5, RAID: 6, OPEN: 7 };
 
-/** Việc đang phải làm, cho nhật ký và góc màn hình. */
+/** Các bước của phần sau, chỉ tính khi xưởng đã mở (khoá sea/tale). */
+export const TALE = { NOTE: 0, ASK: 1, GOLD: 2, DEBT: 3, BELL: 4, SAIL: 5, HUNT: 6, HOME: 7, DONE: 8 };
+const TELL = {
+  [TALE.NOTE]: 'Xưởng đã mở. Móc Sắt đánh rơi một túi da trên bãi cát trước xưởng, nhặt lên xem.',
+  [TALE.ASK]: 'Đưa mảnh giấy của Móc Sắt cho Torvin xem.',
+  [TALE.GOLD]: 'Đánh chìm tàu của Răng Vàng ở Khơi Đông, vớt cuốn sổ nợ trong rương của hắn.',
+  [TALE.DEBT]: 'Mang cuốn sổ nợ về cho Torvin.',
+  [TALE.BELL]: 'Đào cái chuông của Sao Mai ở bãi cát phía tây bắc xưởng, chỗ bọn cướp từng đốt lửa.',
+  [TALE.SAIL]: 'Mang cái chuông tới cho bà Mộc Miên ở chân cầu ván vào làng.',
+  [TALE.HUNT]: 'Treo cờ sao, ra Biển Sương Đông tìm Hắc Kình.',
+  [TALE.HOME]: 'Về xưởng, kể lại cho Torvin và bà Mộc Miên.',
+};
+/** Việc đang phải làm, cho nhật ký. */
 export function seaQuest() {
   const st = g('stage'), n = g('got');
-  if (st >= STEP.OPEN) return { name: CHAIN, done: true, text: g('ship', '') ? 'Xưởng tàu ở Bến Thuyền Gió đã mở. Lên tàu ở bãi thuyền lúc nào cũng được, cướp biển lảng vảng khắp ngoài khơi.' : 'Xưởng đóng tàu ở Bến Thuyền Gió đã mở. Gặp Torvin để mua con tàu đầu tiên.' };
+  if (st >= STEP.OPEN) {
+    const at = g('tale');
+    if (at >= TALE.DONE) return { name: CHAIN, done: true, text: g('end', '') === 'nhà' ? 'Rowan đã về nhà, ngày ngày đóng thuyền trả cho dân làng. Hắc Kình vẫn còn ngoài khơi, với kẻ khác cầm lái.' : 'Rowan ở lại với Sao Mai, bốn mươi thủy thủ về đủ. Hắc Kình vẫn còn ngoài khơi, với kẻ khác cầm lái.' };
+    return { name: CHAIN, text: TELL[at] + (at === TALE.GOLD ? (g('ship', '') ? '' : ' Mua một con tàu ở xưởng trước đã.') + (g('told', false) && !g('heard12', false) ? ' Kể chuyện Rowan cho bà Mộc Miên ở chân cầu ván.' : '') : '') };
+  }
   if (!st) return g('heard', false) ? { name: CHAIN, text: 'Ông cụ đóng tàu ở bãi thuyền phía nam Bến Thuyền Gió đang cần người giúp.' } : null;
   return { name: CHAIN, text: {
     [STEP.WOOD]: `Đánh đuổi toán cướp biển ở bãi cát phía tây bắc xưởng, lấy lại gỗ sồi (${n}/${WOOD.length}).`,
