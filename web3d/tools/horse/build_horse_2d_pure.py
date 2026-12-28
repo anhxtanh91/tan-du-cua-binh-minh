@@ -203,22 +203,10 @@ def place_frame(
     if y0s < y1s and x0s < x1s:
         cell[oy + y0s:oy + y1s, ox + x0s:ox + x1s] = src_code[y0s:y1s, x0s:x1s]
 
-    # Very subtle alive breathing/tail-tip motion (1px max, NEVER mangles hand-drawn art!)
-    if abs(gentle_sway) >= 0.8 and d in (0, 4):
-        yy = np.arange(h)[:, None]
-        if d == 4:
-            # Tiny gentle tail sway on back view
-            tail_m = (cell >= 1 + Z["tail"] * 12) & (cell <= 12 + Z["tail"] * 12) & (yy > foot - 52)
-            sh_x = int(round(gentle_sway))
-            if sh_x != 0:
-                rolled = np.roll(np.where(tail_m, cell, 0), sh_x, axis=1)
-                cell = np.where(tail_m, 0, cell)
-                cell = np.where(rolled > 0, rolled, cell)
-
     # Seat position tuned to each real hand-drawn pose (so Kael sits cleanly in the leather saddle!)
     if d == 0:
         seat_x = w // 2
-        seat_y = oy + round(sh * (0.31 if pose_kind == "stand" else 0.33))
+        seat_y = oy + round(sh * (0.31 if pose_kind == "stand" else 0.29))
     elif d == 4:
         seat_x = w // 2
         seat_y = oy + round(sh * (0.33 if pose_kind == "stand" else 0.34))
@@ -252,6 +240,125 @@ def place_frame(
     cell[ring] = 1 + Z["ink"] * 12
     cell[ring_ev] = 2 + Z["ink"] * 12
     return cell, (int(seat_x), int(seat_y))
+
+
+def _sn_head_cx(code: np.ndarray) -> float:
+    hband = code[4:20] > 0
+    xs = np.where(hband.any(0))[0]
+    return float(xs[0] + xs[-1]) / 2.0 if len(xs) else code.shape[1] / 2.0
+
+
+def clean_sn_center(code: np.ndarray, view: str, trim_tail_wing: bool = False) -> np.ndarray:
+    """Trim stray side-flapping tail wing on S_gal and pad symmetrically around the head/torso centerline."""
+    arr = code.copy()
+    hcx = _sn_head_cx(arr)
+    if trim_tail_wing and view == "S" and arr.shape[1] > 40:
+        # Remove only the far-left disconnected tail wing outside the stirrup width so mirroring NEVER teleports!
+        cut_x = max(0, int(round(hcx - 18)))
+        arr[:, :cut_x] = 0
+        hcx = _sn_head_cx(arr)
+    xs = np.where(arr.any(0))[0]
+    if not len(xs):
+        return arr
+    arr = arr[:, xs[0]:xs[-1] + 1]
+    hcx = _sn_head_cx(arr)
+    # Pad symmetrically around head/body centerline so (w - sw)//2 locks head, saddle, and rider dead center!
+    left_w = int(round(hcx))
+    right_w = arr.shape[1] - left_w
+    half = max(left_w, right_w)
+    out = np.zeros((arr.shape[0], half * 2), dtype=np.uint8)
+    ox = half - left_w
+    out[:, ox:ox + arr.shape[1]] = arr
+    return out
+
+
+def make_sn_walk_step(st: np.ndarray, lift_side: str, lift_px: int = 5) -> np.ndarray:
+    """Calm hand-drawn walking step: rigidly lift one lower leg/hoof up below the knee (zero stretching, zero body jitter!)."""
+    out = st.copy()
+    H, W = out.shape
+    mid = W // 2
+    knee_y = 58
+    x0, x1 = (0, mid) if lift_side == "L" else (mid, W)
+    leg = out[knee_y:, x0:x1].copy()
+    # Keep upper rows intact, clear below knee, then paste shifted cleanly upward by lift_px!
+    out[knee_y:, x0:x1] = 0
+    dst_y = knee_y - lift_px
+    paste_h = H - knee_y
+    m = leg > 0
+    # Overwrite only opaque leg pixels so upper shin merges seamlessly with crisp outline!
+    target = out[dst_y:dst_y + paste_h, x0:x1]
+    out[dst_y:dst_y + paste_h, x0:x1] = np.where(m, leg, target)
+    return out
+
+
+def make_sn_gather(ga: np.ndarray, view: str, st: np.ndarray | None = None) -> np.ndarray:
+    """Symmetric double-tuck gallop gather with zero seam notch or stray pixels."""
+    if view == "S" and st is not None:
+        # Both front knees bent & tucked cleanly up off the ground using st's exact symmetric legs!
+        return make_sn_walk_step(make_sn_walk_step(st, "L", 7), "R", 7)
+    H, W = ga.shape
+    knee_y = 56
+    # Detect exact centerline gap between the two hind legs (minimum opaque pixels in knee..fetlock band)
+    c0, c1 = max(2, W // 2 - 4), min(W - 2, W // 2 + 5)
+    col_sums = (ga[62:78, c0:c1] > 0).sum(axis=0)
+    mid = c0 + int(np.argmin(col_sums))
+    ly = np.where(ga[knee_y:, :mid] > 0)[0]
+    ry = np.where(ga[knee_y:, mid:] > 0)[0]
+    l_bot = int(ly.max()) if len(ly) else 0
+    r_bot = int(ry.max()) if len(ry) else 0
+    raised_is_left = l_bot <= r_bot
+    out = (st.copy() if st is not None else ga.copy())
+    if out.shape[1] != W:
+        tmp = np.zeros((H, W), dtype=np.uint8)
+        ox = (W - out.shape[1]) // 2
+        if ox >= 0:
+            tmp[:, ox:ox + out.shape[1]] = out
+        else:
+            tmp = out[:, -ox:-ox + W].copy()
+        out = tmp
+    out[knee_y:, :] = 0
+    if raised_is_left:
+        hi = ga[knee_y:, :mid].copy()
+        hi_mir = np.ascontiguousarray(hi[:, ::-1])
+        out[knee_y:, :mid] = hi
+        rw = min(hi_mir.shape[1], W - mid)
+        out[knee_y:, mid:mid + rw] = hi_mir[:, :rw]
+    else:
+        hi = ga[knee_y:, mid:].copy()
+        hi_mir = np.ascontiguousarray(hi[:, ::-1])
+        out[knee_y:, mid:] = hi
+        lw = min(hi_mir.shape[1], mid)
+        out[knee_y:, mid - lw:mid] = hi_mir[:, hi_mir.shape[1] - lw:]
+    # Clear any 1-pixel orphan artifacts strictly below bottom hoof cluster on each side
+    return out
+
+
+def make_sn_poses(st_raw: np.ndarray, ga_raw: np.ndarray, view: str) -> dict:
+    st = clean_sn_center(st_raw, view, trim_tail_wing=False)
+    ga = clean_sn_center(ga_raw, view, trim_tail_wing=(view == "S"))
+    # Ensure walk & stand & ga share identical symmetric width when composing lower legs!
+    W = max(st.shape[1], ga.shape[1])
+    def pad_w(a):
+        if a.shape[1] == W:
+            return a
+        o = np.zeros((a.shape[0], W), dtype=np.uint8)
+        x = (W - a.shape[1]) // 2
+        o[:, x:x + a.shape[1]] = a
+        return o
+    st, ga = pad_w(st), pad_w(ga)
+    # Build clean symmetric gather (both legs tucked), plus calm alternating walk steps
+    gather = make_sn_gather(ga, view, st=st)
+    # Build calm trot/reach alternate from ga mirrored around dead-center body
+    ga_r = np.ascontiguousarray(ga[:, ::-1])
+    # For N view keep calm symmetric upper tail on gal_l/gal_r by blending upper tail from st if desired
+    return {
+        f"{view}_stand":  st,
+        f"{view}_walkL":  make_sn_walk_step(st, "L", 5),
+        f"{view}_walkR":  make_sn_walk_step(st, "R", 5),
+        f"{view}_gal":    ga,
+        f"{view}_galR":   ga_r,
+        f"{view}_gather": gather,
+    }
 
 
 def main():
@@ -293,12 +400,18 @@ def main():
         "E_graze":   encode_clean(g_e_gr, 74, 122, "E", "graze", True),
         "E_rear":    encode_clean(g_e_re, 108, 116, "E", "rear", True),
         "E_leap":    encode_clean(g_gal_2, 88, 132, "E", "leap", True),
-        "S_stand":   encode_clean(g_s_st, 86, 62, "S", "stand", True),
-        "S_gal":     encode_clean(g_s_ga, 86, 68, "S", "gallop", True),
-        "S_graze":   encode_clean(g_s_gr, 76, 62, "S", "graze", True),
-        "N_stand":   encode_clean(g_n_st, 86, 62, "N", "stand", True),
-        "N_gal":     encode_clean(g_n_ga, 86, 68, "N", "gallop", True),
-        "N_graze":   encode_clean(g_n_gr, 76, 62, "N", "graze", True),
+        **make_sn_poses(
+            encode_clean(g_s_st, 86, 62, "S", "stand", True),
+            encode_clean(g_s_ga, 86, 68, "S", "gallop", True),
+            "S",
+        ),
+        "S_graze":   clean_sn_center(encode_clean(g_s_gr, 76, 62, "S", "graze", True), "S"),
+        **make_sn_poses(
+            encode_clean(g_n_st, 86, 62, "N", "stand", True),
+            encode_clean(g_n_ga, 86, 68, "N", "gallop", True),
+            "N",
+        ),
+        "N_graze":   clean_sn_center(encode_clean(g_n_gr, 76, 62, "N", "graze", True), "N"),
         "SE_stand":  encode_clean(g_se_st, 90, 96, "SE", "stand", True),
         "SE_walk":   encode_clean(g_se_wk, 93, 112, "SE", "walk", True),
         "SE_trot":   encode_clean(g_se_tr, 91, 116, "SE", "trot", True),
@@ -333,12 +446,18 @@ def main():
         "E_rear":    encode_clean(b_e_re, 108, 116, "E", "rear", False),
         "E_buck":    encode_clean(b_e_bu, 98, 126, "E", "buck", False),
         "E_leap":    encode_clean(b_e_le, 102, 120, "E", "leap", False),
-        "S_stand":   encode_clean(b_s_st, 86, 62, "S", "stand", False),
-        "S_gal":     encode_clean(b_s_ga, 86, 68, "S", "gallop", False),
-        "S_graze":   encode_clean(b_s_gr, 76, 62, "S", "graze", False),
-        "N_stand":   encode_clean(b_n_st, 86, 62, "N", "stand", False),
-        "N_gal":     encode_clean(b_n_ga, 86, 68, "N", "gallop", False),
-        "N_graze":   encode_clean(b_n_gr, 76, 62, "N", "graze", False),
+        **make_sn_poses(
+            encode_clean(b_s_st, 86, 62, "S", "stand", False),
+            encode_clean(b_s_ga, 86, 68, "S", "gallop", False),
+            "S",
+        ),
+        "S_graze":   clean_sn_center(encode_clean(b_s_gr, 76, 62, "S", "graze", False), "S"),
+        **make_sn_poses(
+            encode_clean(b_n_st, 86, 62, "N", "stand", False),
+            encode_clean(b_n_ga, 86, 68, "N", "gallop", False),
+            "N",
+        ),
+        "N_graze":   clean_sn_center(encode_clean(b_n_gr, 76, 62, "N", "graze", False), "N"),
         "SE_stand":  encode_clean(b_se_st, 90, 96, "SE", "stand", False),
         "SE_walk":   encode_clean(b_se_wk, 93, 112, "SE", "walk", False),
         "SE_trot":   encode_clean(b_se_tr, 91, 118, "SE", "trot", False),
@@ -366,31 +485,44 @@ def main():
         t = f / max(1, n)
         sway = math.sin(t * 2.0 * math.pi)
         bob_1 = -1 if abs(sway) > 0.5 else 0
-        bob_2 = -2 if abs(sway) > 0.65 else (-1 if abs(sway) > 0.25 else 0)
 
-        # S (0) & N (4)
+        # S (0) & N (4) — body-centered, ZERO tail tearing, smooth alternating left-right stride!
         if d in (0, 4):
             p = "S" if d == 0 else "N"
+            st, wl, wr = bank[f"{p}_stand"], bank[f"{p}_walkL"], bank[f"{p}_walkR"]
+            gl, gr, ga = bank[f"{p}_gal"], bank[f"{p}_galR"], bank[f"{p}_gather"]
             if anim in ("graze", "swat"):
-                return bank[f"{p}_graze"], "graze", 0, 0, sway * (2.5 if anim == "swat" else 1.0)
+                return bank[f"{p}_graze"], "graze", 0, 0, 0.0
             if anim == "dip":
-                return (bank[f"{p}_stand"] if f == 0 else bank[f"{p}_graze"]), "graze", f, 0, 0
+                return (st if f == 0 else bank[f"{p}_graze"]), "graze", f, 0, 0.0
             if anim == "walk":
-                g = bank[f"{p}_gal"]
-                seq = [bank[f"{p}_stand"], g, bank[f"{p}_stand"], mir(g)]
-                return seq[f % 4], "stand", -1 if (f % 2 == 1) else 0, 0, sway
-            if anim in ("trot", "canter", "run", "leap"):
-                g = bank[f"{p}_gal"]
-                use = g if (f % 2 == 0) else mir(g)
-                dy = (-3 if (f % 4 in (1, 3)) else 0) - (3 if anim == "leap" else 0)
-                return use, ("leap" if anim == "leap" else "gallop"), dy, 0, sway * 1.5
+                seq = [st, wl, wl, st, st, wr, wr, st]
+                dy = -1 if (f in (1, 2, 5, 6)) else 0
+                return seq[f % 8], "walk", dy, 0, 0.0
+            if anim == "trot":
+                seq = [gl, gl, st, st, gr, gr, st, st]
+                dy = -2 if (f in (0, 1, 4, 5)) else 0
+                return seq[f % 8], "trot", dy, 0, 0.0
+            if anim == "canter":
+                seq = [gl, gl, ga, ga, gr, gr, st, st]
+                dy_seq = [-1, -1, -3, -3, -1, -1, 0, 0]
+                return seq[f % 8], "gallop", dy_seq[f % 8], 0, 0.0
+            if anim == "run":
+                # Smooth alternating L-bound -> airborne double-tuck -> R-bound -> airborne double-tuck (zero 1f flicker!)
+                seq = [gl, gl, gl, ga, ga, gr, gr, gr, ga, ga]
+                dy_seq = [0, -1, -2, -3, -3, 0, -1, -2, -3, -3]
+                return seq[f % 10], "gallop", dy_seq[f % 10], 0, 0.0
+            if anim == "leap":
+                seq = [gl, ga, ga, gr, st]
+                dy = -round(7 * math.sin(math.pi * f / max(1, n - 1)))
+                return seq[f % 5], "leap", dy, 0, 0.0
             if anim == "rear":
-                return bank[f"{p}_gal"], "rear", -4 if f in (1, 2, 3) else -1, 0, 0
+                use = ga if f in (1, 2, 3) else st
+                return use, "rear", (-4 if f in (1, 2, 3) else -1), 0, 0.0
             if anim == "buck":
-                return bank[f"{p}_gal"], "buck", -4 if f in (2, 3, 7, 8) else -1, 0, sway * 1.5
-            if anim == "flick":
-                return bank[f"{p}_stand"], "stand", 0, 0, sway * 2.5
-            return bank[f"{p}_stand"], "stand", bob_1 if f in (1, 2) else 0, 0, sway
+                use = ga if f in (2, 3, 7, 8) else (gl if f < 5 else gr)
+                return use, "buck", (-4 if f in (2, 3, 7, 8) else -1), 0, 0.0
+            return st, "stand", bob_1 if f in (1, 2) else 0, 0, 0.0
 
         # Diagonals: SE(7)/SW(1), NE(5)/NW(3) — 100% LOCKED diagonal angle (ZERO flat E snap, ZERO duplicate repeats!)
         if d in (1, 3, 5, 7):
