@@ -116,13 +116,50 @@ export function crew(plan, QUAY, tints, add) {
 }
 
 // ------------------------------------------------------------------ hàng đội trên đầu, vác trên vai (ảnh nhỏ vẽ kèm người)
+const INK = { o: '#2a1a10', a: '#d9b87c', b: '#bd9455', c: '#94703c', d: '#6b4d28', r: '#a8483a', w: '#e6eef0', s: '#a9c0cb', t: '#6f8b9b', k: '#1c2a33' };
+/** Bao tải buộc túm một đầu, vá một miếng. */
+const SACK = [
+  '....oo..oo..........',
+  '...oabooabo.........',
+  '...obabbabo.........',
+  '....orrrro..........',
+  '...oobbbboooooo.....',
+  '..oaaaabbaaabbboo...',
+  '.oaaaaaaaaabbbbbcoo.',
+  '.oaaaaaabbbbddddbco.',
+  'oaaaabaabbbbdbbdbcco',
+  'oaabaaabbbbbdbbdbcco',
+  'oabaaabbbbbbddddccco',
+  'obaaabbbbbbbbbbcccdo',
+  '.obbbbbbbbbbbccccdo.',
+  '..oocccccccccccddo..',
+  '....ooooooooooooo...',
+];
+/** Giỏ tre đầy cá, đuôi cá thò ra ngoài. */
+const FISH = [
+  '...oo..........oo...',
+  '..otso..oo....ostoo.',
+  '..osstoosso..ossoto.',
+  '...oswsoswsoosswoo..',
+  '..oowwssowwssowwsoo.',
+  '.owkwwstswkwwsswkwo.',
+  'ooooooooooooooooooo.',
+  'obaabaabaabaabaabaoo',
+  'oocccccccccccccccoo.',
+  '.obacbacbacbacbaco..',
+  '.obcabcabcabcabcao..',
+  '..ocbacbacbacbacbo..',
+  '..odcbdcbdcbdcbdco..',
+  '...ooooooooooooooo..',
+];
 export function cargoArt() {
   const W = 20, H = 18, c = document.createElement('canvas'); c.width = W * 5; c.height = H;
-  const g = c.getContext('2d'), p = (i, col, x, y, w, h) => { g.fillStyle = col; g.fillRect(i * W + x, y, w, h); }, O = '#2a1a10';
+  const g = c.getContext('2d'), p = (i, col, x, y, w, h) => { g.fillStyle = col; g.fillRect(i * W + x, y, w, h); }, O = '#2a1a10',
+    grid = (i, L) => L.forEach((l, y) => [...l].forEach((c, x) => { if (INK[c]) p(i, INK[c], x, y + H - L.length, 1, 1); }));
   p(0, O, 2, 3, 16, 14); p(0, '#a87848', 3, 4, 14, 12); p(0, '#c89a60', 3, 4, 14, 2); p(0, '#7a5230', 3, 14, 14, 2); p(0, '#c08c54', 3, 4, 2, 12); p(0, '#8a5e38', 15, 4, 2, 12); for (let i = 0; i < 9; i++) p(0, '#7a5230', 5 + i, 5 + i, 2, 1);
-  p(1, O, 1, 6, 18, 11); p(1, O, 4, 4, 12, 13); p(1, '#d2b888', 2, 7, 16, 9); p(1, '#e8d2a4', 5, 5, 9, 4); p(1, '#a88c5c', 3, 14, 14, 2); p(1, '#8a7046', 14, 6, 1, 7); p(1, '#b89a68', 7, 10, 6, 1);
+  grid(1, SACK);
   p(2, O, 1, 4, 18, 13); p(2, '#9a6838', 2, 5, 16, 11); p(2, '#c08c50', 2, 7, 16, 2); p(2, '#6f4826', 2, 14, 16, 2); for (const x of [4, 14]) { p(2, '#4a4c55', x, 4, 2, 13); p(2, '#8b8d96', x, 6, 2, 2); }
-  p(3, O, 2, 8, 16, 9); p(3, O, 4, 5, 12, 4); p(3, '#b08c4c', 3, 9, 14, 7); for (let i = 0; i < 7; i++) p(3, i % 2 ? '#8a6a34' : '#cba862', 3 + i * 2, 10 + (i % 2) * 2, 2, 3); p(3, '#b8ccd6', 5, 6, 6, 2); p(3, '#dfe8ec', 9, 7, 6, 2); p(3, '#7f98a8', 4, 8, 4, 1);
+  grid(3, FISH);
   p(4, O, 1, 5, 18, 12); p(4, '#a8483a', 2, 6, 16, 10); p(4, '#c86a54', 2, 6, 16, 3); p(4, '#7a3028', 2, 14, 16, 2); for (const x of [6, 12]) p(4, '#e0c890', x, 5, 1, 12);
   return c;
 }

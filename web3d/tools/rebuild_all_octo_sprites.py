@@ -1453,8 +1453,8 @@ def main():
         "cat", "chick_b", "chick_w", "chick_y", "dog1", "dog2", "dog3", "gull1",
     ])
     cutouts.update(crit)
-    cutouts["chick_w2"] = crit["chick_w"].transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    cutouts["gull2"] = crit["gull1"].transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    cutouts["chick_w2"] = crit["chick_w"]
+    cutouts["gull2"] = crit["gull1"]
 
     # Override with portrait-matched heroes & NPCs
     cutouts.update(extract_grid(find_art("octo_portrait_heroes_v2"), 4, 2, [

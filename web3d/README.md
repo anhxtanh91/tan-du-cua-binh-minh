@@ -53,6 +53,11 @@ Từ Chương 3 trở đi.
 - Đồ bám vách (`src/map/crags.js`): dây leo, rễ, rêu rủ từ mép; đá nhô, thông lùn, nấm, tổ chim, tinh thể, hang nhỏ mọc từ mặt vách; bụi và đá ở chân, ở mép. Có trên cả đồi đắp lẫn vách cao nguyên. Như lớp hoa cỏ, nó không ghi vào bản đồ mà tự mọc theo hình vách, nên đắp đồi hay sửa cao độ trong F2 thì mọc lại theo. Hình vẽ bằng `tools/gen_cliff.py`.
 - Cảnh trên đồi (`src/map/knolls.js`, cờ `doi` trong `settle.js`): mỗi đỉnh đồi một cảnh trong `TOPS` (tháp canh, trại thợ săn, vòng đá, gốc anh đào…), cây trên thềm, đá tảng dưới chân đồi và chân vách. Đặt một lần vào chỗ trống, chừa đường, nước, chỗ ra quái, lối leo và thành phố; sau đó là vật bình thường của F2.
 
+## Câu đố thắp nến (Hầm Mộ Tầng Một)
+
+- `CANDLE_ORDER` trong `src/ch1/mainQuest.js`: Đông, Nam, Tây, Bắc. Manh mối duy nhất là chữ khắc trên bệ đá: Kael không giải hộ, giá nến không ghi phương hướng, thắp đủ bốn ngọn mới biết đúng sai.
+- Thắp sai thì bị phạt theo bảng `WRATH`, nặng dần theo số lần sai (`f1_wrong` trong bản lưu): mất máu và xác sống chui lên, hạ hết chúng mới thắp lại được. Cạn máu thì ngất, tỉnh lại trên nhà thờ, mất 20% vàng (`DOWN_GOLD`).
+
 ## Chế độ xây dựng (F2)
 
 - Mở bằng F2 khi đang ở ngoài trời, F2 ở màn hình đầu, hoặc `?scene=chapter1&edit`. Mã ở `src/editor/` (giao diện) và `src/map/` (vật thể, địa hình, quái, lưu).
@@ -119,7 +124,7 @@ Từ Chương 3 trở đi.
 ### Lớp chi tiết thứ hai (cả ba thành phố)
 
 - `src/city/more.js`: mẫu đồ đạc `MORE`, đồ gắn mặt nhà `adorn()`, và `enrich(P, o)` rải chúng sau khi quy hoạch xong (trước nhà, nép tường, mặt đường, trên tường thành), chừa sẵn lối đi và đường tuần tra. Mỗi thành phố khai bộ đồ từng khu trong hàm `more()` của mình; Sylvalen có mẫu riêng ở `src/sylvalen/more.js`.
-- `src/city/low.js`: phần lộ ra khi công trình hạ xuống để không che Kael (mái thấp, mặt tường phủ rêu). Vân có tiền tố `thấp:` đi theo mặt cắt, y = 0 là đúng mặt cắt.
+- `src/city/low.js`: phần lộ ra khi công trình hạ xuống để không che Kael (mái thấp, mặt tường phủ rêu). Vân có tiền tố `thấp:` đi theo mặt cắt, y = 0 là đúng mặt cắt. Nơi có `whole: true` (Bến Thuyền Gió) thì nhà đứng nguyên, căn nào che Kael thì mờ đi như kính mà không lộ ruột (`Batch.glass`).
 
 ## Thành phố Cảng Aethelport
 

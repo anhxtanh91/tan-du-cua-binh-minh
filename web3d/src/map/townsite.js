@@ -54,7 +54,7 @@ export class TownSite {
     const [, , , P] = await Promise.all([t.tex.load([...TREES, ...(t.site.images ?? [])]), t.crowd.load(calm), t.site.load(), t.plot()]);
     await rest();
     t.plan = P;
-    const b = t.batch = new Batch(t.group, t.tex), bake = async (ids) => { for (const k of new Set(ids)) { b.model(k); await rest(); } };
+    const b = t.batch = Object.assign(new Batch(t.group, t.tex), { whole: t.site.whole }), bake = async (ids) => { for (const k of new Set(ids)) { b.model(k); await rest(); } };
     site.models(b, P);
     await bake(P.marks.map((h) => h.id));
     site.more(P, (h) => b.model(h.id).door * h.it.s);
