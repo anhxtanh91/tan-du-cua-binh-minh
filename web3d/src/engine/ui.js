@@ -3,7 +3,7 @@
 // menu lựa chọn, lớp mờ dần / chớp sáng / thanh điện ảnh.
 import { BASE } from '../materials.js';
 
-const TYPE_STEP = 0.022;   // giây giữa hai ký tự hiện ra (khoảng 45 chữ cái mỗi giây)
+const TYPE_STEP = 0.01;    // giây giữa hai ký tự hiện ra (khoảng 100 ký tự mỗi giây)
 const CLOSE_HOLD = 0.35;   // bấm F ở trang cuối: bảng thoại nán lại chừng này giây
 const CLOSE_FADE = 0.25;   // rồi mờ dần trong chừng này giây
 
