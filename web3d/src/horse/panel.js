@@ -14,7 +14,7 @@ const U = `${BASE}ui/menu/`, CSS = menuCss.replaceAll('#gm', '#horses') + /* css
 #horses .rows { height: 124px; } #horses .row { height: 15px; line-height: 15px; align-items: center; padding-left: 12px; } #horses .row .b { color: #6b4a2b; } #horses .row.can .b { color: #3f6a1c; font-weight: 600; } #horses .row.me { background: #cc943833; } #horses .row.me .a { color: #80331a; font-weight: 600; }
 #horses .cut { height: 1px; margin: 3px 6px 3px 10px; background: #9e753880; }
 #horses .detail b { color: #452914; } #horses .detail em { font-style: normal; color: #3f6a1c; font-weight: 600; } #horses .detail i { font-style: normal; color: #a3281a; }
-#horses .pic { left: 4px; top: 33px; width: 114px; height: 88px; background: linear-gradient(#8fb0b8 0 52%, #7c9556 52%); border: 1px solid #9e7538; overflow: hidden; } #horses .pic canvas { left: 0; bottom: 4px; width: 114px; height: 108px; image-rendering: pixelated; }
+#horses .pic { left: 4px; top: 33px; width: 114px; height: 88px; background: linear-gradient(#8fb0b8 0 52%, #7c9556 52%); border: 1px solid #9e7538; overflow: hidden; } #horses .pic canvas { left: 0; top: 0; width: 114px; height: 88px; image-rendering: pixelated; }
 #horses .who { left: 7px; top: 126px; font-size: 9px; color: #f2d48c; white-space: nowrap; } #horses .sub { left: 7px; top: 138px; font-size: 7px; line-height: 9px; color: #dbccad; width: 112px; }
 #horses .gauge { left: 7px; width: 108px; font-size: 7px; color: #dbccad; display: flex; } #horses .gauge b { margin-left: auto; font-weight: 400; color: #f2ebdb; } #horses .meter { left: 7px; width: 106px; height: 4px; background: #000b; } #horses .meter div { position: absolute; left: 0; top: 0; height: 4px; } #horses .meter .top { background: #ffffff2e; }
 `;

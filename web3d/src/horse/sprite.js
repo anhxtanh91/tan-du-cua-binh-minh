@@ -106,10 +106,11 @@ function paint(coat, set, rider, cloth) {
   const idle = [...made.values()].filter((o) => !o.refs); for (const o of idle.slice(0, Math.max(0, idle.length - SPARE))) { o.t.dispose(); made.delete(o.key); }
   return e;
 }
-/** Hình đứng nghiêng của ngựa cho bảng chọn, ô 76 x 72 điểm nhân K. */
+/** Hình bán thân góc 3/4 trước (SE) của ngựa cho khung ảnh đại diện. */
 export function portrait(coat, geared = true) {
-  const set = geared ? 'gear' : 'bare', { w, foot, anims } = sets[set], c = document.createElement('canvas'); c.width = 76 * K; c.height = 72 * K;
-  c.getContext('2d').drawImage(onCanvas(tint(coat, set, null, ...cell(set, anims.stand[0], DIRS === 8 ? 6 : 2), 1, 1).im), (c.width - w) / 2, 66 * K - foot);
+  const set = geared ? 'gear' : 'bare', { anims } = sets[set], src = onCanvas(tint(coat, set, null, ...cell(set, anims.stand[0], DIRS === 8 ? 7 : 1), 1, 1).im);
+  const c = document.createElement('canvas'); c.width = 76; c.height = 59;
+  c.getContext('2d').drawImage(src, 52, 22, 76, 59, 0, 0, 76, 59);
   return c;
 }
 /** Nước chạy hợp với tốc độ v khi sức phi là max: [dáng, nhịp chân]. */
