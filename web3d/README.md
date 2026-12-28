@@ -124,7 +124,7 @@ Từ Chương 3 trở đi.
 ### Lớp chi tiết thứ hai (cả ba thành phố)
 
 - `src/city/more.js`: mẫu đồ đạc `MORE`, đồ gắn mặt nhà `adorn()`, và `enrich(P, o)` rải chúng sau khi quy hoạch xong (trước nhà, nép tường, mặt đường, trên tường thành), chừa sẵn lối đi và đường tuần tra. Mỗi thành phố khai bộ đồ từng khu trong hàm `more()` của mình; Sylvalen có mẫu riêng ở `src/sylvalen/more.js`.
-- `src/city/low.js`: phần lộ ra khi công trình hạ xuống để không che Kael (mái thấp, mặt tường phủ rêu). Vân có tiền tố `thấp:` đi theo mặt cắt, y = 0 là đúng mặt cắt. Nơi có `whole: true` (Bến Thuyền Gió) thì nhà đứng nguyên, chỉ hiện bóng xanh của Kael (`Chapter1.shade`).
+- `src/city/low.js`: phần lộ ra khi công trình hạ xuống để không che Kael (mái thấp, mặt tường phủ rêu). Vân có tiền tố `thấp:` đi theo mặt cắt, y = 0 là đúng mặt cắt. Nơi có `whole: true` (Bến Thuyền Gió) thì nhà đứng nguyên, căn nào che Kael thì mờ đi như kính mà không lộ ruột (`Batch.glass`).
 
 ## Thành phố Cảng Aethelport
 

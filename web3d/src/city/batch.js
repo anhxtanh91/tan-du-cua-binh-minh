@@ -64,9 +64,9 @@ const VERT = (depth) => (s) => {
   if (!depth) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
 };
 /** Vật liệu chung (và vật liệu bóng đổ đi kèm) của cả thành phố. */
-export function cityMaterial(texture) {
+export function cityMaterial(texture, o = {}) {
   const U = { tArr: { value: texture }, uTime: shared.uTime, uNight: night.uNight, uPlayerScr: shared.uPlayerScr, uPlayerPos: shared.uPlayerPos, uCutR: shared.uCutR };
-  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...o });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     VERT(false)(s);
@@ -104,6 +104,7 @@ export function cityMaterial(texture) {
   return { m, d };
 }
 
+const GLASS = 0.25;      // công trình đang che Kael còn đậm chừng này
 /** Kho mẫu + danh sách chỗ đứng. show() nạp lại những chỗ nằm trong khung nhìn. */
 export class Batch {
   constructor(scene, tex) { this.scene = scene; this.tex = tex; this.kinds = new Map(); this.count = 0; }
@@ -120,7 +121,7 @@ export class Batch {
   }
   build() {
     for (const K of this.kinds.values()) if (K.items.length) this.model([...this.kinds].find(([, v]) => v === K)[0]);
-    this.mats = cityMaterial(this.tex.done());
+    this.mats = cityMaterial(this.skin = this.tex.done());
     for (const [id, K] of this.kinds) if (K.items.length) this.mesh(id, K);
     // công trình đặc và những vật gắn trên nó
     const all = [...this.kinds.values()].flatMap((K) => K.items), by = new Map(all.map((it) => [it.src, it]));
@@ -163,19 +164,49 @@ export class Batch {
   }
   /**
    * Hạ những công trình đứng giữa máy quay và Kael. slope: độ dốc tia nhìn; half(d): nửa bề ngang khung hình ở chỗ cách Kael d mét về phía máy quay.
-   * whole: không hạ gì cả, covered cho biết có công trình đang che Kael để vẽ bóng cậu (nhân vật vẽ đè, xem chapter1.js, city.js).
+   * whole: không hạ gì cả, công trình che Kael đứng nguyên và mờ đi như kính (glass).
    * Nhà và tường ngang hạ cả dãy trong khung hình để thấy đường; tháp, cổng chỉ hạ khi che đúng Kael.
    */
   cutaway(dt, k, slope, half, snap) {
-    this.covered = false;
     for (const b of this.blocks) {
       if (b.it.off) continue;
       const near = Math.max(0, b.z - b.hd - k.z);
-      if (this.whole) { this.covered ||= !b.stay && b.z + b.hd > k.z + 0.3 && near < 30 && b.top - k.y > slope * near && Math.abs(b.x - k.x) < b.hw + 0.8; continue; }
+      if (this.whole) {
+        const on = !b.stay && b.z + b.hd > k.z + 0.3 && near < 30 && b.top - k.y > slope * near && Math.abs(b.x - k.x) < b.hw + 0.4, q = snap ? +on : Math.min(1, Math.max(0, b.q + (on ? dt : -dt) * 3.5));
+        if (q || b.q) this.glass(b, q);
+        continue;
+      }
       const on = !b.stay && b.z + b.hd > k.z + 0.3 && near < 30 && b.top - k.y > slope * near + 0.2 && half(near) > -1 && Math.abs(b.x - k.x) < b.hw + (b.wide ? Math.max(1.2, half(near)) : b.crown && near > 6 ? 2.6 + Math.max(0, half(near)) : 0.6);   // tán cây sát ống kính cũng hạ
       const q = snap ? +on : Math.min(1, Math.max(0, b.q + (on ? dt : -dt) * 3.5));
       if (q !== b.q) { b.q = q; this.raise(b); }
     }
+  }
+  /**
+   * Công trình b mờ đi q phần (0..1). Bản vẽ gộp của nó ẩn đi (vẫn đổ bóng), thay bằng một bản riêng vẽ hai lượt: lượt đầu chỉ ghi độ sâu, lượt sau mới tô màu,
+   * nên chỉ thấy lớp vỏ ngoài và những gì ở phía sau, không lộ ruột.
+   */
+  glass(b, q) {
+    const e = q * q * (3 - 2 * q), set = (it, v) => { it.K.C[it.i * 9 + 8] = v; if (it.slot >= 0) { it.K.buf.array[it.slot * 9 + 8] = v; it.K.buf.needsUpdate = true; } };
+    b.q = q;
+    for (const it of [b.it, ...b.with]) {
+      set(it, q ? -50 : 5e3);
+      if (!q) { it.pane?.forEach((m) => { m.removeFromParent(); m.material.dispose(); m.dispose(); }); it.pane = null; continue; }
+      it.pane ??= this.panes(it);
+      for (const m of it.pane) { m.instanceMatrix.array.set(it.K.M.subarray(it.i * 16, it.i * 16 + 16)); m.instanceMatrix.needsUpdate = true; }
+      it.pane[1].material.opacity = 1 - (1 - GLASS) * e;
+    }
+  }
+  panes(it) {
+    const g = new THREE.InstancedBufferGeometry(), C = it.K.C.slice(it.i * 9, it.i * 9 + 9), at = (n) => new THREE.InstancedBufferAttribute(C.slice(n, n + 3), 3);
+    C[8] = 5e3;
+    for (const [a, v] of Object.entries(it.K.mod.geo.attributes)) g.setAttribute(a, v);
+    g.setAttribute('iTint', at(0)); g.setAttribute('iRoof', at(3)); g.setAttribute('iMisc', at(6));
+    return [{ colorWrite: false, transparent: true }, { depthWrite: false, transparent: true }].map((o, i) => {
+      const m = new THREE.InstancedMesh(g, cityMaterial(this.skin, o).m, 1);
+      m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 7 + i;
+      this.scene.add(m);
+      return m;
+    });
   }
   /** Mặt tường, mặt tháp ở (x, z) đang hạ xuống. */
   sunk(x, z) { return this.blocks.some((b) => b.q > 0.05 && b.wall && Math.abs(x - b.x) < b.hw && Math.abs(z - b.z) < b.hd); }
