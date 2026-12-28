@@ -192,7 +192,7 @@ export class Crowd {
     }
   }
   /** Kiện hàng trên đầu người p. */
-  carry(kind, p) { const m = this.packs[kind]; if (m.count >= 60) return; const u = this.U.uPull.value; m.setMatrixAt(m.count++, this.m4.makeTranslation(p.x + u.x, p.y + 1.42 + u.y + (p.moving ? Math.abs(Math.sin(p.t * 1.1)) * 0.035 : 0), p.z + u.z + 0.05)); m.instanceMatrix.needsUpdate = true; }
+  carry(kind, p) { const m = this.packs[kind]; if (m.count >= 60) return; const u = this.U.uPull.value; m.setMatrixAt(m.count++, this.m4.makeTranslation(p.x + u.x, p.y + 1.36 + u.y + (p.moving ? Math.abs(Math.sin(p.t * 1.1)) * 0.035 : 0), p.z + u.z + 0.05)); m.instanceMatrix.needsUpdate = true; }
 
   update(dt, min, view, camera, kael) {
     this.world.step(3000);

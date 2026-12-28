@@ -29,7 +29,7 @@ export class City {
     this.tex = new TexArray();
     this.crowd = new Crowd();
     await Promise.all([preload(['anim8/kael.png']), this.tex.load([...TREES, ...(site.images ?? [])]), this.crowd.load(), site.load?.(), document.fonts?.ready]);
-    const P = this.plan = site.makePlan(), b = this.batch = new Batch(this.scene, this.tex);
+    const P = this.plan = site.makePlan(), b = this.batch = Object.assign(new Batch(this.scene, this.tex), { whole: site.whole });
     site.models(b, P);
     site.more?.(P, (h) => b.model(h.id).door * h.it.s);
     for (const it of P.items) b.add(it.id, it.x, it.z, it);

@@ -280,6 +280,7 @@ export class Chapter1 {
     for (const [z, grp] of Object.entries(this.world.zones)) grp.visible = z === '' ? out : !!h._zone_roots[z]?.visible;
     const lights = syncTree(h, this.camera);
     this.towns.update(tree.paused ? 0 : dt, pos, h._minutes, out, !this.free());
+    this.shade(out && this.towns.list.some((t) => t.shown && t.batch.covered));
     this.graveyard.update(dt);
     this.summits.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.realm.update(tree.paused ? 0 : dt, pos, out, !this.free());
@@ -299,6 +300,20 @@ export class Chapter1 {
     const where = out && !this.harbour.voyage ? this.towns.region(pos) ?? placeAt(pos) : null;
     if (where && where !== this.where) this.g.ui.showRegion(where);
     this.where = where;
+  }
+
+  /** Nhà đứng nguyên mà che mất Kael (batch.js, whole): hiện bóng xanh của cậu xuyên qua mái. */
+  shade(on) {
+    const m = this.host._player_spr._msh;
+    if (!m) return;
+    if (on && this.ghost?.parent !== m) {
+      this.ghost ??= new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ alphaTest: 0.5, transparent: true, opacity: 0.6, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+      this.ghost.material.color.setRGB(0.55, 1.7, 4); this.ghost.material.defines = { BEND_RIGID: 1 };
+      this.ghost.geometry = m.geometry; this.ghost.renderOrder = 6; m.add(this.ghost);
+    }
+    if (!this.ghost) return;
+    this.ghost.visible = on;
+    if (on && this.ghost.material.map !== m.material.map) { this.ghost.material.map = m.material.map; this.ghost.material.needsUpdate = true; }
   }
 
   /** Cao thấp của mặt đất: chỉ ngoài trời mới có. Trải các tấm nền (carpet.js) quanh p, tầm r mét. */

@@ -163,12 +163,16 @@ export class Batch {
   }
   /**
    * Hạ những công trình đứng giữa máy quay và Kael. slope: độ dốc tia nhìn; half(d): nửa bề ngang khung hình ở chỗ cách Kael d mét về phía máy quay.
+   * whole: không hạ gì cả, covered cho biết có công trình đang che Kael để vẽ bóng cậu (nhân vật vẽ đè, xem chapter1.js, city.js).
    * Nhà và tường ngang hạ cả dãy trong khung hình để thấy đường; tháp, cổng chỉ hạ khi che đúng Kael.
    */
   cutaway(dt, k, slope, half, snap) {
+    this.covered = false;
     for (const b of this.blocks) {
       if (b.it.off) continue;
-      const near = Math.max(0, b.z - b.hd - k.z), on = !b.stay && b.z + b.hd > k.z + 0.3 && near < 30 && b.top - k.y > slope * near + 0.2 && half(near) > -1 && Math.abs(b.x - k.x) < b.hw + (b.wide ? Math.max(1.2, half(near)) : b.crown && near > 6 ? 2.6 + Math.max(0, half(near)) : 0.6);   // tán cây sát ống kính cũng hạ
+      const near = Math.max(0, b.z - b.hd - k.z);
+      if (this.whole) { this.covered ||= !b.stay && b.z + b.hd > k.z + 0.3 && near < 30 && b.top - k.y > slope * near && Math.abs(b.x - k.x) < b.hw + 0.8; continue; }
+      const on = !b.stay && b.z + b.hd > k.z + 0.3 && near < 30 && b.top - k.y > slope * near + 0.2 && half(near) > -1 && Math.abs(b.x - k.x) < b.hw + (b.wide ? Math.max(1.2, half(near)) : b.crown && near > 6 ? 2.6 + Math.max(0, half(near)) : 0.6);   // tán cây sát ống kính cũng hạ
       const q = snap ? +on : Math.min(1, Math.max(0, b.q + (on ? dt : -dt) * 3.5));
       if (q !== b.q) { b.q = q; this.raise(b); }
     }
