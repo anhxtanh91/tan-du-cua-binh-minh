@@ -194,17 +194,23 @@ export class Apiary extends GdObject {
       await this.h._say([['Orin', 'Về rồi à? Lạ thật... tiếng vo ve quanh chòi ta bỗng nhiên im bặt. Ngươi tìm thấy gì ngoài đó?']]);
       let n = await side._choose(['Đốt tổ ong nhiễm bệnh', 'Đưa Orin xem Hũ Mật Đen', 'Khuyên Orin dọn vào làng']);
       let kael = ['Tôi đã thiêu rụi cái tổ đó rồi. Thứ mật đen ấy không dùng được đâu.', 'Tôi thu được một ít mật đen này. Có vẻ nó chứa thứ năng lượng rất lạ.', 'Rừng Dawnlight đang biến đổi rồi. Ông nên dọn chòi vào sâu bên trong kết giới đi.'];
-      let answer = ['Đúng rồi... tiếc thì tiếc, nhưng giữ lại thứ đó chỉ tổ rước họa vào thân. Cảm ơn ngươi.', 'Ngươi định giữ thứ quái quỷ đó à? Thôi tùy ngươi... ta không dám chạm vào đâu. Cứ cầm lấy 3 lọ này đi, nhưng uống vào đừng có trách ta.', 'Chà, chắc ta cũng chẳng bám trụ nổi ở đây lâu nữa. Cầm lấy cái này đi, coi như lời cảm ơn của một lão già bướng bỉnh.'];
+      let answer = ['Đốt là phải. Nhưng đó là tổ mẹ, ngươi hiểu không? Sáng nay mấy thùng ong sau chòi ta rụng chết đầy đất. Bốn mươi năm nuôi ong của ta tắt theo cái tổ đó rồi.', 'Ngươi định giữ thứ quái quỷ đó à? Đưa đây! Ta đập nát nó trước khi nó hại thêm ai!', 'Ta hỏi Maren rồi. Muốn vào trong thì phải nộp vàng chỗ ở, rồi ghi tên vào cuốn sổ của làng. Bà ấy hỏi ta còn người thân nào không. Ta bảo không, thì bà ấy gật đầu. Ta không có vàng. Ngươi khuyên thì ngươi trả giúp ta.'];
       if (n === 1) {
         this.orin.position.z -= 0.38;
       }
       await this.h._say([['Kael', $c(kael[n])], ['Orin', $c(answer[n])]]);
+      if (n === 1) {
+        if (!(await side.duel('beekeeper', { name: 'Orin', hp: 85, dmg: 8, speed: 2.4, toast: 'Orin vung cây gậy, lao tới giật hũ mật!' }))) {
+          return;
+        }
+        await this.h._say([['Orin', 'Khụ... thôi được, tùy ngươi. Cứ cầm lấy 3 lọ này đi, nhưng uống vào đừng có trách ta.']]);
+      }
       this.reward(n);
     } else if (m1 === 3) {
       if (side.sq(KEY) === 'MOVE' && $int(SaveManager.g('kael_status/current_chapter', 1)) >= 2) {
         await this.h._say([['Kael', 'Ông nghe tin gì về lính tuần tra không?'], ['Orin', 'Nghe bảo họ chặn cả xe chở mật trước cổng Dawnlight. Cứ men bìa rừng về đông bắc. Dân chài vẫn dùng lối ấy để lên đây đổi muối lấy sáp.']]);
       } else {
-        await this.h._say([['Orin', 'Khi nào hoa nở lại, ta sẽ để dành cho ngươi hũ mật đầu mùa.']]);
+        await this.h._say([['Orin', { BURN: 'Thùng ong trống cả rồi. Sáng nào ta cũng ra mở nắp xem, quen tay thôi.', KEEP: 'Đêm qua ta lại nghe tiếng vo ve. Nó phát ra từ người ngươi đấy.', MOVE: 'Ở đây ban đêm yên lắm. Chẳng có tiếng ong, ta không ngủ được.' }[side.sq(KEY)]]]);
       }
     }
     this.h._sync_hud();
@@ -219,9 +225,9 @@ export class Apiary extends GdObject {
     side.set_sq(KEY, ['BURN', 'KEEP', 'MOVE'][n]);
     SaveManager.take_item('dark_jar');
     if (n === 0) {
-      SaveManager.add_gold(15);
       side.set_st('medium', side.st('medium') + 2);
-      this.h._toast('Kháng Độc +5% • 2 Bình Máu vừa [4] • 15 vàng');
+      SaveManager.add_rot(2); // Kael hít phải khói mật đen khi đốt tổ
+      this.h._toast('Kháng Độc +5% • 2 Bình Máu vừa [4] • Khói mật đen: mục rữa +2');
     } else if (n === 1) {
       side.set_st('honey', side.st('honey') + 3);
       SaveManager.add_rot(1);
@@ -229,6 +235,7 @@ export class Apiary extends GdObject {
     } else if (n === 2) {
       side.set_st('honey', side.st('honey') + 1);
       SaveManager.give_item('raw_cloak', true);
+      SaveManager.add_gold(-Math.min(40, SaveManager.gold())); // vàng chỗ ở của Orin
       this.relocate();
       this.h._toast('Áo Choàng Da Thô • 1 Lọ Mật Đen [3]');
     }

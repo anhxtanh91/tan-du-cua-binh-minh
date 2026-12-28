@@ -100,7 +100,8 @@ export function seaMaterial() {
     float white = max(max(lip, rim), max(back, film) * 0.62);
     c = mix(c, foam, white);
     diffuseColor = vec4(c, max(mix(0.30, 1.0, smoothstep(0.0, 0.7, dep)), white * 0.92));
-    if (vFresh > 0.0) diffuseColor = mix(diffuseColor, river_water(p, max(0.0, vDeep), 1.0 - abs(normalize(cross(dFdx(vWpos), dFdy(vWpos))).y)), vFresh);`, {
+    if (vFresh > 0.0) diffuseColor = mix(diffuseColor, river_water(p, max(0.0, vDeep), 1.0 - abs(normalize(cross(dFdx(vWpos), dFdy(vWpos))).y)), vFresh);
+    gSoi = 0.75 * smoothstep(0.03, 0.3, dep) * (1.0 - white) * (1.0 - 0.8 * vFresh * smoothstep(0.25, 0.55, diffuseColor.r)); gSoiRough = 1.3;`, {
     transparent: true, vertex: 'vShore = shore; vFresh = fresh; vCalm = calm; vRise = sea_wave(position.xz, shore).x * (1.0 - fresh); vDeep = deepness; transformed.y += vRise;',
   });
   const prev = m.onBeforeCompile;

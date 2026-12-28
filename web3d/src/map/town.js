@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { seeThrough } from '../bake.js';
+import { wantSoi } from '../engine/soi.js';
 import { shared, tex } from '../materials.js';
 import { townTex } from './townTex.js';
 
@@ -12,16 +13,20 @@ const CUTOUT = new Set(['flowers', 'ivy', 'banner', 'swag', 'fringe', 'crest', '
 const THIN = new Set(['sail', 'sailmark', 'sailstripe', 'cloth', 'portal']);      // vải, buồm: nhìn thấy cả hai mặt
 const GLOW = { warm: 0.55, blue: 0.1, lamp: 1.2, fire: 1.6, crystal: 0.75, rune: 1.3, runering: 1.1, portal: 1.1, paper: 0.8 };
 const mats = new Map();
+/** Tên vân 'nước:#rrggbb': mặt nước nhỏ (đài phun, giếng, chậu, vũng), gợn nhẹ và soi bóng. */
+export const POOL = 'nước:';
+export const POOL_GLSL = 'gSoi = 0.55; gSoiRough = 0.45;';
 function material(name) {
   if (mats.has(name)) return mats.get(name);
-  const plain = name.startsWith('#') || name === 'lamp', pic = name.startsWith('ảnh:'), o = { vertexColors: true, roughness: 0.92, map: plain ? null : pic ? tex(name.slice(4)) : townTex(name) };
+  const pool = name.startsWith(POOL), plain = pool || name.startsWith('#') || name === 'lamp', pic = name.startsWith('ảnh:'), o = { vertexColors: true, roughness: 0.92, map: plain ? null : pic ? tex(name.slice(4)) : townTex(name) };
   if (pic || CUTOUT.has(name)) Object.assign(o, { alphaTest: 0.5, side: THREE.DoubleSide });
   if (THIN.has(name)) o.side = THREE.DoubleSide;
-  if (plain) o.color = new THREE.Color(name === 'lamp' ? '#ffd88a' : name);
+  if (plain) o.color = new THREE.Color(name === 'lamp' ? '#ffd88a' : pool ? name.slice(POOL.length) : name);
   if (GLOW[name]) Object.assign(o, { emissive: new THREE.Color(1, 1, 1), emissiveMap: o.map, emissiveIntensity: GLOW[name] });
   if (name === 'lamp') { o.emissive = o.color; }
   const m = new THREE.MeshStandardMaterial(o);
   seeThrough(m);
+  if (pool) { m.roughness = 0.5; wantSoi(m, POOL_GLSL); }
   mats.set(name, m);
   return m;
 }

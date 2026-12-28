@@ -2,6 +2,7 @@
 // Các bước (TALE) và lời nhật ký ở quest.js. Khoá lưu, dưới sea/: tale (bước), told (Kael chịu nói với bà Mộc Miên), heard12 (bà đã nghe), end ('nhà' hoặc 'biển').
 import { $add } from '../ch1/gd.js';
 import { SaveManager } from '../ch1/saveManager.js';
+import { duel } from '../ch1/duel.js';
 import { Actor, dist } from '../map/actor.js';
 import { STEP, TALE, g, s, seaQuest } from './quest.js';
 
@@ -70,8 +71,13 @@ export class Tale {
   confess() {
     return this.scene(async () => {
       await this.say([TORVIN, 'Tờ này ở đâu ra?'], [K, 'Trong túi của Móc Sắt. Ông nhận ra nét chữ.'], [TORVIN, 'Ta dạy nó viết mà. Rowan, con trai ta.'], [TORVIN, 'Sao Mai là con tàu đẹp nhất ta từng đóng. Rowan cầm lái, bốn mươi thủy thủ, đi hộ tống tàu buôn cho Cảng Aethelport. Hai năm ròng Hội Đồng không trả một đồng lương.'], [TORVIN, 'Rồi một đêm nó quay về đây. Buồm đen, trong mắt có ánh tím. Nó xin ta sửa tàu. Ta bảo con trai ta chết rồi, và đóng cửa lại.'], [TORVIN, 'Sáng ra ta nói với bà Mộc Miên là tàu chìm trong bão. Con tàu đó bây giờ người ta gọi là Hắc Kình.'], [K, 'Mười hai năm. Ông nhìn bà ấy thắp đèn cho một người còn sống.']);
-      const told = await this.ask('Bà Mộc Miên phải được biết.', 'Tôi sẽ không nói với bà ấy. Đó là việc của ông.') === 0; s('told', told);
-      await this.say([TORVIN, told ? 'Vậy cậu nói giúp ta. Cái cầu ván đó ta đi không nổi.' : 'Cảm ơn cậu. Ta biết mình không đáng được vậy.'], [TORVIN, 'Hắc Kình chìm bao nhiêu lần rồi lại nổi lên. Có thứ gì giữ con tàu, giữ luôn người cầm lái. Kẻ biết rõ là Răng Vàng, hắn giữ sổ cho cả bọn. Tàu hắn neo ở Khơi Đông.'], ...(g('ship', '') ? [] : [[TORVIN, 'Muốn ra tới đó thì cậu cần một con tàu đã. Lại xưởng mà chọn.']]));
+      const told = await this.ask('Bà Mộc Miên phải được biết.', 'Tôi sẽ không nói với bà ấy. Đó là việc của ông.') === 0;
+      if (told) {
+        await this.say([TORVIN, 'Không! Mười hai năm rồi bà ấy mới ngủ yên được. Cậu bước qua cầu ván đó thì bước qua ta trước!']);
+        if (!await duel(this.h, this.y.old, { name: TORVIN, hp: 115, dmg: 11, speed: 2.4, toast: 'Ông Torvin vớ lấy cái búa đóng tàu, lao vào Kael!' })) return;
+      }
+      s('told', told);
+      await this.say([TORVIN, told ? 'Thôi... cậu nói giúp ta. Cái cầu ván đó ta đi không nổi.' : 'Cảm ơn cậu. Ta biết mình không đáng được vậy.'], [TORVIN, 'Hắc Kình chìm bao nhiêu lần rồi lại nổi lên. Có thứ gì giữ con tàu, giữ luôn người cầm lái. Kẻ biết rõ là Răng Vàng, hắn giữ sổ cho cả bọn. Tàu hắn neo ở Khơi Đông.'], ...(g('ship', '') ? [] : [[TORVIN, 'Muốn ra tới đó thì cậu cần một con tàu đã. Lại xưởng mà chọn.']]));
       this.to(TALE.GOLD);
     });
   }

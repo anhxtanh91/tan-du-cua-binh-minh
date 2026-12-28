@@ -19,7 +19,7 @@ const SIDE = {
 function ended(side, k) {
   const q = side.sq(k);
   if (k === 'sq06') return (q === 'SHARE' ? 'Men bờ suối trước cổng trấn về đông, qua cầu tới cảng. Hải đăng phía đông. ' : '') + 'Câu cá ở suối và biển. Bán cá cho Haldor.';
-  if (k === 'sq05') return { BURN: 'Đã đốt tổ ong. Kháng Độc +5% vĩnh viễn.', KEEP: 'Đã giữ mật đen. Mục rữa +1.', MOVE: 'Orin đã chuyển về gần quảng trường.' }[q] || 'Đã hoàn thành.';
+  if (k === 'sq05') return { BURN: 'Đã đốt tổ ong. Kháng Độc +5% vĩnh viễn. Ong nhà của Orin chết theo.', KEEP: 'Đã giữ mật đen. Mục rữa +1.', MOVE: 'Orin đã chuyển về gần quảng trường. Tên lão nằm trong sổ của làng.' }[q] || 'Đã hoàn thành.';
   return 'Đã hoàn thành.';
 }
 

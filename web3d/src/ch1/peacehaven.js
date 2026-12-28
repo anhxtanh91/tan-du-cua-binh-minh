@@ -1314,6 +1314,8 @@ export class Peacehaven extends Node3D {
       this._refresh_story_entities();
       await this._say([['Kael', 'Ta sẽ quay đi... coi như chưa từng thấy gì dưới hầm này.'], ['Lyra (Biến dị)', '...Ngươi chọn quay đi sao? Vậy hãy giữ kín bí mật này. Ngôi làng sẽ tiếp tục bình yên... và phép chữa lành của ta sẽ giúp ngươi giảm 5% tốc độ mục rữa mỗi ngày.'], ['Kael', 'Vòm kết giới vàng phía trên lại tỏa sáng rực rỡ... đánh đổi bằng hơi thở cuối cùng của Toma.']]);
     } else {
+      await this._run_lyra_boss_fight(true);
+      this._cinematic_lock = true;
       SaveManager.add_axis('light_zeal', 1);
       SaveManager.add_axis('void_corruption', 2);
       SaveManager.add_rot(15);
@@ -1330,7 +1332,7 @@ export class Peacehaven extends Node3D {
         this._hud.blink_rot(3);
       }
       this._refresh_story_entities();
-      await this._say([['Kael', '(Đặt cánh tay trái mang mảnh vỡ Hư Không lên Pha Lê) Dùng thứ trong tay ta thay cho mạng người vô tội!'], ['Lyra (Biến dị)', 'Dừng lại, Kael! Mục rữa sẽ ăn sâu vào cơ thể ngươi!! ...Kết giới đã ổn định ở mức 50%, và... ta vẫn còn là chính mình!'], ['Kẻ lữ hành Toma', 'Tôi... tôi còn sống! Cảm ơn anh, Kael!!']]);
+      await this._say([['Kael', '(Đặt cánh tay trái mang mảnh vỡ Hư Không lên Pha Lê) Không ai phải nằm lên bàn đá đó nữa.'], ['Lyra (Biến dị)', 'Dừng lại, Kael! Mục rữa sẽ ăn sâu vào cơ thể ngươi!! ...Kết giới đã ổn định ở mức 50%, và... ta vẫn còn là chính mình!'], ['Kẻ lữ hành Toma', 'Tôi... tôi còn sống! Cảm ơn anh, Kael!!']]);
     }
     SaveManager.set_quest('MQ_01_ROTTING_PRAYER', 'DONE');
     SaveManager.set_stage('MQ_01_ROTTING_PRAYER', 3);
@@ -1342,12 +1344,13 @@ export class Peacehaven extends Node3D {
   }
 
   // Nhánh A: Lyra hoá thành quái vật để bảo vệ Pha Lê. Trả về khi boss bị hạ.
-  async _run_lyra_boss_fight() {
+  // self: Kael định lấy tay mình thay mạng người, Lyra cũng không cho chạm vào Pha Lê.
+  async _run_lyra_boss_fight(self = false) {
     this._lyra_fight_on = true;
     this._cinematic_lock = true;
     let zoff = $c(ZONE_OFFSETS.crypt);
     this._cam_target = $add(zoff, new Vector3(0, 1, -0.6));
-    await this._say([['Kael', 'Thứ pha lê này sống bằng máu người vô tội. Ta sẽ đập vỡ nó!'], ['Lyra (Biến dị)', 'Không... ta không cho phép! Nếu kết giới vỡ, ta cũng chẳng còn gì để níu giữ nhân tính nữa...!']]);
+    await this._say(self ? [['Kael', 'Dùng thứ trong tay ta thay cho mạng người vô tội!'], ['Lyra (Biến dị)', 'Đừng chạm vào Pha Lê! Thứ trong tay ngươi sẽ thiêu rụi kết giới, thiêu cả ngươi... Ta không cho phép!']] : [['Kael', 'Thứ pha lê này sống bằng máu người vô tội. Ta sẽ đập vỡ nó!'], ['Lyra (Biến dị)', 'Không... ta không cho phép! Nếu kết giới vỡ, ta cũng chẳng còn gì để níu giữ nhân tính nữa...!']]);
     // Biến hình: chớp tím, rung hầm, thân Lyra phình ra thành khối xúc tu
     this._play_sfx('hiss', 0, 0.6);
     this._play_sfx('glitch', -2, 0.7);
@@ -1400,7 +1403,7 @@ export class Peacehaven extends Node3D {
     this._lyra_crypt.add_child(ll);
     this._cam_target = $add(zoff, new Vector3(this._lyra_crypt.position.x, 0.85, this._lyra_crypt.position.z + 1.2));
     this._p_hp = Math.max(this._p_hp, 30);
-    await this._say([['Lyra (Biến dị)', '(Lớp vỏ quái vật rã thành tro tím, chỉ còn lại cô gái run rẩy giữa nền đá) Kael... ta... ta xin lỗi... Cảm ơn ngươi... vì đã không để ta mãi mãi là thứ đó...'], ['Kael', '(Quay về phía Pha Lê Kết Giới đang chập chờn trên bệ đá) Giờ thì đến lượt ngươi.']]);
+    await this._say([['Lyra (Biến dị)', '(Lớp vỏ quái vật rã thành tro tím, chỉ còn lại cô gái run rẩy giữa nền đá) Kael... ta... ta xin lỗi... Cảm ơn ngươi... vì đã không để ta mãi mãi là thứ đó...'], ['Kael', '(Quay về phía Pha Lê Kết Giới đang chập chờn trên bệ đá) ' + (self ? 'Giờ thì đến lượt ta.' : 'Giờ thì đến lượt ngươi.')]]);
   }
 
   async _on_lyra_boss_player_down() {

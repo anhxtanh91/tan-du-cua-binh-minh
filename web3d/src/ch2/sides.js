@@ -71,8 +71,13 @@ async function tide(c) {
   const i = await c.ask('Ta đọc rồi. Người nhà sáu thủy thủ kia cũng phải được đọc.', 'Cuốn sổ đây. Chuyện này chỉ ông và ta biết.', 'Để ta nghĩ thêm đã.');
   if (i === 2) return;
   await c.scene(async () => {
-    S.take_item('item_voyage_log');
     const a = c.who('tide');
+    if (i === 0) {
+      await c.say([TIDE, 'Cất cuốn sổ đó đi! Còn một tay ta cũng đủ dìm ngươi xuống cạnh sáu đứa kia!']);
+      if (!await c.duel('tide', { name: TIDE, hp: 130, dmg: 12, speed: 2.4, toast: 'Lão Tide giật cây móc sắt, lao vào Kael!' })) return;
+      await c.say([TIDE, 'Khụ... Sáu năm rồi. Đêm nào ta cũng nghe tiếng chúng nó.']);
+    }
+    S.take_item('item_voyage_log');
     if (i === 0) {
       c.sfx('clang', -12, 0.5);
       for (const id of ['kin1', 'kin2', 'kin3']) c.who(id).look(a);
@@ -117,7 +122,7 @@ async function hanna(c) {
   if (n === 1) return c.say([HANNA, 'Kho ngầm ở dưới chân dốc hải đăng, bên trái cổng đá.']);
   if (n === 2 || n === 3) return c.scene(async () => {
     if (g('oilBroken')) {
-      await c.say([K, 'Thùng dầu tôi đập rồi. Nó không phải dầu cá voi. Là dịch tủy lấy từ xác người chết vì Dịch Hư Không. Hít khói lâu thì mù, rồi thối phổi.'], [HANNA, 'Thảo nào mắt ông ta... và cả mắt tôi... Cám ơn ngươi đã ngăn tôi lại.']);
+      await c.say([K, 'Thùng dầu tôi đập rồi. Nó không phải dầu cá voi. Là dịch tủy lấy từ xác người chết vì Dịch Hư Không. Hít khói lâu thì mù, rồi thối phổi.'], [HANNA, 'Thảo nào mắt ông ta... và cả mắt tôi...'], ['', 'Đêm đó cả bến tối om. Hai chiếc thuyền chài về muộn đâm vào bãi đá, năm người không về nữa.'], [HANNA, 'Nếu tôi thắp đèn thì họ còn sống. Còn thắp thì cả bến mù dần. Cầm cây đèn này đi, tôi không muốn nhìn thấy nó.']);
       S.give_item('item_old_bronze_lantern'); S.s('harbor_state/night_visibility_mult', 0.8);
       end(c, 'dầu', 2, 'DESTROYED_TAINTED_OIL', 'Ngọn Lửa Trong Đèn Dầu Cá Voi');
     } else {
@@ -138,7 +143,10 @@ const cellar = (c) => c.scene(async () => {
   await c.wait(0.6); c.sfx('clang', -18, 0.7);
   await c.say([VEX, 'Chậm thôi anh bạn! Dầu cá voi cái nỗi gì... thứ này là dịch tủy chiết xuất từ xác người chết vì Dịch Hư Không đấy. Đốt lên thì đuổi được quái thật, nhưng ai hít khói lâu cũng mù dần rồi thối phổi mà chết. Con nhỏ làm đèn kia cứ tưởng mình đang cứu cảng!']);
   const i = await c.ask('Thứ này không được thắp lên. Ta sẽ đập vỡ nó!', 'Cảng cần ánh sáng. Ta vẫn mang về cho Isolde.');
-  if (i === 0) { c.sfx('clang', 0, 0.5); c.h._shake(0.3, 0.4); c.burst({ x: r.o.x, y: r.o.y + 0.7, z: r.o.z - 1 }, [0.25, 0.9, 1.2], 20, 2.2); r.oil.visible = false; r.spill.visible = true; s('oilBroken', true); await c.say([VEX, 'Đồ điên! Ngươi vừa đổ nửa năm công sức của ta xuống cống!']); }
+  if (i === 0) {
+    await c.say([VEX, 'Đụng vào cái thùng đó thì ngươi nằm lại đây luôn!']);
+    if (!await c.duel('vex', { name: VEX, hp: 120, dmg: 12, speed: 3, windup: 0.4, cd: 1.1, toast: 'Vex rút dao, lao vào Kael!' })) return;
+    c.sfx('clang', 0, 0.5); c.h._shake(0.3, 0.4); c.burst({ x: r.o.x, y: r.o.y + 0.7, z: r.o.z - 1 }, [0.25, 0.9, 1.2], 20, 2.2); r.oil.visible = false; r.spill.visible = true; s('oilBroken', true); await c.say([VEX, 'Đồ điên! Ngươi vừa đổ nửa năm công sức của ta xuống cống!']); }
   else { S.give_item('item_tainted_oil'); r.oil.visible = false; await c.say([VEX, 'Khôn đấy. Biết mà im thì sống lâu.']); }
   await c.black(() => step('dầu', 2));
 });
@@ -159,7 +167,8 @@ async function doran(c) {
   if (i === 1) return;
   await c.scene(async () => {
     const a = c.who('doran'); c.h._shake(0.1, 0.3);
-    await c.say([K, 'Hàng trăm người uống sỏi thay thuốc. Tên họ ở trong này đủ cả.']);
+    await c.say([K, 'Hàng trăm người uống sỏi thay thuốc. Tên họ ở trong này đủ cả.'], [DORAN, 'Im lặng? Chỉ có người chết mới im lặng!']);
+    if (!await c.duel('doran', { name: DORAN, hp: 125, dmg: 13, speed: 2.5, toast: 'Doran đập vỡ chai rượu, lao vào Kael!' })) return;
     await c.walk('doran', a.x + 1, a.z - 0.6, 2.6); c.sfx('clang', -12, 0.6); await c.wait(0.5); await c.walk('doran', a.x - 1, a.z + 0.6, 2.6); a.look(c.pos);
     c.sfx('hiss', -8, 1.1); c.burst({ x: a.x, y: a.y + 0.6, z: a.z + 0.3 }, [1.4, 0.7, 0.2], 14, 1.3); S.take_item('item_fleet_manifest');
     await c.say([DORAN, 'Cầm đi... cầm hết chỗ vàng với chiếc nhẫn này đi, đừng nói với ai cả!']);
@@ -176,11 +185,19 @@ const leadBox = (c) => c.scene(async () => {
 export const publish = (c) => c.scene(async () => {
   const b = c.who('bram');
   await c.say([K, 'Sổ điểm danh của hạm đội. Đọc tờ giấy kẹp ở giữa.'], [BRAM, 'Đá sỏi... Hắn cho lính uống sỏi. Bao nhiêu năm ta còn để dành rượu cho hắn.']);
+  // Doran nghe tin, chạy tới giật lại tờ giấy
+  const D = c.cast.find((q) => q.id === 'doran'), a = D.a;
+  try {
+    await c.black(() => { const p = c.deck(-43.2, 3.4); D.acting = true; Object.assign(a, { x: p.x, z: p.z }); a.look(c.pos); });
+    await c.say([DORAN, 'Tờ giấy đó mà ra khỏi đây thì ta chết chắc. Vậy thì ngươi chết trước!']);
+    if (!await c.duel('doran', { name: DORAN, hp: 125, dmg: 13, speed: 2.5, toast: 'Doran đập vỡ chai rượu, lao vào Kael!' })) return;
+    await c.say([DORAN, 'Đừng... đừng đọc tên họ lên...']);
+  } finally { if (at('sổ') < 3) { D.acting = false; Object.assign(a, { x: D.x, z: D.z }); } }
   c.sfx('hiss', -14, 1.8); c.burst({ x: b.x, y: b.y + 1, z: b.z + 0.3 }, [1.1, 1, 0.85], 12, 1);
-  await c.say([BRAM, 'Người đâu! Tống cổ Doran ra khỏi cổng. Từ hôm nay bến này không có chỗ cho hắn!']);
+  await c.say([BRAM, 'Người đâu! Tống cổ Doran ra khỏi cổng. Từ hôm nay bến này không có chỗ cho hắn!'], [DORAN, 'Ngoài đó toàn sương với quái... Corwin, ta với ngươi uống với nhau mười năm rồi mà!'], ['', 'Cổng khép lại sau lưng Doran. Tiếng đập cửa kéo dài tới nửa đêm thì im hẳn.']);
   S.take_item('item_fleet_manifest');
-  await c.black(() => end(c, 'sổ', 3, 'RETURNED_MANIFEST_PUBLIC', 'Mảnh Vỡ Của Con Tàu Đắm'));
-  await c.say([BRAM, 'Chòi của hắn ở cuối cầu phía đông. Trong đó còn gì thì cứ lấy.']);
+  await c.black(() => { D.acting = false; end(c, 'sổ', 3, 'RETURNED_MANIFEST_PUBLIC', 'Mảnh Vỡ Của Con Tàu Đắm'); });
+  await c.say([BRAM, 'Nghe chuyện sỏi thay thuốc xong, nửa đội gác bỏ về. Từ nay cổng này đêm nào cũng thiếu người. Chòi của Doran ở cuối cầu phía đông, còn gì thì ngươi cứ lấy.']);
 });
 
 // ------------------------------------------------------------ 4. Lời Hứa Với Biển Sâu
@@ -194,7 +211,7 @@ async function lena(c) {
   }
   if (n === 1) return c.say([LENA, 'Bãi đá dưới chân tháp. Nó đeo sợi dây đó từ hồi biết đi.']);
   if (n === 2) return c.say([LENA, 'Anh tìm thấy rồi sao? Anh giữ hộ tôi thêm một lát. Tu Sĩ Aldous hay ngồi ở lối vào làng chài... nhờ ông ấy đọc kinh lên sợi dây rồi hãy đưa tôi.']);
-  if (n >= 4) return c.say(...(over('hứa', 'KEPT_ILLUSION') ? [[LENA, 'Cảm ơn anh... giờ tôi nghe thấy sóng êm hơn rồi.']] : [['', '...'], [K, 'Cô ấy không quay lại nhìn.']]));
+  if (n >= 4) return c.say(...(over('hứa', 'KEPT_ILLUSION') ? [[LENA, 'Tôi bán cái chăn của nó được 12 Vàng rồi. Còn 88 nữa là đủ làm lễ tháng sau.']] : [['', '...'], [K, 'Cô ấy không quay lại nhìn.']]));
   await c.scene(async () => {      // đã lấy lại được 100 vàng từ Aldous
     const a = c.who('lena');
     await c.say([K, 'Đây là dây chuyền của cậu bé. Còn đây là 100 vàng của cô. Aldous chưa từng làm lễ. Hắn nhỏ vài giọt nước muối rồi đem tiền đi đánh bạc.']);
@@ -211,7 +228,10 @@ async function aldous(c) {
     c.sfx('clang', -20, 2.2);
     await c.say([ALDOUS, 'Con mụ điên trên mỏm đá ấy hả? Nhỏ vài giọt nước muối, lẩm bẩm ba câu vớ vẩn là vét gọn 100 Vàng! Đứa con chết rồi còn làm lễ cầu siêu gì cho tốn công!']);
     const i = await c.ask('Trả lại đủ 100 Vàng của cô ấy, ngay.', 'Đứng dậy. Ra mỏm đá, làm một buổi lễ tử tế cho con cô ấy.');
-    const a = c.who('aldous'); a.look(c.pos); c.sfx('clang', -4, 1.1); c.h._shake(0.15, 0.25);
+    const a = c.who('aldous'); a.look(c.pos);
+    await c.say([ALDOUS, 'Tiền đã vào túi ta thì là của ta. Muốn sai bảo ta hả? Bước qua xác ta đã!']);
+    if (!await c.duel('aldous', { name: ALDOUS, hp: 115, dmg: 11, speed: 2.7, toast: 'Aldous hất đổ bàn xúc xắc, lao vào Kael!' })) return;
+    c.sfx('clang', -4, 1.1); c.h._shake(0.15, 0.25);
     if (i === 0) { await c.say([ALDOUS, 'Khoan! Khoan đã! Đây, đủ 100, không thiếu một đồng!'], [K, 'Biến khỏi bến này.']); await c.black(() => step('hứa', 3)); c.h._toast('Mang 100 vàng và mặt dây chuyền về cho Lena.'); return; }
     await c.say([ALDOUS, 'Được, được... bỏ kiếm xuống đã...']);
     const L = c.cast.find((q) => q.id === 'lena'), ac = c.cast.find((q) => q.id === 'aldous');
@@ -220,7 +240,7 @@ async function aldous(c) {
     await c.say([ALDOUS, 'Xin biển nhận lấy đứa trẻ này, và trả nó lại cho giấc ngủ. Sóng đừng lay nó nữa. Đêm đừng gọi nó nữa.']);
     for (let j = 0; j < 4; j++) { c.burst({ x: L.a.x - 1 + Math.random(), y: 1 + j * 0.4, z: L.a.z }, [1.3, 1.15, 0.7], 6, 0.8); await c.wait(0.45); }
     L.a.look(c.pos); S.take_item('item_white_coral_pendant');
-    await c.say([K, 'Dây chuyền của cậu bé đây.'], [LENA, 'Cảm ơn anh... giờ tôi nghe thấy sóng êm hơn rồi.']);
+    await c.say([K, 'Dây chuyền của cậu bé đây.'], [LENA, 'Cảm ơn anh... giờ tôi nghe thấy sóng êm hơn rồi. Tu Sĩ Aldous thiêng quá. Tôi sẽ dành dụm tiếp, tháng sau nhờ ông ấy làm thêm một lễ nữa.'], [ALDOUS, 'Tất nhiên rồi, thưa cô. Vẫn 100 Vàng thôi.']);
     S.give_item('item_fisher_charm');
     await c.black(() => { L.acting = ac.acting = false; end(c, 'hứa', 4, 'KEPT_ILLUSION', 'Lời Hứa Với Biển Sâu'); });
   });

@@ -69,7 +69,7 @@ export function buildWater(scene, field) {
     float e = two.x - 0.55 * beat, rim = smoothstep(1.3, 0.2, e + (0.55 - lace) * 3.0), band = (1.0 - smoothstep(0.0, 2.2, abs(two.x - 4.6 - beat * 1.2))) * smoothstep(0.42, 0.72, lace);
     c = mix(c, vec3(0.16, 0.44, 0.42), 0.4 * smoothstep(4.0, 0.0, e));
     c = mix(c, vec3(0.64, 0.72, 0.71), clamp(max(rim, band * 0.32), 0.0, 0.95));
-    diffuseColor = vec4(c, veil);`, { transparent: true });
+    diffuseColor = vec4(c, veil); gSoi = 0.45 * veil; gSoiRough = 1.6;`, { transparent: true });
   m.depthWrite = false;
   // cao hơn đỉnh sóng của bản đồ (cao nhất chừng 0.25 m)
   const x0 = MID.x - HALF_MAP, W = 2 * HALF_MAP + 110, mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, W + 110).rotateX(-Math.PI / 2).translate(x0 + W / 2, 0.28, MID.z), m);

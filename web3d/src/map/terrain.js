@@ -107,7 +107,8 @@ function groundMaterial() {
 }
 function waterMaterial() {
   const m = customLambert({}, /* glsl */`
-    diffuseColor = river_water(floor(vWpos.xz * 20.0) / 20.0, vDeep, 1.0 - abs(normalize(cross(dFdx(vWpos), dFdy(vWpos))).y));`, { transparent: true });
+    diffuseColor = river_water(floor(vWpos.xz * 20.0) / 20.0, vDeep, 1.0 - abs(normalize(cross(dFdx(vWpos), dFdy(vWpos))).y));
+    gSoi = 0.8 * (1.0 - 0.8 * smoothstep(0.25, 0.55, diffuseColor.r)); gSoiRough = 0.8;      // bọt trắng thì không soi`, { transparent: true });
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (s) => {
     prev(s);

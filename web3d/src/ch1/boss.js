@@ -305,12 +305,12 @@ export class Boss extends Node3D {
     tw.set_parallel(true);
     tw.tween_property(this._aura, 'light_energy', 0, 1.1);
     if (this.shed) tw.tween_property(this._spr, 'modulate:a', 0, 1.1);
-    // ba đợt ngắn hơn tween, để còn kịp đợi tw.finished
+    const faded = new Promise((ok) => tw.finished.connect(ok)); // đợi từ trước, máy chậm thì tween có thể xong trước ba đợt bụi
     for (let i = 0; i < 3; i++) {
       this.host._spawn_hit_burst_3d($add(this.global_position, new Vector3(randf_range(-0.5, 0.5), 0.5 + 0.35 * i, 0.3)), new Color(1, 0.85, 1.2, 0.6), 0.8, this.burst_color, 5);
       await this.get_tree().create_timer(0.28).timeout;
     }
-    await tw.finished;
+    await faded;
   }
 
   _go(s) {

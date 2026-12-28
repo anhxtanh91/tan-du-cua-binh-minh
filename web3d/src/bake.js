@@ -2,6 +2,7 @@
 // và dựng lại bằng three.js: lưới, vật liệu (kể cả các shader riêng của game), sprite, đèn, va chạm.
 import * as THREE from 'three';
 import { BEND, BEND_PARS, BEND_ROCK } from './engine/bend.js';
+import { wantSoi } from './engine/soi.js';
 import { boneMesh } from './map/bones.js';
 import { shiftVillage } from './map/village.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -92,6 +93,9 @@ ${WET}vec3 forest_shadow(vec2 world) {
     float n = vnoise(px * 0.55 + 7.0) * 0.7 + vnoise(px * 1.9) * 0.3, pool = step(1.0 - uWet * 0.31, n), rim = step(1.0 - uWet * 0.335, n) - pool;
     lit *= mix(vec3(1.0), vec3(0.74, 0.78, 0.84), uWet);
     lit *= mix(vec3(1.0), vec3(0.78, 0.92, 1.12), pool) * (1.0 - rim * 0.22);
+    #ifdef SOI
+    gSoi = pool * 0.6; gSoiRough = 0.5;
+    #endif
     lit += pool * 0.35 * step(0.80, vnoise(vec2(px.x * 1.3, px.y * 7.0) + uTime * 0.35));
   }
   return lit;
@@ -129,7 +133,7 @@ export function customLambert(uniforms, body, { side = THREE.FrontSide, transpar
   if (vcol) m.vertexColors = true;
   // three gộp shader theo nội dung onBeforeCompile (giống hệt nhau ở đây), nên phải tự đặt khoá theo phần GLSL riêng
   m.customProgramCacheKey = () => body + vertex + ground;
-  return m;
+  return body.includes('gSoi') || body.includes('forest_shadow(') ? wantSoi(m) : m;
 }
 
 /**
@@ -251,7 +255,9 @@ function shaderMaterial(d) {
         float bank = smoothstep(0.62, 1.0, across + vnoise(q * 4.0 + vec2(0.0, -t)) * 0.25);
         vec3 c = mix(deep, shallow, across * 0.7 + flow * 0.3);
         c = mix(c, foam_col, max(step(0.72, flow) * 0.55, bank * edge_foam * (1.0 - dug)));
-        diffuseColor = vec4(c, mix(alpha_mid, 0.98, bank) * (1.0 - dug * smoothstep(0.35, 0.85, across)));`, { side: THREE.DoubleSide, transparent: true, ground: 'stream' });
+        diffuseColor = vec4(c, mix(alpha_mid, 0.98, bank) * (1.0 - dug * smoothstep(0.35, 0.85, across)));
+        gSoi = 0.8 * (1.0 - 0.8 * smoothstep(0.42, 0.7, c.r + 0.2));      // bọt trắng thì không soi
+        gSoiRough = 0.8;`, { side: THREE.DoubleSide, transparent: true, ground: 'stream' });
     }
     case 'dawn_pool.gdshader': {
       const u = { blossom: { value: texOf(p.blossom) } };
@@ -266,7 +272,7 @@ function shaderMaterial(d) {
         c = mix(c,petals.rgb*vec3(0.77,0.81,0.88),petals.a*0.54);
         c += vec3(0.52,0.62,0.56)*smoothstep(1.31,1.54,w)*smoothstep(0.12,0.57,p.y);
         c = mix(c,vec3(0.27,0.26,0.14),smoothstep(0.92,0.99,r));
-        diffuseColor.rgb = c*c;`, { side: THREE.DoubleSide });
+        diffuseColor.rgb = c*c; gSoi = 0.5; gSoiRough = 0.6;`, { side: THREE.DoubleSide });
     }
     case 'lantern_glass.gdshader': {
       const u = { burn: { value: P(p, 'burn', 0) }, phase: { value: P(p, 'phase', 0) } };
