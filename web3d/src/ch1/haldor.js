@@ -120,11 +120,7 @@ export class Haldor extends GdObject {
       if (n === 0) {
         await this.h._say([['Kael', 'Không chỉ có giáp đâu, tôi còn đánh bắt được thứ này dưới suối.'], ['Haldor', 'Đưa ta coi nào... Á! Nó cắn vào tay ta!'], ['', 'Hai ngón tay Haldor đen lại, mất hết cảm giác. Kael áp tay trái lên, rút phần độc còn lại sang mình.'], ['Haldor', 'Hai ngón này coi như bỏ. Thứ bóng tối ngoài biển đang lan ngược vào đất liền rồi. Ta không cầm gươm được nữa, nhưng ta biết cách sống sót.'], ['Haldor', 'Cầm lấy thứ này đi, khi nào ra tới Bến Cảng, chắc chắn ngươi sẽ cần nó.'], ['Haldor', 'Đừng vào trấn. Ngay trước cổng Dawnlight, rẽ xuống bờ suối rồi men theo rừng về đông. Qua cầu là tới cảng. Hải đăng ở phía đông bến.']]);
       } else {
-        await this.h._say([['Kael', 'Chỉ là một con quái sông hoang thôi, tôi xử lý rồi. Chắc đám lính đánh rơi đồ khi đi tuần.'], ['Haldor', 'Ngươi không giỏi nói dối đâu, nhóc ạ. Cả làng uống nước con suối này. Thứ ngươi giấu trong áo, bỏ ra đây!']]);
-        if (!(await side.duel('haldor', { name: 'Haldor', hp: 100, dmg: 10, speed: 2.4, toast: 'Haldor vớ lấy mái chèo, lao vào Kael!' }))) {
-          return;
-        }
-        await this.h._say([['Haldor', 'Hà... già rồi, vung mái chèo cũng hụt hơi. Ta chẳng ép nữa. Ít nhất ngươi đã dọn sạch dòng suối giúp ta. Cầm ít tiền đi đường này.']]);
+        await this.h._say([['Kael', 'Chỉ là một con quái sông hoang thôi, tôi xử lý rồi. Chắc đám lính đánh rơi đồ khi đi tuần.'], ['Haldor', 'Ngươi không giỏi nói dối đâu, nhóc ạ. Cả làng uống nước con suối này, vậy mà ngươi giấu ta. Thôi, ta cũng chẳng ép. Ít nhất ngươi đã dọn sạch dòng suối giúp ta. Cầm ít tiền đi đường này.']]);
       }
       await this.h._say([['Haldor', 'Lưỡi câu này ta vừa mài xong. Thử ngay khúc suối này đi. Có cá thì đem về đây, ta mua.']]);
       this.reward(n);

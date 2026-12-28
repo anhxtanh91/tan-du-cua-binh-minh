@@ -1,4 +1,4 @@
-// Đấu tay đôi với nhân vật: trong nhiệm vụ, Kael chọn trái ý ai thì người ấy đánh Kael (người chơi yêu cầu).
+// Đấu tay đôi với nhân vật: Kael động tới thứ người ấy liều mạng giữ thì người ấy đánh Kael. Trái ý thường thì không đánh (người chơi yêu cầu).
 // Người ấy tạm nấp đi, một SideEnemy mặc đúng hình của họ ra đánh thay. Thua thì họ chịu, đứng lại đúng chỗ vừa ngã và truyện đi tiếp theo lựa chọn của Kael.
 import { $add, Color, Dict, Rect2, Vector3 } from './gd.js';
 
