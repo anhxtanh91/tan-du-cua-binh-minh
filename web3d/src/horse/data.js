@@ -67,20 +67,19 @@ export const HERDS = [
 ];
 
 /**
- * Ngựa hiếm: mỗi con chỉ có một trên đời, đi lẻ. spots: những chỗ nó hay về [x, z, nói sao cho người ta tìm ra]; làm nó hoảng thì nó bỏ sang chỗ kế tiếp.
+ * Ngựa hiếm: mỗi con chỉ có một trên đời, đi lẻ. spots: những chỗ nó hay về [x, z, tên chỗ cho người làm game nhớ, không hiện ra trong game]; làm nó hoảng thì nó bỏ sang chỗ kế tiếp.
  * hard: nhát tới đâu, buck: quật khoẻ tới đâu; when: chỉ ra lúc đêm, sớm hay mưa; chỉ ăn táo.
  */
-const rare = (id, coat, name, speed, stam, trait, hard, buck, when, tale, spots) => ({ id, name, rare: true, n: 1, hard, buck, when, tale, spots, lead: { name, coat, speed, stam, trait, rare: true } });
+const rare = (id, coat, name, speed, stam, trait, hard, buck, when, spots) => ({ id, name, rare: true, n: 1, hard, buck, when, spots, lead: { name, coat, speed, stam, trait, rare: true } });
 export const RARES = [
-  rare('dao', 'đào', 'Anh Đào', 76, 74, 'quấn', 1.7, 1.6, null, 'Lông trắng hồng, đi tới đâu cánh hoa rơi tới đó.', [[96, -912, 'bìa rừng tây bắc Sylvalen'], [-30, -1010, 'đồng cỏ phía bắc Sylvalen'], [292, -996, 'bờ tây Hồ Sương']]),
-  rare('suong', 'nguyệt', 'Nguyệt Ảnh', 78, 82, 'điềm', 1.75, 1.65, 'đêm', 'Lông màu ánh trăng, mặt trời lên là tan như sương.', [[270, -1180, 'Bãi Trăng, tây bắc Hồ Sương'], [52, -1202, 'đồng cỏ đông bắc Hồ Sương'], [430, -1314, 'chân núi, xa về phía tây bắc Hồ Sương']]),
-  rare('ngoc', 'ngọc', 'Thanh Ngọc', 78, 86, 'ham', 1.8, 1.7, null, 'Uống nước Hồ Gương lâu năm nên lông xanh như ngọc, chạy mãi không mệt.', [[1132, -922, 'phía tây bắc kinh đô Aurelia'], [1188, -1132, 'bờ tây bắc Hồ Gương'], [922, -894, 'ngoài cổng bắc kinh đô, về phía Dawnlight']]),
-  rare('kim', 'kim', 'Kim Dương', 84, 76, 'gan', 1.85, 1.75, 'sớm', 'Bộ lông vàng ròng chỉ thấy trong nắng sớm, trước chín giờ.', [[548, -748, 'đồng cỏ đông bắc Quán Ngã Ba'], [730, -706, 'giữa Quán Ngã Ba và Aurelia'], [674, -468, 'phía nam Quán Ngã Ba']]),
-  rare('loi', 'lôi', 'Lôi Vũ', 88, 74, 'nóng', 1.95, 1.8, 'mưa', 'Trời đổ mưa nó mới ra khỏi mây, bờm sáng như chớp.', [[412, -114, 'đồng cỏ phía bắc Làng Lúa Vàng'], [496, 40, 'phía tây Làng Lúa Vàng'], [664, -296, 'đồng cỏ giữa Dawnlight và Aurelia']]),
-  rare('hoa', 'lửa', 'Hỏa Vân', 90, 80, 'nóng', 2.05, 1.88, null, 'Mình đen như than, bờm cháy rực, vó chạm đâu cỏ xém tới đó.', [[1462, -1482, 'phía nam Ngã Rẽ Khaz-Rûn'], [1280, -1552, 'phía đông Ngã Rẽ Khaz-Rûn'], [1644, -1412, 'phía tây nam Ngã Rẽ Khaz-Rûn']]),
-  rare('sao', 'sao', 'Tinh Vân', 90, 88, 'điềm', 2.15, 1.95, 'đêm', 'Cả bầu trời sao nằm trên lưng nó. Chưa ai chạm được tay vào.', [[2454, -842, 'phía đông Chốt Lính Aethelport'], [2580, -954, 'phía bắc Chốt Lính Aethelport'], [2300, -1108, 'thảo nguyên đông bắc Chốt Lính Aethelport']]),
+  rare('dao', 'đào', 'Anh Đào', 76, 74, 'quấn', 1.7, 1.6, null, [[96, -912, 'bìa rừng tây bắc Sylvalen'], [-30, -1010, 'đồng cỏ phía bắc Sylvalen'], [292, -996, 'bờ tây Hồ Sương']]),
+  rare('suong', 'nguyệt', 'Nguyệt Ảnh', 78, 82, 'điềm', 1.75, 1.65, 'đêm', [[270, -1180, 'Bãi Trăng, tây bắc Hồ Sương'], [52, -1202, 'đồng cỏ đông bắc Hồ Sương'], [430, -1314, 'chân núi, xa về phía tây bắc Hồ Sương']]),
+  rare('ngoc', 'ngọc', 'Thanh Ngọc', 78, 86, 'ham', 1.8, 1.7, null, [[1132, -922, 'phía tây bắc kinh đô Aurelia'], [1188, -1132, 'bờ tây bắc Hồ Gương'], [922, -894, 'ngoài cổng bắc kinh đô, về phía Dawnlight']]),
+  rare('kim', 'kim', 'Kim Dương', 84, 76, 'gan', 1.85, 1.75, 'sớm', [[548, -748, 'đồng cỏ đông bắc Quán Ngã Ba'], [730, -706, 'giữa Quán Ngã Ba và Aurelia'], [674, -468, 'phía nam Quán Ngã Ba']]),
+  rare('loi', 'lôi', 'Lôi Vũ', 88, 74, 'nóng', 1.95, 1.8, 'mưa', [[412, -114, 'đồng cỏ phía bắc Làng Lúa Vàng'], [496, 40, 'phía tây Làng Lúa Vàng'], [664, -296, 'đồng cỏ giữa Dawnlight và Aurelia']]),
+  rare('hoa', 'lửa', 'Hỏa Vân', 90, 80, 'nóng', 2.05, 1.88, null, [[1462, -1482, 'phía nam Ngã Rẽ Khaz-Rûn'], [1280, -1552, 'phía đông Ngã Rẽ Khaz-Rûn'], [1644, -1412, 'phía tây nam Ngã Rẽ Khaz-Rûn']]),
+  rare('sao', 'sao', 'Tinh Vân', 90, 88, 'điềm', 2.15, 1.95, 'đêm', [[2454, -842, 'phía đông Chốt Lính Aethelport'], [2580, -954, 'phía bắc Chốt Lính Aethelport'], [2300, -1108, 'thảo nguyên đông bắc Chốt Lính Aethelport']]),
 ];
-export const WHEN = { đêm: 'chỉ ra ban đêm', sớm: 'chỉ ra từ 5 tới 9 giờ sáng', mưa: 'chỉ ra lúc trời mưa' };
 
 /** Hạng đua: phí, thưởng ba người đầu, chỉ số đối thủ. */
 export const TIERS = [

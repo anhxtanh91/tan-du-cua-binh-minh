@@ -133,7 +133,7 @@ export class Horses {
     await h._say([[n, 'Anh thấy bầy ngựa trên đồi cỏ kia không? Ngựa hoang đấy. Cả làng chẳng ai lại gần được.'], ['Kael', 'Em thì sao?'], [n, 'Em lại được tới ba bước! Bí quyết là lúc nó cúi xuống gặm cỏ thì đi nhẹ, nó ngẩng đầu lên nhìn thì đứng im re. Chìa cà rốt ra nó còn tự lại.'], [n, 'Nhảy lên lưng rồi thì nó quật dữ lắm, quật bên nào mình ghì sang bên kia. Em cho anh mấy củ cà rốt nè.'], [n, 'Bắt được ngựa thì lên Trường Đua Dawnlight mà đua, giải thưởng to lắm!']]);
     s('step', 1); addFeed('carrot', 4); h._toast(`Nhận 4 củ cà rốt. Nhật ký: ${TALE}`);
   }
-  /** Chuồng ngựa t: đổi ngựa, mua đồ ăn, hỏi tin ngựa hiếm. */
+  /** Chuồng ngựa t: đổi ngựa, mua đồ ăn. */
   async barn(t) {
     const { keeper: k } = t, c = current();
     if (k === HERDER && !g('step')) { await this.herder(); return; }
