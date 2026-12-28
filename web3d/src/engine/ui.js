@@ -24,7 +24,8 @@ const css = /* css */`
 #ui-toast div { font-size: 8px; color: #fff2c0; text-align: center; transition: opacity .5s; }
 #ui-region { position: absolute; left: 0; width: 480px; top: 206px; text-align: center; font-size: 12px; color: #ffe8a8;
   text-shadow: 0 0 2px #221d2e, 1px 1px 0 #221d2e, -1px -1px 0 #221d2e, 1px -1px 0 #221d2e, -1px 1px 0 #221d2e; opacity: 0; transition: opacity .8s; }
-#ui-obj { position: absolute; left: 352px; top: 66px; width: 122px; text-align: right; font-size: 6px; color: #e0e6ff; }
+#ui-obj { position: absolute; left: 352px; top: 66px; width: 122px; text-align: right; font-size: 6px; color: #e0e6ff; white-space: pre-line; }
+#ui-obj .kind { font-size: 5.5px; color: #ffd27a; margin-bottom: 1px; } #ui-obj .kind.sub { color: #a5e6b0; }
 #ui-boss { position: absolute; left: 140px; top: 24px; width: 200px; display: none; }
 #ui-boss .lbl { font-size: 8px; color: #c9b8ff; text-align: center; }
 #ui-boss .bg { margin-top: 1px; height: 5px; background: #000b; padding: 1px; }

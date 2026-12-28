@@ -124,7 +124,7 @@ export class Chapter1 {
     towns.start(this, this.map.towns);
     host.towns = this.physics.towns = towns;
     this.map.onTowns = (l) => { towns.settle(l); towns.sync(l); towns.dig(); };
-    host.water = new Water(this.world, this.map.terrain);
+    host.water = new Water(this.world, this.map.terrain, this.physics);
     this.coast = buildFrontier(this.world, CELL);
     this.surf = new SeaSound(this.map.terrain, LAND.x0, CELL);
     this.weather = new Weather(this);

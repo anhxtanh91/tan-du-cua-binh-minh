@@ -74,6 +74,9 @@ export const ready = (n) => (n === 3 ? S.stage(MQ) >= 4 : zoneOpen(n - 1) || fre
 const HINT = { 3: 'Hết Chương 2. Tìm thợ đá Odo ở cầu đá phía tây Peacehaven, hỏi đường sang Làng Lúa Vàng', 4: 'Tìm bà đồng Ysolde ở Xóm Bờ Tây, hỏi đường qua Rừng Blackmist', 5: 'Tìm sứ giả Faelan ở Xóm Đèn Sương, phía nam Sylvalen', 6: 'Tìm thợ mìn Durga ở Xóm Thợ Mỏ, dưới chân đèo sang miền tây', 7: 'Tìm đội trưởng Edric ở Xóm Cuối Đường, gần cầu Sông Đen' };
 const now = (r) => { const s = r.steps[step(r.n) - 1]; return s.pick?.length > 1 ? `${s.text} (${s.pick.filter((_, i) => mask(r.n) & (1 << i)).length}/${s.pick.length})` : s.text; };
 /** Dòng mục tiêu ở góc màn hình sau khi hết Chương 2. */
-export function roadObjective() { const r = ROADS.find((q) => !zoneOpen(q.n) && !freed.has(q.n)); return !r ? 'Mọi nẻo đường đã mở. Đi đâu tuỳ bạn.' : step(r.n) ? now(r) : HINT[r.n]; }
+const nextRoad = () => ROADS.find((q) => !zoneOpen(q.n) && !freed.has(q.n));
+/** Tên nhiệm vụ mở đường kế tiếp, rỗng nếu đã mở hết. */
+export const currentRoad = () => nextRoad()?.name ?? '';
+export function roadObjective() { const r = nextRoad(); return !r ? 'Mọi nẻo đường đã mở. Đi đâu tuỳ bạn.' : step(r.n) ? now(r) : HINT[r.n]; }
 /** Các dòng cho nhật ký, cùng kiểu với ch2Journal. */
-export const roadJournal = () => ROADS.filter((r) => step(r.n)).map((r) => [r.name, 'Nhiệm vụ mở đường', zoneOpen(r.n), zoneOpen(r.n) ? r.done : now(r)]);
+export const roadJournal = () => ROADS.filter((r) => step(r.n)).map((r) => [r.name, 'Nhiệm vụ chính · Mở đường', zoneOpen(r.n), zoneOpen(r.n) ? r.done : now(r)]);

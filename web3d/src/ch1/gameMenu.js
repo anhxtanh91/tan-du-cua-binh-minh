@@ -1,8 +1,8 @@
 // Menu game kiểu Octopath (chuyển từ scripts/ui/game_menu.gd): Bản đồ · Nhật ký · Vật phẩm · Lưu game · Tuỳ chọn · Thoát.
-import { ch2Journal, opened } from '../ch2/quest.js';
-import { seaQuest } from '../sea/quest.js';
+import { opened } from '../ch2/quest.js';
+import { quests, track, tracked } from './questLog.js';
 import { FEED } from '../horse/data.js';
-import { current, feed, horseQuest, stable } from '../horse/store.js';
+import { current, feed, stable } from '../horse/store.js';
 import { BASE } from '../materials.js';
 import { setVolume } from '../engine/audio.js';
 import { GS, ITEMS } from './gameState.js';
@@ -13,7 +13,7 @@ import { CHART, chartAt } from '../map/chart.js';
 
 const TABS = [
   ['map', 'Bản đồ thế giới', 'Xem lục địa Aethelgard và nơi Kael đang đứng.'],
-  ['journal', 'Nhật ký', 'Nhiệm vụ chính, nhiệm vụ phụ và Codex đã ghi lại.'],
+  ['journal', 'Nhật ký', 'Nhiệm vụ chính, nhiệm vụ phụ và Codex đã ghi lại. Chọn một nhiệm vụ để hiện nó ở góc màn hình.'],
   ['items', 'Vật phẩm', 'Thuốc, đồ dùng và vật phẩm quan trọng đang mang theo.'],
   ['fish', 'Sổ cá', 'Các loài đã câu được, nơi ở và giờ kiếm ăn của chúng.'],
   ['horses', 'Ngựa', 'Xem chỉ số, cho ăn, tìm khu chuồng, thành tích đua.'],
@@ -21,7 +21,6 @@ const TABS = [
   ['options', 'Tuỳ chọn', 'Âm lượng, màn hình và giao diện.'],
   ['quit', 'Thoát', 'Rời khỏi hành trình.'],
 ];
-const SIDE = { sq01: ['Trái Tim Rừng Dawnlight', 3], sq02: ['Giếng Nước Lời Thề Vỡ', 4], sq03: ['Kho Lương Thực Mùa Đông', 3], sq04: ['Kẻ Canh Gác Nghĩa Trang Đêm', 3], sq05: ['Mật Đen', 3], sq06: ['Dấu Sắt Bên Suối', 4] };
 const CONFIRM = {
   load: 'Tải bản lưu? Tiến trình hiện tại chưa lưu sẽ mất.\nF: đồng ý · Esc: huỷ',
   title: 'Về màn mở đầu? Tiến trình chưa lưu sẽ mất.\nF: đồng ý · Esc: huỷ',
@@ -51,6 +50,7 @@ const css = /* css */`
 #gm .rows { position: absolute; left: 10px; top: 26px; width: 204px; height: 122px; overflow: hidden; }
 #gm .row { height: 11px; line-height: 11px; padding: 0 0 0 10px; display: flex; font-size: 8px; color: #452914; cursor: pointer; }
 #gm .row .a { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } #gm .row .b { color: #80331a; padding-right: 2px; }
+#gm .row .tag { width: 20px; margin: 1.5px 4px 1.5px 0; font-size: 6px; line-height: 8px; text-align: center; color: #fbe9bd; background: #80331a; border-radius: 1px; } #gm .row .tag.sub { background: #4d6b52; }
 #gm .row.sel { background: #cc94384d; } #gm .row.off, #gm .row.off .b { color: #8c7861; }
 #gm .cells { display: flex; flex-wrap: wrap; align-content: flex-start; } #gm .cell { position: relative; width: 20.4px; height: 13.5px; cursor: pointer; box-sizing: border-box; }
 #gm .fishpic { display: inline-block; background: url(${BASE}hd2d/fish/fish.png); } #gm .cell .fishpic { position: absolute; left: .7px; top: 0; }
@@ -138,16 +138,11 @@ export class GameMenu {
     const h = this.host, side = h._side, out = [], st = (k) => Number(SaveManager.g('ch01_side/' + k, 0)) || 0;
     switch (TABS[this.tab][0]) {
       case 'journal': {
-        const mq = SaveManager.quest('MQ_01_ROTTING_PRAYER'), done = ['DONE', 'COMPLETED'].includes(mq);
-        out.push({ text: 'Lời Nguyện Cầu Mục Rữa', right: done ? 'xong' : mq === 'ACTIVE' ? 'đang làm' : '', desc: 'Nhiệm vụ chính · Chương 1', detail: done ? 'Đã hoàn thành.' : h._objective_text() });
-        for (const [k, [name, end]] of Object.entries(SIDE)) { const s = side.st(k); if (s > 0) out.push({ text: name, right: s >= end ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ', detail: this.sideDetail(k) }); }
-        const pass = SaveManager.has_item('item_dawnlight_pass'), letter = SaveManager.has_item('item_caelor_letter');
-        if (pass || letter || SaveManager.flag('dawnlight_refused')) out.push({ text: 'Giấy vào Trấn Dawnlight', right: pass ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ', detail: pass ? 'Đã có giấy thông hành, vào được cả bốn cổng.' : letter ? 'Mang thư của Vua Caelor tới lính gác ở bất kỳ cổng nào của Trấn Dawnlight.' : 'Lính gác chỉ cấp giấy cho người có thư giới thiệu của Vua Caelor. Tìm đường tới Sylvalen, thành phố của người Elf, và xin nhà vua một lá thư.' });
-        for (const [text, desc, end, detail] of ch2Journal()) out.push({ text, right: end ? 'xong' : 'đang làm', desc, detail });
-        const sea = seaQuest();
-        if (sea) out.push({ text: sea.name, right: sea.done ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ · Bến Thuyền Gió', detail: sea.text });
-        const horse = horseQuest();
-        if (horse) out.push({ text: horse.name, right: horse.done ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ · Ngựa hoang và trường đua', detail: horse.text });
+        const list = quests(h), on = tracked(h, list).name;
+        for (const q of list) {
+          const here = q.name === on && !q.done;
+          out.push({ text: q.name, tag: q.main ? 'chính' : 'phụ', right: q.done ? 'xong' : here ? '▸ ở góc' : 'đang làm', desc: q.desc, detail: q.text, hint: q.done || here ? '' : 'F: Hiện ở góc', cb: q.done || here ? null : () => { track(q.name); h._sync_hud(); } });
+        }
         for (const id of SaveManager.g('codex_entries', [])) { const [type, name, text] = CODEX[id] || ['LORE', id, '']; out.push({ text: '◆ ' + name, desc: 'Codex · ' + type, detail: text }); }
         break;
       }
@@ -188,14 +183,6 @@ export class GameMenu {
       default:
     }
     return out;
-  }
-  sideDetail(k) {
-    const side = this.host._side, s = side.st(k), q = side.sq(k);
-    if (k === 'sq06') return ['', 'Nhặt ba mảnh giáp có huy hiệu lạ dọc bờ suối phía đông Haldor.', 'Hạ Sinh Vật Rìa Suối ở mảnh giáp cuối.', 'Quay lại chỗ Haldor gần ao phía đông nam.'][s]
-      || (q === 'SHARE' ? 'Men bờ suối trước cổng trấn về đông, qua cầu tới cảng. Hải đăng phía đông. ' : '') + 'Câu cá ở suối và biển. Bán cá cho Haldor.';
-    if (k === 'sq05') return ['', 'Qua cầu trong Rừng Dawnlight, đi tiếp về phía đông theo lối Rừng Thiêng. Theo đàn ong rẽ lên phía bắc để tìm gốc sồi mục và hạ Ong Chúa.', 'Mang mật đen và sáp sạch về chòi Orin ở vườn ong phía đông nam.'][s]
-      || { BURN: 'Đã đốt tổ ong. Kháng Độc +5% vĩnh viễn.', KEEP: 'Đã giữ mật đen. Mục rữa +1.', MOVE: 'Orin đã chuyển về gần quảng trường.' }[q] || '';
-    return side.objective?.() || 'Ghé lại người giao nhiệm vụ để biết thêm.';
   }
   cannotSave() {
     if (this.host._cinematic_lock) return 'Không lưu được lúc này';
@@ -245,7 +232,9 @@ export class GameMenu {
       if (r.cell) { d.className = 'cell'; d.innerHTML = fishPic(r.fish, 19); } else {
         d.className = 'row' + (r.enabled === false ? ' off' : '');
         d.innerHTML = '<span class="a"></span><span class="b"></span>';
-        d.firstChild.textContent = r.text; d.lastChild.textContent = r.right || '';
+        d.firstChild.textContent = r.text;
+        if (r.tag) d.insertAdjacentHTML('afterbegin', `<span class="tag ${r.tag === 'phụ' ? 'sub' : ''}">${r.tag}</span>`);
+        d.lastChild.textContent = r.right || '';
       }
       d.onmouseenter = () => { if (this.focus === 'pane' && this.row !== i) { this.row = i; this.sel(); } };
       d.onclick = () => { this.focus = 'pane'; this.row = i; this.sel(); this.activate(); };
@@ -264,7 +253,7 @@ export class GameMenu {
     if (this.confirm) return set('Xác nhận', CONFIRM[this.confirm], 'F: Đồng ý   Esc: Huỷ');
     if (id === 'map') return set('Bạn đang ở: ' + this.host.menu_region(), null, this.zoom ? 'M • Toàn cảnh   Esc • Đóng' : 'M • Phóng to   Esc • Đóng');
     if (pane && r.fish) { set(r.desc, r.detail, (grid ? 'WASD: Chọn   ' : '') + 'Esc: Quay lại'); this.picture(r.fish); return; }
-    if (pane) return set(r.desc || '', r.detail || '', (r.adjust ? 'A/D: Chỉnh   ' : '') + (r.cb ? 'F: Chọn   ' : '') + 'Esc: Quay lại');
+    if (pane) return set(r.desc || '', r.detail || '', (r.adjust ? 'A/D: Chỉnh   ' : '') + (r.cb ? (r.hint || 'F: Chọn') + '   ' : '') + 'Esc: Quay lại');
     return set(TABS[this.tab][2], TABS[this.tab][2], 'W/S: Chọn   F: Mở   Esc: Đóng');
   }
 

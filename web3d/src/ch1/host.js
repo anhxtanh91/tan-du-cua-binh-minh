@@ -150,7 +150,7 @@ export class Ch1Host extends Peacehaven {
     for (const n of v.barrier_nodes) n.visible = false;
   }
 
-  // Đứng cạnh nước ở đâu cũng câu được; người và đồ vật gần đó vẫn được ưu tiên phím F.
+  // Đứng sát mép nước và thả được cần (water.js) thì mới hiện nhãn câu cá; người và đồ vật gần đó vẫn được ưu tiên phím F.
   _find_nearest_interaction() {
     if (this.horses?.busy) return new Dict();
     const near = super._find_nearest_interaction();

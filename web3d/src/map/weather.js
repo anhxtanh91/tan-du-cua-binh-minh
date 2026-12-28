@@ -8,12 +8,12 @@ import { Color, Vector3 } from '../ch1/gd.js';
 export const SKIES = { auto: 'Ngẫu nhiên', clear: 'Trời quang', cloud: 'Nhiều mây', rain: 'Mưa', storm: 'Giông sét' };
 // dark: trời tối đi, rain: độ dày hạt, wind: gió tạt; secs: kéo dài (giây chơi); next: [trời kế tiếp, tỉ lệ]
 const KIND = {
-  clear: { dark: 0, rain: 0, wind: 0.6, secs: [150, 330], next: [['cloud', 3], ['rain', 4], ['storm', 3]] },
-  cloud: { dark: 0.5, rain: 0, wind: 1.2, secs: [45, 100], next: [['rain', 5], ['storm', 3], ['clear', 3]] },
-  rain: { dark: 0.75, rain: 0.6, wind: 1.6, secs: [90, 190], next: [['clear', 5], ['cloud', 3], ['storm', 2]] },
-  storm: { dark: 1, rain: 1, wind: 4.2, secs: [80, 160], next: [['rain', 5], ['cloud', 3], ['clear', 2]] },
+  clear: { dark: 0, rain: 0, wind: 0.6, secs: [240, 480], next: [['cloud', 7], ['rain', 2], ['storm', 1]] },
+  cloud: { dark: 0.5, rain: 0, wind: 1.2, secs: [45, 100], next: [['rain', 2], ['storm', 1], ['clear', 7]] },
+  rain: { dark: 0.75, rain: 0.6, wind: 1.6, secs: [90, 190], next: [['clear', 6], ['cloud', 3], ['storm', 1]] },
+  storm: { dark: 1, rain: 1, wind: 4.2, secs: [80, 160], next: [['rain', 2], ['cloud', 4], ['clear', 4]] },
 };
-const FIRST = [60, 150];                       // lần đổi trời đầu tiên sau khi vào chơi
+const FIRST = [150, 330];                      // lần đổi trời đầu tiên sau khi vào chơi
 const DROPS = 1500, BOX = new THREE.Vector3(34, 15, 30), SPLASH = 170;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => { let r = Math.random() * list.reduce((s, [, w]) => s + w, 0); return list.find(([, w]) => (r -= w) < 0)[0]; };
