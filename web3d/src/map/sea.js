@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { customLambert } from '../bake.js';
 import { shared, tex } from '../materials.js';
+import { chartWater } from './overview.js';
 import { SurfSound } from '../engine/audio.js';
 
 export const SEA = 1.2;                      // mặt biển thấp hơn mặt đất, thấp hơn sông vẽ bằng cọ để sông chảy xuôi ra biển
@@ -80,11 +81,11 @@ let water;
 /** Nước biển. Thuộc tính đỉnh: shore cách bờ, deepness độ sâu, fresh 0 biển … 1 sông (ở cửa sông), calm độ lặng sóng (mouth.js). */
 export function seaMaterial() {
   if (water) return water;
-  const m = customLambert({ abyss: { value: new THREE.Color(0.012, 0.075, 0.15) }, mid: { value: new THREE.Color(0.03, 0.25, 0.32) }, clear: { value: new THREE.Color(0.2, 0.52, 0.48) }, foam: { value: new THREE.Color(0.86, 0.95, 0.94) } }, /* glsl */`
+  const m = customLambert({ uChart: shared.uChart, abyss: { value: new THREE.Color(0.012, 0.075, 0.15) }, mid: { value: new THREE.Color(0.03, 0.25, 0.32) }, clear: { value: new THREE.Color(0.2, 0.52, 0.48) }, foam: { value: new THREE.Color(0.86, 0.95, 0.94) } }, /* glsl */`
     vec2 p = floor(vWpos.xz * 20.0) / 20.0;
     vec3 wv = sea_wave(p, vShore);
     float dep = vDeep + vRise;
-    if (dep < 0.0 && vFresh < 0.99) discard;
+    if (dep < 0.0 && vFresh < 0.99 && uChart < 0.5) discard;
     vec3 c = mix(clear, mid, smoothstep(0.02, 0.55, dep));
     c = mix(c, abyss, smoothstep(0.5, 1.5, dep) * 0.75);
     // lưng sóng sáng, chân sóng tối; mặt nước lấp lánh
@@ -101,7 +102,8 @@ export function seaMaterial() {
     c = mix(c, foam, white);
     diffuseColor = vec4(c, max(mix(0.30, 1.0, smoothstep(0.0, 0.7, dep)), white * 0.92));
     if (vFresh > 0.0) diffuseColor = mix(diffuseColor, river_water(p, max(0.0, vDeep), 1.0 - abs(normalize(cross(dFdx(vWpos), dFdy(vWpos))).y)), vFresh);
-    gSoi = 0.75 * smoothstep(0.03, 0.3, dep) * (1.0 - white) * (1.0 - 0.8 * vFresh * smoothstep(0.25, 0.55, diffuseColor.r)); gSoiRough = 1.3;`, {
+    gSoi = 0.75 * smoothstep(0.03, 0.3, dep) * (1.0 - white) * (1.0 - 0.8 * vFresh * smoothstep(0.25, 0.55, diffuseColor.r)); gSoiRough = 1.3;
+    ${chartWater('vFresh', 'vShore')}`, {
     transparent: true, vertex: 'vShore = shore; vFresh = fresh; vCalm = calm; vRise = sea_wave(position.xz, shore).x * (1.0 - fresh); vDeep = deepness; transformed.y += vRise;',
   });
   const prev = m.onBeforeCompile;

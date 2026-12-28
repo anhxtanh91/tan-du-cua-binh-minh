@@ -4,7 +4,7 @@ import { tree } from '../ch1/gd.js';
 import { menuCss } from '../ch1/gameMenu.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import { BASE } from '../materials.js';
-import { BRUSH, COATS, FEED, MAX_OWN, STABLES, TIERS, TRACKS, TRAITS, bondName, bonus, cheers } from './data.js';
+import { BRUSH, COATS, FEED, MAX_OWN, TIERS, TRACKS, TRAITS, bondName, bonus, cheers } from './data.js';
 import { clock } from './race.js';
 import { portrait } from './sprite.js';
 import { addBond, addFeed, ateOne, brush, brushLeft, current, feed, feedsLeft, find, freshNames, g, release, save, stable, wonAt } from './store.js';
@@ -27,7 +27,7 @@ export class Panel {
     this.seen = current()?.id ?? null;
     this.tabs = race ? [['kết quả', 'Kết quả'], ['lại', 'Đua lại'], ['đóng', 'Rời đường đua']] : at ? [['ngựa', 'Đổi ngựa'], ['chợ', 'Đồ ăn'], ['đóng', 'Rời chuồng']]
       : track ? [['đua', 'Ghi danh'], ['ngựa', 'Ngựa của tôi'], ['chợ', 'Đồ ăn'], ['đóng', 'Rời quầy']]
-        : [['ngựa', 'Ngựa của tôi'], ['chuồng', 'Khu chuồng'], ['sử', 'Trường đua'], ['đóng', 'Đóng']];
+        : [['ngựa', 'Ngựa của tôi'], ['sử', 'Trường đua'], ['đóng', 'Đóng']];
     this.tab = 0;
     if (!document.getElementById('horses-css')) { const st = document.createElement('style'); st.id = 'horses-css'; st.textContent = CSS; document.head.appendChild(st); }
     const ui = H.ch.hud.ui, el = this.el = document.createElement('div'); el.id = 'horses';
@@ -51,7 +51,7 @@ export class Panel {
   go(i) { const id = this.tabs[i][0]; if (id === 'đóng') { this.quit(); return; } if (id === 'lại') { this.close(); this.H.leave(true); return; } this.tab = i; this.row = 0; this.said = ''; this.draw(); }
 
   // ------------------------------------------------------------ nội dung từng mục: {title, rows: [{a, b, on, act, note, cut, me}]}
-  build() { return { đua: () => this.desk(), ngựa: () => this.mine(), chợ: () => this.shop(), sử: () => this.record(), chuồng: () => this.places(), 'kết quả': () => this.result() }[this.id](); }
+  build() { return { đua: () => this.desk(), ngựa: () => this.mine(), chợ: () => this.shop(), sử: () => this.record(), 'kết quả': () => this.result() }[this.id](); }
   desk() {
     const t = this.track, h = current(), gold = SaveManager.gold(), best = g(`best/${t.id}`, 0);
     return { title: t.name, rows: TIERS.map((q, i) => {
@@ -74,7 +74,6 @@ export class Panel {
   }
   shop() { return { title: 'Đồ ăn cho ngựa', rows: Object.entries(FEED).map(([k, f]) => ({ a: f.name, b: `${f.price} vàng`, on: SaveManager.gold() >= f.price, act: () => { SaveManager.add_gold(-f.price); addFeed(k, 1); this.H.h._play_sfx('clang', -10, 1.4); this.H.h._sync_hud(); this.said = `Đã mua. Trong túi có ${feed(k)}.`; this.draw(); }, note: `<b>${f.name}</b> · trong túi có ${feed(k)}\nThân thiết <em>+${f.bond}</em> khi cho ngựa nhà ăn.\nChìa ra trước mặt ngựa hoang thì nó bớt sợ và tự lại gần, lúc thuần cũng ${k === 'apple' ? 'dễ hơn nhiều' : 'dễ hơn'}.`, say: SaveManager.gold() >= f.price ? 'F: Mua một' : 'Không đủ vàng.' })) }; }
   record() { return { title: 'Các trường đua', rows: TRACKS.map((t) => { const w = wonAt(t.id), b = g(`best/${t.id}`, 0); return { a: t.name, b: w ? '★'.repeat(w) : 'chưa thắng', on: false, plain: true, note: `<b>${t.name}</b>\nỞ ${t.where}. ${t.laps} vòng${t.logs ? ', có thân cây phải nhảy' : ''}.\n${w ? `Đã thắng ${TIERS[w - 1].name}.` : 'Chưa thắng hạng nào.'}${b ? ` Kỷ lục: ${clock(b)}.` : ''}`, say: '' }; }) }; }
-  places() { return { title: 'Các khu chuồng ngựa', rows: STABLES.map((t) => ({ a: t.name.replace('Chuồng Ngựa ', ''), b: g(`stay/${t.id}`, false) ? 'đã ghé' : 'chưa ghé', on: false, plain: true, note: `<b>${t.name}</b>\nỞ ${t.where}.\nChỗ gửi và đổi ngựa, có bán cà rốt với táo. Cả ${MAX_OWN} con của bạn gửi ở chuồng nào cũng lấy ra được.`, say: '' })) }; }
   result() {
     const { race } = this, G = race.gain, l = race.table(), n = race.place_;
     const gain = [G.money ? `<em>+${G.money} vàng</em>` : 'Không có thưởng', G.speed && `tốc độ <em>+${G.speed}</em>`, G.stam && `thể lực <em>+${G.stam}</em>`, G.bond && `thân thiết <em>+${G.bond}</em>`].filter(Boolean).join(', ');

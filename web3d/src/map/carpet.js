@@ -42,14 +42,14 @@ export class Carpet {
       this.kind[j * this.nx + i] = relief.rough(this.x0 + i * SIZE, this.z0 + j * SIZE, SIZE);
     }
   }
-  /** Xếp lại các ô quanh (x, z), trong tầm r mét. */
-  lay(x, z, r, fine = true) {
-    if (this.version !== relief.version) this.survey(); else if (Math.hypot(x - this.eye.x, z - this.eye.z) < 12 && Math.abs(r - this.eye.r) < r * 0.2 && fine === this.eye.fine) return;
-    this.eye = { x, z, r, fine };
+  /** Xếp lại các ô quanh (x, z), trong tầm r mét. all: kể cả tấm chỉ dành cho chỗ xa (chụp bản đồ). */
+  lay(x, z, r, fine = true, all = false) {
+    if (this.version !== relief.version) this.survey(); else if (Math.hypot(x - this.eye.x, z - this.eye.z) < 12 && Math.abs(r - this.eye.r) < r * 0.2 && fine === this.eye.fine && all === this.eye.all) return;
+    this.eye = { x, z, r, fine, all };
     const list = [[], [], [], []], c = (v, n) => Math.min(n - 1, Math.max(0, Math.floor(v / SIZE)));
     for (let j = c(z - r - this.z0, this.nz); j <= c(z + r - this.z0, this.nz); j++) for (let i = c(x - r - this.x0, this.nx); i <= c(x + r - this.x0, this.nx); i++) {
       const X = this.x0 + i * SIZE, Z = this.z0 + j * SIZE, dx = Math.max(X - x, 0, x - X - SIZE), dz = Math.max(Z - z, 0, z - Z - SIZE), d = Math.max(dx, dz), k = this.kind[j * this.nx + i];
-      if (this.far && Math.max(Math.abs(X - x), Math.abs(X + SIZE - x), Math.abs(Z - z), Math.abs(Z + SIZE - z)) < this.far) continue;
+      if (this.far && !all && Math.max(Math.abs(X - x), Math.abs(X + SIZE - x), Math.abs(Z - z), Math.abs(Z + SIZE - z)) < this.far) continue;
       list[!k ? 3 : d < NEAR && fine ? 0 : d < MID ? 1 : 2].push(X, Z);
     }
     list.forEach((l, n) => {
@@ -63,4 +63,4 @@ export class Carpet {
   dispose() { carpets.delete(this); for (const m of this.ims) m.dispose(); }
 }
 /** Xếp lại mọi tấm quanh (x, z). */
-export const layAll = (x, z, r, fine) => { for (const c of carpets) c.lay(x, z, r, fine); };
+export const layAll = (x, z, r, fine, all) => { for (const c of carpets) c.lay(x, z, r, fine, all); };

@@ -14,6 +14,7 @@ import { shrink, wide } from './shrink.js';
 import { loadSpots } from './spots.js';
 import { dropStray } from './strayRoad.js';
 import { TOWNS, settleTowns } from './towns.js';
+import { settleRivers } from './rivers.js';
 import { flipLand } from './villageLand.js';
 import { settleBands } from './warbands.js';
 import { loadZones } from './zones.js';
@@ -26,7 +27,7 @@ const done = (d) => !wide(d) && Object.entries(DONE).every(([k, v]) => d[k] >= v
 export const lift = { ready: null, made: null };
 /** d: bản đồ, đã mở gói hay chưa đều được; base: bản đồ gốc kèm game, đã mở gói, chưa dựng gì (chỉ cần khi d.race là 1). */
 export function settleMap(d, base) {
-  if (done(d)) { loadZones(d.zones); loadSpots(d.spots); return { ...d, towns: unpack({ towns: d.towns }).towns }; }
+  if (done(d)) { loadZones(d.zones, d.song); loadSpots(d.spots); return { ...d, towns: unpack({ towns: d.towns }).towns }; }
   if (d.terrain?.run) d = unpack(d);
   d = settleTowns(wide(d) ? shrink(d) : d);
   if (!d.village) d = flipLand(d);
@@ -37,9 +38,12 @@ export function settleMap(d, base) {
   if (!(d.race >= RACE)) d = settleRace(d, base);
   if (!d.xom) d = settleHamlets(d);
   if (!d.quai) d = settleBands(d);
-  loadZones(d.zones); loadSpots(d.spots);
+  // bản nháp đã nặn cao thấp theo dòng sông cũ thì giữ sông cũ: đồi, cốt đất và nét sửa của người chơi đều bám theo nó
+  const redraw = !d.song && !(d.cao >= 2);
+  loadZones(d.zones, d.song); loadSpots(d.spots);
   if (!d.gates) d = settleGates(d);
   if (!d.isles) d = settleIsles(d);
+  if (redraw) { d = settleRivers(d); loadZones(d.zones, d.song); }
   if (!(d.cao >= 2)) d = settleRelief(d, lift.ready ?? (lift.made = plan(d)));
   if (!d.doi) d = settleKnolls(d);
   return { ...d, ...DONE };

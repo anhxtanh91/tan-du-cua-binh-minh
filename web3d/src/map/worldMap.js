@@ -103,7 +103,7 @@ export class WorldMap {
     if (lift.made) { const plan = lift.made; box('readwrite', (o) => o.put({ key: LIFT + mapKey, plan }, 'cao')).catch(() => {}); }
     lift.made = lift.ready = null;
     relief.load(d.relief); carve(d.objects ?? []);
-    this.towns = d.towns;
+    this.towns = d.towns; this.song = d.song;
     this.terrain.built = (x, z) => this.towns.some((t) => !PLANS[t.id].bay && !(PLANS[t.id].port && home(t)) && within(t, x, z));
     this.terrain.paved = (x, z) => this.towns.some((t) => within(t, x, z, 0) && !PLANS[t.id].QUAY || PLANS[t.id].QUAY && Math.abs(z - t.z) <= PLANS[t.id].QUAY.z && PLANS[t.id].edge(t.x - x, z - t.z) < 0);      // mặt bằng lật trái phải so với toạ độ bản đồ
     this.terrain.docked = this.towns.some((t) => PLANS[t.id].port && home(t));
@@ -157,7 +157,7 @@ export class WorldMap {
       version: 3,
       turned: 1,
       big: 2,
-      falls: 1, ...DONE,
+      falls: 1, ...DONE, ...(this.song ? { song: 1 } : {}),
       ...saveZones(), ...saveSpots(),
       towns: this.towns,
       objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s), ...(o.w ? { w: o.w } : {}), ...(o.n ? { n: o.n } : {}) })),

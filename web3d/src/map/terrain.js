@@ -14,7 +14,7 @@ import { key, unkey } from './gridkey.js';
 import { Verts, openSea } from './offing.js';
 import { BEACH, FAR, RIVER, SEA, brim, damp, seaBed, seaMaterial } from './sea.js';
 import { REACH as SOUTHEND, SEACORNER, back, eachBay, eachWest, inlet, west } from './south.js';
-import { Overview } from './overview.js';
+import { Overview, chartWater } from './overview.js';
 import { Peaks } from './peaks.js';
 
 export const CELL = 0.5;
@@ -106,9 +106,10 @@ function groundMaterial() {
   return m;
 }
 function waterMaterial() {
-  const m = customLambert({}, /* glsl */`
+  const m = customLambert({ uChart: shared.uChart }, /* glsl */`
     diffuseColor = river_water(floor(vWpos.xz * 20.0) / 20.0, vDeep, 1.0 - abs(normalize(cross(dFdx(vWpos), dFdy(vWpos))).y));
-    gSoi = 0.8 * (1.0 - 0.8 * smoothstep(0.25, 0.55, diffuseColor.r)); gSoiRough = 0.8;      // bọt trắng thì không soi`, { transparent: true });
+    gSoi = 0.8 * (1.0 - 0.8 * smoothstep(0.25, 0.55, diffuseColor.r)); gSoiRough = 0.8;      // bọt trắng thì không soi
+    ${chartWater('1.0', '0.0')}`, { transparent: true });
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (s) => {
     prev(s);

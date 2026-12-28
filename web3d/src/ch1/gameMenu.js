@@ -16,7 +16,7 @@ const TABS = [
   ['journal', 'Nhật ký', 'Nhiệm vụ chính, nhiệm vụ phụ và Codex đã ghi lại. Chọn một nhiệm vụ để hiện nó ở góc màn hình.'],
   ['items', 'Vật phẩm', 'Thuốc, đồ dùng và vật phẩm quan trọng đang mang theo.'],
   ['fish', 'Sổ cá', 'Các loài đã câu được, nơi ở và giờ kiếm ăn của chúng.'],
-  ['horses', 'Ngựa', 'Xem chỉ số, cho ăn, tìm khu chuồng, thành tích đua.'],
+  ['horses', 'Ngựa', 'Xem chỉ số, cho ăn, thành tích đua.'],
   ['save', 'Lưu game', 'Lưu hoặc tải lại hành trình.'],
   ['options', 'Tuỳ chọn', 'Âm lượng, màn hình và giao diện.'],
   ['quit', 'Thoát', 'Rời khỏi hành trình.'],

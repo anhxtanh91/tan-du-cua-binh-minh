@@ -8,7 +8,7 @@ import { within } from './towns.js';
 import { curve } from './turn.js';
 import { branches } from './branches.js';
 import { CATALOG } from '../editor/catalog.js';
-import { CRAGS, FOLK, HAMLETS, HILLS, LAIRS, LAKES, PATHS, RIVERS, RUBBLE, SCENES, STOPS, TRACKS, WAYS } from './realm.js';
+import { CRAGS, FOLK, HAMLETS, HILLS, LAIRS, OLD_LAKES as LAKES, PATHS, RIVERS, RUBBLE, SCENES, STOPS, TRACKS, WAYS } from './realm.js';
 
 const SAND = 3, ROAD = 1, B = 4;                 // B: cạnh ô (m) của lưới ghi chỗ đã bận
 export const hash = (a, b, c = 0) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 2147483629); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };

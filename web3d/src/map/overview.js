@@ -8,7 +8,10 @@ import { partial } from './digmask.js';
 import { BEACH, SEA } from './sea.js';
 
 const N = 4, STEP = 4;             // điểm mỗi cạnh của một mảng 8 m, số ô lưới mỗi điểm
-const RIVER = [92, 146, 146], SHALLOW = [62, 134, 138], DEEP = [34, 106, 128];
+const RIVER = [80, 142, 146], SHALLOW = [62, 134, 138], DEEP = [34, 106, 128];
+const lin = (c) => `vec3(${new THREE.Color().setRGB(...c.map((v) => v / 255), THREE.SRGBColorSpace).toArray().map((v) => v.toFixed(4)).join(', ')})`;
+/** Lúc chụp bản đồ (uChart), nước dựng thật ở gần mang đúng màu của tấm ảnh nhìn xa. fresh: 1 là sông, 0 là biển; shore: cách bờ (m). */
+export const chartWater = (fresh, shore) => `if (uChart > 0.5) { diffuseColor = vec4(mix(mix(${lin(SHALLOW)}, ${lin(DEEP)}, clamp((${shore} - ${BEACH.toFixed(2)}) / 4.0, 0.0, 1.0)), ${lin(RIVER)}, ${fresh}), 1.0); gSoi = 0.0; }`;
 
 /** 0 ở mép nước, 1 ở chỗ nước đã thẫm màu. */
 const depth = (e) => Math.min(1, (e.q - BEACH) / 4);
