@@ -13,7 +13,7 @@ WASD đi, Shift chạy, F tương tác, J hoặc chuột trái chém, Q kiếm k
 ## Cấu trúc
 - `src/scenes/prologue.js`: Khúc dạo đầu. `src/scenes/chapter1.js`: khung cảnh, ánh sáng và phím của Chương 1.
 - `src/ch1/`: logic Chương 1, chuyển từ `scripts/hd2d/*.gd` và giữ nguyên tên hàm, tên biến để đối chiếu với bản Godot.
-  - `host.js` nối logic với three.js; `skills.js` là Q/E; `hud.js`, `gameMenu.js` là giao diện; `witherView.js` là rừng héo dần.
+  - `host.js` nối logic với three.js; `skills.js` là Q/E (bắn về phía con chuột, chưa động tới chuột thì theo hướng Kael nhìn); `hud.js`, `gameMenu.js` là giao diện; `witherView.js` là rừng héo dần.
 - `src/gd/`: lớp nền nhỏ mô phỏng Godot (Node, Signal, Tween, Vector3, Sprite3D…) để logic trên chạy được.
 - `src/bake.js`, `src/physics.js`: đọc thế giới đã "nướng" từ Godot và va chạm.
 
@@ -86,8 +86,11 @@ Từ Chương 3 trở đi.
 - Xương: `src/map/bones.js` thay hộp trắng của bản nướng (hang sói, hầm mộ tầng hai) bằng sọ, lồng ngực, đốt sống, hàm, xương ống; giữ nguyên tâm và đáy nên bản đồ đã lưu vẫn khớp.
 - Chất liệu tô mặt đất: `SOILS` trong `src/map/terrain.js` (cỏ, đường đất, đá lát, cát, đá núi, sỏi, bùn, lá rụng, tuyết), ảnh lát sinh từ `tools/gen_ground.py` (công cụ Godot cũ, xem README ngoài cùng). Thêm loại mới thì nối vào cuối, nhiều nhất 10.
 - Biển: `src/map/sea.js` lo bãi cát, đáy thoải và sóng cho biển phía tây lẫn cọ "Biển có sóng" của F2. Đỉnh lưới biển lưu thêm khoảng cách tới bờ `q` (hàng nghìn của cột mực nước trong JSON); vẽ biển chạm mép tây thì hai bên tự nối liền.
+- Chỗ câu cá: `src/ch1/water.js`. Nhãn F chỉ hiện khi Kael đứng cách mép nước nhìn thấy được không quá 1,2 m, nước thấp hơn chân không quá 3,3 m, và không có tường, rào, cây hay vách chắn đường vung cần.
 - Câu cá: `src/ch1/fishData.js` là bảng 80 loài và 4 món rác (chỗ câu, giờ, độ hiếm, giá, cỡ), hàm `odds()` tính tỉ lệ cắn câu; `Water.kind()` nhận ra sông, thượng nguồn, cửa sông, biển. Hình: `tools/gen_fish.py` (bút vẽ ở `tools/fish_pen.py`) vẽ ra `assets/hd2d/fish/fish.png`, thứ tự ô phải trùng thứ tự bảng. Lúc đang kéo, mọi món (kể cả rác) hiện chung một bóng cá để không lộ món gì đang cắn câu, kéo lên rồi mới biết. Sổ cá nằm trong menu game, số liệu lưu ở nhóm `ch01_side` (`bag_`, `all_`, `max_`). Kiểu quẫy riêng của từng loài: bảng `MOVES` trong `src/ch1/fishMotion.js`. Cảnh Kael cầm cần, giật cá lên rồi đỡ bằng hai tay: `src/ch1/catchScene.js`.
-- Thời tiết: `src/map/weather.js` tự đổi giữa trời quang, nhiều mây, mưa, giông khi chơi ngoài trời; ô "Thời tiết" trong F2 để xem thử (không lưu vào bản đồ). Tiếng mưa, sấm tạo bằng WebAudio trong `src/engine/audio.js`.
+- Bản đồ thế giới (phím M) phóng bằng lăn chuột tới mức thấy 120 m, kéo chuột hoặc WASD để dời (`zoomBy`, `mapMouse` trong `src/ch1/gameMenu.js`). Đứng yên một chút thì `detailStep()` trong `src/map/chart.js` chụp nét đúng chỗ đang xem đè lên tấm chung, `drawRoads()` tô sáng đường đi đọc từ lớp đất đã tô (có cả đường tự vẽ bằng F2). Tên nơi có ba mức (`CHART.labels`): thành phố, rồi xóm và hang ổ, rồi nhà trong làng (`NOOKS`), khu phố, đỉnh mỏm khi phóng gần.
+- Dòng nhiệm vụ ở góc phải: `src/ch1/questLog.js` gom mọi nhiệm vụ đã nhận, ghi rõ chính hay phụ; người chơi chọn trong Nhật ký (C) việc nào hiện ở góc (khoá lưu `tracked_quest`), nhiệm vụ đã chọn xong thì tự về nhiệm vụ chính. Thêm chuỗi nhiệm vụ mới thì khai báo ở đây.
+- Thời tiết: `src/map/weather.js` tự đổi giữa trời quang, nhiều mây, mưa, giông khi chơi ngoài trời (mưa và giông khoảng 17% thời gian, bảng `KIND`); ô "Thời tiết" trong F2 để xem thử (không lưu vào bản đồ). Tiếng mưa, sấm tạo bằng WebAudio trong `src/engine/audio.js`.
 - Hàng rào ghép nhiều mảnh: mã vật `rào:ref+ref…`, đầu rào tự hít vào đầu rào khác. Xoay: thanh "Góc xoay", các nút xoay, hoặc phím R.
 
 - Xoá biển: cọ "Xoá biển" của F2 lấp cả biển vẽ thêm lẫn vịnh có sẵn ở phía nam rồi trả lại cỏ (`dry()` trong `src/editor/editor.js`). Biển nằm ngoài mép tây bản đồ là cố định.

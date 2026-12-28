@@ -49,11 +49,9 @@ export class CatchScene {
 
   /** Kael rút cần, quay về phía nước. */
   open() {
-    const h = this.host, s = h._player_spr, p = h._player.position, w = h.water.near(p) ?? { x: p.x + 1, y: p.y, z: p.z };
-    // w là mép nước gần nhất: dịch ra xa bờ thêm một chút cho phao rơi giữa dòng
-    const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz) || 1;
-    this.spot = new Vector3(w.x + (dx / d) * 0.7, w.y, w.z + (dz / d) * 0.7);
-    this.way = dx < -0.15 ? -1 : 1;
+    const h = this.host, s = h._player_spr, p = h._player.position, w = h.water.near(p) ?? { y: p.y, sx: p.x + 1, sz: p.z };
+    this.spot = new Vector3(w.sx, w.y, w.sz);
+    this.way = w.sx - p.x < -0.15 ? -1 : 1;
     this.old = Object.fromEntries(['texture', 'hframes', 'vframes', 'pixel_size', 'offset', 'flip_h', 'frame'].map((k) => [k, s[k]]));
     Object.assign(s, { texture: this.tex, hframes: 1, vframes: 1, frame: 0, pixel_size: PX / D, offset: new Vector2(0, 27 * D), flip_h: false, actor: true });
     this.cam = h._cam.position.copy();

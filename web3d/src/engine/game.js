@@ -44,7 +44,8 @@ class Game {
     this.tweens = [];
     this.keys = new Set();
     this.pressed = new Set(); // phím vừa nhấn trong khung hình này
-    this.mouse = { left: false, right: false };
+    this.mouse = { left: false, right: false, at: null };   // at: con chuột ở đâu trên màn hình (điểm ảnh), null khi chưa động tới
+    addEventListener('mousemove', (e) => { this.mouse.at = { x: e.clientX, y: e.clientY }; });
     addEventListener('keydown', (e) => {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (!e.repeat) this.pressed.add(e.code);

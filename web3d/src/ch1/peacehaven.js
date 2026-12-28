@@ -2595,10 +2595,7 @@ export class Peacehaven extends Node3D {
     if (nl != null) {
       nl.text = $str(SaveManager.g('kael_status/assumed_name', '???'));
     }
-    let ol = $get(this._hud, 'obj_label');
-    if (ol != null) {
-      ol.text = this._objective_text();
-    }
+    this._hud.show_quest?.();
     let cl = $get(this._hud, 'clock_label');
     let dl = $get(this._hud, 'day_label');
     this._sync_hud_clock(cl, dl);

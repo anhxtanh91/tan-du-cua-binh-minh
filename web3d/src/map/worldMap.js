@@ -419,9 +419,13 @@ export class WorldMap {
     }
     return best;
   }
+  /** Có nằm trên bậc thang gỗ có sẵn của làng không. */
+  onStairs(x, z) { return this.world.d.levels.stairs.some(([t, o, w, , , L]) => { const a = x - t[0], b = z - t[1], along = a * o[0] + b * o[1]; return along > -0.05 && along < L + 0.3 && Math.abs(a * o[1] - b * o[0]) < w / 2 + 0.05; }); }
   groundAt(x, z, top, base) {
     const s = this.terrain.sample(x, z);
     let y = base;
+    // đường tô chạm chân bậc thang: vẫn bước lên bậc chứ không đứng ở mặt đường bên dưới
+    if (s && !s.hill && base !== null && base > s.y && this.onStairs(x, z)) return Math.max(base, this.placedTop(x, z, top) ?? base);
     // lòng sông đào lại dưới cầu có sẵn: người vẫn đi trên mặt cầu
     if (s && base !== null && base > s.y && Math.abs(base - (this.span(x, z) ?? 1e9)) < 0.05) return Math.max(base, this.placedTop(x, z, top) ?? base);
     // dưới khối đồi không có gì để đứng: ai lọt vào thì đưa lên mặt đồi

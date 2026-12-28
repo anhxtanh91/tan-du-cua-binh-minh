@@ -1,19 +1,19 @@
 // Menu game kiểu Octopath (chuyển từ scripts/ui/game_menu.gd): Bản đồ · Nhật ký · Vật phẩm · Lưu game · Tuỳ chọn · Thoát.
-import { ch2Journal, opened } from '../ch2/quest.js';
-import { seaQuest } from '../sea/quest.js';
+import { opened } from '../ch2/quest.js';
+import { quests, track, tracked } from './questLog.js';
 import { FEED } from '../horse/data.js';
-import { current, feed, horseQuest, stable } from '../horse/store.js';
+import { current, feed, stable } from '../horse/store.js';
 import { BASE } from '../materials.js';
 import { setVolume } from '../engine/audio.js';
 import { GS, ITEMS } from './gameState.js';
 import { SaveManager, CODEX, ITEM_NAMES } from './saveManager.js';
 import { SHEET, STAGE, drawFish } from './fishMotion.js';
 import { CATCH, FISH, RARITY, caught, cm, hoursText, inBag, placesText, record } from './fishData.js';
-import { CHART, chartAt } from '../map/chart.js';
+import { CHART, DETAIL, chartAt, lookAt, lookAway } from '../map/chart.js';
 
 const TABS = [
   ['map', 'Bản đồ thế giới', 'Xem lục địa Aethelgard và nơi Kael đang đứng.'],
-  ['journal', 'Nhật ký', 'Nhiệm vụ chính, nhiệm vụ phụ và Codex đã ghi lại.'],
+  ['journal', 'Nhật ký', 'Nhiệm vụ chính, nhiệm vụ phụ và Codex đã ghi lại. Chọn một nhiệm vụ để hiện nó ở góc màn hình.'],
   ['items', 'Vật phẩm', 'Thuốc, đồ dùng và vật phẩm quan trọng đang mang theo.'],
   ['fish', 'Sổ cá', 'Các loài đã câu được, nơi ở và giờ kiếm ăn của chúng.'],
   ['horses', 'Ngựa', 'Xem chỉ số, cho ăn, tìm khu chuồng, thành tích đua.'],
@@ -21,11 +21,11 @@ const TABS = [
   ['options', 'Tuỳ chọn', 'Âm lượng, màn hình và giao diện.'],
   ['quit', 'Thoát', 'Rời khỏi hành trình.'],
 ];
-const SIDE = { sq01: ['Trái Tim Rừng Dawnlight', 3], sq02: ['Giếng Nước Lời Thề Vỡ', 4], sq03: ['Kho Lương Thực Mùa Đông', 3], sq04: ['Kẻ Canh Gác Nghĩa Trang Đêm', 3], sq05: ['Mật Đen', 3], sq06: ['Dấu Sắt Bên Suối', 4] };
 const CONFIRM = {
   load: 'Tải bản lưu? Tiến trình hiện tại chưa lưu sẽ mất.\nF: đồng ý · Esc: huỷ',
   title: 'Về màn mở đầu? Tiến trình chưa lưu sẽ mất.\nF: đồng ý · Esc: huỷ',
 };
+const ZOOM = 720, CLOSEST = 96, CROWD = 1200, NOOK = 520, MAP = [480, 252], METRE = CHART.k * 2;      // phím M phóng tới đâu; lăn chuột gần nhất tới đâu (96 điểm là 120 m); rộng hơn CROWD thì giấu tên xóm, hang ổ, rộng hơn NOOK thì giấu tên nhà, khu phố; số điểm một mét
 const OPT_KEY = 'tan-du-cua-binh-minh/options';
 
 /** Chỗ Kael trên bản đồ (map/chart.js); đang ở trong nhà thì chỉ vào giữa làng. */
@@ -33,6 +33,7 @@ const OPT_KEY = 'tan-du-cua-binh-minh/options';
 export const mapSpot = (host) => (host.OUTDOOR_ZONES.includes(host._cur_zone) ? host._player.position : { x: 0, z: 0 });
 export function mapCoord(host) { const p = mapSpot(host); return chartAt(p.x, p.z); }
 
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const css = /* css */`
 #gm { position: absolute; inset: 0; background: #0d0905; box-shadow: 0 0 0 600px #0d0905; display: none; pointer-events: auto; }
 #gm .r { position: absolute; }
@@ -51,6 +52,7 @@ const css = /* css */`
 #gm .rows { position: absolute; left: 10px; top: 26px; width: 204px; height: 122px; overflow: hidden; }
 #gm .row { height: 11px; line-height: 11px; padding: 0 0 0 10px; display: flex; font-size: 8px; color: #452914; cursor: pointer; }
 #gm .row .a { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } #gm .row .b { color: #80331a; padding-right: 2px; }
+#gm .row .tag { width: 20px; margin: 1.5px 4px 1.5px 0; font-size: 6px; line-height: 8px; text-align: center; color: #fbe9bd; background: #80331a; border-radius: 1px; } #gm .row .tag.sub { background: #4d6b52; }
 #gm .row.sel { background: #cc94384d; } #gm .row.off, #gm .row.off .b { color: #8c7861; }
 #gm .cells { display: flex; flex-wrap: wrap; align-content: flex-start; } #gm .cell { position: relative; width: 20.4px; height: 13.5px; cursor: pointer; box-sizing: border-box; }
 #gm .fishpic { display: inline-block; background: url(${BASE}hd2d/fish/fish.png); } #gm .cell .fishpic { position: absolute; left: .7px; top: 0; }
@@ -76,6 +78,7 @@ function fishNote(f) {
 
 export class GameMenu {
   visible = false; tab = 0; focus = 'tabs'; row = 0; rows = []; confirm = ''; zoom = false; t = 0;
+  view = { cx: 0, cy: 0, sw: ZOOM };      // khung nhìn khi phóng to: tâm và bề rộng, tính bằng điểm của tấm bản đồ
   /** actions: {reload(), title()} — cảnh tự chuyển màn. */
   constructor(hud, actions) {
     this.hud = hud;
@@ -106,6 +109,7 @@ export class GameMenu {
     this.tabs.forEach((d, i) => { d.onmouseenter = () => { if (this.focus === 'tabs' && this.tab !== i) { this.tab = i; this.row = 0; this.show(); } }; d.onclick = () => { this.tab = i; if (TABS[i][0] === 'map') { this.focus = 'tabs'; this.show(); } else this.enter(); }; });
     el.oncontextmenu = (e) => { e.preventDefault(); this.back(); };
     for (const ev of ['mousedown', 'mouseup']) el.addEventListener(ev, (e) => e.stopPropagation());
+    this.mapMouse(el);
     this.opts = { volume: 80, fullscreen: false, minimap: true };
     try { Object.assign(this.opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}'), { fullscreen: false }); } catch { /* thiếu quyền lưu: dùng mặc định */ }
     this.apply();
@@ -119,11 +123,12 @@ export class GameMenu {
     this.el.style.display = 'block';
     this.show();
   }
-  close() { this.visible = false; this.el.style.display = 'none'; this.hud.menu_closed(); }
+  close() { lookAway(); this.visible = false; this.el.style.display = 'none'; this.hud.menu_closed(); }
 
   update(dt) {
     if (!this.visible) return;
     this.t += dt;
+    if (this.zoom && TABS[this.tab][0] === 'map' && this.seen !== `${CHART.version},${DETAIL.n}`) this.drawMap(true);
     if (this.live?.c.isConnected) drawFish(this.live.cx, this.live.f, this.t - this.live.t);
     const bob = Math.sin(this.t * 6), hand = this.$('.hand'), rh = this.$('.rhand');
     hand.style.display = this.focus === 'tabs' ? '' : 'none';
@@ -138,16 +143,11 @@ export class GameMenu {
     const h = this.host, side = h._side, out = [], st = (k) => Number(SaveManager.g('ch01_side/' + k, 0)) || 0;
     switch (TABS[this.tab][0]) {
       case 'journal': {
-        const mq = SaveManager.quest('MQ_01_ROTTING_PRAYER'), done = ['DONE', 'COMPLETED'].includes(mq);
-        out.push({ text: 'Lời Nguyện Cầu Mục Rữa', right: done ? 'xong' : mq === 'ACTIVE' ? 'đang làm' : '', desc: 'Nhiệm vụ chính · Chương 1', detail: done ? 'Đã hoàn thành.' : h._objective_text() });
-        for (const [k, [name, end]] of Object.entries(SIDE)) { const s = side.st(k); if (s > 0) out.push({ text: name, right: s >= end ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ', detail: this.sideDetail(k) }); }
-        const pass = SaveManager.has_item('item_dawnlight_pass'), letter = SaveManager.has_item('item_caelor_letter');
-        if (pass || letter || SaveManager.flag('dawnlight_refused')) out.push({ text: 'Giấy vào Trấn Dawnlight', right: pass ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ', detail: pass ? 'Đã có giấy thông hành, vào được cả bốn cổng.' : letter ? 'Mang thư của Vua Caelor tới lính gác ở bất kỳ cổng nào của Trấn Dawnlight.' : 'Lính gác chỉ cấp giấy cho người có thư giới thiệu của Vua Caelor. Tìm đường tới Sylvalen, thành phố của người Elf, và xin nhà vua một lá thư.' });
-        for (const [text, desc, end, detail] of ch2Journal()) out.push({ text, right: end ? 'xong' : 'đang làm', desc, detail });
-        const sea = seaQuest();
-        if (sea) out.push({ text: sea.name, right: sea.done ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ · Bến Thuyền Gió', detail: sea.text });
-        const horse = horseQuest();
-        if (horse) out.push({ text: horse.name, right: horse.done ? 'xong' : 'đang làm', desc: 'Nhiệm vụ phụ · Ngựa hoang và trường đua', detail: horse.text });
+        const list = quests(h), on = tracked(h, list).name;
+        for (const q of list) {
+          const here = q.name === on && !q.done;
+          out.push({ text: q.name, tag: q.main ? 'chính' : 'phụ', right: q.done ? 'xong' : here ? '▸ ở góc' : 'đang làm', desc: q.desc, detail: q.text, hint: q.done || here ? '' : 'F: Hiện ở góc', cb: q.done || here ? null : () => { track(q.name); h._sync_hud(); } });
+        }
         for (const id of SaveManager.g('codex_entries', [])) { const [type, name, text] = CODEX[id] || ['LORE', id, '']; out.push({ text: '◆ ' + name, desc: 'Codex · ' + type, detail: text }); }
         break;
       }
@@ -188,14 +188,6 @@ export class GameMenu {
       default:
     }
     return out;
-  }
-  sideDetail(k) {
-    const side = this.host._side, s = side.st(k), q = side.sq(k);
-    if (k === 'sq06') return ['', 'Nhặt ba mảnh giáp có huy hiệu lạ dọc bờ suối phía đông Haldor.', 'Hạ Sinh Vật Rìa Suối ở mảnh giáp cuối.', 'Quay lại chỗ Haldor gần ao phía đông nam.'][s]
-      || (q === 'SHARE' ? 'Men bờ suối trước cổng trấn về đông, qua cầu tới cảng. Hải đăng phía đông. ' : '') + 'Câu cá ở suối và biển. Bán cá cho Haldor.';
-    if (k === 'sq05') return ['', 'Qua cầu trong Rừng Dawnlight, đi tiếp về phía đông theo lối Rừng Thiêng. Theo đàn ong rẽ lên phía bắc để tìm gốc sồi mục và hạ Ong Chúa.', 'Mang mật đen và sáp sạch về chòi Orin ở vườn ong phía đông nam.'][s]
-      || { BURN: 'Đã đốt tổ ong. Kháng Độc +5% vĩnh viễn.', KEEP: 'Đã giữ mật đen. Mục rữa +1.', MOVE: 'Orin đã chuyển về gần quảng trường.' }[q] || '';
-    return side.objective?.() || 'Ghé lại người giao nhiệm vụ để biết thêm.';
   }
   cannotSave() {
     if (this.host._cinematic_lock) return 'Không lưu được lúc này';
@@ -245,7 +237,9 @@ export class GameMenu {
       if (r.cell) { d.className = 'cell'; d.innerHTML = fishPic(r.fish, 19); } else {
         d.className = 'row' + (r.enabled === false ? ' off' : '');
         d.innerHTML = '<span class="a"></span><span class="b"></span>';
-        d.firstChild.textContent = r.text; d.lastChild.textContent = r.right || '';
+        d.firstChild.textContent = r.text;
+        if (r.tag) d.insertAdjacentHTML('afterbegin', `<span class="tag ${r.tag === 'phụ' ? 'sub' : ''}">${r.tag}</span>`);
+        d.lastChild.textContent = r.right || '';
       }
       d.onmouseenter = () => { if (this.focus === 'pane' && this.row !== i) { this.row = i; this.sel(); } };
       d.onclick = () => { this.focus = 'pane'; this.row = i; this.sel(); this.activate(); };
@@ -262,9 +256,9 @@ export class GameMenu {
     if (this.rows.length) [...this.$('.rows').children].forEach((d, i) => d.classList.toggle('sel', !!pane && i === this.row));
     this.$('.detail').classList.toggle('fish', !!(pane && r.fish));
     if (this.confirm) return set('Xác nhận', CONFIRM[this.confirm], 'F: Đồng ý   Esc: Huỷ');
-    if (id === 'map') return set('Bạn đang ở: ' + this.host.menu_region(), null, this.zoom ? 'M • Toàn cảnh   Esc • Đóng' : 'M • Phóng to   Esc • Đóng');
+    if (id === 'map') return set('Bạn đang ở: ' + this.host.menu_region(), null, this.zoom ? 'Lăn chuột • Phóng Kéo, WASD • Dời M • Toàn cảnh Esc • Đóng' : 'Lăn chuột, M • Phóng to Esc • Đóng');
     if (pane && r.fish) { set(r.desc, r.detail, (grid ? 'WASD: Chọn   ' : '') + 'Esc: Quay lại'); this.picture(r.fish); return; }
-    if (pane) return set(r.desc || '', r.detail || '', (r.adjust ? 'A/D: Chỉnh   ' : '') + (r.cb ? 'F: Chọn   ' : '') + 'Esc: Quay lại');
+    if (pane) return set(r.desc || '', r.detail || '', (r.adjust ? 'A/D: Chỉnh   ' : '') + (r.cb ? (r.hint || 'F: Chọn') + '   ' : '') + 'Esc: Quay lại');
     return set(TABS[this.tab][2], TABS[this.tab][2], 'W/S: Chọn   F: Mở   Esc: Đóng');
   }
 
@@ -283,13 +277,22 @@ export class GameMenu {
     const g = cv.getContext('2d'), k = cv.width / sw;
     g.imageSmoothingQuality = 'high';
     g.drawImage(CHART.img, x, y, sw, sh, 0, 0, cv.width, cv.height);
+    if (zoom && DETAIL.img) {
+      const D = DETAIL, p = chartAt(D.x + D.w, D.z - D.h), box = [(p.x - x) * k, (p.y - y) * k, D.w * 2 * METRE * k, D.h * 2 * METRE * k];
+      g.drawImage(D.img, ...box);
+      if (D.roads) { g.globalAlpha = 0.6; g.drawImage(D.roads, ...box); g.globalAlpha = 1; }
+    }
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    for (const [t, a, b, s, close] of CHART.labels) {
-      if ((close && !zoom) || a < x || b < y || a > x + sw || b > y + sh) continue;
+    // nơi lớn ghi trước; tên nhỏ nào đè lên tên đã ghi thì thôi, phóng gần thêm sẽ hiện
+    const put = [], most = !zoom ? 0 : sw > CROWD ? 0 : sw > NOOK ? 1 : 2;
+    for (const [t, a, b, s, tier] of [...CHART.labels].sort((p, q) => p[4] - q[4])) {
+      if (tier > most || a < x || b < y || a > x + sw || b > y + sh) continue;
       const size = (zoom ? 34 : 25) * s;
-      g.font = `600 ${size}px "Segoe UI","Noto Sans",sans-serif`; g.lineWidth = size * 0.26; g.strokeStyle = '#1c120a'; g.fillStyle = '#ffe9b0';
+      g.font = `600 ${size}px "Segoe UI","Noto Sans",sans-serif`; g.lineWidth = size * 0.26; g.strokeStyle = '#1c120a'; g.fillStyle = tier === 2 ? '#fff6df' : '#ffe9b0';
       // tên ở sát mép thì đẩy vào cho khỏi mất chữ
       const half = g.measureText(t).width / 2 + size * 0.3, u = Math.min(cv.width - half, Math.max(half, (a - x) * k)), v = Math.min(cv.height - size, Math.max(size, (b - y) * k));
+      if (zoom && put.some((q) => Math.abs(q[0] - u) < q[2] + half && Math.abs(q[1] - v) < (q[3] + size) * 0.6)) continue;
+      put.push([u, v, half, size]);
       g.strokeText(t, u, v); g.fillText(t, u, v);
     }
   }
@@ -301,16 +304,60 @@ export class GameMenu {
     this.host.marks?.draw(cv.getContext('2d'), (q) => { const c = chartAt(q.x, q.z), u = (c.x - x) * k, v = (c.y - y) * k; return u < 0 || v < 0 || u > cv.width || v > cv.height ? null : [u, v]; }, zoom ? 2.5 : 1.75, [(me.x - x) * k, (me.y - y) * k]);
   }
   drawMap(on) {
-    const cv = this.$('.map'), zoom = on && this.zoom, c = mapCoord(this.host), sw = zoom ? 720 : CHART.w, sh = zoom ? 378 : CHART.h;
-    const x = Math.min(CHART.w - sw, Math.max(0, c.x - sw / 2)), y = Math.min(CHART.h - sh, Math.max(0, c.y - sh / 2));
-    const [px, py, w, h] = zoom ? [0, 0, 480, 252] : [242 - (245 * CHART.w) / CHART.h / 2, 4, (245 * CHART.w) / CHART.h, 245];
+    const cv = this.$('.map'), zoom = on && this.zoom, c = mapCoord(this.host), V = this.view, sw = zoom ? V.sw : CHART.w, sh = zoom ? (sw * MAP[1]) / MAP[0] : CHART.h;
+    if (zoom) { V.cx = clamp(V.cx, sw / 2, CHART.w - sw / 2); V.cy = clamp(V.cy, sh / 2, CHART.h - sh / 2); }
+    const x = zoom ? V.cx - sw / 2 : 0, y = zoom ? V.cy - sh / 2 : 0;
+    this.seen = `${CHART.version},${DETAIL.n}`;
+    const [px, py, w, h] = this.frame = zoom ? [0, 0, ...MAP] : [242 - (245 * CHART.w) / CHART.h / 2, 4, (245 * CHART.w) / CHART.h, 245];
     cv.width = w * 4; cv.height = h * 4;
     Object.assign(cv.style, { left: px + 'px', top: py + 'px', width: w + 'px', height: h + 'px', zIndex: zoom ? 2 : 0 });
     if (CHART.img) this.chart(cv, x, y, sw, sh, zoom);
     this.marks(cv, x, y, sw, zoom, on);
     const ax = px + ((c.x - x) * w) / sw, ay = py + ((c.y - y) * h) / sh, pin = this.$('.pin'), pl = this.$('.pinl');
+    on = on && ax >= px && ay >= py && ax <= px + w && ay <= py + h;      // phóng vào chỗ khác thì không thấy Kael
     Object.assign(pin.style, { left: ax - 4 + 'px', top: ay - 12 + 'px', transformOrigin: '4px 12px', display: on ? '' : 'none', zIndex: zoom ? 3 : 1 });
     Object.assign(pl.style, { left: ax + 'px', top: ay - 1 + 'px', transform: 'translateX(-50%)', display: on ? '' : 'none', zIndex: zoom ? 3 : 1 });
+  }
+
+  /** Phóng bản đồ f lần quanh điểm p (đơn vị giao diện): lăn vào từ toàn cảnh thì phóng to, lăn ra hết cỡ thì về toàn cảnh. */
+  zoomBy(f, p) {
+    const V = this.view, [px, py, w] = this.frame, widest = Math.min(CHART.w, (CHART.h * MAP[0]) / MAP[1]), was = this.zoom ? V.sw : CHART.w;
+    if (!this.zoom && f > 1) return;
+    if (this.zoom && f > 1 && V.sw >= widest - 1) { this.zoom = false; lookAway(); this.show(); return; }
+    // điểm của bản đồ dưới con trỏ nằm yên một chỗ
+    const u = clamp((p.x - px) / w, 0, 1) * was + (this.zoom ? V.cx - was / 2 : 0), v = clamp(((p.y - py) / w) * was + (this.zoom ? V.cy - (was * MAP[1]) / MAP[0] / 2 : 0), 0, CHART.h), first = !this.zoom;
+    V.sw = clamp(was * f, CLOSEST, widest);
+    V.cx = u - (p.x / MAP[0] - 0.5) * V.sw; V.cy = v - ((p.y - MAP[1] / 2) / MAP[0]) * V.sw;
+    this.zoom = true;
+    if (first) this.show(); else this.drawMap(true);
+    this.look();
+  }
+  pan(dx, dy) { this.view.cx += dx; this.view.cy += dy; this.drawMap(true); this.look(); }
+  look() { const V = this.view; lookAt(V.cx, V.cy, V.sw / METRE); }
+  /** Lăn chuột để phóng, giữ chuột trái để kéo; chỉ ở mục Bản đồ thế giới. */
+  mapMouse(el) {
+    const at = (e) => { const r = el.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * 480, y: ((e.clientY - r.top) / r.width) * 480 }; }, here = () => TABS[this.tab][0] === 'map' && !this.confirm;
+    let grab = null;
+    el.addEventListener('wheel', (e) => { if (!here()) return; e.preventDefault(); this.zoomBy(e.deltaY > 0 ? 1.25 : 0.8, at(e)); }, { passive: false });
+    el.addEventListener('pointerdown', (e) => { if (e.button || !this.zoom || !here()) return; grab = at(e); el.style.cursor = 'grabbing'; try { el.setPointerCapture(e.pointerId); } catch { /* con trỏ đã nhả */ } });
+    el.addEventListener('pointermove', (e) => { if (!grab || !this.zoom) return; const p = at(e), k = this.view.sw / MAP[0]; this.pan((grab.x - p.x) * k, (grab.y - p.y) * k); grab = p; });
+    for (const ev of ['pointerup', 'pointercancel']) el.addEventListener(ev, () => { grab = null; el.style.cursor = ''; });
+  }
+  /** Phím khi đang xem bản đồ: +, - phóng; đã phóng to thì WASD dời khung nhìn. */
+  mapKey(k) {
+    const mid = { x: MAP[0] / 2, y: MAP[1] / 2 }, d = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] }[k];
+    if (k === 'Equal' || k === 'NumpadAdd') this.zoomBy(0.8, mid);
+    else if (k === 'Minus' || k === 'NumpadSubtract') this.zoomBy(1.25, mid);
+    else if (d && this.zoom) this.pan(d[0] * this.view.sw * 0.08, d[1] * this.view.sw * 0.08);
+    else return false;
+    return true;
+  }
+  /** Phím M: phóng vào chỗ Kael đứng, bấm nữa thì về toàn cảnh. */
+  toggleZoom() {
+    this.zoom = !this.zoom;
+    if (!this.zoom) { lookAway(); return; }
+    const c = mapCoord(this.host); Object.assign(this.view, { cx: c.x, cy: c.y, sw: ZOOM });
+    this.look();
   }
 
   // ------------------------------------------------------------ điều khiển; trả về true khi đã dùng phím
@@ -325,6 +372,7 @@ export class GameMenu {
       const step = { KeyW: -10, ArrowUp: -10, KeyS: 10, ArrowDown: 10, KeyA: -1, ArrowLeft: -1, KeyD: 1, ArrowRight: 1 }[k], to = this.row + step;
       if (step) { if (step === -1 && this.row % 10 === 0) this.focus = 'tabs'; else if (this.rows[to] && !(step === 1 && to % 10 === 0)) this.row = to; this.sel(); return true; }
     }
+    if (TABS[this.tab][0] === 'map' && this.mapKey(k)) return true;
     if (k === 'KeyW' || k === 'ArrowUp') this.move(-1);
     else if (k === 'KeyS' || k === 'ArrowDown') this.move(1);
     else if (['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(k)) {
@@ -332,7 +380,7 @@ export class GameMenu {
       if (this.focus === 'pane' && r?.adjust) { r.adjust(d); this.show(); } else if (this.focus === 'tabs' && d > 0) this.enter(); else if (this.focus === 'pane' && d < 0) { this.focus = 'tabs'; this.sel(); }
     } else if (e.repeat) return true;
     else if (ok) { if (this.focus === 'tabs') this.enter(); else this.activate(); } else if (esc) this.back();
-    else if (k === 'KeyM') { if (this.tab === 0) this.zoom = !this.zoom; this.tab = 0; this.focus = 'tabs'; this.show(); } else if (k === 'KeyC') { this.tab = 1; this.enter(); }
+    else if (k === 'KeyM') { if (this.tab === 0) this.toggleZoom(); this.tab = 0; this.focus = 'tabs'; this.show(); } else if (k === 'KeyC') { this.zoom = false; lookAway(); this.tab = 1; this.enter(); }
     return true;
   }
   back() { if (this.confirm) { this.confirm = ''; this.sel(); } else if (this.focus === 'pane') { this.focus = 'tabs'; this.sel(); } else this.close(); }

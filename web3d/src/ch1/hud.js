@@ -4,6 +4,7 @@ import { BASE } from '../materials.js';
 import { tree, Vector2 } from './gd.js';
 import { GS } from './gameState.js';
 import { SaveManager } from './saveManager.js';
+import { tracked } from './questLog.js';
 import { E_COOLDOWN, Q_COOLDOWN } from './skills.js';
 import { GameMenu, mapCoord, mapSpot } from './gameMenu.js';
 import { CHART, nearAt } from '../map/chart.js';
@@ -85,7 +86,9 @@ export class Hud {
     ui.root.insertBefore(el, ui.el.bust);
     const $ = (s) => el.querySelector(s), u = ui.el;
     this.name_label = new Text(u.name);
-    this.obj_label = new Text(u.obj);
+    u.obj.innerHTML = '<div class="kind"></div><div class="what"></div>';
+    this.quest_kind = new Text(u.obj.firstChild);
+    this.obj_label = new Text(u.obj.lastChild);
     this.clock_label = new Text($('#c1-clock .t'));
     this.day_label = new Text($('#c1-clock .d'));
     for (const [k, w] of [['hp', 104], ['st', 88], ['rot', 72]]) {
@@ -154,8 +157,17 @@ export class Hud {
     this.gold.text = `${SaveManager.gold()} Vàng`;
   }
 
+  /** Nhiệm vụ đang theo dõi ở góc phải: dòng ghi chính hay phụ kèm tên, dưới là việc cần làm. */
+  show_quest() {
+    const q = tracked(this.host);
+    this.quest_kind.text = (q.main ? 'Nhiệm vụ chính' : 'Nhiệm vụ phụ') + (q.name ? ` · ${q.name}` : '');
+    this.quest_kind.el.classList.toggle('sub', !q.main);
+    this.obj_label.text = q.text;
+  }
+
   update(dt) {
     this.t += dt;
+    if ((this._quest_t = (this._quest_t ?? 0) - dt) <= 0) { this._quest_t = 0.4; this.show_quest(); }
     const ui = this.ui;
     this.hp_bar.sync(); this.st_bar.sync(); this.rot_bar.sync();
     this._refresh_objectives();
