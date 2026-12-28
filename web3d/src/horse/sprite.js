@@ -5,7 +5,9 @@ import { tex } from '../materials.js';
 import SHEET from './sheet.json';
 import { COATS } from './data.js';
 
-const { k: K, lines: LINES, zones, shades, sets } = SHEET, PX = 0.035 / K, PEOPLE = [0, 7, 6, 5, 4];      // hàng của sheet anim8 ứng với năm hướng S, SE, E, NE, N; hình ngựa mịn gấp K lần hình người
+const { k: K, lines: DEFAULT_LINES, dirs: DIRS = 5, zones, shades, sets } = SHEET, PX = 0.035 / K;
+const PEOPLE = DIRS === 8 ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 7, 6, 5, 4];      // hàng anim8 khớp đúng 8 hướng S, SW, W, NW, N, NE, E, SE
+const LINES_OF = (set) => sets[set].lines ?? DEFAULT_LINES;
 const path = (set) => `hd2d/animals/horse_${set}.png`;
 export const HORSE_IMGS = Object.keys(sets).map(path);
 const FIXED = {
@@ -47,8 +49,8 @@ function palette(coat, cloth) {
   });
   return out;
 }
-/** Ô thứ i của hướng r nằm ở [cột, dòng] nào: mỗi hướng gấp thành LINES dòng. */
-const cell = (q, i, r) => [i % q.cols, r * LINES + Math.floor(i / q.cols)];
+/** Ô thứ i của hướng r nằm ở [cột, dòng] nào: mỗi hướng gấp thành số dòng của bộ đó. */
+const cell = (set, i, r) => { const q = sets[set], lines = LINES_OF(set); return [i % q.cols, r * lines + Math.floor(i / q.cols)]; };
 /** Tô ô (c0, r0) tới cols x rows ô của một bộ; over: chỉ các điểm che trước người cưỡi. */
 function tint(coat, set, cloth, c0, r0, cols, rows) {
   const { a, w: aw } = sheet(set), { w, h, seat } = sets[set], pal = palette(coat, cloth), draw = PATTERNS[COATS[coat].pattern], im = new ImageData(cols * w, rows * h), px = new Uint32Array(im.data.buffer), over = seat ? new ImageData(cols * w, rows * h) : null, top = over && new Uint32Array(over.data.buffer), spotted = SPOTTED.map((z) => z * 12), seen = new Map();
@@ -68,8 +70,8 @@ const onCanvas = (im) => { const c = document.createElement('canvas'); c.width =
 let low = null;
 function lows() {
   if (low) return low;
-  const { a, w: aw } = sheet('bare'), { h, foot } = sets.bare;
-  return (low = [0, 1, 2, 3, 4].map((r) => { for (let y = h - 1; y > 0; y--) for (let l = 0; l < LINES; l++) for (let x = 0, i = ((r * LINES + l) * h + y) * aw; x < aw; x++, i++) if (a[i]) return Math.max(0, y + 1 - foot); return 0; }));
+  const { a, w: aw } = sheet('bare'), { h, foot } = sets.bare, lines = LINES_OF('bare');
+  return (low = Array.from({ length: DIRS }, (_, r) => { for (let y = h - 1; y > 0; y--) for (let l = 0; l < lines; l++) for (let x = 0, i = ((r * lines + l) * h + y) * aw; x < aw; x++, i++) if (a[i]) return Math.max(0, y + 1 - foot); return 0; }));
 }
 
 // ảnh đã tô: {t, refs}; không con nào dùng nữa thì giữ lại vài tấm mới nhất rồi bỏ, vì mỗi tấm nặng cả chục MB
@@ -78,16 +80,17 @@ const made = new Map(), SPARE = 4;
 function paint(coat, set, rider, cloth) {
   const key = [coat, set, rider, cloth].join(), had = made.get(key);
   if (had) { had.refs++; made.delete(key); made.set(key, had); return had; }
-  const q = sets[set], { w, h } = q, { im, over } = tint(coat, set, cloth, 0, 0, q.cols, 5 * LINES), cv = onCanvas(im), g = cv.getContext('2d');
+  const q = sets[set], lines = LINES_OF(set), { w, h } = q, { im, over } = tint(coat, set, cloth, 0, 0, q.cols, DIRS * lines), cv = onCanvas(im), g = cv.getContext('2d');
   if (over && rider) {
     const man = tex(`anim8/${rider}.png`).image, u = man.width / 768, lean = Array(q.count).fill(0);
     for (const [a, k] of [['run', 1], ['leap', 1], ['canter', 0.45]]) if (q.anims[a]) for (let i = 0; i < q.anims[a][1]; i++) lean[q.anims[a][0] + i] = k;
+    const leanX = DIRS === 8 ? [0, -4, -7, -4, 0, 4, 7, 4] : [0, 4, 7, 4, 0];
     g.imageSmoothingEnabled = false;
-    for (let r = 0; r < 5; r++) for (let c = 0; c < q.count; c++) {
-      const [sx, sy] = q.seat[r][c], [cx, cy] = cell(q, c, r), to = [0, 4, 7, 4, 0][r] * lean[c], down = Math.round(2 * lean[c]);
+    for (let r = 0; r < DIRS; r++) for (let c = 0; c < q.count; c++) {
+      const [sx, sy] = q.seat[r][c], [cx, cy] = cell(set, c, r), to = leanX[r] * lean[c], down = Math.round(2 * lean[c]);
       g.save(); g.beginPath(); g.rect(cx * w, cy * h, w, h); g.clip();
       // rạp người khi phi: càng lên cao càng xô về trước
-      for (let y = 0; y < 48; y++) g.drawImage(man, 0, (PEOPLE[r] * 64 + y) * u, 64 * u, u, cx * w + sx - 32 * K + Math.round(to * K * ((46 - y) / 46) ** 1.2), cy * h + sy + (y - 46 + down) * K, 64 * K, K);
+      for (let y = 0; y < 48; y++) g.drawImage(man, 0, (PEOPLE[r] * 64 + y) * u, 64 * u, u, cx * w + sx - 32 * K + Math.round(to * K * (Math.max(0, 46 - y) / 46) ** 1.2), cy * h + sy + (y - 46 + down) * K, 64 * K, K);
       g.restore();
     }
     g.drawImage(onCanvas(over), 0, 0);
@@ -101,7 +104,7 @@ function paint(coat, set, rider, cloth) {
 /** Hình đứng nghiêng của ngựa cho bảng chọn, ô 76 x 72 điểm nhân K. */
 export function portrait(coat, geared = true) {
   const set = geared ? 'gear' : 'bare', { w, foot, anims } = sets[set], c = document.createElement('canvas'); c.width = 76 * K; c.height = 72 * K;
-  c.getContext('2d').drawImage(onCanvas(tint(coat, set, null, ...cell(sets[set], anims.stand[0], 2), 1, 1).im), (c.width - w) / 2, 66 * K - foot);
+  c.getContext('2d').drawImage(onCanvas(tint(coat, set, null, ...cell(set, anims.stand[0], DIRS === 8 ? 6 : 2), 1, 1).im), (c.width - w) / 2, 66 * K - foot);
   return c;
 }
 /** Nước chạy hợp với tốc độ v khi sức phi là max: [dáng, nhịp chân]. */
@@ -132,16 +135,16 @@ export class HorseSprite {
   static night = 0;
   constructor(parent, coat, { set = 'bare', rider = null, cloth = null, scale = 1 } = {}) {
     this.root = new THREE.Group(); this.parent = parent; parent.add(this.root);
-    this.dir = 2; this.flip = false; this.anim = this.want = 'stand'; this.t = Math.random() * 4; this.scale = scale; this.lift = 0; this.idle = 2 + Math.random() * 5;
+    this.dir = DIRS === 8 ? 6 : 2; this.flip = false; this.anim = this.want = 'stand'; this.t = Math.random() * 4; this.scale = scale; this.lift = 0; this.idle = 2 + Math.random() * 5;
     this.wear(coat, set, rider, cloth);
   }
   wear(coat, set, rider = null, cloth = null) {
     const key = [coat, set, rider, cloth].join();
     if (key === this.key) return;
     this.drop(); this.key = key; this.set = set;
-    const { cols, h, foot, anims } = sets[set];
+    const { cols, h, foot, anims } = sets[set], lines = LINES_OF(set);
     this.sheet = paint(coat, set, rider, cloth);
-    this.spr = new SheetSprite(this.sheet.t, { hf: cols, vf: 5 * LINES, px: PX * this.scale, offsetY: foot - h / 2, shaded: true, shadow: true }); this.root.add(this.spr.root);
+    this.spr = new SheetSprite(this.sheet.t, { hf: cols, vf: DIRS * lines, px: PX * this.scale, offsetY: foot - h / 2, shaded: true, shadow: true }); this.root.add(this.spr.root);
     this.glow = COATS[coat].glow; this.spr.mat.emissiveMap = this.glow ? this.spr.tex : null;
     if (!anims[this.anim]) { this.anim = this.want = Object.keys(anims)[0]; this.t = 0; }
   }
@@ -158,9 +161,15 @@ export class HorseSprite {
     this.begin(name); this.t = at * anims[name][1];
   }
   begin(anim) { this.anim = anim; this.t = 0; }
-  /** Quay theo véc-tơ (x, z) của thế giới; trễ một chút để khỏi nhấp nháy giữa hai hướng. */
+  /** Quay theo véc-tơ (x, z) của thế giới; đủ 8 hướng thật thì không cần lật ngang (ánh sáng luôn chuẩn góc trên-trái). */
   face(x, z) {
     if (Math.hypot(x, z) < 1e-3) return;
+    if (DIRS === 8) {
+      const idx = ((Math.round(Math.atan2(x, z) / (Math.PI / 4)) % 8) + 8) % 8;
+      this.dir = [0, 7, 6, 5, 4, 3, 2, 1][idx];
+      this.flip = false;
+      return;
+    }
     const a = (Math.PI / 2 - Math.atan2(z, Math.abs(x))) / (Math.PI / 4);
     if (Math.abs(a - this.dir) > 0.62) this.dir = Math.max(0, Math.min(4, Math.round(a)));
     if (Math.abs(x) > 0.08 * Math.hypot(x, z)) this.flip = x < 0;
@@ -174,7 +183,7 @@ export class HorseSprite {
     else if (at === null && IDLE[this.anim] && anims[IDLE[this.anim][0]] && (this.idle -= dt) < 0) { this.idle = 3 + Math.random() * 5; const l = IDLE[this.anim]; this.begin(l[Math.floor(Math.random() * l.length)]); }
     const [c, n] = anims[this.anim], i = at === null ? Math.floor(this.t) % n : Math.min(n - 1, Math.floor(at * n));
     this.spr.setFlip(this.flip);
-    this.spr.frame(...cell(sets[this.set], c + (this.anim === 'dip' && this.back ? n - 1 - i : i), this.dir));
+    this.spr.frame(...cell(this.set, c + (this.anim === 'dip' && this.back ? n - 1 - i : i), this.dir));
     // nhấc chân gần lên khỏi mặt đất, kéo lại gần máy quay đúng chừng ấy cho hình vẫn nằm một chỗ trên màn
     this.root.position.set(x, y + d + this.lift, z + d * 2.4);
     if (this.glow) this.spr.mat.emissive.setScalar(0.02 + 0.3 * HorseSprite.night);
