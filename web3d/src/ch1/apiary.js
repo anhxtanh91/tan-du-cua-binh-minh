@@ -122,7 +122,7 @@ export class Apiary extends GdObject {
     const m1 = side.st(KEY);
     if (m1 === 0) {
       await this.h._say([['Orin', 'Cút ra chỗ khác đi, nhóc. Lũ ong của ta đang phát điên lên rồi. Ngươi không muốn mặt sưng vù lên như quả bí ngô đâu.']]);
-      let n = await side._choose(['Tò mò • Tại sao đàn ong lại hung dữ thế?', 'Thực tế • Tôi có thể giúp ông kiểm tra ngoài đó.']);
+      let n = await side._choose(['Tại sao đàn ong lại hung dữ thế?', 'Tôi có thể giúp ông kiểm tra ngoài đó.']);
       if (n === 0) {
         await this.h._say([['Orin', 'Ngươi nhìn đi. Cả đời ta nuôi ong chưa bao giờ thấy mật đặc và hôi hám như thế này.'], ['Orin', 'Cứ mỗi khi hoàng hôn xuống, cả đàn lại bay tuốt ra ngoài vòm kết giới vàng, hướng về gốc cây sồi mục sâu trong Rừng Dawnlight.'], ['Orin', 'Thứ gì ở ngoài đó đang đầu độc chúng.']]);
       } else {
