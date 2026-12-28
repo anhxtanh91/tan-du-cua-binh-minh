@@ -1,7 +1,10 @@
 // Kỹ năng của Kael ở Chương 1.
 // Q — Nhát Chém Tàn Dư: sóng kiếm bay thẳng, xuyên mọi kẻ địch; ban ngày cháy lửa, ban đêm để lại vệt sáng.
+// Cả hai bay về phía con chuột; chưa động tới chuột thì theo hướng Kael đang nhìn.
 // E — Ấn Chú Phong Ấn: lá bùa trói chân kẻ đầu tiên trúng phải (quái đứng yên, không đánh được).
-import { BaseMaterial3D, Color, MeshInstance3D, Node3D, OmniLight3D, QuadMesh, StandardMaterial3D, Vector2, Vector3, $add, $mul } from './gd.js';
+import * as THREE from 'three';
+import { mirror } from '../engine/mirror.js';
+import { BaseMaterial3D, Color, Input, MeshInstance3D, Node3D, OmniLight3D, QuadMesh, StandardMaterial3D, Vector2, Vector3, $add, $mul } from './gd.js';
 import { GS } from './gameState.js';
 
 export const Q_COOLDOWN = 5, E_COOLDOWN = 8;
@@ -22,8 +25,15 @@ export class Skills {
   q_cd = 0; e_cd = 0; shots = []; trails = [];
   constructor(host) { this.h = host; }
 
+  /** Hướng bắn: từ Kael tới chỗ con chuột chỉ, đo ở độ cao ngang người nên chỉ vào thân quái là trúng. Kael cũng quay mặt theo. */
   _aim() {
-    const v = this.h._p_facing_vec;
+    const h = this.h, m = Input.mouse?.at;
+    if (m) {
+      const { origin: o, direction: d } = (this.ray ??= new THREE.Raycaster(), this.ray.setFromCamera(new THREE.Vector2(((m.x / innerWidth) * 2 - 1) * mirror.k, 1 - (m.y / innerHeight) * 2), h._cam.three), this.ray.ray);
+      const p = h._player.position, t = (p.y + 0.8 - o.y) / d.y, v = t > 0 ? new Vector2(o.x + d.x * t - p.x, o.z + d.z * t - p.z) : new Vector2(d.x, d.z);      // chỉ lên trời thì lấy hướng nhìn ra xa
+      if (v.length() > 0.25) { const n = v.normalized(); h._p_facing_vec = n; h._p_dir_idx = h._vec_to_dir8(n); h._p_face_left = n.x < 0; return n; }
+    }
+    const v = h._p_facing_vec;
     return v.length() > 0.01 ? v.normalized() : new Vector2(0, 1);
   }
 
@@ -56,7 +66,7 @@ export class Skills {
     h.add_child(root);
     const bonus = h._side ? h._side.dmg_bonus() : 0;
     this.shots.push({ kind: 'wave', root, aim, left: WAVE.range, dmg: 20 + bonus + GS.wave_level * 8 + (fire ? 8 : 0), fire, hit: new Set(), step: 0 });
-    this._pose();
+    this._pose(aim);
     h._play_sfx('clang', -3, 0.72);
     h._play_sfx('hiss', -12, 1.6);
     h._shake(0.12, 0.14);
@@ -78,16 +88,16 @@ export class Skills {
     root.add_child(l);
     h.add_child(root);
     this.shots.push({ kind: 'seal', root, paper, aim, left: SEAL.range, time: 2.5 + GS.seal_level });
-    this._pose();
+    this._pose(aim);
     h._play_sfx('horn', -14, 1.9);
   }
 
   /** Kael ra đòn: dùng khung vung kiếm sẵn có. */
-  _pose() {
+  _pose(aim) {
     const h = this.h;
     h._slash_t = 0.28;
     h._slash_row = 3;
-    h._strike_dir = h._vec_to_dir8(this._aim());
+    h._strike_dir = h._vec_to_dir8(aim);
     h._p_atk_cd = Math.max(h._p_atk_cd, 0.3);
   }
 

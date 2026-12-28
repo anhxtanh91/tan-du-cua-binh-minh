@@ -13,7 +13,7 @@ WASD đi, Shift chạy, F tương tác, J hoặc chuột trái chém, Q kiếm k
 ## Cấu trúc
 - `src/scenes/prologue.js`: Khúc dạo đầu. `src/scenes/chapter1.js`: khung cảnh, ánh sáng và phím của Chương 1.
 - `src/ch1/`: logic Chương 1, chuyển từ `scripts/hd2d/*.gd` và giữ nguyên tên hàm, tên biến để đối chiếu với bản Godot.
-  - `host.js` nối logic với three.js; `skills.js` là Q/E; `hud.js`, `gameMenu.js` là giao diện; `witherView.js` là rừng héo dần.
+  - `host.js` nối logic với three.js; `skills.js` là Q/E (bắn về phía con chuột, chưa động tới chuột thì theo hướng Kael nhìn); `hud.js`, `gameMenu.js` là giao diện; `witherView.js` là rừng héo dần.
 - `src/gd/`: lớp nền nhỏ mô phỏng Godot (Node, Signal, Tween, Vector3, Sprite3D…) để logic trên chạy được.
 - `src/bake.js`, `src/physics.js`: đọc thế giới đã "nướng" từ Godot và va chạm.
 
