@@ -49,6 +49,15 @@ P_G_GAL  = ART_DIR / "octo_horse_tack_gallop_4f_v1_1798456751627.jpg"   # saddle
 P_G_WLK  = ART_DIR / "octo_horse_tack_walk_4f_v1_1798456761436.jpg"     # saddled E: walk0, pass, walk2, trot
 P_G_DG   = ART_DIR / "octo_horse_diag_run_graze_v1_1798456733151.jpg"   # saddled: SE_gal, NE_gal, SE_grz, NE_grz
 P_G_SN   = ART_DIR / "octo_horse_sn_run_graze_v1_1798456911670.jpg"     # saddled: S_gal, N_gal, S_grz, N_grz
+P_G_SE_GAL = ART_DIR / "octo_horse_se_gallop_4f_v1_1798460605666.jpg"   # saddled SE gallop: gather, push, stretch, land
+P_G_NE_GAL = ART_DIR / "octo_horse_ne_gallop_4f_v1_1798460605859.jpg"   # saddled NE gallop: (skip TL front-3/4), push, stretch, gather/land
+P_G_DG_WLK = ART_DIR / "octo_horse_diag_walk_4f_v1_1798460594939.jpg"   # saddled: SE_walk, SE_trot, NE_walk, NE_trot
+P_B_DG_GRZ = ART_DIR / "octo_horse_bare_dg_graze_sn_v1_1798461463749.jpg" # bare: SE_graze, NE_graze, S_graze, N_graze
+P_B_SE_GAL = ART_DIR / "octo_horse_bare_se_gallop_4f_v1_1798461465143.jpg" # bare SE gallop: gather, drive, stretch, land
+P_B_NE_GAL = ART_DIR / "octo_horse_bare_ne_gallop_4f_v1_1798461473972.jpg" # bare NE gallop: gather, push, stretch, tuck
+P_B_DG_WLK = ART_DIR / "octo_horse_bare_dg_walk_4f_v1_1798461475854.jpg"   # bare: SE_walk, SE_drive, NE_walk, NE_trot
+P_B_E_GAL  = ART_DIR / "octo_horse_bare_e_gallop_4f_v1_1798461559623.jpg"  # bare E gallop: gather, push, stretch, land
+P_B_E_W_SN = ART_DIR / "octo_horse_bare_e_walk_sn_v1_1798461548367.jpg"    # bare: E_walk1, E_walk2, S_gal, N_gal
 
 
 def strip_tack_to_coat(code: np.ndarray) -> np.ndarray:
@@ -258,9 +267,18 @@ def main():
     g_wk_0, g_wk_1, g_wk_2, g_tr_0 = bh.split4(P_G_WLK)
     g_se_ga, g_ne_ga, g_se_gr, g_ne_gr = bh.split4(P_G_DG)
     g_s_ga, g_n_ga, g_s_gr, g_n_gr = bh.split4(P_G_SN)
+    g_se_gal0, g_se_gal1, g_se_gal2, g_se_gal3 = bh.split4(P_G_SE_GAL)
+    _, g_ne_gal1, g_ne_gal2, g_ne_gal3 = bh.split4(P_G_NE_GAL)  # TL was front-3/4; use true NE TR/BL/BR + g_ne_ga!
+    g_se_wk, g_se_tr, g_ne_wk, g_ne_tr = bh.split4(P_G_DG_WLK)
+    b_se_gr, b_ne_gr, b_s_gr, b_n_gr = bh.split4(P_B_DG_GRZ)
+    b_se_gal0, b_se_gal1, b_se_gal2, b_se_gal3 = bh.split4(P_B_SE_GAL)
+    b_ne_gal0, b_ne_gal1, b_ne_gal2, b_ne_gal3 = bh.split4(P_B_NE_GAL)
+    b_se_wk, b_se_tr, b_ne_wk, b_ne_tr = bh.split4(P_B_DG_WLK)
+    b_gal_0, b_gal_1, b_gal_2, b_gal_3 = bh.split4(P_B_E_GAL)
+    b_wk_1, b_wk_2, b_s_ga, b_n_ga = bh.split4(P_B_E_W_SN)
 
     # 2. Encode every hand-drawn pose cleanly into 20-zone x 6-shade ID code!
-    #    (Notice: zero stick legs, zero worm mane — 100% original Octopath II hand-drawn pixel art!)
+    #    (Notice: zero stick legs, zero worm mane, zero strip_tack_to_coat humps!)
     gear = {
         "E_stand":   encode_clean(g_e_st, 90, 118, "E", "stand", True),
         "E_walk0":   encode_clean(g_wk_0, 90, 118, "E", "walk", True),
@@ -282,9 +300,20 @@ def main():
         "N_gal":     encode_clean(g_n_ga, 86, 68, "N", "gallop", True),
         "N_graze":   encode_clean(g_n_gr, 76, 62, "N", "graze", True),
         "SE_stand":  encode_clean(g_se_st, 90, 96, "SE", "stand", True),
+        "SE_walk":   encode_clean(g_se_wk, 93, 112, "SE", "walk", True),
+        "SE_trot":   encode_clean(g_se_tr, 91, 116, "SE", "trot", True),
+        "SE_gal0":   encode_clean(g_se_gal0, 88, 114, "SE", "gallop", True),
+        "SE_gal1":   encode_clean(g_se_gal1, 88, 118, "SE", "gallop", True),
+        "SE_gal2":   encode_clean(g_se_gal2, 94, 132, "SE", "gallop", True),
+        "SE_gal3":   encode_clean(g_se_gal3, 91, 118, "SE", "gallop", True),
         "SE_gal":    encode_clean(g_se_ga, 88, 112, "SE", "gallop", True),
         "SE_graze":  encode_clean(g_se_gr, 78, 98, "SE", "graze", True),
         "NE_stand":  encode_clean(g_ne_st, 90, 96, "NE", "stand", True),
+        "NE_walk":   encode_clean(g_ne_wk, 93, 108, "NE", "walk", True),
+        "NE_trot":   encode_clean(g_ne_tr, 90, 112, "NE", "trot", True),
+        "NE_gal1":   encode_clean(g_ne_gal1, 92, 120, "NE", "gallop", True),
+        "NE_gal2":   encode_clean(g_ne_gal2, 94, 130, "NE", "gallop", True),
+        "NE_gal3":   encode_clean(g_ne_gal3, 88, 112, "NE", "gallop", True),
         "NE_gal":    encode_clean(g_ne_ga, 88, 112, "NE", "gallop", True),
         "NE_graze":  encode_clean(g_ne_gr, 78, 98, "NE", "graze", True),
     }
@@ -292,30 +321,40 @@ def main():
     bare = {
         "E_stand":   encode_clean(b_e_st, 90, 118, "E", "stand", False),
         "E_walk0":   encode_clean(b_e_wk, 90, 118, "E", "walk", False),
-        "E_walk1":   encode_clean(g_wk_1, 90, 118, "E", "walk", True, strip_for_bare=True),
-        "E_walk2":   encode_clean(g_wk_2, 90, 118, "E", "walk", True, strip_for_bare=True),
+        "E_walk1":   encode_clean(b_wk_1, 90, 118, "E", "walk", False),
+        "E_walk2":   encode_clean(b_wk_2, 90, 118, "E", "walk", False),
         "E_trot":    encode_clean(b_e_tr, 88, 124, "E", "trot", False),
-        "E_gal0":    encode_clean(g_gal_0, 88, 128, "E", "gallop", True, strip_for_bare=True),
-        "E_gal1":    encode_clean(g_gal_1, 88, 128, "E", "gallop", True, strip_for_bare=True),
-        "E_gal2":    encode_clean(g_gal_2, 86, 134, "E", "gallop", True, strip_for_bare=True),
-        "E_gal3":    encode_clean(g_gal_3, 88, 128, "E", "gallop", True, strip_for_bare=True),
+        "E_gal0":    encode_clean(b_gal_0, 88, 128, "E", "gallop", False),
+        "E_gal1":    encode_clean(b_gal_1, 88, 128, "E", "gallop", False),
+        "E_gal2":    encode_clean(b_gal_2, 88, 134, "E", "gallop", False),
+        "E_gal3":    encode_clean(b_gal_3, 88, 128, "E", "gallop", False),
         "E_gal_mid": encode_clean(b_e_ga, 86, 130, "E", "gallop", False),
         "E_graze":   encode_clean(b_e_gr, 74, 122, "E", "graze", False),
         "E_rear":    encode_clean(b_e_re, 108, 116, "E", "rear", False),
         "E_buck":    encode_clean(b_e_bu, 98, 126, "E", "buck", False),
         "E_leap":    encode_clean(b_e_le, 102, 120, "E", "leap", False),
         "S_stand":   encode_clean(b_s_st, 86, 62, "S", "stand", False),
-        "S_gal":     encode_clean(g_s_ga, 86, 68, "S", "gallop", True, strip_for_bare=True),
-        "S_graze":   encode_clean(g_s_gr, 76, 62, "S", "graze", True, strip_for_bare=True),
+        "S_gal":     encode_clean(b_s_ga, 86, 68, "S", "gallop", False),
+        "S_graze":   encode_clean(b_s_gr, 76, 62, "S", "graze", False),
         "N_stand":   encode_clean(b_n_st, 86, 62, "N", "stand", False),
-        "N_gal":     encode_clean(g_n_ga, 86, 68, "N", "gallop", True, strip_for_bare=True),
-        "N_graze":   encode_clean(g_n_gr, 76, 62, "N", "graze", True, strip_for_bare=True),
+        "N_gal":     encode_clean(b_n_ga, 86, 68, "N", "gallop", False),
+        "N_graze":   encode_clean(b_n_gr, 76, 62, "N", "graze", False),
         "SE_stand":  encode_clean(b_se_st, 90, 96, "SE", "stand", False),
-        "SE_gal":    encode_clean(g_se_ga, 88, 112, "SE", "gallop", True, strip_for_bare=True),
-        "SE_graze":  encode_clean(g_se_gr, 78, 98, "SE", "graze", True, strip_for_bare=True),
+        "SE_walk":   encode_clean(b_se_wk, 93, 112, "SE", "walk", False),
+        "SE_trot":   encode_clean(b_se_tr, 91, 118, "SE", "trot", False),
+        "SE_gal0":   encode_clean(b_se_gal0, 88, 114, "SE", "gallop", False),
+        "SE_gal1":   encode_clean(b_se_gal1, 88, 118, "SE", "gallop", False),
+        "SE_gal2":   encode_clean(b_se_gal2, 94, 132, "SE", "gallop", False),
+        "SE_gal3":   encode_clean(b_se_gal3, 91, 118, "SE", "gallop", False),
+        "SE_graze":  encode_clean(b_se_gr, 78, 98, "SE", "graze", False),
         "NE_stand":  encode_clean(b_ne_st, 90, 96, "NE", "stand", False),
-        "NE_gal":    encode_clean(g_ne_ga, 88, 112, "NE", "gallop", True, strip_for_bare=True),
-        "NE_graze":  encode_clean(g_ne_gr, 78, 98, "NE", "graze", True, strip_for_bare=True),
+        "NE_walk":   encode_clean(b_ne_wk, 93, 108, "NE", "walk", False),
+        "NE_trot":   encode_clean(b_ne_tr, 90, 114, "NE", "trot", False),
+        "NE_gal0":   encode_clean(b_ne_gal0, 90, 116, "NE", "gallop", False),
+        "NE_gal1":   encode_clean(b_ne_gal1, 92, 120, "NE", "gallop", False),
+        "NE_gal2":   encode_clean(b_ne_gal2, 94, 130, "NE", "gallop", False),
+        "NE_gal3":   encode_clean(b_ne_gal3, 90, 116, "NE", "gallop", False),
+        "NE_graze":  encode_clean(b_ne_gr, 78, 98, "NE", "graze", False),
     }
 
     def mir(code: np.ndarray) -> np.ndarray:
@@ -353,31 +392,55 @@ def main():
                 return bank[f"{p}_stand"], "stand", 0, 0, sway * 2.5
             return bank[f"{p}_stand"], "stand", bob_1 if f in (1, 2) else 0, 0, sway
 
-        # Diagonals: SE(7)/SW(1), NE(5)/NW(3)
+        # Diagonals: SE(7)/SW(1), NE(5)/NW(3) — 100% LOCKED diagonal angle (ZERO flat E snap, ZERO duplicate repeats!)
         if d in (1, 3, 5, 7):
             p = "SE" if d in (1, 7) else "NE"
-            c_st, c_ga, c_gr = bank[f"{p}_stand"], bank[f"{p}_gal"], bank[f"{p}_graze"]
-            # Real hand-drawn diagonal poses!
+            c_st, c_wk, c_tr, c_gr = bank[f"{p}_stand"], bank[f"{p}_walk"], bank[f"{p}_trot"], bank[f"{p}_graze"]
+            has_ne_gal0 = "NE_gal0" in bank
+            is_bare = "E_buck" in bank
             if anim in ("graze", "swat"):
-                src = c_gr
-                pk, dy = "graze", 0
+                src, pk, dy = c_gr, "graze", 0
             elif anim == "dip":
-                src = c_st if f == 0 else c_gr
-                pk, dy = "graze", f
+                src, pk, dy = (c_st if f == 0 else c_gr), "graze", f
             elif anim == "walk":
-                # Cycle diagonal stand <-> gallop-tuck (smooth real leg stepping!)
-                cyc = [c_st, c_ga, c_st, c_ga]
+                if is_bare and p == "SE":
+                    cyc = [c_st, c_wk, c_st, c_wk]
+                else:
+                    cyc = [c_st, c_wk, c_tr, c_wk]
                 src = cyc[(f // 2) % 4]
-                pk, dy = "stand", (-2 if f in (1, 2, 5, 6) else 0)
+                pk, dy = "walk", (-1 if (f % 2 == 1) else 0)
             elif anim == "trot":
-                src = c_ga if (f % 2 == 1) else c_st
-                pk, dy = "gallop", -3 if (f % 2 == 1) else 0
-            elif anim in ("canter", "run", "leap"):
-                # Alternate real diagonal gallop with extended side-gallop feel!
-                gal_seq = [bank["E_gal0"], c_ga, bank["E_gal2"], bank["E_gal3"], c_ga] if anim == "run" else [c_ga, bank["E_gal1"], c_ga, bank["E_gal3"]]
-                src = gal_seq[f % len(gal_seq)]
-                pk = "leap" if anim == "leap" else ("stretch" if src is bank["E_gal2"] else "gallop")
-                dy = (-6 if anim == "leap" else -2) if (f % 2 == 1) else 0
+                g_tuck = bank["SE_gal0"] if p == "SE" else bank["NE_gal3"]
+                cyc = [c_wk, c_tr, g_tuck, c_tr] if not (is_bare and p == "SE") else [c_wk, g_tuck, c_tr, bank["SE_gal3"]]
+                src = cyc[(f // 2) % 4]
+                pk, dy = "trot", (-2 if (f % 2 == 1) else 0)
+            elif anim == "canter":
+                if p == "SE":
+                    cyc = [bank["SE_gal0"], bank["SE_gal1"], bank["SE_gal2"], bank["SE_gal3"]]
+                elif has_ne_gal0:
+                    cyc = [bank["NE_gal0"], bank["NE_gal1"], bank["NE_gal2"], bank["NE_gal3"]]
+                else:
+                    cyc = [bank["NE_gal3"], bank["NE_gal1"], bank["NE_gal2"], c_tr]
+                src = cyc[(f // 2) % 4]
+                pk, dy = ("stretch" if src is bank.get(f"{p}_gal2") else "gallop"), (-2 if (f in (1, 2, 5)) else 0)
+            elif anim == "run":
+                if p == "SE":
+                    cyc = [bank["SE_gal0"], bank["SE_gal0"], bank["SE_gal1"], bank["SE_gal1"], bank["SE_gal2"], bank["SE_gal2"], bank["SE_gal3"], bank["SE_gal3"], c_tr, c_tr]
+                elif has_ne_gal0:
+                    cyc = [bank["NE_gal0"], bank["NE_gal0"], bank["NE_gal1"], bank["NE_gal1"], bank["NE_gal2"], bank["NE_gal2"], bank["NE_gal3"], bank["NE_gal3"], c_tr, c_tr]
+                else:
+                    cyc = [bank["NE_gal3"], bank["NE_gal3"], bank["NE_gal1"], bank["NE_gal1"], bank["NE_gal2"], bank["NE_gal2"], c_tr, c_tr, c_wk, c_wk]
+                src = cyc[f % len(cyc)]
+                pk = "stretch" if (f in (4, 5)) else "gallop"
+                dy = -2 if (f in (2, 3, 4, 5)) else (0 if f in (0, 8, 9) else -1)
+            elif anim == "leap":
+                if p == "SE":
+                    cyc = [bank["SE_gal1"], bank["SE_gal2"], bank["SE_gal2"], bank["SE_gal3"], c_wk]
+                else:
+                    cyc = [bank["NE_gal1"], bank["NE_gal2"], bank["NE_gal2"], bank["NE_gal3"], c_wk]
+                src = cyc[f % len(cyc)]
+                dy = -round(8 * math.sin(math.pi * f / max(1, n - 1)))
+                pk = "leap"
             elif anim == "rear":
                 src = bank["E_rear"]
                 pk, dy = "rear", -2 if f in (1, 2, 3) else 0
