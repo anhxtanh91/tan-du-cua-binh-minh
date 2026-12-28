@@ -25,7 +25,7 @@ const CONFIRM = {
   load: 'Tải bản lưu? Tiến trình hiện tại chưa lưu sẽ mất.\nF: đồng ý · Esc: huỷ',
   title: 'Về màn mở đầu? Tiến trình chưa lưu sẽ mất.\nF: đồng ý · Esc: huỷ',
 };
-const ZOOM = 720, CLOSEST = 96, CROWD = 1200, MAP = [480, 252], METRE = CHART.k * 2;      // phím M phóng tới đâu; lăn chuột gần nhất tới đâu (96 điểm là 120 m); rộng hơn CROWD thì giấu tên nơi nhỏ; số điểm một mét
+const ZOOM = 720, CLOSEST = 96, CROWD = 1200, NOOK = 520, MAP = [480, 252], METRE = CHART.k * 2;      // phím M phóng tới đâu; lăn chuột gần nhất tới đâu (96 điểm là 120 m); rộng hơn CROWD thì giấu tên xóm, hang ổ, rộng hơn NOOK thì giấu tên nhà, khu phố; số điểm một mét
 const OPT_KEY = 'tan-du-cua-binh-minh/options';
 
 /** Chỗ Kael trên bản đồ (map/chart.js); đang ở trong nhà thì chỉ vào giữa làng. */
@@ -277,14 +277,22 @@ export class GameMenu {
     const g = cv.getContext('2d'), k = cv.width / sw;
     g.imageSmoothingQuality = 'high';
     g.drawImage(CHART.img, x, y, sw, sh, 0, 0, cv.width, cv.height);
-    if (zoom && DETAIL.img) { const D = DETAIL, p = chartAt(D.x + D.w, D.z - D.h); g.drawImage(D.img, (p.x - x) * k, (p.y - y) * k, D.w * 2 * METRE * k, D.h * 2 * METRE * k); }
+    if (zoom && DETAIL.img) {
+      const D = DETAIL, p = chartAt(D.x + D.w, D.z - D.h), box = [(p.x - x) * k, (p.y - y) * k, D.w * 2 * METRE * k, D.h * 2 * METRE * k];
+      g.drawImage(D.img, ...box);
+      if (D.roads) { g.globalAlpha = 0.6; g.drawImage(D.roads, ...box); g.globalAlpha = 1; }
+    }
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    for (const [t, a, b, s, close] of CHART.labels) {
-      if ((close && (!zoom || sw > CROWD)) || a < x || b < y || a > x + sw || b > y + sh) continue;
+    // nơi lớn ghi trước; tên nhỏ nào đè lên tên đã ghi thì thôi, phóng gần thêm sẽ hiện
+    const put = [], most = !zoom ? 0 : sw > CROWD ? 0 : sw > NOOK ? 1 : 2;
+    for (const [t, a, b, s, tier] of [...CHART.labels].sort((p, q) => p[4] - q[4])) {
+      if (tier > most || a < x || b < y || a > x + sw || b > y + sh) continue;
       const size = (zoom ? 34 : 25) * s;
-      g.font = `600 ${size}px "Segoe UI","Noto Sans",sans-serif`; g.lineWidth = size * 0.26; g.strokeStyle = '#1c120a'; g.fillStyle = '#ffe9b0';
+      g.font = `600 ${size}px "Segoe UI","Noto Sans",sans-serif`; g.lineWidth = size * 0.26; g.strokeStyle = '#1c120a'; g.fillStyle = tier === 2 ? '#fff6df' : '#ffe9b0';
       // tên ở sát mép thì đẩy vào cho khỏi mất chữ
       const half = g.measureText(t).width / 2 + size * 0.3, u = Math.min(cv.width - half, Math.max(half, (a - x) * k)), v = Math.min(cv.height - size, Math.max(size, (b - y) * k));
+      if (zoom && put.some((q) => Math.abs(q[0] - u) < q[2] + half && Math.abs(q[1] - v) < (q[3] + size) * 0.6)) continue;
+      put.push([u, v, half, size]);
       g.strokeText(t, u, v); g.fillText(t, u, v);
     }
   }
