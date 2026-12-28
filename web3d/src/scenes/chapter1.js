@@ -32,7 +32,7 @@ import { CELL, SOIL_TEX } from '../map/terrain.js';
 import { SeaSound } from '../map/sea.js';
 import { Weather } from '../map/weather.js';
 import { Towns } from '../map/townsite.js';
-import { chartStep, closeUp, drawChart } from '../map/chart.js';
+import { chartStep, closeUp, detailStep, drawChart } from '../map/chart.js';
 import { Voyage } from '../sea/voyage.js';
 import { Harbour } from '../sea/harbour.js';
 import { Horses } from '../horse/horses.js';
@@ -250,7 +250,7 @@ export class Chapter1 {
     if (!this.editor.on && this.host.OUTDOOR_ZONES.includes(this.host._cur_zone)) { this.map.stream(this.host._player.position, 3); if (!this.harbour.voyage) closeUp(this, this.host._player.position); }
     this.coast(this.map.terrain);
     this.map.terrain.clearHaze(3);      // cả khi ở trong nhà
-    if (!this.editor.on && !this.harbour.voyage) chartStep(this);
+    if (!this.editor.on && !this.harbour.voyage) { chartStep(this); detailStep(this); }
     if (this.editor.on) { this.shots.update(false); this.editor.update(dt); return; }
     const h = this.host, p = h._player;
     Input.keys = this.g.keys;

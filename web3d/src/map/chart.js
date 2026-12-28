@@ -42,6 +42,32 @@ export function closeUp(ch, p) {
     cx.setTransform(1, 0, 0, 1, 0, 0); old(cx, W, H);
   });
 }
+/** Mảnh chụp nét cho chỗ đang phóng to trong bản đồ (phím M): tâm (x, z), nửa cạnh w x h mét, n tăng mỗi lần chụp lại. */
+export const DETAIL = { img: null, x: 0, z: 0, w: 0, h: 0, n: 0 };
+const SHARP = 6, REST = 220;      // nét nhất chừng này điểm một mét; ngừng kéo, lăn chuột chừng này mili giây mới chụp
+let want = null;
+/** Bản đồ đang phóng vào khung rộng w mét, tâm là điểm (u, v) của tấm bản đồ. */
+export function lookAt(u, v, w) { want = { x: LAND.x1 - u / K, z: v / K + Z0, w, t: performance.now() }; }
+export const lookAway = () => { want = null; };
+/** Gọi mỗi khung hình: chụp nét chỗ đang xem khi đã đứng yên. */
+export function detailStep(ch) {
+  const q = want, { map } = ch, F = map.flora.group;
+  if (!q || job?.hold || map.terrain.haze.size || performance.now() - q.t < REST) return;
+  const R = ch.g.renderer.getDrawingBufferSize(new THREE.Vector2()), k = Math.min(SHARP, R.x / q.w), w = R.x / k / 2, h = R.y / k / 2, far = Math.hypot(w, h) + 40;
+  if (k < K * 1.2) { want = null; return; }      // tấm chung đã đủ nét
+  if (ch.towns.missing(q.x, q.z, w, h) || !map.terrain.mesa.ready(q.x, q.z, far, 6, 'chỗ xem')) return;
+  want = null;
+  F.visible = false;
+  shoot(ch, k, (tile, W, H) => {
+    map.around(q.x, q.z, far);
+    DETAIL.img ??= document.createElement('canvas'); DETAIL.img.width = W; DETAIL.img.height = H;
+    const cx = DETAIL.img.getContext('2d'); cx.setTransform(-1, 0, 0, 1, W, 0);
+    tile(q.x, q.z, cx, 0, 0);
+    cx.setTransform(1, 0, 0, 1, 0, 0); old(cx, W, H);
+  });
+  map.near = null; F.visible = true;
+  Object.assign(DETAIL, { x: q.x, z: q.z, w, h, n: DETAIL.n + 1 });
+}
 const OLD = 'rgba(120,84,40,0.13)', old = (cx, w, h) => { cx.fillStyle = OLD; cx.fillRect(0, 0, w, h); };
 const TILE = [360, 280], EVERY = 5;       // mỗi lần chụp một ô nhỏ (điểm), cứ chừng này khung hình một ô, để game không khựng
 let job = null;
@@ -52,7 +78,7 @@ let job = null;
 export function drawChart(ch, saved = null) {
   const cv = CHART.img ?? document.createElement('canvas'), W = Math.round(CHART.w), H = Math.round(CHART.h), cx = cv.getContext('2d');
   if (saved || cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cx.fillStyle = '#c9b184'; cx.fillRect(0, 0, W, H); }
-  near.img = null;
+  near.img = DETAIL.img = null;
   CHART.img = cv; CHART.version++;
   CHART.labels = [...PLACES, ...ch.map.towns.map((t) => [NAMES[t.id], t.x, t.z, 1.15])].map(([t, x, z, s, close]) => { const p = chartAt(x, z); return [t, p.x, p.y, s, close]; });
   const todo = [], p = ch.host._player.position, at = { x: (p.x - X0) * K, y: (p.z - Z0) * K };
@@ -119,7 +145,7 @@ function shoot(ch, K, work, W, H) {
   const res = work((X, Z, cx, x, y) => {
     ch.towns.showIn(X, Z, W / K / 2, H / K / 2);
     cam.position.set(X, 800 * Math.sin(TILT), Z + 800 * Math.cos(TILT)); cam.lookAt(X, 0, Z); cam.updateMatrixWorld();
-    layAll(X, Z, Math.max(W, H) / K / 2 + 20, K === NEAR);
+    layAll(X, Z, Math.max(W, H) / K / 2 + 20, K >= NEAR);
     R.setRenderTarget(rt); R.clear(); level(() => R.render(scene, cam), 'phẳng');
     R.setRenderTarget(null); R.setViewport(0, 0, W / dpr, H / dpr);
     level(() => output.render(R, null, rt));      // tấm phủ màn hình nằm ở gốc toạ độ, không tính theo cao độ chỗ Kael đứng
