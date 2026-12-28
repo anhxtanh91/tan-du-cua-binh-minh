@@ -92,8 +92,8 @@ export class CatchScene {
     Object.assign(this.host._player_spr, this.old, { actor: false });
   }
 
-  /** phase: pha của trò câu; pull: con cá đang ghì ở đâu, -1..1. */
-  update(dt, phase, pull = 0) {
+  /** phase: pha của trò câu; pull: con cá đang ghì ở đâu, -1..1; bite: { nib, sub } từ fishing.js. */
+  update(dt, phase, pull = 0, bite = null) {
     if (!this.on) return;
     const h = this.host, p = h._player.position;
     this.t += dt;
@@ -106,9 +106,9 @@ export class CatchScene {
       this.done = this.t >= FLY + HOLD;
     }
     if (this.f && fly >= PUT) this.cradle(this.t - FLY);
-    else this.angling(dt, phase, pull);
+    else this.angling(dt, phase, pull, bite);
     this.soar(fly);
-    this.string(phase, fly, pull);
+    this.string(phase, fly, pull, bite);
     this.spray();
     this.tex.t.needsUpdate = true;
     // khung hình tính từ chỗ Kael đứng, nên đứng sát mép bản đồ cậu vẫn ở giữa vùng nét
@@ -164,20 +164,24 @@ export class CatchScene {
     this.fish.texture.t.needsUpdate = true;
   }
 
-  /** Dây câu và phao: phao bay ra, nổi trên nước, chìm khi cá cắn, căng thẳng khi kéo, theo cá khi giật lên. */
-  string(phase, fly, pull) {
+  /** Dây câu và phao: phao bay ra, nổi trên nước, rung nhử / chìm khi cá cắn, căng thẳng khi kéo, theo cá khi giật lên. */
+  string(phase, fly, pull, bite = null) {
     const rod = !(this.f && fly >= PUT), s = this.spot, tip = this.end(...this.tip);
     this.cord.visible = rod;
     let end = s, sag = 0, float = false;
     if (this.f) end = fly > 0 ? this.mouth : s;
     else if (phase === WAIT || phase === BITE) {
+      const nib = bite?.nib ?? 0, sub = bite?.sub ?? 0;
       const k = Math.min(1, Math.max(0, (this.t - THROW * 0.8) / (DROP - THROW * 0.8)));
       float = true;
-      sag = phase === BITE ? 0.02 : 0.3 * k;
+      sag = phase === BITE ? 0.015 : Math.max(0.05, 0.3 * k - nib * 0.14);
       if (k >= 1 && !this.wetted) { this.wetted = true; this.plop(0.35, 1); }
-      const dip = phase === BITE ? 0.16 + 0.05 * Math.sin(this.clock * 17) : 0.02 * Math.sin(this.clock * 3);
+      const dip = phase === BITE
+        ? 0.18 + 0.06 * Math.sin(this.clock * 18)
+        : 0.02 * Math.sin(this.clock * 3) + sub * 0.14 + nib * 0.045;
       end = new Vector3(mix(tip.x, s.x, k), mix(tip.y - 0.25, s.y + 0.08 - dip, k) + 0.7 * bump(k), mix(tip.z, s.z, k));
-      if (phase === BITE && this.age > 0.5) this.plop(0.45, 0.7);
+      if (phase === WAIT && k >= 1 && nib > 0.75 && this.age > 0.35) this.plop(0.28, 0);
+      if (phase === BITE && this.age > 0.45) this.plop(0.55, 0);
     } else if (phase === REEL) {
       end = new Vector3(s.x + 0.22 * pull + 0.05 * Math.sin(this.clock * 13), s.y - 0.05, s.z);
       if (this.age > 0.55) this.plop(0.4 + 0.2 * Math.abs(pull));
@@ -248,14 +252,17 @@ export class CatchScene {
   }
 
   /** Đứng nghiêng cầm cần bằng hai tay. Cần là một lò xo: đổi pha thì nó tự vụt tới góc mới rồi rung lại. */
-  angling(dt, phase, pull) {
+  angling(dt, phase, pull, bite = null) {
     let to = 28 + 1.5 * Math.sin(this.clock * 1.7), curve = 0.08, k = 130, damp = 15;
     if (this.f) [to, curve, k, damp] = this.t < HEAVE ? [38, 1.25, 260, 26] : [116, -0.2, 330, 24];
     else if (phase === WAIT && this.t < THROW) [to, curve, k] = [142, -0.3, 240];
     else if (phase === WAIT && this.t < DROP) [to, k, damp] = [24, 260, 20];
-    else if (phase === BITE) [to, curve] = [17 + 3 * Math.sin(this.clock * 17), 0.55];
+    else if (phase === WAIT) {
+      const nib = bite?.nib ?? 0;
+      if (nib > 0.01) { to -= nib * 8; curve += nib * 0.28; k = 240; damp = 18; }
+    } else if (phase === BITE) [to, curve] = [15 + 4 * Math.sin(this.clock * 19), 0.72];
     else if (phase === REEL) [to, curve] = [66 + 9 * pull + 3 * Math.sin(this.clock * 9), 1.05 + 0.18 * Math.sin(this.clock * 11)];
-    else if (phase !== WAIT) [to, curve, k] = [84, 0.12, 220];
+    else [to, curve, k] = [84, 0.12, 220];
     for (let left = Math.min(dt, 0.1); left > 0; left -= 1 / 120) {
       const s = Math.min(left, 1 / 120);
       this.turn += ((to - this.angle) * k - this.turn * damp) * s; this.angle += this.turn * s;
