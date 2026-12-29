@@ -198,7 +198,7 @@ export class Environment extends GdObject {
 }
 
 // ------------------------------------------------------------ đầu vào: mã phím = KeyboardEvent.code
-export const KEY_A = 'KeyA', KEY_B = 'KeyB', KEY_C = 'KeyC', KEY_D = 'KeyD', KEY_E = 'KeyE', KEY_F = 'KeyF', KEY_J = 'KeyJ', KEY_K = 'KeyK', KEY_L = 'KeyL', KEY_M = 'KeyM',
+export const KEY_A = 'KeyA', KEY_B = 'KeyB', KEY_C = 'KeyC', KEY_D = 'KeyD', KEY_E = 'KeyE', KEY_F = 'KeyF', KEY_G = 'KeyG', KEY_J = 'KeyJ', KEY_K = 'KeyK', KEY_L = 'KeyL', KEY_M = 'KeyM',
   KEY_N = 'KeyN', KEY_Q = 'KeyQ', KEY_S = 'KeyS', KEY_T = 'KeyT', KEY_W = 'KeyW', KEY_X = 'KeyX', KEY_1 = 'Digit1', KEY_2 = 'Digit2', KEY_3 = 'Digit3', KEY_4 = 'Digit4',
   KEY_KP_1 = 'Numpad1', KEY_KP_2 = 'Numpad2', KEY_KP_3 = 'Numpad3', KEY_KP_4 = 'Numpad4', KEY_LEFT = 'ArrowLeft', KEY_RIGHT = 'ArrowRight', KEY_UP = 'ArrowUp', KEY_DOWN = 'ArrowDown',
   KEY_SPACE = 'Space', KEY_ENTER = 'Enter', KEY_ESCAPE = 'Escape', KEY_SHIFT = 'ShiftLeft', MOUSE_BUTTON_LEFT = 0, MOUSE_BUTTON_RIGHT = 2;

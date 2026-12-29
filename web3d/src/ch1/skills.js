@@ -47,6 +47,9 @@ export class Skills {
 
   cast_q() {
     const h = this.h;
+    if (!h._sword_picked) return;
+    if (h._sword_draw_t > 0 || h._sword_sheathe_t > 0) return;
+    if (!h._sword_drawn) { h._draw_sword(); return; }
     if (!this._ready(this.q_cd, Q_COST)) return;
     this.q_cd = Q_COOLDOWN;
     const aim = this._aim(), fire = !h._is_night, tint = fire ? new Color(1.6, 0.85, 0.35) : new Color(1.35, 1.3, 1.0);

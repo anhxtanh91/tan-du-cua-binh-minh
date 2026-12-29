@@ -123,6 +123,7 @@ export class Hud {
 
   // Khi mở hội thoại / menu thì thế giới dừng lại, như get_tree().paused của bản Godot.
   show_dialog(lines, cb) {
+    this.host?._sheathe_sword?.(false);
     tree.paused = true;
     this.ui.say(lines).then(() => { tree.paused = false; cb?.(); });
   }

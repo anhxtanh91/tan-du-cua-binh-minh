@@ -64,6 +64,10 @@ export class Ch1Host extends Peacehaven {
   /** Gọi sau khi nạp ảnh chụp logic và giao diện. */
   begin(resume) {
     this._player_spr.texture = this._kael_walk_tex;
+    this._sword_stance_tex = load('res://assets/hd2d/kael_sword.png');
+    this._sword_drawn = false;
+    this._sword_draw_t = 0;
+    this._sword_sheathe_t = 0;
     this._interactables = this._interactables.filter((o) => !o.id.startsWith('sq_fish')); // thay bằng câu ở mọi chỗ có nước
     // cuốn sách mở trên bệ thờ cũng xem được, vì ai vào nhà thờ cũng tìm tới đó trước
     this._interactables.push(new Dict({ zone: 'church', id: 'mq_ledger_altar', label: 'Lén xem cuốn sổ trên bệ thờ', pos: new Vector3(0.42, 0, -3.7), radius: 1.5 }));
@@ -230,6 +234,7 @@ export class Ch1Host extends Peacehaven {
     const tags = [foe, ...(this._side?._enemies ?? []).map((e) => e.node)].flatMap((e) => [e._label, e._bar?.root]).filter((n) => n?.visible);
     for (const n of tags) n.visible = false;
     this._p_hurt_t = 0;
+    this._sword_drawn = true; this._sword_draw_t = 0; this._sword_sheathe_t = 0;
     // quái đứng sát trùm bị hất dạt ra, khỏi che cảnh
     const at = foe.global_position;
     for (const { node: n } of this._side?._enemies ?? []) {
@@ -255,7 +260,7 @@ export class Ch1Host extends Peacehaven {
     this.comic.hit($add(pos, new Vector3(0, 1.5, 0)), Math.max(1, this._p_combo), amount >= 40);
   }
   _player_attack() {
-    this.horses?.riding.dismount();
+    if (this.horses?.riding?.on) return;
     const cd = this._p_atk_cd;
     this._hits = 0;
     super._player_attack();
@@ -274,8 +279,10 @@ export class Ch1Host extends Peacehaven {
     const free = !this._hud.is_busy() && !this._cinematic_lock && !this.get_tree().paused;
     if (free && e instanceof InputEventKey && e.keycode === KEY_Q) this.skills.cast_q();
     else if (free && e instanceof InputEventKey && e.keycode === KEY_E) this.skills.cast_e();
-    else if (free && e instanceof InputEventMouseButton && e.button_index === 2) this._p_parry_t = 0.28;
-    else super._unhandled_input(e);
+    else if (free && e instanceof InputEventMouseButton && e.button_index === 2) {
+      if (this._sword_picked && !this._sword_drawn) this._draw_sword();
+      else if (this._sword_drawn && this._sword_draw_t <= 0 && this._sword_sheathe_t <= 0) this._p_parry_t = 0.28;
+    } else super._unhandled_input(e);
   }
 
   /** Mỗi khung hình: logic (khi không tạm dừng) rồi đồng bộ camera và lớp phủ. */
@@ -285,6 +292,9 @@ export class Ch1Host extends Peacehaven {
       this._physics_process(dt);
       this.skills.tick(dt);
       SaveManager.data.play_time = (SaveManager.data.play_time || 0) + dt;
+    } else if (this._sword_sheathe_t > 0) {
+      this._sword_sheathe_t = Math.max(0, this._sword_sheathe_t - dt);
+      this._update_sword_stance_frame();
     }
     this._cam._apply();
     this._fade_rect.sync();

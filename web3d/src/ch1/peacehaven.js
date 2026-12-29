@@ -10,7 +10,7 @@ import { mirror } from '../engine/mirror.js';
 import {
   $add, $c, $consts, $div, $eq, $float, $fmt, $get, $idiv, $in, $int, $iter, $len, $mul, $neg, $str, $sub, $t, 
   BaseMaterial3D, BoxMesh, Color, Dict, Environment, GeometryInstance3D, Input, InputEventKey, InputEventMouseButton, KEY_1, KEY_2, 
-  KEY_3, KEY_4, KEY_A, KEY_C, KEY_D, KEY_DOWN, KEY_E, KEY_F, KEY_J, KEY_K, KEY_KP_1, KEY_KP_2, KEY_KP_3, 
+  KEY_3, KEY_4, KEY_A, KEY_C, KEY_D, KEY_DOWN, KEY_E, KEY_F, KEY_G, KEY_J, KEY_K, KEY_KP_1, KEY_KP_2, KEY_KP_3, 
   KEY_KP_4, KEY_L, KEY_LEFT, KEY_N, KEY_RIGHT, KEY_S, KEY_SHIFT, KEY_SPACE, KEY_T, KEY_UP, KEY_W, 
   MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MeshInstance3D, Node, Node3D, OmniLight3D, QuadMesh, Sprite3D, SpriteBase3D, StandardMaterial3D, 
   TAU, Time, TorusMesh, Tween, Vector2, Vector2i, Vector3, clampf, clampi, floor, fmod, fposmod, 
@@ -113,6 +113,10 @@ export class Peacehaven extends Node3D {
   _p_combo = 0;
   _p_combo_reset = 0;
   _slash_t = 0;
+  _sword_drawn = false;
+  _sword_draw_t = 0;
+  _sword_sheathe_t = 0;
+  _sword_stance_tex = null;
   _strike_dir = 0;
   _diagonal_tex = null;
   _slash_row = 1;
@@ -934,6 +938,7 @@ export class Peacehaven extends Node3D {
     if (target.has('id') && target.has('spr')) {
       this._interact_npc($str(target.id));
     } else {
+      this._sheathe_sword(false);
       this._interact_object($str(target.id));
     }
   }
@@ -980,6 +985,7 @@ export class Peacehaven extends Node3D {
       }
     } else if (id.startsWith('bench_sit_')) {
       let seat = $c(Builders.VILLAGE_BENCHES[id.get_slice('_', 2).to_int()]);
+      this._sheathe_sword(true);
       this._p_sitting = true;
       this._player.position = $add(ZONE_OFFSETS.village, new Vector3(seat.x, VillageLevels.ground_y(seat.x, seat.y + 0.54) + 0.02, seat.y + 0.54));
       this._player.velocity = Vector3.ZERO.copy();
@@ -1135,13 +1141,19 @@ export class Peacehaven extends Node3D {
     }
     spr.flip_h = false;
     spr.frame_coords = new Vector2i(0, $int(n.dir));
-    if (!$eq(this._player_spr.texture, this._kael_walk_tex)) {
+    this._sheathe_sword(false);
+    if (this._sword_sheathe_t > 0 && this._sword_stance_tex != null) {
+      this._update_sword_stance_frame();
+    } else if (!$eq(this._player_spr.texture, this._kael_walk_tex)) {
       this._player_spr.texture = this._kael_walk_tex;
       this._player_spr.hframes = 12;
       this._player_spr.vframes = 16;
+      this._player_spr.flip_h = false;
+      this._player_spr.frame_coords = new Vector2i(0, this._p_dir_idx);
+    } else {
+      this._player_spr.flip_h = false;
+      this._player_spr.frame_coords = new Vector2i(0, this._p_dir_idx);
     }
-    this._player_spr.flip_h = false;
-    this._player_spr.frame_coords = new Vector2i(0, this._p_dir_idx);
     return prev;
   }
 
@@ -1630,8 +1642,96 @@ export class Peacehaven extends Node3D {
     }
   }
 
+  _draw_sword() {
+    if (!this._sword_picked || this._sword_drawn || this._sword_draw_t > 0 || this._sword_sheathe_t > 0 || this._p_dash_t > 0) {
+      return false;
+    }
+    this._p_sitting = false;
+    this._sword_drawn = true;
+    this._sword_draw_t = 0.52;
+    this._sword_sheathe_t = 0;
+    this._slash_t = 0;
+    this._p_combo = 0;
+    this._play_sfx('clang', -11, 0.78);
+    this._update_sword_stance_frame();
+    return true;
+  }
+
+  _sheathe_sword(instant = false) {
+    if (!this._sword_drawn && this._sword_draw_t <= 0 && this._sword_sheathe_t <= 0) {
+      return false;
+    }
+    if (instant) {
+      this._sword_drawn = false;
+      this._sword_draw_t = 0;
+      this._sword_sheathe_t = 0;
+      this._slash_t = 0;
+      this._p_combo = 0;
+      this._p_guarding = false;
+      if (this._player_spr != null && this._kael_walk_tex != null) {
+        this._player_spr.texture = this._kael_walk_tex;
+        this._player_spr.hframes = 12;
+        this._player_spr.vframes = 16;
+        this._player_spr.flip_h = false;
+        this._player_spr.frame_coords = new Vector2i(0, this._p_dir_idx);
+      }
+      return true;
+    }
+    if (this._sword_sheathe_t > 0) {
+      return false;
+    }
+    this._sword_drawn = false;
+    this._sword_draw_t = 0;
+    this._sword_sheathe_t = 0.50;
+    this._slash_t = 0;
+    this._p_combo = 0;
+    this._p_guarding = false;
+    this._play_sfx('clang', -13, 0.62);
+    this._update_sword_stance_frame();
+    return true;
+  }
+
+  _update_sword_stance_frame() {
+    if (this._player_spr == null || this._sword_stance_tex == null) {
+      return;
+    }
+    const d8 = ((this._p_dir_idx % 8) + 8) % 8;
+    if (this._sword_draw_t > 0) {
+      if (!$eq(this._player_spr.texture, this._sword_stance_tex)) {
+        this._player_spr.texture = this._sword_stance_tex;
+        this._player_spr.hframes = 8;
+        this._player_spr.vframes = 32;
+      }
+      this._player_spr.flip_h = false;
+      this._player_spr.frame_coords = new Vector2i($int(clampf(1 - this._sword_draw_t / 0.52, 0, 0.999) * 8), d8);
+    } else if (this._sword_sheathe_t > 0) {
+      if (!$eq(this._player_spr.texture, this._sword_stance_tex)) {
+        this._player_spr.texture = this._sword_stance_tex;
+        this._player_spr.hframes = 8;
+        this._player_spr.vframes = 32;
+      }
+      this._player_spr.flip_h = false;
+      this._player_spr.frame_coords = new Vector2i($int(clampf(1 - this._sword_sheathe_t / 0.50, 0, 0.999) * 8), 8 + d8);
+    } else if (!this._sword_drawn && this._kael_walk_tex != null) {
+      if (!$eq(this._player_spr.texture, this._kael_walk_tex)) {
+        this._player_spr.texture = this._kael_walk_tex;
+        this._player_spr.hframes = 12;
+        this._player_spr.vframes = 16;
+      }
+      this._player_spr.flip_h = false;
+      this._player_spr.frame_coords = new Vector2i(0, d8);
+    }
+  }
+
   _player_attack() {
     if (!this._sword_picked || this._p_atk_cd > 0 || this._p_dash_t > 0) {
+      return;
+    }
+    if (this._sword_draw_t > 0 || this._sword_sheathe_t > 0) {
+      return;
+    }
+    if (!this._sword_drawn) {
+      this._draw_sword();
       return;
     }
     this._p_atk_cd = 0.30;
@@ -1726,6 +1826,11 @@ export class Peacehaven extends Node3D {
           this._interact_with(near);
           this.get_viewport().set_input_as_handled();
         }
+      } else if (k === KEY_G) {
+        if (this._sword_picked && this._sword_drawn && this._sword_draw_t <= 0 && this._sword_sheathe_t <= 0 && !this.horses?.riding?.on) {
+          this._sheathe_sword(false);
+          this.get_viewport().set_input_as_handled();
+        }
       } else if ([KEY_3, KEY_KP_3, KEY_4, KEY_KP_4].includes(k) && this._side != null) {
         this._side.use_item([KEY_3, KEY_KP_3].includes(k) ? 3 : 4);
         this.get_viewport().set_input_as_handled();
@@ -1747,12 +1852,16 @@ export class Peacehaven extends Node3D {
           this.get_viewport().set_input_as_handled();
         }
       } else if (k === KEY_L) {
-        this._p_parry_t = 0.28;
-        this._p_guarding = true;
+        if (this._sword_picked && !this._sword_drawn) {
+          this._draw_sword();
+        } else if (this._sword_drawn && this._sword_draw_t <= 0 && this._sword_sheathe_t <= 0) {
+          this._p_parry_t = 0.28;
+          this._p_guarding = true;
+        }
         this.get_viewport().set_input_as_handled();
       }
     } else if (event instanceof InputEventMouseButton && $t(event.pressed) && event.button_index === MOUSE_BUTTON_LEFT) {
-      if (this._cur_zone === 'woods' || (this._lyra_boss != null && this._lyra_boss.active) || (this._side != null && this._side.has_enemies_here())) {
+      if (this._sword_picked && !this.horses?.riding?.on) {
         this._player_attack();
       }
     }
@@ -2066,11 +2175,13 @@ export class Peacehaven extends Node3D {
     this._p_parry_t = Math.max(0, this._p_parry_t - delta);
     this._p_hurt_t = Math.max(0, this._p_hurt_t - delta);
     this._slash_t = Math.max(0, this._slash_t - delta);
+    this._sword_draw_t = Math.max(0, this._sword_draw_t - delta);
+    this._sword_sheathe_t = Math.max(0, this._sword_sheathe_t - delta);
     this._p_combo_reset = Math.max(0, this._p_combo_reset - delta);
     if (this._p_combo_reset <= 0) {
       this._p_combo = 0;
     }
-    this._p_guarding = Input.is_key_pressed(KEY_L) || Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT);
+    this._p_guarding = this._sword_drawn && this._sword_draw_t <= 0 && this._sword_sheathe_t <= 0 && (Input.is_key_pressed(KEY_L) || Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT));
     this._p_st = Math.min(this._p_max_st, this._p_st + 26 * (this.sea_breeze ? 1.1 : 1) * delta);
     if (this._p_sitting) {
       let any_key = false;
@@ -2106,6 +2217,9 @@ export class Peacehaven extends Node3D {
       }
       this._p_sprinting = Input.is_key_pressed(KEY_SHIFT) && !this._p_guarding;
       let spd = this._p_sprinting ? 5.6 : 3.6;
+      if (this._sword_draw_t > 0 || this._sword_sheathe_t > 0) {
+        spd *= 0.30;
+      }
       if (this._p_slow_t > 0) { // dính tơ nhện
         this._p_slow_t -= delta;
         spd *= 0.5;
@@ -2167,7 +2281,9 @@ export class Peacehaven extends Node3D {
   }
 
   _update_player_anim(delta) {
-    if (this._slash_t > 0 && this._diagonal_tex != null) {
+    if ((this._sword_draw_t > 0 || this._sword_sheathe_t > 0) && this._sword_stance_tex != null) {
+      this._update_sword_stance_frame();
+    } else if (this._slash_t > 0 && this._diagonal_tex != null) {
       KaelDiagonal.play(this._player_spr, this._diagonal_tex, this._strike_dir, this._slash_row, this._slash_t);
     } else if (this._slash_t > 0) {
       if (!$eq(this._player_spr.texture, this._kael_act_tex)) {
@@ -2185,6 +2301,25 @@ export class Peacehaven extends Node3D {
       }
       this._player_spr.flip_h = this._p_face_left;
       this._player_spr.frame_coords = new Vector2i($int(clampf(1 - this._p_dash_t / 0.22, 0, 0.999) * 6), 4);
+    } else if (this._p_sitting && this._kael_ext_tex != null) {
+      if (!$eq(this._player_spr.texture, this._kael_ext_tex)) {
+        this._player_spr.texture = this._kael_ext_tex;
+        this._player_spr.hframes = 12;
+        this._player_spr.vframes = $idiv(this._kael_ext_tex.get_height(), 128);
+      }
+      this._player_spr.flip_h = false;
+      this._p_anim_t += delta * 4;
+      this._player_spr.frame_coords = new Vector2i($int(floor(this._p_anim_t)) % 12, Schedule.act_row('sit', 0));
+    } else if (this._sword_drawn && this._sword_stance_tex != null) {
+      if (!$eq(this._player_spr.texture, this._sword_stance_tex)) {
+        this._player_spr.texture = this._sword_stance_tex;
+        this._player_spr.hframes = 8;
+        this._player_spr.vframes = 32;
+      }
+      this._player_spr.flip_h = false;
+      const d8 = ((this._p_dir_idx % 8) + 8) % 8;
+      this._p_anim_t += delta * (this._p_moving ? (this._p_sprinting ? 16.5 : 11.5) : 5.5);
+      this._player_spr.frame_coords = new Vector2i($int(floor(this._p_anim_t)) % 8, (this._p_moving ? 24 : 16) + d8);
     } else if (this._p_moving && this._p_sprinting && this._kael_ext_tex != null) {
       // v0.94: chạy 8 hướng (sheet ext hàng 0-7), có pha bay & đổ người về trước
       if (!$eq(this._player_spr.texture, this._kael_ext_tex)) {
@@ -2195,15 +2330,6 @@ export class Peacehaven extends Node3D {
       this._player_spr.flip_h = false;
       this._p_anim_t += delta * 19;
       this._player_spr.frame_coords = new Vector2i($int(floor(this._p_anim_t)) % 12, this._p_dir_idx);
-    } else if (this._p_sitting && this._kael_ext_tex != null) {
-      if (!$eq(this._player_spr.texture, this._kael_ext_tex)) {
-        this._player_spr.texture = this._kael_ext_tex;
-        this._player_spr.hframes = 12;
-        this._player_spr.vframes = $idiv(this._kael_ext_tex.get_height(), 128);
-      }
-      this._player_spr.flip_h = false;
-      this._p_anim_t += delta * 4;
-      this._player_spr.frame_coords = new Vector2i($int(floor(this._p_anim_t)) % 12, Schedule.act_row('sit', 0));
     } else {
       if (!$eq(this._player_spr.texture, this._kael_walk_tex)) {
         this._player_spr.texture = this._kael_walk_tex;

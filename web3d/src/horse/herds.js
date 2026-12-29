@@ -142,7 +142,7 @@ export class Taming {
     this.hard = Math.max(0.55, (w.herd.def.buck ?? w.herd.def.hard) * (w.info.lead ? 1.12 : 1) - w.calm * 0.14); this.done = 0; this.x = w.x; this.z = w.z; this.turn = 1.2; this.a = rnd(0, 6.28); this.v = 2;
     this.spr = new HorseSprite(H.root, w.info.coat, { set: 'wild', rider: 'kael', scale: w.info.lead ? 1.08 : 1 });
     const { h } = H, p = h._player.position;
-    p.x = w.x; p.y = w.y; p.z = w.z; h._player_spr.visible = false; h._player.velocity = new Vector3(0, 0, 0);
+    p.x = w.x; p.y = w.y; p.z = w.z; h._sheathe_sword?.(true); h._player_spr.visible = false; h._player.velocity = new Vector3(0, 0, 0);
     this.off = h._cam_offset.copy(); h._cam_offset = new Vector3(this.off.x, this.off.y * 0.8, this.off.z * 0.8);
     horseSound('neigh', 1);
     if (!g('tip', false)) { s('tip', true); H.hud.note('A / D: ghì ngược phía ngựa quật, giữ kim ở giữa', 6); }
