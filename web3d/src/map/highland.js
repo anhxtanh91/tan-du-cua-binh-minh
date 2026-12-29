@@ -12,6 +12,7 @@ import { key } from './gridkey.js';
 import { unpack } from './pack.js';
 import { belts, home, layout } from './rings.js';
 import { inlet, seaside } from './south.js';
+import { terraces } from './terraces.js';
 import { BARE, CELL, coat, cover } from './terrain.js';
 import { PLANS } from './towns.js';
 import { curve, reach } from './turn.js';
@@ -225,15 +226,23 @@ export function raise(d) {
     const sheer = surf[k] < 14; if (e <= R + 8) { crag[k] = e <= R ? 2 : sheer ? 3 : 1; out[k] = top + (out[k] - top) * clamp((e - R) / (sheer ? 2.5 : 7), 0, 1); }
   }
 
-  // chỉ mỏm cao mới có vách đứng, còn lại là sườn thoải: việc chặn đường để cho đồi
+  // cả khu, cả thành phố lên cốt 1, 2, 3 (terraces.js); cảng thì phải ngang mặt biển nên đứng nguyên
+  const keep = new Uint8Array(N); for (const { x, z, q } of mounds) for (let k = 0; k < N; k++) if (Math.hypot(X(k) - x, Z(k) - z) < q.r + 22) keep[k] = 1;
+  for (const { x, z } of L.herds) keep[cell(x, z)] = 1;
+  for (const t of d.towns ?? []) if (PLANS[t.id].bay || t.id === 'aethelport') keep[cell(t.x, t.z)] = 1;
+  const shelf = terraces(out, L, d, { ban: (k) => wet[k] || sea[k] || rock[k] || hill[k] || cross[k], stay: (k) => keep[k] || turf[k] || race[k] || home(X(k), Z(k)), way: (k) => road[k] });
+
+  // vách đứng chỉ có ở mỏm cao và mép các mặt bằng, còn lại là sườn thoải: việc chặn đường để cho đồi
   const E = Float32Array.from({ length: N }, (_, k) => (crag[k] ? 0.07 : 0.5));
   blur(E, 1);
+  for (let k = 0; k < N; k++) if (shelf.S[k] > -98) E[k] = 0.07 + 0.43 * shelf.ramp[k];
   for (const { q, x, z } of mounds) for (let k = 0; k < N; k++) if (surf[k] < 14 && Math.hypot(X(k) - x, Z(k) - z) < q.r + 16) E[k] = 0.5;
   const g = [];
   for (let k = 0; k < N; k++) g.push(Math.round(out[k] * 256));
   for (let k = 0; k < N; k++) g.push(Math.round(clamp(E[k], 0.03, 0.5) * 100));
-  for (let k = 0; k < N; k++) g.push(0);
-  return Object.defineProperty({ v: 1, grid: GRID, views: mounds.map(({ q, x, z }) => ({ id: q.id, x, z, r: q.r })), relief: g }, 'log', { value: { clash, pinch, mounds, trails, L } });
+  for (let k = 0; k < N; k++) g.push(Math.round(shelf.U[k] * 20));
+  for (let k = 0; k < N; k++) g.push(Math.round((shelf.V[k] - shelf.U[k]) * 20));
+  return Object.defineProperty({ v: 1, grid: GRID, views: mounds.map(({ q, x, z }) => ({ id: q.id, x, z, r: q.r })), relief: g }, 'log', { value: { clash, pinch, mounds, trails, L, shelf } });
 }
 
 /** Phần thêm vào bản đồ: cao thấp, lối leo, đồ trên các mỏm và đường mòn dẫn tới. */
@@ -248,9 +257,9 @@ export function plan(d) {
     l.splice(0, 6, [t[0] + ((x - t[0]) / far) * go, t[1] + ((z - t[1]) / far) * go], t, ...[0.3, 0, -0.3, -0.5].map((k) => [cx + dx * L * k, cz + dz * L * k]), [cx - dx * (L / 2 + 3), cz - dz * (L / 2 + 3)]);
   }
   for (const o of objects) { o.x = Math.round(o.x * 100) / 100; o.z = Math.round(o.z * 100) / 100; }
-  const ring = belts(data.log.L, d, { climbs: [...objects, ...(d.objects ?? [])].filter((o) => isClimb(o.p)).map((o) => ({ x: o.x, z: o.z, r: span(o).L / 2 + 3 })), trails, views: data.views });
+  const ring = belts(data.log.L, d, { climbs: [...objects, ...(d.objects ?? [])].filter((o) => isClimb(o.p)).map((o) => ({ x: o.x, z: o.z, r: span(o).L / 2 + 3 })), trails, views: data.views, shelf: data.log.shelf });
   if (ring.shut.length) console.warn('khu không có đường tới', ring.shut);
-  return Object.defineProperty({ relief: data, objects: [...objects, ...ring.trees], hills: ring.hills, trails: trails.map((l) => l.map((p) => p.map((v) => Math.round(v * 10) / 10))) }, 'ring', { value: ring });
+  return Object.defineProperty({ relief: data, objects: [...objects, ...ring.trees], hills: ring.hills, trails: trails.map((l) => l.map((p) => p.map((v) => Math.round(v * 10) / 10))) }, 'ring', { value: { ...ring, shelf: data.log.shelf } });
 }
 /** Ghép phần thêm p của plan() vào bản đồ d. */
 export function settleRelief(d, p = plan(d)) {
@@ -287,5 +296,6 @@ export function settleRelief(d, p = plan(d)) {
     return m > mom?.r - 3 && m < mom?.r + 5 ? { ...o, x: mom.x + ((o.x - mom.x) * (mom.r - 3)) / m, z: mom.z + ((o.z - mom.z) * (mom.r - 3)) / m } : o;
   };
   const old = (d.objects ?? []).map((o) => (!mom || !o.p.startsWith('xây:') || Math.hypot(o.x - mom.x, o.z - mom.z) > 22 ? o : o.p === 'xây:hải đăng' ? { ...o, p: 'xây:hải đăng lớn' } : pull(o)));
-  return { ...d, cao: 2, hills: p.hills, spawns: mom ? (d.spawns ?? []).map(pull) : d.spawns, relief: p.relief, terrain: { ...d.terrain, a }, objects: [...old, ...p.objects] };
+  const off = (o) => o.p.startsWith('spr:') && o.x * o.z !== 0 && !home(o.x, o.z) && relief.steep(o.x, o.z);      // cây đá cũ kẹt giữa vách
+  return { ...d, cao: 2, hills: p.hills, spawns: mom ? (d.spawns ?? []).map(pull) : d.spawns, relief: p.relief, terrain: { ...d.terrain, a }, objects: [...old.filter((o) => !off(o)), ...p.objects] };
 }
