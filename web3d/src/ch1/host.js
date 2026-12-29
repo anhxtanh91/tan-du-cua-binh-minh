@@ -2,7 +2,7 @@
 import { Matrix4 } from 'three';
 import { Peacehaven } from './peacehaven.js';
 import {
-  Camera3D, CharacterBody3D, Color, Environment, GdNode, InputEventKey, InputEventMouseButton, KEY_E, KEY_Q, Node3D, OmniLight3D, Sprite3D, Vector2, Vector3, $add, $sub, Dict, smoothstep,
+  Camera3D, CharacterBody3D, Color, Environment, GdNode, InputEventKey, InputEventMouseButton, KEY_E, KEY_Q, Node3D, OmniLight3D, Sprite3D, Vector2, Vector3, $add, $sub, Dict, load, smoothstep,
 } from './gd.js';
 import { flip3, flipX } from '../map/flip.js';
 import { SaveManager } from './saveManager.js';
