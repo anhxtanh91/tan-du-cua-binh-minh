@@ -14,7 +14,7 @@ export const SEA = 1.2;                      // mặt nước thấp hơn mặt 
 export const WORLD = { x0: -330, x1: 270, z0: -270, z1: 270 };
 /** Vòng tường: nửa rộng a, nửa sâu b, vát góc c; low/high: cao độ đất ngoài và trong; hai vòng trong nằm trên nền đắp cao. */
 export const RINGS = [
-  { kind: 'ngoài', a: 182.5, b: 212, c: 60, low: 0, high: 0, base: 0, gates: { N: 'Cổng Bắc', E: 'Cổng Đông', S: 'Cổng Nam', W: 'Cổng Cảng' } },
+  { kind: 'ngoài', a: 182.5, b: 212, c: 60, low: 0, high: 0, base: 0, gates: { N: 'Cổng Bắc', E: 'Cổng Tây', S: 'Cổng Nam', W: 'Cổng Cảng' } },
   { kind: 'giữa', a: 112.5, b: 118, c: 38, low: 0, high: 2.4, base: 1, gates: { N: 'Cổng Học Giả', E: 'Cổng Thợ Cả', S: 'Cổng Chợ', W: 'Cổng Bạc' } },
   { kind: 'trong', a: 58.5, b: 60, c: 20, low: 2.4, high: 5.2, base: 3.4, gates: { E: 'Cổng Hoa Hồng', S: 'Cổng Vua', W: 'Cổng Bách Hợp' } },
 ];
@@ -98,7 +98,7 @@ export function district(x, z) {
   if (ringDist(2, x, z) <= 0) return 'Hoàng Thành';
   if (ringDist(1, x, z) <= 0) return z > 56 ? 'Quảng Trường Chợ Lớn' : z < -56 ? 'Phố Học Giả' : x < CX ? 'Phố Ngân Hàng' : 'Phố Thợ Cả';
   const s = quarter(x, z);
-  return { ổ: 'Khu Ổ Chuột', cảng: 'Phố Bến Tàu', thợ: 'Khu Thợ Thuyền', đông: 'Xóm Chợ Đông' }[s];
+  return { ổ: 'Khu Ổ Chuột', cảng: 'Phố Bến Tàu', thợ: 'Khu Thợ Thuyền', đông: 'Xóm Chợ Tây' }[s];
 }
 /** Các khu vòng ngoài đan vào nhau: mỗi điểm thuộc về hạt gần nhất, ranh giới lượn sóng; càng sát vòng giữa càng là phố thợ. */
 const SEEDS = [

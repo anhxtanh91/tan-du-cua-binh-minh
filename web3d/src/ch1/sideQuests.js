@@ -521,7 +521,7 @@ export class SideQuests extends GdObject {
       if (this.st('sq01') === 0) {
         await this._sq01_scene1();
       } else if (this.st('sq01') === 1) {
-        await this.h._say([['Thợ rèn Garan', 'Sâu ở phía Đông Rừng Dawnlight... hốc đá phát sáng... Xin ngươi, hãy nhanh lên.']]);
+        await this.h._say([['Thợ rèn Garan', 'Sâu ở phía Tây Rừng Dawnlight... hốc đá phát sáng... Xin ngươi, hãy nhanh lên.']]);
       } else if (this.st('sq01') === 2) {
         await this._sq01_return();
       }
@@ -587,9 +587,9 @@ export class SideQuests extends GdObject {
     this.h._face_each_other('garan_home');
     await this.h._say([['Thợ rèn Garan', 'Người lạ... ngươi mang kiếm, lại đi ra vào từ phía Rừng Dawnlight. Làm ơn giúp ta... Toby dính sương độc từ Vết Nứt Balance hai đêm rồi. Trong làng này không ai còn thuốc cứu nổi nữa!']]);
     let k = await this._choose(['Ta phải tìm thứ gì để cứu thằng bé?', 'Độc của Vết Nứt Balance không dễ giải đâu...']);
-    await this.h._say([['Kael', k === 0 ? 'Ta phải tìm thứ gì để cứu thằng bé?' : 'Độc của Vết Nứt Balance không dễ giải đâu...'], ['Thợ rèn Garan', 'Ta nghe các cụ ngày xưa kể... sâu ở phía Đông Rừng Dawnlight có một hốc đá phát sáng, nơi Đá Tâm Dương cắm sâu vào rễ cây cổ thụ. Chỉ cần hơi ấm của viên đá đó là trung hòa được độc tố Hư Không. Xin ngươi... ta không thể mất cả con trai mình được!']]);
+    await this.h._say([['Kael', k === 0 ? 'Ta phải tìm thứ gì để cứu thằng bé?' : 'Độc của Vết Nứt Balance không dễ giải đâu...'], ['Thợ rèn Garan', 'Ta nghe các cụ ngày xưa kể... sâu ở phía Tây Rừng Dawnlight có một hốc đá phát sáng, nơi Đá Tâm Dương cắm sâu vào rễ cây cổ thụ. Chỉ cần hơi ấm của viên đá đó là trung hòa được độc tố Hư Không. Xin ngươi... ta không thể mất cả con trai mình được!']]);
     this.set_st('sq01', 1);
-    this.h._toast('Nhiệm vụ phụ mới: Trái Tim Rừng Dawnlight — tìm Đá Tâm Dương ở phía Đông Rừng Dawnlight');
+    this.h._toast('Nhiệm vụ phụ mới: Trái Tim Rừng Dawnlight — tìm Đá Tâm Dương ở phía Tây Rừng Dawnlight');
     this.h._sync_hud();
   }
 
@@ -827,7 +827,7 @@ export class SideQuests extends GdObject {
     if (this._has_clue('footprints') && this._has_clue('well_edge') && this._has_clue('letter') && this.st('sq02') === 1) {
       this.set_st('sq02', 2);
       await this.h._say([['Kael', 'Julian đã thất hẹn... Clara đến một mình giữa đêm, bị toán cướp làm nhục rồi lao xuống giếng tự vẫn, hóa thành oán linh.']]);
-      this.h._toast('Lần theo dấu giày đinh tới trại cướp (phía Tây giếng), hoặc chờ tới đêm 20:00–04:00 tại giếng hoang.');
+      this.h._toast('Lần theo dấu giày đinh tới trại cướp (phía Đông giếng), hoặc chờ tới đêm 20:00–04:00 tại giếng hoang.');
     }
   }
 
@@ -917,20 +917,20 @@ export class SideQuests extends GdObject {
   async _sq03_bram() {
     let s = this.st('sq03');
     if (s === 0 && !this.h._is_night) {
-      await this.h._say([['Thương nhân Bramwell', 'Kho thóc chung của làng bị chuột phá và sương đêm làm mốc sạch rồi. Ngoài đoạn đường mòn phía Tây Rừng Dawnlight có một chiếc xe chở hàng bị lật — mang về đây 3 bao hạt giống trên đó, ta trả ngươi 150 Vàng.']]);
+      await this.h._say([['Thương nhân Bramwell', 'Kho thóc chung của làng bị chuột phá và sương đêm làm mốc sạch rồi. Ngoài đoạn đường mòn phía Đông Rừng Dawnlight có một chiếc xe chở hàng bị lật — mang về đây 3 bao hạt giống trên đó, ta trả ngươi 150 Vàng.']]);
       this.set_st('sq03', 1);
-      this.h._toast('Nhiệm vụ phụ mới: Kho Lương Thực Mùa Đông — tìm chiếc xe lật trên đường mòn phía Tây Rừng Dawnlight');
+      this.h._toast('Nhiệm vụ phụ mới: Kho Lương Thực Mùa Đông — tìm chiếc xe lật trên đường mòn phía Đông Rừng Dawnlight');
       this.h._sync_hud();
       return true;
     }
     if (s === 1) {
-      await this.h._say([['Thương nhân Bramwell', '3 bao hạt giống trên chiếc xe lật ở đường mòn phía Tây. Ta vẫn trả 150 Vàng.']]);
+      await this.h._say([['Thương nhân Bramwell', '3 bao hạt giống trên chiếc xe lật ở đường mòn phía Đông. Ta vẫn trả 150 Vàng.']]);
       return true;
     }
     if (s === 2) {
       if ($t(SaveManager.g('ch01_side/sq03_early', false))) {
         SaveManager.s('ch01_side/sq03_early', false);
-        await this.h._say([['Thương nhân Bramwell', 'Kho thóc chung của làng bị chuột phá và sương đêm làm mốc sạch rồi. Ngoài đoạn đường mòn phía Tây có một chiếc xe chở hàng bị lật... Ngươi vừa đi lối đó về phải không? 3 bao hạt giống trên xe thì sao?']]);
+        await this.h._say([['Thương nhân Bramwell', 'Kho thóc chung của làng bị chuột phá và sương đêm làm mốc sạch rồi. Ngoài đoạn đường mòn phía Đông có một chiếc xe chở hàng bị lật... Ngươi vừa đi lối đó về phải không? 3 bao hạt giống trên xe thì sao?']]);
       }
       if (this.sq('sq03') === 'SEIZED_GRAIN') {
         SaveManager.take_item('item_vance_grain_sacks');
@@ -1417,7 +1417,7 @@ export class SideQuests extends GdObject {
       parts.push('Dấu Sắt Bên Suối: ' + ['', 'Tìm giáp', 'Hạ quái', 'Gặp Haldor', 'xong'][this.st('sq06')]);
     }
     if (this.st('sq05') > 0) {
-      parts.push('Mật Đen: ' + ['', 'Theo ong qua cổng Đông', 'Về vườn ong', 'xong'][this.st('sq05')]);
+      parts.push('Mật Đen: ' + ['', 'Theo ong qua cổng Tây', 'Về vườn ong', 'xong'][this.st('sq05')]);
     }
     return 'Nhiệm vụ phụ — ' + parts.join(' | ');
   }
@@ -1496,7 +1496,7 @@ export class SideQuests extends GdObject {
   }
 
   region_name(z) {
-    return new Dict({ blades: 'Tiệm vũ khí • Lưỡi Ưng', coats: 'Tiệm áo giáp • Chỉ Bạc', garan_house: 'Nhà Thợ Rèn Garan', grove: 'Khu Rừng Thiêng · Rừng Dawnlight', well: 'Giếng Cổ Bìa Nam · Rừng Dawnlight', camp: 'Trại Cướp Rừng · Rừng Dawnlight', wagon: 'Đường Mòn Phía Tây · Rừng Dawnlight' }).get(z, '');
+    return new Dict({ blades: 'Tiệm vũ khí • Lưỡi Ưng', coats: 'Tiệm áo giáp • Chỉ Bạc', garan_house: 'Nhà Thợ Rèn Garan', grove: 'Khu Rừng Thiêng · Rừng Dawnlight', well: 'Giếng Cổ Bìa Nam · Rừng Dawnlight', camp: 'Trại Cướp Rừng · Rừng Dawnlight', wagon: 'Đường Mòn Phía Đông · Rừng Dawnlight' }).get(z, '');
   }
 
   async _trade_talk(blade) {

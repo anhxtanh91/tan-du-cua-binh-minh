@@ -91,7 +91,7 @@ export const deep = (x, z) => shore(x, z) > WADE && floor(x, z, 0.12) === null;
 export function district(x, z) {
   if (shore(x, z) < 1 && floor(x, z) === null) return 'Bãi Thuyền';
   const d = DECKS.reduce((m, q) => { const e = Math.hypot(Math.max(0, Math.abs(x - q.x) - q.w / 2), Math.max(0, Math.abs(z - q.z) - q.d / 2)); return e < m[1] ? [q, e] : m; }, [null, 1e9])[0];
-  return { chợ: 'Chợ Nổi Bến Gió', bến: 'Bến Cá', giữa: 'Sàn Giữa Làng', trên: 'Xóm Sàn Cao', đông: 'Xóm Đông', tây: 'Xóm Tây' }[d.zone];
+  return { chợ: 'Chợ Nổi Bến Gió', bến: 'Bến Cá', giữa: 'Sàn Giữa Làng', trên: 'Xóm Sàn Cao', đông: 'Xóm Tây', tây: 'Xóm Đông' }[d.zone];
 }
 
 // ------------------------------------------------------------ lập làng

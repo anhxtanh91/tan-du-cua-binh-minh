@@ -196,7 +196,7 @@ export const publish = (c) => c.scene(async () => {
   await c.say([BRAM, 'Người đâu! Tống cổ Doran ra khỏi cổng. Từ hôm nay bến này không có chỗ cho hắn!'], [DORAN, 'Ngoài đó toàn sương với quái... Corwin, ta với ngươi uống với nhau mười năm rồi mà!'], ['', 'Cổng khép lại sau lưng Doran. Tiếng đập cửa kéo dài tới nửa đêm thì im hẳn.']);
   S.take_item('item_fleet_manifest');
   await c.black(() => { D.acting = false; end(c, 'sổ', 3, 'RETURNED_MANIFEST_PUBLIC', 'Mảnh Vỡ Của Con Tàu Đắm'); });
-  await c.say([BRAM, 'Nghe chuyện sỏi thay thuốc xong, nửa đội gác bỏ về. Từ nay cổng này đêm nào cũng thiếu người. Chòi của Doran ở cuối cầu phía đông, còn gì thì ngươi cứ lấy.']);
+  await c.say([BRAM, 'Nghe chuyện sỏi thay thuốc xong, nửa đội gác bỏ về. Từ nay cổng này đêm nào cũng thiếu người. Chòi của Doran ở cuối cầu phía tây, còn gì thì ngươi cứ lấy.']);
 });
 
 // ------------------------------------------------------------ 4. Lời Hứa Với Biển Sâu

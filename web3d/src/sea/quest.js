@@ -14,11 +14,11 @@ export const TALE = { NOTE: 0, ASK: 1, GOLD: 2, DEBT: 3, BELL: 4, SAIL: 5, HUNT:
 const TELL = {
   [TALE.NOTE]: 'Xưởng đã mở. Móc Sắt đánh rơi một túi da trên bãi cát trước xưởng, nhặt lên xem.',
   [TALE.ASK]: 'Đưa mảnh giấy của Móc Sắt cho Torvin xem.',
-  [TALE.GOLD]: 'Đánh chìm tàu của Răng Vàng ở Khơi Đông, vớt cuốn sổ nợ trong rương của hắn.',
+  [TALE.GOLD]: 'Đánh chìm tàu của Răng Vàng ở Khơi Tây, vớt cuốn sổ nợ trong rương của hắn.',
   [TALE.DEBT]: 'Mang cuốn sổ nợ về cho Torvin.',
-  [TALE.BELL]: 'Đào cái chuông của Sao Mai ở bãi cát phía tây bắc xưởng, chỗ bọn cướp từng đốt lửa.',
+  [TALE.BELL]: 'Đào cái chuông của Sao Mai ở bãi cát phía đông bắc xưởng, chỗ bọn cướp từng đốt lửa.',
   [TALE.SAIL]: 'Mang cái chuông tới cho bà Mộc Miên ở chân cầu ván vào làng.',
-  [TALE.HUNT]: 'Treo cờ sao, ra Biển Sương Đông tìm Hắc Kình.',
+  [TALE.HUNT]: 'Treo cờ sao, ra Biển Sương Tây tìm Hắc Kình.',
   [TALE.HOME]: 'Về xưởng, kể lại cho Torvin và bà Mộc Miên.',
 };
 /** Việc đang phải làm, cho nhật ký. */
@@ -31,7 +31,7 @@ export function seaQuest() {
   }
   if (!st) return g('heard', false) ? { name: CHAIN, text: 'Ông cụ đóng tàu ở bãi thuyền phía nam Bến Thuyền Gió đang cần người giúp.' } : null;
   return { name: CHAIN, text: {
-    [STEP.WOOD]: `Đánh đuổi toán cướp biển ở bãi cát phía tây bắc xưởng, lấy lại gỗ sồi (${n}/${WOOD.length}).`,
+    [STEP.WOOD]: `Đánh đuổi toán cướp biển ở bãi cát phía đông bắc xưởng, lấy lại gỗ sồi (${n}/${WOOD.length}).`,
     [STEP.BRING]: 'Mang gỗ sồi về cho Torvin ở xưởng.',
     [STEP.CLOTH]: g('met', false) ? (n < CLOTH.length ? `Gom các cuộn vải buồm bị gió thổi lên các sàn tre của làng (${n}/${CLOTH.length}).` : 'Mang vải buồm về cho bà Mộc Miên ở chân cầu ván vào làng.') : 'Gặp bà Mộc Miên, thợ may buồm ở chân cầu ván vào làng.',
     [STEP.SEWN]: 'Báo với Torvin là buồm đã xong.',

@@ -77,17 +77,17 @@ export const HERDS = [
  */
 const rare = (id, coat, name, speed, stam, trait, hard, buck, when, spots) => ({ id, name, rare: true, n: 1, hard, buck, when, spots, lead: { name, coat, speed, stam, trait, rare: true } });
 export const RARES = [
-  rare('dao', 'đào', 'Anh Đào', 76, 74, 'quấn', 1.7, 1.6, null, [[96, -912, 'bìa rừng tây bắc Sylvalen'], [-30, -1010, 'đồng cỏ phía bắc Sylvalen'], [292, -996, 'bờ tây Hồ Sương']]),
-  rare('suong', 'nguyệt', 'Nguyệt Ảnh', 78, 82, 'điềm', 1.75, 1.65, 'đêm', [[270, -1180, 'Bãi Trăng, tây bắc Hồ Sương'], [52, -1202, 'đồng cỏ bên kia sông, đông bắc Hồ Sương'], [430, -1314, 'chân núi, xa về phía tây bắc Hồ Sương']]),
-  rare('ngoc', 'ngọc', 'Thanh Ngọc', 78, 86, 'ham', 1.8, 1.7, null, [[1132, -922, 'phía tây bắc kinh đô Aurelia'], [1188, -1132, 'bờ tây bắc Hồ Gương'], [922, -894, 'ngoài cổng bắc kinh đô, về phía Dawnlight']]),
-  rare('kim', 'kim', 'Kim Dương', 84, 76, 'gan', 1.85, 1.75, 'sớm', [[548, -748, 'đồng cỏ đông bắc Quán Ngã Ba'], [730, -706, 'giữa Quán Ngã Ba và Aurelia'], [674, -468, 'phía nam Quán Ngã Ba']]),
-  rare('loi', 'lôi', 'Lôi Vũ', 88, 74, 'nóng', 1.95, 1.8, 'mưa', [[412, -114, 'đồng cỏ phía bắc Làng Lúa Vàng'], [496, 40, 'phía tây Làng Lúa Vàng'], [664, -296, 'đồng cỏ giữa Dawnlight và Aurelia']]),
-  rare('hoa', 'lửa', 'Hỏa Vân', 90, 80, 'nóng', 2.05, 1.88, null, [[1462, -1482, 'phía nam Ngã Rẽ Khaz-Rûn'], [1280, -1552, 'phía đông Ngã Rẽ Khaz-Rûn'], [1644, -1412, 'phía tây nam Ngã Rẽ Khaz-Rûn']]),
-  rare('sao', 'sao', 'Tinh Vân', 90, 88, 'điềm', 2.15, 1.95, 'đêm', [[2454, -842, 'phía đông Chốt Lính Aethelport'], [2580, -954, 'phía bắc Chốt Lính Aethelport'], [2300, -1108, 'thảo nguyên đông bắc Chốt Lính Aethelport']]),
+  rare('dao', 'đào', 'Anh Đào', 76, 74, 'quấn', 1.7, 1.6, null, [[96, -912, 'bìa rừng đông bắc Sylvalen'], [-30, -1010, 'đồng cỏ phía bắc Sylvalen'], [292, -996, 'bờ đông Hồ Sương']]),
+  rare('suong', 'nguyệt', 'Nguyệt Ảnh', 78, 82, 'điềm', 1.75, 1.65, 'đêm', [[270, -1180, 'Bãi Trăng, đông bắc Hồ Sương'], [52, -1202, 'đồng cỏ bên kia sông, tây bắc Hồ Sương'], [430, -1314, 'chân núi, xa về phía đông bắc Hồ Sương']]),
+  rare('ngoc', 'ngọc', 'Thanh Ngọc', 78, 86, 'ham', 1.8, 1.7, null, [[1132, -922, 'phía đông bắc kinh đô Aurelia'], [1188, -1132, 'bờ đông bắc Hồ Gương'], [922, -894, 'ngoài cổng bắc kinh đô, về phía Dawnlight']]),
+  rare('kim', 'kim', 'Kim Dương', 84, 76, 'gan', 1.85, 1.75, 'sớm', [[548, -748, 'đồng cỏ tây bắc Quán Ngã Ba'], [730, -706, 'giữa Quán Ngã Ba và Aurelia'], [674, -468, 'phía nam Quán Ngã Ba']]),
+  rare('loi', 'lôi', 'Lôi Vũ', 88, 74, 'nóng', 1.95, 1.8, 'mưa', [[412, -114, 'đồng cỏ phía bắc Làng Lúa Vàng'], [496, 40, 'phía đông Làng Lúa Vàng'], [664, -296, 'đồng cỏ giữa Dawnlight và Aurelia']]),
+  rare('hoa', 'lửa', 'Hỏa Vân', 90, 80, 'nóng', 2.05, 1.88, null, [[1462, -1482, 'phía nam Ngã Rẽ Khaz-Rûn'], [1280, -1552, 'phía tây Ngã Rẽ Khaz-Rûn'], [1644, -1412, 'phía đông nam Ngã Rẽ Khaz-Rûn']]),
+  rare('sao', 'sao', 'Tinh Vân', 90, 88, 'điềm', 2.15, 1.95, 'đêm', [[2454, -842, 'phía tây Chốt Lính Aethelport'], [2580, -954, 'phía bắc Chốt Lính Aethelport'], [2300, -1108, 'thảo nguyên tây bắc Chốt Lính Aethelport']]),
   rare('bang', 'băng', 'Băng Tuyết', 82, 82, 'điềm', 1.85, 1.75, 'đêm', [[210, -1210, 'bờ bắc Bãi Trăng'], [122, -1111, 'đồng cỏ phía bắc Hồ Sương'], [350, -1290, 'thảo nguyên lạnh đông bắc Hồ Sương']]),
   rare('hongngoc', 'hồng_ngọc', 'Hồng Ngọc', 88, 78, 'nóng', 2.0, 1.85, null, [[1530, -1420, 'thảo nguyên nam Khaz-Rûn'], [1378, -1510, 'phía tây nam Khaz-Rûn'], [1715, -1361, 'đồng cỏ đông nam Khaz-Rûn']]),
-  rare('cucquang', 'cực_quang', 'Cực Quang', 86, 86, 'điềm', 2.05, 1.9, 'đêm', [[1073, -951, 'đồng cỏ tây bắc Aurelia'], [1203, -1097, 'bờ đông Hồ Gương'], [880, -950, 'đồi cỏ bắc Aurelia']]),
-  rare('buomdem', 'bướm_đêm', 'Mộng Điệp', 80, 80, 'quấn', 1.8, 1.7, 'đêm', [[180, -590, 'đồng cỏ nam Trường Đua Dawnlight'], [360, -230, 'cánh đồng bắc Lúa Vàng'], [610, -420, 'bờ tây Đồng Cỏ Ven Hồ']]),
+  rare('cucquang', 'cực_quang', 'Cực Quang', 86, 86, 'điềm', 2.05, 1.9, 'đêm', [[1073, -951, 'đồng cỏ đông bắc Aurelia'], [1203, -1097, 'bờ đông Hồ Gương'], [880, -950, 'đồi cỏ bắc Aurelia']]),
+  rare('buomdem', 'bướm_đêm', 'Mộng Điệp', 80, 80, 'quấn', 1.8, 1.7, 'đêm', [[180, -590, 'đồng cỏ nam Trường Đua Dawnlight'], [360, -230, 'cánh đồng bắc Lúa Vàng'], [610, -420, 'bờ đông Đồng Cỏ Ven Hồ']]),
   rare('phuong', 'phượng_hoàng', 'Phượng Hoàng', 92, 84, 'gan', 2.2, 1.98, 'sớm', [[1201, -253, 'đồng cỏ phía đông Aurelia'], [1870, -900, 'bìa bắc Thảo Nguyên Gió'], [2371, -923, 'thảo nguyên ven biển Aethelport']]),
 ];
 
@@ -114,7 +114,7 @@ export const TRACKS = [
     l: ring(72, (t) => { const r = 60 + 9 * Math.sin(3 * t + 3) + 5 * Math.sin(5 * t + 6); return [80 + Math.cos(t) * r * 1.2, -1028 + Math.sin(t) * r]; }),
     host: { name: 'Thợ săn Yrsa', sheet: 'ranger', x: 159.5, z: -1021, say: 'Đường rừng không có rào chắn, chỉ có thân cây đổ. Không biết nhảy thì đừng ghi danh.' } },
   // hình hạt đậu: đoạn thẳng dài trước khán đài hoàng gia, phía sau thắt vào thành khúc cua đôi
-  { id: 'aurelia', w: 'dua_aurelia', name: 'Trường Đua Hoàng Gia', where: 'đồng cỏ phía đông nam kinh đô Aurelia', half: 5, laps: 2, gold: 1.5,
+  { id: 'aurelia', w: 'dua_aurelia', name: 'Trường Đua Hoàng Gia', where: 'đồng cỏ phía tây nam kinh đô Aurelia', half: 5, laps: 2, gold: 1.5,
     l: move(775, -290, [[0, -32], [24, -32], [48, -32], [66, -26], [75, -10], [73, 8], [62, 22], [46, 27], [30, 23], [14, 14], [0, 11], [-14, 14], [-30, 23], [-46, 27], [-62, 22], [-73, 8], [-75, -10], [-66, -26], [-48, -32], [-24, -32]]),
     yard: { x: 775, z: -290, a: 75, b: 32, gate: [850, -298] }, host: { name: 'Quan ngự mã Lucan', sheet: 'lord', say: 'Bệ hạ cho mở trường đua hoàng gia đón khắp thiên hạ. Khúc cua đôi phía sau quật ngã không ít tay đua giỏi đâu.' } },
   // khúc khuỷu và có rào gỗ phải nhảy
@@ -139,7 +139,7 @@ export const STABLES = [
   { id: 'lua', name: 'Chuồng Ngựa Lúa Vàng', where: 'cạnh ruộng lúa, sát đường bờ nam', x: 408, z: 62, own: ['vàng', 'hạt_dẻ'], keeper: { name: 'Bác giữ ngựa Hob', sheet: 'oldman2', say: 'Rơm ở đây thì khỏi lo, cả cánh đồng kia là của tụi nó.' } },
   { id: 'bengio', name: 'Chuồng Ngựa Bến Gió', where: 'trên bờ, trước cầu vào bến', x: -61, z: -189, own: ['xám'], keeper: { name: 'Cô giữ ngựa Marta', sheet: 'hanna', say: 'Ngựa không chịu đi trên cầu ván, ai vào bến cũng gửi lại đây cả.' } },
   { id: 'dawnlight', name: 'Chuồng Ngựa Dawnlight', where: 'trước cổng nam', x: 297, z: -291, own: ['nâu_đen', 'hồng'], keeper: { name: 'Người giữ ngựa Osric', sheet: 'farmer', say: 'Ngày trước trạm này có mười hai con chạy thư. Giờ vắng rồi, chuồng còn rộng lắm.' } },
-  { id: 'sylvalen', name: 'Chuồng Ngựa Sylvalen', where: 'ngoài cổng phía tây', x: 128, z: -813, own: ['bạch'], keeper: { name: 'Người giữ ngựa Elowen', sheet: 'ranger', say: 'Tộc Elf không nhốt ngựa. Chúng ở lại vì chúng muốn thế.' } },
+  { id: 'sylvalen', name: 'Chuồng Ngựa Sylvalen', where: 'ngoài cổng phía đông', x: 128, z: -813, own: ['bạch'], keeper: { name: 'Người giữ ngựa Elowen', sheet: 'ranger', say: 'Tộc Elf không nhốt ngựa. Chúng ở lại vì chúng muốn thế.' } },
   { id: 'aurelia', name: 'Chuồng Ngựa Aurelia', where: 'trước Cổng Nam kinh đô', x: 998, z: -298, own: ['bạch', 'huyết'], keeper: { name: 'Mã phu Bertil', sheet: 'porter', say: 'Chuồng của kinh đô, yên cương ngày nào cũng lau. Mời ngài chọn ngựa.' } },
   { id: 'aethelport', name: 'Chuồng Ngựa Aethelport', where: 'bên đường vào cảng', x: 2212, z: -256, own: ['ô', 'nâu_đen'], keeper: { name: 'Lão giữ ngựa Garrick', sheet: 'oldman1', say: 'Xuống tàu mà cần ngựa, lên ngựa mà cần tàu, ai cũng phải qua chỗ lão.' } },
 ];

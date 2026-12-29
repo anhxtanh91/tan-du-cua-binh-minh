@@ -9,7 +9,7 @@ import { SEA, TERRACES, WORLD, deep, district, floor, height, level, makePlan, s
 
 const NAMES = { 'nhà trưởng làng': 'Nhà Trưởng Làng', 'nhà hải đồ': 'Nhà Hải Đồ', 'quán cá nướng': 'Quán Cá Nướng', 'nhà thuốc biển': 'Nhà Thuốc Biển', 'xưởng thuyền': 'Xưởng Thuyền', 'nhà lưới': 'Nhà Lưới' };
 const ABOUT = {
-  'nhà trưởng làng': 'Căn nhà cao nhất làng, đứng trên cái sàn đầu tiên người ta dựng ở đây. Đèn trên chòi không bao giờ tắt.', 'nhà hải đồ': 'Trên da cá phơi khô vẽ chi chít luồng nước. Góc đông bắc để trắng, chỉ ghi hai chữ: nước đen.', 'quán cá nướng': 'Khói cá thơm nức cả sàn. Không có bảng giá, ăn xong thì để lại thứ gì mình có.',
+  'nhà trưởng làng': 'Căn nhà cao nhất làng, đứng trên cái sàn đầu tiên người ta dựng ở đây. Đèn trên chòi không bao giờ tắt.', 'nhà hải đồ': 'Trên da cá phơi khô vẽ chi chít luồng nước. Góc tây bắc để trắng, chỉ ghi hai chữ: nước đen.', 'quán cá nướng': 'Khói cá thơm nức cả sàn. Không có bảng giá, ăn xong thì để lại thứ gì mình có.',
   'nhà thuốc biển': 'Rong khô, muối tro và mật san hô xếp kín kệ. Mùi vừa mặn vừa đắng.', 'xưởng thuyền': 'Ván đang ngâm, nhựa đang đun. Chiếc xuồng dở dang trong kia đã có sẵn tên người nhận.', 'nhà lưới': 'Lưới treo từ xà xuống như mưa. Mỗi nhà một kiểu nút, nhìn nút là biết lưới của ai.',
 };
 const SPOTS = { square: [0, 9.6], beach: [-19, 40], middle: [1, 0.6], chief: [2.4, -15.4], north: [-7, -34], east: [28, 12.4], eastdeck: [29, -1], tower: [45.6, -18.6], docks: [28, 21], pier: [44, 19], west: [-25, 4.6], westdeck: [-24, -8.4], yard: [-42, -17.6], cove: [-46, 8] };
@@ -31,7 +31,7 @@ function water(grp) {
 }
 export const BENGIO = {
   WORLD, TERRACES, height, level, floor, deep, district, makePlan, makePeople, models, more() {}, load() {}, TALK, ABOUT, NAMES, SPOTS, images: PALMS, start: SPOTS.beach, heart: [-19, 40], sea: null, water,
-  LABELS: [['CHỢ NỔI', 0, 10], ['SÀN GIỮA', 1, -4], ['XÓM SÀN CAO', 0, -30], ['XÓM ĐÔNG', 29, -6], ['XÓM TÂY', -26, -6], ['BẾN CÁ', 28, 20], ['BÃI THUYỀN', -26, 38]],
+  LABELS: [['CHỢ NỔI', 0, 10], ['SÀN GIỮA', 1, -4], ['XÓM SÀN CAO', 0, -30], ['XÓM TÂY', 29, -6], ['XÓM ĐÔNG', -26, -6], ['BẾN CÁ', 28, 20], ['BÃI THUYỀN', -26, 38]],
   whole: true,      // nhà nhỏ, thấp: che Kael thì vẫn đứng nguyên, chỉ mờ đi (batch.js)
   hint: 'Bấm M để mở bản đồ làng', F2: 'Trang này chỉ để xem riêng làng, chế độ xây dựng nằm ở bản đồ lớn',
 };

@@ -23,7 +23,7 @@ export const CHART = { w: (LAND.x1 - X0) * K, h: (LAND.z1 + 6 - Z0) * K, k: K / 
 /** Tấm bản đồ khớp chiều với khung hình chơi (soi gương khi mirror.k < 0). */
 export const chartAt = (x, z) => ({ x: (mirror.k < 0 ? LAND.x1 - x : x - X0) * K, y: (z - Z0) * K });
 /** [tên, x, z, cỡ, mức]. */
-const PLACES = [['Dãy Photonic', 860, -1560, 1.1], ['Dãy Photonic', 2500, -1850, 1.1], ['Dãy Iron-Soul', 1540, -600, 1.1], ['Rừng Dawnlight', -84, 2, 1, true], ['Peacehaven', 18.5, -40, 1.15], ['Rừng Blackmist', 90, -1200, 1], ['Sông Photonic', 340, -1000, 0.9], ['Biển Đông', -330, -1300, 1.2], ['Biển Nam', 100, 118, 1, true], ['Biển Tây', 3240, -400, 1.2],
+const PLACES = [['Dãy Photonic', 860, -1560, 1.1], ['Dãy Photonic', 2500, -1850, 1.1], ['Dãy Iron-Soul', 1540, -600, 1.1], ['Rừng Dawnlight', -84, 2, 1, true], ['Peacehaven', 18.5, -40, 1.15], ['Rừng Blackmist', 90, -1200, 1], ['Sông Photonic', 340, -1000, 0.9], ['Biển Tây', -330, -1300, 1.2], ['Biển Nam', 100, 118, 1, true], ['Biển Đông', 3240, -400, 1.2],
   ...XOM.map((h) => [h.name, h.at[0], h.at[1] - 16, 0.8, true]), ...HAMLETS.map((h) => [h.name, h.at[0], h.at[1] - 16, 0.8, true]), ...LAIRS.map((l) => [l.name, l.x, l.z - l.R, 0.8, true]), ...LAKES.map((l) => [l.name, l.x, l.z, 0.8, true]), ...STABLES.map((t) => [t.name, t.x, t.z, 0.8, true])];
 
 /** Chỗ nhỏ trong làng và trong rừng, toạ độ như ngoài thế giới (Peacehaven giữ toạ độ gốc). */

@@ -102,12 +102,12 @@ export class Haldor extends GdObject {
     this.h._face_each_other('haldor');
     const m1 = side.st(KEY);
     if (m1 === 0) {
-      await this.h._say([['Haldor', 'Sống ở biển cả đời, về già tưởng được yên thân bên con suối nhỏ này... vậy mà ngay cả cá ở đây cũng bỏ đi hết rồi.'], ['Kael', 'Chuyện gì đã xảy ra với dòng suối vậy?'], ['Haldor', 'Nhìn dòng nước chảy xuôi ra hướng Bến Cảng kia đi. Sáng nay ta vớt được toàn mảnh giáp sắt rỉ sét trôi dạt vào bờ.'], ['Haldor', 'Không biết ngoài biển hay trên thượng nguồn đang có chuyện gì... Ngươi trẻ khỏe, ra đoạn suối phía Đông kiểm tra giúp ta xem. Coi chừng thứ gì đó đang ẩn dưới đáy nước.']]);
+      await this.h._say([['Haldor', 'Sống ở biển cả đời, về già tưởng được yên thân bên con suối nhỏ này... vậy mà ngay cả cá ở đây cũng bỏ đi hết rồi.'], ['Kael', 'Chuyện gì đã xảy ra với dòng suối vậy?'], ['Haldor', 'Nhìn dòng nước chảy xuôi ra hướng Bến Cảng kia đi. Sáng nay ta vớt được toàn mảnh giáp sắt rỉ sét trôi dạt vào bờ.'], ['Haldor', 'Không biết ngoài biển hay trên thượng nguồn đang có chuyện gì... Ngươi trẻ khỏe, ra đoạn suối phía Tây kiểm tra giúp ta xem. Coi chừng thứ gì đó đang ẩn dưới đáy nước.']]);
       side.set_st(KEY, 1);
       this.update_pieces();
-      this.h._toast('Dấu Sắt Bên Suối • Tìm 3 mảnh giáp phía Đông');
+      this.h._toast('Dấu Sắt Bên Suối • Tìm 3 mảnh giáp phía Tây');
     } else if (m1 === 1 || m1 === 2) {
-      await this.h._say([['Haldor', 'Men theo bờ bên này, về phía Đông. Nhớ để mắt tới những chỗ nước sủi bọt.']]);
+      await this.h._say([['Haldor', 'Men theo bờ bên này, về phía Tây. Nhớ để mắt tới những chỗ nước sủi bọt.']]);
     } else if (m1 === 3) {
       this.hook.hide();
       this.held_plate.show();
@@ -118,7 +118,7 @@ export class Haldor extends GdObject {
       this.hook.show();
       let n = await side._choose(['Cho Haldor xem cả Mảnh Vảy Đen', 'Giấu chiếc vảy, chỉ kể chuyện con quái']);
       if (n === 0) {
-        await this.h._say([['Kael', 'Không chỉ có giáp đâu, tôi còn đánh bắt được thứ này dưới suối.'], ['Haldor', 'Đưa ta coi nào... Á! Nó cắn vào tay ta!'], ['', 'Hai ngón tay Haldor đen lại, mất hết cảm giác. Kael áp tay trái lên, rút phần độc còn lại sang mình.'], ['Haldor', 'Hai ngón này coi như bỏ. Thứ bóng tối ngoài biển đang lan ngược vào đất liền rồi. Ta không cầm gươm được nữa, nhưng ta biết cách sống sót.'], ['Haldor', 'Cầm lấy thứ này đi, khi nào ra tới Bến Cảng, chắc chắn ngươi sẽ cần nó.'], ['Haldor', 'Đừng vào trấn. Ngay trước cổng Dawnlight, rẽ xuống bờ suối rồi men theo rừng về đông. Qua cầu là tới cảng. Hải đăng ở phía đông bến.']]);
+        await this.h._say([['Kael', 'Không chỉ có giáp đâu, tôi còn đánh bắt được thứ này dưới suối.'], ['Haldor', 'Đưa ta coi nào... Á! Nó cắn vào tay ta!'], ['', 'Hai ngón tay Haldor đen lại, mất hết cảm giác. Kael áp tay trái lên, rút phần độc còn lại sang mình.'], ['Haldor', 'Hai ngón này coi như bỏ. Thứ bóng tối ngoài biển đang lan ngược vào đất liền rồi. Ta không cầm gươm được nữa, nhưng ta biết cách sống sót.'], ['Haldor', 'Cầm lấy thứ này đi, khi nào ra tới Bến Cảng, chắc chắn ngươi sẽ cần nó.'], ['Haldor', 'Đừng vào trấn. Ngay trước cổng Dawnlight, rẽ xuống bờ suối rồi men theo rừng về tây. Qua cầu là tới cảng. Hải đăng ở phía tây bến.']]);
       } else {
         await this.h._say([['Kael', 'Chỉ là một con quái sông hoang thôi, tôi xử lý rồi. Chắc đám lính đánh rơi đồ khi đi tuần.'], ['Haldor', 'Ngươi không giỏi nói dối đâu, nhóc ạ. Cả làng uống nước con suối này, vậy mà ngươi giấu ta. Thôi, ta cũng chẳng ép. Ít nhất ngươi đã dọn sạch dòng suối giúp ta. Cầm ít tiền đi đường này.']]);
       }

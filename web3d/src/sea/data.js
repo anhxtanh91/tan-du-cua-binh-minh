@@ -53,7 +53,7 @@ ROAM.push(
   [440, -760, ['xuong', 'mui']], [660, -800, ['buomdo', 'mui']], [380, -960, ['mui', 'mui']], [560, -1080, ['buomdo', 'xuong']], [800, -1010, ['coi', 'buomdo']], [420, -1240, ['buomdo', 'mui']], [700, -1270, ['buomdo', 'buomdo']], [1010, -1230, ['coi', 'buomdo']], [1290, -1180, ['buomdo', 'buomdo', 'mui']],
 );
 /** Tên vùng biển hiện trên hải đồ. */
-export const region = ({ x, z }) => (x > 890 ? (z < -640 ? 'Biển Sương Đông' : 'Khơi Đông') : z < -640 ? 'Vịnh Bắc' : x < 260 ? 'Vịnh Bến Thuyền Gió' : 'Quần đảo Gió Lộng');
+export const region = ({ x, z }) => (x > 890 ? (z < -640 ? 'Biển Sương Tây' : 'Khơi Tây') : z < -640 ? 'Vịnh Bắc' : x < 260 ? 'Vịnh Bến Thuyền Gió' : 'Quần đảo Gió Lộng');
 export const far = (x, z) => x > 890 || z < -640;
 /** Tàu cướp ở khơi xa. */
 export const veteran = (k) => ({ ...k, old: 1, name: `${k.name} dày dạn`, hp: Math.round(k.hp * 1.35), dmg: k.dmg * 1.15, gold: Math.round(k.gold * 1.6) });
