@@ -10,6 +10,7 @@ import { SaveManager, CODEX, ITEM_NAMES } from './saveManager.js';
 import { SHEET, STAGE, drawFish } from './fishMotion.js';
 import { CATCH, FISH, RARITY, caught, cm, hoursText, inBag, placesText, record } from './fishData.js';
 import { CHART, DETAIL, chartAt, lookAt, lookAway } from '../map/chart.js';
+import { mirror } from '../engine/mirror.js';
 
 const TABS = [
   ['map', 'Bản đồ thế giới', 'Xem lục địa Aethelgard và nơi Kael đang đứng.'],
@@ -279,7 +280,7 @@ export class GameMenu {
     g.imageSmoothingQuality = 'high'; g.fillStyle = OPEN_SEA; g.fillRect(0, 0, cv.width, cv.height);      // Kael đứng gần mép thì phần ngoài bản đồ là biển
     g.drawImage(CHART.img, x, y, sw, sh, 0, 0, cv.width, cv.height);
     if (zoom && DETAIL.img) {
-      const D = DETAIL, p = chartAt(D.x + D.w, D.z - D.h), box = [(p.x - x) * k, (p.y - y) * k, D.w * 2 * METRE * k, D.h * 2 * METRE * k];
+      const D = DETAIL, p = chartAt(mirror.k < 0 ? D.x + D.w : D.x - D.w, D.z - D.h), box = [(p.x - x) * k, (p.y - y) * k, D.w * 2 * METRE * k, D.h * 2 * METRE * k];
       g.drawImage(D.img, ...box);
       if (D.roads) { g.globalAlpha = 0.6; g.drawImage(D.roads, ...box); g.globalAlpha = 1; }
     }

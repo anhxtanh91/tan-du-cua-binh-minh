@@ -506,7 +506,7 @@ export class Peacehaven extends Node3D {
     }
     SaveManager.s('hd2d/zone', this.on_coast() ? 'south' : this._cur_zone);
     SaveManager.s('hd2d/region', this.menu_region());
-    SaveManager.s('hd2d/flip', true);
+    SaveManager.s('hd2d/flip', false);
     SaveManager.s('hd2d/pos', [local.x, Math.max(local.y, 0.05), local.z]);
     SaveManager.s('hd2d/minutes', this._minutes);
     SaveManager.s('hd2d/day', GS.day);

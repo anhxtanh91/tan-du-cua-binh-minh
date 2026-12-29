@@ -1,4 +1,5 @@
 // Bản đồ trong game (phím M và bản đồ tròn) chụp thẳng từ thế giới thật, nhìn từ trên xuống giữa trưa: đúng với mọi thứ người chơi đã sửa bằng F2.
+import { mirror } from '../engine/mirror.js';
 import { STABLES } from '../horse/data.js';
 import * as THREE from 'three';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -19,14 +20,14 @@ import { HAMLETS, LAIRS, LAKES } from './realm.js';
 const K = 0.8, NEAR = 2, X0 = LAND.x0, Z0 = LAND.z0 - 6, TILT = Math.PI / 3;       // số điểm một mét của cả tấm và của mảnh quanh người chơi; nghiêng 60 độ để thấy mặt nhà và cây, kéo giãn cho mặt đất đúng tỉ lệ
 /** Tấm bản đồ: w x h điểm, img là canvas, labels: [tên, x, y, cỡ, mức] theo điểm; mức 0 lúc nào cũng hiện, 1 khi phóng to, 2 khi phóng tới tận nơi. */
 export const CHART = { w: (LAND.x1 - X0) * K, h: (LAND.z1 + 6 - Z0) * K, k: K / NEAR, img: null, version: 0, labels: [] };
-/** Tấm bản đồ soi gương trái phải như khung hình chơi: x nhỏ nằm bên phải. */
-export const chartAt = (x, z) => ({ x: (LAND.x1 - x) * K, y: (z - Z0) * K });
+/** Tấm bản đồ khớp chiều với khung hình chơi (soi gương khi mirror.k < 0). */
+export const chartAt = (x, z) => ({ x: (mirror.k < 0 ? LAND.x1 - x : x - X0) * K, y: (z - Z0) * K });
 /** [tên, x, z, cỡ, mức]. */
 const PLACES = [['Dãy Photonic', 860, -1560, 1.1], ['Dãy Photonic', 2500, -1850, 1.1], ['Dãy Iron-Soul', 1540, -600, 1.1], ['Rừng Dawnlight', -84, 2, 1, true], ['Peacehaven', 18.5, -40, 1.15], ['Rừng Blackmist', 90, -1200, 1], ['Sông Photonic', 340, -1000, 0.9], ['Biển Đông', -330, -1300, 1.2], ['Biển Nam', 100, 118, 1, true], ['Biển Tây', 3240, -400, 1.2],
   ...XOM.map((h) => [h.name, h.at[0], h.at[1] - 16, 0.8, true]), ...HAMLETS.map((h) => [h.name, h.at[0], h.at[1] - 16, 0.8, true]), ...LAIRS.map((l) => [l.name, l.x, l.z - l.R, 0.8, true]), ...LAKES.map((l) => [l.name, l.x, l.z, 0.8, true]), ...STABLES.map((t) => [t.name, t.x, t.z, 0.8, true])];
 
-/** Chỗ nhỏ trong làng và trong rừng, toạ độ như ngoài thế giới. */
-const NOOKS = [['Nhà Thờ', 52, -21], ['Nhà Trưởng làng Maren', 32, -12], ['Lò rèn Garan', 47, 6], ['Nhà Garan', 57, 12], ['Tiệm vũ khí Lưỡi Ưng', 29, -30], ['Tiệm áo giáp Chỉ Bạc', 15, -34], ['Bảng thông báo', 36, 1], ['Nghĩa trang', 14, 45],
+/** Chỗ nhỏ trong làng và trong rừng, toạ độ như ngoài thế giới (Peacehaven giữ toạ độ gốc). */
+const NOOKS = [['Nhà Thờ', -14.6, -21], ['Nhà Trưởng làng Maren', 4.4, -12], ['Lò rèn Garan', -9.9, 6], ['Nhà Garan', -19.2, 12], ['Tiệm vũ khí Lưỡi Ưng', 7.2, -30], ['Tiệm áo giáp Chỉ Bạc', 20.5, -34], ['Bảng thông báo', 0.9, 1], ['Nghĩa trang', 22, 45],
   ['Rừng Thiêng', -146, -14], ['Giếng Cổ', -84, 39], ['Vách Đá phía Bắc', -88, -46], ['Lối mòn trong rừng', -39, -44]];
 /** Tên mọi nơi. Khu phố chỉ biết khi thành phố dựng xong, xưởng tàu và đỉnh mỏm khi cảnh dựng xong, nên gọi lại mỗi khi có thêm. */
 function nameAll(ch) {
@@ -47,7 +48,7 @@ const near = { img: null, x: 0, z: 0, w: 0, h: 0 };
 /** Điểm (x, z) trên mảnh chụp gần, chừa r điểm quanh nó: {img, x, y}, hoặc null nếu mảnh không có tới đó. */
 export function nearAt(x, z, r) {
   if (!near.img) return null;
-  const u = (near.x + near.w - x) * NEAR, v = (z - near.z + near.h) * NEAR;
+  const u = (mirror.k < 0 ? near.x + near.w - x : x - (near.x - near.w)) * NEAR, v = (z - near.z + near.h) * NEAR;
   return u < r || v < r || u > near.img.width - r || v > near.img.height - r ? null : { img: near.img, x: u, y: v, n: near.n };
 }
 /** Chụp lại mảnh gần khi người chơi đi gần tới mép nó. */
@@ -58,7 +59,8 @@ export function closeUp(ch, p) {
   shoot(ch, NEAR, (tile, W, H) => {
     Object.assign(near, { made, n: (near.n ?? 0) + 1, x: p.x, z: p.z, w: W / NEAR / 2, h: H / NEAR / 2 });
     near.img ??= document.createElement('canvas'); near.img.width = W; near.img.height = H;
-    const cx = near.img.getContext('2d'); cx.setTransform(-1, 0, 0, 1, W, 0);
+    const cx = near.img.getContext('2d');
+    if (mirror.k < 0) cx.setTransform(-1, 0, 0, 1, W, 0); else cx.setTransform(1, 0, 0, 1, 0, 0);
     tile(p.x, p.z, cx, 0, 0);
     cx.setTransform(1, 0, 0, 1, 0, 0); old(cx, W, H);
   }, undefined, undefined, true);
@@ -68,7 +70,7 @@ export const DETAIL = { img: null, roads: null, x: 0, z: 0, w: 0, h: 0, n: 0 };
 const SHARP = 6, REST = 220;      // nét nhất chừng này điểm một mét; ngừng kéo, lăn chuột chừng này mili giây mới chụp
 let want = null;
 /** Bản đồ đang phóng vào khung rộng w mét, tâm là điểm (u, v) của tấm bản đồ. */
-export function lookAt(u, v, w) { want = { x: LAND.x1 - u / K, z: v / K + Z0, w, t: performance.now() }; }
+export function lookAt(u, v, w) { want = { x: mirror.k < 0 ? LAND.x1 - u / K : X0 + u / K, z: v / K + Z0, w, t: performance.now() }; }
 export const lookAway = () => { want = null; };
 /** Gọi mỗi khung hình: chụp nét chỗ đang xem khi đã đứng yên. */
 export function detailStep(ch) {
@@ -83,7 +85,8 @@ export function detailStep(ch) {
   shoot(ch, k, (tile, W, H) => {
     map.around(q.x, q.z, far);
     DETAIL.img ??= document.createElement('canvas'); DETAIL.img.width = W; DETAIL.img.height = H;
-    const cx = DETAIL.img.getContext('2d'); cx.setTransform(-1, 0, 0, 1, W, 0);
+    const cx = DETAIL.img.getContext('2d');
+    if (mirror.k < 0) cx.setTransform(-1, 0, 0, 1, W, 0); else cx.setTransform(1, 0, 0, 1, 0, 0);
     tile(q.x, q.z, cx, 0, 0);
     cx.setTransform(1, 0, 0, 1, 0, 0);
     // dưới mép nam của bản đồ (DEEP trong south.js) lộ nền cỏ: tô tiếp biển cho liền
@@ -100,7 +103,8 @@ const DIRT = 1, STONE = 2;      // hai chất đất làm đường (SOILS trong
 function drawRoads(T) {
   const D = DETAIL, W = 640, H = Math.round((W * D.h) / D.w), c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d'), px = g.createImageData(W, H), m = (D.w * 2) / W;
   for (let j = 0, i = 3; j < H; j++) for (let u = 0; u < W; u++, i += 4) {
-    const p = T.v.get(key(Math.round((D.x + D.w - (u + 0.5) * m) / CELL), Math.round((D.z - D.h + (j + 0.5) * m) / CELL)))?.p;
+    const wx = mirror.k < 0 ? D.x + D.w - (u + 0.5) * m : D.x - D.w + (u + 0.5) * m;
+    const p = T.v.get(key(Math.round(wx / CELL), Math.round((D.z - D.h + (j + 0.5) * m) / CELL)))?.p;
     if (p) px.data[i] = 255 * Math.min(1, (p[DIRT] ?? 0) + (p[STONE] ?? 0));
   }
   g.putImageData(px, 0, 0);
@@ -122,10 +126,10 @@ export function drawChart(ch, saved = null) {
   near.img = DETAIL.img = null;
   CHART.img = cv; CHART.version++;
   nameAll(ch);
-  const todo = [], p = ch.host._player.position, at = { x: (p.x - X0) * K, y: (p.z - Z0) * K };
+  const todo = [], p = ch.host._player.position, at = chartAt(p.x, p.z);
   for (let y = 0; y < H; y += TILE[1]) for (let x = 0; x < W; x += TILE[0]) todo.push([x, y]);
   todo.sort((a, b) => far(b, at) - far(a, at));      // lấy từ cuối: gần Kael trước
-  const mine = job = { ch, todo, wait: 0, key: saved && `${import.meta.url} ${saved}` };
+  const mine = job = { ch, todo, wait: 0, key: saved && `m2 ${mirror.k} ${import.meta.url} ${saved}` };
   if (saved) {
     mine.hold = true;
     oldChart(mine.key).then((img) => { if (job === mine && img) { cx.drawImage(img, 0, 0); CHART.version++; job = null; } }).catch(() => {}).finally(() => { mine.hold = false; });
@@ -153,9 +157,15 @@ export function chartStep(ch) {
     for (let y = y0; y < Math.min(cv.height, y0 + TILE[1]); y += h) for (let x = x0; x < Math.min(cv.width, x0 + TILE[0]); x += w) {
       const X = X0 + (x + w / 2) / K, Z = Z0 + (y + h / 2) / K;
       map.around(X, Z, Math.hypot(w, h) / 2 / K + 40);
-      cx.setTransform(-1, 0, 0, 1, cv.width, 0);
-      tile(X, Z, cx, x, y);
-      cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = OLD; cx.fillRect(cv.width - x - w, y, w, h);
+      if (mirror.k < 0) {
+        cx.setTransform(-1, 0, 0, 1, cv.width, 0);
+        tile(X, Z, cx, x, y);
+        cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = OLD; cx.fillRect(cv.width - x - w, y, w, h);
+      } else {
+        cx.setTransform(1, 0, 0, 1, 0, 0);
+        tile(X, Z, cx, x, y);
+        cx.fillStyle = OLD; cx.fillRect(x, y, w, h);
+      }
     }
   }, w, h);
   map.near = null; F.visible = true;

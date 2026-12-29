@@ -90,8 +90,8 @@ export class Ch1Host extends Peacehaven {
       this._herbs_collected = Math.min(3, SaveManager.g('herbs', 0));
       this._diary_read = SaveManager.has_item('item_lyra_diary');
       this._p_hp = Math.min(this._p_max_hp, Math.max(1, SaveManager.g('hd2d/hp', this._p_max_hp)));
-      // bản lưu từ hồi làng chưa lật trái phải: đứng vào đúng chỗ ấy của làng bây giờ
-      if (zone === 'village' && !SaveManager.g('hd2d/flip', false) && !(pos[0] < -4 && pos[2] > 13)) pos[0] = flipX(pos[0]);
+      // bản lưu từ hồi làng đang lật trái phải: đưa về đúng chỗ ấy của làng hiện tại
+      if (zone === 'village' && SaveManager.g('hd2d/flip', false) === true && !(pos[0] < -4 && pos[2] > 13)) pos[0] = 37 - pos[0];
       this._enter_zone(zone, this._restore_trail(zone, new Vector3(...pos)), false);
     } else this._enter_zone('village', flip3(0, 0.05, 10.4), false);
     this._refresh_story_entities();

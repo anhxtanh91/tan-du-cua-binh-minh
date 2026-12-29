@@ -147,7 +147,7 @@ export class Chapter1 {
     this.tmp = new THREE.Vector3();
     addEventListener('keydown', this.onKey = (e) => this.key(e));
     g.renderer.domElement.addEventListener('mousedown', this.onMouse = (e) => this.input(new InputEventMouseButton(e.button)));
-    setMirror(g.renderer.domElement, true);
+    setMirror(g.renderer.domElement, false);
     window.__ch1 = this; this.save = SaveManager;
     this.save = SaveManager;
     SaveManager.frozen = !!this.args.edit;
