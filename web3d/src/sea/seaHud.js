@@ -82,6 +82,7 @@ export class SeaHud {
       g.putImageData(im, 0, 0);
     }
     const X = (x) => HALF + (x - me.pos.x) * K, Z = (z) => HALF + (z - me.pos.z) * K, rim = (p) => { const x = (p.x - me.pos.x) * K, z = (p.z - me.pos.z) * K, l = Math.hypot(x, z), k = l > HALF - 18 ? (HALF - 18) / l : 1; return [HALF + x * k, HALF + z * k]; };
+    c.setTransform(this.sea.side, 0, 0, 1, this.sea.side < 0 ? S : 0, 0);      // hải đồ cùng chiều trái phải với khung hình
     c.fillStyle = '#1e4a64'; c.fillRect(0, 0, S, S); { const w = X(MID.x - HALF_MAP), h = Z(130); if (w > 0 && h > 0) { c.fillStyle = 'rgb(104,122,62)'; c.fillRect(0, 0, w + 1, h); } } c.imageSmoothingEnabled = false;
     c.drawImage(this.base, X(MID.x - HALF_MAP), Z(MID.z - HALF_MAP), 2 * HALF_MAP * K, 2 * HALF_MAP * K);
     // ngoài mép là biển động, tàu không đi tiếp được
