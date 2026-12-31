@@ -80,6 +80,8 @@ export class Battle {
     }
     if (this.on) await scene(() => this.spell());
   }
+  /** Chỉ diễn một cảnh của trận (gallery.js): intro, duelScene hay spell. */
+  async showOnly(name) { await this.c.enter(BRIDGE); this.build(); Object.assign(this, { on: true, phase: 1, line: 100, cool: 0, ready: false }); this.h._is_night = true; this.arena.moon(name === 'spell' ? 1 : 0.2); this.ch.hud.el.classList.add('brg'); if (name === 'duelScene' && this.fate.axes) this.loggers(); await this.c.scene(() => this[name]()); if (this.on) this.stop(); }
 
   // ------------------------------------------------------------ các đợt
   /** Danh sách thả quân của đợt p: [giây, loại, x]. */
@@ -222,13 +224,13 @@ export class Battle {
     const { c, arena: A, h } = this, U = A.U;
     if (p < 3) { this.wood = this.fate.stakes ? (this.wood > 0 ? this.wood : p === 1 ? 160 : 90) : 0; if (A.stakes) A.stakes.visible = this.wood > 0; } else { this.wood = 0; if (A.stakes) A.stakes.visible = false; } this.sync(); A.douse();
     if (p === 1) h._toast('Đừng để chúng lọt qua đầu cầu. Bấm T để thổi tù và, tên sẽ rơi xuống chỗ con trỏ chuột.');
-    if (p === 2) { this.drum(6); await c.say([SERA, 'Goblin chỉ là để thử hàng. Orc xuống đấy.'], ...(this.fate.blue ? [[LIOREN, 'Lửa xanh? Chúng lấy đâu ra thứ dầu ấy?'], [K, '...']] : [[LIOREN, 'Đá lửa! Nhìn bóng của nó trên mặt cầu mà tránh!']])); if (this.fate.axes && !this.axemen) await this.help(); }
+    if (p === 2) { this.drum(6); await c.say([SERA, 'Orc xuống đấy.'], ...(this.fate.blue ? [[LIOREN, 'Lửa xanh? Chúng lấy đâu ra thứ dầu ấy?'], [K, '...']] : [[LIOREN, 'Đá lửa! Tránh bóng của nó!']])); if (this.fate.axes && !this.axemen) await this.help(); }
     if (p === 3) {
-      if (this.fate.trolls) { await c.say([TANIEL, 'Troll! Hai con! Chúng kịp kéo troll theo rồi!'], [SERA, 'Vì tên đưa tin đã về tới nơi. Không ai trách ngươi. Bắn vào đầu gối.']); } else await c.say([LIOREN, 'Sói! Chúng cưỡi sói!'], [SERA, 'Không thấy troll. Tên đưa tin ấy mà về được thì đêm nay ta hết đường. Taniel... thôi, để sau.']);
+      if (this.fate.trolls) { await c.say([TANIEL, 'Troll! Hai con! Chúng kịp kéo troll theo rồi!'], [SERA, 'Bắn vào đầu gối!']); } else await c.say([LIOREN, 'Sói! Chúng cưỡi sói!'], [SERA, 'Cắm giáo xuống! Để chúng tự lao vào!']);
       await c.say([SERA, 'Đưa ta cái nạng. Ta đứng cạnh ngươi.']);
     }
     if (p === 4) await this.duelScene();
-    if (p === 5) await c.say([LIOREN, 'Hắn gục rồi! Ghazrak gục rồi!'], [SERA, 'Đừng mừng. Nhìn lên đồi kìa.'], [K, 'Chúng ùa xuống hết.'], [SERA, 'Một lúc nữa thôi. Trăng sắp chạm ngọn cây rồi. Giữ thêm một lúc nữa thôi!']);
+    if (p === 5) await c.say([LIOREN, 'Hắn gục rồi! Ghazrak gục rồi!'], [SERA, 'Đừng mừng. Nhìn lên đồi kìa.']);
     this.drum(5); c.sfx('horn', -8, 0.55 + p * 0.05); if (p === 5 || p === 3) U.uMarch.value = 1;
   }
   loggers() {
@@ -265,7 +267,7 @@ export class Battle {
     for (const e of mob) { e.home = e.position.copy(); e.root_t = 0; } U.uMarch.value = 0; this.ramp(U.uRoar, 0, 0.3); this.ramp(U.uWind, 1, 1.1); await c.wait(1.9);
     const k = this.king = new Actor(h, { sheet: 'elf_king', scale: 1.08, x: o.x, z: o.z + 17, zone: BRIDGE, speed: 1.5 }); k.afloat = o.y; const p = h._player.position; p.x = o.x - 2.8; p.z = o.z + 9.5; this.sera.a.x = o.x + 3; this.sera.a.z = o.z + 10.2;
     k.go(o.x, o.z + 7.4); this.view(V(2.2, 1.1, 2.6), V(0, 1.25, 12)); await c.anim(5.4, () => { k.step(this.dt ?? 0.016); }); k.dir = h._vec_to_dir8(new Vector2(0, 1));
-    await c.say([K, 'Nhà vua...'], [KING, 'Lùi ra sau ta. Đừng nhìn lâu.']); k.dir = h._vec_to_dir8(new Vector2(0, -1));
+    await c.say([K, 'Nhà vua...'], [KING, 'Lùi ra sau ta.']); k.dir = h._vec_to_dir8(new Vector2(0, -1));
     this.view(V(0.9, 2.5, 14.6), V(0, 1.7, -8)); await c.wait(0.5); await c.say([KING, 'Thức.']);
     // rễ sáng lên, chạy qua cầu, qua vực, lên đồi
     for (const v of A.veins) v.visible = true; U.uVein.value = 9; c.sfx('glitch', -8, 0.35); h._flash(new Color(0.7, 1, 0.9, 0.4), 0.8); h._shake(0.1, 6);
@@ -283,7 +285,7 @@ export class Battle {
     // cái giá
     k.free(); const w = this.king = new Actor(h, { sheet: 'elf_king_old', scale: 1.08, x: o.x, z: o.z + 7.4, zone: BRIDGE }); w.afloat = o.y; w.dir = h._vec_to_dir8(new Vector2(0, 1)); this.view(V(1.6, 1.5, 13.6), V(0, 1.1, 7)); await c.wait(1.6);
     c.sfx('hiss', -12, 0.8); await c.anim(0.7, (u) => { if (w.node) w.node.rotation = new Vector3(0, 0, (Math.PI / 2) * u * u); }); c.sfx('clang', -16, 0.5);
-    await c.say([SERA, 'Đức vua! Đỡ người dậy, nhanh!'], [K, 'Tóc ông ấy...'], [LIOREN, 'Nhìn kìa. Đại Thụ Mẹ đang rụng lá.'], [KING, '...Còn ai trên cầu không?'], [K, 'Không còn ai.']);
+    await c.say([SERA, 'Đức vua!'], [KING, '...Còn ai trên cầu không?'], [K, 'Không còn ai.']);
     to(AT.sáng); s('phase', 0); s('line', null); h._set_clock(24 * 60 - 1); h._set_clock(7.5 * 60); this.leaving = true; c.save(); await c.enter('elf_throne'); this.stop(); c.save();
   }
   /** Rời trận: cất hết những gì đã dựng. */

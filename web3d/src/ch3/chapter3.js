@@ -12,6 +12,7 @@ import { Battle } from './battle.js';
 import { COURT_CAST, COURT_PIECE, COURT_THINGS, courtTick, gossip } from './court.js';
 import { OPEN_CAST, OPEN_PIECE, OPEN_THINGS, hosts, openTick } from './opening.js';
 import { Companion } from './companion.js';
+import { Film } from './film.js';
 import { AT, BRIDGE, chose, g, opened3, s, stage } from './quest.js';
 import { ROOMS3 } from './rooms.js';
 
@@ -23,7 +24,7 @@ export class Chapter3 extends Chapter2 {
   constructor(ch) {
     super(ch, { tag: 'ch3', note: 'Chương 3', names: NAMES, main: [...OPEN_CAST, ...COURT_CAST], side: [], things: [...OPEN_THINGS, ...COURT_THINGS], pieces: { ...OPEN_PIECE, ...COURT_PIECE }, rooms: ROOMS3 });
     this.arrows = new Arrows(ch.scene);
-    this.battle = new Battle(this); this.pal = new Companion(this);
+    this.battle = new Battle(this); this.pal = new Companion(this); this.film = new Film(this);
   }
   opened() { return opened3(); }
 
@@ -42,7 +43,7 @@ export class Chapter3 extends Chapter2 {
   gone(name) { const a = this.folk(name); if (a && a.x < 1e5) { a.x = a.z = 1e6; a.home = { x: 1e6, z: 1e6 }; a.ends = null; a.goal = null; } }
 
   // ------------------------------------------------------------ mỗi khung hình
-  update(dt, pos, out, busy) { super.update(dt, pos, out, busy); this.arrows.update(dt); this.battle.update(dt, pos); this.pal.update(dt, pos, out, busy); if (this.battle.on) this.near = null; }
+  update(dt, pos, out, busy) { super.update(dt, pos, out, busy); this.arrows.update(dt); this.battle.update(dt, pos); this.pal.update(dt, pos, out, busy); this.film.update(dt); if (this.battle.on) this.near = null; }
   run(dt, pos, out, busy, room, sail) {
     if (!g('mới')) this.migrate();
     if (chose('pip') === 'NAMED') this.gone('Thợ gặt Wim');
@@ -50,7 +51,7 @@ export class Chapter3 extends Chapter2 {
     if (this.fighting) this.press();
     if (!dt || busy || sail) return;
     openTick(this, pos, dt, out); courtTick(this, pos, dt, room);
-    if (room?.id === BRIDGE && !this.battle.on && !this.live) this.battle.start();
+    if (room?.id === BRIDGE && !this.battle.on && !this.live && !this.ch.gallery) this.battle.start();
   }
   /** Bản lưu cũ đang làm nhiệm vụ đường số 5 theo kiểu trước Chương 3: bỏ hai bước đầu (ấn bị cướp, gặp sứ giả). */
   migrate() { s('mới', 1); const k = step(5); if (k > 0) setStep(5, Math.max(0, k - 2)); }
@@ -70,9 +71,16 @@ export class Chapter3 extends Chapter2 {
     this.foes.push({ node, row: h._side._enemies.at(-1) });
     return node;
   }
+  // show: đang xem lại cảnh phim (gallery.js) {ans: câu Kael chọn, fast: đang tua}
+  anim(dur, f) { return super.anim(this.show?.fast ? 0.001 : dur, f); }
+  async say(...l) { if (!this.show?.fast) await super.say(...l); }
+  async ask(...o) { if (!this.show) return super.ask(...o); const i = Math.min(this.show.ans, o.length - 1); await this.say(['Kael', o[i]]); return i; }
+  /** Đang xem lại cảnh phim thì coi như đã thắng. */
+  async duel(id, o) { return this.show ? true : super.duel(id, o); }
   frame() { return this.h.get_tree().process_frame; }
   /** Đánh lần lượt từng đợt quái ([[loại, x, z]…]). Trả về false nếu Kael bỏ chạy xa quá r mét khỏi at. Gục thì đánh lại đợt đang dở. shot: đồng đội bắn đỡ, gọi mỗi khung hình. */
   async waves(list, at, r = 45, shot = null) {
+    if (this.show) return true;      // đang xem lại cảnh phim (gallery.js): bỏ qua phần đánh nhau
     const { h } = this, lock = h._cinematic_lock; this.fighting = true; h._cinematic_lock = false;
     try {
       for (let i = 0; i < list.length; i++) {
@@ -100,6 +108,7 @@ export class Chapter3 extends Chapter2 {
   press() { this.near = null; }
   /** Dời Kael tới (x, z) trên bản đồ sau màn đen, chờ khu ấy dựng xong; f: việc làm lúc màn hình còn đen. */
   async carry(x, z, f) {
+    if (this.show) return;
     const { h, ch } = this, p = h._player, fade = (a, t) => h.create_tween().tween_property(h._fade_rect, 'color:a', a, t).finished;
     await fade(1, 0.6); if (ch.horses.riding.on) ch.horses.riding.dismount(true);
     if (!h.OUTDOOR_ZONES.includes(h._cur_zone)) await h._enter_zone('village', new Vector3(x, 0.1, z), false);
@@ -112,5 +121,5 @@ export class Chapter3 extends Chapter2 {
     f?.(); await fade(0, 0.8);
   }
   rot(n) { S.s('kael_status/rot_corruption', Math.min(100, S.g('kael_status/rot_corruption', 0) + n)); this.h._sync_hud(); }
-  dispose() { super.dispose(); this.battle.dispose(); this.pal.dispose(); for (const k in BARK) TALK[k].bark = BARK[k]; }
+  dispose() { super.dispose(); if (this.film.on) this.film.end(); this.battle.dispose(); this.pal.dispose(); for (const k in BARK) TALK[k].bark = BARK[k]; }
 }
