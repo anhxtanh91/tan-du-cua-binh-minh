@@ -9,6 +9,7 @@ import { shared } from '../materials.js';
 import { Arena, NORTH, SOUTH } from './arena.js';
 import { BattleHud } from './battleHud.js';
 import { AT, BRIDGE, chose, fate, g, s, stage, to } from './quest.js';
+import { pad } from '../engine/gamepad.js';
 
 const K = 'Kael', KING = 'Vua Caelor', SERA = 'Seraphina', LIOREN = 'Lioren', BERTRAM = 'Bertram', GHAZ = 'Ghazrak', TANIEL = 'Taniel', MOSS = 'Dân Xóm Rêu';
 const PASS_Z = 12.6, FROM = -33, MAX = 8, COST = { goblin: 5, goblin_bow: 5, goblin_bomb: 6, orc: 10, orc_axe: 9, goblin_rider: 8, troll: 25, orc_chief: 60 };
@@ -157,7 +158,8 @@ export class Battle {
   shot(a, e) { if (a.rest) return; const p = e.global_position; this.c.arrows.shoot({ x: a.a.x, y: a.a.y + 1.25, z: a.a.z }, { x: p.x, y: p.y + 1, z: p.z }, { T: 0.3 + flat(p, a.a) * 0.018, lift: 0.5 + flat(p, a.a) * 0.05, k: a === this.sera ? 1.25 : 0.9, col: a === this.sera ? '#eafff4' : '#bfe8ff', hit: () => { if (!e.dead) this.hurt(e, a.dmg); } }); }
   /** Chỗ trên mặt cầu mà chuột đang chỉ. */
   aim() {
-    const m = this.ch.g.mouse?.at, { o, h } = this, p = h._player.position, y = o.y + 0.1; let x = p.x + h._p_facing_vec.x * 8, z = p.z + h._p_facing_vec.y * 8;
+    const m = this.ch.g.mouse?.at, stick = pad.aim, { o, h } = this, p = h._player.position, y = o.y + 0.1; let x = p.x + h._p_facing_vec.x * 8, z = p.z + h._p_facing_vec.y * 8;
+    if (stick) { x = p.x + mirror.k * stick.x * 15; z = p.z + stick.z * 15; }      // cần phải gạt tới đâu thì xa tới đó
     if (m) { const r = (this.ray ??= new THREE.Raycaster()); r.setFromCamera(new THREE.Vector2(((m.x / innerWidth) * 2 - 1) * mirror.k, 1 - (m.y / innerHeight) * 2), h._cam.three); const { origin: a, direction: d } = r.ray, t = d.y < -0.01 ? (y - a.y) / d.y : 80; x = a.x + d.x * t; z = a.z + d.z * t; }
     return { x: Math.max(o.x - 3.6, Math.min(o.x + 3.6, x)), y, z: Math.max(o.z - 35, Math.min(o.z + 11, z)) };
   }

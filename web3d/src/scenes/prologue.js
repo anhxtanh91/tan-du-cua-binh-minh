@@ -11,6 +11,7 @@ import { loadSounds, play, Loop } from '../engine/audio.js';
 import { Q } from '../engine/game.js';
 import { prefetchBake } from '../bake.js';
 import { SaveManager } from '../ch1/saveManager.js';
+import { pad } from '../engine/gamepad.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -303,7 +304,7 @@ export class Prologue {
   // ------------------------------------------------------------------ kịch bản
   say(lines) { return this.g.ui.say(lines); }
   toast(t) { this.g.ui.toast(t); }
-  shake(a, d) { this.shakeAmp = Math.max(this.shakeAmp, a); this.shakeT = Math.max(this.shakeT, d); }
+  shake(a, d) { pad.rumble(a, d); this.shakeAmp = Math.max(this.shakeAmp, a); this.shakeT = Math.max(this.shakeT, d); }
   shot(focus, dur) { return this.g.tween(this, 'camTarget', focus.clone().sub(this.camLook), dur, 'sine'); }
 
   async run() {
@@ -346,6 +347,8 @@ export class Prologue {
     for (const e of this.enemies) e.frozen = false;
     this.toast('Chuột trái / J: Chém combo 3 đòn  ·  Space / K: Lướt né  ·  L / Chuột phải: Đỡ & Parry');
   }
+
+  padMode() { return this.painting ? 'paint' : 'play'; }
 
   /** Kiểm tra: nhảy thẳng tới một đợt (?stage=1|2|3). ?stage=0 chỉ bỏ qua tranh. */
   debugStage(n) {
@@ -396,6 +399,7 @@ export class Prologue {
     let next = false;
     const onKey = (e) => { if (e.code === 'Space') { next = true; e.preventDefault(); } };
     addEventListener('keydown', onKey);
+    this.painting = true;
     ui.fadeTo(0, 0.01);
     ui.el.fade.style.opacity = 1;
     ui.el.fade.style.background = '#050208';
@@ -436,7 +440,7 @@ export class Prologue {
       await sleep(0.62);
       clearInterval(zoom);
     }
-    alive = false;
+    alive = false; this.painting = false;
     removeEventListener('keydown', onKey);
     removeEventListener('resize', fit);
     ui.el.fade.style.transition = 'none';

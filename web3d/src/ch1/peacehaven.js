@@ -31,6 +31,7 @@ import { Builders } from './builders.js';
 import { Boss } from './boss.js';
 import { KaelDiagonal } from './kaelDiagonal.js';
 import { Schedule } from './schedule.js';
+import { pad } from '../engine/gamepad.js';
 
 // v0.94: đồng hồ chạy liên tục — 1 giây thực = 2 phút trong game (24h = 12 phút), giống GDD.
 const CLOCK_SPEED = 2;
@@ -2185,7 +2186,7 @@ export class Peacehaven extends Node3D {
     this._p_guarding = this._sword_drawn && this._sword_draw_t <= 0 && this._sword_sheathe_t <= 0 && (Input.is_key_pressed(KEY_L) || Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT));
     this._p_st = Math.min(this._p_max_st, this._p_st + 26 * (this.sea_breeze ? 1.1 : 1) * delta);
     if (this._p_sitting) {
-      let any_key = false;
+      let any_key = KaelDiagonal.input_axis().length() > 0;
       for (const kk of [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]) {
         if (Input.is_key_pressed(kk)) {
           any_key = true;
@@ -2786,6 +2787,7 @@ export class Peacehaven extends Node3D {
   }
 
   _shake(amp, dur) {
+    pad.rumble(amp, dur);
     this._shake_amp = Math.max(this._shake_amp, amp);
     this._shake_t = Math.max(this._shake_t, dur);
   }

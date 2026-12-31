@@ -10,6 +10,24 @@ Khúc dạo đầu và Chương 1 chạy trên web bằng three.js, ảnh và â
 ## Phím
 WASD đi, Shift chạy, F tương tác, J hoặc chuột trái chém, Q kiếm khí, E bùa trói, Space né, L hoặc chuột phải đỡ, 1–4 dùng đồ, N tới đêm, T tới mốc giờ kế tiếp, Esc/M/C mở menu.
 
+### Tay cầm
+Cắm tay cầm (Xbox, PlayStation, Switch Pro hay loại nào trình duyệt nhận là "standard") rồi bấm một nút là dùng được; chạm phím hay chuột thì trở về bàn phím.
+
+| Nút (tên theo Xbox) | Lúc chơi | Trong bảng |
+|---|---|---|
+| Cần trái, mũi tên | đi; mũi tên là bình thuốc ▲1 ►2 ▼3 ◄4 | chọn, dời bản đồ |
+| Cần phải | ngắm Q, E, pháo tàu, mưa tên (để yên thì theo hướng mặt) | dời bản đồ |
+| A / B | tương tác / lướt, nhảy ngựa | chọn / quay lại |
+| X / Y | chém, bắn pháo / gọi ngựa, tù và ở trận cầu | |
+| LB, RB, RT | đỡ, kiếm khí, bùa trói | LB, RB: đổi mục |
+| LT, bấm cần trái | chạy | LT, RT: phóng bản đồ |
+| Menu / View | menu / nhật ký (giữ View: chờ tới đêm, phím N) | đóng |
+| Bấm cần phải | cất kiếm | |
+
+- `src/engine/gamepad.js`: mỗi nút phát ra một phím giả nên bảng mới chỉ cần nghe phím là chạy với tay cầm. Bộ nút theo tình huống ở `MAPS`, cảnh khai tình huống bằng `padMode()`. Hướng đi đọc `pad.move` (đã có sẵn trong `KaelDiagonal.input_axis()` và `game.axis()`), hướng ngắm đọc `pad.aim`.
+- `src/engine/padLabels.js`: lời nhắc trong mã cứ viết theo phím ("F: mở", "Bấm T để…"), lúc cầm tay cầm thì tự đổi sang tên nút. Chữ vẽ trên canvas phải gọi `keyText()`.
+- Chưa dùng được bằng tay cầm: chế độ xây dựng (F2). Trình duyệt chỉ cho phát tiếng và mở toàn màn hình sau khi bấm chuột hoặc phím một lần.
+
 ## Cấu trúc
 - `src/scenes/prologue.js`: Khúc dạo đầu. `src/scenes/chapter1.js`: khung cảnh, ánh sáng và phím của Chương 1.
 - `src/ch1/`: logic Chương 1, chuyển từ `scripts/hd2d/*.gd` và giữ nguyên tên hàm, tên biến để đối chiếu với bản Godot.

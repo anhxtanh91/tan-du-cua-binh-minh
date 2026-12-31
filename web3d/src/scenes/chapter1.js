@@ -217,6 +217,15 @@ export class Chapter1 {
     if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.ch3.pal.near) { e.stopImmediatePropagation(); this.ch3.pal.act(); return; }
     this.input(new InputEventKey(e.code));
   }
+  /** Bộ nút tay cầm hợp với việc đang làm (engine/gamepad.js). */
+  padMode() {
+    if (this.editor.on) return 'off';
+    const m = this.hud.menu;
+    if (m.visible) return m.tab === 0 && !m.confirm ? 'map' : 'list';
+    if (this.fishing.visible) return 'fish';
+    if (tree.paused) return 'list';      // bảng ngựa, xưởng tàu, bản đồ biển gỗ
+    return this.harbour.voyage ? 'sea' : this.ch3.battle.on ? 'battle' : 'play';
+  }
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
   /** Những chỗ đứng khai trong mã mà F2 dời được (map/spots.js), gom từ mọi hệ thống. */
   places() { return [this.gates, this.ch2, this.ch3, this.harbour, this.horses, this.realm, this.summits].flatMap((q) => q.places()); }

@@ -18,6 +18,7 @@ import { HALF_MAP, MID, isles, raise, readIsles, seaward, shoreAt, survey } from
 import { SeaHud } from './seaHud.js';
 import { Vessel, wrap } from './vessel.js';
 import { buildWater } from './water.js';
+import { pad } from '../engine/gamepad.js';
 
 const GRAV = 22, BALL = 46, EYE = [0, 62, 47], FOV = 34, HARBOUR_SAFE = 62, ease = (k) => k * k * (3 - 2 * k), clamp = THREE.MathUtils.clamp;
 
@@ -240,7 +241,7 @@ export class Voyage {
     // ngắm: chuột chỉ đâu bắn đó, gần tàu cướp nào thì đón đầu tàu ấy; không dùng chuột thì tự ngắm tàu gần nhất
     me.wait = Math.max(0, me.wait - dt);
     let best = null, score = 1e9;
-    if (this.aimed) { this.ray.setFromCamera(this.mouse, this.ch.camera); if (this.ray.ray.intersectPlane(this.plane, this.point)) this.point.set(-this.point.x, 0, this.point.z); }
+    if (pad.on) { this.aimed = !!pad.aim; if (pad.aim) this.point.set(me.pos.x + pad.aim.x * 60, 0, me.pos.z + pad.aim.z * 60); } else if (this.aimed) { this.ray.setFromCamera(this.mouse, this.ch.camera); if (this.ray.ray.intersectPlane(this.plane, this.point)) this.point.set(-this.point.x, 0, this.point.z); }
     for (const f of this.foes) { if (f.sunk !== undefined) continue; const d = f.pos.distanceTo(me.pos); if (d > 78) continue; const s = this.aimed ? f.pos.distanceTo(this.point) : d; if (this.aimed && s > f.L * 0.75 + 5) continue; if (s < score) { score = s; best = f; } }
     const to = this.aimed ? this.point.clone() : this.point0.copy(best ? best.pos : me.at(40, 0)).clone();
     if (best) { const T = me.pos.distanceTo(best.pos) / BALL; to.copy(best.pos).addScaledVector(best.vel, T); }

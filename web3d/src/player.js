@@ -2,6 +2,7 @@
 // Đi 3.6 m/s, giữ Shift chạy 5.6 m/s (như peacehaven_3d.gd).
 import * as THREE from 'three';
 import { tex } from './materials.js';
+import { pad } from './engine/gamepad.js';
 
 const PX = 0.035;
 const WALK = 3.6, RUN = 5.6;
@@ -70,6 +71,7 @@ export class Player {
     if (k.has('KeyD') || k.has('ArrowRight')) ix += 1;
     if (k.has('KeyW') || k.has('ArrowUp')) iz -= 1;
     if (k.has('KeyS') || k.has('ArrowDown')) iz += 1;
+    if (pad.move.x || pad.move.z) { ix = pad.move.x; iz = pad.move.z; }
     const run = k.has('ShiftLeft') || k.has('ShiftRight');
     this.moving = ix !== 0 || iz !== 0;
     if (this.moving) {

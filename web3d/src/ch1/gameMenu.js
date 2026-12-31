@@ -11,6 +11,8 @@ import { SHEET, STAGE, drawFish } from './fishMotion.js';
 import { CATCH, FISH, RARITY, caught, cm, hoursText, inBag, placesText, record } from './fishData.js';
 import { CHART, DETAIL, chartAt, lookAt, lookAway } from '../map/chart.js';
 import { mirror } from '../engine/mirror.js';
+import { pad } from '../engine/gamepad.js';
+import { padHelp } from '../engine/padLabels.js';
 
 const TABS = [
   ['map', 'Bản đồ thế giới', 'Xem lục địa Aethelgard và nơi Kael đang đứng.'],
@@ -112,7 +114,7 @@ export class GameMenu {
     el.oncontextmenu = (e) => { e.preventDefault(); this.back(); };
     for (const ev of ['mousedown', 'mouseup']) el.addEventListener(ev, (e) => e.stopPropagation());
     this.mapMouse(el);
-    this.opts = { volume: 80, fullscreen: false, minimap: true };
+    this.opts = { volume: 80, fullscreen: false, minimap: true, rumble: true };
     try { Object.assign(this.opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}'), { fullscreen: false }); } catch { /* thiếu quyền lưu: dùng mặc định */ }
     this.apply();
   }
@@ -180,6 +182,8 @@ export class GameMenu {
         out.push({ text: 'Âm lượng', right: o.volume + '%', desc: 'A / D: chỉnh', detail: 'Âm lượng chung của nhạc và tiếng động.', adjust: (d) => { o.volume = Math.min(100, Math.max(0, o.volume + d * 10)); this.apply(); } });
         out.push({ text: 'Toàn màn hình', right: o.fullscreen ? 'Bật' : 'Tắt', desc: 'F: bật / tắt', detail: 'Phóng trò chơi ra toàn màn hình.', cb: tog('fullscreen'), adjust: tog('fullscreen') });
         out.push({ text: 'Bản đồ nhỏ', right: o.minimap ? 'Bật' : 'Tắt', desc: 'F: bật / tắt', detail: 'Hiện bản đồ tròn ở góc màn hình khi chơi.', cb: tog('minimap'), adjust: tog('minimap') });
+        out.push({ text: 'Rung tay cầm', right: o.rumble ? 'Bật' : 'Tắt', desc: 'F: bật / tắt', detail: 'Tay cầm rung khi trúng đòn, khi mặt đất rung.', cb: tog('rumble'), adjust: tog('rumble') });
+        out.push({ text: 'Các nút tay cầm', desc: 'Cắm tay cầm, bấm một nút là dùng được', detail: padHelp() });
         break;
       }
       case 'quit':
@@ -400,6 +404,7 @@ export class GameMenu {
   apply() {
     setVolume(this.opts.volume / 100);
     this.hud.minimap.visible = this.opts.minimap;
+    pad.shake = this.opts.rumble;
     try { localStorage.setItem(OPT_KEY, JSON.stringify(this.opts)); } catch { /* thiếu quyền lưu */ }
   }
 }
