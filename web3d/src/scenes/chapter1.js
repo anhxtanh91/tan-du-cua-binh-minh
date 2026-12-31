@@ -406,7 +406,8 @@ export class Chapter1 {
       u.vignette_strength.value = 0.2;
       this.scene.background.setRGB(0, 0, 0); // trong nhà: ngoài phòng đen tuyền
     }
-    if (this.ch3.film.on || this.ch4.film.on) u.dof_strength.value = 0.12;      // máy quay của cảnh phim nhìn chỗ khác Kael thì đừng làm nhoè
+    if (this.ch3.film.on) this.ch3.film.grade(u);      // tông màu, DOF và vignette theo từng cảnh phim Chương 3
+    else if (this.ch4.film.on) this.ch4.film.grade(u);
     sun.target.position.copy(pos);
     sun.position.copy(pos).addScaledVector(sun.userData.dir, -50);
     if (out) { this.ch2.shade(fog, u); this.ch3.shade(fog, u); } else this.ch3.battle.shade(fog, u);

@@ -199,3 +199,42 @@ export function horseSound(kind, vol = 1, pitch = 1) {
   src.connect(f).connect(g).connect(master);
   src.start();
 }
+
+const foley = {};
+/** Âm thanh diễn cảnh Chương 3 (WebAudio tổng hợp): chop, treeFall, stone, slap, bowDraw, arrow, ember, blood, cloth, paper, chime, woodSlam, memory, thud, step, hornWave. */
+export function filmSound(kind, vol = 1, pitch = 1) {
+  if (!ctx || ctx.state !== 'running' || vol < 0.02) return;
+  const PI2 = 2 * Math.PI;
+  const spec = {
+    chop: [0.22, (t, w, l) => (Math.sin(PI2 * (145 - 95 * t) * t) * 0.75 * Math.exp(-t * 28) + w * 0.65 * Math.exp(-t * 44) + l * 3.2 * Math.exp(-t * 22)), 2400],
+    treeFall: [1.9, (t, w, l) => { const crack = t < 0.55 ? w * 0.65 * Math.exp(-((t - 0.12) ** 2) / 0.004) + Math.sin(PI2 * (90 - 40 * t) * t) * 0.35 * Math.exp(-t * 5) : 0; const crash = t > 0.62 ? (l * 7 * Math.exp(-(t - 0.62) * 3.4) + w * 0.45 * Math.exp(-(t - 0.62) * 8) + Math.sin(PI2 * 44 * (t - 0.62)) * 0.8 * Math.exp(-(t - 0.62) * 4.5)) : 0; return crack + crash; }, 1600],
+    stone: [0.22, (t, w, l) => w * 0.9 * Math.exp(-t * 45) + l * 4 * Math.exp(-t * 24) + Math.sin(PI2 * (230 - 150 * t) * t) * 0.5 * Math.exp(-t * 32), 3200],
+    slap: [0.16, (t, w) => (w * 0.95 * Math.exp(-t * 58) + Math.sin(PI2 * (380 - 240 * t) * t) * 0.35 * Math.exp(-t * 40)), 4800],
+    bowDraw: [0.46, (t, w) => (Math.sin(PI2 * (135 + 65 * t) * t + 0.6 * Math.sin(PI2 * 18 * t)) * 0.18 + w * 0.16 * (0.5 + 0.5 * Math.sin(PI2 * 22 * t))) * Math.min(1, t * 14) * Math.min(1, (0.46 - t) * 5), 2100],
+    arrow: [0.3, (t, w) => (Math.sin(PI2 * (460 - 280 * t) * t) * 0.35 * Math.exp(-t * 16) + w * 0.7 * Math.min(1, t * 26) * Math.exp(-t * 14)), 5400],
+    ember: [0.55, (t, w) => (w * (0.28 + 0.32 * (Math.random() < 0.03 ? 1.8 : 0.7)) * Math.min(1, t * 16) * Math.exp(-t * 4.6) + Math.sin(PI2 * (520 + 210 * t) * t) * 0.09 * Math.exp(-t * 6)), 4200],
+    blood: [0.28, (t, w, l) => l * 2.5 * Math.exp(-t * 18) + w * 0.5 * Math.exp(-t * 30) + Math.sin(PI2 * (180 + 260 * t) * t) * 0.14 * Math.exp(-t * 16), 2200],
+    cloth: [0.32, (t, w) => w * 0.42 * Math.sin(Math.PI * Math.min(1, t / 0.32)) * (0.65 + 0.35 * Math.sin(PI2 * 9 * t)), 1600],
+    paper: [0.34, (t, w) => w * 0.48 * (Math.exp(-((t - 0.08) ** 2) / 0.004) + 0.7 * Math.exp(-((t - 0.22) ** 2) / 0.006)), 4800],
+    chime: [1.8, (t) => (Math.sin(PI2 * 659 * t) * 0.32 + Math.sin(PI2 * 988 * t) * 0.2 + Math.sin(PI2 * 1318 * t) * 0.14) * Math.min(1, t * 35) * Math.exp(-t * 2.1), 6200],
+    woodSlam: [0.42, (t, w, l) => l * 9.5 * Math.exp(-t * 12) + Math.sin(PI2 * (92 - 48 * t) * t) * 0.9 * Math.exp(-t * 16) + w * 0.45 * Math.exp(-t * 26), 1200],
+    memory: [2.2, (t, w) => (Math.sin(PI2 * 392 * t) * 0.22 + Math.sin(PI2 * 587 * t) * 0.16 + Math.sin(PI2 * 784 * t) * 0.12 + w * 0.06) * Math.min(1, t * 2.2) * Math.exp(-t * 1.15), 3400],
+    thud: [0.28, (t, w, l) => l * 7.2 * Math.exp(-t * 22) + Math.sin(PI2 * (76 - 38 * t) * t) * 0.85 * Math.exp(-t * 26) + w * 0.25 * Math.exp(-t * 48), 900],
+    step: [0.11, (t, w, l) => l * 3.8 * Math.exp(-t * 36) + w * 0.22 * Math.exp(-t * 50), 950],
+    hornWave: [2.0, (t, w) => { const f = 146 - 14 * t + 3 * Math.sin(PI2 * 3.5 * t); return (Math.sin(PI2 * f * t) * 0.42 + Math.sin(PI2 * f * 2 * t) * 0.25 + Math.sin(PI2 * f * 3 * t) * 0.14 + w * 0.05) * Math.min(1, t * 5) * Math.min(1, (2.0 - t) * 1.2); }, 1100],
+  }[kind];
+  if (!spec) return;
+  const [T, make, cut] = spec;
+  if (!foley[kind]) {
+    const n = Math.floor(ctx.sampleRate * T), d = (foley[kind] = ctx.createBuffer(1, n, ctx.sampleRate)).getChannelData(0);
+    let low = 0;
+    for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; low += (w - low) * 0.04; d[i] = Math.max(-1, Math.min(1, make(i / ctx.sampleRate, w, low))); }
+  }
+  const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  src.buffer = foley[kind];
+  src.playbackRate.value = pitch * (kind === 'step' || kind === 'chop' ? 0.9 + Math.random() * 0.2 : 1);
+  f.type = 'lowpass'; f.frequency.value = cut;
+  g.gain.value = 0.42 * vol;
+  src.connect(f).connect(g).connect(master);
+  src.start();
+}

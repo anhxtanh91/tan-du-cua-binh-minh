@@ -10,6 +10,7 @@ import { Arena, NORTH, SOUTH } from './arena.js';
 import { BattleHud } from './battleHud.js';
 import { AT, BRIDGE, chose, fate, g, s, stage, to } from './quest.js';
 import { pad } from '../engine/gamepad.js';
+import { filmSound } from '../engine/audio.js';
 
 const K = 'Kael', KING = 'Vua Caelor', SERA = 'Seraphina', LIOREN = 'Lioren', BERTRAM = 'Bertram', GHAZ = 'Ghazrak', TANIEL = 'Taniel', MOSS = 'Dân Xóm Rêu';
 const PASS_Z = 12.6, FROM = -33, MAX = 8, COST = { goblin: 5, goblin_bow: 5, goblin_bomb: 6, orc: 10, orc_axe: 9, goblin_rider: 8, troll: 25, orc_chief: 60 };
@@ -22,7 +23,7 @@ class Ally {
   get up() { return this.out <= 0; }
   update(dt) {
     const { a, b } = this;
-    if (this.out > 0) { this.out -= dt; a.draw(0, true); a.node.rotation = new Vector3(0, 0, Math.PI / 2); a.moving = false; if (this.out <= 0 && !this.dead) { this.hp = this.full; a.node.rotation = new Vector3(0, 0, 0); } else if (this.dead) this.out = 9; return; }
+    if (this.out > 0) { this.out -= dt; a.draw(0, true); if (a.node) { a.node._floor = false; a.node.rotation = new Vector3(-Math.PI / 2 + 0.30, 0, 0); } a.lift = 0.08; a.moving = false; if (this.out <= 0 && !this.dead) { this.hp = this.full; if (a.node) { a.node._floor = true; a.node.rotation = new Vector3(0, 0, 0); } a.lift = 0; } else if (this.dead) this.out = 9; return; }
     this.cd -= dt; const l = b.live, e = l.length && l.reduce((m, q) => (flat(q.global_position, a) < flat(m.global_position, a) ? q : m)), d = e ? flat(e.global_position, a) : 1e9;
     if (this.bow) { a.moving = false; if (e && d < 24) { a.look(e.global_position); if (this.cd < 0) { this.cd = this.every * rnd(0.85, 1.2); b.shot(this, e); } } }
     else if (e && d < 6.5 && Math.abs(e.position.z - (this.post.z - b.o.z)) < 7.5) {
@@ -188,109 +189,193 @@ export class Battle {
   }
   shade(fog, u) { if (!this.on || this.h._cur_zone !== BRIDGE) return; fog.color.set('#101b2c'); fog.density = 0.0052; this.ch.scene.background.set('#050a14'); shared.uLitCap.value = 99; u.dof_strength.value = 0.12; u.vignette_strength.value = 0.34; }
 
-  // ------------------------------------------------------------ máy quay
-  view(p, l) { this.cut(true); this.cam = { p: p.clone(), l: l.clone() }; }
+  // ------------------------------------------------------------ máy quay điện ảnh
+  view(p, l, fov) {
+    this.cut(true); this.cam = { p: p.clone(), l: l.clone() };
+    this.fov0 ??= this.ch.camera.fov;
+    if (fov != null) { this.ch.camera.fov = fov; this.ch.camera.updateProjectionMatrix(); }
+  }
+  fov(deg, T = 0.8) {
+    const cam = this.ch.camera, from = cam.fov; this.fov0 ??= from;
+    return this.c.anim(T, (u) => { cam.fov = from + (deg - from) * (u * u * (3 - 2 * u)); cam.updateProjectionMatrix(); });
+  }
   pan(p, l, T) { const a = this.cam.p.clone(), b = this.cam.l.clone(); return this.c.anim(T, (u) => { const k = u * u * (3 - 2 * u); this.cam.p.lerpVectors(a, p, k); this.cam.l.lerpVectors(b, l, k); }); }
-  /** Trả máy quay về sau lưng Kael. */
-  async back(T = 0.9) { const p = this.h._player.position, { o } = this; await this.pan(V(p.x - o.x, p.y - o.y + 5.35, p.z - o.z + 14.4), V(p.x - o.x, p.y - o.y + 1.8, p.z - o.z - 1.2), T); this.cam = null; this.cut(false); }
-  /** Đang quay cảnh: hai dải đen, cất hết bảng. */
-  cut(on) { if (on !== this.film) { this.film = on; this.ch.g.ui.cinemaBars(on); this.ch.hud.el.classList.toggle('cut', on); this.hud.show(!on && this.ready); } }
+  async back(T = 0.9) {
+    const p = this.h._player.position, { o } = this;
+    const f = this.fov0 != null ? this.fov(this.fov0, T) : Promise.resolve();
+    await Promise.all([this.pan(V(p.x - o.x, p.y - o.y + 5.35, p.z - o.z + 14.4), V(p.x - o.x, p.y - o.y + 1.8, p.z - o.z - 1.2), T), f]);
+    this.cam = null; this.cut(false);
+  }
+  cut(on) { if (on !== this.film) { this.film = on; this.ch.g.ui.cinemaBars(on, 0.3); this.ch.hud.el.classList.toggle('cut', on); this.hud.show(!on && this.ready); } }
   ramp(u, to, T) { const from = u.value; return this.c.anim(T, (k) => { u.value = from + (to - from) * k; }); }
-  drum(n = 4, gap = 0.42) { return (async () => { for (let i = 0; i < n; i++) { this.c.sfx('clang', -7, 0.3); this.h._shake(0.03, 0.12); await this.c.wait(i % 2 ? gap * 1.25 : gap * 0.75); } })(); }
+  drum(n = 4, gap = 0.42) { return (async () => { for (let i = 0; i < n; i++) { filmSound('thud', 0.72, 0.65); this.h._shake(0.035, 0.14); await this.c.wait(i % 2 ? gap * 1.25 : gap * 0.75); } })(); }
+  async fadeFolk(list, T = 0.9) {
+    await this.c.anim(T, (u) => {
+      const a = 1 - u * u * (3 - 2 * u);
+      for (const q of list) if (q.spr) q.spr.modulate = new Color(...(q.tint ?? [1, 1, 1]), a);
+    });
+    for (const q of list) q.free();
+  }
+  async collapseActor(a, dur = 0.78) {
+    if (!a.node) a.draw(0, true);
+    await this.c.anim(dur, (u) => {
+      if (!a.node) return;
+      if (u < 0.32) {
+        const k = u / 0.32;
+        a.node.rotation = new Vector3(0.1 * Math.sin(k * Math.PI * 2), 0, -0.09 * Math.sin(k * Math.PI));
+        a.node.scale = new Vector3(1 + 0.04 * k, 1 - 0.08 * k, 1);
+      } else if (u < 0.6) {
+        const k = (u - 0.32) / 0.28;
+        a.node.rotation = new Vector3(0.24 * k, 0, 0);
+        a.node.scale = new Vector3(1 + 0.08 * k, 0.92 - 0.18 * k, 1);
+      } else {
+        const k = (u - 0.6) / 0.4;
+        a.node._floor = false;
+        a.node.rotation = new Vector3(0.24 + (-Math.PI / 2 + 0.30 - 0.24) * k * k, 0, 0);
+        a.node.scale = new Vector3(1.08 - 0.06 * k, 0.74 + 0.2 * k, 1);
+        a.lift = 0.08 * k;
+      }
+    });
+    filmSound('thud', 0.75, 0.88); this.c.burst({ x: a.x, y: this.o.y + 0.12, z: a.z }, [0.46, 0.42, 0.34], 9, 0.9);
+  }
 
   // ------------------------------------------------------------ các cảnh trước mỗi đợt
   folkAt(list, sheets, speed = 4.6) { const { o, h } = this; this.folk = list.map(([x, z], i) => { const a = new Actor(h, { sheet: sheets[i % sheets.length], tint: [0.88, 0.95, 0.82], x: o.x + x, z: o.z + z, zone: BRIDGE, speed }); a.afloat = o.y; return a; }); }
   async intro() {
-    const { c, arena: A, h } = this, U = A.U, barred = this.fate.stakes; h._player.position.x = this.o.x; h._player.position.z = this.o.z + 8.4; h._p_facing_vec = new Vector2(0, -1); h._p_dir_idx = h._vec_to_dir8(new Vector2(0, -1));
+    const { c, arena: A, h } = this, U = A.U, barred = this.fate.stakes;
+    h._player.position.x = this.o.x; h._player.position.z = this.o.z + 8.4; h._p_facing_vec = new Vector2(0, -1); h._p_dir_idx = h._vec_to_dir8(new Vector2(0, -1));
     this.wood = barred ? 160 : 0; this.sync();
-    this.view(V(0, 7, 24), V(0, 13, -60)); c.sfx('horn', -9, 0.45); U.uMarch.value = 1; this.drum(9);
-    await this.pan(V(0, 5, 17), V(0, 11, -70), 3.6); await this.pan(V(-9, 8, -20), V(6, 11, -90), 3);
-    U.uMarch.value = 0; await c.wait(0.9);
+    this.view(V(0, 7.6, 25), V(0, 12.5, -62), 48);
+    filmSound('hornWave', 0.95, 0.78); U.uMarch.value = 1; this.drum(9);
+    await this.pan(V(0, 4.8, 16.5), V(0, 10.5, -72), 3.4);
+    await this.pan(V(-8.5, 7.8, -18), V(5.5, 11.2, -90), 2.8);
+    U.uMarch.value = 0; await c.wait(0.75);
     await c.say([LIOREN, 'Chúng dừng lại rồi.'], [SERA, 'Chúng đang đếm chúng ta.']);
-    this.view(V(0, 3, -26), V(0, 8.5, -80)); await c.wait(0.7); c.sfx('horn', -3, 0.4); c.sfx('hiss', -4, 0.35); h._shake(0.22, 1.6); this.ramp(U.uRoar, 1, 0.2); await c.wait(2); await this.ramp(U.uRoar, 0, 0.4);
+    this.view(V(0, 3.0, -25), V(0, 8.2, -80), 40); await c.wait(0.6);
+    filmSound('hornWave', 1.0, 0.62); c.sfx('hiss', -4, 0.35); h._shake(0.24, 1.5);
+    this.ramp(U.uRoar, 1, 0.2); await c.wait(1.85); await this.ramp(U.uRoar, 0, 0.38);
     if (barred) {
-      this.folkAt([[-2.2, -14.6], [-0.8, -15.2], [0.7, -14.5], [2, -15.4], [0.1, -16.6]], ['oriel', 'aelion', 'maelor']); this.view(V(0, 3.4, -2), V(0, 1.4, -14));
-      await c.wait(0.6); await c.say([MOSS, 'Mở rào ra! Lioren! Ta đây, nhà ở cạnh giếng đây!'], [MOSS, 'Còn trẻ con! Kéo lũ trẻ qua trước!'], [LIOREN, '...'], [K, 'Đừng ai mở.']);
-      await this.pan(V(0, 5, 4), V(0, 2, -16), 1.6); c.sfx('hiss', -6, 0.6); for (const a of this.folk) a.free(); this.folk = [];
+      this.folkAt([[-2.2, -14.6], [-0.8, -15.2], [0.7, -14.5], [2, -15.4], [0.1, -16.6]], ['oriel', 'aelion', 'maelor']);
+      this.view(V(0, 3.2, -2.2), V(0, 1.35, -14), 38);
+      await c.wait(0.5);
+      await c.say([MOSS, 'Mở rào ra! Lioren! Nhà cạnh giếng đây!'], [MOSS, 'Kéo lũ trẻ qua trước!'], [LIOREN, '...'], [K, 'Đừng ai mở.']);
+      await this.pan(V(0, 4.8, 3.5), V(0, 1.9, -16), 1.4);
+      filmSound('cloth', 0.6, 0.72); await this.fadeFolk(this.folk, 1.0); this.folk = [];
       await c.say([SERA, 'Họ thôi gọi rồi.']);
     } else {
-      this.folkAt([[-2.4, -30], [-0.9, -31.5], [0.6, -29.4], [2, -31], [0, -33.6], [1.4, -34.8], [-1.6, -34.4]], ['oriel', 'aelion', 'maelor'], 6.2); for (const [i, a] of this.folk.entries()) a.go(this.o.x + (i % 2 ? 1 : -1) * (0.6 + i * 0.3), this.o.z + 15); this.view(V(2.6, 2.4, 2), V(0, 1.4, -18));
-      await c.wait(2.6); await c.say([MOSS, 'Chạy đi! Chúng ở ngay sau lưng!'], [LIOREN, 'Đủ mười một rồi! Không kịp dựng rào đâu, chúng tới rồi!']);
+      this.folkAt([[-2.4, -30], [-0.9, -31.5], [0.6, -29.4], [2, -31], [0, -33.6], [1.4, -34.8], [-1.6, -34.4]], ['oriel', 'aelion', 'maelor'], 6.2);
+      for (const [i, a] of this.folk.entries()) a.go(this.o.x + (i % 2 ? 1 : -1) * (0.6 + i * 0.3), this.o.z + 15);
+      this.view(V(2.6, 2.3, 2.2), V(0, 1.4, -18), 42);
+      await c.wait(2.4); await c.say([MOSS, 'Chạy đi! Chúng sát sau lưng!'], [LIOREN, 'Đủ mười một rồi! Không kịp dựng rào đâu!']);
       for (const a of this.folk) a.free(); this.folk = [];
     }
-    await this.back(1.2);
+    await this.back(1.1);
   }
   async before(p) {
     const { c, arena: A, h } = this, U = A.U;
     if (p < 3) { this.wood = this.fate.stakes ? (this.wood > 0 ? this.wood : p === 1 ? 160 : 90) : 0; if (A.stakes) A.stakes.visible = this.wood > 0; } else { this.wood = 0; if (A.stakes) A.stakes.visible = false; } this.sync(); A.douse();
     if (p === 1) h._toast('Đừng để chúng lọt qua đầu cầu. Bấm T để thổi tù và, tên sẽ rơi xuống chỗ con trỏ chuột.');
-    if (p === 2) { this.drum(6); await c.say([SERA, 'Orc xuống đấy.'], ...(this.fate.blue ? [[LIOREN, 'Lửa xanh? Chúng lấy đâu ra thứ dầu ấy?'], [K, '...']] : [[LIOREN, 'Đá lửa! Tránh bóng của nó!']])); if (this.fate.axes && !this.axemen) await this.help(); }
+    if (p === 2) { this.drum(6); await c.say([SERA, 'Orc xuống đấy.'], ...(this.fate.blue ? [[LIOREN, 'Lửa xanh? Chúng lấy ở đâu?'], [K, '...']] : [[LIOREN, 'Đá lửa! Tránh bóng!']])); if (this.fate.axes && !this.axemen) await this.help(); }
     if (p === 3) {
-      if (this.fate.trolls) { await c.say([TANIEL, 'Troll! Hai con! Chúng kịp kéo troll theo rồi!'], [SERA, 'Bắn vào đầu gối!']); } else await c.say([LIOREN, 'Sói! Chúng cưỡi sói!'], [SERA, 'Cắm giáo xuống! Để chúng tự lao vào!']);
+      if (this.fate.trolls) { await c.say([TANIEL, 'Troll! Hai con!'], [SERA, 'Bắn vào đầu gối!']); } else await c.say([LIOREN, 'Sói! Chúng cưỡi sói!'], [SERA, 'Cắm giáo xuống!']);
       await c.say([SERA, 'Đưa ta cái nạng. Ta đứng cạnh ngươi.']);
     }
     if (p === 4) await this.duelScene();
-    if (p === 5) await c.say([LIOREN, 'Hắn gục rồi! Ghazrak gục rồi!'], [SERA, 'Đừng mừng. Nhìn lên đồi kìa.']);
-    this.drum(5); c.sfx('horn', -8, 0.55 + p * 0.05); if (p === 5 || p === 3) U.uMarch.value = 1;
+    if (p === 5) await c.say([LIOREN, 'Ghazrak gục rồi!'], [SERA, 'Đừng mừng. Nhìn lên đồi kìa.']);
+    this.drum(5); filmSound('hornWave', 0.72, 0.8 + p * 0.05); if (p === 5 || p === 3) U.uMarch.value = 1;
   }
   loggers() {
     if (this.axemen) return; this.axemen = []; const S = ['porter', 'farmer', 'hanna', 'porter', 'farmer', 'walker', 'walker'], P = [[0, 1], [-2.7, 1.4], [2.7, 1.6], [-1.3, 2.8], [1.4, 3], [-3, 5.6], [3, 5.8]];
     for (let i = 0; i < this.fate.axes; i++) { const a = new Ally(this, { sheet: S[i], tint: i ? [0.8, 0.76, 0.72] : [0.86, 0.82, 0.76], scale: i ? 1 : 1.08, dmg: i ? 11 : 18, hp: i ? this.fate.axeHp : this.fate.axeHp * 1.6, x: P[i][0], z: P[i][1] }); this.axemen.push(a); this.allies.push(a); }
   }
   async help() {
-    const { c } = this; this.loggers(); this.h._player.position.x = this.o.x - 3.2; this.axemen.forEach((q, i) => { q.a.x = this.o.x + (i % 2 ? 1 : -1) * i * 0.7; q.a.z = this.o.z + 16 + i * 0.5; }); this.view(V(2.4, 2.6, 3), V(0, 1.3, 14)); this.drum(3);
-    await c.anim(2.4, () => { }); await c.say([BERTRAM, 'Rìu thì chúng tôi có. Cậu bảo đứng đâu?'], ...(this.fate.axeHp < 100 ? [[SERA, 'Nửa số người này đang sốt.'], [BERTRAM, 'Thì đánh cho chóng xong.']] : []), [LIOREN, 'Đó là mấy người chặt cây của chúng ta!'], [BERTRAM, 'Ừ. Mai chửi.']);
+    const { c } = this; this.loggers(); this.h._player.position.x = this.o.x - 3.2;
+    this.axemen.forEach((q, i) => { q.a.x = this.o.x + (i % 2 ? 1 : -1) * i * 0.7; q.a.z = this.o.z + 16 + i * 0.5; q.a.go(q.post.x, q.post.z); });
+    this.view(V(2.5, 2.4, 3.2), V(0, 1.25, 13.5), 40); this.drum(3);
+    await c.anim(2.4, () => { for (const q of this.axemen) { q.a.step(this.dt ?? 0.016); q.a.draw(this.dt ?? 0.016, true); } });
+    await c.say([BERTRAM, 'Rìu thì chúng tôi có. Đứng đâu?'], ...(this.fate.axeHp < 100 ? [[SERA, 'Nửa số này đang sốt.'], [BERTRAM, 'Đánh cho chóng xong.']] : []), [LIOREN, 'Mấy người chặt cây!'], [BERTRAM, 'Ừ. Mai chửi.']);
     await this.back(0.8);
   }
   async duelScene() {
-    const { c, h, o, arena: A } = this; await this.drum(4, 0.5); await c.wait(0.8);
-    const boss = new Actor(h, { sheet: 'orc_chief', x: o.x, z: o.z - 30, zone: BRIDGE, speed: 3.2 }); boss.afloat = o.y; boss.make = function () { Actor.prototype.make.call(this); Object.assign(this.spr, { vframes: 24, pixel_size: 0.0555 }); this.spr.offset = new Vector2(0, 33); };
-    this.folk = [boss]; const bert = this.axemen?.[0], p = h._player.position; p.x = o.x; p.z = o.z + 3; this.view(V(-3, 1.6, -12), V(0, 2.6, -30)); boss.go(o.x, o.z - 9); A.U.uRoar.value = 0.5;
-    await this.pan(V(-3.2, 2, 0), V(0, 1.8, -10), 4.6); this.ramp(A.U.uRoar, 0, 0.5); boss.dir = 0;
+    const { c, h, o, arena: A } = this; await this.drum(4, 0.48); await c.wait(0.6);
+    const boss = new Actor(h, { sheet: 'orc_chief', x: o.x, z: o.z - 30, zone: BRIDGE, speed: 3.3 }); boss.afloat = o.y;
+    boss.make = function () { Actor.prototype.make.call(this); Object.assign(this.spr, { vframes: 24, pixel_size: 0.0555 }); this.spr.offset = new Vector2(0, 33); };
+    this.folk = [boss]; const bert = this.axemen?.[0], p = h._player.position; p.x = o.x; p.z = o.z + 3;
+    this.view(V(-3.2, 1.55, -12), V(0, 2.5, -30), 46); boss.go(o.x, o.z - 9); A.U.uRoar.value = 0.5;
+    await Promise.all([this.pan(V(-3.1, 1.9, 0.4), V(0, 1.75, -10), 4.2), this.fov(36, 4.2)]);
+    this.ramp(A.U.uRoar, 0, 0.45); boss.dir = 0;
     if (bert && !bert.dead) {
-      await c.say([BERTRAM, 'Con quái to xác kia. Lại đây.'], [K, 'Bertram, đừng!']); bert.a.go(o.x, o.z - 7.4); bert.out = 0; await c.anim(1.6, () => { bert.a.step(this.dt ?? 0.016); bert.a.draw(this.dt ?? 0.016, true); });
-      c.sfx('clang', 0, 0.45); h._shake(0.4, 0.4); c.burst({ x: bert.a.x, y: o.y + 1, z: bert.a.z }, [0.8, 0.1, 0.08], 26, 3); bert.dead = true; bert.out = 9; await c.wait(1.1); await c.say([BERTRAM, 'Bảo... thằng bé nhà tôi... là tôi đi kiếm củi.']);
+      await c.say([BERTRAM, 'Con quái kia. Lại đây.'], [K, 'Bertram, đừng!']);
+      bert.a.go(o.x, o.z - 7.4); bert.out = 0;
+      await c.anim(1.5, () => { bert.a.step(this.dt ?? 0.016); bert.a.draw(this.dt ?? 0.016, true); });
+      c.sfx('clang', 0, 0.42); filmSound('woodSlam', 0.95, 0.65); h._shake(0.38, 0.35);
+      c.burst({ x: bert.a.x, y: o.y + 1.0, z: bert.a.z }, [0.85, 0.1, 0.08], 26, 3);
+      bert.dead = true; bert.out = 9;
+      await this.collapseActor(bert.a, 0.78);
+      await c.say([BERTRAM, 'Bảo thằng bé... tôi đi kiếm củi.']);
     }
-    await c.say([GHAZ, 'Cửa bắc của lũ lùn mở toang năm trăm năm, chẳng ai ở nhà. Có người chỉ cho bọn ta lối đi tiếp. Hắn bảo cứ theo ánh đèn, sẽ có một thằng tay đen thắp sẵn.'], [K, 'Ai bảo?'], [GHAZ, 'Hỏi hắn đi. Hắn tên giống mày.']);
-    if (this.fate.clothes) await c.say([GHAZ, 'À. Trên đường có gặp hai mươi mấy đứa giống mày. Đang đi lên phía bắc. Ai lại bảo chúng đi lên phía bắc nhỉ?'], [K, '...'], [GHAZ, 'Áo bọn nhỏ đẹp lắm. Tao treo lên cờ rồi đấy.']);
-    boss.free(); this.folk = []; this.spawn('orc_chief', 0, -9, { display_name: '', px: 0.0555, aggro: 0 }); await this.back(0.8); this.c.clear();
+    this.view(V(2.4, 1.45, -3.5), V(0, 1.85, -9.2), 34);
+    await c.say([GHAZ, 'Cửa bắc lũ lùn mở toang năm trăm năm. Có kẻ bảo cứ theo ánh đèn của thằng tay đen.'], [K, 'Ai bảo?'], [GHAZ, 'Tên hắn giống mày.']);
+    if (this.fate.clothes) await c.say([GHAZ, 'À, hai mươi mấy đứa giống mày lên bắc... Áo bọn nhỏ đẹp lắm. Tao treo trên cờ rồi.']);
+    boss.free(); this.folk = []; this.spawn('orc_chief', 0, -9, { display_name: '', px: 0.0555, aggro: 0 });
+    await this.back(0.8); this.c.clear();
   }
 
   // ------------------------------------------------------------ phép của Vua Caelor
   async spell() {
-    const { c, h, o, arena: A } = this, U = A.U; this.ready = false; this.moonTo = 1; this.sera.rest = true; let side = 0; for (const a of this.allies) if (!a.bow) { side++; a.post = { x: o.x + (side % 2 ? 1 : -1) * (3.4 + side * 0.55), z: o.z + SOUTH + 2.2 + (side % 3) * 0.7 }; a.a.x = a.post.x; a.a.z = a.post.z; }
-    // cầu lại đầy orc: không ai giữ nổi nữa
-    const mob = []; for (let i = 0; i < 16; i++) { const e = this.spawn(['orc', 'goblin', 'orc_axe'][i % 3], (i % 4) * 2 - 3, -34 + Math.floor(i / 4) * 2.4 + rnd(-0.6, 0.6), { aggro: 0, speed: 3.4 }); mob.push(e); } U.uMarch.value = 1; U.uRoar.value = 0.6;
-    this.view(V(0, 4.4, 13), V(0, 5, -40)); this.drum(8, 0.3); h._shake(0.12, 3); await this.pan(V(0, 3.4, 10), V(0, 4.6, -40), 2.6);
+    const { c, h, o, arena: A } = this, U = A.U; this.ready = false; this.moonTo = 1; this.sera.rest = true;
+    let side = 0; for (const a of this.allies) if (!a.bow) { side++; a.post = { x: o.x + (side % 2 ? 1 : -1) * (3.4 + side * 0.55), z: o.z + SOUTH + 2.2 + (side % 3) * 0.7 }; a.a.x = a.post.x; a.a.z = a.post.z; }
+    const mob = []; for (let i = 0; i < 16; i++) mob.push(this.spawn(['orc', 'goblin', 'orc_axe'][i % 3], (i % 4) * 2 - 3, -34 + Math.floor(i / 4) * 2.4 + rnd(-0.6, 0.6), { aggro: 0, speed: 3.4 }));
+    U.uMarch.value = 1; U.uRoar.value = 0.6;
+    this.view(V(0, 4.4, 13.5), V(0, 5, -40), 46); this.drum(7, 0.3); h._shake(0.12, 2.8);
+    await this.pan(V(0, 3.2, 10), V(0, 4.6, -40), 2.5);
     await c.say([SERA, 'Nhiều quá! Kael, lùi lại!']);
-    // mọi ngọn đuốc nghiêng về một phía, rồi gió ngừng
-    for (const e of mob) { e.home = e.position.copy(); e.root_t = 0; } U.uMarch.value = 0; this.ramp(U.uRoar, 0, 0.3); this.ramp(U.uWind, 1, 1.1); await c.wait(1.9);
-    const k = this.king = new Actor(h, { sheet: 'elf_king', scale: 1.08, x: o.x, z: o.z + 17, zone: BRIDGE, speed: 1.5 }); k.afloat = o.y; const p = h._player.position; p.x = o.x - 2.8; p.z = o.z + 9.5; this.sera.a.x = o.x + 3; this.sera.a.z = o.z + 10.2;
-    k.go(o.x, o.z + 7.4); this.view(V(2.2, 1.1, 2.6), V(0, 1.25, 12)); await c.anim(5.4, () => { k.step(this.dt ?? 0.016); }); k.dir = h._vec_to_dir8(new Vector2(0, 1));
-    await c.say([K, 'Nhà vua...'], [KING, 'Lùi ra sau ta.']); k.dir = h._vec_to_dir8(new Vector2(0, -1));
-    this.view(V(0.9, 2.5, 14.6), V(0, 1.7, -8)); await c.wait(0.5); await c.say([KING, 'Thức.']);
-    // rễ sáng lên, chạy qua cầu, qua vực, lên đồi
-    for (const v of A.veins) v.visible = true; U.uVein.value = 9; c.sfx('glitch', -8, 0.35); h._flash(new Color(0.7, 1, 0.9, 0.4), 0.8); h._shake(0.1, 6);
-    let hit = 0; const gone = () => { for (const e of mob) if (!e.gone && e.position.z > U.uVein.value + 1) { e.gone = true; e.visible = false; const q = e.global_position; c.burst({ x: q.x, y: q.y + 0.9, z: q.z }, [0.75, 1, 0.92], 12, 2.4); if (hit++ % 3 === 0) c.sfx('hiss', -16, 1.4); } };
-    { const a = U.uVein.value; await c.anim(1.9, (u) => { U.uVein.value = a + (-42 - a) * u; gone(); }); } this.c.clear();
-    c.anim(4.6, (u) => { U.uVein.value = -42 - 118 * u; }); this.pan(V(0, 5, 19), V(0, 24, -80), 2.4); await c.wait(1.1);
-    // vòng lá bạc mở ra trên trời
-    A.sigil.visible = true; c.sfx('horn', -4, 0.3); const G = A.sigil; await c.anim(2.6, (u) => { const e = 1 - (1 - u) ** 3; G.rings.forEach((r, i) => { r.scale.setScalar(1 + e * [150, 112, 74][i]); r.material.opacity = Math.min(1, u * 1.6) * 0.95; }); G.core.scale.setScalar(1 + e * 130); G.core.material.opacity = u * 0.6; G.rotation.x = 0.42; });
-    // ánh sáng quét từ mép vực lên đỉnh đồi, đuốc tắt từng dãy
-    A.rain.visible = A.wall.visible = A.trees.visible = true; this.ramp(U.uRain, 1.2, 0.5); h._flash(new Color(0.85, 1, 0.95, 0.85), 0.9); c.sfx('clang', 0, 0.25); c.sfx('hiss', 0, 0.3); h._shake(0.4, 5.4); U.uSweep.value = NORTH + 2;
-    this.pan(V(0, 15, 6), V(0, 13, -100), 5.4); await c.anim(5.4, (u) => { const z = NORTH + 2 - 134 * u; U.uSweep.value = z; A.wall.position.set(0, Math.max(0, (NORTH - z) * 0.16), z); A.wall.material.opacity = Math.min(1, 3 * (1 - u)); if (Math.random() < 0.08) c.sfx('hiss', -12, 0.4 + Math.random() * 0.4); });
-    A.torch.visible = false; A.wall.visible = false; for (const q of A.poles) q.visible = false; U.uSweep.value = -400; h._flash(new Color(0.9, 1, 0.97, 0.7), 1.6); this.ramp(U.uRain, 0, 1.6); this.ramp(U.uFade, 0, 3); c.anim(3, (u) => { for (const r of [...G.rings, G.core]) r.material.opacity = (1 - u) * 0.9; });
-    // im lặng: sườn đồi mọc đầy cây non màu bạc
-    this.view(V(-10, 7, -46), V(2, 9, -96)); await this.pan(V(7, 10, -58), V(-2, 15, -112), 6.2);
-    // cái giá
-    k.free(); const w = this.king = new Actor(h, { sheet: 'elf_king_old', scale: 1.08, x: o.x, z: o.z + 7.4, zone: BRIDGE }); w.afloat = o.y; w.dir = h._vec_to_dir8(new Vector2(0, 1)); this.view(V(1.6, 1.5, 13.6), V(0, 1.1, 7)); await c.wait(1.6);
-    c.sfx('hiss', -12, 0.8); await c.anim(0.7, (u) => { if (w.node) w.node.rotation = new Vector3(0, 0, (Math.PI / 2) * u * u); }); c.sfx('clang', -16, 0.5);
+    // Gió ngừng bặt, mọi ngọn đuốc nghiêng hẳn về một phía
+    for (const e of mob) { e.home = e.position.copy(); e.root_t = 0; }
+    U.uMarch.value = 0; this.ramp(U.uRoar, 0, 0.3); this.ramp(U.uWind, 1, 1.0);
+    filmSound('memory', 0.7, 0.78); await c.wait(1.6);
+    const k = this.king = new Actor(h, { sheet: 'elf_king', scale: 1.08, x: o.x, z: o.z + 17, zone: BRIDGE, speed: 1.6 }); k.afloat = o.y;
+    const p = h._player.position; p.x = o.x - 2.8; p.z = o.z + 9.5; this.sera.a.x = o.x + 3; this.sera.a.z = o.z + 10.2;
+    k.go(o.x, o.z + 7.4); this.view(V(2.1, 1.12, 2.8), V(0, 1.25, 12), 38);
+    await c.anim(4.8, () => { k.step(this.dt ?? 0.016); });
+    k.dir = h._vec_to_dir8(new Vector2(0, 1));
+    await c.say([K, 'Nhà vua...'], [KING, 'Lùi ra sau ta.']);
+    k.dir = h._vec_to_dir8(new Vector2(0, -1));
+    this.view(V(0.95, 2.35, 14.2), V(0, 1.65, -8), 34); await c.wait(0.45);
+    await c.say([KING, 'Thức.']);
+    // Mạch rễ phát sáng lan dọc cầu và sườn đồi
+    for (const v of A.veins) v.visible = true; U.uVein.value = 9;
+    filmSound('chime', 0.95, 0.72); c.sfx('glitch', -9, 0.36); h._flash(new Color(0.7, 1, 0.9, 0.45), 0.85); h._shake(0.11, 5.6);
+    let hit = 0;
+    const gone = () => { for (const e of mob) if (!e.gone && e.position.z > U.uVein.value + 1) { e.gone = true; e.visible = false; const q = e.global_position; c.burst({ x: q.x, y: q.y + 0.9, z: q.z }, [0.75, 1, 0.92], 12, 2.4); if (hit++ % 3 === 0) filmSound('chime', 0.35, 1.25); } };
+    { const a = U.uVein.value; await c.anim(1.85, (u) => { U.uVein.value = a + (-42 - a) * u; gone(); }); } this.c.clear();
+    c.anim(4.4, (u) => { U.uVein.value = -42 - 118 * u; });
+    await Promise.all([this.pan(V(0, 5.2, 19.5), V(0, 24, -80), 2.3), this.fov(52, 2.3)]);
+    // Vòng lá bạc mở ra trên bầu trời đêm
+    A.sigil.visible = true; filmSound('hornWave', 0.95, 0.58); filmSound('chime', 0.85, 0.95);
+    const G = A.sigil;
+    await c.anim(2.5, (u) => { const e = 1 - (1 - u) ** 3; G.rings.forEach((r, i) => { r.scale.setScalar(1 + e * [150, 112, 74][i]); r.material.opacity = Math.min(1, u * 1.6) * 0.95; }); G.core.scale.setScalar(1 + e * 130); G.core.material.opacity = u * 0.6; G.rotation.x = 0.42; });
+    // Bức màn sáng quét qua sườn đồi, tắt từng dãy đuốc
+    A.rain.visible = A.wall.visible = A.trees.visible = true; this.ramp(U.uRain, 1.2, 0.5);
+    h._flash(new Color(0.85, 1, 0.95, 0.85), 0.9); filmSound('treeFall', 0.75, 0.72); c.sfx('hiss', 0, 0.3); h._shake(0.36, 5.0); U.uSweep.value = NORTH + 2;
+    this.pan(V(0, 15, 6), V(0, 13, -100), 5.0);
+    await c.anim(5.0, (u) => { const z = NORTH + 2 - 134 * u; U.uSweep.value = z; A.wall.position.set(0, Math.max(0, (NORTH - z) * 0.16), z); A.wall.material.opacity = Math.min(1, 3 * (1 - u)); if (Math.random() < 0.08) c.sfx('hiss', -12, 0.45 + Math.random() * 0.35); });
+    A.torch.visible = false; A.wall.visible = false; for (const q of A.poles) q.visible = false; U.uSweep.value = -400;
+    h._flash(new Color(0.9, 1, 0.97, 0.68), 1.5); this.ramp(U.uRain, 0, 1.5); this.ramp(U.uFade, 0, 2.8);
+    c.anim(2.8, (u) => { for (const r of [...G.rings, G.core]) r.material.opacity = (1 - u) * 0.9; });
+    // Khoảng lặng: rừng cây non bạc phủ kín đồi
+    this.view(V(-10, 7, -46), V(2, 9, -96), 44);
+    await this.pan(V(7, 10, -58), V(-2, 15, -112), 5.8);
+    // Cái giá: Vua Caelor tóc trắng ngã gục xuống cầu
+    k.free(); const w = this.king = new Actor(h, { sheet: 'elf_king_old', scale: 1.08, x: o.x, z: o.z + 7.4, zone: BRIDGE }); w.afloat = o.y; w.dir = h._vec_to_dir8(new Vector2(0, 1));
+    this.view(V(1.65, 1.55, 13.4), V(0, 1.1, 7.1), 36); await c.wait(1.1);
+    await this.collapseActor(w, 0.95);
     await c.say([SERA, 'Đức vua!'], [KING, '...Còn ai trên cầu không?'], [K, 'Không còn ai.']);
     to(AT.sáng); s('phase', 0); s('line', null); h._set_clock(24 * 60 - 1); h._set_clock(7.5 * 60); this.leaving = true; c.save(); await c.enter('elf_throne'); this.stop(); c.save();
   }
-  /** Rời trận: cất hết những gì đã dựng. */
   stop() {
     this.on = this.fighting = this.leaving = false; this.cam = null; this.c.clear(); this.wipe?.call({ balls: this.balls ?? [], ch: this.ch }); this.c.arrows.clear(); this.ch.g.ui.setBoss(null); this.film && this.cut(false); this.ch.hud.el.classList.remove('brg', 'cut'); this.hud?.dispose(); for (const a of this.allies ?? []) a.a.free(); for (const a of this.folk ?? []) a.free(); this.king?.free(); this.king = null; this.axemen = null;
+    if (this.fov0 != null) { this.ch.camera.fov = this.fov0; this.ch.camera.updateProjectionMatrix(); this.fov0 = null; }
     if (this.arena) { const r = this.room.group; r.traverse((q) => { if (q.isMesh && q.geometry.isInstancedBufferGeometry) { q.geometry.dispose(); q.material.dispose(); } }); r.clear(); this.arena = null; } if (this.far0) { this.ch.camera.far = this.far0; this.ch.camera.updateProjectionMatrix(); } this.wood = 0; this.sync();
   }
   dispose() { if (this.arena) this.stop(); }
