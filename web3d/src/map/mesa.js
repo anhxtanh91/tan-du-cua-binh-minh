@@ -280,7 +280,10 @@ export class Mesa {
         band(g.wall, [ring(0, y0 - 0.5), ring(0.05, top - 0.16)], wn);
         band(g.cap, [ring(0.05, top - 0.16), ring(0.09, top + 0.01), this.inner(l, box, top)]);
       }
-      rims.push({ loop: l.loop, p: this.inner(l, box, top).map((q) => new THREE.Vector2(q[0], q[2])) });
+      // mẩu đồi bé tí lùi mép vào thì lộn ngược thành lỗ, làm cỏ phủ kín cả ô: bỏ mặt cỏ của mẩu ấy, vòng cỏ của vách đã che đủ
+      const edge = this.inner(l, box, top).map((q) => new THREE.Vector2(q[0], q[2]));
+      if (l.loop && THREE.ShapeUtils.area(edge) * THREE.ShapeUtils.area(P) <= 0) continue;
+      rims.push({ loop: l.loop, p: edge });
     }
     // mặt cỏ: khúc hở nối với cạnh ô thành vòng kín, vòng ngoài và lỗ khác dấu diện tích
     const all = close(rims, box, solid).map((flat) => ({ flat, area: THREE.ShapeUtils.area(flat) })), outer = all.filter((s) => s.area > 0), holes = all.filter((s) => s.area < 0), d = g.cap;

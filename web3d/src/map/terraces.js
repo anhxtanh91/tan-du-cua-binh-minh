@@ -2,6 +2,7 @@
 // Ranh khu lúc đó là vách đứng thay cho dải đồi, chỗ đường và lối vào đi qua là dốc thoải. highland.js gọi một lần sau khi nặn xong hình thế chung; sửa tiếp bằng cọ "Cao độ" của F2.
 // Một, hai tầng thấp hơn một bậc của đất: ô ở trên mang bậc n + 1, phần bù của bậc ấy (relief.js, U và V) hạ nó xuống đúng số tầng.
 import { nearest, clamp, hash, noise, soft } from './field.js';
+import { NOTCH } from './ledges.js';
 import { PLANS } from './towns.js';
 import { H, STEP, TALL, TIER, W, W2, X0, Z0 } from './relief.js';
 
@@ -10,17 +11,16 @@ const N = W * H, near = (on) => nearest(on, W, H, STEP);
 const SHARE = 0.42, LIVED = 0.9, MOST = 4;
 const HOME = /nhà|quán|cối xay/, LIGHT = /^spr:|^người:|^rào:|cây đổ|đá tảng|\/(pine|tree)|^Frontier|^PeacehavenWoods|^đảo:/;
 
-/**
- * out: bậc của từng ô (sửa tại chỗ), L: kết quả của layout() (rings.js), ban(k): ô không đắp được (biển, nước, núi), stay(k): ô phải đứng nguyên cốt, kéo theo cả khu của nó (sân đua, đồng cỏ, mỏm, làng cũ), way(k): ô đường.
- * Trả về list [{n số tầng, area, homes, x, z}], S: cách mép (m, dương là ở trên, -99: xa mọi mặt bằng), tier: số tầng, ramp: 0 vách, 1 dốc, U, V: phần bù (m).
- */
-export function terraces(out, L, d, { ban, stay, way }) {
-  const X = (k) => X0 + (k % W) * STEP, Z = (k) => Z0 + Math.floor(k / W) * STEP;
-  const at = (x, z) => clamp(Math.round((z - Z0) / STEP), 0, H - 1) * W + clamp(Math.round((x - X0) / STEP), 0, W - 1);
-  const around = (x, z, r, f) => { for (let j = Math.max(0, Math.ceil((z - r - Z0) / STEP)); j <= Math.min(H - 1, (z + r - Z0) / STEP); j++) for (let i = Math.max(0, Math.ceil((x - r - X0) / STEP)); i <= Math.min(W - 1, (x + r - X0) / STEP); i++) f(j * W + i, Math.hypot(X0 + i * STEP - x, Z0 + j * STEP - z)); };
-  const lab = Int32Array.from({ length: N }, (_, k) => L.lab[2 * Math.floor(k / W) * W2 + 2 * (k % W)]), lev = [...L.lev], solid = (d.objects ?? []).filter((o) => !LIGHT.test(o.p));
+const X = (k) => X0 + (k % W) * STEP, Z = (k) => Z0 + Math.floor(k / W) * STEP;
+const at = (x, z) => clamp(Math.round((z - Z0) / STEP), 0, H - 1) * W + clamp(Math.round((x - X0) / STEP), 0, W - 1);
+const around = (x, z, r, f) => { for (let j = Math.max(0, Math.ceil((z - r - Z0) / STEP)); j <= Math.min(H - 1, (z + r - Z0) / STEP); j++) for (let i = Math.max(0, Math.ceil((x - r - X0) / STEP)); i <= Math.min(W - 1, (x + r - X0) / STEP); i++) f(j * W + i, Math.hypot(X0 + i * STEP - x, Z0 + j * STEP - z)); };
 
-  // ------------------------------------------------ thành phố, cụm nhà: mỗi nơi một khu riêng, san phẳng quanh nó cho đủ chỗ
+/**
+ * Thành phố, cụm nhà: mỗi nơi một khu riêng, san phẳng quanh nó cho đủ chỗ. Gọi trước ledges.js để khấc lượn vòng ngoài xóm chứ không cắt qua sân.
+ * Trả về lab: khu của từng ô, lev: cốt từng khu, lived: khu có nhà và số nhà, yard(k): ô nằm trong xóm.
+ */
+export function yards(out, L, d, { ban, stay }) {
+  const lab = Int32Array.from({ length: N }, (_, k) => L.lab[2 * Math.floor(k / W) * W2 + 2 * (k % W)]), lev = [...L.lev], solid = (d.objects ?? []).filter((o) => !LIGHT.test(o.p));
   const hard = near((k) => ban(k) || stay(k)).d, isle = (x, z, dist, r) => {
     const id = lev.length; lev.push(Math.round(out[at(x, z)]));
     around(x, z, r, (k) => {
@@ -41,6 +41,15 @@ export function terraces(out, L, d, { ban, stay, way }) {
     const yard = solid.filter((o) => !HOME.test(o.p) && !/cầu/.test(o.p) && l.some((h) => Math.hypot(o.x - h.x, o.z - h.z) < 30));      // đồ quanh sân cũng phải nằm trọn bên trong
     lived.set(isle(cx, cz, (x, z) => Math.min(...l.map((o) => Math.hypot(o.x - x, o.z - z) - 4), ...yard.map((o) => Math.hypot(o.x - x, o.z - z) + (/ruộng/.test(o.p) ? 6 : 14))), 150), l.length);
   }
+  return { lab, lev, lived, solid, homes, yard: (k) => lab[k] >= L.lev.length };
+}
+
+/**
+ * out: bậc của từng ô (sửa tại chỗ), L: kết quả của layout() (rings.js), ground: kết quả của yards(), ban(k): ô không đắp được (biển, nước, núi), stay(k): ô phải đứng nguyên cốt, kéo theo cả khu của nó (sân đua, đồng cỏ, mỏm, làng cũ), way(k): ô đường.
+ * Trả về list [{n số tầng, area, homes, x, z}], S: cách mép (m, dương là ở trên, -99: xa mọi mặt bằng), tier: số tầng, ramp: 0 vách, 1 dốc, U, V: phần bù (m).
+ */
+export function terraces(out, L, ground, d, { ban, stay, way, extra = [] }) {
+  const { lab, lev, lived, solid, homes } = ground;
 
   // ------------------------------------------------ khu nào lên cốt nào
   const M = lev.length, fixed = new Uint8Array(M), area = new Float64Array(M), next = Array.from({ length: M }, () => new Set()), flat = (k) => !ban(k) && Math.abs(out[k] - lev[lab[k]]) < 0.03;
@@ -60,7 +69,7 @@ export function terraces(out, L, d, { ban, stay, way }) {
   // ------------------------------------------------ mép: theo ranh khu, lùi vào chỗ đất không bằng, tránh cắt ngang nhà
   const own = (k) => group[lab[k]], lane = near(way).d, edge = near((k) => { const i = k % W, a = own(k); return (i < W - 1 && own(k + 1) !== a) || (k < N - W && own(k + W) !== a) || (i && own(k - 1) !== a) || (k >= W && own(k - W) !== a); }).d, no = near((k) => !own(k) ? false : !flat(k)).d;
   const S = new Float32Array(N).fill(-99), top = new Uint8Array(N);
-  for (let k = 0; k < N; k++) if (own(k)) S[k] = Math.min(edge[k] - 1.5 - 5 * noise(X(k), Z(k), 23, 82), no[k] - 8 + 3 * noise(X(k), Z(k), 17, 83));
+  for (let k = 0; k < N; k++) if (own(k)) S[k] = Math.min(edge[k] - 1.5 - 5 * noise(X(k), Z(k), 23, 82), no[k] - 11 + 3 * noise(X(k), Z(k), 17, 83));
   const spots = [...solid.map((o) => ({ x: o.x, z: o.z, r: (/ruộng/.test(o.p) ? 12 : HOME.test(o.p) ? 7 : 4) * Math.max(1, o.s ?? 1), home: HOME.test(o.p) })), ...(d.spawns ?? []).map((o) => ({ x: o.x, z: o.z, r: 5 }))];
   // nhà đã nằm trọn bên trong thì các nét sửa dưới đây không được đụng tới chỗ của nó
   const first = S.slice(), safe = spots.filter((o) => { if (!o.home) return false; let lo = 99; around(o.x, o.z, o.r + 2, (c) => { lo = Math.min(lo, S[c]); }); return lo > 2; }), whole = new Set(safe);
@@ -78,10 +87,11 @@ export function terraces(out, L, d, { ban, stay, way }) {
   for (let k = 0; k < N; k++) top[k] = S[k] > 0 ? 1 : 0;
   // mảng vụn, mảng không có lối nào chạm tới thì bỏ
   const gate = new Float32Array(N).fill(99), seen = new Uint8Array(N);
-  for (const q of L.lanes) {      // khe vào bãi khuất: dốc đi thẳng góc với mép
+  for (const q of [...L.lanes, ...extra]) {      // khe vào bãi khuất: dốc đi thẳng góc với mép
     const k = at(q.x, q.z);
-    if (!own(k) && !group[q.a] && !group[q.b] || group[q.a] === group[q.b]) continue;
-    const g = group[q.a] || group[q.b]; let c = -1, m = 1e9;
+    let near0 = 0; if (q.a === undefined) { let m = 26; around(q.x, q.z, 26, (n, e) => { if (top[n] && e < m) { m = e; near0 = own(n); } }); if (!near0) continue; }
+    else if (!own(k) && !group[q.a] && !group[q.b] || group[q.a] === group[q.b]) continue;
+    const g = near0 || group[q.a] || group[q.b]; let c = -1, m = 1e9;
     around(q.x, q.z, 34, (n, e) => { if (top[n] && group[lab[n]] === g && S[n] > 3 && e < m) { m = e; c = n; } });
     if (c < 0) continue;
     const u = X(c) - q.x, v = Z(c) - q.z, l = Math.hypot(u, v) || 1;
@@ -107,9 +117,10 @@ export function terraces(out, L, d, { ban, stay, way }) {
     else S[k] = clamp(S[k], deep[k] - 4, deep[k]);      // các nét sửa ở trên làm S nhảy bậc; đưa về đúng khoảng cách tới mép thì dốc mới đều
     tier[k] = n;
     // chân dốc rộng bằng chỗ dốc ở mép, kể cả khi con đường dừng ngay mép
-    const w = (ramp[k] = soft(0.25, 0.6, (1 - soft(3, 9, Math.min(path(k), path(src)))) * Math.max(soft(6, 12, house[k]), 1 - soft(2, 6, Math.min(lane[k], lane[src]))))), long = 5 + (5 + 6 * n) * w, drop = TIER * n - TALL;
-    if (ban(k) && !top[k] || Math.abs(old[k] - h0) > 0.03) continue;
+    const w = (ramp[k] = soft(0.25, 0.6, (1 - soft(3, 9, Math.min(path(k), path(src)))) * Math.max(soft(6, 12, house[k]), 1 - soft(2, 6, Math.min(lane[k], lane[src]))))), long = NOTCH + (4 + 6 * n) * w, drop = TIER * n - TALL;
+    if (ban(k) && !top[k] || Math.abs(old[k] - h0) > 0.03) { S[k] = -99; ramp[k] = 0; continue; }
     out[k] = h0 + clamp(0.5 + S[k] / long, 0, 1);
+    if (S[k] < -long / 2 - 5) continue;      // ngoài chân vách không để phần bù lan sang khấc bên cạnh
     if (h0 & 1) U[k] = drop; else V[k] = drop;
   }
   return { list: list.slice(1).filter((q) => q.area), S, tier, ramp, U, V };
