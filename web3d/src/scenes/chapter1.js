@@ -159,7 +159,7 @@ export class Chapter1 {
     host.begin(!!(this.args.resume || this.args.edit || this.args.view));
     this.map.stream(host._player.position);
     this.coast(this.map.terrain);
-    drawChart(this, mapKey);
+    if (!this.args.view) drawChart(this, mapKey);
     if (this.args.edit) this.openEditor(true); else if (this.args.view) this.gallery = new Gallery(this); else this.map.spawnMobs();
     // ảnh boss khá nặng và chỉ cần về sau: tải ngầm khi đã vào game
     setTimeout(() => preload([...manifest].filter((n) => BOSS_ART.test(n))).catch(() => {}), 4000);
@@ -228,6 +228,8 @@ export class Chapter1 {
     if (tree.paused) return 'list';      // bảng ngựa, xưởng tàu, bản đồ biển gỗ
     return this.harbour.voyage ? 'sea' : this.ch3.battle.on ? 'battle' : 'play';
   }
+  /** Đang mở danh sách cảnh phim: khỏi vẽ cả bản đồ phía sau, để danh sách hiện ngay cả trên máy có card đồ hoạ yếu. */
+  get still() { return !!this.gallery?.still; }
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
   /** Những chỗ đứng khai trong mã mà F2 dời được (map/spots.js), gom từ mọi hệ thống. */
   places() { return [this.gates, this.ch2, this.ch3, this.harbour, this.horses, this.realm, this.summits].flatMap((q) => q.places()); }
@@ -265,10 +267,10 @@ export class Chapter1 {
 
   // ------------------------------------------------------------ mỗi khung hình
   update(dt) {
-    if (!this.editor.on && this.host.OUTDOOR_ZONES.includes(this.host._cur_zone)) { this.map.stream(this.host._player.position, 3); if (!this.harbour.voyage) closeUp(this, this.host._player.position); }
+    if (!this.editor.on && this.host.OUTDOOR_ZONES.includes(this.host._cur_zone)) { this.map.stream(this.host._player.position, 3); if (!this.harbour.voyage && !this.gallery) closeUp(this, this.host._player.position); }
     this.coast(this.map.terrain);
     this.map.terrain.clearHaze(3);      // cả khi ở trong nhà
-    if (!this.editor.on && !this.harbour.voyage) { chartStep(this); detailStep(this); }
+    if (!this.editor.on && !this.harbour.voyage && !this.gallery) { chartStep(this); detailStep(this); }
     if (this.editor.on) { this.shots.update(false); this.editor.update(dt); return; }
     const h = this.host, p = h._player;
     Input.keys = this.g.keys;
