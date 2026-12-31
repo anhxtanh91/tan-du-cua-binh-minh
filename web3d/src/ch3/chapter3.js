@@ -11,6 +11,7 @@ import { Arrows } from './arrows.js';
 import { Battle } from './battle.js';
 import { COURT_CAST, COURT_PIECE, COURT_THINGS, courtTick, gossip } from './court.js';
 import { OPEN_CAST, OPEN_PIECE, OPEN_THINGS, hosts, openTick } from './opening.js';
+import { Companion } from './companion.js';
 import { AT, BRIDGE, chose, g, opened3, s, stage } from './quest.js';
 import { ROOMS3 } from './rooms.js';
 
@@ -22,7 +23,7 @@ export class Chapter3 extends Chapter2 {
   constructor(ch) {
     super(ch, { tag: 'ch3', note: 'Chương 3', names: NAMES, main: [...OPEN_CAST, ...COURT_CAST], side: [], things: [...OPEN_THINGS, ...COURT_THINGS], pieces: { ...OPEN_PIECE, ...COURT_PIECE }, rooms: ROOMS3 });
     this.arrows = new Arrows(ch.scene);
-    this.battle = new Battle(this);
+    this.battle = new Battle(this); this.pal = new Companion(this);
   }
   opened() { return opened3(); }
 
@@ -41,7 +42,7 @@ export class Chapter3 extends Chapter2 {
   gone(name) { const a = this.folk(name); if (a && a.x < 1e5) { a.x = a.z = 1e6; a.home = { x: 1e6, z: 1e6 }; a.ends = null; a.goal = null; } }
 
   // ------------------------------------------------------------ mỗi khung hình
-  update(dt, pos, out, busy) { super.update(dt, pos, out, busy); this.arrows.update(dt); this.battle.update(dt, pos); if (this.battle.on) this.near = null; }
+  update(dt, pos, out, busy) { super.update(dt, pos, out, busy); this.arrows.update(dt); this.battle.update(dt, pos); this.pal.update(dt, pos, out, busy); if (this.battle.on) this.near = null; }
   run(dt, pos, out, busy, room, sail) {
     if (!g('mới')) this.migrate();
     if (chose('pip') === 'NAMED') this.gone('Thợ gặt Wim');
@@ -53,7 +54,7 @@ export class Chapter3 extends Chapter2 {
   }
   /** Bản lưu cũ đang làm nhiệm vụ đường số 5 theo kiểu trước Chương 3: bỏ hai bước đầu (ấn bị cướp, gặp sứ giả). */
   migrate() { s('mới', 1); const k = step(5); if (k > 0) setStep(5, Math.max(0, k - 2)); }
-  key(code, free) {
+  typed(code, free) {
     if (this.battle.on) return this.battle.key(code, free);
     if (code !== 'KeyF' || !free || !this.near) return false;
     this.h._sheathe_sword?.(false); this.act(); return true;
@@ -111,5 +112,5 @@ export class Chapter3 extends Chapter2 {
     f?.(); await fade(0, 0.8);
   }
   rot(n) { S.s('kael_status/rot_corruption', Math.min(100, S.g('kael_status/rot_corruption', 0) + n)); this.h._sync_hud(); }
-  dispose() { super.dispose(); this.battle.dispose(); for (const k in BARK) TALK[k].bark = BARK[k]; }
+  dispose() { super.dispose(); this.battle.dispose(); this.pal.dispose(); for (const k in BARK) TALK[k].bark = BARK[k]; }
 }

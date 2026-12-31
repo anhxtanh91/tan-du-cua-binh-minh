@@ -28,10 +28,10 @@ const TICH = model((k) => {      // lều của Eiran: vách ván vá víu, mái
 const TUFT = model((k) => { for (let i = 0; i < 7; i++) k.lump('#4a0c10', Math.cos(i * 2.4) * 0.28 * Math.sqrt(i), 0, Math.sin(i * 2.4) * 0.2 * Math.sqrt(i), 0.3, 0.02, 0.22, { n: 1 }); });
 
 export const OPEN_CAST = [
-  { id: 'eiran', sheet: 'walker', tint: [0.86, 1, 0.92], at: at(HUT, 0.7, 3.4), face: [0, 1], when: () => eiranHere(), goal: () => [AT.lều, AT.mang].includes(stage()), act: eiran, say: () => stage() > AT.đèn ? 'Đèn không chọn khách...' : ['Đỏ này nhuộm bằng rễ, không phải bằng máu. Đừng nhìn tôi như thế.', 'Ném đá thì đứng xa ra một chút.'] },
+  { id: 'eiran', sheet: 'walker', tint: [0.86, 1, 0.92], at: at(HUT, 0.7, 3.4), face: [0, 1], when: () => eiranHere(), goal: () => [AT.lều, AT.mang].includes(stage()), act: (c) => eiran(c), say: () => stage() > AT.đèn ? 'Đèn không chọn khách...' : ['Đỏ này nhuộm bằng rễ, không phải bằng máu. Đừng nhìn tôi như thế.', 'Ném đá thì đứng xa ra một chút.'] },
   { id: 'sera', sheet: 'seraphina', at: at(SCOUT, 1.6, -1.6), face: [0, 1], fixed: true, when: () => stage() === AT.sương, say: () => ['Taniel! Trả lời ta đi!', 'Còn bốn mũi tên. Ba. Còn ba.'] },
   { id: 'taniel', sheet: 'aelion', tint: [0.86, 0.9, 1.02], at: at(SCOUT, 0, 0.2), face: [0, 1], fixed: true, still: true, when: () => stage() === AT.sương },
-  { id: 'lioren', sheet: 'aelion', tint: [0.7, 0.92, 0.7], at: at(SCOUT, -1.9, -0.4), face: [-1, 0.4], fixed: true, when: () => stage() === AT.sương, say: () => 'Sương đâu rồi? Sao sương lại tan?' },
+  { id: 'lioren', sheet: 'aelion', tint: [0.84, 1, 0.82], at: at(SCOUT, -1.9, -0.4), face: [-1, 0.4], fixed: true, when: () => stage() === AT.sương, say: () => 'Sương đâu rồi? Sao sương lại tan?' },
 ];
 
 export const OPEN_THINGS = [
@@ -150,7 +150,7 @@ const rescue = (c) => c.scene(async () => {
   await c.say([SERA, 'Tên ngươi là gì?'], [K, 'Kael.']);
   c.sfx('clang', -14, 2.6); h._flash?.(new Color(0.75, 1, 0.9, 0.18), 0.6);
   await c.wait(0.9);
-  await c.say([SERA, 'Năm trăm năm nay cây cung này chưa từng kêu.'], [SERA, 'Đừng nói cái tên ấy với ai cho tới khi gặp đức vua. Họ sẽ bắn trước rồi mới hỏi.'], [K, 'Cô đi được không?'], [SERA, 'Rìu vào tới xương. Đi được tới nhà thì được. Đi theo ta.']);
+  await c.say([SERA, 'Cây cung này là của ông ta. Năm trăm năm nay nó chưa từng kêu.'], [SERA, 'Đừng nói cái tên ấy với ai cho tới khi gặp đức vua. Họ sẽ bắn trước rồi mới hỏi.'], [K, 'Cô đi được không?'], [SERA, 'Rìu vào tới xương. Đi được tới nhà thì được. Đi theo ta.']);
   if (old.crystal) await c.say([SERA, 'Từ mùa thu, quái từ Peacehaven tràn cả vào rừng phía nam. Một nửa người của ta kẹt ở đó. Nếu không thì sáng nay đâu tới mức này.']);
   to(AT.thành); c.save();
   await c.carry(...Object.values(c.city(0.5, 126)), () => { c.settle(); });

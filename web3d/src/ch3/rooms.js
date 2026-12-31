@@ -7,11 +7,11 @@ import { OLD, PI, SILVER, bloom, bower, crown, drop, leafWin, limb, puff, root, 
 
 export const LEAFY = ['cụm lá', 'cụm hoa', 'cửa lá', 'kính lá', 'kính trăng', 'kính tròn', 'dây rủ', 'dây hoa', 'dây sáng', 'dương xỉ', 'hoa chuông', 'nấm sáng', 'nấm đỏ', 'hoa rừng', 'cờ lá', 'chữ elf'];
 cutouts(LEAFY, { 'kính lá': 0.5, 'kính trăng': 0.8, 'kính tròn': 0.7, 'dây sáng': 1.1, 'hoa chuông': 0.7, 'nấm sáng': 0.8, 'chữ elf': 0.9 });
-const { sin, cos } = Math, MOSS = ['#3c5a34', '#466a3c', '#35503a'];
+const { sin, cos } = Math, MOSS = ['#2c4228', '#33502e', '#273c2a'];
 /** Nền rêu cỏ: thảm sẫm, các đám rêu và dương xỉ rải ở rìa. */
 function floor(k, hw, hd, seed) {
-  k.box('vòng gỗ', 0, -0.32, 0, hw * 2 + 0.6, 0.3, hd * 2 + 0.6, { t: [0.5, 0.56, 0.42] });
-  for (let i = 0; i < 46; i++) { const a = i * 2.4 + seed, q = 0.62 + ((i * 37) % 40) / 100, x = cos(a) * hw * q, z = sin(a) * hd * q; k.lump(MOSS[i % 3], x, -0.05, z, 0.5 + (i % 4) * 0.16, 0.1, 0.42 + (i % 3) * 0.14, { n: 1, rough: 0.3, seed: i }); if (i % 3 === 0 && z < hd * 0.55) k.card(['dương xỉ', 'hoa rừng', 'nấm sáng'][(i / 3) % 3], x * 1.02, 0, z, 0.55, 0.5); }
+  k.box('soil', 0, -0.32, 0, hw * 2 + 0.6, 0.3, hd * 2 + 0.6, { t: [0.42, 0.62, 0.4] });
+  for (let i = 0; i < 90; i++) { const a = i * 2.4 + seed, q = 0.45 + ((i * 37) % 57) / 100, x = cos(a) * hw * q, z = sin(a) * hd * q; k.lump(MOSS[i % 3], x, -0.05, z, 0.3 + (i % 4) * 0.13, 0.08, 0.24 + (i % 3) * 0.1, { n: 1, rough: 0.3, seed: i }); if (i % 3 === 0 && z < hd * 0.55) k.card(['dương xỉ', 'hoa rừng', 'nấm sáng'][(i / 3) % 3], x * 1.02, 0, z, 0.55, 0.5); }
 }
 /** Vách bằng thân cây sống ken nhau, hở mặt trước. */
 function wall(k, hw, hd, h, mat, seed) {
@@ -46,8 +46,8 @@ const LIBRARY = model((k) => {
   bower(k, 0, 0, 3.9, 1.9, 0.4, 0.08); bloom(k, -1.7, 1.2, -3.5, 1.1); bloom(k, 2.1, 1.3, -3.4, 1.1);
 });
 export const ROOMS3 = {
-  elf_throne: { name: 'Cung Lá Bạc', hw: 6.5, hd: 4.6, enter: [0, 3.5], exit: [0, 4], amb: [0.5, 0.66, 0.72, 0.85], sun: [0.72, 0.9, 1, 0.75], cam: [7.2, 11.6], make: THRONE, solids: [[0, -3.7, 2.6, 1.5], [-5.75, -2.8, 0.7, 0.7], [5.75, -2.8, 0.7, 0.7], [-5.75, 0.2, 0.7, 0.7], [5.75, 0.2, 0.7, 0.7]], lights: [[0, 3, -2.6, '#bfeee6', 7, 1.7], [-4.6, 2, -1.4, '#8fdccb', 5, 1.1], [4.6, 2, -1.4, '#8fdccb', 5, 1.1], [0, 2.6, 2.4, '#cfe6f2', 6, 0.7]] },
+  elf_throne: { name: 'Cung Lá Bạc', hw: 6.5, hd: 4.6, enter: [0, 3.5], exit: [0, 4], amb: [0.42, 0.6, 0.68, 0.5], sun: [0.72, 0.9, 1, 0.4], cam: [7.2, 11.6], make: THRONE, solids: [[0, -3.7, 2.6, 1.5], [-5.75, -2.8, 0.7, 0.7], [5.75, -2.8, 0.7, 0.7], [-5.75, 0.2, 0.7, 0.7], [5.75, 0.2, 0.7, 0.7]], lights: [[0, 3, -2.6, '#bfeee6', 7, 1.7], [-4.6, 2, -1.4, '#8fdccb', 5, 1.1], [4.6, 2, -1.4, '#8fdccb', 5, 1.1], [0, 2.6, 2.4, '#cfe6f2', 6, 0.7]] },
   elf_library: { name: 'Thư Viện Rễ Già', hw: 5.6, hd: 4.1, enter: [0, 3.1], exit: [0, 3.6], amb: [0.6, 0.58, 0.46, 0.75], sun: [1, 0.88, 0.66, 0.5], cam: [6.8, 11], make: LIBRARY, solids: [[0.2, -2.1, 1.9, 1.7], [0, -3.6, 10.6, 0.7], [-5.1, 0, 0.7, 4], [5.1, 0, 0.7, 4], [-3.7, 2.4, 0.5, 0.5], [3.9, 2.3, 0.5, 0.5]], lights: [[-2.2, 2.4, -1.6, '#ffd08a', 5.5, 1.5], [2.8, 2.4, -1.6, '#ffd08a', 5.5, 1.5], [0.2, 2.2, -2.6, '#a8f0dc', 4, 1.1], [0, 2.4, 2.2, '#ffdca8', 5, 0.7]] },
   // trận giữ cầu: chỉ lấy tên, chỗ đứng và máy quay ở đây, cảnh và tường chắn do battle.js, arena.js dựng
-  root_bridge: { name: 'Cầu Rễ Bạc', hw: 4, hd: 10, enter: [0, 9], exit: [0, 9], amb: [0.42, 0.55, 0.78, 0.9], sun: [0.62, 0.78, 1, 0.9], cam: [5.4, 14.6], make: model(() => {}), solids: [], lights: [[-4.2, 1.6, 6, '#9ff4e0', 6, 1.4], [4.2, 1.6, 1, '#9ff4e0', 6, 1.4], [-4.2, 1.6, -7, '#9ff4e0', 6, 1.2], [0, 3, 15, '#bfeee6', 9, 1.2], [0, 4, -36, '#ff9a48', 16, 2.4]] },
+  root_bridge: { name: 'Cầu Rễ Bạc', hw: 4, hd: 10, enter: [0, 9], exit: [0, 9], amb: [0.42, 0.55, 0.78, 0.9], sun: [0.62, 0.78, 1, 0.9], cam: [4.5, 14.4], make: model(() => {}), solids: [], lights: [[-4.2, 1.6, 6, '#9ff4e0', 6, 1.4], [4.2, 1.6, 1, '#9ff4e0', 6, 1.4], [-4.2, 1.6, -7, '#9ff4e0', 6, 1.2], [0, 3, 15, '#bfeee6', 9, 1.2], [0, 4, -36, '#ff9a48', 16, 2.4]] },
 };

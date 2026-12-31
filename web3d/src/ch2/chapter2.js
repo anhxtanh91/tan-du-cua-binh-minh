@@ -103,12 +103,13 @@ export class Chapter2 {
     this.root.visible = out;
     const sg = this.sign(); if (sg !== this.built) this.build(sg);
     this.pos = pos; let best = 2.4, goal = null, gd = 1e9;
-    const offer = (o, y, text, act, r = 2.4) => { const d = dist(o, pos); if (d < r && d < best) { best = d; this.near = { x: o.x, y, z: o.z, text, act }; } };
+    const offer = (o, y, text, act, r = 2.4, pull = 1) => { const d = dist(o, pos); if (d < r && d * pull < best) { best = d * pull;   // pull: người đang có việc được ưu tiên hơn kẻ đứng cạnh
+      this.near = { x: o.x, y, z: o.z, text, act }; } };
     for (const c of this.cast) {
       const here = c.zone ? c.zone === room?.id : out && !sail, d = here ? dist(c.acting ? c.a : c, pos) : 1e9, on = here && d < FAR && (c.acting || !!c.when(this));
       if (on && !c.ready) { if (d < FAR && !c.fixed) Object.assign(c, c.deck ? {} : this.land(c.x, c.z)); c.ready = true; Object.assign(c.a, { x: c.x, z: c.z }); if (c.face) c.a.look({ x: c.x + c.face[0], z: c.z + c.face[1] }); }
       c.on = on;
-      if (on && c.act && !c.acting) { if (d < 3 && !c.still) c.a.look(pos); offer(c.a, c.a.y + 2.05, c.text ?? 'Nói chuyện', c.act); }
+      if (on && c.act && !c.acting) { if (d < 3 && !c.still) c.a.look(pos); offer(c.a, c.a.y + 2.05, c.text ?? 'Nói chuyện', c.act, c.r, c.goal?.(this) ? 0.45 : 1); }
       c.a.draw(dt, on);
     }
     if (out && !sail) for (const q of this.guests()) if (q.act) offer(q.a, q.a.y + 2.05 * q.a.big, 'Nói chuyện', q.act);

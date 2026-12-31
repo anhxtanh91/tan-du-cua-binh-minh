@@ -42,6 +42,7 @@ import { QuestMarks } from '../map/questMarks.js';
 import { SHOT_IMG, Shots } from '../ch1/shots.js';
 import { CH2_SHEETS, Chapter2 } from '../ch2/chapter2.js';
 import { CH3_SHEETS, Chapter3 } from '../ch3/chapter3.js';
+import { DEER_IMGS } from '../ch3/companion.js';
 import { HORSE_IMGS } from '../horse/sprite.js';
 import { RIDER_SHEETS } from '../horse/data.js';
 import { Editor } from '../editor/editor.js';
@@ -56,7 +57,7 @@ const BOSS_HD8 = [
 ].map((n) => `boss_hd8/${n}.png`);
 
 const texList = (data) => {
-  const paths = new Set(['anim8/kael.png', 'hd2d/kael_wake.png', 'hd2d/kael_sword.png', 'hd2d/refugee_corpse.png', 'hd2d/refugee_blood_pool.png', 'hd2d/beehive_2d.png', 'allies/lyra_bowl_side.png', 'allies/lyra_bowl_front.png', ...WILD_BOSS_ATK, ...BOSS_HD8, ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...CH3_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, SHOT_IMG, ...SOIL_TEX]);
+  const paths = new Set(['anim8/kael.png', 'hd2d/kael_wake.png', 'hd2d/kael_sword.png', 'hd2d/refugee_corpse.png', 'hd2d/refugee_blood_pool.png', 'hd2d/beehive_2d.png', 'allies/lyra_bowl_side.png', 'allies/lyra_bowl_front.png', ...WILD_BOSS_ATK, ...BOSS_HD8, ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...CH3_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, ...DEER_IMGS, SHOT_IMG, ...SOIL_TEX]);
   const add = (t) => { if (typeof t === 'string') paths.add(t.startsWith('gen/') ? '../bake/' + t : t); else if (t?.atlas) add(t.atlas); };
   for (const m of data.materials) { add(m.tex); add(m.emission_tex); add(m.normal_tex); for (const v of Object.values(m.params || {})) add(v); }
   for (const n of data.nodes) if (n.t === 'sprite') add(n.tex);
@@ -204,7 +205,7 @@ export class Chapter1 {
     if (free && (e.code === 'Escape' || e.code === 'KeyM')) { this.hud.open_game_menu('map'); return; }
     if (e.code === 'KeyF' && h._side.fight_on) return;      // đang đánh nhau với nhân vật hay trùm nhiệm vụ thì không bắt chuyện, không ra khỏi phòng
     if (e.code === 'KeyF' && free && this.ch2.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.ch2.act(); return; }
-    if (this.ch3.key(e.code, free)) { e.stopImmediatePropagation(); return; }
+    if (this.ch3.typed(e.code, free)) { e.stopImmediatePropagation(); return; }
     if (e.code === 'KeyF' && free && this.gates.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.gates.act(); return; }
     if (e.code === 'KeyF' && free && this.harbour.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.harbour.act(); return; }
     if (free && this.horses.busy && this.horses.key(e.code)) { e.stopImmediatePropagation(); return; }
@@ -213,6 +214,7 @@ export class Chapter1 {
     if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.towns.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.towns.act(); return; }
     if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.summits.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.summits.act(); return; }
     if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.realm.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.realm.act(); return; }
+    if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.ch3.pal.near) { e.stopImmediatePropagation(); this.ch3.pal.act(); return; }
     this.input(new InputEventKey(e.code));
   }
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
@@ -301,7 +303,7 @@ export class Chapter1 {
     this.comic.update(this.g.real);
     this.hud.update(dt);
     // việc ở xưởng tàu đứng trước nhãn câu cá: chỗ nào gần nước cũng câu được
-    const ask = [this.ch2, this.ch3, this.gates, this.harbour, this.horses, this.towns, this.summits, this.realm].find((q) => q.near);
+    const ask = [this.ch2, this.ch3, this.gates, this.harbour, this.horses, this.towns, this.summits, this.realm, this.ch3.pal].find((q) => q.near);
     if (ask && !h._side.fight_on && (ask === this.ch2 || ask === this.ch3 || ask === this.gates || ask === this.harbour || ask === this.horses || !this.hud.head_prompt.visible)) ask.prompt();
     const where = out && !this.harbour.voyage ? this.towns.region(pos) ?? placeAt(pos) : null;
     if (where && where !== this.where) this.g.ui.showRegion(where);

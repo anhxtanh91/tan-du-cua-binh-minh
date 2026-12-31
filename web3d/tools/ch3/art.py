@@ -127,3 +127,21 @@ def busts():
     im.save(D + 'portraits/ghazrak.png', optimize=True)
 if __name__ == '__main__':
     sheet('aelion', 'seraphina', sera); sheet('noble', 'elf_king', king('#d9c98f')); sheet('noble', 'elf_king_old', king('#f1f3fa')); sheet('lady', 'oriel', ori); sheet('sage', 'maelor', mae); busts()
+
+
+def seraphina_bust():
+    """Seraphina là cháu gái của Aelion: giữ nguyên nét mặt trong ảnh Aelion, chỉ đổi tóc sang đỏ như hình đi bộ."""
+    im = load('portraits/aelion'); a = np.asarray(im).astype(float); r, g, b = a[..., 0], a[..., 1], a[..., 2]; lum = r * .35 + g * .5 + b * .15
+    locks = [[(176, 144), (206, 144), (194, 210), (180, 210)], [(134, 112), (172, 130), (180, 147), (150, 137)], [(145, 60), (170, 12), (250, -4), (322, 22), (352, 78), (358, 122), (342, 132), (333, 100), (320, 74), (290, 76), (240, 88), (222, 118), (206, 150), (186, 146), (166, 134), (150, 126), (128, 100)],
+             [(204, 140), (214, 132), (203, 190), (190, 292), (180, 292), (187, 200)], [(130, 180), (178, 205), (182, 250), (172, 330), (150, 330), (84, 312), (100, 250)], [(142, 222), (178, 222), (174, 402), (140, 402)],
+             [(130, 434), (164, 432), (160, 524), (132, 528)], [(334, 200), (350, 176), (374, 268), (362, 292), (346, 284), (324, 392), (294, 392), (310, 300), (326, 250)], [(284, 424), (320, 426), (314, 546), (286, 546)]]
+    z = Image.new('L', im.size); d = ImageDraw.Draw(z)
+    for p in locks: d.polygon([(x / 2 + 60, y / 2) for x, y in p], fill=255)
+    m = np.asarray(z.filter(ImageFilter.GaussianBlur(1.2))) / 255 * ((r >= g - 2) & (r - b > 6) & (lum > 24))
+    m = np.asarray(Image.fromarray((m * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(0.6))) / 255
+    ramp = np.stack([np.interp(lum, [0, 60, 110, 160, 205, 255], c) for c in ([18, 74, 134, 186, 222, 250], [8, 24, 46, 78, 122, 190], [8, 18, 26, 38, 66, 136])], -1)
+    o = a.copy(); o[..., :3] = a[..., :3] * (1 - m[..., None]) + ramp * m[..., None]
+    Image.fromarray(o.astype('uint8')).save(D + 'portraits/seraphina.png')
+
+
+if __name__ == '__main__': seraphina_bust()

@@ -23,7 +23,7 @@ WASD đi, Shift chạy, F tương tác, J hoặc chuột trái chém, Q kiếm k
 Bản đang có được nướng kèm hai sửa đổi của PR 16 (`village_levels.gd`, `woods_big.gd`): nhảy xuống được từ mép tầng làng, vá lỗ thủng lộ nước suối.
 
 ## Chưa chuyển
-Từ Chương 3 trở đi.
+Từ Chương 4 trở đi.
 
 ## Cầu cũ, bờ biển của Bến Thuyền Gió
 - Cầu gỗ nướng sẵn trong rừng (`deck_walk`) giữ mặt đi được dù lòng sông dưới nó đã đào lại (`WorldMap.span`).
@@ -177,6 +177,14 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 - `src/map/realmLife.js`: biển gỗ (tới gần thì mở khoá, cờ `way_<mã>`; biển trong vùng còn bị chặn thì khoá lại, cả với bản lưu cũ; F để mở bản đồ `src/map/travelMap.js`, chỉ hiện các biển đã mở khoá, bấm vào biển hoặc chọn bằng WASD rồi F là tới), người đi đường, việc nhờ hạ trùm (`bounty_<mã>`). `src/ch1/wildBoss.js`: trùm ngoài đồng, hạ rồi thì cờ `wild_<mã>`, quân canh cùng sào huyệt (khoá `l` của chỗ ra quái) cũng thôi quay lại.
 - `src/map/roadEvents.js`: 16 sự kiện dọc đường; đi 110 tới 210 m trên đường thì xảy ra một chuyện. Thử ngay: `__ch1.realm.events.choose = () => 'đoàn buôn'; __ch1.realm.events.walked = 999` rồi đi vài bước trên đường.
 - `Wildlife` trong `src/animals.js`: chim, quạ, vịt, sóc, thỏ, nai, bướm mọc ra quanh Kael ngoài đồng, tới gần thì bay hoặc chạy.
+
+## Chương 3, Lá Bạc Trong Sương
+Theo `docs/chapter3/04.Chuong-3.md`, mở khi xong Chương 2 và vùng 3. Mã ở `src/ch3/`, dựng trên khung của Chương 2 (`Chapter2` nhận bộ người, vật, phòng riêng của từng chương):
+- `quest.js`: các bước (`AT`), khoá lưu `ch3/…`, năm lựa chọn (`choose/chose`), `old` đọc lại lựa chọn Chương 1 và 2, `fate()` cộng tất cả thành độ khó của trận cầu.
+- `opening.js`: Eiran, Làng Lúa Vàng, cứu nhóm trinh sát. `court.js`: vua Caelor, trại đốn củi, thư viện, hội đồng, sáng hôm sau, lời đồn trong thành. `rooms.js`: Cung Lá Bạc, Thư Viện Rễ Già, Cầu Rễ Bạc (khu riêng ở y −120 và −200).
+- `battle.js` (năm đợt, đồng đội, gọi mưa tên bằng phím T, trùm Ghazrak, phép của vua), `arena.js` (cầu, đạo quân, đuốc, rừng, vòng phép; tất cả vẽ bằng instancing), `arrows.js`, `battleHud.js`.
+- `companion.js`: Seraphina đi cùng sau Chương 3. Đi đúng vệt chân Kael, chỉ bắn quái đã để ý tới Kael, Kael lên ngựa thì cưỡi tuần lộc (`tools/ch3/reindeer.py`). Kael vào nhà thì cô chờ ngoài.
+- Hình: `tools/ch3/art.py` và `tools/ch3/reindeer.py` ghép từ hình đã có, không sửa hình gốc.
 
 ## Chương 2, Ngọn Hải Đăng Mù
 Theo `docs/chapter2/03.Chuong-2.md`, mở khi xong nhiệm vụ chính Chương 1. Mã ở `src/ch2/`:

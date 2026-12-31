@@ -15,22 +15,22 @@ const WOE = () => old.plague ? ['Khụ... khụ... Tàu cập bến cho chúng t
 
 export const COURT_CAST = [
   // ---------------------------------------------------------------- Cung Lá Bạc
-  { id: 'king', sheet: 'elf_king', zone: IN, at: [0, -2.9], scale: 1.08, still: true, when: () => stage() < AT.sáng && inside(stage()), goal: () => [AT.thành, AT.họp, AT.cầu].includes(stage()), act: king },
-  { id: 'king_old', sheet: 'elf_king_old', zone: IN, at: [0, -2.9], scale: 1.08, still: true, when: () => stage() >= AT.sáng, goal: () => stage() === AT.sáng, act: king },
+  { id: 'king', sheet: 'elf_king', zone: IN, at: [0, -2.9], r: 3.4, scale: 1.08, still: true, when: () => stage() < AT.sáng && inside(stage()), goal: () => [AT.thành, AT.họp, AT.cầu].includes(stage()), act: king },
+  { id: 'king_old', sheet: 'elf_king_old', zone: IN, at: [0, -2.9], r: 3.4, scale: 1.08, still: true, when: () => stage() >= AT.sáng, goal: () => stage() === AT.sáng, act: king },
   { id: 'elder', sheet: 'maelor', zone: IN, at: [-2.7, -1.7], when: () => inside(stage()), act: (c) => c.say([MAELOR, stage() < AT.sáng ? 'Aelion cũng từng đứng ở chỗ ngươi đang đứng, cười, và bảo ta rằng con người kia đáng tin.' : 'Ta đã giương cung vào mặt ngươi. Nếu là hôm nay ta vẫn sẽ giương. Nhưng ta sẽ bắn chậm hơn một chút.']) },
   { id: 'sera_in', sheet: 'seraphina', zone: IN, at: [2.6, -1.3], when: () => inside(stage()) && stage() < AT.sáng, act: (c) => c.say([SERA, stage() === AT.rìu ? 'Họ ở phía bắc thành, quá Xóm Rêu về phía đông. Ta nghe tiếng rìu từ giường nằm.' : stage() === AT.sách ? 'Thư viện nằm bên phía tây, dưới gốc cây già nhất. Oriel không tiếp ai đã hai mươi năm rồi.' : 'Cái chân này đứng được. Đừng nhìn nó.']) },
-  { id: 'lio_in', sheet: 'aelion', tint: [0.7, 0.92, 0.7], zone: IN, at: [4, 0.2], when: () => inside(stage()), act: (c) => c.say([LIOREN, stage() < AT.sáng ? 'Ta đếm người ra vào cung. Từ ngày ta nhận việc, ngươi là người đầu tiên có tai tròn.' : 'Đêm qua ta đếm được bao nhiêu người Elf ra cầu. Sáng nay ta không dám đếm lại.']) },
+  { id: 'lio_in', sheet: 'aelion', tint: [0.84, 1, 0.82], zone: IN, at: [4, 0.2], when: () => inside(stage()), act: (c) => c.say([LIOREN, stage() < AT.sáng ? 'Ta đếm người ra vào cung. Từ ngày ta nhận việc, ngươi là người đầu tiên có tai tròn.' : 'Đêm qua ta đếm được bao nhiêu người Elf ra cầu. Sáng nay ta không dám đếm lại.']) },
   ...[[-5.2, -0.4], [-5.2, 1.8], [5.2, 1.8], [5.2, -2]].map(([x, z], i) => ({ id: `lính ${i}`, sheet: 'aelion', tint: [0.9, 0.9, 1.05], zone: IN, at: [x, z], still: true, face: [x < 0 ? 1 : -1, 0.2], when: () => inside(stage()) })),
   // ---------------------------------------------------------------- Thư Viện Rễ Già
   { id: 'oriel', sheet: 'oriel', zone: LIB, at: [0.2, -0.9], when: () => inside(stage()), goal: () => stage() === AT.sách, act: oriel },
   { id: 'girl', sheet: 'oriel', tint: [1.1, 0.9, 1.05], scale: 0.94, at: city(-43.6, -72.6), when: () => chose('memory') === 'ORIEL' && stage() >= AT.sáng, act: (c) => c.say([GIRL, 'Bà ở trong đó gọi tôi là khách. Bà mời tôi uống trà, hỏi tôi từ đâu tới.'], [GIRL, 'Tôi sinh ra trong căn phòng ấy. Đêm trước khi trận đánh nổ ra, đã có chuyện gì trong thư viện vậy?'], [K, '...'], [GIRL, 'Không sao. Chắc bà mệt. Ngày mai tôi lại tới.']), say: () => 'Chắc là bà mệt thôi...' },
   // ---------------------------------------------------------------- phố
-  { id: 'mother', sheet: 'oriel', tint: [0.8, 0.9, 0.82], at: city(4.6, 118), when: () => old.lyra && inside(stage()), act: mother, say: () => 'Có ai từ Peacehaven về không?' },
+  { id: 'mother', sheet: 'oriel', tint: [0.8, 0.9, 0.82], at: city(4.6, 118), when: () => old.lyra && inside(stage()), act: (c) => mother(c), say: () => 'Có ai từ Peacehaven về không?' },
   { id: 'taniel_home', sheet: 'aelion', tint: [0.86, 0.9, 1.02], at: city(-6, 24), when: () => chose('scout') === 'STAYED' && inside(stage()), act: (c) => c.say([TANIEL, stage() < AT.sáng ? 'Cung thì phải hai tay. Tôi đang học cách buộc dây giày bằng một tay trước đã.' : 'Tôi vẫn ra cầu đấy. Không bắn được thì tôi thổi tù và. Tôi nghe tiếng troll bước lên cầu, và tôi biết vì sao chúng tới kịp.']) },
   // ---------------------------------------------------------------- trại đốn củi
   { id: 'bertram', sheet: 'porter', tint: [0.86, 0.82, 0.76], scale: 1.08, at: camp(0.6, 1.4), when: () => camped() && !(stayed() && stage() >= AT.sáng), goal: () => stage() === AT.rìu, act: bertram, say: () => stage() === AT.rìu ? ['Chặt sát gốc vào, đừng phí.', 'Còn một cây nữa rồi nghỉ.'] : 'Mài lại hết rìu đi. Đêm nay có việc.' },
   ...[['l1', 'farmer', -4.6, 0.6], ['l2', 'hanna', 4.4, -0.6], ['l3', 'grandma', 2.6, 3.4]].map(([id, sheet, x, z], i) => ({ id, sheet, tint: [0.76, 0.74, 0.72], at: camp(x, z), when: () => camped() && !(i === 0 && stayed() && stage() >= AT.sáng), act: (c) => c.say([LOGGER, stayed() ? (stage() >= AT.sáng ? 'Chúng tôi khiêng Bertram về đây rồi. Vợ anh ấy bảo chôn cạnh cái cây to nhất, cái cây chưa chặt.' : 'Cậu nói với vua Elf rồi thật à? Tôi chưa từng nghe ai nhận tội hộ người lạ.') : WOE()[i % 2]]), say: () => stage() >= AT.sáng ? null : WOE() })),
-  { id: 'l4', sheet: 'kid', tint: [0.85, 0.8, 0.78], at: camp(1.8, 2.7), when: () => camped(), act: (c) => c.say(['Đứa bé', old.burned ? 'Tay chú kìa! Mẹ ơi, tay chú ấy là cái tay trên ngọn hải đăng!' : 'Chú có bánh không? Con đói từ hôm qua. Mà mẹ bảo không được xin.']) },
+  { id: 'l4', sheet: 'kid', tint: [0.85, 0.8, 0.78], at: camp(-3, 4), when: () => camped(), act: (c) => c.say(['Đứa bé', old.burned ? 'Tay chú kìa! Mẹ ơi, tay chú ấy là cái tay trên ngọn hải đăng!' : 'Chú có bánh không? Con đói từ hôm qua. Mà mẹ bảo không được xin.']) },
   { id: 'wife', sheet: 'lady', tint: [0.6, 0.58, 0.62], at: camp(-1.6, 3), when: () => camped() && !old.sunk && stage() >= AT.rìu, act: (c) => c.say([WIFE, stayed() && stage() >= AT.sáng ? 'Anh ấy bảo đi một lát rồi về. Tối qua tôi vẫn để phần cháo. Cậu ăn đi, để nguội phí lắm.' : 'Bốn tuổi. Nó bốn tuổi mà nặng chưa bằng bó củi.']) },
   // ---------------------------------------------------------------- lúc chia tay
   { id: 'farewell', sheet: 'seraphina', at: city(99, 1.6), face: [-1, 0.3], when: () => stage() === AT.tiễn, goal: () => true, act: farewell },
@@ -62,7 +62,7 @@ const out = (c, dx, dz) => c.land(...Object.values(c.city(dx, dz)));
 /** Kael vừa bước vào cung thì cảnh tự diễn. */
 export function courtTick(c, pos, dt, room) {
   if (c.live || c.battle.on) return;
-  if (room?.id === IN && [AT.thành, AT.họp].includes(stage()) && dist(c.who('king'), pos) < 5.4) king(c);
+  if (room?.id === IN && [AT.thành, AT.họp, AT.sáng].includes(stage()) && dist(c.who('king'), pos) < 5.4) king(c);
 }
 const draw = (c) => { c.sfx('clang', -12, 1.9); for (let i = 0; i < 4; i++) c.who(`lính ${i}`).look(c.pos); };
 function king(c) {
@@ -71,7 +71,7 @@ function king(c) {
     if (n === AT.thành) {
       await c.say([KING, 'Tai tròn. Năm trăm năm rồi mới có một đôi tai tròn đứng trên nền nhà ta. Tên?'], [K, 'Kael.']);
       draw(c); await c.wait(0.5);
-      await c.say([MAELOR, 'Cái tên ấy đã giết Aelion!'], [SERA, 'Hắn đã cứu người của tôi. Tôi nợ hắn. Hạ cung xuống.'], [KING, '...Hạ xuống.'], [KING, 'Kẻ mang cái tên ấy năm xưa chết hay sống thì cũng không trẻ thế này. Nhưng ta sẽ không để một cái tên như thế chạm vào sách của ta mà không trả giá.']);
+      await c.say([MAELOR, 'Cái tên ấy đã giết Aelion!'], [SERA, 'Aelion là ông tôi, không phải ông của các người. Hắn đã cứu người của tôi. Hạ cung xuống.'], [KING, '...Hạ xuống.'], [KING, 'Kẻ mang cái tên ấy năm xưa chết hay sống thì cũng không trẻ thế này. Nhưng ta sẽ không để một cái tên như thế chạm vào sách của ta mà không trả giá.']);
       if (old.arm) { c.burst({ x: c.pos.x, y: c.pos.y + 0.9, z: c.pos.z }, [0.3, 0.08, 0.5], 12, 1.2); c.sfx('hiss', -10, 0.8); await c.say([MAELOR, 'Nhìn xuống chân hắn kìa. Cỏ chết. Thứ nhỏ ra từ tay hắn vừa giết một bụi cỏ sáu trăm tuổi.']); }
       if (old.stone) await c.say([KING, 'Còn một chuyện. Khu rừng phía nam im bặt từ mùa thu. Có kẻ đã móc tim nó ra. Ngươi có biết là ai không?'], [K, '...'], [KING, 'Ta hỏi vậy thôi. Rễ cây đã nói với ta rồi.']);
       if (old.crystal) await c.say([KING, 'Kết giới Peacehaven vỡ cũng là tay ngươi. Mỗi con quái thoát ra từ đó, người của ta phải đếm bằng máu.']);
@@ -151,7 +151,7 @@ async function council(c) {
 async function morning(c) {
   await c.say([KING, 'Lại gần đây. Tay này không nhấc lên được nữa, ngươi phải tự tới mà cầm.'], [KING, 'Sương không còn. Ta cũng không dệt lại được. Từ hôm nay, rừng này phải học cách có hàng xóm.'],
     [KING, 'Mà mặt bắc thì vẫn trống. Chừng nào Dãy Photonic chưa có người về giữ cửa, sang năm sẽ lại có một đạo quân khác. Năm trăm năm trước ta đóng cổng trước mặt Durinor. Giờ ta phải viết cho ông ấy một lá thư mà ta không biết bắt đầu thế nào.'],
-    [KING, 'Aelion gửi cho ta một lá thư trước trận cuối. Nó viết: "Có một người đi cạnh Kael. Nếu chỉ một người trong chúng con về, con mong là người ấy." Nó quên viết tên.'],
+    [KING, 'Aelion gửi cho ta một lá thư trước trận cuối. Nó viết: "Có một người đi cạnh Kael. Nếu chỉ một người trong chúng con về, con mong là người ấy." Nó quên viết tên.'], [KING, 'Cháu gái nó đọc lá thư ấy từ hồi còn chưa giương nổi cung. Nó sẽ không để yên đâu.'],
     [KING, 'Ngươi mang cái tên ta căm ghét nhất, và đứng trên cây cầu ấy tới phút cuối. Ta không hiểu. Ta già rồi, ta chịu được việc không hiểu.']);
   if (stayed()) await c.say([MAELOR, 'Người đốn củi tên Bertram chết ở giữa cầu. Trong tay ông ta vẫn còn cái rìu đã chặt cây của chúng ta.'], [KING, 'Khắc tên ông ta lên cột cầu. Bằng chữ của ông ta.']);
   if (left()) await c.say([LIOREN, 'Trên cờ của chúng có treo áo trẻ con. Áo của con người. Ta không biết lấy ở đâu.'], [K, '...']);
@@ -162,10 +162,12 @@ async function morning(c) {
 }
 function farewell(c) {
   return c.scene(async () => {
-    await c.say([SERA, 'Chân này còn lâu mới đi được đường dài. Khi nào đi được, ta sẽ tìm ngươi. Không phải để trả ơn. Để xem cây cung này muốn nói gì.'], [K, 'Cô biết tìm tôi ở đâu à?'], [SERA, 'Cứ đi về phía có chuyện là gặp.']);
+    await c.say([SERA, 'Ta đi với ngươi.'], [K, 'Chân cô còn đang băng.'], [SERA, 'Chân thì đi bộ được. Đường dài thì ta có con tuần lộc. Ngươi cứ lo con ngựa của ngươi.'], [K, 'Còn đội tuần rừng?'], [SERA, 'Lioren giữ. Đội còn mười bốn người, bớt ta là mười ba. Đêm nào rừng cháy mà ta không có ở đây thì đó là lỗi của ta.'],
+      [SERA, 'Ông ta viết có một người đi cạnh Kael tới trận cuối. Ta muốn biết người ấy là ai, và vì sao cây cung chỉ kêu khi ngươi nói tên mình.']);
     await c.say(chose('scout') === 'CHASED' ? [SERA, 'Lông tên này là của Taniel. Cậu ấy vót nó hôm trước khi ngươi thắp đèn. Giữ lấy.'] : [SERA, 'Taniel vót cái này, từ hồi còn hai tay. Cậu ấy bảo đưa cho ngươi. Ta không hỏi cậu ấy vì sao.']);
-    S.give_item('item_sera_feather'); to(AT.xong); c.save();
-    c.h._toast('Hết Chương 3: Lá Bạc Trong Sương');
+    S.give_item('item_sera_feather'); const f = c.who('farewell'); Object.assign(c.pal.a, { x: f.x, y: f.y, z: f.z }); c.pal.trail = [{ x: f.x, y: f.y, z: f.z }]; c.pal.placed = true;
+    to(AT.xong); c.save();
+    c.h._toast('Seraphina đi cùng bạn.'); c.h._toast('Hết Chương 3: Lá Bạc Trong Sương');
   });
 }
 const mother = (c) => c.scene(async () => {
