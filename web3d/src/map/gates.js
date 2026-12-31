@@ -24,7 +24,7 @@ export const GATE_SHEETS = ['guard1', 'guard2', 'smith', 'elder_f', 'elder_m', '
 /** Kael chạm ranh giới giữa hai vùng, ở chỗ không có ai để nói. */
 const WHY = {
   12: ['Cổng bắc còn đóng. Làng đang có chuyện, chưa đi đâu được.'], 13: ['Nhịp giữa cầu đã sập, bước nữa là rơi xuống sông.'],
-  24: 'sương', 34: 'sương', 35: ['Lính Aurelia chặn hết các cây cầu qua Sông Gương.'], 36: ['Đá lở lấp kín đường sang miền tây. Phải chờ người dọn.'], 56: ['Đá lở lấp kín đường sang miền tây. Phải chờ người dọn.'], 67: ['Bên kia Luỹ Đen là đất quỷ. Chưa phải lúc.'],
+  24: 'sương', 34: 'sương', 35: ['Lính Aurelia chặn hết các cây cầu qua Sông Gương.'], 36: ['Đá lở lấp kín đường sang miền đông. Phải chờ người dọn.'], 56: ['Đá lở lấp kín đường sang miền đông. Phải chờ người dọn.'], 67: ['Bên kia Luỹ Đen là đất quỷ. Chưa phải lúc.'],
 };
 const LOST = ['Sương đặc quánh. Kael đi một hồi lâu, rồi lại thấy mình ở đúng chỗ cũ.', 'Có tiếng lá xì xào như ai đang nói. Sương lại đưa Kael quay ra.', 'Rừng Blackmist không cho người lạ vào.'];
 

@@ -19,7 +19,7 @@ export const MAIN_CAST = [
   // người tị nạn ở lối vào làng
   { id: 'ref_m', sheet: 'ranger', tint: [0.78, 0.74, 0.74], at: () => ({ x: -96.5, z: -180.6 }), when: () => broke(), act: (c) => c.say(['Người tị nạn nam', 'Đi đi. Nhìn thấy cái thẻ tên đó là tôi lại nghe tiếng làng cháy.']), say: () => 'Hắn vẫn còn quanh quẩn ở đây...' },
   { id: 'ref_f', sheet: 'lady', tint: [0.72, 0.7, 0.74], at: () => ({ x: -99, z: -180 }), when: () => broke(), act: (c) => c.say(['Người tị nạn nữ', 'Con tôi mới ngủ được. Xin đừng đứng ở đây.']) },
-  { id: 'porter', sheet: 'porter', at: () => ({ x: -96.5, z: -180.6 }), when: () => !broke(), act: (c) => c.say(['Gã khuân vác', outcome('mq') === 'KEPT_TORTURE_BEACON' ? 'Tàu vào được thì vào rồi. Nhưng đêm nay cả dãy nhà phía tây ho không dứt.' : 'Bịt miệng lại nếu định vào trong. Người bệnh nằm kín cả mái hiên.']), say: () => stage() >= 3 ? null : 'Ngoài khơi lại dạt thêm tàu chở người bệnh.' },
+  { id: 'porter', sheet: 'porter', at: () => ({ x: -96.5, z: -180.6 }), when: () => !broke(), act: (c) => c.say(['Gã khuân vác', outcome('mq') === 'KEPT_TORTURE_BEACON' ? 'Tàu vào được thì vào rồi. Nhưng đêm nay cả dãy nhà phía đông ho không dứt.' : 'Bịt miệng lại nếu định vào trong. Người bệnh nằm kín cả mái hiên.']), say: () => stage() >= 3 ? null : 'Ngoài khơi lại dạt thêm tàu chở người bệnh.' },
   ...[['sick1', 'oldman', -95.4, -183.2], ['sick2', 'lady', -100.4, -181.4], ['sick3', 'farmer', -99.4, -178.6]].map(([id, sheet, x, z]) => ({ id, sheet, tint: [0.6, 0.63, 0.66], at: () => ({ x, z }), when: () => !broke(), act: (c) => c.say(['Người bệnh', 'Lạnh quá... Sương vào tới trong phổi rồi.']), say: () => ['Khụ... khụ...', 'Nước... ai cho tôi xin ngụm nước.'] })),
   // người của con tàu tị nạn, sau khi nó cập bến
   ...[['pas1', 'shopper', -43, -5.6], ['pas2', 'walker', -46.6, -6], ['pas3', 'girl', -41.4, -1.4], ['pas4', 'farmer', -24, 2]].map(([id, sheet, x, z], i) => ({ id, sheet, deck: true, tint: [0.7, 0.72, 0.74], at: (c) => c.deck(x, z), when: () => stage() >= 3 && ['KEPT_TORTURE_BEACON', 'BURNED_OWN_ARM_FUEL'].includes(outcome('mq')), act: (c) => c.say(['Hành khách', outcome('mq') === 'KEPT_TORTURE_BEACON' ? 'Có tiếng ai thét trong sương. Chúng tôi cứ nhắm hướng đó mà bẻ lái. Khụ... Ở đây có thầy thuốc không?' : ['Lửa tím. Cả đời tôi chưa thấy ngọn hải đăng nào màu tím.', 'Thuyền trưởng bám theo luồng sáng đó mà vào. Ai đã thắp nó vậy?', 'Mẹ bảo đêm qua có người đốt tay mình cho tụi con thấy đường.', 'Chúng tôi còn sống. Cả tàu còn sống.'][i]]), say: () => outcome('mq') === 'KEPT_TORTURE_BEACON' ? ['Khụ... khụ khụ...', 'Mắt tôi mờ quá.'] : ['Nhìn kìa, đèn vẫn còn cháy!'] })),
@@ -116,7 +116,7 @@ async function bram(c) {
     else { await c.say([BRAM, 'Cả con tàu bám theo thứ ánh sáng tím đó mà vào. Không thiếu một ai.'], [BRAM, 'Tay ngươi... Thôi, ta không hỏi. Cầm lấy, dân bến góp lại đấy.']); c.gold(200); }
     s('paid', true);
   });
-  return c.say([BRAM, { FREED_WRAITH: 'Dân chài lại đếm tiếng sóng mà chèo. Ít ra bây giờ đêm yên tĩnh.', KEPT_TORTURE_BEACON: 'Ta cho dọn dãy nhà phía tây làm chỗ cho người bệnh. Ngươi đừng ở lại lâu.', BURNED_OWN_ARM_FUEL: 'Đêm nào cũng có người ra đầu cầu nhìn ngọn đèn. Họ không biết nó cháy bằng gì. Ta cũng không nói.' }[o]]);
+  return c.say([BRAM, { FREED_WRAITH: 'Dân chài lại đếm tiếng sóng mà chèo. Ít ra bây giờ đêm yên tĩnh.', KEPT_TORTURE_BEACON: 'Ta cho dọn dãy nhà phía đông làm chỗ cho người bệnh. Ngươi đừng ở lại lâu.', BURNED_OWN_ARM_FUEL: 'Đêm nào cũng có người ra đầu cầu nhìn ngọn đèn. Họ không biết nó cháy bằng gì. Ta cũng không nói.' }[o]]);
 }
 
 // ------------------------------------------------------------ cảnh 2 và 3: đỉnh tháp
@@ -205,6 +205,6 @@ function archive(c) {
     await c.say(['Hồ Sơ Y Thuật Cổ', 'Giống Lúa Mì Kháng Độc, trồng ở vùng Đồi Windswept gần Trấn Dawnlight. Ăn đều thì kìm được sự ăn mòn của Hư Không.'], [K, 'Đồi Windswept. Vậy là vẫn còn một con đường.']);
     to(4); S.set_quest(MQ, 'COMPLETED'); c.save();
     c.ch.g.ui.showRegion('Hết Chương 2');
-    c.h._toast('Hoàn thành: Ngọn Hải Đăng Mù. Tìm thợ đá Odo ở cầu đá phía tây Peacehaven.');
+    c.h._toast('Hoàn thành: Ngọn Hải Đăng Mù. Tìm thợ đá Odo ở cầu đá phía đông Peacehaven.');
   });
 }

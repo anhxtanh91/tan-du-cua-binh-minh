@@ -48,6 +48,7 @@ export class Riding {
     const f = h._p_facing_vec; this.a = Math.atan2(f.y, f.x);
     this.spr ??= new HorseSprite(this.H.root, rec.coat, { set: 'ride', rider: KAEL });
     this.spr.wear(rec.coat, 'ride', KAEL); this.spr.root.visible = true; this.spr.face(f.x, f.y); this.spr.play('stand'); this.spr.lift = 0;
+    h._sheathe_sword?.(true);
     h._player_spr.visible = false; h._p_sitting = false;
     this.off ??= h._cam_offset.copy();
   }

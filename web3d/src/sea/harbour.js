@@ -209,18 +209,18 @@ export class Harbour {
     const { h, stage } = this, say = (...l) => h._say(l.map((t) => (Array.isArray(t) ? t : [TORVIN, t])));
     this.old.look(h._player.position);
     if (stage === STEP.NEW) {
-      await say('Ta là Torvin. Bốn mươi năm đóng tàu ở bãi này, giờ chỉ còn mỗi cái sống tàu trơ ra đó.', 'Cướp Biển Hư Không treo cờ đen ngoài khơi. Tháng trước chúng vào tận bãi. Vàng bạc trong nhà chúng không ngó tới, chỉ lấy gỗ sồi với khẩu pháo đồng của ta.', ['Kael', 'Cướp biển mà đi lấy gỗ?'], 'Ta già rồi, hơi đâu mà đoán bụng cướp.', ['Kael', 'Ông cần gì để đóng lại một con tàu?'], 'Gỗ, buồm, và pháo. Gỗ sồi chúng còn chất ở bãi cát phía tây bắc, chưa kịp chở đi. Lấy lại được thì ta dựng xưởng, rồi cậu muốn mua tàu nào ta đóng tàu đó.');
+      await say('Ta là Torvin. Bốn mươi năm đóng tàu ở bãi này, giờ chỉ còn mỗi cái sống tàu trơ ra đó.', 'Cướp Biển Hư Không treo cờ đen ngoài khơi. Tháng trước chúng vào tận bãi. Vàng bạc trong nhà chúng không ngó tới, chỉ lấy gỗ sồi với khẩu pháo đồng của ta.', ['Kael', 'Cướp biển mà đi lấy gỗ?'], 'Ta già rồi, hơi đâu mà đoán bụng cướp.', ['Kael', 'Ông cần gì để đóng lại một con tàu?'], 'Gỗ, buồm, và pháo. Gỗ sồi chúng còn chất ở bãi cát phía đông bắc, chưa kịp chở đi. Lấy lại được thì ta dựng xưởng, rồi cậu muốn mua tàu nào ta đóng tàu đó.');
       if (await h._side._choose(['Tôi sẽ lấy lại gỗ cho ông.', 'Để khi khác.']) === 0) this.to(STEP.WOOD);
       return;
     }
-    if (stage === STEP.WOOD) { await say('Bãi cát phía tây bắc, đi qua chân cầu ván rồi cứ men theo mép nước. Chúng đốt lửa ở đó, dễ thấy lắm.'); return; }
+    if (stage === STEP.WOOD) { await say('Bãi cát phía đông bắc, đi qua chân cầu ván rồi cứ men theo mép nước. Chúng đốt lửa ở đó, dễ thấy lắm.'); return; }
     if (stage === STEP.BRING) { await say('Đúng gỗ sồi của ta. Khô, thẳng, không một vết mọt.', ['Kael', 'Chúng chỉ chọn những khúc có khắc ngôi sao. Dấu gì vậy?'], 'Dấu xưởng cũ. Lâu rồi ta không dùng nữa.', 'Giờ tới buồm. Bà Mộc Miên may buồm ở chân cầu ván vào làng. Bảo bà ấy là Torvin lại đóng tàu. Đừng nói gì thêm.', 'Cầm chút vàng này, công cậu đánh bọn kia.'); this.give(60); this.to(STEP.CLOTH); return; }
     if (stage === STEP.CLOTH) { await say('Bà Mộc Miên ở chân cầu ván, chỗ lối từ bãi cát lên làng.'); return; }
     if (stage === STEP.SEWN) {
       await say('Buồm đẹp thật. Tay bà ấy chưa hề run.', ['Kael', 'Bà ấy kể chuyện Rowan.'], 'Chuyện đó cũ rồi. Nói việc trước mắt đi.', 'Còn khẩu pháo đồng. Kẻ mua lại nó là Dorn Cá Mập, ở Bãi Xác Tàu bờ biển phía nam, gần Xóm Muối.', ...(beaten('dorn') ? [['Kael', 'Dorn chết rồi. Khẩu pháo chắc vẫn nằm lại ngoài bãi.']] : ['Hắn chặt cả cột buồm bằng một nhát. Chuẩn bị cho kỹ rồi hãy đi.']));
       this.to(STEP.GUN); return;
     }
-    if (stage === STEP.GUN) { await say('Bãi Xác Tàu ở bờ biển phía nam. Có biển gỗ dịch chuyển ở Xóm Muối, từ đó đi sang phía tây là thấy cột buồm.'); return; }
+    if (stage === STEP.GUN) { await say('Bãi Xác Tàu ở bờ biển phía nam. Có biển gỗ dịch chuyển ở Xóm Muối, từ đó đi sang phía đông là thấy cột buồm.'); return; }
     if (stage === STEP.RAID) {
       if (!g('gunBack', false)) { await say('Nó đây rồi! Sáu trăm cân đồng, tiếng nổ nghe tới tận Peacehaven.', ['Kael', 'Dưới nòng có chữ Sao Mai. Tên một con tàu à?'], 'Để sau. Nghe tiếng tù và không? Chúng thấy ta dựng xưởng nên quay lại rồi.', ['Kael', 'Ông vào trong nhà cưa đi. Để đó cho tôi.']); s('gunBack', true); this.wave = 0; this.won = false; return; }
       await say('Chúng còn ở ngoài kia!'); return;
@@ -234,7 +234,7 @@ export class Harbour {
     if (stage < STEP.CLOTH) { await say('Hồi trước mỗi mùa ta may hai chục cánh buồm. Giờ chỉ vá lưới. Có tàu nào ra khơi nữa đâu.'); return; }
     if (stage > STEP.CLOTH) { await say(stage >= STEP.OPEN ? 'Thấy buồm trắng ngoài khơi là ta biết cậu về. Nhớ về nhé.' : 'Buồm ta gửi qua xưởng rồi. Bảo lão Torvin buộc dây cho chặt vào.'); return; }
     if (!g('met', false)) { await say('Torvin lại đóng tàu? Mười hai năm nay lão ấy không bước qua nổi cái cầu ván này để nói với ta một câu.', ['Kael', 'Hai người quen nhau lâu rồi?'], 'Vợ chồng đấy. Hồi còn có chuyện để nói. Thôi được, ta may.', 'Có điều trận gió đêm qua cuốn mất bốn cuộn vải buồm. Chúng mắc đâu đó trên các sàn tre trong làng. Cậu còn trẻ, chạy giúp bà một vòng.'); s('met', true); s('got', 0); s('mask', 0); h._toast(seaQuest().text); return; }
-    if (g('got') < CLOTH.length) { await say(`Mới được ${g('got')} cuộn thôi. Tìm trên sàn chợ, bến cá, xóm tây, sàn giữa làng ấy.`); return; }
+    if (g('got') < CLOTH.length) { await say(`Mới được ${g('got')} cuộn thôi. Tìm trên sàn chợ, bến cá, xóm đông, sàn giữa làng ấy.`); return; }
     await say('Đủ cả bốn. Đợi bà một lát.');
     await this.black(() => { h._set_clock(h._minutes + 120); });
     await say('Xong. Đường kim này chịu được bão.', 'Hồi trước cánh buồm nào ta cũng thêu một ngôi sao mai ở góc. Cánh cuối cùng là cho Rowan, con trai ta. Tàu nó chìm trong bão, lão Torvin về báo như vậy. Từ đó ta thôi thêu.', 'Buồm ta cho người mang qua xưởng. Cậu báo lão ấy một tiếng.');

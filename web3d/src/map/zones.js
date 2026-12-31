@@ -1,9 +1,9 @@
-// Bảy vùng của lộ trình cốt truyện. Ranh giới đi theo giữa sông, sống núi và vài đoạn hở được rào lại (gates.js), tính bằng toạ độ của bản đồ lớn (x tăng về phía tây, z tăng về phía nam).
+// Bảy vùng của lộ trình cốt truyện. Ranh giới đi theo giữa sông, sống núi và vài đoạn hở được rào lại (gates.js), tính bằng toạ độ của bản đồ lớn (x tăng về phía đông, z tăng về phía nam).
 // Vì ranh giới là đường kín nên cầu mới người chơi bắc bằng F2 cũng không thành lối đi tắt.
 
 import { midstream } from './courses.js';
 
-export const ZONES = [null, 'Peacehaven và Rừng Dawnlight', 'Bến Thuyền Gió', 'Làng Lúa Vàng và vùng quanh Trấn Dawnlight', 'Rừng Blackmist và Sylvalen', 'Miền Aurelia', 'Miền tây và Cảng Aethelport', 'Cửa Đất Quỷ'];
+export const ZONES = [null, 'Peacehaven và Rừng Dawnlight', 'Bến Thuyền Gió', 'Làng Lúa Vàng và vùng quanh Trấn Dawnlight', 'Rừng Blackmist và Sylvalen', 'Miền Aurelia', 'Miền đông và Cảng Aethelport', 'Cửa Đất Quỷ'];
 
 /** Sông Photonic, Sông Gương hồi bản đồ còn vẽ sông thẳng (bản nháp cũ của người chơi vẫn dùng), Luỹ Đen (trước là Sông Đen) và sống dãy Iron-Soul: [x, z] từ bắc xuống nam. */
 export const FIRST_PHOTONIC = [[421, -1447], [403, -1423], [395, -1407], [393, -1383], [391, -1381], [391, -1339], [389, -1337], [389, -1325], [383, -1295], [383, -1281], [387, -1263], [397, -1241], [403, -1219], [403, -1191], [397, -1175], [397, -1167], [389, -1145], [389, -1133], [387, -1131], [387, -1121], [389, -1119], [387, -1073], [369, -1021], [365, -991], [357, -961], [351, -949], [341, -937], [315, -913], [301, -889], [297, -873], [297, -821], [287, -781], [285, -729], [279, -701], [265, -679], [235, -647], [225, -627], [211, -571], [201, -549], [197, -545], [187, -517], [187, -481], [185, -479], [183, -451], [153, -395], [145, -361], [129, -323], [129, -295], [133, -285], [133, -259], [125, -233], [125, -219], [123, -217], [125, -197], [127, -195], [127, -163], [117, -129], [117, -113], [127, -73], [119, -59]];

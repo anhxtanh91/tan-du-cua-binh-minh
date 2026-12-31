@@ -56,6 +56,6 @@ export const AETHELPORT = {
   /** Trong bản đồ lớn: đất của thành phố vẽ tới đâu (GLSL, w là toạ độ riêng), và khung có hào nước [x0, x1, nửa z]; biển ngoài bến là của bản đồ. */
   skirt: `vec2 q = abs(w - vec2(${CX.toFixed(1)}, 0.0)); float ring = max(max(q.x - 182.5, q.y - 212.0), (q.x + q.y - 334.5) * 0.7071); float e = min(ring + (w.x < -157.0 ? 15.0 : 0.0), max(max(-300.0 - w.x, w.x + 150.0), abs(w.y) - 150.6) + 24.0);`,
   moat: [-156, 232, 236],
-  LABELS: [['KHU Ổ CHUỘT', -112, -146], ['XÓM CHỢ ĐÔNG', CX + 80, -166], ['PHỐ BẾN TÀU', -112, 88], ['KHU THỢ THUYỀN', CX + 44, 170], ['HOÀNG THÀNH', CX, 32], ['CẢNG AETHELPORT', -258, -14], ['PHỐ HỌC GIẢ', CX, -100], ['CHỢ LỚN', CX, 95]],
+  LABELS: [['KHU Ổ CHUỘT', -112, -146], ['XÓM CHỢ TÂY', CX + 80, -166], ['PHỐ BẾN TÀU', -112, 88], ['KHU THỢ THUYỀN', CX + 44, 170], ['HOÀNG THÀNH', CX, 32], ['CẢNG AETHELPORT', -258, -14], ['PHỐ HỌC GIẢ', CX, -100], ['CHỢ LỚN', CX, 95]],
   hint: 'Bấm M để mở bản đồ thành phố', F2: 'Thành phố đang ở bản xem riêng, chưa nối chế độ xây dựng',
 };

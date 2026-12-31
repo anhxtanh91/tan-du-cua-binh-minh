@@ -67,8 +67,6 @@ export function shiftVillage(j) {
     const s = v && SPOTS.find(([x, z]) => Math.hypot(v[0] - x, v[2] - z) < 0.1);
     if (s) { v[0] += MOVES[s[2]][1]; v[2] += MOVES[s[2]][2]; }
   }
-  // nhãn chỉ hướng: khung hình soi gương nên đông thành tây
-  for (const r of j.snap.refs) if (!Array.isArray(r)) for (const p of r.d) if (p[0] === 'label' && typeof p[1] === 'string') p[1] = p[1].replace(/phía (Tây|Đông)/, (_, s) => (s === 'Tây' ? 'phía Đông' : 'phía Tây'));
-  flipVillage(j);
+  // Giữ nguyên hướng chữ gốc và vị trí nhà cửa Peacehaven (không gọi flipVillage vì cả bản đồ đã bỏ soi gương ở chapter1.js).
   return j;
 }

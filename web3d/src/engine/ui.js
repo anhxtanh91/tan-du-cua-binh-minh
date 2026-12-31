@@ -84,7 +84,7 @@ const PORTRAITS = [
 /** Vị trí mặt trong ảnh bán thân (theo chiều cao 456): [y mắt, khoảng mắt tới miệng, x giữa mặt]. Nhờ đó mọi nhân vật hiện mặt to bằng nhau. */
 const FACES = {
   haldor: [145, 80, 292], aelion: [80, 44, 200], clara: [147, 60, 225], elder: [110, 58, 272], elder_f: [142, 65, 155],
-  eron: [137, 68, 290], garan: [87, 51, 225], guard: [133, 54, 202], kael: [121, 55, 307], kael_prologue: [123, 56, 325],
+  eron: [137, 68, 290], garan: [87, 51, 225], guard: [133, 54, 202], kael: [121, 55, 201], kael_prologue: [123, 56, 213],
   lady: [139, 68, 242], lord: [143, 68, 170], lyra: [108, 51, 285], lyra_dark: [80, 42, 307], mage: [121, 59, 145],
   malakor: [73, 44, 377], merchant: [145, 67, 270], mira: [129, 66, 280], noble: [105, 61, 255], orin_bees: [164, 70, 230],
   porter: [112, 59, 267], ranger: [125, 59, 270], refugee_woman: [179, 69, 295], thrain: [151, 47, 287], village_boy: [180, 76, 220],

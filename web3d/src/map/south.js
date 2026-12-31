@@ -12,8 +12,8 @@ export const southName = (x, z) => {
   const o = back(z);
   if (z > 84) return 'Bờ Biển Nam';
   // miền ngoài: các thành phố cách nhau hàng cây số
-  if (x > 200 || z < -410) return x < -200 ? 'Biển Đông' : z < -1640 || (x > 480 && x < 1160 && z < -1000) ? 'Chân Núi Photonic' : x > 1240 && x < 1860 && z > -1330 ? 'Dãy Iron-Soul' : x >= 1300 ? 'Đồng Cỏ Phía Tây' : x > 640 && z > -950 ? 'Đồng Bằng Aurelia' : x < 420 ? (z < -800 ? 'Rừng Blackmist' : 'Đồng Cỏ Peacehaven') : z > -1000 ? 'Đồng Cỏ Dawnlight' : 'Thảo Nguyên Photonic';
-  return o < SOUTH - 60 ? (x > 120 ? 'Đường Đi Aurelia' : null) : x < -196 && !(x > -290 && o > 100 && o < 255) ? 'Biển Đông' : x < -96 && o < 255 ? 'Mũi Đất Phía Đông' : x > 136 ? 'Đồng Cỏ Dawnlight' : o < 262 ? 'Đồng Cỏ Peacehaven' : 'Rừng Blackmist';
+  if (x > 200 || z < -410) return x < -200 ? 'Biển Tây' : z < -1640 || (x > 480 && x < 1160 && z < -1000) ? 'Chân Núi Photonic' : x > 1240 && x < 1860 && z > -1330 ? 'Dãy Iron-Soul' : x >= 1300 ? 'Đồng Cỏ Phía Đông' : x > 640 && z > -950 ? 'Đồng Bằng Aurelia' : x < 420 ? (z < -800 ? 'Rừng Blackmist' : 'Đồng Cỏ Peacehaven') : z > -1000 ? 'Đồng Cỏ Dawnlight' : 'Thảo Nguyên Photonic';
+  return o < SOUTH - 60 ? (x > 120 ? 'Đường Đi Aurelia' : null) : x < -196 && !(x > -290 && o > 100 && o < 255) ? 'Biển Tây' : x < -96 && o < 255 ? 'Mũi Đất Phía Tây' : x > 136 ? 'Đồng Cỏ Dawnlight' : o < 262 ? 'Đồng Cỏ Peacehaven' : 'Rừng Blackmist';
 };
 
 /** Bờ vịnh (mép cỏ), đi vòng quanh mặt nước; phía tây thông ra biển. */

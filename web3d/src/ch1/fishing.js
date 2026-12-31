@@ -553,6 +553,7 @@ export class Fishing extends CanvasLayer {
     if (this.visible || !SaveManager.has_item('steel_hook') || this.get_tree().paused) {
       return;
     }
+    this.stage?.host?._sheathe_sword?.(true);
     this.spot = where;
     this.show();
     this.stage?.open();

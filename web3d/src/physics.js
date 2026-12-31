@@ -101,12 +101,15 @@ export class Physics {
     if (relief.on && relief.steep(p.x, p.y)) return true;      // vách đất (map/relief.js)
     if (this.towns?.blocked(p.x, p.y, this.curY)) return true;
     const h = this.groundAt(p.x, p.y, this.curY);
-    if (h === null || this.map?.blocked(p.x, p.y, this.curY, h)) return true;
+    if (h === null || h - this.curY > STEP || this.map?.blocked(p.x, p.y, this.curY, h)) return true;
     // bãi biển, cầu cảng thấp hơn mặt đất cũ (y = 0) còn nằm trong lưới gốc: dò lưới gốc từ trên mặt đó
     const lift = this.curY < -0.4 && this.map?.terrain.sample(p.x, p.y) ? -0.4 - this.curY : 0;
-    this.sphere.center.set(p.x, this.curY + 0.75, p.y);
+    const base = Math.max(this.curY, h);
+    this.sphere.center.set(p.x, base + 0.56, p.y);
     if (this.touches(this.sphere, lift)) return true;
-    this.sphere.center.y = this.curY + 1.3;
+    this.sphere.center.y = base + 0.92;
+    if (this.touches(this.sphere, lift)) return true;
+    this.sphere.center.y = base + 1.3;
     return this.touches(this.sphere, lift);
   }
   /** Khối đứng yên của bản đồ gốc; lift: nâng chỗ dò lên chừng ấy. */

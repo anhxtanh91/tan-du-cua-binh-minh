@@ -9,16 +9,16 @@ import { horseQuest } from '../horse/store.js';
 const CH1 = 'Lời Nguyện Cầu Mục Rữa', KEY = 'tracked_quest';
 /** Nhiệm vụ phụ Chương 1: [tên, bước xong, việc cần làm ở từng bước]. */
 const SIDE = {
-  sq01: ['Trái Tim Rừng Dawnlight', 3, ['', 'Tìm Đá Tâm Dương ở Rừng Thiêng, phía đông Rừng Dawnlight.', 'Quay về gặp Garan ở nhà phía tây lò rèn.']],
-  sq02: ['Giếng Nước Lời Thề Vỡ', 4, ['', 'Tới giếng cổ ở bìa nam Rừng Dawnlight, tìm dấu vết của Clara.', 'Lần theo dấu giày đinh tới trại cướp phía tây giếng, hoặc chờ ở giếng từ 20:00 tới 04:00.', 'Quay về Làng Peacehaven gặp Julian.']],
-  sq03: ['Kho Lương Thực Mùa Đông', 3, ['', 'Tìm chiếc xe lật trên đường mòn phía tây Rừng Dawnlight.', 'Quay về báo tin cho Bramwell.']],
+  sq01: ['Trái Tim Rừng Dawnlight', 3, ['', 'Tìm Đá Tâm Dương ở Rừng Thiêng, phía tây Rừng Dawnlight.', 'Quay về gặp Garan ở nhà phía tây lò rèn.']],
+  sq02: ['Giếng Nước Lời Thề Vỡ', 4, ['', 'Tới giếng cổ ở bìa nam Rừng Dawnlight, tìm dấu vết của Clara.', 'Lần theo dấu giày đinh tới trại cướp phía đông giếng, hoặc chờ ở giếng từ 20:00 tới 04:00.', 'Quay về Làng Peacehaven gặp Julian.']],
+  sq03: ['Kho Lương Thực Mùa Đông', 3, ['', 'Tìm chiếc xe lật trên đường mòn phía đông Rừng Dawnlight.', 'Quay về báo tin cho Bramwell.']],
   sq04: ['Kẻ Canh Gác Nghĩa Trang Đêm', 3, ['', 'Gặp Lão Mort để canh nghĩa trang lúc nửa đêm.', 'Tới ngôi mộ mới đắp, xem ai đang đào.']],
-  sq05: ['Mật Đen', 3, ['', 'Qua cầu trong Rừng Dawnlight, đi tiếp về phía đông theo lối Rừng Thiêng. Theo đàn ong rẽ lên phía bắc để tìm gốc sồi mục và hạ Ong Chúa.', 'Mang mật đen và sáp sạch về chòi Orin ở vườn ong phía đông nam.']],
-  sq06: ['Dấu Sắt Bên Suối', 4, ['', 'Nhặt ba mảnh giáp có huy hiệu lạ dọc bờ suối phía đông Haldor.', 'Hạ Sinh Vật Rìa Suối ở mảnh giáp cuối.', 'Quay lại chỗ Haldor gần ao phía đông nam.']],
+  sq05: ['Mật Đen', 3, ['', 'Qua cầu trong Rừng Dawnlight, đi tiếp về phía tây theo lối Rừng Thiêng. Theo đàn ong rẽ lên phía bắc để tìm gốc sồi mục và hạ Ong Chúa.', 'Mang mật đen và sáp sạch về chòi Orin ở vườn ong phía đông nam.']],
+  sq06: ['Dấu Sắt Bên Suối', 4, ['', 'Nhặt ba mảnh giáp có huy hiệu lạ dọc bờ suối phía tây Haldor.', 'Hạ Sinh Vật Rìa Suối ở mảnh giáp cuối.', 'Quay lại chỗ Haldor gần ao phía tây nam.']],
 };
 function ended(side, k) {
   const q = side.sq(k);
-  if (k === 'sq06') return (q === 'SHARE' ? 'Men bờ suối trước cổng trấn về đông, qua cầu tới cảng. Hải đăng phía đông. ' : '') + 'Câu cá ở suối và biển. Bán cá cho Haldor.';
+  if (k === 'sq06') return (q === 'SHARE' ? 'Men bờ suối trước cổng trấn về tây, qua cầu tới cảng. Hải đăng phía tây. ' : '') + 'Câu cá ở suối và biển. Bán cá cho Haldor.';
   if (k === 'sq05') return { BURN: 'Đã đốt tổ ong. Kháng Độc +5% vĩnh viễn. Ong nhà của Orin chết theo.', KEEP: 'Đã giữ mật đen. Mục rữa +1.', MOVE: 'Orin đã chuyển về gần quảng trường. Tên lão nằm trong sổ của làng.' }[q] || 'Đã hoàn thành.';
   return 'Đã hoàn thành.';
 }

@@ -14,7 +14,7 @@ export const ANIMAL_SHEETS = [
   ...DOGS.map((c) => `hd2d/animals/dog_${c}.png`), 'hd2d/animals/cat_grey.png', 'hd2d/animals/cat_orange.png',
   'hd2d/animals/squirrel.png', 'hd2d/animals/sparrow.png', ...['rabbit', 'deer', 'stag', 'duck', 'butterfly'].map((n) => `hd2d/animals/${n}.png`),
 ];
-const PX = { dog: 0.019, cat: 0.035, squirrel: 0.03, sparrow: 0.028, rabbit: 0.026, deer: 0.025, duck: 0.03, butterfly: 0.02 }; // dân làng là 0.035
+const PX = { dog: 0.019, cat: 0.0155, squirrel: 0.03, sparrow: 0.028, rabbit: 0.026, deer: 0.025, duck: 0.03, butterfly: 0.02 }; // dân làng là 0.035
 // hàng của sheet theo góc nhìn: S (mặt về người chơi), E, N; hướng tây lật ngang
 const DIR_E = 1;
 

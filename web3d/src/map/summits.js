@@ -17,7 +17,7 @@ const GIFTS = {
   sao: { ask: 'Đặt tay lên phiến đá', told: ['Đá ấm như có máu chảy bên trong. Trong một thoáng bạn nghe tiếng rì rầm của rất nhiều vì sao.', 'Khi mở mắt ra, trong lòng bàn tay có một mẩu tinh thể vỡ. Bán được khối tiền.'], again: 'Đá im lặng. Có lẽ phải đợi đêm khác.', gold: 90 },
   rương: { ask: 'Mở rương của trạm gác', told: ['Sổ trực cuối cùng ghi: "Bọn ta rút xuống núi. Ai lên được tới đây thì cứ lấy mà dùng."'], again: 'Rương trống không, chỉ còn cuốn sổ trực.', gold: 120, potion: 1, far: 500 },
   thuyền: { ask: 'Đọc bia mộ', told: ['"Ta muốn nằm ở nơi nhìn thấy mọi con tàu về bến." Không có tên.', 'Cái rương bên cạnh không khoá. Bên trong có một túi tiền và mảnh giấy: "Uống giùm ta một ly."'], again: 'Bạn đứng nhìn ra biển một lúc cùng người thuyền trưởng.', gold: 100 },
-  pháo: { ask: 'Nhóm lại pháo hiệu', told: ['Ngọn lửa bùng cao. Phía xa, từng đồi một đáp lại bằng ánh lửa của mình.', 'Vậy là ở miền tây vẫn còn người thức.'], again: 'Pháo hiệu vẫn cháy.', gold: 80, far: 900 },
+  pháo: { ask: 'Nhóm lại pháo hiệu', told: ['Ngọn lửa bùng cao. Phía xa, từng đồi một đáp lại bằng ánh lửa của mình.', 'Vậy là ở miền đông vẫn còn người thức.'], again: 'Pháo hiệu vẫn cháy.', gold: 80, far: 900 },
 };
 const SMOKE = { trai_cuu: 2.2, phao_hieu: 3.4, thap_canh: 1.6, nghia_dia: 1.2 }, PUFFS = 9;
 const puff = () => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 1, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); };

@@ -54,7 +54,7 @@ const BOSS_HD8 = [
 ].map((n) => `boss_hd8/${n}.png`);
 
 const texList = (data) => {
-  const paths = new Set(['anim8/kael.png', 'hd2d/kael_wake.png', 'hd2d/refugee_corpse.png', 'hd2d/refugee_blood_pool.png', 'hd2d/beehive_2d.png', 'allies/lyra_bowl_side.png', 'allies/lyra_bowl_front.png', ...WILD_BOSS_ATK, ...BOSS_HD8, ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, SHOT_IMG, ...SOIL_TEX]);
+  const paths = new Set(['anim8/kael.png', 'hd2d/kael_wake.png', 'hd2d/kael_sword.png', 'hd2d/refugee_corpse.png', 'hd2d/refugee_blood_pool.png', 'hd2d/beehive_2d.png', 'allies/lyra_bowl_side.png', 'allies/lyra_bowl_front.png', ...WILD_BOSS_ATK, ...BOSS_HD8, ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, SHOT_IMG, ...SOIL_TEX]);
   const add = (t) => { if (typeof t === 'string') paths.add(t.startsWith('gen/') ? '../bake/' + t : t); else if (t?.atlas) add(t.atlas); };
   for (const m of data.materials) { add(m.tex); add(m.emission_tex); add(m.normal_tex); for (const v of Object.values(m.params || {})) add(v); }
   for (const n of data.nodes) if (n.t === 'sprite') add(n.tex);
@@ -147,7 +147,7 @@ export class Chapter1 {
     this.tmp = new THREE.Vector3();
     addEventListener('keydown', this.onKey = (e) => this.key(e));
     g.renderer.domElement.addEventListener('mousedown', this.onMouse = (e) => this.input(new InputEventMouseButton(e.button)));
-    setMirror(g.renderer.domElement, true);
+    setMirror(g.renderer.domElement, false);
     window.__ch1 = this; this.save = SaveManager;
     this.save = SaveManager;
     SaveManager.frozen = !!this.args.edit;
@@ -200,15 +200,15 @@ export class Chapter1 {
     if (free && this.horses.race && (e.code === 'Escape' || e.code === 'KeyM')) return;      // đang đua thì không mở menu
     if (free && (e.code === 'Escape' || e.code === 'KeyM')) { this.hud.open_game_menu('map'); return; }
     if (e.code === 'KeyF' && h._side.fight_on) return;      // đang đánh nhau với nhân vật hay trùm nhiệm vụ thì không bắt chuyện, không ra khỏi phòng
-    if (e.code === 'KeyF' && free && this.ch2.near) { e.stopImmediatePropagation(); this.ch2.act(); return; }
-    if (e.code === 'KeyF' && free && this.gates.near) { e.stopImmediatePropagation(); this.gates.act(); return; }
-    if (e.code === 'KeyF' && free && this.harbour.near) { e.stopImmediatePropagation(); this.harbour.act(); return; }
+    if (e.code === 'KeyF' && free && this.ch2.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.ch2.act(); return; }
+    if (e.code === 'KeyF' && free && this.gates.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.gates.act(); return; }
+    if (e.code === 'KeyF' && free && this.harbour.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.harbour.act(); return; }
     if (free && this.horses.busy && this.horses.key(e.code)) { e.stopImmediatePropagation(); return; }
     if (e.code === 'KeyR' && free && h.OUTDOOR_ZONES.includes(h._cur_zone)) { this.horses.key(e.code); return; }
-    if (e.code === 'KeyF' && free && this.horses.near) { e.stopImmediatePropagation(); this.horses.act(); return; }
-    if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.towns.near) { e.stopImmediatePropagation(); this.towns.act(); return; }
-    if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.summits.near) { e.stopImmediatePropagation(); this.summits.act(); return; }
-    if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.realm.near) { e.stopImmediatePropagation(); this.realm.act(); return; }
+    if (e.code === 'KeyF' && free && this.horses.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.horses.act(); return; }
+    if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.towns.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.towns.act(); return; }
+    if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.summits.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.summits.act(); return; }
+    if (e.code === 'KeyF' && free && !this.hud.head_prompt.visible && this.realm.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.realm.act(); return; }
     this.input(new InputEventKey(e.code));
   }
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
