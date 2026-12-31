@@ -51,7 +51,7 @@ export class TownSite {
       calm = async (now) => { if (!now) await pace(); open(t.site); }, rest = async (now) => { await calm(now); if (t.town.gone) throw new Error('cảnh đã đóng'); };
     open(t.site);
     t.group.clear();
-    t.tex = new TexArray(); t.crowd = new Crowd();
+    t.tex = new TexArray({ flipSigns: SIDE * mirror.k < 0 }); t.crowd = new Crowd();
     const [, , , P] = await Promise.all([t.tex.load([...TREES, ...(t.site.images ?? [])]), t.crowd.load(calm), t.site.load(), t.plot()]);
     await rest();
     t.plan = P;

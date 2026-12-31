@@ -66,7 +66,7 @@ function shipyard(k) {
   k.bar('beam', [L / 2 - 1, 1, 0], [L / 2 + 1.1, 5.2, 0], 0.16);
   for (const s of [-1, 1]) { k.box('plank', 0, 2, s * 3.6, L * 0.8, 0.08, 0.9, { grain: 1 }); for (let i = 0; i < 6; i++) k.rod('log', -6 + i * 2.4, 0, s * 4, 0.08, 3.4); }
   k.at(-11.2, 0, 0, 0, () => { for (const x of [-1.8, 1.8]) for (const z of [-2, 2]) k.box('beam', x, 0, z, 0.22, 2.7, 0.22, { grain: 1 }); k.gable('roof', 0, 2.7, 0, 4.4, 4, 1.5, { over: 0.3, ends: 0.3 }); for (let i = 0; i < 5; i++) k.bar('log', [-1.5, 0.2 + (i > 2 ? 0.32 : 0), -1.2 + (i % 3) * 0.36], [1.6, 0.2 + (i > 2 ? 0.32 : 0), -1.2 + (i % 3) * 0.36], 0.16); k.box('plank', 0, 0.7, 1, 2.4, 0.1, 0.7, { grain: 1 }); for (const x of [-1, 1]) k.box('beam', x, 0, 1, 0.12, 0.7, 0.6); });
-  sign(k, 'Xưởng Đóng Tàu', -11.2, 2.4, 2.3, 3.4, 0.95);
+  sign(k, 'Xưởng Đóng Tàu', -11.2, 2.4, 2.56, 3.4, 0.95);
 }
 /** Sở Thuế Quan và Sở Chỉ Huy Vệ Binh: nhà đá có lỗ châu mai như ảnh mẫu thành phố. */
 const fort = (text, flag, w = 11, wall = 'ashlar') => (k) => {

@@ -18,6 +18,7 @@ import { CAMP, CHAIN, CLOTH, STEP, TALE, WOOD, g, s, seaQuest } from './quest.js
 import { GS } from '../ch1/gameState.js';
 import { MIEN, TORVIN, Tale } from './tale.js';
 import { Voyage } from './voyage.js';
+import { mirror } from '../engine/mirror.js';
 import { YardPanel } from './yardPanel.js';
 
 const PI = Math.PI, LOOK = 60;
@@ -25,7 +26,7 @@ const PI = Math.PI, LOOK = 60;
 const AT = { yard: [-2, 50], torvin: [-1, 56.6], mien: [-21, 38.2], ship: [11.6, 36.4, 0.5], plank: [7.4, 45.2], step: [7.8, 47], camp: CAMP };
 const LAIR = LAIRS.find((l) => l.id === 'xac_tau'), GUN = { x: LAIR.x + 3.5, z: LAIR.z - 1 };
 const model = (f) => { let m; return () => { if (!m) { const k = new Props(); f(k); m = k.build(); } return m.make(); }; };
-defineTex({ 'bảng xưởng': [340, 95, (p, r, c) => { p('4a3020', 0, 0, 340, 95); p('7a5434', 5, 6, 330, 83); for (const y of [30, 58]) p('6b482c', 5, y, 330, 3); c.font = '700 36px "Segoe UI","Noto Sans",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#2a170c'; c.fillText('Xưởng Đóng Tàu', 172, 50); c.fillStyle = '#ffe9b4'; c.fillText('Xưởng Đóng Tàu', 170, 48); }, 3] });
+defineTex({ 'bảng xưởng': [340, 95, (p, r, c) => { p('4a3020', 0, 0, 340, 95); p('7a5434', 5, 6, 330, 83); for (const y of [30, 58]) p('6b482c', 5, y, 330, 3); const flip = mirror.k > 0 ? -1 : 1; c.font = '700 36px "Segoe UI","Noto Sans",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(170, 48); c.scale(flip, 1); c.fillStyle = '#2a170c'; c.fillText('Xưởng Đóng Tàu', flip * 2, 2); c.fillStyle = '#ffe9b4'; c.fillText('Xưởng Đóng Tàu', 0, 0); c.restore(); }, 3] });
 const PIECE = {
   gỗ: model((k) => { for (let i = 0; i < 5; i++) k.bar('log', [-1, 0.16 + (i > 2 ? 0.27 : 0), (i % 3) * 0.32 - (i > 2 ? 0.16 : 0.32)], [1, 0.16 + (i > 2 ? 0.27 : 0), (i % 3) * 0.32 - (i > 2 ? 0.16 : 0.32)], 0.16, { t: 1.2 }); for (const x of [-0.6, 0.6]) k.box('#6d5a3c', x, 0, 0, 0.07, 0.64, 1.02); }),
   vải: model((k) => { k.bar('sail', [-0.65, 0.24, 0], [0.65, 0.24, 0], 0.24, { n: 10 }); k.bar('cloth', [-0.3, 0.24, 0], [-0.22, 0.24, 0], 0.26, { n: 10, t: '#a8323a' }); k.bar('cloth', [0.22, 0.24, 0], [0.3, 0.24, 0], 0.26, { n: 10, t: '#a8323a' }); }),

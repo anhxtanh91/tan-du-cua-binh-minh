@@ -94,8 +94,8 @@ defineTex({
   ropecoil: [32, 32, (p) => { for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const d = Math.hypot(x - 15.5, y - 15.5); if (d < 15.5) p(Math.floor(d / 2.2) % 2 ? 'b59a66' : '8d7648', x, y); } }],
 });
 
-/** Biển hiệu gỗ có chữ, dựng khi cần: 'biển:Tên|Dòng hai'. */
-function signCanvas(text) {
+/** Biển hiệu gỗ có chữ, dựng khi cần: 'biển:Tên|Dòng hai'. flip: lật ngang sẵn khi biển nằm trong nhóm lật x (townsite.js) và canvas không soi gương. */
+function signCanvas(text, flip = false) {
   const c = document.createElement('canvas'), W = 256, H = 256, lines = text.split('|');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
@@ -109,8 +109,8 @@ function signCanvas(text) {
   lines.forEach((t, i) => {
     g.font = `700 ${size}px "Noto Serif", "Segoe UI", "Noto Sans", serif`;
     const w = g.measureText(t).width, k = Math.min(1, 212 / w), y = H / 6 + (i - (lines.length - 1) / 2) * (size + 1) + 1;
-    g.save(); g.translate(W / 2, y); g.scale(k, 1);
-    g.fillStyle = '#2a170c'; g.fillText(t, 1.5, 1.5); g.fillStyle = '#ffe9b4'; g.fillText(t, 0, 0); g.restore();
+    g.save(); g.translate(W / 2, y); g.scale(flip ? -k : k, 1);
+    g.fillStyle = '#2a170c'; g.fillText(t, flip ? -1.5 : 1.5, 1.5); g.fillStyle = '#ffe9b4'; g.fillText(t, 0, 0); g.restore();
   });
   g.restore();
   return c;
@@ -118,14 +118,14 @@ function signCanvas(text) {
 
 /** Mọi ảnh vân xếp thành các lớp của một DataArrayTexture; id(tên) xin một lớp, done() mới tải lên máy. */
 export class TexArray {
-  constructor() { this.list = []; this.map = new Map(); this.imgs = new Map(); }
+  constructor({ flipSigns = false } = {}) { this.list = []; this.map = new Map(); this.imgs = new Map(); this.flipSigns = flipSigns; }
   /** Ảnh có sẵn của game (cây, bụi) làm lớp 'ảnh:đường dẫn'. Ảnh to 512 x 512 thì gọi từng phần tư, 'ảnh:đường dẫn#0' tới '#3' (trái trên, phải trên, trái dưới, phải dưới), để nét pixel còn nguyên. */
   async load(paths) { await Promise.all(paths.map((q) => new Promise((res, rej) => { const i = new Image(); i.onload = () => { this.imgs.set('ảnh:' + q, i); res(); }; i.onerror = rej; i.src = BASE + q; }))); }
   id(name) {
     if (this.map.has(name)) return this.map.get(name);
     const [whole, part] = name.split('#'), quarter = part !== undefined && this.imgs.has(whole) ? this.imgs.get(whole) : null;
     let src;
-    if (name === 'trắng') { src = document.createElement('canvas'); src.width = src.height = 4; const g = src.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 4, 4); } else if (name.startsWith('biển:')) src = signCanvas(name.slice(5)); else if (quarter) src = quarter; else if (this.imgs.has(name)) src = this.imgs.get(name); else if (hasTex(name)) src = drawTex(name); else throw new Error('thiếu ảnh vân ' + name);
+    if (name === 'trắng') { src = document.createElement('canvas'); src.width = src.height = 4; const g = src.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 4, 4); } else if (name.startsWith('biển:')) src = signCanvas(name.slice(5), this.flipSigns); else if (quarter) src = quarter; else if (this.imgs.has(name)) src = this.imgs.get(name); else if (hasTex(name)) src = drawTex(name); else throw new Error('thiếu ảnh vân ' + name);
     const c = document.createElement('canvas');
     c.width = c.height = SIZE;
     const g = c.getContext('2d', { willReadFrequently: true });
