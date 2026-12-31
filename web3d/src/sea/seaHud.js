@@ -88,8 +88,8 @@ export class SeaHud {
     // ngoài mép là biển động, tàu không đi tiếp được
     c.strokeStyle = '#d9c08a'; c.lineWidth = 2; c.setLineDash([8, 7]); c.beginPath(); c.moveTo(X(MID.x - HALF_MAP), Z(MID.z - HALF_MAP)); c.lineTo(X(MID.x + HALF_MAP), Z(MID.z - HALF_MAP)); c.lineTo(X(MID.x + HALF_MAP), Z(MID.z + HALF_MAP)); c.lineTo(X(MID.x - HALF_MAP), Z(MID.z + HALF_MAP)); c.stroke(); c.setLineDash([]);
     const dot = (p, r, col) => { c.fillStyle = '#2a120a'; c.beginPath(); c.arc(X(p.x), Z(p.z), r + 1.6, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(X(p.x), Z(p.z), r, 0, 7); c.fill(); };
-    for (const l of loot) if (l.kind === 'chest') dot(l.m.position, 4, '#ffd26a');
-    for (const f of foes) if (f.sunk === undefined && f.pos.distanceTo(me.pos) < 190) dot(f.pos, f.k.boss ? 8 : 5, '#e2432e');
+    for (const l of loot) if (l.kind === 'chest') dot(l.m.position, 4, '#ffd26a'); else if (this.sea.crewed.sight && l.m.position.distanceTo(me.pos) < 200) dot(l.m.position, 2.4, '#d8b98a');
+    for (const f of foes) if (f.sunk === undefined && f.pos.distanceTo(me.pos) < (this.sea.crewed.sight ? 320 : 190)) dot(f.pos, f.k.boss ? 8 : 5, '#e2432e');
     c.font = '700 34px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const b of this.sea.lairs) if (b.out && foes.some((f) => f.k.boss && f.band === b && f.sunk === undefined)) { const [x, z] = rim(b); c.lineWidth = 6; c.strokeStyle = '#2a120a'; c.fillStyle = '#ffb08a'; c.strokeText('☠', x, z); c.fillText('☠', x, z); }
     c.lineWidth = 3; c.strokeStyle = '#3a2408';

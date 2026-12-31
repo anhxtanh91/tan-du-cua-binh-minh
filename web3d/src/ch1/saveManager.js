@@ -23,6 +23,8 @@ export const CODEX = {
     "\"Hắc Thiết không ăn thịt. Nó ăn tên. Người mang nó sẽ quên dần mình là ai, cho tới khi có kẻ khác gọi hộ.\" \"Có một giống lúa mì làm nó ngủ. Hạt cuối cùng đã trao cho học trò loài người, cất ở Veritas.\""],
   "RELIC_CORSAIR_LEDGER": ["RELIC", "Sổ Nợ Của Răng Vàng",
     "Cướp Biển Hư Không vốn là thủy thủ bị Hội Đồng Aethelport quỵt lương. Một chủ nợ giấu tên trả thay bằng vàng đúc từ năm trăm năm trước, đổi lại mỗi người mang một mảnh tinh thể dưới da. Cuối trang là con dấu đen."],
+  "RELIC_PRESS_LEDGER": ["RELIC", "Sổ Bắt Lính Của Halvard",
+    "Sáu mươi mốt cái tên, ba đồng bạc một cái. Tuổi của Inga ghi mười bốn, có người gạch đi, sửa lại thành mười ba."],
   "RELIC_VOID_SHARD": ["RELIC", "Mảnh Pha Lê Tím",
     "Nhặt cạnh xác một con hươu bị hút cạn sự sống ngoài Rừng Dawnlight. Thợ rèn Garan nhận ra đó là kim loại Hư Không, thứ rỉ ra từ Vết Nứt Balance, vỡ ra từ một khối pha lê lớn hơn được nuôi bằng sự sống."],
   "RELIC_MAREN_LEDGER": ["RELIC", "Sổ ghi chép của Trưởng làng Maren",

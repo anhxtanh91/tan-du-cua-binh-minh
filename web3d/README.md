@@ -252,6 +252,12 @@ Theo `docs/chapter2/03.Chuong-2.md`, mở khi xong nhiệm vụ chính Chương 
 - Trùm ở hang ngoài khơi xa (`LAIRS`), hạ xong `LAIR_WAIT` phút thật mới trở lại và khoẻ hơn (`angrier`).
 - Dữ liệu lưu nằm dưới `sea/` trong bản lưu (bước, tàu đã mua, nâng cấp, linh kiện `sea/part/`, lần hạ trùm `sea/boss/`, độ bền).
 
+## Thủy thủ đoàn: Bốn Chỗ Trên Boong
+- Chuỗi phụ mở ở xưởng khi đã có tàu của mình: gặp Halvard, đi tìm Petra (Lò Thuốc Súng), Bodin (Bãi Đóng Hòm), Inga (Mũi Lửa Giả), về xưởng cho bốn người gặp nhau, ra khơi đánh chìm một tàu cướp, cập bến có cảnh cuối. Nhật ký nằm ở "Nhiệm vụ phụ · Bến Thuyền Gió".
+- `src/crew/`: `quest.js` các bước, khoá lưu (`crew/`), ích lợi khi ra khơi (`crewGifts()`) và tiền công (`wages()`); `tale.js` mọi cảnh và lựa chọn; `crew.js` nhân vật, vị trí, đồ vật; `props.js` đồ dựng bằng mã; `deck.js` thủy thủ đứng và nói trên boong.
+- Ích lợi: Petra nạp pháo nhanh hơn, Bodin vá vỏ tàu khi ngừng giao chiến (tới 70%), Inga thấy tàu cướp và đồ trôi từ xa, Halvard bẻ lái nhạy hơn. Đổi lại mỗi chuyến họ lấy 8% hoặc 12% số vàng kiếm được. Giao thuốc súng thì cướp bắn đau hơn; để lửa giả cháy thì có thêm đồ trôi.
+- Lựa chọn ở mỗi chỗ đổi cảnh gặp mặt: giấu chuyện Halvard thì Petra ra tay với ông; ông có thể lên tàu, ở lại bờ hoặc chết.
+
 ## Ngựa hoang và trường đua
 
 - Sáu bầy ngựa hoang (`HERDS` trong `src/horse/data.js`) gặm cỏ ngoài đồng. Ngựa cúi xuống ăn thì bước lại, nó ngẩng nhìn thì đứng im; chìa cà rốt, táo thì nó tự lại gần. Nhảy lên lưng rồi giữ thăng bằng bằng A/D (`src/horse/herds.js`). Bầy khó có con đầu đàn riêng.
