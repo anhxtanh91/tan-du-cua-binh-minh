@@ -106,6 +106,7 @@ export class TownSite {
     this.loose = new Loose(this, SIDE);
     this.loose.apply(at.edits);
     this.crowd.build(this.group, this.plan, this.world, (h) => this.doorOf(h));
+    if (this.id === 'sylvalen') this.crowd.people = this.crowd.people.filter((p) => p.talk !== 'seraphina' && p.talk !== 'vua');      // hai người này do Chương 3 giữ (ch3/court.js)
     this.guards = this.crowd.people.filter((p) => p.gate); this.mayPass = this.strict ? null : true;
     this.crowd.sunk = (x, z) => this.batch.sunk(x, z);
     this.hang();

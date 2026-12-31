@@ -12,6 +12,8 @@ const TILE = 2;                         // một ảnh vân phủ 2 m
 const CUTOUT = new Set(['flowers', 'ivy', 'banner', 'swag', 'fringe', 'crest', 'clock', 'net', 'fish', 'wheat', 'greens', 'fire', 'splash', 'bull', 'rune', 'runering', 'fringered', 'fringeblue', 'fringestraw', 'curtain']);
 const THIN = new Set(['sail', 'sailmark', 'sailstripe', 'cloth', 'portal']);      // vải, buồm: nhìn thấy cả hai mặt
 const GLOW = { warm: 0.55, blue: 0.1, lamp: 1.2, fire: 1.6, crystal: 0.75, rune: 1.3, runering: 1.1, portal: 1.1, paper: 0.8 };
+/** Khai thêm vân có nền trong suốt của nơi khác (sylvalen/leafTex.js…); glow: {tên: độ tự sáng}. */
+export const cutouts = (names, glow = {}) => { for (const n of names) CUTOUT.add(n); Object.assign(GLOW, glow); };
 const mats = new Map();
 /** Tên vân 'nước:#rrggbb': mặt nước nhỏ (đài phun, giếng, chậu, vũng), gợn nhẹ và soi bóng. */
 export const POOL = 'nước:';

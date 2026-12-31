@@ -17,7 +17,7 @@ export const XOM = [
   { name: 'Xóm Đèn Sương', at: [104, -564], road: [122, -545], flip: true, homes: ['nhà tranh', 'nhà tranh', 'nhà hồi gỗ'], yard: ['lửa trại', 'giàn nho', 'bồn hoa', 'đống củi'],
     folk: [['ranger', 'Tuần rừng Lioren', -6, 4, ['Loài người ở lại xóm này thì được, vào Sylvalen thì đi nhẹ thôi.']], ['lady', 'Cô Thessaly', 6, 1, ['Hoa ở đây chỉ nở về đêm.'], [1, 6]]] },
   { name: 'Xóm Rêu', at: [132, -986], road: [154, -973], homes: ['nhà tranh', 'nhà đá', 'nhà tranh', 'nhà tranh'], yard: ['đống củi', 'lửa trại', 'bia tập', 'giàn nho'],
-    folk: [['oldman1', 'Ông Cador', 3.4, 5, ['Rêu mọc phía nào thì phía ấy là bắc. Ở đây rêu mọc khắp, nên ai cũng lạc.']], ['ranger', 'Thợ săn Merrin', -6, 2, ['Có bọn săn trộm dựng trại ở phía đông xóm, bên kia con đường. Đừng đi một mình.'], [-2, 7]]] },
+    folk: [['oldman1', 'Ông Cador', 3.4, 5, ['Rêu mọc phía nào thì phía ấy là bắc. Ở đây rêu mọc khắp, nên ai cũng lạc.']], ['ranger', 'Thợ săn Merrin', -6, 2, ['Có đám người lạ dựng trại đốn cây ở phía đông xóm, bên kia con đường. Tiếng rìu nghe cả đêm.'], [-2, 7]]] },
   { name: 'Xóm Thợ Mỏ', at: [1172, -1072], road: [1122, -1095], flip: true, homes: ['nhà đá', 'nhà đá', 'nhà kho'], yard: ['đống đá tảng', 'chồng hòm', 'xe bò', 'lửa trại'],
     folk: [['porter', 'Thợ mỏ Garrik', -5, 5, ['Sắt Iron-Soul tốt nhất vùng. Tiếc là giờ nằm bên kia đống đá.']], ['bram', 'Đầu bếp Hoban', 5.6, 5, ['Súp khoai với thịt muối. Ngồi xuống ăn đi rồi hẵng đi.']]] },
   { name: 'Xóm Đá Lửa', at: [1744, -1340], road: [1756, -1361], homes: ['nhà đá', 'nhà gạch', 'nhà kho'], yard: ['chồng hòm', 'máng nước', 'đống củi', 'xe bò'],

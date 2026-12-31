@@ -65,6 +65,8 @@ const css = /* css */`
 `;
 
 const PORTRAITS = [
+  ['Vua Caelor', 'caelor'], ['Oriel', 'oriel'], ['Trưởng lão Maelor', 'maelor'], ['Ghazrak', 'ghazrak'], ['Seraphina', 'aelion', 'hue-rotate(-22deg) saturate(1.5)'], ['Taniel', 'aelion', 'saturate(0.55) brightness(1.12)'], ['Lioren', 'aelion', 'hue-rotate(18deg) brightness(0.82)'],
+  ['Eiran', 'ranger', 'hue-rotate(-52deg) saturate(0.8) brightness(1.08)'], ['Trưởng làng Hobart', 'elder', 'sepia(0.35)'], ['Thợ gặt Wim', 'porter'], ['Bé Nan', 'mira'], ['Bertram', 'porter', 'grayscale(0.35) brightness(0.86)'], ['Người mẹ Elf', 'oriel', 'hue-rotate(60deg) brightness(0.92)'], ['Con gái Oriel', 'oriel', 'saturate(1.5) brightness(1.12)'], ['Người đốn củi', 'porter', 'brightness(0.75)'], ['Vợ Bertram', 'refugee_woman', 'saturate(0.6)'],
   ['Thuyền trưởng Hắc Kình', 'ranger', 'brightness(0.55) hue-rotate(40deg)'], ['Rowan', 'ranger', 'saturate(0.7) brightness(0.92)'], ['Móc Sắt', 'porter', 'brightness(0.6)'],
   ['Haldor', 'haldor'], ['Bóng Ma Non', 'village_boy', 'grayscale(1) sepia(0.5) hue-rotate(165deg) saturate(2.4) brightness(1.15) opacity(0.82)'], ['Lão gác tháp Wystan', 'elder', 'grayscale(0.6) brightness(0.9)'], ['Người bán cá', 'elder_f'], ['Trưởng bến cảng Corwin', 'lord', 'brightness(0.85)'], ['Đội trưởng tuần tra', 'guard'], ['Lính trẻ', 'guard', 'brightness(1.15)'], ['Người tị nạn nữ', 'refugee_woman'], ['Hành khách', 'ranger', 'brightness(0.75)'], ['Người nhà nạn nhân', 'refugee_woman', 'brightness(0.85)'], ['Orin', 'orin_bees'], ['Eron', 'eron'], ['Mira', 'mira'],
   ['Kael', 'kael'], ['???', 'kael'],
@@ -88,7 +90,7 @@ const FACES = {
   lady: [139, 68, 242], lord: [143, 68, 170], lyra: [108, 51, 285], lyra_dark: [80, 42, 307], mage: [121, 59, 145],
   malakor: [73, 44, 377], merchant: [145, 67, 270], mira: [129, 66, 280], noble: [105, 61, 255], orin_bees: [164, 70, 230],
   porter: [112, 59, 267], ranger: [125, 59, 270], refugee_woman: [179, 69, 295], thrain: [151, 47, 287], village_boy: [180, 76, 220],
-  wraith: [100, 58, 260], guardian: [162, 50, 294],
+  wraith: [100, 58, 260], caelor: [105, 61, 255], oriel: [139, 68, 242], maelor: [110, 58, 272], ghazrak: [151, 47, 242], guardian: [162, 50, 294],
 };
 const FACE = 19;          // khoảng mắt tới miệng trên khung hình 480x270
 

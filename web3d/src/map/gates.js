@@ -120,7 +120,7 @@ export class Gates {
   async talk(a) {
     const { road: r } = a, { h } = this, k = step(r.n), s = r.steps[k - 1], line = (t) => h._say([[r.giver.name, t]]);
     if (zoneOpen(r.n)) return line(r.after);
-    if (!ready(r.n)) return line(r.wait[a.n++ % r.wait.length]);
+    if (!ready(r.n) || (r.told && !k)) return line(r.wait[a.n++ % r.wait.length]);
     if (!k) { await h._say(r.ask); setStep(r.n, 1); h._toast(`Nhận nhiệm vụ: ${r.name}`); h._sync_hud(); return undefined; }
     if (!s.talk) return line(r.busy);
     await h._say(s.say);
@@ -192,7 +192,7 @@ export class Gates {
     if (dt && !busy && out) this.news();
   }
   /** Người giao nhiệm vụ r có việc phải nói với Kael không. */
-  wants(r) { const s = step(r.n); return !zoneOpen(r.n) && ready(r.n) && (!s || !!r.steps[s - 1].talk); }
+  wants(r) { const s = step(r.n); return !r.told && !zoneOpen(r.n) && ready(r.n) && (!s || !!r.steps[s - 1].talk); }
   /** Người đang có dấu nhiệm vụ (questMarks.js). */
   givers() { return this.people.filter((a) => a.road && this.wants(a.road)).map((a) => ({ x: a.x, z: a.z, mark: step(a.road.n) ? 'chính!' : 'chính?', who: a })); }
   prompt() { const n = this.near; if (n) this.ch.g.ui.setHeadPrompt(this.ch.realm.project(n.x, n.y, n.z), n.text); }

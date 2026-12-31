@@ -40,6 +40,7 @@ import { GATE_SHEETS, Gates } from '../map/gates.js';
 import { QuestMarks } from '../map/questMarks.js';
 import { SHOT_IMG, Shots } from '../ch1/shots.js';
 import { CH2_SHEETS, Chapter2 } from '../ch2/chapter2.js';
+import { CH3_SHEETS, Chapter3 } from '../ch3/chapter3.js';
 import { HORSE_IMGS } from '../horse/sprite.js';
 import { RIDER_SHEETS } from '../horse/data.js';
 import { Editor } from '../editor/editor.js';
@@ -54,7 +55,7 @@ const BOSS_HD8 = [
 ].map((n) => `boss_hd8/${n}.png`);
 
 const texList = (data) => {
-  const paths = new Set(['anim8/kael.png', 'hd2d/kael_wake.png', 'hd2d/kael_sword.png', 'hd2d/refugee_corpse.png', 'hd2d/refugee_blood_pool.png', 'hd2d/beehive_2d.png', 'allies/lyra_bowl_side.png', 'allies/lyra_bowl_front.png', ...WILD_BOSS_ATK, ...BOSS_HD8, ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, SHOT_IMG, ...SOIL_TEX]);
+  const paths = new Set(['anim8/kael.png', 'hd2d/kael_wake.png', 'hd2d/kael_sword.png', 'hd2d/refugee_corpse.png', 'hd2d/refugee_blood_pool.png', 'hd2d/beehive_2d.png', 'allies/lyra_bowl_side.png', 'allies/lyra_bowl_front.png', ...WILD_BOSS_ATK, ...BOSS_HD8, ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...CH3_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, SHOT_IMG, ...SOIL_TEX]);
   const add = (t) => { if (typeof t === 'string') paths.add(t.startsWith('gen/') ? '../bake/' + t : t); else if (t?.atlas) add(t.atlas); };
   for (const m of data.materials) { add(m.tex); add(m.emission_tex); add(m.normal_tex); for (const v of Object.values(m.params || {})) add(v); }
   for (const n of data.nodes) if (n.t === 'sprite') add(n.tex);
@@ -135,7 +136,7 @@ export class Chapter1 {
     this.realm = new RealmLife(this);
     this.harbour = new Harbour(this);
     this.horses = host.horses = new Horses(this);
-    this.ch2 = new Chapter2(this);
+    this.ch2 = new Chapter2(this); this.ch3 = new Chapter3(this);
     this.gates = new Gates(this); this.marks = new QuestMarks(this); this.shots = new Shots(this);
     this.graveyard = new Graveyard(host, this.map);
     this.summits = new Summits(this);
@@ -201,6 +202,7 @@ export class Chapter1 {
     if (free && (e.code === 'Escape' || e.code === 'KeyM')) { this.hud.open_game_menu('map'); return; }
     if (e.code === 'KeyF' && h._side.fight_on) return;      // đang đánh nhau với nhân vật hay trùm nhiệm vụ thì không bắt chuyện, không ra khỏi phòng
     if (e.code === 'KeyF' && free && this.ch2.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.ch2.act(); return; }
+    if (this.ch3.key(e.code, free)) { e.stopImmediatePropagation(); return; }
     if (e.code === 'KeyF' && free && this.gates.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.gates.act(); return; }
     if (e.code === 'KeyF' && free && this.harbour.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.harbour.act(); return; }
     if (free && this.horses.busy && this.horses.key(e.code)) { e.stopImmediatePropagation(); return; }
@@ -213,7 +215,7 @@ export class Chapter1 {
   }
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
   /** Những chỗ đứng khai trong mã mà F2 dời được (map/spots.js), gom từ mọi hệ thống. */
-  places() { return [this.gates, this.ch2, this.harbour, this.horses, this.realm, this.summits].flatMap((q) => q.places()); }
+  places() { return [this.gates, this.ch2, this.ch3, this.harbour, this.horses, this.realm, this.summits].flatMap((q) => q.places()); }
   /** Vào chế độ xây dựng; nhìn từ trên cao nên thành phố, đất ở xa phải có đủ trước đã. */
   async build() {
     if (this.waiting) return;
@@ -287,16 +289,17 @@ export class Chapter1 {
     this.harbour.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.horses.update(tree.paused || this.harbour.voyage ? 0 : dt, pos, out && !this.harbour.voyage, !this.free());
     this.ch2.update(tree.paused ? 0 : dt, pos, out, !this.free());
+    this.ch3.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.gates.update(tree.paused || this.harbour.voyage ? 0 : dt, pos, out, !this.free());
-    this.marks.update(tree.paused ? 0 : dt, pos, !out && !this.ch2.rooms[h._cur_zone] || !!this.harbour.voyage || !this.free());
-    this.shots.update(out && !this.harbour.voyage);
+    this.marks.update(tree.paused ? 0 : dt, pos, !out && !this.ch2.rooms[h._cur_zone] && !this.ch3.rooms[h._cur_zone] || !!this.harbour.voyage || !this.free());
+    this.shots.update((out && !this.harbour.voyage) || this.ch3.battle.on);
     this.light(out, pos, lights);
     h.view.update(dt, pos);
     this.comic.update(this.g.real);
     this.hud.update(dt);
     // việc ở xưởng tàu đứng trước nhãn câu cá: chỗ nào gần nước cũng câu được
-    const ask = [this.ch2, this.gates, this.harbour, this.horses, this.towns, this.summits, this.realm].find((q) => q.near);
-    if (ask && !h._side.fight_on && (ask === this.ch2 || ask === this.gates || ask === this.harbour || ask === this.horses || !this.hud.head_prompt.visible)) ask.prompt();
+    const ask = [this.ch2, this.ch3, this.gates, this.harbour, this.horses, this.towns, this.summits, this.realm].find((q) => q.near);
+    if (ask && !h._side.fight_on && (ask === this.ch2 || ask === this.ch3 || ask === this.gates || ask === this.harbour || ask === this.horses || !this.hud.head_prompt.visible)) ask.prompt();
     const where = out && !this.harbour.voyage ? this.towns.region(pos) ?? placeAt(pos) : null;
     if (where && where !== this.where) this.g.ui.showRegion(where);
     this.where = where;
@@ -332,7 +335,7 @@ export class Chapter1 {
       const s = c.shape.size;
       list.push({ inv: c._world().invert(), half: { x: s.x / 2, y: s.y / 2, z: s.z / 2 } });
     }
-    list.push(...this.harbour.boxes, ...(this.ch2.rooms[this.host._cur_zone]?.boxes ?? [...this.ch2.boxes, ...this.gates.boxes]));
+    list.push(...this.harbour.boxes, ...((this.ch2.rooms[this.host._cur_zone] ?? this.ch3.rooms[this.host._cur_zone])?.boxes ?? [...this.ch2.boxes, ...this.ch3.boxes, ...this.gates.boxes]));
   }
 
   focus(pos) {
@@ -383,7 +386,7 @@ export class Chapter1 {
     }
     sun.target.position.copy(pos);
     sun.position.copy(pos).addScaledVector(sun.userData.dir, -50);
-    if (out) this.ch2.shade(fog, u);
+    if (out) { this.ch2.shade(fog, u); this.ch3.shade(fog, u); } else this.ch3.battle.shade(fog, u);
     this.harbour.voyage?.shade(sun, fog, u);
 
     const list = [];
@@ -416,7 +419,7 @@ export class Chapter1 {
     this.realm?.dispose();
     this.harbour?.dispose();
     this.horses?.dispose();
-    this.marks?.dispose(); this.shots?.dispose(); this.ch2?.dispose();
+    this.marks?.dispose(); this.shots?.dispose(); this.ch2?.dispose(); this.ch3?.dispose();
     this.gates?.dispose();
     this.weather?.dispose();
     this.surf?.stop();

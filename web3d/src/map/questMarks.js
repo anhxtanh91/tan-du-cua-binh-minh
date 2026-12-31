@@ -26,7 +26,7 @@ export class QuestMarks {
       const p = h.OUTDOOR_ZONES.includes(n.zone) ? n.node.global_position : [...h._interactables].find((q) => q.id === DOOR[n.zone])?.pos;
       if (p) out.push({ x: p.x, z: p.z, mark });
     }
-    for (const q of [ch.ch2, ch.gates, ch.harbour]) out.push(...q.givers());
+    for (const q of [ch.ch2, ch.ch3, ch.gates, ch.harbour]) out.push(...q.givers());
     // vùng còn bị chặn thì chưa tới được, đừng chỉ người chơi sang đó
     return out.filter((q) => Number.isFinite(q.x) && !ch.gates.shut(q.x, q.z));
   }
