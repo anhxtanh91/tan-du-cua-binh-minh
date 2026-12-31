@@ -78,26 +78,27 @@ export class Ambience {
     const N = 176, seed = new Float32Array(N * 4), kind = new Float32Array(N); for (let i = 0; i < N; i++) { for (let k = 0; k < 4; k++) seed[i * 4 + k] = rnd(i, k, 5); kind[i] = i < 80 ? 0 : i < 156 ? 1 : 2; }
     return add(this.ch.scene, quads(N, [['seed', 4, seed], ['kind', 1, kind]]), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      vertexShader: BEND_PARS + `attribute vec4 seed; attribute float kind; uniform float uTime, uGust, uGlow, uLeaf, uWing, uChart; uniform vec3 uAt; varying vec2 vUv; varying vec4 vC; varying float vK;
-        void main() { float t = uTime, a = 1.0, size; vec2 drift, sq = vec2(1.0); float y; vUv = uv; vK = kind;
+      vertexShader: BEND_PARS + `attribute vec4 seed; attribute float kind; uniform float uTime, uGust, uGlow, uLeaf, uWing, uChart; uniform vec3 uAt; varying vec2 vUv; varying vec4 vC; varying float vK, vFold;
+        void main() { float t = uTime, a = 1.0, size, lean = 0.0; vec2 drift, sq = vec2(1.0); float y; vUv = uv; vK = kind;
           if (kind < 0.5) { drift = vec2(sin(t * 0.5 + seed.x * 40.0), cos(t * 0.4 + seed.y * 40.0)) * 1.5; y = 0.35 + seed.z * 2.1 + sin(t * 0.8 + seed.z * 50.0) * 0.35; size = 0.34;
             a = smoothstep(0.0, 0.9, sin(t * (0.8 + seed.x) + seed.y * 60.0)) * step(seed.w, uGlow); vC = vec4(mix(vec3(0.42, 0.95, 0.2), vec3(0.95, 0.85, 0.2), step(0.7, seed.x)), a); }
           else if (kind < 1.5) { float fall = seed.z * 7.0 + t * (0.45 + seed.x * 0.35); drift = vec2(t * uGust * 0.55 + sin(t * 1.1 + seed.x * 30.0) * 0.8, t * 0.14 + cos(t * 0.9 + seed.y * 20.0) * 0.4); y = 7.0 - mod(fall, 7.0); size = 0.15; sq.x = 0.35 + 0.65 * abs(sin(t * (1.6 + seed.y) + seed.x * 20.0));
             a = step(seed.w, uLeaf) * smoothstep(0.0, 0.25, y); vC = vec4(seed.x < 0.4 ? vec3(0.5, 0.26, 0.05) : seed.x < 0.75 ? vec3(0.34, 0.36, 0.06) : vec3(0.52, 0.12, 0.04), a); }
-          else { float w = t * (0.5 + seed.x * 0.3) + seed.y * 30.0; drift = vec2(sin(w) * 2.6 + sin(w * 2.7) * 0.8, cos(w * 0.8) * 2.0); y = 0.7 + 0.45 * sin(w * 1.9) + 0.1 * sin(t * 13.0 + seed.x * 9.0); size = 0.36; sq.x = 0.4 + 0.6 * abs(sin(t * 11.0 + seed.z * 20.0));
-            a = step(seed.w, uWing); vC = vec4(seed.z < 0.35 ? vec3(0.95, 0.9, 0.72) : seed.z < 0.7 ? vec3(0.95, 0.5, 0.07) : vec3(0.22, 0.42, 0.9), a); }
+          else { float w = t * (0.28 + seed.x * 0.16) + seed.y * 30.0; drift = vec2(sin(w) * 2.6 + sin(w * 2.7) * 0.8, cos(w * 0.8) * 2.0); y = 0.7 + 0.45 * sin(w * 1.9) + 0.1 * sin(t * 13.0 + seed.x * 9.0); size = 0.17 + 0.05 * seed.x; float beat = sin(t * 14.0 + seed.z * 20.0) * step(-0.75, sin(w * 3.1)); sq.x = 0.35 + 0.65 * abs(beat); lean = sin(w) * 0.5;
+            a = step(seed.w, uWing); vC = vec4(seed.z < 0.35 ? vec3(0.78, 0.74, 0.58) : seed.z < 0.7 ? vec3(0.85, 0.34, 0.04) : vec3(0.14, 0.32, 0.72), a); }
           vec3 p; p.xz = uAt.xz + mod(seed.xy * ${BOX}.0 + drift - uAt.xz, ${BOX}.0) - ${BOX / 2}.0; p.y = uAt.y + y; vec2 e = abs(p.xz - uAt.xz) / ${BOX / 2}.0; vC.a *= 1.0 - smoothstep(0.82, 1.0, max(e.x, e.y));
           vC.a *= smoothstep(9.0, 13.0, distance(p, cameraPosition));
-          ${AXES} p.y += bend(p.xz); gl_Position = projectionMatrix * viewMatrix * vec4(p + (rx * position.x * sq.x + ry * position.y) * size, 1.0); if (vC.a < 0.01 || uChart > 0.5) ${OFF} }`,
-      // lá 7 x 7, bướm 9 x 7 điểm ảnh; đom đóm là một chấm sáng có quầng
-      fragmentShader: `uniform float uDay; varying vec2 vUv; varying vec4 vC; varying float vK;
+          ${AXES} p.y += bend(p.xz); gl_Position = projectionMatrix * viewMatrix * vec4(p + (rx * (sq.x * position.x * cos(lean) - position.y * sin(lean)) + ry * (sq.x * position.x * sin(lean) + position.y * cos(lean))) * size, 1.0); vFold = 1.0 - sq.x; if (vC.a < 0.01 || uChart > 0.5) ${OFF} }`,
+      // lá 7 x 7, bướm 15 x 15 điểm ảnh; đom đóm là một chấm sáng có quầng
+      fragmentShader: `uniform float uDay; varying vec2 vUv; varying vec4 vC; varying float vK, vFold;
         void main() {
           if (vK < 0.5) { vec2 q = (floor(vUv * 11.0) + 0.5) / 11.0 - 0.5; float d = length(q), g = d < 0.1 ? 1.0 : 0.34 * pow(max(0.0, 1.0 - d * 2.0), 2.0); gl_FragColor = vec4(vC.rgb * g * vC.a * (d < 0.1 ? 1.5 : 1.0), 0.0); return; }
           float lit = 0.16 + 0.84 * uDay;
           if (vK < 1.5) { vec2 q = floor(vUv * 7.0) - 3.0; if (abs(q.x + q.y) * 0.5 + abs(q.x - q.y) * 1.1 > 3.4) discard; vec3 c = vC.rgb * (q.x == q.y ? 0.62 : q.x > q.y ? 1.12 : 0.88) * lit; gl_FragColor = vec4(c, 1.0) * vC.a; return; }
-          vec2 q = floor(vUv * vec2(9.0, 7.0)) - vec2(4.0, 3.0); float x = abs(q.x); vec3 c = vC.rgb;
-          float hi = q.y > 2.5 ? 3.0 : q.y > 0.5 ? 4.0 : q.y > -0.5 ? 3.0 : q.y > -1.5 ? 2.0 : 3.0, lo = abs(q.y) > 2.5 ? 2.0 : 1.0;
-          if (x < 0.5) { if (abs(q.y) > 1.5) discard; c = vec3(0.05, 0.03, 0.02); } else { if (x < lo - 0.5 || x > hi + 0.5) discard; c *= x > hi - 0.5 && q.y > 0.5 ? 0.55 : q.y < -0.5 ? 0.78 : 1.0; }
+          vec2 q = (floor(vUv * 15.0) + 0.5) / 15.0 - 0.5; float x = abs(q.x), y = q.y - x * vFold * 0.7; vec3 c = vC.rgb;      // gập cánh thì hai cánh chụm lên thành chữ V
+          vec2 u = vec2(x - 0.24, y - 0.15), l = vec2(x - 0.16, y + 0.15); u = vec2(u.x * 0.8 + u.y * 0.6, u.y * 0.8 - u.x * 0.6);
+          float up = length(u / vec2(0.27, 0.165)), low = length(l / vec2(0.15, 0.17)), wing = min(up, low);
+          if (x < 0.05 && abs(q.y) < 0.23) c = vec3(0.035, 0.022, 0.015); else { if (wing > 1.0) discard; c *= up < low ? mix(1.1, 0.72, up) : 0.7; if (wing > 0.74) c *= 0.16; else if (up < 1.0 && length(u - vec2(0.09, 0.0)) < 0.05) c *= 0.3; }
           gl_FragColor = vec4(c * lit, 1.0) * vC.a; }`,
     }), 6);
   }
