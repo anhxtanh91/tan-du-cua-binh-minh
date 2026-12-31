@@ -12,7 +12,18 @@ import { bakeGeo, entKey, xfMatrix } from '../bake.js';
 
 // nền đất, bậc thang, suối… không phải vật rời
 /** Ảnh cây thân gỗ (có thân chặn người) và bán kính thân. */
-export const TREE = /pine|tree|cherry/, TRUNK = 0.32;
+// Cây cỏ cũ được lưu bằng tọa độ thay vì mã ảnh. Chỉ thay các mẫu thất lạc này, giữ nguyên vị trí.
+const legacyPlants = new Set([
+  '|120.9|0|-176.6|1', '|124.4|0|-171.7|1', '|127.4|0|-175.1|1',
+  '|112.5|0|-173.8|1', '|128|0|-172.4|1', '|129.4|0|-169.5|1',
+  '|4.9|0|-140.7|1', '|7.8|0|-144.2|1', '|8.2|0|-141.2|1',
+  '|13|0|-152.4|1', '|13.4|0|-157.4|1', '|19.2|0|-168.8|1',
+  '|22.4|0|-135.6|1', '|21.3|0|-138|1', '|23.9|0|-139.7|1',
+  '|28.2|0|-141.9|1', '|31.9|0|-142.9|1', '|-162.3|0|-54.1|1',
+  '|-160.2|0|-54.2|1',
+]);
+export const ELDERS = [0, 1, 2].map(i => `hd2d/octo/elder_${i}.png`);
+export const TREE = /pine|tree|cherry|elder_/, TRUNK = 0.32;
 const FIXED = /^(ground|shelf|stairs|CreekBanks|HaldorStream|WestSpring|stream|ground_body)/;
 const OUTDOOR = new Set(['', 'village', 'woods', 'grove', 'well', 'camp', 'wagon', 'cliff', 'den']);
 
@@ -80,6 +91,11 @@ export class Prefabs {
     }
     // cỡ thường gặp của mỗi loại cây, đá
     for (const s of this.sprites.values()) { s.list.sort((a, b) => a.px * a.xf[4] - b.px * b.xf[4]); s.node = s.list[s.list.length >> 1]; }
+    const pine = this.sprites.get('hd2d/octo/pine_1.png')?.node;
+    if (pine) for (const tex of ELDERS) {
+      const node = { ...pine, tex, mo: -1, off: [0, 248], px: 0.016 };
+      this.sprites.set(tex, { node, list: [] });
+    }
   }
 
   /**
@@ -193,6 +209,7 @@ export class Prefabs {
       cols = [{ box: [span, 1.2, 0.16], xf: [1, 0, 0, 0, 1, 0, 0, 0, 1, at.x, at.y + 0.6, at.z] }];
     } else {
       const e = this.find(id);
+      if (!e && legacyPlants.has(id)) return this.get('spr:env/bush.png');
       if (!e) { this.cache.set(id, null); return null; }
       ({ nodes, cols, at } = e); sprite = !!e.sprite; hill = !!e.hill;
       const no = (id.split('~')[1] ?? '').split(',');

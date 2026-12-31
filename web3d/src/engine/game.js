@@ -194,9 +194,9 @@ class Game {
 
   run() {
     if (Q.has('shot')) { window.__ready = true; return; }
-    let last = performance.now();
+    let last;
     const loop = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = last === undefined ? 0 : Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       this.step(dt);
       requestAnimationFrame(loop);

@@ -45,7 +45,9 @@ export function srgb(r, g, b) { return new THREE.Color().setRGB(r, g, b, THREE.S
 export function tex(path, repeat = false) {
   const key = path + (repeat ? '#r' : '');
   if (cache.has(key)) return cache.get(key);
-  const t = loader.load(BASE + path);
+  const image = repeat ? cache.get(path)?.image : null;
+  const t = image?.width ? new THREE.Texture(image) : loader.load(BASE + path);
+  if (image?.width) t.needsUpdate = true;
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.NearestFilter;
   t.minFilter = repeat ? THREE.NearestMipmapLinearFilter : THREE.NearestFilter;
