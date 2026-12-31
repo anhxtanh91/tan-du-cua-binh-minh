@@ -22,7 +22,7 @@ const meet = () => g('stage') === STEP.MEET, there = (id) => () => meet() && at(
 const bark = (id) => () => sayHand(id);
 
 export const CAST5 = [
-  { id: 'halvard', sheet: SHEET.halvard, tint: TINT.halvard, at: yard('halvard'), face: [0.3, 1], when: () => g('hal', '') !== 'GONE' && (g('stage') < STEP.DONE || aboard('halvard')), fresh: () => g('stage') === STEP.NEW, goal: () => g('stage') === STEP.NEW || gathered() && meet(), act: (c) => (gathered() && meet() ? meeting(c) : halvardTalk(c)), say: () => (g('stage') ? null : ['Kéo buồm một mình, nhồi pháo một mình. Thương con tàu quá.', 'Cậu có tàu kia! Tàu cậu thiếu người.']) },
+  { id: 'halvard', sheet: SHEET.halvard, tint: TINT.halvard, at: yard('halvard'), face: [0.3, 1], when: () => g('hal', '') !== 'GONE' && (g('stage') < STEP.DONE || aboard('halvard')), fresh: () => g('stage') === STEP.NEW, goal: () => g('stage') === STEP.NEW || gathered() && meet(), act: (c) => (gathered() && meet() ? meeting(c) : halvardTalk(c)), say: () => (g('stage') ? null : ['Bốn cái dây buồm mà có một đôi tay. Tàu đó chưa đi đâu được đâu.', 'Cậu có tàu kia! Tàu cậu thiếu người.']) },
   ...HANDS.map((id) => ({ id: `${id} ở bãi`, sheet: SHEET[id], tint: TINT[id], at: yard(id), face: [-0.2, 1], when: () => (meet() ? at(id) === IN : aboard(id)), act: (c) => (gathered() && meet() ? meeting(c) : sayHand(id, c)), say: bark(id) })),
   // lò thuốc súng
   { id: 'petra', sheet: SHEET.petra, tint: TINT.petra, at: near(POWDER, 1.2, 3.2), face: [0.4, 1], when: there('petra'), goal: () => at('petra') < IN, act: (c) => petraTalk(c) },

@@ -253,6 +253,7 @@ Theo `docs/chapter2/03.Chuong-2.md`, mở khi xong nhiệm vụ chính Chương 
 - Dữ liệu lưu nằm dưới `sea/` trong bản lưu (bước, tàu đã mua, nâng cấp, linh kiện `sea/part/`, lần hạ trùm `sea/boss/`, độ bền).
 
 ## Thủy thủ đoàn: Bốn Chỗ Trên Boong
+- Có tàu mà chưa đủ thủy thủ thì chưa ra khơi được (`shortHanded()` trong `src/sea/quest.js`, tới bước SAIL). Mua tàu xong, nói với Torvin hay bước lên tàu lần đầu thì Torvin chỉ sang Halvard (`needHands`, khoá `crew/sent`); lần ra khơi đầu tiên Torvin mới dặn cách bắn và cập bến (`teach()`).
 - Chuỗi phụ mở ở xưởng khi đã có tàu của mình: gặp Halvard, đi tìm Petra (Lò Thuốc Súng), Bodin (Bãi Đóng Hòm), Inga (Mũi Lửa Giả), về xưởng cho bốn người gặp nhau, ra khơi đánh chìm một tàu cướp, cập bến có cảnh cuối. Nhật ký nằm ở "Nhiệm vụ phụ · Bến Thuyền Gió".
 - `src/crew/`: `quest.js` các bước, khoá lưu (`crew/`), ích lợi khi ra khơi (`crewGifts()`) và tiền công (`wages()`); `tale.js` mọi cảnh và lựa chọn; `crew.js` nhân vật, vị trí, đồ vật; `props.js` đồ dựng bằng mã; `deck.js` thủy thủ đứng và nói trên boong.
 - Ích lợi: Petra nạp pháo nhanh hơn, Bodin vá vỏ tàu khi ngừng giao chiến (tới 70%), Inga thấy tàu cướp và đồ trôi từ xa, Halvard bẻ lái nhạy hơn. Đổi lại mỗi chuyến họ lấy 8% hoặc 12% số vàng kiếm được. Giao thuốc súng thì cướp bắn đau hơn; để lửa giả cháy thì có thêm đồ trôi.

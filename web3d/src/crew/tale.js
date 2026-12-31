@@ -6,18 +6,39 @@ import { shipModel } from '../sea/ships.js';
 import { COFFIN, FIRE, POWDER } from './crew.js';
 import { CREW, HANDS, IN, STEP, aboard, at, crewQuest, g, gathered, go, s } from './quest.js';
 
-const K = 'Kael', HA = 'Halvard', PE = 'Petra', BO = 'Bodin', IN_ = 'Inga', LE = 'Leif', SK = 'Skarn', MA = 'Marit', HK = 'Hask', KID = 'Đứa nhỏ';
+const TO = 'Ông cụ Torvin', K = 'Kael', HA = 'Halvard', PE = 'Petra', BO = 'Bodin', IN_ = 'Inga', LE = 'Leif', SK = 'Skarn', MA = 'Marit', HK = 'Hask', KID = 'Đứa nhỏ';
 const spot = ([x, z]) => ({ x, z }), told = () => g('told', false);
 const tell = (c, text = crewQuest()?.text) => { if (text) c.h._toast(text); };
 /** Một người nhận lời lên tàu. */
 function join(c, id) { go(id, IN); s(`on/${id}`, true); c.save(); c.h._toast(`${{ petra: PE, bodin: BO, inga: IN_ }[id]} sẽ chờ ở xưởng tàu`); if (gathered()) tell(c); }
+
+// ------------------------------------------------------------ Tàu xong mà chưa đủ người
+/** Torvin báo chưa ra khơi được rồi chỉ Halvard. mid: việc làm lúc màn đen (tàu mới hạ thuỷ), name: tên tàu mới. */
+export const needHands = (c, mid, name) => c.scene(async () => {
+  const { harbour } = c.ch, at = c.site('halvard');
+  await c.black(() => { mid?.(); const p = c.h._player.position; p.x = at.x - 4.6; p.z = at.z + 2; p.y = c.ch.physics.groundAt(p.x, p.z, 6, 10) ?? p.y; });
+  if (name) c.h._toast(`Tàu ${name} đã hạ thuỷ, đang đậu cạnh bãi!`);
+  harbour.old.hidden = true;
+  try {
+    await c.play(at, async (f) => {
+      const o = f.extra('oldman2', -3.2, 1.3, { dir: [-1, 0.3] }), a = f.take('halvard'); f.kael(-4.7, 1.9, 1, -0.3); f.face(a, 0.3, 1);
+      f.view([-2.4, 2.5, 9.6], [-2.4, 1.6, -0.6]); await c.wait(1.1);
+      await c.say([TO, `${name ? `${name} của cậu đó.` : 'Tàu thì xong rồi.'} Mà chưa ra khơi được đâu.`], [K, 'Còn thiếu gì nữa?'], [TO, 'Thiếu người. Cậu giữ bánh lái thì ai kéo buồm, ai nhồi pháo, thủng vỏ thì ai vá?'], [K, 'Kiếm thủy thủ ở đâu bây giờ?']);
+      f.face(o, 1, -0.2); await c.wait(0.5); await f.pan([0.9, 1.7, 4.6], [0.1, 1, 0], 1.6); await c.wait(0.7);
+      await c.say([TO, 'Halvard. Thủy thủ giỏi dọc bờ biển này lão biết mặt hết. Cậu qua mà hỏi.']);
+      f.view([-2.6, 1.8, 5.6], [-3.6, 1.05, 1.4]); f.face(o, -1, 0.3); await c.wait(0.5);
+      await c.say([K, 'Sao ông không gọi lão lại đây?'], [TO, 'Ta chưa nói với lão câu nào, mà cũng không định nói. Hỏi xong rồi cậu sẽ hiểu.']);
+    });
+  } finally { harbour.old.hidden = false; }
+  s('sent', true); c.save(); tell(c);
+});
 
 // ------------------------------------------------------------ Halvard
 export const halvardTalk = (c) => c.scene(async () => {
   const st = g('stage');
   if (st === STEP.MEET) return c.say([HA, told() ? 'Cậu nói tên tôi ra rồi à? Họ... thôi, khoan kể.' : 'Cứ đi đi. Tôi ngồi đây trông tàu cho.']);
   if (st > STEP.MEET) return c.say([HA, aboard('halvard') ? (st >= STEP.DONE ? 'Dây khô rồi, buồm vá rồi. Lúc nào cậu đi tôi cũng đi được.' : 'Ba người trên boong, một người ở bánh lái. Đi thôi, kẻo hết con nước.') : 'Nút thòng lọng thì đừng buộc ở mũi. Nhớ chừng đó là đủ.']);
-  await c.say([HA, 'Tàu đẹp. Mà cậu vừa lái, vừa kéo buồm, vừa nhồi pháo một mình. Tôi đứng đây nhìn ba hôm rồi, sốt cả ruột.'], [K, 'Ông là ai?'], [HA, 'Halvard. Hai mươi năm làm thủy thủ trưởng cho hạm đội Aethelport. Tai này mất ở đó, lương cũng mất ở đó.'], [HA, 'Quanh đây có ba người giỏi nhất tôi từng thấy. Petra bắn pháo. Bodin vá tàu. Inga thấy cột buồm trước khi nó nhô lên khỏi mặt biển.'], [K, 'Sao ông không tự đi gọi họ?']);
+  await c.say([HA, g('sent', false) ? 'Lão Torvin chỉ cậu sang chứ gì. Lão không thèm nhìn tôi, mà cần người thì lại nhớ ra tôi.' : 'Tàu đẹp. Mà một mình cậu thì chưa ra khỏi vịnh được đâu. Tôi đứng đây nhìn ba hôm rồi, sốt cả ruột.'], [K, 'Ông là ai?'], [HA, 'Halvard. Hai mươi năm làm thủy thủ trưởng cho hạm đội Aethelport. Tai này mất ở đó, lương cũng mất ở đó.'], [HA, 'Quanh đây có ba người giỏi nhất tôi từng thấy. Petra bắn pháo. Bodin vá tàu. Inga thấy cột buồm trước khi nó nhô lên khỏi mặt biển.'], [K, 'Sao ông không tự đi gọi họ?']);
   await c.play(c.site('halvard'), async (f) => {
     const a = f.take('halvard'); f.kael(-1.3, 0.7, 1, -0.4); f.face(a, -0.7, 0.6); f.view([1.3, 1.7, 3.4], [-0.2, 0.95, 0.1]); await c.wait(0.7);
     const b = f.prop('sổ tên', 0.02, 0.72, 0.36); b.rotation.x = 0.5; f.sfx('paper', 0.6); await f.pan([0.5, 1.75, 2.2], [0, 0.95, 0.3], 1.3); await c.wait(0.5);
