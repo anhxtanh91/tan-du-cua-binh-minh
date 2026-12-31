@@ -101,8 +101,8 @@ export class Props extends Kit {
   }
   /** Bao tải buộc miệng. */
   sack(x, y, z, s = 1, t = '#c9ae7c') { this.lathe('cloth', x, y, z, [[0, 0], [0.24 * s, 0.02], [0.29 * s, 0.16 * s], [0.24 * s, 0.36 * s], [0.07 * s, 0.46 * s], [0.12 * s, 0.56 * s], [0, 0.53 * s]], { n: 8, t }); }
-  /** Lửa: hai tấm bắt chéo cùng đèn. */
-  fire(x, y, z, s = 1, r = 6) { for (const a of [0, HALF]) this.at(x, y, z, a + 0.4, () => this.card('fire', 0, 0, 0, 0.6 * s, 0.8 * s)); this.light(x, y + 0.5 * s, z, r, 1.7, [1, 0.62, 0.28, 1]); }
+  /** Lửa: hình cháy động (engine/air.js) cùng đèn bập bùng; các thành phố thì dùng hai tấm bắt chéo (city/batch.js). */
+  fire(x, y, z, s = 1, r = 6) { this.air(r > 6 ? 'đuốc' : 'lửa', x, y - 0.02, z, (r > 6 ? 1.05 : 0.92) * s); for (const a of [0, HALF]) this.at(x, y, z, a + 0.4, () => this.card('fire', 0, 0, 0, 0.6 * s, 0.8 * s)); this.light(x, y + 0.5 * s, z, r, 1.7, [1, 0.62, 0.28, 1]); this.lights.at(-1).n.fire = true; }
   /** Hàng lỗ châu mai dọc theo x. */
   merlons(x0, x1, y, z, d, mat = 'castle') { const n = Math.max(2, Math.round((x1 - x0) / 0.8)), s = (x1 - x0) / n; for (let i = 0; i < n; i++) { this.box(mat, x0 + (i + 0.5) * s, y, z, s * 0.56, 0.55, d, { t: 1.03 }); this.box('rock', x0 + (i + 0.5) * s, y + 0.55, z, s * 0.62, 0.09, d + 0.08, { t: 0.9 }); } }
 }

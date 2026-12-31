@@ -56,6 +56,12 @@ Từ Chương 3 trở đi.
 - Đồ bám vách (`src/map/crags.js`): dây leo, rễ, rêu rủ từ mép; đá nhô, thông lùn, nấm, tổ chim, tinh thể, hang nhỏ mọc từ mặt vách; bụi và đá ở chân, ở mép. Có trên cả đồi đắp lẫn vách cao nguyên. Như lớp hoa cỏ, nó không ghi vào bản đồ mà tự mọc theo hình vách, nên đắp đồi hay sửa cao độ trong F2 thì mọc lại theo. Hình vẽ bằng `tools/gen_cliff.py`.
 - Cảnh trên đồi (`src/map/knolls.js`, cờ `doi` trong `settle.js`): mỗi đỉnh đồi một cảnh trong `TOPS` (tháp canh, trại thợ săn, vòng đá, gốc anh đào…), cây trên thềm, đá tảng dưới chân đồi và chân vách. Đặt một lần vào chỗ trống, chừa đường, nước, chỗ ra quái, lối leo và thành phố; sau đó là vật bình thường của F2.
 
+## Lửa, khói, sương, vật bay trong không khí
+
+- `src/engine/air.js`: ngọn lửa, tia lửa, khói lửa trại, khói ống khói, bụi nước chân thác. Vẽ hết bằng shader và nằm ngay trong hình của vật: hàm dựng vật gọi `k.fire()`, `k.chimney()` hoặc `k.air(kind, x, y, z, s)` là có, kể cả vật do sự kiện dọc đường hay F2 đặt. Thành phố (`src/city/`) có khói lửa riêng trong `city/fx.js`.
+- `src/map/ambience.js`: những thứ quanh Kael. Sương theo giờ (`mistAt`: đỉnh lúc 5 giờ 30, tối lảng bảng, sau mưa thêm) nhân với chỗ (`damping`: nước, rừng, nghĩa địa; Blackmist có cả ban ngày); đom đóm đêm, lá rơi trong rừng, bươm bướm ban ngày; vòng nước và cá quẫy; bụi chân khi chạy trên đất khô. Gió, mưa lấy từ `weather.js`.
+- Sương loãng đi quanh Kael để không che nhân vật, và tắt trong F2. Lúc chụp bản đồ (`uChart`) thì mọi thứ này ẩn.
+
 ## Câu đố thắp nến (Hầm Mộ Tầng Một)
 
 - `CANDLE_ORDER` trong `src/ch1/mainQuest.js`: Đông, Nam, Tây, Bắc. Manh mối duy nhất là chữ khắc trên bệ đá: Kael không giải hộ, giá nến không ghi phương hướng, thắp đủ bốn ngọn mới biết đúng sai.
