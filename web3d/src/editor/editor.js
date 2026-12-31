@@ -137,8 +137,8 @@ export class Editor {
   hush() {
     const { ch } = this, p = ch.host._player.position;
     ch.realm.update(0, p, false, true); ch.harbour.update(0, p, false, true); ch.horses.update(0, p, false, true);
-    for (const a of [...ch.gates.people, ...ch.ch2.cast.map((c) => c.a), ...ch.ch3.cast.map((c) => c.a), ...ch.ch4.cast.map((c) => c.a)]) a.draw(0, false);
-    ch.gates.pin.visible = ch.ch2.pin.visible = ch.ch3.pin.visible = ch.ch3.root.visible = ch.ch4.pin.visible = ch.ch4.root.visible = ch.marks.root.visible = ch.gates.root.visible = ch.ch2.root.visible = false; ch.harbour.root.visible = true; ch.harbour.pin.visible = false;
+    for (const a of [...ch.gates.people, ...ch.ch2.cast.map((c) => c.a), ...ch.ch3.cast.map((c) => c.a), ...ch.ch4.cast.map((c) => c.a), ...ch.crew.cast.map((c) => c.a)]) a.draw(0, false);
+    ch.gates.pin.visible = ch.ch2.pin.visible = ch.ch3.pin.visible = ch.ch3.root.visible = ch.ch4.pin.visible = ch.ch4.root.visible = ch.crew.pin.visible = ch.crew.root.visible = ch.marks.root.visible = ch.gates.root.visible = ch.ch2.root.visible = false; ch.harbour.root.visible = true; ch.harbour.pin.visible = false;
   }
   /** here = true: Kael đứng ngay chỗ đang nhìn để chơi thử. */
   exit(here = false) {
@@ -152,7 +152,7 @@ export class Editor {
     this.select(null);
     this.setGhost(null);
     ch.scene.remove(this.gizmos);
-    this.spots.clear(); map.showIsles(false); ch.marks.root.visible = ch.gates.root.visible = ch.ch2.root.visible = ch.ch3.root.visible = ch.ch4.root.visible = true;
+    this.spots.clear(); map.showIsles(false); ch.marks.root.visible = ch.gates.root.visible = ch.ch2.root.visible = ch.ch3.root.visible = ch.ch4.root.visible = ch.crew.root.visible = true;
     this.el.style.display = 'none';
     ch.g.ui.root.style.display = '';
     Object.assign(c, this.old); c.updateProjectionMatrix();

@@ -4,6 +4,7 @@ import { SaveManager as S } from './saveManager.js';
 import { ch2Journal, opened } from '../ch2/quest.js';
 import { currentRoad } from '../map/roads.js';
 import { seaQuest } from '../sea/quest.js';
+import { crewQuest } from '../crew/quest.js';
 import { horseQuest } from '../horse/store.js';
 
 const CH1 = 'Lời Nguyện Cầu Mục Rữa', KEY = 'tracked_quest';
@@ -32,8 +33,9 @@ export function quests(h) {
   for (const [k, [name, end, steps]] of Object.entries(SIDE)) { const s = h._side?.st(k) ?? 0; if (s > 0) add(name, 'Nhiệm vụ phụ · Chương 1', s >= end, s >= end ? ended(h._side, k) : steps[s]); }
   const pass = S.has_item('item_dawnlight_pass'), letter = S.has_item('item_caelor_letter');
   if (pass || letter || S.flag('dawnlight_refused')) add('Giấy vào Trấn Dawnlight', 'Nhiệm vụ phụ', pass, pass ? 'Đã có giấy thông hành, vào được cả bốn cổng.' : letter ? 'Mang thư của Vua Caelor tới lính gác ở bất kỳ cổng nào của Trấn Dawnlight.' : 'Lính gác chỉ cấp giấy cho người có thư giới thiệu của Vua Caelor. Tìm đường tới Sylvalen, thành phố của người Elf, và xin nhà vua một lá thư.');
-  const sea = seaQuest(), horse = horseQuest();
+  const sea = seaQuest(), crew = crewQuest(), horse = horseQuest();
   if (sea) add(sea.name, 'Nhiệm vụ phụ · Bến Thuyền Gió', sea.done, sea.text);
+  if (crew) add(crew.name, 'Nhiệm vụ phụ · Bến Thuyền Gió', crew.done, crew.text);
   if (horse) add(horse.name, 'Nhiệm vụ phụ · Ngựa hoang và trường đua', horse.done, horse.text);
   // giữa hai nhiệm vụ chính (nhiệm vụ kế chưa nhận) vẫn có một dòng cho mạch chính để chọn lại được
   if (!out.some((q) => q.main && !q.done)) add((opened() && currentRoad()) || 'Hành trình của Kael', 'Nhiệm vụ chính', false, h._objective_text());

@@ -19,6 +19,7 @@ import { GS } from '../ch1/gameState.js';
 import { MIEN, TORVIN, Tale } from './tale.js';
 import { Voyage } from './voyage.js';
 import { mirror } from '../engine/mirror.js';
+import { wages } from '../crew/quest.js';
 import { YardPanel } from './yardPanel.js';
 
 const PI = Math.PI, LOOK = 60;
@@ -303,10 +304,12 @@ export class Harbour {
     h._cinematic_lock = true;
     ch.g.keys.clear(); ch.g.mouse.left = false; ch.g.ui.setHeadPrompt(null);
     ch.map.terrain.clearHaze();      // máy quay trên tàu nhìn được rất xa
+    const deck = ch.crew.deck, gifts = deck.board(); let purse = 0; this.purse = () => purse;
     this.voyage = new Voyage(ch, {
+      crew: gifts, deck: (v, dt) => deck.update(v, dt), onSink: () => deck.kill(),
       berth: this.berth, ship: id, up: this.up(id), hp: this.hp(id),
       parts: () => this.parts(), boss: (k) => { const b = g(`boss/${k}`, null); return { n: b?.n ?? 0, ready: !b || this.tale.wants(k) || Date.now() - b.at > LAIR_WAIT * 6e4 }; }, onBoss: (k) => s(`boss/${k}`, { n: (g(`boss/${k}`, null)?.n ?? 0) + 1, at: Date.now() }),
-      onEarn: (gold, items = {}, parts = {}) => { for (const k in parts) s(`part/${k}`, this.part(k) + parts[k]); if (gold) SaveManager.add('kael_status/gold', gold); for (const k in items) GS.items[k] = (Number(GS.items[k]) || 0) + items[k]; h._sync_hud(); },
+      onEarn: (gold, items = {}, parts = {}) => { for (const k in parts) s(`part/${k}`, this.part(k) + parts[k]); if (gold) { SaveManager.add('kael_status/gold', gold); purse += gold; } for (const k in items) GS.items[k] = (Number(GS.items[k]) || 0) + items[k]; h._sync_hud(); },
       flag: this.flag, relic: (k) => this.tale.relic(k), hunt: () => this.tale.at === TALE.HUNT, hail: () => this.tale.hail(), parley: () => this.tale.parley(),
       onEnd: (r) => this.ashore(r, id),
     });
@@ -319,12 +322,13 @@ export class Harbour {
   async ashore(r, id) {
     const { h, ch } = this, last = !g('calm', false) && this.tale.at < TALE.HUNT && g('boss/hackinh', null)?.n > 0, land = () => {
       const q = this.site(...AT.step), p = h._player.position;
-      this.voyage.dispose(); this.voyage = null; this.near = null; this.key = null;
+      this.voyage.dispose(); this.voyage = null; ch.crew.deck.hide(); this.near = null; this.key = null;
       p.x = q.x; p.y = 0; p.z = q.z + 0.6;
       ch.hud.el.classList.remove('sail'); ch.g.ui.el.region.style.visibility = ''; ch.g.keys.clear(); ch.g.mouse.left = false; h._cinematic_lock = false;
     };
     s('turned', !!r.turned);   // tàu nằm đúng chiều mũi lúc cập bến
     s(`hp/${id}`, Math.max(0, Math.round(r.hp * 1000) / 1000));
+    const pay = wages(this.purse()); if (pay > 0) { SaveManager.add('kael_status/gold', -pay); h._sync_hud(); setTimeout(() => h._toast(`Chia công cho thủy thủ: ${pay} vàng`), 900); }
     if (r.how === 'sunk') {
       await this.black(land);
       h._toast('Tàu thủng nặng. Nhờ Torvin sửa trước khi ra khơi lại.');
@@ -335,6 +339,7 @@ export class Harbour {
     if (!g('partsTold', false) && Object.values(this.parts()).some((n) => n > 0)) { s('partsTold', true); h._toast('Có linh kiện trong khoang. Gặp Torvin để nâng cấp tàu.'); }
     if (last) { s('calm', true); await h._say([[TORVIN, 'Cậu đánh chìm Hắc Kình à? Mai nó lại nổi lên thôi. Lần nào cũng vậy.']]); }
     if (this.tale.at === TALE.HOME) await this.tale.finale();
+    await ch.crew.ashore();
   }
   dispose() { this.voyage?.dispose(); this.voyage = null; this.clear(); this.old.free(); this.mien.free(); this.tale.free(); this.root.removeFromParent(); }
 }
