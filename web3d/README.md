@@ -264,6 +264,7 @@ Theo `docs/chapter2/03.Chuong-2.md`, mở khi xong nhiệm vụ chính Chương 
 - `src/engine/finisher.js`: khựng hình, quay chậm (`game.slow`), máy quay áp sát, Kael bật nhảy chém xuyên qua trùm. Mốc giây thật nằm ở đầu file. Chương 1 nối vào ở `ch1/host.js`, `finish()`.
 - Sáu kiểu đòn ở `STYLES`, bốc xoay vòng (nhớ trong localStorage `tdbm_ket_lieu`), ra hết mới lặp lại. Thêm kiểu mới chỉ cần thêm một mục. Thử: `__ch1.host.finisher.play(foe, 'xoáy')`.
 - Trùm chết thì phun máu, ngã nguyên người với vết chém trên thân và nằm khoảng 2,5 giây rồi tan dần cùng vệt máu (`Fallen` trong `src/engine/corpse.js`). Không đứt đôi, không nổ. Malakor (Mở đầu) có cảnh chết riêng trong `prologue.js`: sáng rực rồi vỡ tung, quay chậm bằng `slowmo()`. Máu bắn, vệt máu và vũng máu ở `src/engine/gore.js`; trùm không phải máu đỏ thì ghi `gore` (khoá trong `TONES`).
+- Cỡ trùm: trùm là người luôn cao ngang Kael (`NGƯỜI` trong `src/map/realm.js`, mặc định của lớp `Boss`), chỉ trùm quái vật mới được to hơn.
 - Trùm còn sống để nói chuyện: `spared` (Lyra, trùm có `spare` trong `BOSSES`) dùng kiểu `tha`, quỵ xuống chứ không nổ; trùm ngoài đồng sau đó đứng lại ở hang (`realmLife.js`, `spared()`).
 - Trùm dùng lớp `Boss` (Lyra, trùm nhiệm vụ phụ, trùm ngoài đồng) tự có, vì `play_death()` gọi `host.finish()`. Quái `SideEnemy` thì thêm loại của nó vào `CHIEFS` trong `sideQuests.js`.
 

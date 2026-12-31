@@ -4,7 +4,7 @@ import { Color, Node3D, Rect2, Vector2, Vector2i, Vector3, load } from './gd.js'
 import { Boss } from './boss.js';
 import { SaveManager } from './saveManager.js';
 import { GS } from './gameState.js';
-import { BOSSES, LAIRS } from '../map/realm.js';
+import { BOSSES, LAIRS, NGƯỜI } from '../map/realm.js';
 import { spot } from '../map/spots.js';
 
 const SEE = 62, WAKE = 9;
@@ -80,17 +80,18 @@ export class WildBosses {
     this.list = BOSSES.map((c) => { const l = LAIRS.find((q) => q.id === c.lair), [dx, dz] = c.at ?? [0, 0]; return { c, R: l.R, base: { x: l.x + dx, z: l.z + dz }, x: l.x + dx, z: l.z + dz, foe: null, state: 'xa' }; });
   }
   /** Chỗ trùm đứng, F2 dời được (map/spots.js); đang có mặt thì cất đi để ra lại ở chỗ mới. */
-  places() { return this.list.map(({ c, base }) => ({ id: `trùm/${c.id}`, name: c.who ?? c.name, sheet: c.sheet ?? 'knight', tint: c.tint, big: c.sheet ? c.px / 0.035 : 1.4, x: base.x, z: base.z, note: 'trùm ngoài đồng' })); }
+  places() { return this.list.map(({ c, base }) => ({ id: `trùm/${c.id}`, name: c.who ?? c.name, sheet: c.sheet ?? 'knight', tint: c.tint, big: c.px / NGƯỜI, x: base.x, z: base.z, note: 'trùm ngoài đồng' })); }
   resettle() { for (const e of this.list) { const p = spot(`trùm/${e.c.id}`, e.base.x, e.base.z); if (p.x === e.x && p.z === e.z) continue; if (e.state !== 'xa') this.drop(e); Object.assign(e, p); } }
   make(e) {
     const { c, R } = e, b = new Foe(), root = e.root = new Node3D(), w = R + 5;
     root.position = new Vector3(e.x, 0, e.z);
     this.h._zone_roots.village.add_child(root);
-    const hdPx = c.id === 'rang_bang' ? 0.044 : c.id === 'brakk' ? 0.036 : c.id === 'co_thu' || c.id === 'thach_tuong' ? 0.044 : 0.039;
+    const man = c.px === NGƯỜI;
     Object.assign(b, {
-      boss_id: c.id, sheet: c.sheet, tint: c.tint, pace: c.speed, max_hp: c.hp, hp: c.hp, boss_name: c.name, px: hdPx, dmg_mult: c.dmg, enrage_toast: c.mad, aura_color: rgb(c.glow), orb_albedo: rgb(c.orb), burst_color: rgb(c.glow), spike_modulate: rgb(c.spike ?? c.glow),
-      min_x: -w, max_x: w, min_z: -w, max_z: w, hazard_clamp: new Rect2(-w - 6, -w - 6, 2 * w + 12, 2 * w + 12), orb_bounds: w + 8, home_pos: new Vector3(0, 0, 0), hit_range: 2.3 + (hdPx > 0.04 ? 0.4 : 0), sweep_radius: 2.6,
+      boss_id: c.id, sheet: c.sheet, tint: c.tint, pace: c.speed, max_hp: c.hp, hp: c.hp, boss_name: c.name, px: c.px, dmg_mult: c.dmg, enrage_toast: c.mad, aura_color: rgb(c.glow), orb_albedo: rgb(c.orb), burst_color: rgb(c.glow), spike_modulate: rgb(c.spike ?? c.glow),
+      min_x: -w, max_x: w, min_z: -w, max_z: w, hazard_clamp: new Rect2(-w - 6, -w - 6, 2 * w + 12, 2 * w + 12), orb_bounds: w + 8, home_pos: new Vector3(0, 0, 0), hit_range: man ? 1.9 : c.px > 0.04 ? 2.7 : 2.3, sweep_radius: man ? 2.4 : 2.6,
     });
+    if (!man) b.hand_offset = new Vector3(0.45, 1.25, 0.3);
     b.spared = !!c.spare;
     b.gore = c.gore ?? 'máu';
     if (c.art) { b.tex_dir = `res://assets/${c.art}`; b.offset_y = c.offset; } else b.tex_dir = '';

@@ -14,7 +14,7 @@ const GAP = [110, 210], FIRST = 60, LEAVE = 46;
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[Math.floor(Math.random() * l.length)];
 const FOES = {
   cướp: { display_name: 'Tên cướp', sheet: 'ranger', tint: [0.78, 0.7, 0.66], max_hp: 55, dmg: 9, speed: 2.8, gold_drop: 7 },
-  trùmCướp: { display_name: 'Đầu lĩnh cướp', sheet: 'vex', tint: [0.95, 0.66, 0.6], max_hp: 110, dmg: 12, speed: 2.7, gold_drop: 20, px: 0.039 },
+  trùmCướp: { display_name: 'Đầu lĩnh cướp', sheet: 'vex', tint: [0.95, 0.66, 0.6], max_hp: 110, dmg: 12, speed: 2.7, gold_drop: 20 },
   sói: { display_name: 'Sói Đói', sheet: 'wolf_grey', max_hp: 40, dmg: 8, speed: 3.4, gold_drop: 4 },
   xác: { display_name: 'Xác Sống', sheet: 'thrall', tint: [0.72, 0.66, 0.86], max_hp: 65, dmg: 10, speed: 2.3, gold_drop: 6 },
   ma: { display_name: 'Bóng Ma Không Mặt', sheet: 'ghost', tint: [0.62, 0.78, 1], max_hp: 50, dmg: 9, speed: 2.5, gold_drop: 6, glow: true },

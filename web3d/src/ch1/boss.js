@@ -22,14 +22,14 @@ export class Boss extends Node3D {
   max_hp = 520;
   boss_name = 'LYRA HÓA QUỶ';
   tex_dir = 'res://assets/boss_lyra';
-  px = 0.035; // cùng tỉ lệ với Kael và NPC (boss cỡ người thường)
+  px = 0.0185; // bảng boss_hd8 vẽ người cao 64 đến 68 điểm: cỡ này cao ngang Kael và NPC
   offset_y = 32;
   aura_color = new Color(0.72, 0.38, 1);
   orb_albedo = new Color(0.55, 1, 0.38);
   burst_color = new Color(0.85, 0.45, 1);
   spike_modulate = Color.WHITE;
-  hand_offset = new Vector3(0.45, 1.25, 0.3);
-  hit_range = 2.3;
+  hand_offset = new Vector3(0.4, 1.05, 0.3);
+  hit_range = 1.9;
   sweep_radius = 2.4;
   dmg_mult = 1;
   pace = 1; // nhân tốc độ đuổi theo
