@@ -732,6 +732,7 @@ export class SideQuests extends GdObject {
     b.burst_color = new Color(0.55, 1, 0.55);
     b.spike_modulate = new Color(0.55, 0.95, 0.45);
     b.hand_offset = new Vector3(-0.75, 2, 0.3); // pha lê trên đầu gậy
+    b.hit_range = 2.3;
     b.enrage_toast = 'Vệ Thần gầm rền — rễ cây khắp khoảng rừng cuộn trào!';
     b.min_x = -8;
     b.max_x = 7;
@@ -847,7 +848,6 @@ export class SideQuests extends GdObject {
     b.boss_name = 'OÁN LINH CLARA';
     b.gore = 'hồn';
     b.tex_dir = 'res://assets/boss_clara';
-    b.px = 0.035;
     b.offset_y = 32;
     b.aura_color = new Color(0.55, 0.80, 1);
     b.orb_albedo = new Color(0.55, 0.85, 1);

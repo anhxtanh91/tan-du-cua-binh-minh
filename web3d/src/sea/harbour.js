@@ -41,7 +41,7 @@ const PIECE = {
   chuông: model((k) => { for (const e of [-1, 1]) k.box('beam', e * 0.72, 0, 0, 0.16, 1.9, 0.16, { grain: 1 }); k.box('beam', 0, 1.9, 0, 1.9, 0.16, 0.2, { grain: 1 }); k.lathe('gilt', 0, 1.02, 0, [[0.36, 0], [0.34, 0.08], [0.25, 0.3], [0.2, 0.55], [0.08, 0.68], [0, 0.7]], { n: 14 }); k.rod('beam', 0, 1.68, 0, 0.04, 0.24, { n: 6 }); k.lump('gilt', 0, 0.98, 0, 0.08, 0.1, 0.08); }),
   mốc: model((k) => { k.lathe('gilt', 0, 0, 0, [[0, 0], [0.2, 0.32], [0, 0.72]], { n: 4 }); }),
 };
-const PIRATE = { cướp: { display_name: 'Cướp biển', sheet: 'ranger', tint: [0.7, 0.62, 0.72], max_hp: 60, dmg: 9, speed: 2.8, gold_drop: 8 }, rìu: { display_name: 'Thủy thủ cướp', sheet: 'porter', tint: [0.86, 0.66, 0.62], max_hp: 85, dmg: 12, speed: 2.4, gold_drop: 12, px: 0.038 }, móc: { display_name: 'Thuyền phó Móc Sắt', sheet: 'vex', tint: [0.9, 0.55, 0.5], max_hp: 330, dmg: 16, speed: 2.7, gold_drop: 0, px: 0.047 } };
+const PIRATE = { cướp: { display_name: 'Cướp biển', sheet: 'ranger', tint: [0.7, 0.62, 0.72], max_hp: 60, dmg: 9, speed: 2.8, gold_drop: 8 }, rìu: { display_name: 'Thủy thủ cướp', sheet: 'porter', tint: [0.86, 0.66, 0.62], max_hp: 85, dmg: 12, speed: 2.4, gold_drop: 12 }, móc: { display_name: 'Thuyền phó Móc Sắt', sheet: 'vex', tint: [0.9, 0.55, 0.5], max_hp: 330, dmg: 16, speed: 2.7, gold_drop: 0 } };
 
 export class Harbour {
   constructor(ch) {

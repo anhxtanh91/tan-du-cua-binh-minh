@@ -20,7 +20,7 @@ export const MOBS = {
   ghost: { name: 'Bóng Ma Không Mặt', note: 'chỉ ra ban đêm', shift: 'night', sheet: 'ghost', hp: 50, dmg: 9, speed: 2.4, aggro: 6.5, gold: 6, glow: true, tint: [0.62, 0.78, 1], bar: [0.55, 0.8, 1] },
   bandit: { name: 'Tên cướp rừng', sheet: 'ranger', hp: 55, dmg: 9, speed: 2.7, aggro: 7.5, gold: 6, tint: [0.78, 0.7, 0.66], bar: [0.95, 0.24, 0.28] },
   raider: { name: 'Cướp Đường', sheet: 'vex', hp: 75, dmg: 11, speed: 3, aggro: 8, gold: 9, tint: [0.92, 0.72, 0.66], bar: [0.95, 0.24, 0.28] },
-  brute: { name: 'Gã Đồ Tể', note: 'trâu bò, đánh đau', sheet: 'smith', hp: 140, dmg: 15, speed: 2.1, aggro: 7, gold: 16, px: 0.042, tint: [0.95, 0.76, 0.7], bar: [0.95, 0.24, 0.28] },
+  brute: { name: 'Gã Đồ Tể', note: 'trâu bò, đánh đau', sheet: 'smith', hp: 140, dmg: 15, speed: 2.1, aggro: 7, gold: 16, tint: [0.95, 0.76, 0.7], bar: [0.95, 0.24, 0.28] },
   deserter: { name: 'Lính Đào Ngũ', sheet: 'guard2', hp: 95, dmg: 12, speed: 2.5, aggro: 8, gold: 12, tint: [0.72, 0.72, 0.78], bar: [0.8, 0.8, 0.9] },
   slime: { name: 'Nhớt Đầm Lầy', sheet: 'slime', hp: 40, dmg: 7, speed: 1.9, aggro: 6, gold: 4, px: 0.045, bar: [0.4, 0.85, 1] },
   thrall: { name: 'Xác Sống', sheet: 'thrall', hp: 70, dmg: 10, speed: 2.4, aggro: 7, gold: 6, tint: [0.72, 0.66, 0.86], bar: [0.7, 0.35, 0.95] },
