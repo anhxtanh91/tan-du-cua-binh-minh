@@ -189,21 +189,25 @@ export class Battle {
   }
   shade(fog, u) { if (!this.on || this.h._cur_zone !== BRIDGE) return; fog.color.set('#101b2c'); fog.density = 0.0052; this.ch.scene.background.set('#050a14'); shared.uLitCap.value = 99; u.dof_strength.value = 0.12; u.vignette_strength.value = 0.34; }
 
-  // ------------------------------------------------------------ máy quay điện ảnh
-  view(p, l, fov) {
-    this.cut(true); this.cam = { p: p.clone(), l: l.clone() };
-    this.fov0 ??= this.ch.camera.fov;
-    if (fov != null) { this.ch.camera.fov = fov; this.ch.camera.updateProjectionMatrix(); }
+  // ------------------------------------------------------------ máy quay góc cố định (+Z, dx=0, giữ nguyên FOV giống cảnh Lyra đem thuốc)
+  shot(l, zoom = 1) {
+    this.cut(true); this.camJob = null;
+    const off = Battle.OFF;
+    this.cam = { l: l.clone(), p: l.clone().addScaledVector(off, zoom), z: zoom };
   }
-  fov(deg, T = 0.8) {
-    const cam = this.ch.camera, from = cam.fov; this.fov0 ??= from;
-    return this.c.anim(T, (u) => { cam.fov = from + (deg - from) * (u * u * (3 - 2 * u)); cam.updateProjectionMatrix(); });
+  focus(l, T = 0.9, zoom = 1) {
+    const off = Battle.OFF, job = this.camJob = {};
+    if (!this.cam) { this.shot(l, zoom); return Promise.resolve(); }
+    const aL = this.cam.l.clone(), bL = l.clone(), aZ = this.cam.z ?? 1;
+    return this.c.anim(T, (u) => {
+      if (this.camJob !== job || !this.cam) return;
+      const k = 0.5 - 0.5 * Math.cos(Math.PI * u), z = aZ + (zoom - aZ) * k;
+      this.cam.l.lerpVectors(aL, bL, k); this.cam.p.copy(this.cam.l).addScaledVector(off, z); this.cam.z = z;
+    });
   }
-  pan(p, l, T) { const a = this.cam.p.clone(), b = this.cam.l.clone(); return this.c.anim(T, (u) => { const k = u * u * (3 - 2 * u); this.cam.p.lerpVectors(a, p, k); this.cam.l.lerpVectors(b, l, k); }); }
   async back(T = 0.9) {
     const p = this.h._player.position, { o } = this;
-    const f = this.fov0 != null ? this.fov(this.fov0, T) : Promise.resolve();
-    await Promise.all([this.pan(V(p.x - o.x, p.y - o.y + 5.35, p.z - o.z + 14.4), V(p.x - o.x, p.y - o.y + 1.8, p.z - o.z - 1.2), T), f]);
+    await this.focus(V(p.x - o.x, p.y - o.y + 1.8, p.z - o.z - 1.2), T, 1);
     this.cam = null; this.cut(false);
   }
   cut(on) { if (on !== this.film) { this.film = on; this.ch.g.ui.cinemaBars(on, 0.3); this.ch.hud.el.classList.toggle('cut', on); this.hud.show(!on && this.ready); } }
@@ -245,27 +249,27 @@ export class Battle {
     const { c, arena: A, h } = this, U = A.U, barred = this.fate.stakes;
     h._player.position.x = this.o.x; h._player.position.z = this.o.z + 8.4; h._p_facing_vec = new Vector2(0, -1); h._p_dir_idx = h._vec_to_dir8(new Vector2(0, -1));
     this.wood = barred ? 160 : 0; this.sync();
-    this.view(V(0, 7.6, 25), V(0, 12.5, -62), 48);
+    this.shot(V(0, 12, -62), 3.4);
     filmSound('hornWave', 0.95, 0.78); U.uMarch.value = 1; this.drum(9);
-    await this.pan(V(0, 4.8, 16.5), V(0, 10.5, -72), 3.4);
-    await this.pan(V(-8.5, 7.8, -18), V(5.5, 11.2, -90), 2.8);
+    await this.focus(V(0, 11, -72), 3.2, 3.2);
+    await this.focus(V(0, 10, -76), 2.6, 2.9);
     U.uMarch.value = 0; await c.wait(0.75);
     await c.say([LIOREN, 'Chúng dừng lại rồi.'], [SERA, 'Chúng đang đếm chúng ta.']);
-    this.view(V(0, 3.0, -25), V(0, 8.2, -80), 40); await c.wait(0.6);
+    this.shot(V(0, 8.5, -72), 2.5); await c.wait(0.6);
     filmSound('hornWave', 1.0, 0.62); c.sfx('hiss', -4, 0.35); h._shake(0.24, 1.5);
     this.ramp(U.uRoar, 1, 0.2); await c.wait(1.85); await this.ramp(U.uRoar, 0, 0.38);
     if (barred) {
       this.folkAt([[-2.2, -14.6], [-0.8, -15.2], [0.7, -14.5], [2, -15.4], [0.1, -16.6]], ['oriel', 'aelion', 'maelor']);
-      this.view(V(0, 3.2, -2.2), V(0, 1.35, -14), 38);
+      this.shot(V(0, 1.25, -14.2), 0.95);
       await c.wait(0.5);
       await c.say([MOSS, 'Mở rào ra! Lioren! Nhà cạnh giếng đây!'], [MOSS, 'Kéo lũ trẻ qua trước!'], [LIOREN, '...'], [K, 'Đừng ai mở.']);
-      await this.pan(V(0, 4.8, 3.5), V(0, 1.9, -16), 1.4);
+      await this.focus(V(0, 1.4, -13.2), 1.3, 1.12);
       filmSound('cloth', 0.6, 0.72); await this.fadeFolk(this.folk, 1.0); this.folk = [];
       await c.say([SERA, 'Họ thôi gọi rồi.']);
     } else {
       this.folkAt([[-2.4, -30], [-0.9, -31.5], [0.6, -29.4], [2, -31], [0, -33.6], [1.4, -34.8], [-1.6, -34.4]], ['oriel', 'aelion', 'maelor'], 6.2);
       for (const [i, a] of this.folk.entries()) a.go(this.o.x + (i % 2 ? 1 : -1) * (0.6 + i * 0.3), this.o.z + 15);
-      this.view(V(2.6, 2.3, 2.2), V(0, 1.4, -18), 42);
+      this.shot(V(0, 1.3, -16), 1.25);
       await c.wait(2.4); await c.say([MOSS, 'Chạy đi! Chúng sát sau lưng!'], [LIOREN, 'Đủ mười một rồi! Không kịp dựng rào đâu!']);
       for (const a of this.folk) a.free(); this.folk = [];
     }
@@ -291,7 +295,7 @@ export class Battle {
   async help() {
     const { c } = this; this.loggers(); this.h._player.position.x = this.o.x - 3.2;
     this.axemen.forEach((q, i) => { q.a.x = this.o.x + (i % 2 ? 1 : -1) * i * 0.7; q.a.z = this.o.z + 16 + i * 0.5; q.a.go(q.post.x, q.post.z); });
-    this.view(V(2.5, 2.4, 3.2), V(0, 1.25, 13.5), 40); this.drum(3);
+    this.shot(V(-0.4, 1.3, 9.2), 1.18); this.drum(3);
     await c.anim(2.4, () => { for (const q of this.axemen) { q.a.step(this.dt ?? 0.016); q.a.draw(this.dt ?? 0.016, true); } });
     await c.say([BERTRAM, 'Rìu thì chúng tôi có. Đứng đâu?'], ...(this.fate.axeHp < 100 ? [[SERA, 'Nửa số này đang sốt.'], [BERTRAM, 'Đánh cho chóng xong.']] : []), [LIOREN, 'Mấy người chặt cây!'], [BERTRAM, 'Ừ. Mai chửi.']);
     await this.back(0.8);
@@ -301,8 +305,8 @@ export class Battle {
     const boss = new Actor(h, { sheet: 'orc_chief', x: o.x, z: o.z - 30, zone: BRIDGE, speed: 3.3 }); boss.afloat = o.y;
     boss.make = function () { Actor.prototype.make.call(this); Object.assign(this.spr, { vframes: 24, pixel_size: 0.0555 }); this.spr.offset = new Vector2(0, 33); };
     this.folk = [boss]; const bert = this.axemen?.[0], p = h._player.position; p.x = o.x; p.z = o.z + 3;
-    this.view(V(-3.2, 1.55, -12), V(0, 2.5, -30), 46); boss.go(o.x, o.z - 9); A.U.uRoar.value = 0.5;
-    await Promise.all([this.pan(V(-3.1, 1.9, 0.4), V(0, 1.75, -10), 4.2), this.fov(36, 4.2)]);
+    this.shot(V(0, 2.0, -24), 1.25); boss.go(o.x, o.z - 9); A.U.uRoar.value = 0.5;
+    await this.focus(V(0, 1.7, -8.8), 4.0, 1.0);
     this.ramp(A.U.uRoar, 0, 0.45); boss.dir = 0;
     if (bert && !bert.dead) {
       await c.say([BERTRAM, 'Con quái kia. Lại đây.'], [K, 'Bertram, đừng!']);
@@ -314,7 +318,7 @@ export class Battle {
       await this.collapseActor(bert.a, 0.78);
       await c.say([BERTRAM, 'Bảo thằng bé... tôi đi kiếm củi.']);
     }
-    this.view(V(2.4, 1.45, -3.5), V(0, 1.85, -9.2), 34);
+    this.focus(V(0, 1.8, -9.0), 0.7, 0.88);
     await c.say([GHAZ, 'Cửa bắc lũ lùn mở toang năm trăm năm. Có kẻ bảo cứ theo ánh đèn của thằng tay đen.'], [K, 'Ai bảo?'], [GHAZ, 'Tên hắn giống mày.']);
     if (this.fate.clothes) await c.say([GHAZ, 'À, hai mươi mấy đứa giống mày lên bắc... Áo bọn nhỏ đẹp lắm. Tao treo trên cờ rồi.']);
     boss.free(); this.folk = []; this.spawn('orc_chief', 0, -9, { display_name: '', px: 0.0555, aggro: 0 });
@@ -327,8 +331,8 @@ export class Battle {
     let side = 0; for (const a of this.allies) if (!a.bow) { side++; a.post = { x: o.x + (side % 2 ? 1 : -1) * (3.4 + side * 0.55), z: o.z + SOUTH + 2.2 + (side % 3) * 0.7 }; a.a.x = a.post.x; a.a.z = a.post.z; }
     const mob = []; for (let i = 0; i < 16; i++) mob.push(this.spawn(['orc', 'goblin', 'orc_axe'][i % 3], (i % 4) * 2 - 3, -34 + Math.floor(i / 4) * 2.4 + rnd(-0.6, 0.6), { aggro: 0, speed: 3.4 }));
     U.uMarch.value = 1; U.uRoar.value = 0.6;
-    this.view(V(0, 4.4, 13.5), V(0, 5, -40), 46); this.drum(7, 0.3); h._shake(0.12, 2.8);
-    await this.pan(V(0, 3.2, 10), V(0, 4.6, -40), 2.5);
+    this.shot(V(0, 4.5, -36), 2.1); this.drum(7, 0.3); h._shake(0.12, 2.8);
+    await this.focus(V(0, 4.2, -32), 2.4, 1.9);
     await c.say([SERA, 'Nhiều quá! Kael, lùi lại!']);
     // Gió ngừng bặt, mọi ngọn đuốc nghiêng hẳn về một phía
     for (const e of mob) { e.home = e.position.copy(); e.root_t = 0; }
@@ -336,21 +340,21 @@ export class Battle {
     filmSound('memory', 0.7, 0.78); await c.wait(1.6);
     const k = this.king = new Actor(h, { sheet: 'elf_king', scale: 1.08, x: o.x, z: o.z + 17, zone: BRIDGE, speed: 1.6 }); k.afloat = o.y;
     const p = h._player.position; p.x = o.x - 2.8; p.z = o.z + 9.5; this.sera.a.x = o.x + 3; this.sera.a.z = o.z + 10.2;
-    k.go(o.x, o.z + 7.4); this.view(V(2.1, 1.12, 2.8), V(0, 1.25, 12), 38);
+    k.go(o.x, o.z + 7.4); this.shot(V(0, 1.3, 10.8), 1.08);
     await c.anim(4.8, () => { k.step(this.dt ?? 0.016); });
     k.dir = h._vec_to_dir8(new Vector2(0, 1));
     await c.say([K, 'Nhà vua...'], [KING, 'Lùi ra sau ta.']);
     k.dir = h._vec_to_dir8(new Vector2(0, -1));
-    this.view(V(0.95, 2.35, 14.2), V(0, 1.65, -8), 34); await c.wait(0.45);
+    this.focus(V(0, 1.4, 7.6), 0.7, 0.92); await c.wait(0.45);
     await c.say([KING, 'Thức.']);
     // Mạch rễ phát sáng lan dọc cầu và sườn đồi
     for (const v of A.veins) v.visible = true; U.uVein.value = 9;
     filmSound('chime', 0.95, 0.72); c.sfx('glitch', -9, 0.36); h._flash(new Color(0.7, 1, 0.9, 0.45), 0.85); h._shake(0.11, 5.6);
     let hit = 0;
     const gone = () => { for (const e of mob) if (!e.gone && e.position.z > U.uVein.value + 1) { e.gone = true; e.visible = false; const q = e.global_position; c.burst({ x: q.x, y: q.y + 0.9, z: q.z }, [0.75, 1, 0.92], 12, 2.4); if (hit++ % 3 === 0) filmSound('chime', 0.35, 1.25); } };
-    { const a = U.uVein.value; await c.anim(1.85, (u) => { U.uVein.value = a + (-42 - a) * u; gone(); }); } this.c.clear();
+    { const a = U.uVein.value; this.focus(V(0, 1.6, -24), 1.6, 1.55); await c.anim(1.85, (u) => { U.uVein.value = a + (-42 - a) * u; gone(); }); } this.c.clear();
     c.anim(4.4, (u) => { U.uVein.value = -42 - 118 * u; });
-    await Promise.all([this.pan(V(0, 5.2, 19.5), V(0, 24, -80), 2.3), this.fov(52, 2.3)]);
+    await this.focus(V(0, 26, -108), 2.3, 5.6);
     // Vòng lá bạc mở ra trên bầu trời đêm
     A.sigil.visible = true; filmSound('hornWave', 0.95, 0.58); filmSound('chime', 0.85, 0.95);
     const G = A.sigil;
@@ -358,17 +362,17 @@ export class Battle {
     // Bức màn sáng quét qua sườn đồi, tắt từng dãy đuốc
     A.rain.visible = A.wall.visible = A.trees.visible = true; this.ramp(U.uRain, 1.2, 0.5);
     h._flash(new Color(0.85, 1, 0.95, 0.85), 0.9); filmSound('treeFall', 0.75, 0.72); c.sfx('hiss', 0, 0.3); h._shake(0.36, 5.0); U.uSweep.value = NORTH + 2;
-    this.pan(V(0, 15, 6), V(0, 13, -100), 5.0);
+    this.focus(V(0, 18, -104), 5.0, 4.6);
     await c.anim(5.0, (u) => { const z = NORTH + 2 - 134 * u; U.uSweep.value = z; A.wall.position.set(0, Math.max(0, (NORTH - z) * 0.16), z); A.wall.material.opacity = Math.min(1, 3 * (1 - u)); if (Math.random() < 0.08) c.sfx('hiss', -12, 0.45 + Math.random() * 0.35); });
     A.torch.visible = false; A.wall.visible = false; for (const q of A.poles) q.visible = false; U.uSweep.value = -400;
     h._flash(new Color(0.9, 1, 0.97, 0.68), 1.5); this.ramp(U.uRain, 0, 1.5); this.ramp(U.uFade, 0, 2.8);
     c.anim(2.8, (u) => { for (const r of [...G.rings, G.core]) r.material.opacity = (1 - u) * 0.9; });
     // Khoảng lặng: rừng cây non bạc phủ kín đồi
-    this.view(V(-10, 7, -46), V(2, 9, -96), 44);
-    await this.pan(V(7, 10, -58), V(-2, 15, -112), 5.8);
+    this.shot(V(0, 12, -96), 3.6);
+    await this.focus(V(0, 15, -108), 5.2, 3.8);
     // Cái giá: Vua Caelor tóc trắng ngã gục xuống cầu
     k.free(); const w = this.king = new Actor(h, { sheet: 'elf_king_old', scale: 1.08, x: o.x, z: o.z + 7.4, zone: BRIDGE }); w.afloat = o.y; w.dir = h._vec_to_dir8(new Vector2(0, 1));
-    this.view(V(1.65, 1.55, 13.4), V(0, 1.1, 7.1), 36); await c.wait(1.1);
+    this.shot(V(0, 1.25, 7.6), 0.92); await c.wait(1.1);
     await this.collapseActor(w, 0.95);
     await c.say([SERA, 'Đức vua!'], [KING, '...Còn ai trên cầu không?'], [K, 'Không còn ai.']);
     to(AT.sáng); s('phase', 0); s('line', null); h._set_clock(24 * 60 - 1); h._set_clock(7.5 * 60); this.leaving = true; c.save(); await c.enter('elf_throne'); this.stop(); c.save();
@@ -380,3 +384,4 @@ export class Battle {
   }
   dispose() { if (this.arena) this.stop(); }
 }
+Battle.OFF = V(0, 3.55, 15.6);

@@ -1,6 +1,5 @@
-// Dàn cảnh phim của Chương 3 (đạo diễn 3D HD-2D): máy quay mượt (pan/orbit/FOV/drift/shake),
-// chỉnh màu/DOF theo cảnh, diễn xuất thật (quỳ không chìm đất, ngã gục có nhịp, nằm theo mặt đất có áo lót,
-// Kael bước đi thật), tan biến lá bạc, đạo cụ lửa sống, vòng âm tù và, vật thể bay vòng cung và WebAudio foley.
+// Dàn cảnh phim của Chương 3 (đạo diễn 3D HD-2D): hỗ trợ góc quay cố định 3/4 nâng cao giống cảnh đầu game Lyra đem thuốc
+// (chế độ fixed: chỉ trượt điểm nhìn mượt bằng sine, giữ nguyên góc và FOV, không rung tay cầm), đồng thời giữ tương thích cho Chương 4.
 import * as THREE from 'three';
 import { Color, Vector2, Vector3 } from '../ch1/gd.js';
 import { filmSound } from '../engine/audio.js';
@@ -11,10 +10,18 @@ import { PIECE3 } from './filmProps.js';
 
 const CSS = '#c1.film #c1-map, #c1.film #c1-clock, #c1.film #c1-gold, #c1.film #c1-items, #c1.film #c1-skills, #ui:has(#c1.film) #ui-obj, #ui:has(#c1.film) #ui-region { display: none; }';
 const EASE = {
+  sine: (u) => 0.5 - 0.5 * Math.cos(Math.PI * u),
   smooth: (u) => u * u * (3 - 2 * u),
   out: (u) => 1 - (1 - u) ** 3,
   in: (u) => u * u * u,
   linear: (u) => u,
+};
+// Góc nhìn 3/4 nâng cao (+Z, dx=0) giống hệt peacehaven.js (_cam_offset - _cam_look_add): backroom (0,4.5,10.6), church (0,6.0,12.4), outdoor (0,6.1,15.3)
+const STAGE_OFFSET = {
+  elf_library: [0, 4.5, 10.6],
+  elf_throne: [0, 6.0, 12.4],
+  village: [0, 6.1, 15.3],
+  default: [0, 6.0, 12.4],
 };
 const V = ([x, y, z]) => new THREE.Vector3(x, y, z);
 const LOOKS = {
@@ -32,9 +39,10 @@ const LOOKS = {
 };
 
 export class Film {
-  constructor(c) {
+  constructor(c, opts = {}) {
     this.c = c; this.h = c.h; this.ch = c.ch; this.on = false; this.t = 0;
-    this.cam = null; this.baseFov = null; this.fovVal = null; this.driftAmp = 0.045;
+    this.fixed = !!opts.fixed; this.stageOffset = null;
+    this.cam = null; this.baseFov = null; this.fovVal = null; this.driftAmp = this.fixed ? 0 : 0.045;
     this.shkAmp = 0; this.shkDur = 0; this.shkT = 0;
     this.moodCur = { ...LOOKS.default, tint: [...LOOKS.default.tint] };
     this.moodTo = LOOKS.default;
@@ -51,8 +59,9 @@ export class Film {
     this.o = y
       ? { x: y.x, y: y.y, z: y.z }
       : { x: at.x, y: Math.hypot(h._player.position.x - at.x, h._player.position.z - at.z) < 9 ? h._player.position.y : ch.physics.groundAt(at.x, at.z, 6, 10) ?? 0, z: at.z };
+    this.stageOffset = V(STAGE_OFFSET[this.zone] ?? STAGE_OFFSET.default);
     this.baseFov = ch.camera.fov; this.fovVal = ch.camera.fov; this.t = 0;
-    this.driftAmp = 0.04; this.shkAmp = 0; this.shkT = 0;
+    this.driftAmp = this.fixed ? 0 : 0.04; this.shkAmp = 0; this.shkT = 0;
     this.look(this.zone === 'elf_throne' ? 'throne' : this.zone === 'elf_library' ? 'library' : 'default', true);
     this.on = true; ch.g.ui.cinemaBars(true, 0.3); ch.hud.el.classList.add('film');
     try { return await f(this); } finally { this.end(); }
@@ -115,10 +124,26 @@ export class Film {
   }
 
   // ------------------------------------------------------------ máy quay
+  stage(offset) { this.stageOffset = V(offset); this.driftAmp = 0; }
+  fixedCam(target, zoom = 1) {
+    const l = V(target), off = this.stageOffset ?? V(STAGE_OFFSET[this.zone] ?? STAGE_OFFSET.default);
+    return { p: l.clone().addScaledVector(off, zoom), l };
+  }
+  /** Đặt máy ở góc 3/4 cố định (+Z, dx=0) giống cutscene Lyra đem thuốc, giữ nguyên FOV. */
+  shot(target, opts = {}) {
+    const { p, l } = this.fixedCam(target, opts.zoom ?? 1);
+    this.view([p.x, p.y, p.z], [l.x, l.y, l.z], { drift: 0, look: opts.look, instant: opts.instant });
+  }
+  /** Trượt điểm nhìn mượt bằng sine-ease (như _frame_shot của peacehaven.js), không đổi góc hay FOV. */
+  focus(target, T = 0.9, zoom = 1, easeKind = 'sine') {
+    const { p, l } = this.fixedCam(target, zoom);
+    if (!this.cam) { this.shot(target, { zoom }); return Promise.resolve(); }
+    return this.pan([p.x, p.y, p.z], [l.x, l.y, l.z], T, easeKind);
+  }
   view(p, l, opts = {}) {
     this.job = null; this.cam = { p: V(p), l: V(l) };
-    if (opts.fov != null) { this.fovVal = opts.fov; this.ch.camera.fov = opts.fov; this.ch.camera.updateProjectionMatrix(); }
-    if (opts.drift != null) this.driftAmp = opts.drift;
+    if (opts.fov != null && !this.fixed) { this.fovVal = opts.fov; this.ch.camera.fov = opts.fov; this.ch.camera.updateProjectionMatrix(); }
+    if (opts.drift != null) this.driftAmp = this.fixed ? 0 : opts.drift;
     if (opts.look) this.look(opts.look, !!opts.instant);
     this.clear(this.cam.p, this.cam.l);
   }
@@ -149,11 +174,12 @@ export class Film {
   }
   /** Kéo / nới ống kính mượt (dolly zoom). */
   fov(deg, T = 0.8) {
+    if (this.fixed) return Promise.resolve();
     const from = this.fovVal ?? this.ch.camera.fov, job = this.fovJob = {};
     if (T <= 0.01) { this.fovVal = deg; this.ch.camera.fov = deg; this.ch.camera.updateProjectionMatrix(); return Promise.resolve(); }
     return this.c.anim(T, (u) => { if (this.fovJob !== job) return; this.fovVal = from + (deg - from) * EASE.smooth(u); this.ch.camera.fov = this.fovVal; this.ch.camera.updateProjectionMatrix(); });
   }
-  drift(amp = 0.04) { this.driftAmp = amp; }
+  drift(amp = 0.04) { this.driftAmp = this.fixed ? 0 : amp; }
   shake(amp = 0.08, dur = 0.35) { this.shkAmp = Math.max(this.shkAmp, amp); this.shkDur = Math.max(0.05, dur); this.shkT = dur; }
 
   // ------------------------------------------------------------ diễn viên & diễn xuất

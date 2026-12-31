@@ -25,7 +25,7 @@ export class Chapter3 extends Chapter2 {
   constructor(ch) {
     super(ch, { tag: 'ch3', note: 'Chương 3', names: NAMES, main: [...OPEN_CAST, ...COURT_CAST], side: GARDEN_CAST, things: [...OPEN_THINGS, ...COURT_THINGS, ...GARDEN_THINGS], pieces: { ...OPEN_PIECE, ...COURT_PIECE, ...GARDEN_PIECE }, rooms: ROOMS3 });
     this.arrows = new Arrows(ch.scene);
-    this.battle = new Battle(this); this.pal = new Companion(this); this.film = new Film(this);
+    this.battle = new Battle(this); this.pal = new Companion(this); this.film = new Film(this, { fixed: true });
   }
   opened() { return opened3(); }
 

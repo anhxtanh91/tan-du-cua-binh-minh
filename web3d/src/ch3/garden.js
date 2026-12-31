@@ -80,12 +80,12 @@ async function ilvaine(c) {
   if (a === 0) return c.scene(async () => {
     await c.film.play(GARDEN, async (f) => {
       const il = f.take('ilvaine'); f.kael(2.4, 3.2, -0.6, -1); f.face(il, -1, -0.5);
-      f.view([-3.4, 3.0, 7.2], [0.3, 1.25, -1.4], { look: 'dawn', fov: 42, drift: 0.025 });
-      await f.pan([-1.9, 1.45, 3.9], [0.3, 0.58, 0.6], 3.2);
+      f.shot([0.2, 0.9, 0.6], { look: 'dawn', zoom: 0.94 });
+      await f.focus([0.2, 0.65, 0.65], 2.2, 0.80);
       f.kneel(il, true, { bow: 0.16 });
       f.droplets(0.1, 0.85, 0.68, '#9be2ff', 14); f.sfx('blood', 0.35, 1.8);
       await c.wait(0.95);
-      await f.pan([-1.15, 0.95, 2.5], [0.05, 0.5, 0.55], 1.6);
+      await c.wait(0.75);
       f.kneel(il, false); await c.wait(0.6);
     });
     await c.say([IL, 'Hai mươi năm ta tưới nó. Mười một cây kia cao quá đầu rồi.'], [IL, 'Cây chỉ lớn khi người dưới tên ấy đã chết thật. Đi xem Chốt Cũ phía bắc hộ ta.']);
@@ -111,27 +111,26 @@ const mound = (c) => c.scene(async () => {
   await c.film.play(POST, async (f) => {
     f.kael(1.6, 2.4, -0.4, -1);
     const boot = f.prop('giày trẻ con', 2.05, 0.04, 0.52, -0.45);
-    f.view([4.4, 2.9, 6.4], [0, 0.6, -0.4], { look: 'dawn', fov: 42, drift: 0.025 }); await c.wait(0.6);
+    f.shot([0.0, 0.65, 0.3], { look: 'dawn', zoom: 0.95 }); await c.wait(0.6);
     f.puff(0.4, 0.35, 0.6, [0.3, 0.42, 0.24], 12, 1.15); f.sfx('cloth', 0.65, 0.8); await c.wait(0.6);
     // trôi dọc 12 mũi tên tới chiếc giày trẻ con
-    f.view([-2.9, 0.9, 1.85], [-2, 0.5, 0], { fov: 36 });
-    await f.pan([2.45, 0.88, 1.85], [2.0, 0.32, 0.35], 4.4);
+    await f.focus([-1.6, 0.55, 0.2], 0.85, 0.82);
+    await f.focus([1.6, 0.45, 0.3], 4.2, 0.82);
     await c.wait(0.9); await c.say([K, 'Mười hai...']);
     void boot;
     // sợi dây cắt dở trên chốt gác và bao tên nguyên vẹn
-    f.view([-3.0, 1.6, 2.6], [-4.1, 1.9, -1.4], { fov: 38 }); await c.wait(1.3);
-    f.view([-2.2, 1.65, 4.3], [-3.2, 0.3, 1.2], { fov: 38 });
+    f.focus([-3.8, 1.2, -1.6], 1.1, 0.92); await c.wait(1.3);
+    f.focus([-2.9, 0.7, 1.4], 0.95, 0.86);
     const bag = f.prop('bao tên cũ', -3.6, 0.05, 1.5, 0.3);
     await f.kaelWalk(-2.45, 1.45, 1.45); f.kaelKneel(true);
-    await f.pan([-3.3, 1.0, 2.8], [-3.5, 0.16, 1.45], 1.3);
+    await f.focus([-3.1, 0.55, 1.45], 0.9, 0.80);
     f.sfx('thud', 0.45, 1.25); f.drop(bag);
     const held = f.prop('bao tên cũ', -2.65, 0.68, 1.45, 0.15);
     f.kaelKneel(false);
-    f.view([-3.3, 1.55, 4.2], [-2.4, 0.92, 1.3], { fov: 36 }); f.turn(-0.4, 1);
+    f.focus([-2.4, 0.9, 1.3], 0.8, 0.84); f.turn(-0.4, 1);
     await c.say([K, 'Còn nguyên mười hai mũi. "Faelar".']);
     f.drop(held); f.prop('dấu giày', -2.9, 0.02, 1.8); f.turn(0.2, 1);
-    f.view([-4.8, 2.4, -2.3], [-1.8, 0.55, 5], { fov: 42 });
-    await f.pan([-4.0, 2.9, -0.5], [-1, 0.55, 12], 2.8);
+    await f.focus([-2.4, 0.5, 5.2], 2.6, 0.98);
   });
   await c.say([K, 'Cậu ta không bắn. Cậu ta bỏ chạy về nam.']); step('cây', 2); c.save();
 });
@@ -142,18 +141,17 @@ const weaver = (c) => c.scene(async () => {
     const fa = f.take('faelar'), w = f.take('wren'), be = f.take('berta');
     w.x = f.o.x + 2.3; w.z = f.o.z + 3.2; fa.x = f.o.x + 1.3; fa.z = f.o.z + 2.7;
     f.face(fa, 1, 0.4); f.face(w, -1, -0.2); f.kael(2.2, 6.6, -0.3, -1);
-    f.view([4.4, 2.15, 6.3], [1.6, 0.85, 2.8], { look: 'dusk', fov: 40, drift: 0.03 }); await c.wait(1.0);
+    f.shot([1.2, 0.95, 3.8], { look: 'dusk', zoom: 0.96 }); await c.wait(1.0);
     // Kael ném bao tên cũ xuống đất trước mặt Faelar
-    f.view([-0.3, 1.85, 8.0], [1.3, 0.68, 3.6], { fov: 40 });
     const bag = f.prop('bao tên cũ', 1.9, 1.05, 6.0, 0.25);
     await f.throwObj(bag, [1.9, 1.05, 6.0], [0.55, 0.06, 4.35], 0.42, 0.44, 2.4);
     bag.rotation.set(0, 0.3, 0); f.sfx('thud', 0.72, 0.95); f.puff(0.55, 0.12, 4.35, [0.48, 0.42, 0.34], 8, 0.75);
     f.face(fa, 0, 1); await c.wait(0.75);
-    f.view([4.3, 1.75, 6.4], [1.6, 0.85, 3.2], { fov: 38 });
+    f.focus([1.4, 0.95, 3.4], 0.85, 0.9);
     await f.walk(fa, 1.9, 3.8, 2.5); f.face(fa, -0.3, 1); f.face(be, 1, 0.5); await c.wait(0.55);
     await c.say([FA, 'Wren, vào nhà với mẹ.']); await f.walk(w, 0.4, 1.9, 1.65); await c.wait(0.7);
     await c.say([FA, 'Họ bảo bắn. Có đứa nhỏ hơn cả Wren.'], [FA, 'Tôi nghe đủ mười hai tiếng.']);
-    f.view([1.1, 1.5, 5.8], [1.9, 1.15, 3.8], { fov: 35 }); await c.wait(0.8);
+    f.focus([1.5, 1.0, 3.6], 0.9, 0.84); await c.wait(0.8);
   });
   const i = await c.ask('Mẹ anh vẫn tưới cây cho anh. Về gặp bà đi.', 'Tôi chưa từng tới đây.');
   if (i === 0) {
@@ -161,11 +159,11 @@ const weaver = (c) => c.scene(async () => {
     await c.film.play(WEAVER, async (f) => {
       const fa = f.take('faelar'), w = f.take('wren');
       w.x = f.o.x + 0.6; w.z = f.o.z + 2; f.kael(3.4, 5, -1, -0.3); fa.x = f.o.x + 1.9; fa.z = f.o.z + 3.8;
-      f.view([4.0, 2.1, 8.4], [1, 0.9, 2.6], { look: 'dusk', fov: 42 });
+      f.shot([1.4, 0.95, 3.8], { look: 'dusk', zoom: 0.98 });
       f.face(fa, -0.6, -1); f.nod(fa, 0.45); await c.wait(1.0);
       const go = f.walk(fa, 0.4, 12.6, 1.3); await c.wait(1.2);
       await f.walk(w, 0.9, 4.4, 1.65); f.face(w, 0, 1);
-      await Promise.all([f.pan([1.8, 1.35, 2.4], [0.7, 0.8, 12], 2.5), f.fade(fa, 0, 1.2)]);
+      await Promise.all([f.focus([0.9, 0.8, 8.2], 2.6, 1.04), f.fade(fa, 0, 1.2)]);
       await go;
     });
   } else { s('faelar', 'DEAD'); await c.say([FA, 'Cầm lấy. Đừng nói gì với bà.']); S.give_item('item_faelar_tag'); }
@@ -178,10 +176,10 @@ const comeHome = (c) => c.scene(async () => {
     const fa = f.extra('faelar', -1.2, 10.6, { dir: [0, -1] });
     const g1 = f.extra('aelion', -2.6, 13.0, { tint: [0.9, 0.9, 1.05], dir: [0, -1] });
     const g2 = f.extra('aelion', -0.2, 13.0, { tint: [0.9, 0.9, 1.05], dir: [0, -1] });
-    f.face(il, -1, -0.4); f.view([3.5, 2.45, 7.4], [-0.2, 0.9, 1.6], { look: 'dusk', fov: 42, drift: 0.03 });
+    f.face(il, -1, -0.4); f.shot([0.1, 0.9, 3.8], { look: 'dusk' });
     await f.walk(fa, -0.9, 3.6, 1.25); f.face(il, -1, 0.9); await c.wait(0.95);
     await f.walk(il, -0.2, 2.75, 0.95);
-    f.view([1.85, 1.55, 5.5], [-0.5, 1.08, 2.9], { fov: 36 }); await c.wait(0.5);
+    f.focus([-0.3, 0.95, 2.9], 0.9, 0.84); await c.wait(0.5);
     // bà tát con một cái thật đau rồi ôm ghì lấy
     f.sfx('slap', 0.92, 1.05); f.shake(0.08, 0.22); f.flash([1, 0.9, 0.8], 0.14, 0.2);
     f.face(fa, -1, 0.3); f.nod(fa, 0.32); await c.wait(0.95);
@@ -190,8 +188,9 @@ const comeHome = (c) => c.scene(async () => {
     await c.say(['Lính tuần rừng', 'Bà Ilvaine. Luật là luật.']);
     f.kneel(fa, false); await c.wait(0.4);
     const esc = [f.walk(fa, -1.1, 13.6, 1.15), f.walk(g1, -2.3, 14.0, 1.15), f.walk(g2, 0.1, 14.0, 1.15)];
+    f.focus([-0.8, 0.85, 6.8], 1.4, 1.04);
     await c.wait(1.1); await Promise.all([f.fade(fa, 0, 1.2), f.fade(g1, 0, 1.2), f.fade(g2, 0, 1.2)]); await Promise.allSettled(esc);
-    f.view([1.7, 1.28, 3.1], [0, 0.4, 0.6], { look: 'dawn', fov: 36 });
+    f.look('dawn'); f.focus([0.4, 0.65, 0.9], 1.1, 0.82);
     await f.walk(il, 1.1, 1.1, 1.0); f.kneel(il, true, { bow: 0.22 });
     f.sfx('thud', 0.55, 0.72); f.puff(0, 0.3, 0.6, [0.4, 0.3, 0.2], 14, 1.0); await c.wait(1.3); f.kneel(il, false);
     await c.say([IL, 'Người sống không cần cây.']);
@@ -202,20 +201,20 @@ const comeHome = (c) => c.scene(async () => {
 const buried = (c) => c.scene(async () => {
   await c.film.play(GARDEN, async (f) => {
     const il = f.take('ilvaine'); f.kael(-1, 2.6, 0.5, -1); f.face(il, -1, 0.4);
-    f.view([2.8, 1.95, 5.4], [0, 0.8, 1], { look: 'dawn', fov: 40, drift: 0.025 });
+    f.shot([0.1, 0.9, 1.6], { look: 'dawn', zoom: 0.88 });
     await c.say([K, 'Anh ấy chết rồi. Ở chốt gác.']);
     const tag = f.prop('thư', -0.5, 0.9, 1.95);
     await f.throwObj(tag, [-0.5, 0.9, 1.95], [-0.2, 0.04, 1.32], 0.16, 0.45, 0.6);
     f.sfx('paper', 0.55, 1.2); await c.wait(0.75);
     // bà nhìn xuống đôi giày của Kael dính vụn mây
-    f.view([-0.25, 0.95, 3.3], [-0.95, 0.12, 2.55], { fov: 32 }); await c.wait(1.6);
-    f.view([2.0, 1.58, 4.3], [0.55, 1.05, 1.2], { fov: 38 });
+    f.focus([-0.6, 0.5, 2.2], 0.8, 0.78); await c.wait(1.6);
+    f.focus([0.3, 0.9, 1.4], 0.8, 0.86);
     await c.say([IL, 'Đế giày ngươi dính vụn mây. Trên chốt gác ai đan giỏ?']);
     f.turn(-1, 0.2); await c.wait(1.3);
     await c.say([IL, '...Ừ. Nó chết rồi.']);
     await f.walk(il, 1.35, 1.1, 0.85); f.face(il, -1, -0.3); f.kneel(il, true, { bow: 0.18 });
     f.droplets(0.1, 0.82, 0.66, '#9be2ff', 14); f.sfx('blood', 0.35, 1.8);
-    await f.pan([1.55, 1.02, 3.3], [0.1, 0.42, 0.6], 2.2); await c.wait(0.9); f.kneel(il, false);
+    await f.focus([0.4, 0.6, 0.8], 1.8, 0.80); await c.wait(0.9); f.kneel(il, false);
   });
   S.take_item('item_faelar_tag'); close(c, 'cây', 'LEFT_DEAD', 'Cây Không Chịu Lớn'); c.gold(30);
 });
@@ -228,10 +227,9 @@ const theron = (c) => c.scene(async () => {
     const th = f.take('theron');
     const kids = [[2.6, -0.4], [3.4, 0.7], [2.9, 1.8]].map(([x, z], i) => f.extra(i % 2 ? 'oriel' : 'aelion', x, z, { scale: 0.62, tint: [1, 1.02, 0.9], dir: [-1, 0] }));
     f.kael(-2.6, 1.9, 1, -0.6); f.face(th, 1, 0.3);
-    f.view([0.6, 1.95, 6.2], [0.65, 0.92, 0.4], { look: 'dawn', fov: 40, drift: 0.025 }); await c.wait(0.9);
+    f.shot([0.4, 0.95, 0.8], { look: 'dawn', zoom: 0.95 }); await c.wait(0.9);
     const m = f.prop('tên giương', -0.75, 1.05, 1.2, 0.9); m.scale.setScalar(0.8);
-    f.face(th, -0.6, 1); f.view([-2.1, 1.55, 3.9], [-0.2, 1.08, 0.5], { fov: 36 }); await c.wait(1.2);
-    f.view([1.15, 1.48, 2.85], [0, 1.12, 0.1], { fov: 34 }); await c.wait(0.7);
+    f.face(th, -0.6, 1); f.focus([0.0, 0.95, 0.6], 0.9, 0.82); await c.wait(1.2);
     // ông bẻ gãy đôi mũi tên lông xanh
     f.drop(m); f.sfx('chop', 0.85, 1.85); f.shake(0.05, 0.16);
     const br = f.prop('tên gãy', -0.35, 0.03, 0.72, 0.4); void br;
@@ -242,7 +240,7 @@ const theron = (c) => c.scene(async () => {
     await Promise.all(kids.map((a) => f.fade(a, 0, 0.7))); await Promise.allSettled(run);
     await c.say([TH, 'Kho mùa đông ấy chỉ đủ chín mươi ngày.'], [TH, 'Đêm nào ta cũng đọc tên họ.']);
     f.prop('thư', 0.42, 0.94, 0.5); f.sfx('paper', 0.65, 1.0);
-    f.view([0.9, 1.38, 2.4], [0.3, 0.98, 0.2], { fov: 34 }); await c.wait(1.2);
+    f.focus([0.1, 0.95, 0.5], 0.8, 0.78); await c.wait(1.2);
   });
   const i = await c.ask('Vậy thì đêm nay ông đọc to lên, trước mặt họ.', 'Đưa danh sách đây. Tôi sẽ không nói với ai.');
   if (i === 0) { await c.say([TH, '...Ừ. Nặng quá rồi.']); await c.walk('theron', p.x + 9, p.z + 2, 1.5); s('theron', 'GRAVE'); }
@@ -261,8 +259,8 @@ const rise = (c) => c.scene(async () => {
     f.lamp(0, 2.5, -2.5, 1.6, 11, [0.46, 0.74, 1.0]);
     if (here) { th = f.extra('aelion', -1.2, 2.7, { tint: [0.72, 0.78, 0.92], scale: 1.05, dir: [0.3, -1] }); f.prop('thư', -0.9, 0.95, 2.4); }
     else f.prop('thư', 1.4, 0.95, 2.9);
-    f.view([3.4, 2.15, 7.4], [0, 0.8, 0.8], { look: 'night', fov: 42, drift: 0.03 });
-    await f.pan([1.8, 1.48, 5.4], [0, 0.62, 0.6], 2.8);
+    f.shot([0.2, 0.85, 1.2], { look: 'night', zoom: 0.96 });
+    await f.focus([0.1, 0.75, 0.9], 2.2, 0.88);
     await c.say([here ? TH : K, 'Anselm. Greta. Greta con. Tobin.']);
     f.sfx('memory', 0.65, 0.78); f.riseMotes(-1.2, 0.25, 0.3, '#88d8ff', 10, 1.2); await c.wait(0.75);
     await c.say([here ? TH : K, 'Hai anh em nhà Orrin. Bà Maud. Sela. Peg.']);
@@ -279,17 +277,17 @@ const rise = (c) => c.scene(async () => {
       const bow = f.prop('tên giương', -1.4, 0.05, 3.2, 1.2); bow.rotation.z = Math.PI / 2; f.sfx('cloth', 0.65, 0.85);
       f.kneel(th, true, { bow: 0.2 });
       for (const q of dead) f.walk(q, -1.2 + (q.x - f.o.x) * 0.3, 2 + (q.z - f.o.z) * 0.2, 1.15);
-      await f.pan([2.3, 3.0, 6.9], [-0.8, 0.52, 1.8], 1.6);
+      await f.focus([-0.6, 0.7, 1.8], 1.4, 0.86);
       f.flash([0, 0, 0], 0.88, 0.85); f.sfx('blood', 0.8, 0.65); f.shake(0.14, 0.35);
       await f.collapse(th, 0.75, { blood: true });
       s('theron', 'DEAD'); await c.wait(0.9);
-    } else { f.view([3.3, 1.68, 4.9], [1.4, 1.0, 2.6], { fov: 36 }); f.turn(-0.3, -1); await c.wait(0.9); }
+    } else { f.focus([1.5, 0.9, 2.5], 0.9, 0.84); f.turn(-0.3, -1); await c.wait(0.9); }
   });
   if (!await c.waves([[['thrall', x - 3, z - 1], ['thrall', x + 3, z - 1], ['thrall', x, z - 3], ['thrall', x - 1, z + 4]], [['thrall', x - 5, z], ['thrall', x + 5, z], ['thrall', x - 3, z - 5], ['thrall', x + 3, z - 5]], [['thrall', x - 4, z + 3], ['thrall', x + 4, z + 3], ['thrall', x - 1, z - 6], ['thrall', x + 1, z - 6]]], POST, 34)) { if (here) s('theron', 'GRAVE'); return; }
   await c.film.play(POST, async (f) => {
     f.kael(1.2, 3.0, -0.2, -1); if (here) f.extra('aelion', -1.4, 2.2, { tint: [0.72, 0.78, 0.92], down: true, blood: true });
     f.prop('đèn dầu', 0.5, 0.02, 2.3); f.lamp(0.5, 1.05, 2.5, 2.4, 9); f.lamp(0, 2.2, -1.5, 1.8, 11, [0.62, 0.9, 1]);
-    f.view([0.4, 1.8, 6.2], [0, 0.6, 0], { look: 'silver', fov: 40 }); await c.wait(0.8);
+    f.shot([0.1, 0.75, 0.8], { look: 'silver', zoom: 0.92 }); await c.wait(0.8);
     await c.say([K, 'Wendel. Aldous. Đứa bé chưa có tên.']);
     for (let i = 0; i < 12; i++) {
       const px = -2 + i * 0.36;
@@ -297,7 +295,7 @@ const rise = (c) => c.scene(async () => {
       f.leaves(px, 1.05, 0, 2, 0.3); f.riseMotes(px, 0.5, 0, '#d8fff0', 2, 0.2);
       f.sfx('chime', 0.26, 0.92 + i * 0.055); await c.wait(0.2);
     }
-    step('vườn', 2); await f.pan([0.2, 4.4, 8.2], [0, 0.5, -1], 2.8);
+    step('vườn', 2); await f.focus([0, 0.7, 0.2], 2.6, 1.18);
   });
   S.take_item('item_twelve_names'); S.give_item('item_silver_seeds'); step('vườn', 2); c.save();
 });
@@ -307,30 +305,31 @@ const plant = (c) => c.scene(async () => {
   const i = await c.ask('Trồng họ ở đây, cạnh người của bà.', 'Trồng ở chốt gác, chỗ họ đang nằm.');
   if (i === 0) await c.film.play(GARDEN, async (f) => {
     const il = f.take('ilvaine'); f.kael(-2.8, 3.8, 1, -0.4); il.x = f.o.x + 3; il.z = f.o.z + 2.4; f.face(il, -1, 0.2);
-    f.view([0.6, 2.55, 7.6], [0, 0.4, 2.4], { look: 'dawn', fov: 42 }); f.kneel(il, true, { bow: 0.2 });
+    f.shot([0.0, 0.75, 2.8], { look: 'dawn', zoom: 0.96 }); f.kneel(il, true, { bow: 0.2 });
     for (let k = 0; k < 6; k++) { f.puff(-2.5 + k, 0.1, 2.9, [0.4, 0.3, 0.2], 5, 0.5); f.sfx('thud', 0.2, 1.4); await c.wait(0.26); }
     const m = f.prop('mười hai cây', 0, 0, 2.7); m.scale.set(1, 0.02, 1); f.sfx('chime', 0.65, 1.0);
     await c.anim(2.4, (u) => m.scale.set(1, 0.02 + 0.98 * u * (2 - u), 1));
     f.riseMotes(0, 0.5, 2.7, '#d8fff0', 14, 2.5); f.kneel(il, false);
     const l = [['oriel', -5.4, 7.6], ['aelion', -4.2, 8.4], ['maelor', 5.4, 7.8], ['aelion', 4.2, 8.6]].map(([q, a, b]) => f.extra(q, a, b, { dir: [-a, -b] }));
-    f.view([0.4, 2.15, -1.5], [0, 1.0, 7], { fov: 42 }); await c.wait(1.4);
+    await f.focus([0.0, 0.85, 5.6], 1.4, 1.12); await c.wait(0.9);
     await f.walk(l[1], -2.6, 5.0, 1.25);
     await c.say(['Người Elf', 'Con ta nằm hàng đầu. Bên cạnh là ai đây?']);
     const go = l.map((a) => f.walk(a, (a.x - f.o.x) * 1.6, 14.5, 1.35));
+    f.focus([0.0, 0.85, 7.2], 1.8, 1.18);
     await c.wait(0.8); await Promise.all(l.map((a) => f.fade(a, 0, 1.2))); await Promise.allSettled(go);
-    f.face(il, 0, 1); await c.wait(1.5);
+    f.focus([0.5, 0.8, 3.0], 1.1, 0.95); f.face(il, 0, 1); await c.wait(1.5);
   });
   else {
     const p = c.h._player.position, q = { x: p.x, z: p.z }; await c.carry(POST.x + 2.6, POST.z + 3.2, null, true);
     await c.film.play(POST, async (f) => {
       const il = f.extra('oriel', -1.4, 2.3, { tint: [0.8, 0.86, 0.96], dir: [0.5, -1] });
-      f.kael(1.8, 2.8, -0.6, -1); f.view([2.4, 2.55, 7.4], [0, 0.5, 0], { look: 'silver', fov: 42 }); f.kneel(il, true, { bow: 0.2 });
+      f.kael(1.8, 2.8, -0.6, -1); f.shot([0.0, 0.75, 0.8], { look: 'silver', zoom: 0.94 }); f.kneel(il, true, { bow: 0.2 });
       for (let k = 0; k < 6; k++) { f.puff(-2.4 + k * 0.9, 0.3, 0, [0.4, 0.3, 0.2], 5, 0.5); f.sfx('thud', 0.2, 1.4); await c.wait(0.26); }
       const m = f.prop('mười hai cây', 0, 0.12, -0.35); m.scale.set(1, 0.02, 1); f.sfx('chime', 0.65, 1.0);
       await c.anim(2.4, (u) => m.scale.set(1, 0.02 + 0.98 * u * (2 - u), 1));
       f.kneel(il, false); f.leaves(0, 1.4, 0.4, 16, 2.2); f.riseMotes(0, 0.5, 0, '#d8fff0', 12, 2.0);
       await c.wait(0.9); await c.say([IL, 'Đường xa quá. Chẳng ai tới đâu, trừ ta.']);
-      await f.pan([0.4, 6.8, 12.6], [0, 0.4, 0], 3.8);
+      await f.focus([0.0, 0.7, 0.4], 3.4, 1.24);
     });
     await c.carry(q.x, q.z, null, true);
   }
