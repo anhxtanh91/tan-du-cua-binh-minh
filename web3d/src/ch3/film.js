@@ -337,7 +337,7 @@ export class Film {
     const { h, o } = this, p = h._player; p.position.x = o.x + x; p.position.z = o.z + z;
     if (this.zone === 'village') { const y = this.ch.physics.groundAt(p.position.x, p.position.z, p.position.y + 1.5, 4); if (y !== null) p.position.y = y; }
     this.turn(dx, dz); p.velocity.x = p.velocity.z = 0;
-    if (this.kaelStand) { this.kaelStand.x = p.position.x; this.kaelStand.z = p.position.z; this.kaelStand.dir = h._p_dir_idx; this.kaelStand.moving = false; this.kaelStand.goal = null; this.kaelStand.draw(0, true); }
+    if (this.kaelStand) { this.kaelStand.x = p.position.x; this.kaelStand.z = p.position.z; this.kaelStand.y = p.position.y; this.kaelStand.dir = h._p_dir_idx; this.kaelStand.moving = false; this.kaelStand.goal = null; this.kaelStand.draw(0, true); }
   }
   kaelWalk(x, z, speed = 1.6) {
     const k = this.ensureKaelStand();

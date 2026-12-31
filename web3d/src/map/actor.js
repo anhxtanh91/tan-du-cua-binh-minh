@@ -12,8 +12,8 @@ export class Actor {
     this.zone = o.zone ?? 'village'; this.lift = o.lift ?? 0; this.glow = !!o.glow; this.afloat = null; this.y = o.y ?? 0;
   }
   make() {
-    const n = this.node = new Node3D(), s = this.spr = new Sprite3D();
-    Object.assign(s, { texture: load(`res://assets/anim8/${this.sheet}.png`), hframes: 12, vframes: 16, pixel_size: 0.035 * this.big, offset: new Vector2(0, 27), texture_filter: BaseMaterial3D.TEXTURE_FILTER_NEAREST, shaded: !this.glow, alpha_cut: SpriteBase3D.ALPHA_CUT_DISCARD, cast_shadow: GeometryInstance3D.SHADOW_CASTING_SETTING_ON });
+    const n = this.node = new Node3D(), s = this.spr = new Sprite3D(), hi = this.sheet === 'kael';
+    Object.assign(s, { texture: load(`res://assets/anim8/${this.sheet}.png`), hframes: 12, vframes: 16, pixel_size: (hi ? 0.0175 : 0.035) * this.big, offset: new Vector2(0, hi ? 54 : 27), texture_filter: BaseMaterial3D.TEXTURE_FILTER_NEAREST, shaded: !this.glow, alpha_cut: SpriteBase3D.ALPHA_CUT_DISCARD, cast_shadow: GeometryInstance3D.SHADOW_CASTING_SETTING_ON });
     if (this.tint) s.modulate = new Color(...this.tint);
     n.add_child(s);
     this.host._zone_roots[this.zone].add_child(n);

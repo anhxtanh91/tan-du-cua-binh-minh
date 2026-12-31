@@ -82,25 +82,32 @@ const hobart = (c) => c.scene(async () => {
 
 /** Pip bị gọi tên: nhà Wim rời làng lúc mờ sáng, chiếc đèn dầu bỏ lại trên đất lạnh. */
 async function exile(c, f) {
-  let pip, wim, wife, heldLamp;
+  let pip, wim, wife, heldLamp, lampLight;
   await f.dark(() => {
     c.h._set_clock(5.3 * 60); f.kael(-3.0, 1.4, 1, 0.2);
     wim = f.extra('farmer', 1.1, 2.8, { dir: [0, 1] });
     wife = f.extra('hanna', 2.2, 2.5, { dir: [0, 1] });
     pip = f.extra('boy2', 1.7, 3.8, { dir: [0, 1] });
     heldLamp = f.prop('đèn dầu', 1.85, 0.55, 3.9);
-    f.lamp(1.85, 0.9, 3.9, 1.9, 7, [1, 0.72, 0.36]);
+    lampLight = f.lamp(1.85, 0.9, 3.9, 1.9, 7, [1, 0.72, 0.36]);
     f.shot([0.4, 0.9, 2.8], { look: 'dawn', instant: true });
   });
   const nan = c.folk(NAN), hob = c.folk(HOBART); nan?.look(wim); hob?.look(wim);
-  const carry = c.anim(3.8, () => { heldLamp.position.set(pip.x + 0.16, pip.y + 0.52, pip.z + 0.08); });
+  const carry = c.anim(3.8, () => {
+    heldLamp.position.set(pip.x + 0.16, pip.y + 0.52, pip.z + 0.08);
+    lampLight.pos.set(heldLamp.position.x, heldLamp.position.y + 0.35, heldLamp.position.z);
+  });
   f.focus([1.1, 0.8, 6.2], 4.4);
   f.walk(wim, 1.1, 8.8, 1.0); f.walk(wife, 2.3, 8.8, 1.0);
   await f.walk(pip, 1.7, 7.2, 0.92); await carry;
   // Pip dừng lại, ngoái nhìn làng, khẽ đặt cây đèn xuống đất
   f.face(pip, -0.5, -1); await c.wait(0.8); f.kneel(pip, true, { bow: 0.16 });
-  await c.anim(0.55, (u) => { heldLamp.position.set(f.o.x + 1.82, f.o.y + 0.52 * (1 - u) + 0.02, f.o.z + 7.12 - u * 0.25); });
-  f.sfx('thud', 0.35, 1.45); f.puff(1.82, 0.06, 6.87, [0.55, 0.48, 0.36], 5, 0.45);
+  const gy = f.ground(1.82, 6.87);
+  await c.anim(0.55, (u) => {
+    heldLamp.position.set(f.o.x + 1.82, gy + 0.52 * (1 - u) + 0.02, f.o.z + 7.12 - u * 0.25);
+    lampLight.pos.set(heldLamp.position.x, heldLamp.position.y + 0.35, heldLamp.position.z);
+  });
+  f.sfx('thud', 0.35, 1.45); f.puff(1.82, gy - f.o.y + 0.06, 6.87, [0.55, 0.48, 0.36], 5, 0.45);
   await c.wait(0.6); f.kneel(pip, false); f.face(pip, -0.5, -1); await c.wait(0.6);
   await c.say([NAN, 'Pip...']);
   // Kael khẽ bước lại một nhịp rồi dừng
@@ -247,7 +254,7 @@ export async function lampsLit(c) {
     const orcs = [[-4, -25], [-1.4, -27], [1.2, -25.6], [3.8, -27.6], [6, -25], [-6.4, -28]].map(([x, z], i) => {
       const atp = c.land(p.x + x, p.z + z);
       const a = f.extra(i % 3 ? 'orc' : 'goblin', atp.x - p.x, atp.z - p.z, { dir: [1, 0.2], torch: [0.32, 0.0, 0.14] });
-      f.lamp(atp.x - p.x, 2.0, atp.z - p.z, 2.1, 8, [1, 0.56, 0.22]);
+      a._lt = f.lamp(atp.x - p.x, 2.0, atp.z - p.z, 2.1, 8, [1, 0.56, 0.22]);
       return a;
     });
     f.turn(0, -1);
@@ -259,7 +266,9 @@ export async function lampsLit(c) {
     f.hornRing(1.2, 1.8, -25.6, '#ff9848', 11, 1.35);
     await c.wait(0.9);
     const march = orcs.map((a) => f.walk(a, a.x - p.x, a.z - p.z + 6.5, 1.45));
+    const glow = c.anim(4.6, () => { for (const a of orcs) a._lt.pos.set(a.x + 0.32, a.y + 2.0, a.z + 0.14); });
     await Promise.all([f.focus([0, 1.2, -20.5], 2.8, 1.15), ...march]);
+    void glow;
     f.focus([0, 1.1, 0], 1.4, 0.95);
     f.sfx('hornWave', 0.55, 0.75); await c.wait(1.5);
   });
