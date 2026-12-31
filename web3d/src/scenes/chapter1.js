@@ -44,6 +44,7 @@ import { SHOT_IMG, Shots } from '../ch1/shots.js';
 import { CH2_SHEETS, Chapter2 } from '../ch2/chapter2.js';
 import { Gallery } from '../ch3/gallery.js';
 import { CH3_SHEETS, Chapter3 } from '../ch3/chapter3.js';
+import { CH4_SHEETS, Chapter4 } from '../ch4/chapter4.js';
 import { DEER_IMGS } from '../ch3/companion.js';
 import { HORSE_IMGS } from '../horse/sprite.js';
 import { RIDER_SHEETS } from '../horse/data.js';
@@ -55,11 +56,11 @@ const BOSS_ART = /^(boss_lyra|boss_guardian|boss_clara|boss_atk|boss_hd8)\//;
 const WILD_BOSS_ATK = ['smith', 'vex', 'thrain', 'traitor', 'porter', 'wolf_silver', 'iron_guard'].map((n) => `boss_atk/${n}.png`);
 const BOSS_HD8 = [
   'boss_lyra', 'boss_guardian', 'boss_clara',
-  'gurk', 'sarn', 'brakk', 'harven', 'dorn', 'rang_bang', 'thuy_yeu', 'co_thu', 'ba_chua', 'thach_tuong', 'giap_rong', 'river_crab', 'queen',
+  'gurk', 'sarn', 'brakk', 'harven', 'dorn', 'rang_bang', 'thuy_yeu', 'co_thu', 'ba_chua', 'thach_tuong', 'giap_rong', 'river_crab', 'queen', 'ke_an_ten',
 ].map((n) => `boss_hd8/${n}.png`);
 
 const texList = (data) => {
-  const paths = new Set([...ELDERS, 'anim8/kael.png', 'hd2d/kael_wake.png', 'hd2d/kael_sword.png', 'hd2d/kael_sword_run.png', 'hd2d/refugee_corpse.png', 'hd2d/refugee_blood_pool.png', 'hd2d/beehive_2d.png', 'allies/lyra_bowl_side.png', 'allies/lyra_bowl_front.png', ...WILD_BOSS_ATK, ...BOSS_HD8, ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...CH3_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, ...DEER_IMGS, SHOT_IMG, ...SOIL_TEX]);
+  const paths = new Set([...ELDERS, 'anim8/kael.png', 'hd2d/kael_wake.png', 'hd2d/kael_sword.png', 'hd2d/kael_sword_run.png', 'hd2d/refugee_corpse.png', 'hd2d/refugee_blood_pool.png', 'hd2d/beehive_2d.png', 'allies/lyra_bowl_side.png', 'allies/lyra_bowl_front.png', ...WILD_BOSS_ATK, ...BOSS_HD8, ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...CH3_SHEETS, ...CH4_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, ...DEER_IMGS, SHOT_IMG, ...SOIL_TEX]);
   const add = (t) => { if (typeof t === 'string') paths.add(t.startsWith('gen/') ? '../bake/' + t : t); else if (t?.atlas) add(t.atlas); };
   for (const m of data.materials) { add(m.tex); add(m.emission_tex); add(m.normal_tex); for (const v of Object.values(m.params || {})) add(v); }
   for (const n of data.nodes) if (n.t === 'sprite') add(n.tex);
@@ -140,7 +141,7 @@ export class Chapter1 {
     this.realm = new RealmLife(this);
     this.harbour = new Harbour(this);
     this.horses = host.horses = new Horses(this);
-    this.ch2 = new Chapter2(this); this.ch3 = new Chapter3(this);
+    this.ch2 = new Chapter2(this); this.ch3 = new Chapter3(this); this.ch4 = new Chapter4(this);
     this.gates = new Gates(this); this.marks = new QuestMarks(this); this.shots = new Shots(this);
     this.graveyard = new Graveyard(host, this.map);
     this.summits = new Summits(this);
@@ -207,6 +208,7 @@ export class Chapter1 {
     if (free && (e.code === 'Escape' || e.code === 'KeyM')) { this.hud.open_game_menu('map'); return; }
     if (e.code === 'KeyF' && h._side.fight_on) return;      // đang đánh nhau với nhân vật hay trùm nhiệm vụ thì không bắt chuyện, không ra khỏi phòng
     if (e.code === 'KeyF' && free && this.ch2.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.ch2.act(); return; }
+    if (this.ch4.typed(e.code, free)) { e.stopImmediatePropagation(); return; }
     if (this.ch3.typed(e.code, free)) { e.stopImmediatePropagation(); return; }
     if (e.code === 'KeyF' && free && this.gates.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.gates.act(); return; }
     if (e.code === 'KeyF' && free && this.harbour.near) { e.stopImmediatePropagation(); h._sheathe_sword?.(false); this.harbour.act(); return; }
@@ -227,13 +229,13 @@ export class Chapter1 {
     if (m.visible) return m.tab === 0 && !m.confirm ? 'map' : 'list';
     if (this.fishing.visible) return 'fish';
     if (tree.paused) return 'list';      // bảng ngựa, xưởng tàu, bản đồ biển gỗ
-    return this.harbour.voyage ? 'sea' : this.ch3.battle.on ? 'battle' : 'play';
+    return this.harbour.voyage ? 'sea' : this.ch3.battle.on || this.ch4.eater.on ? 'battle' : 'play';
   }
   /** Đang mở danh sách cảnh phim: khỏi vẽ cả bản đồ phía sau, để danh sách hiện ngay cả trên máy có card đồ hoạ yếu. */
   get still() { return !!this.gallery?.still; }
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }
   /** Những chỗ đứng khai trong mã mà F2 dời được (map/spots.js), gom từ mọi hệ thống. */
-  places() { return [this.gates, this.ch2, this.ch3, this.harbour, this.horses, this.realm, this.summits].flatMap((q) => q.places()); }
+  places() { return [this.gates, this.ch2, this.ch3, this.ch4, this.harbour, this.horses, this.realm, this.summits].flatMap((q) => q.places()); }
   /** Vào chế độ xây dựng; nhìn từ trên cao nên thành phố, đất ở xa phải có đủ trước đã. */
   async build() {
     if (this.waiting) return;
@@ -308,8 +310,9 @@ export class Chapter1 {
     this.horses.update(tree.paused || this.harbour.voyage ? 0 : dt, pos, out && !this.harbour.voyage, !this.free());
     this.ch2.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.ch3.update(tree.paused ? 0 : dt, pos, out, !this.free());
+    this.ch4.update(tree.paused ? 0 : dt, pos, out, !this.free());
     this.gates.update(tree.paused || this.harbour.voyage ? 0 : dt, pos, out, !this.free());
-    this.marks.update(tree.paused ? 0 : dt, pos, !out && !this.ch2.rooms[h._cur_zone] && !this.ch3.rooms[h._cur_zone] || !!this.harbour.voyage || !this.free());
+    this.marks.update(tree.paused ? 0 : dt, pos, !out && !this.ch2.rooms[h._cur_zone] && !this.ch3.rooms[h._cur_zone] && !this.ch4.rooms[h._cur_zone] || !!this.harbour.voyage || !this.free());
     this.shots.update((out && !this.harbour.voyage) || this.ch3.battle.on);
     this.light(out, pos, lights);
     this.ambience.update(tree.paused ? 0 : dt, pos, out);
@@ -317,8 +320,8 @@ export class Chapter1 {
     this.comic.update(this.g.real);
     this.hud.update(dt);
     // việc ở xưởng tàu đứng trước nhãn câu cá: chỗ nào gần nước cũng câu được
-    const ask = [this.ch2, this.ch3, this.gates, this.harbour, this.horses, this.towns, this.summits, this.realm, this.ch3.pal].find((q) => q.near);
-    if (ask && !h._side.fight_on && (ask === this.ch2 || ask === this.ch3 || ask === this.gates || ask === this.harbour || ask === this.horses || !this.hud.head_prompt.visible)) ask.prompt();
+    const ask = [this.ch2, this.ch4, this.ch3, this.gates, this.harbour, this.horses, this.towns, this.summits, this.realm, this.ch3.pal].find((q) => q.near);
+    if (ask && !h._side.fight_on && (ask === this.ch2 || ask === this.ch3 || ask === this.ch4 || ask === this.gates || ask === this.harbour || ask === this.horses || !this.hud.head_prompt.visible)) ask.prompt();
     const where = out && !this.harbour.voyage ? this.towns.region(pos) ?? placeAt(pos) : null;
     if (where && where !== this.where) this.g.ui.showRegion(where);
     this.where = where;
@@ -354,7 +357,7 @@ export class Chapter1 {
       const s = c.shape.size;
       list.push({ inv: c._world().invert(), half: { x: s.x / 2, y: s.y / 2, z: s.z / 2 } });
     }
-    list.push(...this.harbour.boxes, ...((this.ch2.rooms[this.host._cur_zone] ?? this.ch3.rooms[this.host._cur_zone])?.boxes ?? [...this.ch2.boxes, ...this.ch3.boxes, ...this.gates.boxes]));
+    list.push(...this.harbour.boxes, ...((this.ch2.rooms[this.host._cur_zone] ?? this.ch3.rooms[this.host._cur_zone] ?? this.ch4.rooms[this.host._cur_zone])?.boxes ?? [...this.ch2.boxes, ...this.ch3.boxes, ...this.ch4.boxes, ...this.gates.boxes]));
   }
 
   focus(pos) {
@@ -403,7 +406,7 @@ export class Chapter1 {
       u.vignette_strength.value = 0.2;
       this.scene.background.setRGB(0, 0, 0); // trong nhà: ngoài phòng đen tuyền
     }
-    if (this.ch3.film.on) u.dof_strength.value = 0.12;      // máy quay của cảnh phim nhìn chỗ khác Kael thì đừng làm nhoè
+    if (this.ch3.film.on || this.ch4.film.on) u.dof_strength.value = 0.12;      // máy quay của cảnh phim nhìn chỗ khác Kael thì đừng làm nhoè
     sun.target.position.copy(pos);
     sun.position.copy(pos).addScaledVector(sun.userData.dir, -50);
     if (out) { this.ch2.shade(fog, u); this.ch3.shade(fog, u); } else this.ch3.battle.shade(fog, u);
@@ -420,7 +423,7 @@ export class Chapter1 {
       list.push([q.distanceToSquared(pos) - o.omni_range ** 2, q.clone(), [c.r, c.g, c.b], o.light_energy, o.omni_range, o.omni_attenuation]);
     }
     if (out && h.light) this.towns.light(list, pos, h.light.day, h._minutes, fog.color);
-    for (const q of this.ch3.film.lamps) list.push([-1e6, q.pos, q.col, q.e * (0.93 + 0.07 * Math.sin(shared.uTime.value * 9.3)), q.r, 1]);
+    for (const q of [...this.ch3.film.lamps, ...this.ch4.film.lamps]) list.push([-1e6, q.pos, q.col, q.e * (0.93 + 0.07 * Math.sin(shared.uTime.value * 9.3)), q.r, 1]);
     list.sort((a, b) => a[0] - b[0]);
     this.pool.forEach((pl, i) => {
       const it = list[i];
@@ -441,7 +444,7 @@ export class Chapter1 {
     this.realm?.dispose();
     this.harbour?.dispose();
     this.horses?.dispose();
-    this.marks?.dispose(); this.shots?.dispose(); this.ch2?.dispose(); this.ch3?.dispose();
+    this.marks?.dispose(); this.shots?.dispose(); this.ch2?.dispose(); this.ch3?.dispose(); this.ch4?.dispose();
     this.gates?.dispose();
     this.weather?.dispose(); this.ambience?.dispose();
     this.surf?.stop();

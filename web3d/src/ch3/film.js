@@ -7,7 +7,7 @@ import { Actor } from '../map/actor.js';
 import { MOBS } from '../map/mobs.js';
 import { PIECE3 } from './filmProps.js';
 
-const CSS = '#c1.film #c1-map, #c1.film #c1-clock, #c1.film #c1-gold, #c1.film #c1-items, #c1.film #c1-skills, #ui:has(#c1.film) #ui-obj { display: none; }';
+const CSS = '#c1.film #c1-map, #c1.film #c1-clock, #c1.film #c1-gold, #c1.film #c1-items, #c1.film #c1-skills, #ui:has(#c1.film) #ui-obj, #ui:has(#c1.film) #ui-region { display: none; }';
 const ease = (u) => u * u * (3 - 2 * u), V = ([x, y, z]) => new THREE.Vector3(x, y, z);
 
 export class Film {
