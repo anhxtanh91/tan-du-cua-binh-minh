@@ -70,7 +70,7 @@ export async function loadMapData() {
   if (own.race === 1) plain = unpack(await raw());      // sân đua kiểu cũ: phải so với bản đồ gốc mới gỡ ra được
   return own;
 }
-const LIFT = '2 ';      // đổi cách nặn đất (highland.js) thì tăng số này
+const LIFT = '4 ';      // đổi cách nặn đất (highland.js) thì tăng số này
 /** Bản đồ kèm theo game, để "xoá hết" trở về. */
 export const baseMap = async () => unpack(structuredClone(await shipped()));
 

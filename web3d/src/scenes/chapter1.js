@@ -31,6 +31,7 @@ import { LAND, buildFrontier, extendData } from '../map/frontier.js';
 import { CELL, SOIL_TEX } from '../map/terrain.js';
 import { SeaSound } from '../map/sea.js';
 import { Weather } from '../map/weather.js';
+import { Ambience } from '../map/ambience.js';
 import { Towns } from '../map/townsite.js';
 import { chartStep, closeUp, detailStep, drawChart } from '../map/chart.js';
 import { Voyage } from '../sea/voyage.js';
@@ -139,6 +140,7 @@ export class Chapter1 {
     this.gates = new Gates(this); this.marks = new QuestMarks(this); this.shots = new Shots(this);
     this.graveyard = new Graveyard(host, this.map);
     this.summits = new Summits(this);
+    this.ambience = new Ambience(this);
 
     const trees = this.world.occTrees.filter((o) => o.userData.node?.zone && o.userData.node.zone !== 'village')
       .map((o) => { const v = new THREE.Vector3().setFromMatrixPosition(o.matrix); return { x: v.x, z: v.z }; });
@@ -291,6 +293,7 @@ export class Chapter1 {
     this.marks.update(tree.paused ? 0 : dt, pos, !out && !this.ch2.rooms[h._cur_zone] || !!this.harbour.voyage || !this.free());
     this.shots.update(out && !this.harbour.voyage);
     this.light(out, pos, lights);
+    this.ambience.update(tree.paused ? 0 : dt, pos, out);
     h.view.update(dt, pos);
     this.comic.update(this.g.real);
     this.hud.update(dt);
@@ -389,7 +392,8 @@ export class Chapter1 {
     const list = [];
     for (const l of this.world.lights) {
       if (l.off || l.n.live !== undefined || !(l.placed ? out : this.world.zones[l.n.zone]?.visible)) continue;
-      list.push([l.pos.distanceToSquared(pos) - l.n.r * l.n.r, l.pos, l.n.col, l.n.e, l.n.r, l.n.att ?? 1]);
+      const t = shared.uTime.value, a = l.pos.x * 3.1 + l.pos.z, flick = l.n.fire ? 0.9 + 0.12 * Math.sin(t * 9.3 + a) + 0.09 * Math.sin(t * 17.1 + a * 2.3) : 1;      // lửa bập bùng
+      list.push([l.pos.distanceToSquared(pos) - l.n.r * l.n.r, l.pos, l.n.col, l.n.e * flick, l.n.r, l.n.att ?? 1]);
     }
     for (const o of dynamic) {
       const g = o.global_position, c = o.light_color, q = this.tmp.set(g.x, g.y, g.z);
@@ -418,7 +422,7 @@ export class Chapter1 {
     this.horses?.dispose();
     this.marks?.dispose(); this.shots?.dispose(); this.ch2?.dispose();
     this.gates?.dispose();
-    this.weather?.dispose();
+    this.weather?.dispose(); this.ambience?.dispose();
     this.surf?.stop();
     SaveManager.frozen = false;
     setMirror(this.g.renderer.domElement, false);

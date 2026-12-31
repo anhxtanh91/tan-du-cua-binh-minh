@@ -1,8 +1,9 @@
-// Mặt bằng Sylvalen: vòng cổ thụ ôm quanh hình bầu dục dài theo bắc nam, giữa là Đại Thụ Mẹ, bốn đại lộ uốn lượn toả ra bốn lối vào; nhà cây mọc rải rác theo lối mòn, không xếp hàng.
+// Mặt bằng Sylvalen: vòng cổ thụ ôm quanh hình bầu dục dài theo bắc nam, giữa là Đại Thụ Mẹ, bốn đại lộ uốn lượn: ba dẫn ra ba lối vào, đại lộ phía biển dừng ở bờ suối; nhà cây mọc rải rác theo lối mòn, không xếp hàng.
 // Bắc có Thềm Cung Bạc và Thềm Trăng, tây là khu nghệ nhân, đông là Đội Tuần Rừng, nam là Làng Rễ. x sang đông, z xuống nam, mét.
 import { CELL, G, fillKit, planKit } from '../city/kit.js';
 import { SIZE } from './great.js';
 import { LOOKOUT } from './ancient.js';
+import { brook } from './streams.js';
 
 const PI = Math.PI, HALF = PI / 2;
 export const WORLD = { x0: -164, x1: 164, z0: -190, z1: 190 };
@@ -11,7 +12,7 @@ const NX = (WORLD.x1 - WORLD.x0) / CELL, NZ = (WORLD.z1 - WORLD.z0) / CELL;
 export const A = 104, B = 132;
 export const edge = (x, z) => { const f = Math.hypot(x / A, z / B); return f < 1e-6 ? -A : (f * (f - 1)) / Math.hypot(x / A / A, z / B / B); };
 export const DIRS = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
-export const GATES = { N: 'Cổng Rừng Thiêng', E: 'Cổng Biển Tây', S: 'Cổng Peacehaven', W: 'Cổng Dawnlight' };
+export const GATES = { N: 'Cổng Rừng Thiêng', S: 'Cổng Peacehaven', W: 'Cổng Dawnlight' };
 const RING = 25;
 /** Độ lệch của đại lộ so với trục thẳng, nối êm qua các mốc [khoảng cách dọc trục, độ lệch]; ở quảng trường và ở cổng bằng 0. */
 const sway = (K) => (t) => { if (t <= K[0][0] || t >= K[K.length - 1][0]) return 0; const i = K.findIndex((k) => k[0] > t), [a, p] = K[i - 1], [b, q] = K[i]; return p + ((q - p) * (1 - Math.cos((PI * (t - a)) / (b - a)))) / 2; };
@@ -80,19 +81,20 @@ export function makePlan(seed = 41) {
   disc(0, 0, RING, G.đáRêu); for (let r = -RING; r < RING; r++) { const w = Math.sqrt(RING * RING - r * r); keep(-w, r, w, r + 1); }
   for (const g of 'NESW') { const [dx, dz] = DIRS[g], x = dx * A, z = dz * B; keep(x - (dx ? 13 : 11), z - (dz ? 13 : 9), x + (dx ? 13 : 11), z + (dz ? 13 : 9)); }
 
-  // ------------------------------------------------------------ vòng cổ thụ, cây canh, bốn lối vào
+  // ------------------------------------------------------------ vòng cổ thụ, cây canh, ba lối vào
   P.gates = [];
-  for (const g of 'NESW') { const [dx, dz] = DIRS[g]; P.gates.push({ r: 4, g, x: dx * A, z: dz * B, name: GATES[g], nx: dx, nz: dz }); for (const e of [-1, 1]) P.lamps.push([dx * (A + 2) + (dx ? 0 : e * 4), dz * (B + 2) + (dz ? 0 : e * 4), 2.6, 5.5, BLUE]); }
+  for (const g of 'NSW') { const [dx, dz] = DIRS[g]; P.gates.push({ r: 4, g, x: dx * A, z: dz * B, name: GATES[g], nx: dx, nz: dz }); for (const e of [-1, 1]) P.lamps.push([dx * (A + 2) + (dx ? 0 : e * 4), dz * (B + 2) + (dz ? 0 : e * 4), 2.6, 5.5, BLUE]); }
   /** Điểm trên elip ở góc a, đẩy ra ngoài e mét theo pháp tuyến. */
   const ring = (a, e) => { const c = Math.cos(a), s = Math.sin(a), n = Math.hypot(c / A, s / B); return [c * A + (c / A / n) * e, s * B + (s / B / n) * e]; }, elders = [];
   const giant = (x, z, s) => { elders.push([x, z]); P.items.push({ id: `cổ thụ già ${Math.floor(rnd() * 3)}`, x, z, y: 0, ry: (rnd() - 0.5) * 0.2, s, roof: pick(['#5c8a4c', '#6b9650', '#4a7a46', '#7a9c54', '#527f58']), block: { hw: 5 * s, hd: 2.4 * s, low: 0.3, crown: 1 } }); solid(x, z, 1.75 * s, 1.75 * s, PI / 4, 9); };
   // hai cây to nhất đứng hai bên mỗi lối vào, tán chụm vào nhau thành vòm
   for (const { x, z, nx } of P.gates) for (const e of [-1, 1]) giant(x + (nx ? 0 : e * 10.4), z + (nx ? e * 10.4 : 0), 1.15);
-  for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * PI * 2, [X, Z] = ring(a, -2.2); elders.push([X, Z]); P.items.push({ id: 'cây canh', x: X, z: Z, y: 0, ry: 0, roof: '#7ba258', block: { wall: 1, hw: 3, hd: 3, low: 0.3 } }); solid(X, Z, 1.6, 1.6, 0, 9); P.wallPaths.push({ pts: Array.from({ length: 10 }, (_, q) => [X + Math.sin(q * 0.628) * 2.15, Z + Math.cos(q * 0.628) * 2.15]), y: LOOKOUT + 0.02 }); P.lamps.push([X, Z + 2.8, LOOKOUT - 0.5, 6, BLUE]); }
+  for (const [x, z] of [[112, -5], [115, 2], [113, 9]]) giant(x, z, 1.05);      // bên kia suối, cuối đại lộ phía biển: rừng khép kín
+  for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * PI * 2, [X, Z] = ring(a, -2.2); if (brook(X, Z) < 3) continue; elders.push([X, Z]); P.items.push({ id: 'cây canh', x: X, z: Z, y: 0, ry: 0, roof: '#7ba258', block: { wall: 1, hw: 3, hd: 3, low: 0.3 } }); solid(X, Z, 1.6, 1.6, 0, 9); P.wallPaths.push({ pts: Array.from({ length: 10 }, (_, q) => [X + Math.sin(q * 0.628) * 2.15, Z + Math.cos(q * 0.628) * 2.15]), y: LOOKOUT + 0.02 }); P.lamps.push([X, Z + 2.8, LOOKOUT - 0.5, 6, BLUE]); }
   // ba lớp cây so le, càng ra ngoài càng thưa; lối vào để trống
   for (const [e, gap, near] of [[1.2, 6.6, 5.6], [8.2, 7.6, 6.4], [15.4, 9.5, 7.4]]) for (let a = rnd() * 0.05; a < PI * 2; ) {
     const [x, z] = ring(a, e + (rnd() - 0.5) * 2.6); a += (gap * (0.85 + rnd() * 0.35)) / Math.hypot(Math.sin(a) * A, Math.cos(a) * B);
-    if (Math.abs(x) < 7.5 || Math.abs(z) < 7.5 || elders.some(([p, q]) => Math.hypot(p - x, q - z) < near)) continue;
+    if (Math.abs(x) < 7.5 || Math.abs(z) < 7.5 || brook(x, z) < 1.6 || elders.some(([p, q]) => Math.hypot(p - x, q - z) < near)) continue;
     giant(x, z, 0.8 + rnd() * 0.38);
   }
 
@@ -117,15 +119,29 @@ export function makePlan(seed = 41) {
   keep(-66, 52, -46, 71); keep(69, 14.5, 89, 38.6);          // vườn ươm, bãi tập bắn
 
   // ------------------------------------------------------------ lối mòn, nhà cây mọc rải rác
-  const HOME = 1, WAY = 2, YARD = 3, ROAD = 4, occ = new Uint8Array(NX * NZ), cell = (x, z) => Math.floor((z - WORLD.z0) / CELL) * NX + Math.floor((x - WORLD.x0) / CELL);
+  const HOME = 1, WAY = 2, YARD = 3, ROAD = 4, BROOK = 5, occ = new Uint8Array(NX * NZ), cell = (x, z) => Math.floor((z - WORLD.z0) / CELL) * NX + Math.floor((x - WORLD.x0) / CELL);
   for (let k = 0; k < NX * NZ; k++) if (roadway(WORLD.x0 + ((k % NX) + 0.5) * CELL, WORLD.z0 + (Math.floor(k / NX) + 0.5) * CELL, 4.8)) occ[k] = ROAD;
-  const tread = (x, z, w) => { for (let b = z - w; b <= z + w; b += CELL / 2) for (let a = x - w; a <= x + w; a += CELL / 2) { const k = cell(a, b); if (Math.hypot(a - x, b - z) < w && occ[k] !== HOME && edge(a, b) < -3 && clean(a, b)) { if (occ[k] !== ROAD) occ[k] = WAY; P.ground[k] = G.đáRêu; } } };
+  // suối: mặt đất của phố để hở cho thấy nước của bản đồ lớn; đại lộ, lối mòn cắt qua thì là cầu ván
+  const bridges = [], wet = new Uint8Array(NX * NZ);
+  for (let k = 0; k < NX * NZ; k++) { const x = WORLD.x0 + ((k % NX) + 0.5) * CELL, z = WORLD.z0 + (Math.floor(k / NX) + 0.5) * CELL, e = brook(x, z); if (e < 0) { wet[k] = 1; P.ground[k] = x < 95 && roadway(x, z, 4.1) && edge(x, z) < 0 ? G.sàn : G.nước; } if (e < 0.7 && !occ[k]) occ[k] = BROOK; }
+  /** Lát ván theo tim đường l [[x, z, hướng]…] mỗi nửa mét, chỗ nào ở trên suối. */
+  const span = (l, w) => {
+    for (let i = 0; i < l.length; i++) if (brook(l[i][0], l[i][1]) < 0.7) {
+      const [ax, az] = l[i]; while (i < l.length - 1 && brook(l[i + 1][0], l[i + 1][1]) < 0.7) i++;
+      const [bx, bz] = l[i], L = Math.hypot(bx - ax, bz - az), n = Math.round(L / 0.5), a = Math.atan2(bx - ax, bz - az);
+      if (n > 3) for (let q = 0; q <= n; q++) bridges.push([ax + ((bx - ax) * q) / n, az + ((bz - az) * q) / n, a, w, q % 4 === 0 || q === n]);
+    }
+  }, ways = (a, b, ns) => Array.from({ length: Math.round((b - a) * 2) }, (_, i) => along(ns, a + i / 2));
+  span(ways(-A, 95, 0), 8.4); span(ways(-B, B, 1), 8.4);
+  const tread = (x, z, w, over = false) => { for (let b = z - w; b <= z + w; b += CELL / 2) for (let a = x - w; a <= x + w; a += CELL / 2) { const k = cell(a, b); if (Math.hypot(a - x, b - z) < w && occ[k] !== HOME && edge(a, b) < -3 && clean(a, b) && (over || occ[k] !== BROOK)) { if (occ[k] !== ROAD) occ[k] = WAY; P.ground[k] = wet[k] ? G.sàn : G.đáRêu; } } };
   const trails = TRAILS.map((q) => {
     const t = q.map(([x, z]) => (Math.abs(x) === 4 ? [x + NS(z), z] : Math.abs(z) === 4 ? [x, z + EW(x)] : [x, z]));
     const l = []; let run = rnd() * 9;
     for (let i = 0; i < t.length - 1; i++) { const [a, b, c, d] = [t[Math.max(0, i - 1)], t[i], t[i + 1], t[Math.min(t.length - 1, i + 2)]], n = Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 0.5); for (let k = 0; k < n; k++) { const q = k / n, f = (o) => 0.5 * (2 * b[o] + (c[o] - a[o]) * q + (2 * a[o] - 5 * b[o] + 4 * c[o] - d[o]) * q * q + (3 * b[o] - a[o] - 3 * c[o] + d[o]) * q * q * q); l.push([f(0), f(1)]); } }
-    for (const [x, z] of l) { run += 0.5; tread(x, z, 1.45 + 0.3 * Math.sin(run * 0.45) + 0.15 * Math.sin(run * 1.3)); }
-    return l.map(([x, z], i) => { const p = l[Math.max(0, i - 1)], q = l[Math.min(l.length - 1, i + 1)]; return [x, z, Math.atan2(q[0] - p[0], q[1] - p[1])]; });
+    for (const [x, z] of l) { run += 0.5; tread(x, z, 1.45 + 0.3 * Math.sin(run * 0.45) + 0.15 * Math.sin(run * 1.3), true); }
+    const way = l.map(([x, z], i) => { const p = l[Math.max(0, i - 1)], q = l[Math.min(l.length - 1, i + 1)]; return [x, z, Math.atan2(q[0] - p[0], q[1] - p[1])]; });
+    span(way.filter(([x, z]) => edge(x, z) < -3 && !roadway(x, z, 3.6)), 3.6);
+    return way;
   });
   /** Duyệt các ô dưới một khung xoay [u0..u1] x [v0..v1] quanh (x, z); f trả false là dừng. */
   const over = (x, z, ry, u0, u1, v0, v1, f) => { const c = Math.cos(ry), n = Math.sin(ry); for (let v = v0; v <= v1 + 0.01; v += 0.4) for (let u = u0; u <= u1 + 0.01; u += 0.4) { const a = x + u * c + v * n, b = z - u * n + v * c; if (f(cell(a, b), a, b) === false) return false; } return true; };
@@ -168,8 +184,8 @@ export function makePlan(seed = 41) {
 
   // ------------------------------------------------------------ cầu treo và vòm lá trên đại lộ
   const cover = (a, w, d) => ({ hw: Math.abs(Math.cos(a)) * w + Math.abs(Math.sin(a)) * d, hd: Math.abs(Math.sin(a)) * w + Math.abs(Math.cos(a)) * d });
-  for (const [ns, t] of [[1, 44], [1, 68], [1, 91], [1, -45], [0, -79], [0, -39], [0, 39], [0, 79]]) { const [x, z, ry] = along(ns, t); P.items.push({ id: 'cầu treo 9', x, z, y: height(x, z), ry, block: { ...cover(ry, 4.5, 0.8), low: -9 } }); for (const e of [-1, 1]) { const [X, Z] = along(ns, t, e * 5.6); P.items.push({ id: 'cây trụ', x: X, z: Z, y: 0, ry: 0, roof: leafy(X, Z), block: { hw: 2.3, hd: 1, low: 0.3, crown: 1 } }); round(X, Z, 0.8); } }
-  for (const [ns, t] of [[1, 34], [1, -28], [0, 28], [0, -28], [1, 56], [1, 104], [1, -112], [0, -60], [0, 90], [0, -92]]) { const [x, z, ry] = along(ns, t); put('vòm lá 8', x, z, { ry, roof: leafy(x, z), block: { ...cover(ry, 5, 0.6), low: 0.3 } }); for (const e of [-1, 1]) { const [X, Z] = along(ns, t, e * 4.3); round(X, Z, 0.42); } P.lamps.push([x, z, 4.2, 5.5, WARM]); }
+  for (const [ns, t] of [[1, 44], [1, 68], [1, 91], [1, -45], [0, -72], [0, -39], [0, 39], [0, 79]]) { const [x, z, ry] = along(ns, t); P.items.push({ id: 'cầu treo 9', x, z, y: height(x, z), ry, block: { ...cover(ry, 4.5, 0.8), low: -9 } }); for (const e of [-1, 1]) { const [X, Z] = along(ns, t, e * 5.6); P.items.push({ id: 'cây trụ', x: X, z: Z, y: 0, ry: 0, roof: leafy(X, Z), block: { hw: 2.3, hd: 1, low: 0.3, crown: 1 } }); round(X, Z, 0.8); } }
+  for (const [ns, t] of [[1, 34], [1, -28], [0, 28], [0, -28], [1, 56], [1, 104], [1, -112], [0, -60], [0, 90], [0, -84]]) { const [x, z, ry] = along(ns, t); if (brook(x, z) < 3) continue; put('vòm lá 8', x, z, { ry, roof: leafy(x, z), block: { ...cover(ry, 5, 0.6), low: 0.3 } }); for (const e of [-1, 1]) { const [X, Z] = along(ns, t, e * 4.3); round(X, Z, 0.42); } P.lamps.push([x, z, 4.2, 5.5, WARM]); }
 
   // ------------------------------------------------------------ quảng trường Đại Thụ
   const lamp = (x, z, w = rnd() < 0.35) => { put(w ? 'đèn hoa vàng' : 'đèn hoa', x, z, {}, 0.2); P.lamps.push([x + 0.4, z + 0.1, height(x, z) + 2.9, 4.6, w ? WARM : BLUE]); };
@@ -199,6 +215,13 @@ export function makePlan(seed = 41) {
   for (const [x, z] of [[-9, -B - 9], [9, -B - 10], [-A - 10, 8], [8, B + 9]]) put('bia cổ', x, z, {}, [0.6, 0.35]); for (const [x, z, r] of [[-11, -B - 14, 0.2], [A + 11, 7, 1], [-A - 14, -8, 0.4], [-9, B + 13, 0]]) put('khúc gỗ', x, z, { ry: r }, [1.6, 0.4]);
   for (const g of P.gates) for (const e of [-1, 1]) { const x = g.x + g.nx * 9 + (g.nx ? 0 : e * 5), z = g.z + g.nz * 9 + (g.nz ? 0 : e * 5); put('đèn hoa', x, z, {}, 0.2); P.lamps.push([x + 0.4, z, 2.9, 4.6, BLUE]); }
 
+  // không để gì mọc giữa dòng, chắn đầu cầu
+  const dry = (x, z) => brook(x, z) > 0.2, sunk = P.items.filter((o) => !/^(cầu treo|cây trụ|vòm lá)/.test(o.id) && !dry(o.x, o.z));
+  P.items = P.items.filter((o) => !sunk.includes(o)); P.solids = P.solids.filter((s) => !sunk.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < 0.4)); P.lamps = P.lamps.filter((l) => dry(l[0] - 0.4, l[1])); for (const k in P.spots) P.spots[k] = P.spots[k].filter((s) => dry(s.x, s.z));
+  bridges.forEach(([x, z, ry, w, post], i) => {
+    P.items.push({ id: `ván cầu ${i % 3}`, x, z, y: 0, ry, sx: w / 4 });
+    for (const e of [-1, 1]) { const X = x + e * Math.cos(ry) * w / 2, Z = z - e * Math.sin(ry) * w / 2; if (post) P.items.push({ id: 'trụ cầu suối', x: X, z: Z, y: 0, ry }); P.items.push({ id: 'dây cầu suối', x: X, z: Z, y: 0, ry }); }
+  });
   dress(P, { rnd, pick, put, disc, leafy, occ, over, trails });
   for (const h of P.houses) if (!h.prop && h.w > 5) { const big = h.w > 9; for (const e of big ? [-1, 1] : [0]) if (big || rnd() < 0.8) { const [x, z] = spotAt(h, e * h.w * 0.25, 0.9); P.lamps.push([x, z, height(h.x, h.front) + 2, big ? 6 : 3.6, zone(h.x, h.front) === 'bắc' ? BLUE : WARM, 1]); } }
   kit.shade();

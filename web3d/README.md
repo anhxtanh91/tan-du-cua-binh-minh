@@ -38,20 +38,29 @@ Từ Chương 3 trở đi.
 
 ## Cao thấp của mặt đất
 
-- Cả lục địa lên xuống theo tầng đồi (`TIER` = 1,4 m): thấp ở bờ biển, cao dần vào trong và về dãy núi. Một bậc lớn của đất (`TALL`) bằng 3 tầng đồi. Đất trong một khu nằm phẳng, cả một vùng lớn thường chung một cốt; đổi cốt bằng sườn thoải nằm dưới dải đồi. Thành phố, xóm, ruộng nằm trọn trên một mặt bằng, đồng cỏ của đàn ngựa rộng và nghiêng thoải.
+- Cả lục địa lên xuống theo tầng đồi (`TIER` = 1,4 m): thấp ở bờ biển, cao dần vào trong và về dãy núi. Một bậc lớn của đất (`TALL`) bằng 3 tầng đồi. Đất trong một khu nằm phẳng, cả một vùng lớn thường chung một cốt; đổi cốt bằng khấc. Thành phố, xóm, ruộng nằm trọn trên một mặt bằng, đồng cỏ của đàn ngựa rộng và nghiêng thoải.
 - Đồi quây khu (`src/map/rings.js`): `layout()` chia đất thành khu theo đường, đồng cỏ, xóm, hang ổ, trại quái; `belts()` đắp dải đồi trên ranh giới các khu, chừa khe giữa hai đồi (`gates` trên đường cái, `lanes` ở chỗ khác), bịt khe ngoài ý muốn và lấp hốc kín. Muốn chặn đường thì chặn ở khe. Khu nào cũng có ít nhất một lối vào.
+- Khấc giữa hai cốt (`src/map/ledges.js`): mỗi tầng là một vách đứng riêng, giữa hai vách là thềm cỏ rộng hẹp khác nhau, mép bo tròn từng múi. `room()` đo chỗ trống hai bên mép: trống thì thềm trải tới `WIDE`, sát nhà, đường, nước hay mép khác thì khép lại tới `TIGHT`. Chỉ chỗ đường cái, lối tắt, khe vào khu cắt qua mới vát thành dốc (`RAMP`), thềm hai bên thấp dần rồi tan vào dốc. Bờ sông xuôi dốc, đầu cầu, đường đua, đồng cỏ ngựa vẫn đổi êm. Kiểu vách do số `E` của `relief` quyết định: 0,07 là vách đổ liền một mạch (mỏm ngắm cảnh), 0,5 là dốc, từ 1 trở lên là khấc chia tầng (thềm càng rộng E càng lớn); công thức nằm ở cả `relief.js` (`rise`) lẫn `bend.js`, sửa thì sửa hai nơi. Khấc cắt rời mảng đất nào thì `plan()` nặn lại, mở thêm dốc ở đó (`breach` của `belts()`).
+- Thung lũng Sylvalen (`src/map/vale.js`): lòng thung bằng mặt biển, quanh phố là đồi leo từng tầng lên hai cốt, núi đá và cổ thụ, thông cao. Ba lối ra: đông, nam, bắc. Ba con suối (`src/sylvalen/streams.js`) do `rivers.js` đào trên bản đồ; mặt đất của phố để hở dọc suối (`G.nước`), lối đi cắt qua thì `plan.js` bắc cầu ván (`G.sàn`). Chỉ nặn khi thành phố còn đứng ở chỗ mặc định.
+- Mặt bằng cốt 1, 2, 3 (`src/map/terraces.js`): `highland.js` nâng cả khu, cả xóm, cả thành phố lên 1, 2 hay 3 tầng so với đất quanh nó. Mép là khấc, chỗ nào đường cái, lối tắt hay khe vào khu cắt qua mép thì thành dốc đi bộ. Mép tránh nhà và vật cứng, xóm chưa có đường thì tự mở một dốc. Đứng nguyên: cảng Aethelport, làng nhà sàn, làng Bình Yên, đồng cỏ ngựa, trường đua, mỏm ngắm cảnh. Muốn nhiều hay ít khu cao hơn thì chỉnh `SHARE`, `LIVED`, `MOST`.
 - Luật chơi vẫn tính trên mặt phẳng: độ cao chỉ cộng vào lúc vẽ, trong shader (`src/engine/bend.js`), và cộng vào `Vector3.project`, nên nhãn, dấu trên đầu người đặt như cũ. Muốn biết độ cao thật thì gọi `relief.h(x, z)`; `relief.slope`, `relief.grade`, `relief.steep` cho độ dốc và chỗ không đi qua được (`src/map/relief.js`).
 - `src/map/highland.js` nặn đất và gọi `rings.js` đúng một lần (cờ `cao: 2` trong `settle.js`): đọc biển, sông, đường, thành phố, cầu, trường đua rồi chọn bậc cho từng khu. Bản đồ kèm game được nặn sẵn lúc `npm run build`; bản nháp trong F2 nặn khi mở lần đầu rồi cất lại. Bản nháp nặn theo cách cũ (`cao: 1`) được nặn lại: đồi tự đắp và mỏm ngắm cảnh giữ nguyên, nét cọ "Cao độ" thì mất. Sửa cách nặn thì tăng `LIFT` trong `worldMap.js`.
 - Dữ liệu nằm ở khoá JSON `relief`, lưới 4 m. Mỗi nút có bậc `F`, độ gắt của sườn `E` và hai phần bù cho bậc chẵn, bậc lẻ; `keep()` đặt một nút về đúng độ cao cần có mà không làm gồ chỗ bên cạnh.
 - Lối leo là vật thường của F2: `xây:bậc đá`, `xây:đường dốc` (`src/map/climb.js`). Đặt lên vách thì vách tự khoét vừa khít; dời đi thì vách liền lại.
 - Các mỏm ngắm cảnh (`src/map/summits.js`): mỗi mỏm có một việc để lên, chẳng hạn mở khoá các biển gỗ dịch chuyển nhìn thấy từ trên đó, hay lấy đồ. Hải đăng Chương 2 (`xây:hải đăng lớn`, cao 24 m) đứng trên vách sát biển; cổng, bệ đá, người quanh chân tháp lùi ra theo `Chapter2.wide`. Không nhiệm vụ nào bắt phải leo mỏm.
 - F2, tab "Cao độ" (`src/editor/heightTab.js`): nâng, hạ, san bằng, dựng vách, làm thoải, tính theo tầng.
-- Máy quay ngẩng lên khi có vách ngay phía nam Kael (`Chapter1.rise`). Vách quay lưng về máy quay thì vẽ như cỏ (`bend_away`). Vách đứng của đất nay chỉ còn ở các mỏm ngắm cảnh.
+- Máy quay ngẩng lên khi có vách ngay phía nam Kael (`Chapter1.rise`). Vách quay lưng về máy quay thì vẽ như cỏ (`bend_away`). Vách đứng của đất có ở các mỏm ngắm cảnh và mọi khấc.
 - Vật mới: vật cứng được nâng nguyên khối theo chỗ đặt, còn tấm trải (đường, rào, bóng) uốn theo đất. Thử vật mới trên một sườn dốc trước khi dùng rộng.
 
 ### Chi tiết trên đồi, vách
 - Đồ bám vách (`src/map/crags.js`): dây leo, rễ, rêu rủ từ mép; đá nhô, thông lùn, nấm, tổ chim, tinh thể, hang nhỏ mọc từ mặt vách; bụi và đá ở chân, ở mép. Có trên cả đồi đắp lẫn vách cao nguyên. Như lớp hoa cỏ, nó không ghi vào bản đồ mà tự mọc theo hình vách, nên đắp đồi hay sửa cao độ trong F2 thì mọc lại theo. Hình vẽ bằng `tools/gen_cliff.py`.
 - Cảnh trên đồi (`src/map/knolls.js`, cờ `doi` trong `settle.js`): mỗi đỉnh đồi một cảnh trong `TOPS` (tháp canh, trại thợ săn, vòng đá, gốc anh đào…), cây trên thềm, đá tảng dưới chân đồi và chân vách. Đặt một lần vào chỗ trống, chừa đường, nước, chỗ ra quái, lối leo và thành phố; sau đó là vật bình thường của F2.
+
+## Lửa, khói, sương, vật bay trong không khí
+
+- `src/engine/air.js`: ngọn lửa, tia lửa, khói lửa trại, khói ống khói, bụi nước chân thác. Vẽ hết bằng shader và nằm ngay trong hình của vật: hàm dựng vật gọi `k.fire()`, `k.chimney()` hoặc `k.air(kind, x, y, z, s)` là có, kể cả vật do sự kiện dọc đường hay F2 đặt. Thành phố (`src/city/`) có khói lửa riêng trong `city/fx.js`.
+- `src/map/ambience.js`: những thứ quanh Kael. Sương theo giờ (`mistAt`: đỉnh lúc 5 giờ 30, tối lảng bảng, sau mưa thêm) nhân với chỗ (`damping`: nước, rừng, nghĩa địa; Blackmist có cả ban ngày); đom đóm đêm, lá rơi trong rừng, bươm bướm ban ngày; vòng nước và cá quẫy; bụi chân khi chạy trên đất khô. Gió, mưa lấy từ `weather.js`.
+- Sương loãng đi quanh Kael để không che nhân vật, và tắt trong F2. Lúc chụp bản đồ (`uChart`) thì mọi thứ này ẩn.
 
 ## Câu đố thắp nến (Hầm Mộ Tầng Một)
 

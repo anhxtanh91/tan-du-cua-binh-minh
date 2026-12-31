@@ -8,6 +8,7 @@ import { inlet, seaside } from './south.js';
 import { COAST } from './frontier.js';
 import { BARE, CELL, coat, cover } from './terrain.js';
 import { curve } from './turn.js';
+import { brooks } from './vale.js';
 import { BLACK, FIRST_PHOTONIC } from './zones.js';
 
 const ROAD = 1, SAND = 3, SLOPE = 36;      // SLOPE: lòng và bờ sông dốc bao nhiêu cm mỗi mét
@@ -65,7 +66,7 @@ export function settleRivers(d) {
     if (e[2] <= D || e[4] >= 999 || (D >= 0 && c < 0.02)) return;
     at.set(n, [ix, iz, D, 0, D < -low ? low : -1, write(coat(D < -low ? BARE : read(e[5]), SAND, c))]);
   };
-  for (const { l } of COURSES) along(l, 5, (i) => l[i][2], (n, ix, iz, u, i, t) => {
+  for (const { l } of [...COURSES, ...brooks(d)]) along(l, 5, (i) => l[i][2], (n, ix, iz, u, i, t) => {
     const mix = (k) => l[i - 1][k] * (1 - t) + l[i][k] * t;
     water(n, ix, iz, u + wobble(ix * CELL, iz * CELL), Math.round(mix(3)), 32 + 9 * mix(2));      // khúc rộng thì sâu hơn
   });

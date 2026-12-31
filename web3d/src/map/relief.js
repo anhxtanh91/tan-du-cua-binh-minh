@@ -9,11 +9,21 @@ export const TIER = 1.4, TALL = 3 * TIER, STEP = 4;
 export const X0 = -416, Z0 = -2016, W = 1038, H = 561, GRID = [X0, Z0, STEP, W, H];
 /** Lưới lúc chạy: nửa bước, các nút chẵn trùng với lưới gốc. */
 export const FINE = 2, W2 = W * 2 - 1, H2 = H * 2 - 1;
+/** E từ 1 trở lên: khấc chia từng tầng đồi, giữa hai khấc là thềm cỏ; thềm càng rộng thì E càng lớn để vách vẫn mỏng (ledges.js, grain). E từ 0,5 (dốc) lên 1 thì khấc nhô dần ra khỏi mặt dốc. RUNG: hai khấc cách nhau bao nhiêu phần bậc, RISER: nửa bề dày vách khi E = 1. */
+export const RUNG = 0.32, RISER = 0.04;
 /** Dốc hơn chừng này thì không đi được. */
 export const CLIFF = 0.95;
 const N = W * H, M = W2 * H2, half = THREE.DataUtils.toHalfFloat, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+/** Phần đã leo (0..1) của bước nhảy cao `drop` mét, ở quãng t giữa hai bậc. */
+function rise(t, e, drop) {
+  const g = Math.min(e, 0.5), one = smooth((t - 0.5 + g) / (2 * g)), w = clamp((e - 0.5) * 2, 0, 1), k = Math.max(1, Math.round(drop / TIER));
+  if (w <= 0) return one;
+  const x = clamp((t - 0.5) / RUNG + k / 2, 0, k - 0.001), i = Math.floor(x), r = RISER / RUNG / (1 + 4 * Math.max(0, e - 1));
+  return one + ((i + smooth((x - i - 0.5 + r) / (2 * r))) / k - one) * w;
+}
 /** Độ cao từ bốn số f, e, u, v của một điểm. */
-export const height = (f, e, u, v) => { const n = Math.floor(f), t = clamp((f - n - 0.5 + e) / (2 * e), 0, 1), s = t * t * (3 - 2 * t), odd = n & 1; return TALL * (n + s) + (odd ? v + (u - v) * s : u + (v - u) * s); };
+export const height = (f, e, u, v) => { const n = Math.floor(f), odd = n & 1, s = rise(f - n, e, Math.abs(TALL + (odd ? u - v : v - u))); return TALL * (n + s) + (odd ? v + (u - v) * s : u + (v - u) * s); };
 /** Đặt nút k (lưới rộng w) về đúng độ cao y mà giữ nguyên bậc F: phần bù của cả hai bậc kề nhau cùng cho ra y, nên nội suy sang nút bên cạnh không gồ lên. Trả về [f, e, u, v]. */
 export function keep(F, E, k, w, y) {
   const f = F[k], m = Math.round(f);
@@ -101,16 +111,18 @@ class Relief {
   /** Ô vuông cạnh s góc (x, z): 0 phẳng lì, 1 dốc êm, 2 có vách. */
   rough(x, z, s) {
     const { F, E, U, V } = this, i0 = clamp(Math.floor((x - X0) / STEP), 0, W - 1), i1 = clamp(Math.ceil((x + s - X0) / STEP), 0, W - 1), j0 = clamp(Math.floor((z - Z0) / STEP), 0, H - 1), j1 = clamp(Math.ceil((z + s - Z0) / STEP), 0, H - 1);
-    let f0 = 1e9, f1 = -1e9, u0 = 1e9, u1 = -1e9, e = 1;
-    for (let j = j0; j <= j1; j++) for (let k = j * W + i0; k <= j * W + i1; k++) { const f = F[k], u = U[k]; if (f < f0) f0 = f; if (f > f1) f1 = f; const v = V[k]; if (u < u0) u0 = u; if (v < u0) u0 = v; if (u > u1) u1 = u; if (v > u1) u1 = v; if (E[k] < e) e = E[k]; }
+    let f0 = 1e9, f1 = -1e9, u0 = 1e9, u1 = -1e9, e = 1, top = 0;
+    for (let j = j0; j <= j1; j++) for (let k = j * W + i0; k <= j * W + i1; k++) { const f = F[k], u = U[k]; if (f < f0) f0 = f; if (f > f1) f1 = f; const v = V[k]; if (u < u0) u0 = u; if (v < u0) u0 = v; if (u > u1) u1 = u; if (v > u1) u1 = v; if (E[k] < e) e = E[k]; if (E[k] > top) top = E[k]; }
     if (f1 - f0 < 0.004 && u1 - u0 < 0.004) return 0;
-    return (Math.floor(f0 - 0.5) !== Math.floor(f1 - 0.5) && e < 0.3) || this.cuts.some(({ box: b }) => b[2] > x && b[0] < x + s && b[3] > z && b[1] < z + s) ? 2 : 1;
+    return top > 0.55 || (Math.floor(f0 - 0.5) !== Math.floor(f1 - 0.5) && e < 0.3) || this.cuts.some(({ box: b }) => b[2] > x && b[0] < x + s && b[3] > z && b[1] < z + s) ? 2 : 1;
   }
   slope(x, z, r = 0.3) { return Math.hypot(this.h(x + r, z) - this.h(x - r, z), this.h(x, z + r) - this.h(x, z - r)) / (2 * r); }
   /** Đi theo hướng (dx, dz) thì đang lên dốc (dương) hay xuống dốc (âm) bao nhiêu mét mỗi mét. */
   grade(x, z, dx, dz) { return this.at[1] ? (this.h(x + dx * 1.5, z + dz * 1.5) - this.h(x - dx * 1.5, z - dz * 1.5)) / 3 : 0; }
   /** Vách đứng, không bước qua được. */
   steep(x, z) { return this.at[1] > 0 && this.slope(x, z) > CLIFF; }
+  /** Có vách chạy qua ô vuông cạnh s tâm (x, z) không: dò dọc hai trục, đủ dày để không lọt qua gờ giữa hai tầng khấc. */
+  wall(x, z, s = FINE) { for (let t = -s / 2; t <= s / 2; t += 0.25) if (this.steep(x + t, z) || this.steep(x, z + t)) return true; return false; }
   /** Chỗ này trong khung hình được nâng lên bao nhiêu. */
   lift(x, z) { return this.at[1] === 1 ? this.h(x, z) - this.at[0] : 0; }
   /** Khoảng độ cao trong ô vuông tâm (x, z) nửa cạnh r: [thấp nhất, cao nhất]. */

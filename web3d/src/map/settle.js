@@ -15,6 +15,7 @@ import { loadSpots } from './spots.js';
 import { dropStray } from './strayRoad.js';
 import { TOWNS, settleTowns } from './towns.js';
 import { settleRivers } from './rivers.js';
+import { settleVale } from './vale.js';
 import { unflipLand } from './villageLand.js';
 import { settleBands } from './warbands.js';
 import { loadZones } from './zones.js';
@@ -44,6 +45,7 @@ export function settleMap(d, base) {
   if (!d.gates) d = settleGates(d);
   if (!d.isles) d = settleIsles(d);
   if (redraw) { d = settleRivers(d); loadZones(d.zones, d.song); }
+  if (redraw) d = settleVale(d);
   if (!(d.cao >= 2)) d = settleRelief(d, lift.ready ?? (lift.made = plan(d)));
   if (!d.doi) d = settleKnolls(d);
   return { ...d, ...DONE };

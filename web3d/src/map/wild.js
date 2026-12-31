@@ -10,6 +10,7 @@ import { LAND, inCore } from './frontier.js';
 import { CELL } from './terrain.js';
 import { BEACH } from './sea.js';
 import { PLANS, within } from './towns.js';
+import { shade } from './vale.js';
 import { isStage } from '../ch2/places.js';
 import { inXom } from './hamlets.js';
 import { HERDS, RARES, byStable, inYard } from '../horse/data.js';
@@ -23,7 +24,7 @@ const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))
 const inside = (x, z, [x0, z0, x1, z1], r) => ramp(0, r, x - x0) * ramp(0, r, x1 - x) * ramp(0, r, z - z0) * ramp(0, r, z1 - z);
 const BLACKMIST = [-260, -1680, 620, -760], PLAIN = [560, -1000, 1300, 60];
 /** Rừng dày bao nhiêu ở (x, z), 0 là đồng cỏ, 1 là rừng rậm. */
-export const wood = (x, z) => ramp(0.5, 0.63, 0.62 * noise(x, z, 150, 1) + 0.38 * noise(x, z, 47, 2) + 0.15 * inside(x, z, BLACKMIST, 160) - 0.11 * inside(x, z, PLAIN, 200) + 0.1 * ramp(-1350, -1750, z));
+export const wood = (x, z) => ramp(0.5, 0.63, 0.62 * noise(x, z, 150, 1) + 0.38 * noise(x, z, 47, 2) + 0.15 * inside(x, z, BLACKMIST, 160) - 0.11 * inside(x, z, PLAIN, 200) + 0.1 * ramp(-1350, -1750, z) + 0.22 * shade(x, z));
 
 /** Đồng cỏ của các bầy ngựa hoang, chỗ ngựa hiếm hay về, lòng các trường đua, khu chuồng ngựa và chỗ diễn cảnh Chương 2: chỉ có cỏ hoa, không có cây to che mắt. */
 const openField = (x, z) => HERDS.some((h) => Math.hypot(h.x - x, h.z - z) < 25) || RARES.some((h) => h.spots.some(([u, v]) => Math.hypot(u - x, v - z) < 16)) || inYard(x, z, 3) || byStable(x, z, 3) || isStage(x, z);

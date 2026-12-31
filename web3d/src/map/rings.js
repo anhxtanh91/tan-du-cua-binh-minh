@@ -7,7 +7,7 @@ import { nearest as around, clamp, hash, noise, soft } from './field.js';
 import { COAST, CORE } from './frontier.js';
 import { HAMLETS, LAIRS } from './realm.js';
 import { ROADS } from './roads.js';
-import { H, H2, W, W2, X0, Z0 } from './relief.js';
+import { H, H2, W, W2, X0, Z0, relief } from './relief.js';
 import { inlet, seaside } from './south.js';
 import { PLANS } from './towns.js';
 
@@ -168,7 +168,7 @@ export function layout(d, G) {
  * Đắp đồi dọc ranh giữa các khu. climbs: lối leo {x, z, r}, trails: đường mòn lên mỏm, views: mỏm cao {x, z, r}. Trả về các đoạn [iz, ix, số đỉnh, số tầng, 0] trên lưới 0,5 m
  * và shut: những khu cuối cùng vẫn không có đường tới (phải là rỗng).
  */
-export function belts(L, d, { climbs, trails, views }) {
+export function belts(L, d, { climbs, trails, views, shelf }) {
   const { M, lab, gates, lanes, busy, damp, dist } = L, { road, hill, rock, sea, wet, keep } = M, wall = (k) => sea[k] || wet[k];
   const rim = new Uint8Array(N), ours = (x, z) => !home(x, z - 3);
   for (let k = W2; k < N - W2; k++) if (lab[k]) for (const o of [1, W2]) if (lab[k + o] && lab[k + o] !== lab[k]) rim[k] = rim[k + o] = 1;
@@ -188,9 +188,14 @@ export function belts(L, d, { climbs, trails, views }) {
   for (const v of views) disc(v.x, v.z, v.r + 12, (k, e) => { if (e < v.r + 9) open[k] = Math.min(open[k], 1); });
   const seen = new Uint8Array(N), near2 = near((k) => keep[k]).d, door = new Float32Array(N).fill(99);
   for (const g of gates) disc(g.x, g.z, 14, (k, e) => { door[k] = Math.min(door[k], e); });
-  const room = (k) => Math.min(lane[k] - 2.9, damp[k] - 1.6, open[k] - 3.4, old[k] - 1.2, 3.4 - stone[k]);
+  // mép các mặt bằng cao (terraces.js): vách đã ngăn hai khu rồi nên không đắp đồi ở đó nữa
+  const cliff = new Uint8Array(N), step = new Float32Array(N).fill(99);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const q = j * W + i, s = shelf.S[q]; if (s < -98) continue; for (const o of [0, 1, W2, W2 + 1]) { const k = j * 2 * W2 + i * 2 + o; step[k] = Math.abs(s) - shelf.R[q] - (s > 0 ? 8 : 10); } }
+  for (let k = 0; k < N; k++) if (step[k] < 99) cliff[k] = relief.wall(X(k), Z(k)) ? 1 : 0;
+  const room = (k) => Math.min(step[k], lane[k] - 2.9, damp[k] - 1.6, open[k] - 3.4, old[k] - 1.2, 3.4 - stone[k]);
   const free = new Uint8Array(N), got = new Uint8Array(N);
   let shut = [];
+  const breach = [];      // chỗ lối phải xuyên qua khấc: highland.js nặn lại, mở một con dốc ở đó
   for (let turn = 0; turn < 4; turn++) {
     for (let k = 0; k < N; k++) {
       const x = X(k), z = Z(k);
@@ -205,7 +210,7 @@ export function belts(L, d, { climbs, trails, views }) {
     for (let k = 0; k < N; k++) if (rim[k] && F[k] < 1 && !wall(k) && ours(X(k), Z(k)) && lane[k] > 2.9 && open[k] > 3.6 && !hill[k] && !rock[k]) plug.push(k);
     for (const k of plug) disc(X(k), Z(k), 5, (c, e) => { if (!wall(c)) F[c] = Math.max(F[c], Math.min(4.2 - e, room(c), keep[c] ? -1 : near2[c] + 0.4)); });
     // ------------------------------------------------ mọi khu còn tới được không: loang trên lưới 2 m
-    for (let k = 0; k < N; k++) free[k] = !wall(k) && !rock[k] && !hill[k] && F[k] < 0.4 ? 1 : 0;
+    for (let k = 0; k < N; k++) free[k] = !wall(k) && !rock[k] && !hill[k] && !cliff[k] && F[k] < 0.4 ? 1 : 0;
     for (const o of d.objects ?? []) if (/cầu (đá|gỗ|gãy)|cầu/.test(o.p)) disc(o.x, o.z, 13 * Math.max(1, o.s ?? 1), (k) => { if (!rock[k] && F[k] < 0.4) free[k] = 1; });
     got.fill(0);
     const list = [cell(43, -100)]; got[list[0]] = 1;
@@ -214,14 +219,16 @@ export function belts(L, d, { climbs, trails, views }) {
     shut = [];
     for (let k = 0; k < N; k++) if (free[k] && lab[k]) { all[lab[k]]++; in_[lab[k]] += got[k]; }
     for (let i = 1; i < all.length; i++) if (all[i] > 60 && in_[i] < all[i] * 0.5) shut.push(i);
-    if (!shut.length) break;
+    // cả những mảng lớn bị khấc cắt rời khỏi phần còn lại của khu
+    const cutoff = [], went = new Uint8Array(N);
+    for (let k = 0; k < N; k++) if (free[k] && !got[k] && !went[k] && lab[k]) { const c = [k]; went[k] = 1; for (let q = 0; q < c.length; q++) for (const o of FOUR) { const n = c[q] + o; if (free[n] && !went[n] && lab[n]) { went[n] = 1; c.push(n); } } if (c.length > 80) cutoff.push(c); }
+    if (!shut.length && !cutoff.length) break;
     // khu còn kín: tìm lối ngắn nhất ra chỗ đã tới được, xuyên qua đồi chứ không qua nước, núi, rồi mở khe ở đó
-    for (const id of shut) {
-      const from = new Map(), done = new Set(); let l = [];
-      for (let k = 0; k < N; k++) if (lab[k] === id && free[k] && !got[k] && !done.has(k)) { const c = [k]; done.add(k); for (let q = 0; q < c.length; q++) for (const o of FOUR) { const n = c[q] + o; if (free[n] && !done.has(n)) { done.add(n); c.push(n); } } if (c.length > l.length) l = c; }
+    for (let l of cutoff.sort((a, b) => b.length - a.length)) {
+      const from = new Map();
       for (const k of l) from.set(k, -1);
       for (let q = 0; q < l.length; q++) {
-        if (got[l[q]]) { for (let k = l[q]; k >= 0 && lab[k] !== undefined; k = from.get(k)) disc(X(k), Z(k), 5, (c, e) => { open[c] = Math.min(open[c], e); }); break; }
+        if (got[l[q]]) { for (let k = l[q]; k >= 0 && lab[k] !== undefined; k = from.get(k)) { if (cliff[k] && !breach.some((b) => Math.hypot(b.x - X(k), b.z - Z(k)) < 16)) breach.push({ x: X(k), z: Z(k) }); disc(X(k), Z(k), 5, (c, e) => { open[c] = Math.min(open[c], e); }); } break; }
         for (const o of FOUR) { const n = l[q] + o; if (n > W2 && n < N - W2 && !wall(n) && !rock[n] && !hill[n] && !from.has(n)) { from.set(n, l[q]); l.push(n); } }
       }
     }
@@ -252,5 +259,5 @@ export function belts(L, d, { climbs, trails, views }) {
     if (k < 0 || F[k] < 1.7 || (F[k] > 2 && F[k] < 3.3) || door[k] < 12 || hash(i, j, 63) > 0.8 * soft(0.34, 0.6, noise(u, w, 34, 12))) continue;
     trees.push({ p: PINES[Math.floor(hash(i, j, 64) * PINES.length)], x: Math.round(u * 100) / 100, z: Math.round(w * 100) / 100, g: 0, dy: 0, r: 0, s: Math.round((0.8 + hash(i, j, 65) * 0.35) * 100) / 100 });
   }
-  return { hills: hills.flat(), trees, shut, F, free, open, door, count: hills.reduce((s, r) => s + r[2], 0) };
+  return { hills: hills.flat(), trees, shut, breach, F, free, open, door, count: hills.reduce((s, r) => s + r[2], 0) };
 }
