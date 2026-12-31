@@ -534,6 +534,7 @@ export class Editor {
     ch.weather.update(dt, mid, true, true);
     ch.towns.survey(mid, this.clock);
     ch.light(true, mid, lights);
+    ch.ambience.update(dt, mid, true, true);
     ch.fog.density *= 0.35 * Math.min(1, 60 / this.pos.y) ** 1.5;
     const u = ch.g.post.uniforms;
     u.dof_strength.value = 0; u.vignette_strength.value = 0;

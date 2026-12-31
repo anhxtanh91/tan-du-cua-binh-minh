@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { seeThrough } from '../bake.js';
 import { wantSoi } from '../engine/soi.js';
 import { shared, tex } from '../materials.js';
+import { airMeshes } from '../engine/air.js';
 import { townTex } from './townTex.js';
 
 export const TOWN = 'xây:';
@@ -38,7 +39,7 @@ const WHITE = new THREE.Color(1, 1, 1);
 /** Bộ dựng: gom các khối theo vật liệu, có chồng ma trận để đặt từng cụm. */
 export class Kit {
   // float: true là nổi ngang mực nước, số lẻ là nổi cao hơn chừng đó mét
-  constructor() { this.parts = new Map(); this.M = new THREE.Matrix4(); this.cols = []; this.lights = []; this.span = 0; this.bridge = this.float = false; this.spins = []; this.decks = []; }
+  constructor() { this.parts = new Map(); this.M = new THREE.Matrix4(); this.cols = []; this.lights = []; this.span = 0; this.bridge = this.float = false; this.spins = []; this.decks = []; this.airs = []; }
   /** Khai báo mặt sàn: đồ đặt trong F2 tự đứng lên trên (map/worldMap.js). */
   floor(x, z, w, d, y) { this.decks.push({ inv: this.M.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)).invert(), M: this.M.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)), w: w / 2, d: d / 2 }); }
   at(x, y, z, ry, f) { const old = this.M.clone(); this.M.multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)); f(); this.M.copy(old); }
@@ -112,8 +113,10 @@ export class Kit {
     });
     this.box(cap ?? mat, x, y + h + 0.02, z, len + ends * 2 + 0.06, 0.16, 0.26, { t: 0.72 });
   }
+  /** Lửa, khói gắn vào vật (engine/air.js). */
+  air(kind, x, y, z, s = 1) { this.airs.push({ kind, p: new THREE.Vector3(x, y, z).applyMatrix4(this.M), s }); }
   build() {
-    const meshes = [...this.parts].map(([name, list]) => {
+    const air = airMeshes(this.airs), meshes = [...this.parts].filter(([name]) => name !== 'fire').map(([name, list]) => {
       const g = mergeGeometries(list.map((q) => { for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv', 'color', 'pin'].includes(k)) q.deleteAttribute(k); return q; }));
       return { g, m: material(name), flat: CUTOUT.has(name) };
     });
@@ -126,8 +129,10 @@ export class Kit {
         rot.children[0].onBeforeRender = () => { rot.rotation.z = shared.uTime.value * speed; };
         grp.add(hub.add(rot));
       }
+      air?.(grp);
       return grp;
     };
+    for (const { n } of this.lights) if (n.fire) { n.e *= 1.5; n.r += 2; }      // ngoài đồng tối hơn trong phố
     for (const { q, M } of this.spins) box.union(q.box.clone().applyMatrix4(M));
     return { make, sprite: false, face: !!this.face, span: this.span, bridge: this.bridge, float: this.float, drape: this.drape, decks: this.decks.length ? this.decks : null, lights: this.lights, cols: this.cols, box };
   }
@@ -174,7 +179,7 @@ export class Kit {
     if (light) this.lights.push({ n: { col: [1, 0.76, 0.45, 1], e: 1.4, r: 5, att: 1 }, p: new THREE.Vector3(x, y + 0.2, z + 0.5).applyMatrix4(this.M) });
   }
   barrel(x, z, s = 1) { this.rod('plank', x, 0, z, 0.27 * s, 0.38 * s, { top: 0.33 * s, n: 10 }); this.rod('plank', x, 0.38 * s, z, 0.33 * s, 0.38 * s, { top: 0.27 * s, n: 10 }); for (const y of [0.1, 0.36, 0.6]) this.rod(IRON, x, y * s, z, 0.335 * s - Math.abs(y - 0.36) * 0.14, 0.05 * s, { n: 10 }); }
-  chimney(x, y, z, h) { this.box('rock', x, y, z, 0.6, h, 0.55, { t: 0.95 }); this.box('rock', x, y + h, z, 0.76, 0.14, 0.7, { t: 0.8 }); for (const s of [-1, 1]) this.rod('tile', x + s * 0.15, y + h + 0.14, z, 0.1, 0.26, { n: 6, t: 0.8 }); }
+  chimney(x, y, z, h) { this.air('bếp', x, y + h + 0.4, z); this.box('rock', x, y, z, 0.6, h, 0.55, { t: 0.95 }); this.box('rock', x, y + h, z, 0.76, 0.14, 0.7, { t: 0.8 }); for (const s of [-1, 1]) this.rod('tile', x + s * 0.15, y + h + 0.14, z, 0.1, 0.26, { n: 6, t: 0.8 }); }
   /** Cửa sổ mái: hộp nhỏ có mái hai dốc quay ra trước. */
   dormer(x, y, z, wall, roof, d = 1) {
     this.box(wall, x, y, z - d / 2, 0.92, 0.95, d);

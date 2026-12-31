@@ -2,6 +2,7 @@
 // Hình thác nằm ngay trong mã vật "thác:rộng|t,y;t,y…" (t: khoảng cách ra trước miệng thác, y: độ cao so với chân) nên lưu, dời, nhân đôi như mọi vật.
 import * as THREE from 'three';
 import { customLambert } from '../bake.js';
+import { airMeshes } from '../engine/air.js';
 
 export const FALL = 'thác';
 export const FALL_W = 2.4;
@@ -121,13 +122,14 @@ export function buildFall(id) {
   g.setIndex(idx);
   g.computeVertexNormals();
   g.computeBoundingBox();
-  const end = pts.at(-1)[0];
+  const end = pts.at(-1)[0], air = airMeshes([{ kind: 'thác', p: new THREE.Vector3(0, 0, end + 0.2), s: w * 0.62 }]);
   const make = () => {
     const grp = new THREE.Group(), add = (geo, mat, order) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = order; grp.add(m); return m; };
     add(g, M.sheet, 2);
     const ring = add(new THREE.PlaneGeometry(w * 1.7, w * 1.15).rotateX(-Math.PI / 2), M.splash, 1);
     ring.position.set(0, 0.06, end + w * 0.12);
     for (let i = 0; i < 5; i++) { const r = w * (0.16 + 0.03 * ((i * 2) % 5)), m = add(new THREE.SphereGeometry(r, 10, 6), M.mist, 3); m.scale.y = 0.75; m.position.set((i - 2) * w * 0.2, 0.05, end + 0.12 + 0.12 * (i % 2)); }
+    air(grp);
     return grp;
   };
   return { make, sprite: false, span: 0, lights: [], cols: [], box: g.boundingBox.clone(), fall: true };
