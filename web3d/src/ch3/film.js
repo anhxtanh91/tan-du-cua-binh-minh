@@ -20,6 +20,12 @@ const EASE = {
 const STAGE_OFFSET = {
   elf_library: [0, 4.5, 10.6],
   elf_throne: [0, 6.0, 12.4],
+  dl_hall: [0, 5.4, 10.8],
+  dl_inn: [0, 5.6, 11.0],
+  dl_manor: [0, 4.6, 9.2],
+  dl_guard: [0, 4.8, 9.6],
+  dl_forge: [0, 5.0, 9.8],
+  dl_vault: [0, 6.0, 11.8],
   village: [0, 6.1, 15.3],
   default: [0, 6.0, 12.4],
 };

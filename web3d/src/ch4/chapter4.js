@@ -30,7 +30,7 @@ function gossip() {
 export class Chapter4 extends Chapter2 {
   constructor(ch) {
     super(ch, { tag: 'ch4', note: 'Chương 4', names: NAMES, main: [...TOWN_CAST, ...END_CAST], side: [...SONG_CAST, ...FENCE_CAST], things: [...TOWN_THINGS, ...END_THINGS, ...SONG_THINGS, ...FENCE_THINGS], pieces: PIECE4, rooms: ROOMS4 });
-    this.film = new Film(this); this.eater = new EaterFight(this);
+    this.film = new Film(this, { fixed: true }); this.eater = new EaterFight(this);
   }
   opened() { return opened4(); }
   anchor() { const t = this.site = this.ch.map.towns.find((q) => q.id === 'dawnlight') ?? { x: 308, z: -379 }; return [t.x, t.z, ends4('rào')].join(); }

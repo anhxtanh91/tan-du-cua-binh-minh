@@ -30,10 +30,10 @@ const pia = (c) => c.scene(async () => {
   if (k === 1) return c.say([PI, 'Cây đàn đứt một dây. Mà nghe vẫn hay lắm ạ.']);
   let i;
   await c.play(c.city(-3.4, 9.6), async (f) => {
-    const p = f.take('pia'); f.kael(1.1, 0.9, -1, -0.6); f.face(p, 0.8, 0.6); const d = f.prop('đàn', 0.75, 0.62, 0.95); d.rotation.z = -0.9; f.view([1.9, 1.5, 3.6], [0.2, 0.8, 0.3]); await c.wait(1.4);
+    const p = f.take('pia'); f.kael(1.1, 0.9, -1, -0.6); f.face(p, 0.8, 0.6); const d = f.prop('đàn', 0.75, 0.62, 0.95); d.rotation.z = -0.9; f.shot([0.3, 0.85, 0.4], { zoom: 0.66 }); await c.wait(1.4);
     i = await c.ask('Đàn này của Lorcan. Giờ là của cháu.', 'Đừng hát bài đó nữa.');
-    if (i === 0) { d.position.x = p.x + 0.02; d.position.z = p.z + 0.26; d.position.y = f.o.y + 0.42; f.face(p, 0, 1); f.view([-1.4, 1.2, 2.9], [0, 0.65, 0.2]); for (let k = 0; k < 6; k++) { c.sfx('clang', -20, 2 + ([1, 1.12, 1.33, 1.12, 1.5, 0.75][k]) * 0.6); await c.wait(0.42); } const l = f.extra('maren', -2.8, 3.6, { dir: [1, -1] }); await f.walk(l, -1.6, 2.2, 1); f.view([1.6, 1.8, 4.8], [-0.7, 0.9, 0.9]); await c.wait(1.4); c.sfx('clang', -20, 2.6); f.face(p, 0.8, 0.5); await c.say([PI, 'Dây cứa tay đau quá. Nhưng cháu chơi tiếp nhé. Lorcan là ai hả chú?']); }
-    else { f.drop(d); f.face(p, 0, 1); f.view([-1.2, 1.3, 2.7], [0.1, 0.75, 0.2]); await c.wait(1.2); await c.say([PI, '...Bài nào ạ?']); await f.walk(p, -4.5, 1.4, 1.3); f.view([1.8, 2.2, 5], [0, 0.8, 0.4]); await c.wait(1.6); }      // đài phun lặng đi
+    if (i === 0) { d.position.x = p.x + 0.02; d.position.z = p.z + 0.26; d.position.y = f.o.y + 0.42; f.face(p, 0, 1); await f.focus([0.0, 0.75, 0.2], 0.8, 0.54); for (let k = 0; k < 6; k++) { c.sfx('clang', -20, 2 + ([1, 1.12, 1.33, 1.12, 1.5, 0.75][k]) * 0.6); await c.wait(0.42); } const l = f.extra('maren', -2.8, 3.6, { dir: [1, -1] }); await f.walk(l, -1.6, 2.2, 1); await f.focus([-0.5, 0.85, 1.0], 0.9, 0.72); await c.wait(1.2); c.sfx('clang', -20, 2.6); f.face(p, 0.8, 0.5); await c.say([PI, 'Dây cứa tay đau quá. Nhưng cháu chơi tiếp nhé. Lorcan là ai hả chú?']); }
+    else { f.drop(d); f.face(p, 0, 1); await f.focus([0.1, 0.8, 0.2], 0.8, 0.56); await c.wait(1.0); await c.say([PI, '...Bài nào ạ?']); await f.walk(p, -4.5, 1.4, 1.3); await f.focus([-0.8, 0.85, 0.6], 1.0, 0.76); await c.wait(1.4); }      // đài phun lặng đi
   });
   if (i === 0) S.take_item(LUTE); close4('hát', i ? 'SILENCED' : 'GIVEN'); c.gold(i ? 40 : 20); c.save(); c.h._toast('Hoàn thành: Bài Hát Không Ai Viết');
 });
@@ -63,7 +63,7 @@ const fergus = (c) => c.scene(async () => {
   let i;
   for (;;) {
     await c.play(c.city(...CAMP4), async (f) => {
-      const fe = f.take('fergus'); f.lamp(0, 0.9, 0.3, 2, 8, [1, 0.62, 0.3]); f.lie(fe); f.kael(0.6, 2, 0.9, -0.8); const ar = f.prop('tên giương', 1.5, 0.75, 0.75, 0.4); ar.rotation.x = 1; f.view([3.6, 1.7, 4.4], [1.2, 0.5, 0.8]); await c.wait(1.6); f.view([1.4, 1.1, 2.8], [1.6, 0.4, 0.8]); await c.wait(1);
+      const fe = f.take('fergus'); f.lamp(0, 0.9, 0.3, 2, 8, [1, 0.62, 0.3]); f.lie(fe, true, { blood: true, breathe: true }); f.kael(0.6, 2, 0.9, -0.8); const ar = f.prop('tên giương', 1.5, 0.75, 0.75, 0.4); ar.rotation.x = 1; f.shot([1.1, 0.65, 1.1], { zoom: 0.72, look: 'camp', instant: true }); await c.wait(1.4); await f.focus([1.5, 0.55, 0.85], 0.9, 0.52); await c.wait(0.9);
       i = await c.ask('Mở kho chung. Đưa hết vào trong.', 'Ở lại đây. Tôi canh tới sáng.');
       f.lie(fe, false);
     });
@@ -71,9 +71,9 @@ const fergus = (c) => c.scene(async () => {
     await c.say([HI, 'Mở kho thì được. Nhưng bột trong ấy là của cả trấn. Một trăm năm mươi vàng, tôi mới ăn nói được với hội đồng.'], [K, 'Tôi không có đủ.']);
   }
   if (i === 0) {
-    c.gold(-KHO); await c.play(c.city(0, -57), async (f) => { const hi = f.extra('guard2', 2, -0.6, { tint: TINT.hild, dir: [-0.4, -1] }); f.kael(-2.6, 0.8, 0.6, -1); f.view([3, 2.4, 8.4], [0, 1.3, -3]); f.lamp(0.6, 2, 0.6, 2, 9); const l = [['grandma', 0.4, -9], ['farmer', -0.5, -10], ['oldman1', 0.5, -11], ['lady', -0.4, -12], ['boy2', 0.4, -13]].map(([q, x, z]) => f.extra(q, x, z, { tint: [0.8, 0.77, 0.74], dir: [0, 1] })); await Promise.all(l.map((a, k) => f.walk(a, -0.5 + (k % 2) * 0.9, 3.6 - k * 1.1, 2))); await c.wait(0.4); f.face(hi, 0, -1); await c.say([HI, 'Nửa tháng lương của tôi đấy. Đi nhanh lên, đừng để ai đếm.']); });
+    c.gold(-KHO); await c.play(c.city(0, -57), async (f) => { const hi = f.extra('guard2', 2, -0.6, { tint: TINT.hild, dir: [-0.4, -1] }); f.kael(-2.6, 0.8, 0.6, -1); f.shot([0, 1.0, -2.0], { zoom: 0.92, look: 'night', instant: true }); f.lamp(0.6, 2, 0.6, 2, 9); const l = [['grandma', 0.4, -9], ['farmer', -0.5, -10], ['oldman1', 0.5, -11], ['lady', -0.4, -12], ['boy2', 0.4, -13]].map(([q, x, z]) => f.extra(q, x, z, { tint: [0.8, 0.77, 0.74], dir: [0, 1] })); await Promise.all(l.map((a, k) => f.walk(a, -0.5 + (k % 2) * 0.9, 3.6 - k * 1.1, 2))); await c.wait(0.4); f.face(hi, -1, 0.3); f.turn(1, -0.3); await f.focus([0.0, 1.0, 0.2], 0.9, 0.82); await c.say([HI, 'Nửa tháng lương của tôi đấy. Đi nhanh lên, đừng để ai đếm.']); });
   } else {
-    await c.black(() => c.h._set_clock(5.4 * 60)); await c.play(c.city(...CAMP4), async (f) => { const fe = f.take('fergus'); f.lie(fe); f.kael(0.4, 1.9, 1, -0.6); f.prop('giấy vò', 1.9, 0.03, 1.3).scale.setScalar(0.5); f.view([3.2, 1.5, 4], [1.2, 0.4, 0.8]); await c.wait(1.8); await f.pan([2.4, 0.8, 2.5], [1.8, 0.15, 1.1], 2.6); await c.wait(1.8); f.lie(fe, false); });      // tay còn nắm tờ đơn
+    await c.black(() => c.h._set_clock(5.4 * 60)); await c.play(c.city(...CAMP4), async (f) => { const fe = f.take('fergus'); f.lie(fe, true, { blood: true, breathe: false }); f.kael(0.4, 1.9, 1, -0.6); f.prop('giấy vò', 1.9, 0.03, 1.3).scale.setScalar(0.5); f.shot([1.1, 0.65, 1.1], { zoom: 0.72, look: 'dawn', instant: true }); await c.wait(1.6); await f.focus([1.8, 0.35, 1.1], 2.0, 0.46); await c.wait(1.6); f.lie(fe, false); });      // tay còn nắm tờ đơn
   }
   close4('rào', i ? 'WAITED' : 'OPENED'); c.gold(i ? 40 : 0); c.save(); c.h._toast('Hoàn thành: Hàng Người Ngoài Rào');
 });
