@@ -24,6 +24,7 @@ class Ally {
   update(dt) {
     const { a, b } = this;
     if (this.out > 0) { this.out -= dt; a.draw(0, true); if (a.node) { a.node._floor = false; a.node.rotation = new Vector3(-Math.PI / 2 + 0.30, 0, 0); } a.lift = 0.08; a.moving = false; if (this.out <= 0 && !this.dead) { this.hp = this.full; if (a.node) { a.node._floor = true; a.node.rotation = new Vector3(0, 0, 0); } a.lift = 0; } else if (this.dead) this.out = 9; return; }
+    if (this.acting) { a.draw(dt, true); return; }
     this.cd -= dt; const l = b.live, e = l.length && l.reduce((m, q) => (flat(q.global_position, a) < flat(m.global_position, a) ? q : m)), d = e ? flat(e.global_position, a) : 1e9;
     if (this.bow) { a.moving = false; if (e && d < 24) { a.look(e.global_position); if (this.cd < 0) { this.cd = this.every * rnd(0.85, 1.2); b.shot(this, e); } } }
     else if (e && d < 6.5 && Math.abs(e.position.z - (this.post.z - b.o.z)) < 7.5) {
@@ -294,28 +295,33 @@ export class Battle {
   }
   async help() {
     const { c } = this; this.loggers(); this.h._player.position.x = this.o.x - 3.2;
-    this.axemen.forEach((q, i) => { q.a.x = this.o.x + (i % 2 ? 1 : -1) * i * 0.7; q.a.z = this.o.z + 16 + i * 0.5; q.a.go(q.post.x, q.post.z); });
+    this.axemen.forEach((q, i) => { q.acting = true; q.a.x = this.o.x + (i % 2 ? 1 : -1) * i * 0.7; q.a.z = this.o.z + 16 + i * 0.5; q.a.go(q.post.x, q.post.z); });
     this.shot(V(-0.4, 1.3, 9.2), 1.18); this.drum(3);
-    await c.anim(2.4, () => { for (const q of this.axemen) { q.a.step(this.dt ?? 0.016); q.a.draw(this.dt ?? 0.016, true); } });
+    await c.anim(2.8, () => { for (const q of this.axemen) q.a.step(this.dt ?? 0.016); });
+    for (const q of this.axemen) { q.a.moving = false; q.a.goal = null; q.a.look(this.h._player.position); }
     await c.say([BERTRAM, 'Rìu thì chúng tôi có. Đứng đâu?'], ...(this.fate.axeHp < 100 ? [[SERA, 'Nửa số này đang sốt.'], [BERTRAM, 'Đánh cho chóng xong.']] : []), [LIOREN, 'Mấy người chặt cây!'], [BERTRAM, 'Ừ. Mai chửi.']);
+    for (const q of this.axemen) q.acting = false;
     await this.back(0.8);
   }
   async duelScene() {
     const { c, h, o, arena: A } = this; await this.drum(4, 0.48); await c.wait(0.6);
-    const boss = new Actor(h, { sheet: 'orc_chief', x: o.x, z: o.z - 30, zone: BRIDGE, speed: 3.3 }); boss.afloat = o.y;
+    const boss = new Actor(h, { sheet: 'orc_chief', x: o.x, z: o.z - 30, zone: BRIDGE, speed: 5.2 }); boss.afloat = o.y;
     boss.make = function () { Actor.prototype.make.call(this); Object.assign(this.spr, { vframes: 24, pixel_size: 0.0555 }); this.spr.offset = new Vector2(0, 33); };
-    this.folk = [boss]; const bert = this.axemen?.[0], p = h._player.position; p.x = o.x; p.z = o.z + 3;
+    this.folk = [boss]; const bert = this.axemen?.[0], p = h._player.position; p.x = o.x; p.z = o.z + 3; h._p_facing_vec = new Vector2(0, -1); h._p_dir_idx = h._vec_to_dir8(new Vector2(0, -1));
     this.shot(V(0, 2.0, -24), 1.25); boss.go(o.x, o.z - 9); A.U.uRoar.value = 0.5;
-    await this.focus(V(0, 1.7, -8.8), 4.0, 1.0);
-    this.ramp(A.U.uRoar, 0, 0.45); boss.dir = 0;
+    await this.focus(V(0, 1.7, -8.8), 4.1, 1.0);
+    this.ramp(A.U.uRoar, 0, 0.45); boss.goal = null; boss.moving = false; boss.x = o.x; boss.z = o.z - 9; boss.dir = 0;
     if (bert && !bert.dead) {
+      bert.acting = true; bert.out = 0; bert.a.goal = null; bert.a.moving = false; bert.a.dir = h._vec_to_dir8(new Vector2(0, -1));
       await c.say([BERTRAM, 'Con quái kia. Lại đây.'], [K, 'Bertram, đừng!']);
-      bert.a.go(o.x, o.z - 7.4); bert.out = 0;
-      await c.anim(1.5, () => { bert.a.step(this.dt ?? 0.016); bert.a.draw(this.dt ?? 0.016, true); });
+      const distB = Math.hypot(o.x - bert.a.x, (o.z - 7.4) - bert.a.z);
+      bert.a.speed = Math.max(3.6, distB / 1.5); bert.a.go(o.x, o.z - 7.4);
+      await c.anim(1.55, () => { bert.a.step(this.dt ?? 0.016); });
+      bert.a.goal = null; bert.a.moving = false; bert.a.dir = h._vec_to_dir8(new Vector2(0, -1));
       c.sfx('clang', 0, 0.42); filmSound('woodSlam', 0.95, 0.65); h._shake(0.38, 0.35);
       c.burst({ x: bert.a.x, y: o.y + 1.0, z: bert.a.z }, [0.85, 0.1, 0.08], 26, 3);
-      bert.dead = true; bert.out = 9;
       await this.collapseActor(bert.a, 0.78);
+      bert.dead = true; bert.out = 9; bert.acting = false;
       await c.say([BERTRAM, 'Bảo thằng bé... tôi đi kiếm củi.']);
     }
     this.focus(V(0, 1.8, -9.0), 0.7, 0.88);
@@ -338,11 +344,12 @@ export class Battle {
     for (const e of mob) { e.home = e.position.copy(); e.root_t = 0; }
     U.uMarch.value = 0; this.ramp(U.uRoar, 0, 0.3); this.ramp(U.uWind, 1, 1.0);
     filmSound('memory', 0.7, 0.78); await c.wait(1.6);
-    const k = this.king = new Actor(h, { sheet: 'elf_king', scale: 1.08, x: o.x, z: o.z + 17, zone: BRIDGE, speed: 1.6 }); k.afloat = o.y;
-    const p = h._player.position; p.x = o.x - 2.8; p.z = o.z + 9.5; this.sera.a.x = o.x + 3; this.sera.a.z = o.z + 10.2;
+    const k = this.king = new Actor(h, { sheet: 'elf_king', scale: 1.08, x: o.x, z: o.z + 17, zone: BRIDGE, speed: 2.0 }); k.afloat = o.y;
+    const p = h._player.position; p.x = o.x - 2.8; p.z = o.z + 9.5; h._p_facing_vec = new Vector2(2.8, -2.1); h._p_dir_idx = h._vec_to_dir8(h._p_facing_vec);
+    this.sera.acting = true; this.sera.a.x = o.x + 3; this.sera.a.z = o.z + 10.2; this.sera.a.dir = h._vec_to_dir8(new Vector2(-3, -2.8));
     k.go(o.x, o.z + 7.4); this.shot(V(0, 1.3, 10.8), 1.08);
-    await c.anim(4.8, () => { k.step(this.dt ?? 0.016); });
-    k.dir = h._vec_to_dir8(new Vector2(0, 1));
+    await c.anim(4.9, () => { k.step(this.dt ?? 0.016); });
+    k.goal = null; k.moving = false; k.z = o.z + 7.4; k.dir = h._vec_to_dir8(new Vector2(0, 1));
     await c.say([K, 'Nhà vua...'], [KING, 'Lùi ra sau ta.']);
     k.dir = h._vec_to_dir8(new Vector2(0, -1));
     this.focus(V(0, 1.4, 7.6), 0.7, 0.92); await c.wait(0.45);

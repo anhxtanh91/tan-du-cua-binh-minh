@@ -191,7 +191,7 @@ const comeHome = (c) => c.scene(async () => {
     f.focus([-0.8, 0.85, 6.8], 1.4, 1.04);
     await c.wait(1.1); await Promise.all([f.fade(fa, 0, 1.2), f.fade(g1, 0, 1.2), f.fade(g2, 0, 1.2)]); await Promise.allSettled(esc);
     f.look('dawn'); f.focus([0.4, 0.65, 0.9], 1.1, 0.82);
-    await f.walk(il, 1.1, 1.1, 1.0); f.kneel(il, true, { bow: 0.22 });
+    await f.walk(il, 1.1, 1.1, 1.0); f.face(il, -1, -0.45); f.kneel(il, true, { bow: 0.22 });
     f.sfx('thud', 0.55, 0.72); f.puff(0, 0.3, 0.6, [0.4, 0.3, 0.2], 14, 1.0); await c.wait(1.3); f.kneel(il, false);
     await c.say([IL, 'Người sống không cần cây.']);
   });

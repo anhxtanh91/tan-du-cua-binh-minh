@@ -188,8 +188,8 @@ async function oneMore(c, f) {
   f.focus([0.9, 0.95, -0.8], 2.0, 0.98); await f.walk(b, 2, -4.4, 2.5);
   f.focus([1.5, 0.8, 3.0], 0.9, 0.82); f.walk(kid, 1.2, 3.6, 1.5);
   for (let i = 0; i < 4; i++) { f.sfx('chop', 0.9, 0.86 + i * 0.04); f.shake(0.06, 0.2); await c.wait(0.68); }
-  await f.walk(kid, 1.45, 3.3, 1.2); f.face(kid, 1, -0.2);
-  f.kaelKneel(true);
+  await f.walk(kid, 1.45, 3.3, 1.2); f.face(kid, 1, -0.6);
+  f.turn(-1, 0.6); f.kaelKneel(true);
   const b2 = f.prop('bát cháo', 1.62, 0.56, 3.45); b2.scale.setScalar(0.62);
   f.sfx('thud', 0.22, 1.7); await c.wait(0.9); f.kaelKneel(false);
   // Cây cổ thụ đổ xuống: lá bạc phủ trắng cả khu trại
@@ -249,7 +249,7 @@ async function breakfast(c, f) {
   f.riseMotes(0, 0.4, z, '#ffe6aa', 18, 2.0);
   await f.focus([0.1, 0.9, z], 2.8, 0.78);
   for (let i = 0; i < 3; i++) { f.puff(0.55, 0.85, z + 0.2, [0.95, 0.92, 0.85], 4, 0.55); await c.wait(0.52); }
-  await f.walk(her, 0.72, z + 0.3, 0.4); f.nod(her, 0.55); await c.wait(0.8);
+  await f.nod(her, 0.65); await c.wait(0.8);
   await melt(c, f, [[her, 0.75, 0.9, z + 0.3, 1]], [1.15, 0.95, 0.65]);
   f.face(me, 0, 1); await c.wait(0.75);
   await melt(c, f, [[bowl, 0.55, 0.7, z + 0.2], [bed, 0, 0.5, z]], [1.05, 0.9, 0.68]);
@@ -356,7 +356,7 @@ async function warTable(c, f) {
     await c.say([SERA, 'Ta sẽ đứng ở rào.']);
   }
   f.focus([-0.2, 1.0, 1.8], 0.9, 0.88);
-  await f.walk(se, -0.5, 2.5, 1.45);
+  await f.walk(se, -0.5, 2.5, 1.45); f.face(se, -0.9, 0.5); f.turn(0.9, -0.5);
   await c.say([SERA, 'Thổi tù và. Chỉ đâu tên rơi xuống đó.']);
   return i;
 }
@@ -401,7 +401,7 @@ async function morning(c) {
       f.prop('rìu', -0.6, 0.04, -0.8, 0.5); f.sfx('thud', 0.65, 0.78); await c.wait(1.2);
       f.focus([-0.6, 0.5, -0.9], 0.7, 0.78); await c.wait(1.2);
       await c.say([KING, 'Khắc tên ông ta lên cột cầu.']);
-      f.kneel(el, false); f.walk(el, -2.7, -1.7, 1.0);
+      f.kneel(el, false); f.walk(el, -2.7, -1.7, 1.0).then(() => f.face(el, 0.8, 0.6));
     }
     if (left()) {
       f.focus([0.85, 0.8, -0.85], 0.8, 0.85);
@@ -410,7 +410,7 @@ async function morning(c) {
       f.look('blood'); f.focus([0.8, 0.45, -0.8], 0.7, 0.78); await c.wait(1.5);
       await c.say([LIOREN, 'Trên cờ của chúng.']);
       f.look('dawn'); f.focus([0.1, 1.05, -1.3], 0.8, 0.88); f.turn(-1, 0.4); await c.wait(1.3);
-      f.kneel(li, false); f.walk(li, 4, 0.2, 1.5);
+      f.kneel(li, false); f.walk(li, 4, 0.2, 1.5).then(() => f.face(li, -1, 0.2));
     }
     f.focus([0, 1.1, -2.2], 0.8, 0.84);
     const old1 = f.prop('thư', 0.3, 0.98, -2.5); old1.scale.setScalar(0.85); f.sfx('chime', 0.42, 1.0); await c.wait(0.8);
@@ -427,7 +427,7 @@ function farewell(c) {
     await c.film.play(c.city(99, 1.6), async (f) => {
       const se = f.take('farewell'), n = 13;
       const rows = Array.from({ length: n }, (_, i) => f.extra('aelion', -3.4 - Math.floor(i / 2) * 1.35, i % 2 ? 2.2 : -2, { tint: [[0.84, 1, 0.82], [0.92, 0.95, 1.05], [0.85, 0.9, 0.7]][i % 3], dir: [0, i % 2 ? -1 : 1] }));
-      f.deer(3.6, -1.4, 6); f.leaves(-1.2, 2.8, 0.2, 14, 3.0);
+      f.deer(3.6, -1.4, 2); f.leaves(-1.2, 2.8, 0.2, 14, 3.0);
       const at = [se.x, se.z]; se.x = f.o.x - 13; se.z = f.o.z; f.kael(2.8, 1.6, -1, -0.2);
       const wrap = f.prop('dây cung', -12.9, 0.14, 0.08, 0.2); wrap.scale.set(0.45, 1.1, 0.45);
       f.shot([-5.2, 1.0, 0.0], { look: 'dawn', zoom: 1.08 }); await c.wait(0.5);

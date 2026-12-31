@@ -131,6 +131,7 @@ async function confess(c, f) {
     e = f.extra('walker', 0.2, 10.2, { tint: [0.86, 1, 0.92], dir: [0, -1] });
     f.shot([0.1, 0.95, 4.4], { look: 'dusk', instant: true });
   });
+  c.folk(HOBART)?.look(e);
   f.focus([0.1, 0.95, 3.0], 3.4);
   await f.walk(e, 0.2, 3.4, 1.35);
   // hòn đá thật bay vút ra từ đám đông bên trái
@@ -174,14 +175,15 @@ const eiran = (c) => c.scene(async () => {
   if (n <= AT.lều) {
     await c.say([EIRAN, 'Thuốc nhuộm bên trái. Ném đá thì đứng xa ra.'], [K, 'Mũi tên trên cửa?'], [EIRAN, 'Bên ngoại ta. Vết than là bên nội.']);
     await c.film.play(HUT, async (f) => {
-      const e = f.take('eiran');
+      const e = f.take('eiran'), kp = c.h._player.position;
+      f.turn(e.x - kp.x, e.z - kp.z); e.look(kp);
       f.shot([0.7, 1.35, 1.8], { look: 'dusk', zoom: 0.78 });
       f.leaves(0.75, 2.2, 1.55, 6, 0.45);
       f.sfx('cloth', 0.35, 1.3); await c.wait(1.6);
       await f.focus([-1.1, 1.1, 1.6], 1.8, 0.82);
       await c.wait(0.7);
       await f.focus([0.7, 1.15, 2.8], 1.1, 0.9);
-      f.face(e, 1, 0.3); f.nod(e, 0.45); await c.wait(0.9); f.face(e, 0, 1); await c.wait(0.3);
+      e.look(kp); f.nod(e, 0.45); await c.wait(0.9);
     });
     await c.say([K, 'Đọc được không?'], [EIRAN, 'Bông lúa, cánh tay đen, lá bạc. Phải vào Sylvalen tìm người giữ sách.'], [K, 'Sương đóng kín rồi.']);
     if (n < AT.lều) return;
@@ -198,7 +200,7 @@ const eiran = (c) => c.scene(async () => {
     await c.say([EIRAN, named() ? 'Nhà Wim đi qua lúc sáng. Đừng bắt ta cảm ơn.' : 'Có dính bùn một chút.']);
     await c.film.play(HUT, async (f) => {
       const e = f.take('eiran'), q = [0.7, 3.4];
-      f.kael(1.9, 4.0, -1, -0.4); f.face(e, 0.6, 1);
+      f.kael(1.9, 4.0, -1, -0.5); f.face(e, 1, 0.5);
       f.shot([1.2, 1.0, 3.6], { look: old.arm ? 'blood' : 'silver', zoom: 0.86 });
       const shard = f.prop(old.arm ? 'mồi lửa tím' : 'mồi lửa', q[0] + 0.25, 0.96, q[1] + 0.16);
       f.lamp(q[0] + 0.25, 1.0, q[1] + 0.2, 2.2, 6, old.arm ? [0.75, 0.35, 1.0] : [0.75, 1.0, 0.9]);
@@ -211,9 +213,9 @@ const eiran = (c) => c.scene(async () => {
       f.riseMotes(q[0] + 0.25, 0.9, q[1] + 0.16, old.arm ? '#c88cff' : '#b8fff0', 14, 0.5);
       await c.anim(1.1, (u) => { shard.position.y = f.ground(q[0] + 0.25, q[1] + 0.16) + 0.96 + Math.sin(u * Math.PI) * 0.24; shard.scale.setScalar(1 + Math.sin(u * Math.PI) * 0.35); });
       if (old.arm) {
-        f.turn(-1, 0); f.sfx('blood', 0.65, 0.65); f.shake(0.08, 0.3);
+        f.turn(-1, -0.5); f.sfx('blood', 0.65, 0.65); f.shake(0.08, 0.3);
         f.puff(1.85, 1.0, 4.0, [0.45, 0.12, 0.78], 14, 1.3);
-        f.face(e, -1, -0.2); await c.wait(0.75);
+        f.face(e, 1, 0.5); f.nod(e, 0.35); await c.wait(0.75);
         await c.say([EIRAN, 'Cầm bằng tay kia đi.']);
       } else { await c.wait(0.5); }
       f.drop(shard);
@@ -321,10 +323,12 @@ export const rescue = (c) => c.scene(async () => {
     f.kneel(se, true, { bow: 0.16 }); f.sfx('blood', 0.55, 1.0); f.puff(1.6, 0.4, -1.4, [0.65, 0.06, 0.08], 10, 0.95);
     await c.wait(1.3); await run; f.fade(orc, 0, 0.5); f.drop(horn);
     f.look('blood'); f.focus([0.1, 0.65, 0.0], 1.1, 0.82);
+    f.face(li, 1, 0.3); f.kneel(li, true, { bow: 0.16 });
     f.puff(0.1, 0.25, 0.4, [0.65, 0.06, 0.08], 10, 1.1);
     await c.wait(1.2);
     f.kneel(se, false);
     await c.say([LIOREN, 'Taniel... Taniel!']);
+    f.kneel(li, false);
   });
 
   const i = await c.ask('Tên kia thấy đường rồi. Tôi phải chặn nó!', 'Tôi giữ vết thương cho cậu ấy. Kệ nó.');
@@ -356,7 +360,7 @@ export const rescue = (c) => c.scene(async () => {
     await c.film.play(SCOUT, async (f) => {
       f.lie(f.take('taniel'), true, { blood: true, breathe: true });
       const se = f.take('sera'), li = f.take('lioren');
-      f.kael(0.8, 1.7, -0.3, -1); f.kneel(se, true, { sfx: false }); f.face(se, -1, 0.6);
+      f.kael(0.8, 1.7, -0.3, -1); f.kneel(se, true, { sfx: false }); f.face(se, -1, 0.6); f.face(li, 1, 0.3);
       f.shot([0.1, 0.7, 0.2], { look: 'blood', zoom: 0.85 });
       await f.kaelWalk(0.45, 1.15, 1.4); f.kaelKneel(true);
       const cord = f.prop('dây cung', 0.18, 0.06, 0.42, 0.6);
@@ -385,7 +389,7 @@ export const rescue = (c) => c.scene(async () => {
     f.riseMotes(1.65, 0.9, -1.55, '#c8fff0', 14, 0.5);
     f.tremble(se, 0.75, 0.035);
     await c.wait(1.1);
-    f.face(se, 0, 1); await c.wait(0.8);
+    f.face(se, 0.8, 0.8); await c.wait(0.8);
     await c.say([SERA, 'Nó là của ông ta. Chưa từng kêu.'], [SERA, 'Đừng nói tên ấy trước khi gặp đức vua.']);
     f.focus([2.0, 0.95, -1.6], 1.8, 0.95);
     await f.walk(se, 2.4, -3.2, 0.78); f.kneel(se, true, { bow: 0.14 }); await c.wait(0.5); f.kneel(se, false); await c.wait(1.1);

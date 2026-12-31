@@ -273,13 +273,14 @@ export class Film {
       if (u >= 1) { a.node.rotation = new Vector3(0, 0, 0); a.node.scale = new Vector3(1, 1, 1); }
     });
   }
-  /** Cúi đầu / gật nhẹ. */
+  /** Cúi đầu / gật nhẹ (giữ nguyên tư thế đứng hoặc đang quỳ). */
   nod(a, dur = 0.45) {
+    const rx0 = a.node?.rotation?.x ?? 0, sx0 = a.node?.scale?.x ?? 1, sy0 = a.node?.scale?.y ?? 1;
     return this.c.anim(dur, (u) => {
       if (!a.node) return;
       const k = Math.sin(u * Math.PI);
-      a.node.rotation = new Vector3(0.22 * k, 0, 0);
-      a.node.scale = new Vector3(1 + 0.03 * k, 1 - 0.08 * k, 1);
+      a.node.rotation = new Vector3(rx0 + 0.22 * k, 0, 0);
+      a.node.scale = new Vector3(sx0 + 0.03 * k, sy0 - 0.08 * k, 1);
     });
   }
   /** Mờ dần (xuất hiện hoặc tan biến mượt bằng alpha của Sprite3D). */
