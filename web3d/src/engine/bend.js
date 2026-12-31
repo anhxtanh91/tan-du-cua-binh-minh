@@ -2,18 +2,18 @@
 // Sửa thẳng các đoạn GLSL chung của three.js nên vật liệu nào cũng theo. ShaderMaterial tự viết gl_Position thì chèn BEND_PARS và cộng bend() lấy, uniform là BEND.
 // Khung hình lấy độ cao ở chỗ máy quay nhìn làm mốc 0 (follow), nên máy quay, đèn, bóng đổ quanh Kael không phải đổi gì.
 import * as THREE from 'three';
-import { FINE, H2, RUNG, TALL, TIER, W2, X0, Z0, relief } from '../map/relief.js';
+import { FINE, H2, RISER, RUNG, TALL, TIER, W2, X0, Z0, relief } from '../map/relief.js';
 
 export const BEND = { uRelief: { value: relief.tex }, uReliefAt: { value: relief.at } };
 export const BEND_PARS = /* glsl */`
 uniform highp sampler2D uRelief; uniform vec2 uReliefAt;
 float bend_h(vec2 p) {
   vec4 t = textureLod(uRelief, ((p - vec2(${X0}.0, ${Z0}.0)) / ${FINE}.0 + 0.5) / vec2(${W2}.0, ${H2}.0), 0.0);
-  float n = floor(t.x), e = max(t.y, 0.01);
+  float n = floor(t.x), g = clamp(t.y, 0.01, 0.5);
   bool even = mod(n, 2.0) < 0.5;
-  float s = smoothstep(0.5 - e, 0.5 + e, t.x - n), w = 1.0 - smoothstep(0.05, 0.069, e), k = floor(abs(${TALL.toFixed(2)} + (even ? t.w - t.z : t.z - t.w)) / ${TIER.toFixed(2)} + 0.5);
-  if (w > 0.0 && k > 1.5) {      // khấc nhiều tầng: xem rise() trong relief.js
-    float x = clamp((t.x - n - 0.5) / ${RUNG.toFixed(2)} + k * 0.5, 0.0, k - 0.001), r = e / ${RUNG.toFixed(2)};
+  float s = smoothstep(0.5 - g, 0.5 + g, t.x - n), w = clamp(t.y * 2.0 - 1.0, 0.0, 1.0), k = floor(abs(${TALL.toFixed(2)} + (even ? t.w - t.z : t.z - t.w)) / ${TIER.toFixed(2)} + 0.5);
+  if (w > 0.0) {      // khấc: xem rise() trong relief.js
+    float x = clamp((t.x - n - 0.5) / ${RUNG.toFixed(2)} + k * 0.5, 0.0, k - 0.001), r = ${(RISER / RUNG).toFixed(4)} / (1.0 + 4.0 * max(0.0, t.y - 1.0));
     s = mix(s, (floor(x) + smoothstep(0.5 - r, 0.5 + r, fract(x))) / k, w);
   }
   return ${TALL.toFixed(2)} * (n + s) + (even ? mix(t.z, t.w, s) : mix(t.w, t.z, s));

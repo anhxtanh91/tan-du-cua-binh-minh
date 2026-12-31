@@ -2,7 +2,7 @@
 // Ranh khu lúc đó là vách đứng thay cho dải đồi, chỗ đường và lối vào đi qua là dốc thoải. highland.js gọi một lần sau khi nặn xong hình thế chung; sửa tiếp bằng cọ "Cao độ" của F2.
 // Một, hai tầng thấp hơn một bậc của đất: ô ở trên mang bậc n + 1, phần bù của bậc ấy (relief.js, U và V) hạ nó xuống đúng số tầng.
 import { nearest, clamp, hash, noise, soft } from './field.js';
-import { NOTCH } from './ledges.js';
+import { TIGHT, climb, grain, lobe, room } from './ledges.js';
 import { PLANS } from './towns.js';
 import { H, STEP, TALL, TIER, W, W2, X0, Z0 } from './relief.js';
 
@@ -46,7 +46,7 @@ export function yards(out, L, d, { ban, stay }) {
 
 /**
  * out: bậc của từng ô (sửa tại chỗ), L: kết quả của layout() (rings.js), ground: kết quả của yards(), ban(k): ô không đắp được (biển, nước, núi), stay(k): ô phải đứng nguyên cốt, kéo theo cả khu của nó (sân đua, đồng cỏ, mỏm, làng cũ), way(k): ô đường.
- * Trả về list [{n số tầng, area, homes, x, z}], S: cách mép (m, dương là ở trên, -99: xa mọi mặt bằng), tier: số tầng, ramp: 0 vách, 1 dốc, U, V: phần bù (m).
+ * Trả về list [{n số tầng, area, homes, x, z}], S: cách mép (m, dương là ở trên, -99: xa mọi mặt bằng), tier: số tầng, E: kiểu vách (relief.js), U, V: phần bù (m).
  */
 export function terraces(out, L, ground, d, { ban, stay, way, extra = [] }) {
   const { lab, lev, lived, solid, homes } = ground;
@@ -109,19 +109,27 @@ export function terraces(out, L, ground, d, { ban, stay, way, extra = [] }) {
   }
 
   // ------------------------------------------------ ghi vào hình thế: vách ở mép, dốc thoải ở chỗ có lối (sát nhà thì chỉ riêng mặt đường được dốc)
-  const walls = new Set(homes.map((o) => at(o.x, o.z))), house = near((k) => walls.has(k)).d, foot = near((k) => top[k]), deep = near((k) => !top[k]).d, tier = new Uint8Array(N), ramp = new Float32Array(N), U = new Float32Array(N), V = new Float32Array(N), old = Float32Array.from(out);
+  const walls = new Set(homes.map((o) => at(o.x, o.z))), house = near((k) => walls.has(k)).d, foot = near((k) => top[k]), rim = near((k) => !top[k]), deep = rim.d, tier = new Uint8Array(N), E = new Float32Array(N).fill(0.5), R = new Float32Array(N), U = new Float32Array(N), V = new Float32Array(N), old = Float32Array.from(out);
+  // thềm trải rộng hay khép lại tuỳ chỗ trống hai bên mép
+  const load = new Uint8Array(N); for (const o of spots) around(o.x, o.z, o.r + 2, (c) => { load[c] = 1; });
+  const all = (k) => load[k] || (lane[k] < 3 && lane[top[k] ? rim.src[k] : foot.src[k]] > 9);
+  const over = room((k) => rim.src[k], (k) => rim.d[k], (k) => top[k], (k) => (all(k) || !flat(k) ? rim.d[k] - 3 : 99));
+  const under = room((k) => foot.src[k], (k) => foot.d[k], (k) => !top[k], (k) => (all(k) || ban(k) || Math.abs(out[k] - list[own(foot.src[k])].lev) > 0.03 ? foot.d[k] - 5 : 99));
   for (let k = 0; k < N; k++) {
-    if (foot.d[k] > 22) { S[k] = -99; continue; }
+    if (foot.d[k] > 26) { S[k] = -99; continue; }
     const src = foot.src[k], { n, lev: h0 } = list[own(src)];
     if (!top[k]) S[k] = own(k) === own(src) && S[k] > -8 && S[k] <= 0 ? clamp(S[k], -foot.d[k], 4 - foot.d[k]) : 0.1 - Math.max(foot.d[k] - 2, 0.1);
     else S[k] = clamp(S[k], deep[k] - 4, deep[k]);      // các nét sửa ở trên làm S nhảy bậc; đưa về đúng khoảng cách tới mép thì dốc mới đều
     tier[k] = n;
     // chân dốc rộng bằng chỗ dốc ở mép, kể cả khi con đường dừng ngay mép
-    const w = (ramp[k] = soft(0.25, 0.6, (1 - soft(3, 9, Math.min(path(k), path(src)))) * Math.max(soft(6, 12, house[k]), 1 - soft(2, 6, Math.min(lane[k], lane[src]))))), long = NOTCH + (4 + 6 * n) * w, drop = TIER * n - TALL;
-    if (ban(k) && !top[k] || Math.abs(old[k] - h0) > 0.03) { S[k] = -99; ramp[k] = 0; continue; }
-    out[k] = h0 + clamp(0.5 + S[k] / long, 0, 1);
-    if (S[k] < -long / 2 - 5) continue;      // ngoài chân vách không để phần bù lan sang khấc bên cạnh
+    const w = soft(0.25, 0.6, (1 - soft(3, 9, Math.min(path(k), path(src)))) * Math.max(soft(6, 12, house[k]), 1 - soft(2, 6, Math.min(lane[k], lane[src])))), q = (5.6 + 3 * n) * w, a = top[k] ? under(src) : under(k), b = top[k] ? over(k) : over(rim.src[src] >= 0 ? src : k), lo = Math.max(a, q), hi = Math.max(b, q), drop = TIER * n - TALL;
+    if (ban(k) && !top[k] || Math.abs(old[k] - h0) > 0.03) { S[k] = -99; continue; }
+    const s = S[k] + lobe(k, Math.min(a, b)) * (1 - w);
+    out[k] = h0 + climb(s, lo, hi); E[k] = grain(s, lo, hi, w); R[k] = top[k] ? hi : lo;
+    if (s < -lo - 5) { S[k] = -99; continue; }      // ngoài chân vách không để phần bù lan sang khấc bên cạnh
     if (h0 & 1) U[k] = drop; else V[k] = drop;
   }
-  return { list: list.slice(1).filter((q) => q.area), S, tier, ramp, U, V };
+  // phần bù là của mặt bằng bên trên; ô chân vách nào kề ngay một khấc đi xuống thì bỏ phần bù, không thì khấc dưới bị khoét sâu thêm mấy tầng
+  for (let k = W + 1; k < N - W - 1; k++) if (U[k] || V[k]) { const h0 = Math.floor(out[k] + 0.03); if (out[k] < h0 + 0.03 && [1, -1, W, -W, W + 1, W - 1, 1 - W, -W - 1].some((o) => out[k + o] < h0 - 0.01)) U[k] = V[k] = 0; }
+  return { list: list.slice(1).filter((q) => q.area), S, tier, E, R, U, V };
 }

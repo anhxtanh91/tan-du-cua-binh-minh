@@ -7,7 +7,7 @@ import { BLUFFS, dressing } from './bluffs.js';
 import { COAST } from './frontier.js';
 import { isClimb, span } from './climb.js';
 import { Heap, clamp, nearest as around, noise, soft } from './field.js';
-import { GRID, H, LEDGE, STEP, W, X0, Z0, relief } from './relief.js';
+import { GRID, H, STEP, W, X0, Z0, relief } from './relief.js';
 import { key } from './gridkey.js';
 import { unpack } from './pack.js';
 import { ledges } from './ledges.js';
@@ -17,6 +17,7 @@ import { terraces, yards } from './terraces.js';
 import { BARE, CELL, coat, cover } from './terrain.js';
 import { PLANS } from './towns.js';
 import { curve, reach } from './turn.js';
+import { grove, inVale, off as rimOf, shape } from './vale.js';
 import { zoneAt } from './zones.js';
 
 const N = W * H, INF = 1e9;
@@ -79,6 +80,7 @@ export function raise(d, extra = []) {
   for (let i = 0; i + 4 < P.length; i += 5) { const [x, z, R, h] = [P[i], P[i + 1], P[i + 2] * 0.8, P[i + 3]]; for (let j = Math.ceil((z - R - Z0) / STEP); j <= (z + R - Z0) / STEP; j++) for (let n = Math.ceil((x - R - X0) / STEP); n <= (x + R - X0) / STEP; n++) if (n >= 0 && j >= 0 && n < W && j < H && Math.hypot(X0 + n * STEP - x, Z0 + j * STEP - z) < R) rock[at(n, j)] = h > 0 ? 1 : 0; }
 
   // ------------------------------------------------ mặt bằng của nhà cửa
+  const vale = inVale(d);
   const F = new Float32Array(N);
   const disc = (x, z, R) => { for (let j = Math.ceil((z - R - Z0) / STEP); j <= (z + R - Z0) / STEP; j++) for (let i = Math.ceil((x - R - X0) / STEP); i <= (x + R - X0) / STEP; i++) if (i >= 0 && j >= 0 && i < W && j < H && Math.hypot(X0 + i * STEP - x, Z0 + j * STEP - z) <= R) pad[at(i, j)] = 1; };
   for (const o of d.objects ?? []) if (!PLANTS.test(o.p) && !home(o.x, o.z)) disc(o.x, o.z, (/ruộng/.test(o.p) ? 13 : 9) * Math.max(1, o.s ?? 1));
@@ -88,7 +90,7 @@ export function raise(d, extra = []) {
   for (const s of STABLES) disc(s.x, s.z, 18);
   for (let k = 0; k < N; k++) if (hill[k] && !home(X(k), Z(k))) disc(X(k), Z(k), 7);
   // rìa bãi bằng quanh thành phố lượn ra lượn vào, không thành đường thẳng
-  for (const t of d.towns ?? []) { const { A, B, edge, clear } = PLANS[t.id], g = Math.max(clear, 8) + 30; for (let z = t.z - B - g; z <= t.z + B + g; z += STEP) for (let x = t.x - A - g; x <= t.x + A + g; x += STEP) if (edge(t.x - x, z - t.z) < g - 27 * noise(x, z, 34, 37)) { const k = cell(x, z); if (k >= 0) pad[k] = 1; } }
+  for (const t of d.towns ?? []) { const { A, B, edge, clear } = PLANS[t.id], g = Math.max(clear, 8) + 30; if (vale && t.id === 'sylvalen') { for (let k = 0; k < N; k++) if (rimOf(X(k), Z(k)) < 22) pad[k] = 1; continue; } for (let z = t.z - B - g; z <= t.z + B + g; z += STEP) for (let x = t.x - A - g; x <= t.x + A + g; x += STEP) if (edge(t.x - x, z - t.z) < g - 27 * noise(x, z, 34, 37)) { const k = cell(x, z); if (k >= 0) pad[k] = 1; } }
 
   const bridges = (d.objects ?? []).filter((o) => /cầu (đá|gỗ|gãy)/.test(o.p));
 
@@ -105,7 +107,7 @@ export function raise(d, extra = []) {
   // chia khu (rings.js): cả khu nằm phẳng trên một cốt, nhiều khu liền nhau chung một cốt; chỗ đổi cốt là sườn thoải nằm dưới dải đồi
   const L = extra.L ?? layout(d, G), cap = (k) => Math.max(0, (far[k] - 14) / 20);
   G.set(L.G); blur(G, 12);
-  for (let k = 0; k < N; k++) G[k] = home(X(k), Z(k)) ? 0 : Math.min(G[k], cap(k));
+  for (let k = 0; k < N; k++) { G[k] = home(X(k), Z(k)) ? 0 : Math.min(G[k], cap(k)); if (vale) G[k] = shape(X(k), Z(k), G[k], far[k]); }
 
   // ------------------------------------------------ mỏm cao (bluffs.js): bãi trống gần chỗ muốn đặt nhất, có đường cái đi ngang gần đó
   const mounds = [], trails = [];
@@ -220,13 +222,13 @@ export function raise(d, extra = []) {
 
   const keep = new Uint8Array(N); for (const { x, z, q } of mounds) for (let k = 0; k < N; k++) if (Math.hypot(X(k) - x, Z(k) - z) < q.r + 22) keep[k] = 1;
   for (const { x, z } of L.herds) keep[cell(x, z)] = 1;
-  for (const t of d.towns ?? []) if (PLANS[t.id].bay || t.id === 'aethelport') keep[cell(t.x, t.z)] = 1;
+  for (const t of d.towns ?? []) if (PLANS[t.id].bay || t.id === 'aethelport' || (vale && t.id === 'sylvalen')) keep[cell(t.x, t.z)] = 1;
   const ban = (k) => wet[k] || sea[k] || rock[k] || hill[k] || cross[k], stay = (k) => keep[k] || turf[k] || race[k] || home(X(k), Z(k)), ground = yards(out, L, d, { ban, stay });
 
   // chỗ đổi cốt là khấc đứng, chỉ đường và khe vào khu mới dốc (ledges.js); sông xuôi dốc, đầu cầu, đường đua, đồng cỏ nghiêng thì để êm
   const post = new Uint8Array(N); for (let k = 0; k < N; k++) post[k] = L.M.keep[Math.floor(k / W) * 2 * (2 * W - 1) + (k % W) * 2];
   const odd = Uint8Array.from({ length: N }, (_, k) => ((fixed[k] && Math.abs(F[k] - Math.round(F[k])) > 0.03) || race[k] || L.herds.some((h) => Math.hypot(h.x - X(k), h.z - Z(k)) < 92) ? 1 : 0));
-  const notch = ledges(out, { hold: (k) => fixed[k] > 0 || ground.yard(k), loose: (k) => odd[k], keep: (k) => post[k], way: (k) => road[k], lanes: [...L.lanes, ...extra] });
+  const notch = ledges(out, { hold: (k) => fixed[k] > 0 || ground.yard(k), loose: (k) => odd[k], keep: (k) => post[k], way: (k) => road[k], lanes: [...L.lanes, ...extra].filter((q) => !vale || rimOf(q.x, q.z) > 75) });      // quanh thung lũng Sylvalen chỉ ba con đường được mở
   for (let k = 0; k < N; k++) if (fixed[k] === 1) out[k] = 0;
 
   // mỏm cao: đỉnh phẳng, vách dựng quanh; chân vách lượn nhẹ cho tự nhiên
@@ -242,14 +244,14 @@ export function raise(d, extra = []) {
   const shelf = terraces(out, L, ground, d, { ban, stay, way: (k) => road[k], extra });
 
   // khấc của đất và mép mặt bằng: vách đứng từng tầng; trên dốc thì trải đều
-  for (let k = 0; k < N; k++) if (notch.S[k] > -98 && Math.abs(notch.S[k]) < Math.abs(shelf.S[k])) { shelf.S[k] = notch.S[k]; shelf.ramp[k] = notch.ramp[k]; }
+  for (let k = 0; k < N; k++) if (notch.S[k] > -98 && Math.abs(notch.S[k]) < Math.abs(shelf.S[k])) { shelf.S[k] = notch.S[k]; shelf.E[k] = notch.E[k]; shelf.R[k] = notch.R[k]; }
   const E = Float32Array.from({ length: N }, (_, k) => (crag[k] ? 0.07 : 0.5));
   blur(E, 1);
-  for (let k = 0; k < N; k++) if (shelf.S[k] > -98 && !crag[k]) E[k] = LEDGE + (0.5 - LEDGE) * shelf.ramp[k];
+  for (let k = 0; k < N; k++) if (shelf.S[k] > -98 && !crag[k]) E[k] = shelf.E[k];
   for (const { q, x, z } of mounds) for (let k = 0; k < N; k++) if (surf[k] < 14 && Math.hypot(X(k) - x, Z(k) - z) < q.r + 16) E[k] = 0.5;
   const g = [];
   for (let k = 0; k < N; k++) g.push(Math.round(out[k] * 256));
-  for (let k = 0; k < N; k++) g.push(Math.round(clamp(E[k], 0.03, 0.5) * 100));
+  for (let k = 0; k < N; k++) g.push(Math.round(clamp(E[k], 0.03, 2.2) * 100));
   for (let k = 0; k < N; k++) g.push(Math.round(shelf.U[k] * 20));
   for (let k = 0; k < N; k++) g.push(Math.round((shelf.V[k] - shelf.U[k]) * 20));
   return Object.defineProperty({ v: 1, grid: GRID, views: mounds.map(({ q, x, z }) => ({ id: q.id, x, z, r: q.r })), relief: g }, 'log', { value: { clash, pinch, mounds, trails, L, shelf } });
@@ -269,7 +271,8 @@ export function plan(d, extra = []) {
   for (const o of objects) { o.x = Math.round(o.x * 100) / 100; o.z = Math.round(o.z * 100) / 100; }
   const ring = belts(data.log.L, d, { climbs: [...objects, ...(d.objects ?? [])].filter((o) => isClimb(o.p)).map((o) => ({ x: o.x, z: o.z, r: span(o).L / 2 + 3 })), trails, views: data.views, shelf: data.log.shelf });
   // khấc cắt rời một mảng đất: nặn lại, mở thêm dốc ở chỗ gần nhất
-  if (ring.breach.length && extra.round !== 3) return plan(d, Object.assign([...extra, ...ring.breach], { round: (extra.round ?? 0) + 1, L: data.log.L }));
+  const more = ring.breach.filter((q) => !inVale(d) || rimOf(q.x, q.z) > 75);
+  if (more.length && extra.round !== 3) return plan(d, Object.assign([...extra, ...more], { round: (extra.round ?? 0) + 1, L: data.log.L }));
   if (ring.shut.length) console.warn('khu không có đường tới', ring.shut);
   return Object.defineProperty({ relief: data, objects: [...objects, ...ring.trees], hills: ring.hills, trails: trails.map((l) => l.map((p) => p.map((v) => Math.round(v * 10) / 10))) }, 'ring', { value: { ...ring, shelf: data.log.shelf } });
 }
@@ -310,5 +313,11 @@ export function settleRelief(d, p = plan(d)) {
   const old = (d.objects ?? []).map((o) => (!mom || !o.p.startsWith('xây:') || Math.hypot(o.x - mom.x, o.z - mom.z) > 22 ? o : o.p === 'xây:hải đăng' ? { ...o, p: 'xây:hải đăng lớn' } : pull(o)));
   const bumpy = (x, z) => { const l = [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].map(([a, b]) => relief.h(x + a, z + b)); return Math.max(...l) - Math.min(...l) > 0.8; };      // hàng rào dài chừng 10 m, gãy khúc trên khấc thì bỏ
   const off = (o) => (o.p.startsWith('rào:') && !home(o.x, o.z) && bumpy(o.x, o.z)) || o.p.startsWith('spr:') && o.x * o.z !== 0 && !home(o.x, o.z) && relief.steep(o.x, o.z);      // cây đá, hàng rào cũ kẹt giữa vách
-  return { ...d, cao: 2, hills: p.hills, spawns: mom ? (d.spawns ?? []).map(pull) : d.spawns, relief: p.relief, terrain: { ...d.terrain, a }, objects: [...old.filter((o) => !off(o)), ...p.objects] };
+  // cổ thụ, thông cao trên các thềm quanh thung lũng Sylvalen
+  const way = new Set(), trees = [];
+  if (inVale(d)) {
+    for (let i = 0; i + 5 < a.length; i += 6) if (a[i + 4] >= 0 || Math.floor(a[i + 5] / 32) % 32 > 11) way.add(key(a[i] >> 2, a[i + 1] >> 2));
+    trees.push(...grove(relief, (x, z) => { let m = 9; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const e = Math.hypot(i, j) * 2; if (e < m && way.has(key(Math.floor(x / 2) + i, Math.floor(z / 2) + j))) m = e; } return m; }));
+  }
+  return { ...d, cao: 2, hills: p.hills, spawns: mom ? (d.spawns ?? []).map(pull) : d.spawns, relief: p.relief, terrain: { ...d.terrain, a }, objects: [...old.filter((o) => !off(o)), ...p.objects, ...trees] };
 }

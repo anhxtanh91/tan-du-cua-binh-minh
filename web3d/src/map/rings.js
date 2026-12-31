@@ -190,7 +190,7 @@ export function belts(L, d, { climbs, trails, views, shelf }) {
   for (const g of gates) disc(g.x, g.z, 14, (k, e) => { door[k] = Math.min(door[k], e); });
   // mép các mặt bằng cao (terraces.js): vách đã ngăn hai khu rồi nên không đắp đồi ở đó nữa
   const cliff = new Uint8Array(N), step = new Float32Array(N).fill(99);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const q = j * W + i, s = shelf.S[q]; if (s < -98) continue; for (const o of [0, 1, W2, W2 + 1]) { const k = j * 2 * W2 + i * 2 + o; step[k] = s > 0 ? s - 12 : -s - 14; } }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const q = j * W + i, s = shelf.S[q]; if (s < -98) continue; for (const o of [0, 1, W2, W2 + 1]) { const k = j * 2 * W2 + i * 2 + o; step[k] = Math.abs(s) - shelf.R[q] - (s > 0 ? 8 : 10); } }
   for (let k = 0; k < N; k++) if (step[k] < 99) cliff[k] = relief.wall(X(k), Z(k)) ? 1 : 0;
   const room = (k) => Math.min(step[k], lane[k] - 2.9, damp[k] - 1.6, open[k] - 3.4, old[k] - 1.2, 3.4 - stone[k]);
   const free = new Uint8Array(N), got = new Uint8Array(N);
@@ -221,7 +221,7 @@ export function belts(L, d, { climbs, trails, views, shelf }) {
     for (let i = 1; i < all.length; i++) if (all[i] > 60 && in_[i] < all[i] * 0.5) shut.push(i);
     // cả những mảng lớn bị khấc cắt rời khỏi phần còn lại của khu
     const cutoff = [], went = new Uint8Array(N);
-    for (let k = 0; k < N; k++) if (free[k] && !got[k] && !went[k] && lab[k]) { const c = [k]; went[k] = 1; for (let q = 0; q < c.length; q++) for (const o of FOUR) { const n = c[q] + o; if (free[n] && !went[n] && lab[n]) { went[n] = 1; c.push(n); } } if (c.length > 110) cutoff.push(c); }
+    for (let k = 0; k < N; k++) if (free[k] && !got[k] && !went[k] && lab[k]) { const c = [k]; went[k] = 1; for (let q = 0; q < c.length; q++) for (const o of FOUR) { const n = c[q] + o; if (free[n] && !went[n] && lab[n]) { went[n] = 1; c.push(n); } } if (c.length > 80) cutoff.push(c); }
     if (!shut.length && !cutoff.length) break;
     // khu còn kín: tìm lối ngắn nhất ra chỗ đã tới được, xuyên qua đồi chứ không qua nước, núi, rồi mở khe ở đó
     for (let l of cutoff.sort((a, b) => b.length - a.length)) {
