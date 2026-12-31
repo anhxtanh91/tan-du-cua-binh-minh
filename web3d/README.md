@@ -201,6 +201,9 @@ Theo `docs/chapter3/04.Chuong-3.md`, mở khi xong Chương 2 và vùng 3. Mã �
 - `quest.js`: các bước (`AT`), khoá lưu `ch3/…`, năm lựa chọn (`choose/chose`), `old` đọc lại lựa chọn Chương 1 và 2, `fate()` cộng tất cả thành độ khó của trận cầu.
 - `opening.js`: Eiran, Làng Lúa Vàng, cứu nhóm trinh sát. `court.js`: vua Caelor, trại đốn củi, thư viện, hội đồng, sáng hôm sau, lời đồn trong thành. `rooms.js`: Cung Lá Bạc, Thư Viện Rễ Già, Cầu Rễ Bạc (khu riêng ở y −120 và −200).
 - `battle.js` (năm đợt, đồng đội, gọi mưa tên bằng phím T, trùm Ghazrak, phép của vua; màn hình cố ý không báo đang ở đợt mấy, còn bao lâu), `arena.js` (cầu, đạo quân, đuốc, rừng, vòng phép; tất cả vẽ bằng instancing), `arrows.js`, `battleHud.js`.
+- `film.js`, `filmProps.js`: đạo diễn cảnh phim (máy quay, diễn viên, đạo cụ, đèn `lamp`). Luật của người chơi: cho thấy, đừng kể. Toạ độ trong cảnh tính từ gốc truyền cho `play()`.
+- `gallery.js`: trang xem lại cảnh, mở bằng `?xem` hoặc mục "Xem lại cảnh phim Chương 3" ở màn hình đầu. Không ghi đè bản lưu. Thêm cảnh mới vào `CLIPS`.
+- `garden.js`: chuỗi nhiệm vụ phụ "Vườn Tên" (`SQ_03_01` tới `SQ_03_03`). Chỗ diễn khai trong `CLEAR3` (`ch2/places.js`) để không có cây to mọc vào. Đất trong khung của thành phố vẽ bằng ô 30 m nên sát rìa thung lũng có thể nổi cao hơn chân người: đừng đặt đồ ở đó. `tools/ch3/faelar.py` tạo hình Faelar.
 - `companion.js`: Seraphina đi cùng sau Chương 3. Đi đúng vệt chân Kael, chỉ bắn quái đã để ý tới Kael, Kael lên ngựa thì cưỡi tuần lộc (`tools/ch3/reindeer.py`). Kael vào nhà thì cô chờ ngoài.
 - Hình: `tools/ch3/art.py` và `tools/ch3/reindeer.py` ghép từ hình đã có, không sửa hình gốc.
 

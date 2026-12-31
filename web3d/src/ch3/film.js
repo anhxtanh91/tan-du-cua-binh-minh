@@ -11,7 +11,7 @@ const CSS = '#c1.film #c1-map, #c1.film #c1-clock, #c1.film #c1-gold, #c1.film #
 const ease = (u) => u * u * (3 - 2 * u), V = ([x, y, z]) => new THREE.Vector3(x, y, z);
 
 export class Film {
-  constructor(c) { this.c = c; this.h = c.h; this.ch = c.ch; this.on = false; this.cam = null; this.actors = []; this.props = []; this.held = []; this.motes = []; this.bare = []; this.wild = []; this.shy = []; }
+  constructor(c) { this.c = c; this.h = c.h; this.ch = c.ch; this.on = false; this.cam = null; this.actors = []; this.props = []; this.held = []; this.motes = []; this.bare = []; this.wild = []; this.shy = []; this.lamps = []; }
   /** Diễn một cảnh. at: gốc {x, z} trên bản đồ, hoặc mã phòng. f(film) là kịch bản. */
   async play(at, f) {
     if (!Film.css) { Film.css = document.createElement('style'); Film.css.textContent = CSS; document.head.append(Film.css); }
@@ -22,7 +22,7 @@ export class Film {
   }
   end() {
     this.on = false; this.cam = null; this.job = null; for (const o of this.bare) this.ch.map.grove.hide(o, false); this.bare = []; for (const e of this.wild) this.ch.map.prefabs.setHidden(e, false, this.ch.physics); this.wild = []; for (const a of this.shy) a.hidden = false; this.shy = []; for (const a of this.actors) a.free(); this.actors = [];
-    for (const m of this.props) m.removeFromParent(); this.props = []; this.motes = [];
+    for (const m of this.props) m.removeFromParent(); this.props = []; this.motes = []; this.lamps = [];
     for (const c of this.held) { c.acting = false; c.a.goal = null; c.a.moving = false; c.a.speed = c.keep; c.a.lift = c.lies ? 0.34 : 0; if (c.x !== undefined) { c.a.x = c.x; c.a.z = c.z; } if (c.a.node) c.a.node.rotation = new Vector3(0, 0, c.lies ? Math.PI / 2 : 0); c.a.hidden = false; } this.held = [];
     this.ch.g.ui.cinemaBars(false); this.ch.hud.el.classList.remove('film');
   }
@@ -63,9 +63,11 @@ export class Film {
   turn(dx, dz) { const v = new Vector2(dx, dz); this.h._p_facing_vec = v; this.h._p_dir_idx = this.h._vec_to_dir8(v); }
 
   // ------------------------------------------------------------ đạo cụ
-  prop(id, x = 0, y = 0, z = 0, ry = 0) { const m = (PIECE3[id] ?? ((n) => this.c.make(n)))(id); m.position.set(this.o.x + x, this.ground(x, z) + y, this.o.z + z); m.rotation.y = ry; m.traverse((q) => { if (q.isMesh && !q.material.transparent) { q.castShadow = true; q.receiveShadow = true; } }); this.ch.scene.add(m); this.props.push(m); return m; }
+  prop(id, x = 0, y = 0, z = 0, ry = 0) { const m = (PIECE3[id] ?? this.c.kit.pieces[id] ?? ((n) => this.c.make(n)))(id); m.position.set(this.o.x + x, this.ground(x, z) + y, this.o.z + z); m.rotation.y = ry; m.traverse((q) => { if (q.isMesh && !q.material.transparent) { q.castShadow = true; q.receiveShadow = true; } }); this.ch.scene.add(m); this.props.push(m); return m; }
   /** Độ cao mặt đất ở (x, z) của cảnh. */
   ground(x, z) { return this.zone === 'village' ? this.ch.physics.groundAt(this.o.x + x, this.o.z + z, this.o.y + 1.5, 4) ?? this.o.y : this.o.y; }
+  /** Đèn soi cho cảnh đêm (dùng chung dàn đèn của Chương 1). */
+  lamp(x, y, z, e = 2, r = 9, col = [1, 0.74, 0.42]) { const l = { pos: new THREE.Vector3(this.o.x + x, this.o.y + y, this.o.z + z), e, r, col }; this.lamps.push(l); return l; }
   drop(m) { m.removeFromParent(); this.props.splice(this.props.indexOf(m), 1); }
   /** Con tuần lộc của Seraphina. */
   deer(x, z, row = 6) { const q = new SheetSprite('hd2d/animals/reindeer.png', { hf: 12, vf: 8, px: 0.0175, offsetY: 82, shaded: true, shadow: true }); q.root.position.set(this.o.x + x, this.o.y, this.o.z + z); q.frame(0, row); this.ch.scene.add(q.root); this.props.push(q.root); return q; }

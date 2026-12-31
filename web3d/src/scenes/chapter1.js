@@ -417,6 +417,7 @@ export class Chapter1 {
       list.push([q.distanceToSquared(pos) - o.omni_range ** 2, q.clone(), [c.r, c.g, c.b], o.light_energy, o.omni_range, o.omni_attenuation]);
     }
     if (out && h.light) this.towns.light(list, pos, h.light.day, h._minutes, fog.color);
+    for (const q of this.ch3.film.lamps) list.push([-1e6, q.pos, q.col, q.e * (0.93 + 0.07 * Math.sin(shared.uTime.value * 9.3)), q.r, 1]);
     list.sort((a, b) => a[0] - b[0]);
     this.pool.forEach((pl, i) => {
       const it = list[i];

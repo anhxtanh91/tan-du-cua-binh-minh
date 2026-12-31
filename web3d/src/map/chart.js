@@ -27,7 +27,7 @@ const PLACES = [['Dãy Photonic', 860, -1560, 1.1], ['Dãy Photonic', 2500, -185
   ...XOM.map((h) => [h.name, h.at[0], h.at[1] - 16, 0.8, true]), ...HAMLETS.map((h) => [h.name, h.at[0], h.at[1] - 16, 0.8, true]), ...LAIRS.map((l) => [l.name, l.x, l.z - l.R, 0.8, true]), ...LAKES.map((l) => [l.name, l.x, l.z, 0.8, true]), ...STABLES.map((t) => [t.name, t.x, t.z, 0.8, true])];
 
 /** Chỗ nhỏ trong làng và trong rừng, toạ độ như ngoài thế giới (Peacehaven giữ toạ độ gốc). */
-const NOOKS = [['Nhà Thờ', -14.6, -21], ['Nhà Trưởng làng Maren', 4.4, -12], ['Lò rèn Garan', -9.9, 6], ['Nhà Garan', -19.2, 12], ['Tiệm vũ khí Lưỡi Ưng', 7.2, -30], ['Tiệm áo giáp Chỉ Bạc', 20.5, -34], ['Bảng thông báo', 0.9, 1], ['Nghĩa trang', 22, 45],
+const NOOKS = [['Vườn Tên', 133, -757], ['Chốt Gác Cũ', 155, -905], ['Chòi Đan Giỏ', 182, -626], ['Nhà Thờ', -14.6, -21], ['Nhà Trưởng làng Maren', 4.4, -12], ['Lò rèn Garan', -9.9, 6], ['Nhà Garan', -19.2, 12], ['Tiệm vũ khí Lưỡi Ưng', 7.2, -30], ['Tiệm áo giáp Chỉ Bạc', 20.5, -34], ['Bảng thông báo', 0.9, 1], ['Nghĩa trang', 22, 45],
   ['Rừng Thiêng', -146, -14], ['Giếng Cổ', -84, 39], ['Vách Đá phía Bắc', -88, -46], ['Lối mòn trong rừng', -39, -44], ['Lều của Eiran', 284, 11], ['Trại đốn củi', 260, -962]];
 /** Tên mọi nơi. Khu phố chỉ biết khi thành phố dựng xong, xưởng tàu và đỉnh mỏm khi cảnh dựng xong, nên gọi lại mỗi khi có thêm. */
 function nameAll(ch) {

@@ -3,10 +3,11 @@
 import { SaveManager as S } from '../ch1/saveManager.js';
 import { folkClip, lampsLit, rescue, SCOUT, HUT } from './opening.js';
 import { CAMP, courtClip } from './court.js';
+import { GARDEN, POST, WEAVER, gardenClip } from './garden.js';
 import { AT, choose, to } from './quest.js';
 
 const flag = (k, v) => S.set_flag(k, v), crystal = () => flag('mq01_outcome', 'DESTROYED_CRYSTAL'), arm = () => flag('mq01_outcome', 'SACRIFICED_SELF'), stone = () => flag('dawn_woods_state', 'DYING_ROT');
-const court = (name) => (c) => courtClip[name](c), room = (zone, x, z) => async (c) => { await c.enter(zone); const o = c.h.ZONE_OFFSETS[zone], p = c.h._player.position; p.x = o.x + x; p.z = o.z + z; };
+const garden = (name) => (c) => gardenClip[name](c), court = (name) => (c) => courtClip[name](c), room = (zone, x, z) => async (c) => { await c.enter(zone); const o = c.h.ZONE_OFFSETS[zone], p = c.h._player.position; p.x = o.x + x; p.z = o.z + z; };
 const spot = (p, dx, dz) => (c) => { const q = typeof p === 'function' ? p(c) : p; return c.carry(q.x + dx, q.z + dz); }, throne = room('elf_throne', 0, 2);
 /** t: tên cảnh, sub: các kiểu [nút, câu Kael chọn, chuẩn bị], at: chặng, go: tới chỗ diễn, run: hàm diễn. */
 const CLIPS = [
@@ -23,6 +24,13 @@ const CLIPS = [
   { t: 'Phép của Vua Caelor', at: AT.cầu, night: true, run: (c) => c.battle.showOnly('spell') },
   { t: 'Buổi sáng tóc trắng', at: AT.sáng, go: throne, run: court('king'), sub: [['Cái rìu', 0, () => choose('camp', 'SHELTERED')], ['Cái áo', 0, () => choose('camp', 'EXPELLED')]] },
   { t: 'Seraphina rời cổng đông', at: AT.tiễn, go: spot((c) => c.city(99, 1.6), 2, 1.4), run: court('farewell') },
+  { t: 'Phụ: cái cây chưa tới đầu gối', at: AT.thành, go: spot(GARDEN, 2.4, 3.2), run: garden('ilvaine') },
+  { t: 'Phụ: gò đất ở Chốt Gác Cũ', at: AT.thành, go: spot(POST, 1.6, 2.4), run: garden('mound'), set: () => gardenClip.to('cây', 1) },
+  { t: 'Phụ: người đan giỏ', at: AT.thành, go: spot(WEAVER, 1.4, 6), run: garden('weaver'), sub: [['Về gặp mẹ', 0], ['Chưa từng gặp', 1]], set: () => gardenClip.to('cây', 2) },
+  { t: 'Phụ: ở Vườn Tên', at: AT.thành, go: spot(GARDEN, 2.4, 3.2), run: garden('ilvaine'), sub: [['Người con trở về', 0, () => S.s('ch3/faelar', 'BACK')], ['Lời nói dối', 0, () => S.s('ch3/faelar', 'DEAD')]], set: () => gardenClip.to('cây', 3) },
+  { t: 'Phụ: mũi tên lông xanh', at: AT.thành, go: spot((c) => c.city(-30, 30), -1.4, 2), run: garden('theron'), sub: [['Bắt ông ta đọc', 0], ['Giữ kín', 1]], set: () => gardenClip.to('tên', 1) },
+  { t: 'Phụ: đọc tên trong đêm', at: AT.thành, night: true, go: spot(POST, 1.7, 3.2), run: garden('rise'), sub: [['Theron tự đọc', 0, () => S.s('ch3/theron', 'GRAVE')], ['Kael đọc một mình', 0]], set: () => gardenClip.to('vườn', 1) },
+  { t: 'Phụ: mười hai hạt bạc', at: AT.thành, go: spot(GARDEN, -2, 3.8), run: garden('plant'), sub: [['Trồng trong vườn', 0], ['Trồng ở chốt gác', 1]], set: () => gardenClip.to('vườn', 2) },
 ];
 const CSS = `#gal { position: fixed; font-family: Segoe UI, Noto Sans, sans-serif; inset: 0; pointer-events: auto; background: linear-gradient(90deg, rgba(8,11,14,.93) 0 520px, rgba(8,11,14,.35)); color: #ece3cd; padding: 26px 34px; box-sizing: border-box; overflow: auto; z-index: 40; }
 #gal h2 { font-size: 25px; margin: 0 0 4px; font-weight: 600; } #gal p { margin: 0 0 14px; font-size: 15px; color: #b7ae98; }
@@ -58,7 +66,7 @@ export class Gallery {
       S.reset(); S.set_quest('MQ_01_ROTTING_PRAYER', 'COMPLETED'); S.set_quest('MQ_02_BLIND_LIGHTHOUSE', 'COMPLETED'); S.set_stage('MQ_02_BLIND_LIGHTHOUSE', 4); S.set_flag('zone_3', true); if (q.at > AT.đèn) S.set_flag('zone_4', true); S.s('ch3/mới', 1); S.s('ch3/intro', 1);
       choose('scout', 'STAYED'); to(q.at); q.set?.(c); prep?.(c); h._p_hp = h._p_max_hp; h._sword_drawn = false; h._is_night = false; h._set_clock((q.night ? 22 : q.at === AT.họp ? 20.6 : 10) * 60);
       c.show = null; h._cinematic_lock = true; await q.go?.(c); c.key = null; c.settle(); for (let k = 0; k < 20; k++) await c.frame();
-      h._cinematic_lock = true; await fade(0, 0.01); c.show = { ans }; this.el.remove(); document.body.append(this.hint); ch.hud.el.classList.remove('gal'); await q.run(c);
+      if (q.night) h._is_night = true; h._cinematic_lock = true; await fade(0, 0.01); c.show = { ans }; this.el.remove(); document.body.append(this.hint); ch.hud.el.classList.remove('gal'); await q.run(c);
     } catch (e) { console.error(e); } finally {
       clearInterval(this.tick); h._cinematic_lock = true; if (!h._fade_rect.color.a) await fade(1, 0.4); if (c.battle.on) c.battle.stop(); c.show = null; c.live = false; await fade(0, 0.01);
       this.el.querySelector('p').textContent = 'Chọn một cảnh rồi ấn Enter hoặc bấm chuột. Đang xem thì ấn Esc để dừng.'; this.busy = false; this.open();
