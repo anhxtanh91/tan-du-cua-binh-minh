@@ -32,7 +32,7 @@ const CLIPS = [
   { t: 'Phụ: đọc tên trong đêm', at: AT.thành, night: true, go: spot(POST, 1.7, 3.2), run: garden('rise'), sub: [['Theron tự đọc', 0, () => S.s('ch3/theron', 'GRAVE')], ['Kael đọc một mình', 0]], set: () => gardenClip.to('vườn', 1) },
   { t: 'Phụ: mười hai hạt bạc', at: AT.thành, go: spot(GARDEN, -2, 3.8), run: garden('plant'), sub: [['Trồng trong vườn', 0], ['Trồng ở chốt gác', 1]], set: () => gardenClip.to('vườn', 2) },
 ];
-const CSS = `#gal { position: fixed; font-family: Segoe UI, Noto Sans, sans-serif; inset: 0; pointer-events: auto; background: linear-gradient(90deg, rgba(8,11,14,.93) 0 520px, rgba(8,11,14,.35)); color: #ece3cd; padding: 26px 34px; box-sizing: border-box; overflow: auto; z-index: 40; }
+const CSS = `#gal { position: fixed; font-family: Segoe UI, Noto Sans, sans-serif; inset: 0; pointer-events: auto; background: #080b0e; color: #ece3cd; padding: 26px 34px; box-sizing: border-box; overflow: auto; z-index: 40; }
 #gal h2 { font-size: 25px; margin: 0 0 4px; font-weight: 600; } #gal p { margin: 0 0 14px; font-size: 15px; color: #b7ae98; }
 #gal .r { display: flex; align-items: center; gap: 8px; padding: 4px 0; flex-wrap: wrap; max-width: 900px; } #gal .r b { width: 246px; font-size: 16px; font-weight: 500; }
 #gal button { font: inherit; font-size: 15px; color: #ece3cd; background: rgba(236,227,205,.08); border: 1px solid rgba(236,227,205,.28); border-radius: 4px; padding: 4px 12px; cursor: pointer; } #gal button.sel { background: #d9c48e; color: #17150f; border-color: #d9c48e; }
@@ -47,6 +47,7 @@ export class Gallery {
     this.hint = document.createElement('div'); this.hint.id = 'gal-hint'; this.hint.textContent = 'Esc: dừng cảnh';
     addEventListener('keydown', this.on = (e) => this.key(e), true); this.open();
   }
+  get still() { return this.listing ? !this.warm : !!this.c.show?.fast; }
   get listing() { return !!this.el.parentNode; }
   open() { this.ch.host._cinematic_lock = true; this.ui.hideDialog(); this.hint.remove(); this.ch.hud.el.classList.add('gal'); document.body.append(this.el); this.pick(this.row, this.col); }
   pick(r, c) { this.row = (r + this.btn.length) % this.btn.length; const l = this.btn[this.row]; this.col = Math.max(0, Math.min(l.length - 1, c)); for (const b of this.btn.flat()) b.classList.remove('sel'); l[this.col].classList.add('sel'); l[this.col].scrollIntoView({ block: 'nearest' }); }
@@ -56,8 +57,14 @@ export class Gallery {
     eat(); if (k === 'ArrowDown' || k === 'KeyS') this.pick(this.row + 1, this.col); else if (k === 'ArrowUp' || k === 'KeyW') this.pick(this.row - 1, this.col); else if (k === 'ArrowLeft' || k === 'KeyA') this.pick(this.row, this.col - 1); else if (k === 'ArrowRight' || k === 'KeyD') this.pick(this.row, this.col + 1);
     else if (!e.repeat && ['Enter', 'KeyF', 'Space'].includes(k)) this.btn[this.row][this.col].click();
   }
+  /** Dịch sẵn vật liệu và vẽ thử vài khung hình dưới danh sách, để lúc mở màn không bị đen hay khựng. */
+  async ready() {
+    const { g, scene, camera } = this.ch, r = g.renderer, was = r.getRenderTarget(); r.setRenderTarget(g.composer.readBuffer);
+    let done; try { done = r.compileAsync(scene, camera); } finally { r.setRenderTarget(was); }
+    await Promise.race([done.catch(() => {}), new Promise((f) => setTimeout(f, 20000))]); this.warm = true; for (let k = 0; k < 3; k++) await this.c.frame();
+  }
   /** Tua thật nhanh tới hết cảnh. */
-  skip() { const s = this.c.show; if (!s || s.fast) return; s.fast = true; for (const a of this.c.anims) a.t = a.dur; this.tick = setInterval(() => { this.ui.advance(); }, 60); }
+  skip() { const s = this.c.show; if (!s || s.fast) return; s.fast = true; for (const a of this.c.anims) a.t = a.dur; this.tick = setInterval(() => { this.ui.advance(); for (let k = 0; k < 6 && s.fast && this.c.show === s; k++) this.ch.g.step(0.05, false); }, 60); }
   async play(r, i) {
     if (!this.listing || this.busy) return; this.busy = true; this.pick(r, i);
     const { c, ch } = this, h = ch.host, q = CLIPS[r], [, ans, prep] = q.sub?.[i] ?? ['', 0], fade = (a, t) => h.create_tween().tween_property(h._fade_rect, 'color:a', a, t).finished;
@@ -66,10 +73,10 @@ export class Gallery {
       S.reset(); S.set_quest('MQ_01_ROTTING_PRAYER', 'COMPLETED'); S.set_quest('MQ_02_BLIND_LIGHTHOUSE', 'COMPLETED'); S.set_stage('MQ_02_BLIND_LIGHTHOUSE', 4); S.set_flag('zone_3', true); if (q.at > AT.đèn) S.set_flag('zone_4', true); S.s('ch3/mới', 1); S.s('ch3/intro', 1);
       choose('scout', 'STAYED'); to(q.at); q.set?.(c); prep?.(c); h._p_hp = h._p_max_hp; h._sword_drawn = false; h._is_night = false; h._set_clock((q.night ? 22 : q.at === AT.họp ? 20.6 : 10) * 60);
       c.show = null; h._cinematic_lock = true; await q.go?.(c); c.key = null; c.settle(); for (let k = 0; k < 20; k++) await c.frame();
-      if (q.night) h._is_night = true; h._cinematic_lock = true; await fade(0, 0.01); c.show = { ans }; this.el.remove(); document.body.append(this.hint); ch.hud.el.classList.remove('gal'); await q.run(c);
-    } catch (e) { console.error(e); } finally {
+      if (q.night) h._is_night = true; h._cinematic_lock = true; await fade(0, 0.01); await this.ready(); c.show = { ans }; this.el.remove(); document.body.append(this.hint); ch.hud.el.classList.remove('gal'); await q.run(c);
+    } catch (e) { console.error(e); this.err = e; } finally {
       clearInterval(this.tick); h._cinematic_lock = true; if (!h._fade_rect.color.a) await fade(1, 0.4); if (c.battle.on) c.battle.stop(); c.show = null; c.live = false; await fade(0, 0.01);
-      this.el.querySelector('p').textContent = 'Chọn một cảnh rồi ấn Enter hoặc bấm chuột. Đang xem thì ấn Esc để dừng.'; this.busy = false; this.open();
+      this.el.querySelector('p').textContent = this.err ? `Cảnh này bị lỗi: ${this.err.message}` : 'Chọn một cảnh rồi ấn Enter hoặc bấm chuột. Đang xem thì ấn Esc để dừng.'; this.err = null; this.busy = this.warm = false; this.open();
     }
   }
   quit() { const u = new URL(location.href); u.search = ''; location.href = u.href; }

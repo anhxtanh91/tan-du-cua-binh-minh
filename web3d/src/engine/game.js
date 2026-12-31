@@ -187,7 +187,7 @@ class Game {
     }
     if (this.cur) {
       this.cur.update(dt, paused);
-      if (draw) this.composer.render(dt);
+      if (draw && !this.cur.still) this.composer.render(dt);
     }
     this.pressed.clear();
   }
