@@ -60,7 +60,7 @@ const BOSS_HD8 = [
 ].map((n) => `boss_hd8/${n}.png`);
 
 const texList = (data) => {
-  const paths = new Set([...ELDERS, 'anim8/kael.png', 'hd2d/kael_wake.png', 'hd2d/kael_sword.png', 'hd2d/refugee_corpse.png', 'hd2d/refugee_blood_pool.png', 'hd2d/beehive_2d.png', 'allies/lyra_bowl_side.png', 'allies/lyra_bowl_front.png', ...WILD_BOSS_ATK, ...BOSS_HD8, ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...CH3_SHEETS, ...CH4_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, ...DEER_IMGS, SHOT_IMG, ...SOIL_TEX]);
+  const paths = new Set([...ELDERS, 'anim8/kael.png', 'hd2d/kael_wake.png', 'hd2d/kael_sword.png', 'hd2d/kael_sword_run.png', 'hd2d/refugee_corpse.png', 'hd2d/refugee_blood_pool.png', 'hd2d/beehive_2d.png', 'allies/lyra_bowl_side.png', 'allies/lyra_bowl_front.png', ...WILD_BOSS_ATK, ...BOSS_HD8, ...[...REALM_SHEETS, ...RIDER_SHEETS, ...CH2_SHEETS, ...CH3_SHEETS, ...CH4_SHEETS, ...GATE_SHEETS].map((n) => `anim8/${n}.png`), ...ANIMAL_SHEETS, ...HORSE_IMGS, ...DEER_IMGS, SHOT_IMG, ...SOIL_TEX]);
   const add = (t) => { if (typeof t === 'string') paths.add(t.startsWith('gen/') ? '../bake/' + t : t); else if (t?.atlas) add(t.atlas); };
   for (const m of data.materials) { add(m.tex); add(m.emission_tex); add(m.normal_tex); for (const v of Object.values(m.params || {})) add(v); }
   for (const n of data.nodes) if (n.t === 'sprite') add(n.tex);
