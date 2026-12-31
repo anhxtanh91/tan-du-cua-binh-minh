@@ -61,6 +61,7 @@ const bend = (m) => {
   return m;
 };
 
+// hình gốc sải cánh 3,3 đơn vị; cỡ s chừng 0,42 cho ra 1,4 m như hải âu thật, khoảng 1/12 chiều dài tàu Sóng Bạc
 export class Gulls {
   constructor(scene, n = 46) {
     const geo = shape().clone(); this.beat = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage); geo.setAttribute('beatv', this.beat);
@@ -69,10 +70,10 @@ export class Gulls {
     for (const m of [this.mesh, this.dark]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
     this.dark.renderOrder = 3;
     this.o = new THREE.Object3D(); this.o.rotation.order = 'YZX'; this.birds = []; this.cry = 3;
-    const add = (kind, o) => this.birds.push({ kind, x: 0, y: 14, z: 0, h: 0, roll: 0, t: rnd() * 9, s: 0.87 + rnd() * 0.2, fold: 0, new: true, ...o });
+    const add = (kind, o) => this.birds.push({ kind, x: 0, y: 14, z: 0, h: 0, roll: 0, t: rnd() * 9, s: 0.39 + rnd() * 0.07, fold: 0, new: true, ...o });
     // ba bầy lượn, hai đội chữ V, vài con theo tàu, hai đám đậu trên nước
     for (let f = 0; f < 3; f++) { const c = { a: rnd() * TAU, d: 24 + rnd() * 30, x: 0, z: 0, new: true }; for (let i = 0; i < 6; i++) add('ring', { c, r: 7 + rnd() * 13, a: rnd() * TAU, w: (0.32 + rnd() * 0.16) * (f % 2 ? 1 : -1), y: 11 + rnd() * 8 }); }
-    for (let f = 0; f < 2; f++) { const c = { x: 0, z: 0, h: 0, new: true, wait: f * 9 }; for (let i = 0; i < 7; i++) { const k = Math.ceil(i / 2), e = i % 2 ? 1 : -1; add('vee', { c, back: k * 2.7 + rnd() * 0.5, side: k * 2.3 * e + rnd() * 0.4, y: 15 + f * 3 + rnd() }); } }
+    for (let f = 0; f < 2; f++) { const c = { x: 0, z: 0, h: 0, new: true, wait: f * 9 }; for (let i = 0; i < 7; i++) { const k = Math.ceil(i / 2), e = i % 2 ? 1 : -1; add('vee', { c, back: k * 1.7 + rnd() * 0.35, side: k * 1.45 * e + rnd() * 0.3, y: 15 + f * 3 + rnd() }); } }
     for (let i = 0; i < 6; i++) add('tail', { back: 13 + i * 3.4 + rnd() * 3, side: (rnd() - 0.5) * 15, y: 7 + rnd() * 6 });
     for (let f = 0; f < 2; f++) { const c = { x: 0, z: 0, new: true }; for (let i = 0; i < 4; i++) add('sit', { c, ox: (rnd() - 0.5) * 9, oz: (rnd() - 0.5) * 7, up: 0 }); }
     this.birds.length = min(n, this.birds.length); this.mesh.count = this.dark.count = this.birds.length;
@@ -100,7 +101,7 @@ export class Gulls {
       } else {
         if (c.new || far(c, 80)) { Object.assign(c, this.near(eye, c.new ? 14 : 48, c.new ? 38 : 66, true)); c.new = false; for (const q of this.birds) if (q.c === c) { q.new = true; q.up = 0; } }
         const hx = c.x + b.ox, hz = c.z + b.oz;
-        if (!b.up) { if (hypot(hx - ship.pos.x, hz - ship.pos.z) < ship.L * 0.5 + 9) { b.up = 0.001; b.dir = atan2(hz - ship.pos.z, hx - ship.pos.x) + (rnd() - 0.5) * 0.8; b.x = hx; b.z = hz; if (rnd() < 0.5) seaShot('gull', 0.35); } else { x = hx; z = hz; y = 0.3 + sin(time * 1.3 + i) * 0.1; b.fold = 1; fly = 0; speed = 0; b.h = b.new ? rnd() * TAU : b.h + sin(time * 0.3 + i) * 0.1 * dt; } }
+        if (!b.up) { if (hypot(hx - ship.pos.x, hz - ship.pos.z) < ship.L * 0.5 + 9) { b.up = 0.001; b.dir = atan2(hz - ship.pos.z, hx - ship.pos.x) + (rnd() - 0.5) * 0.8; b.x = hx; b.z = hz; if (rnd() < 0.5) seaShot('gull', 0.35); } else { x = hx; z = hz; y = 0.16 + sin(time * 1.3 + i) * 0.08; b.fold = 1; fly = 0; speed = 0; b.h = b.new ? rnd() * TAU : b.h + sin(time * 0.3 + i) * 0.1 * dt; } }
         if (b.up) { b.up += dt; b.fold = max(0, b.fold - dt * 4); const v = min(12, b.up * 9); x += cos(b.dir) * v * dt; z += sin(b.dir) * v * dt; y = 0.4 + min(16, b.up * b.up * 1.6); fly = 1; b.dir += 0.12 * dt; c.x = x - b.ox; c.z = z - b.oz; }
       }
       // hướng đầu và độ nghiêng theo đường bay thật
