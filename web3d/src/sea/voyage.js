@@ -1,5 +1,5 @@
 // Lái tàu ngoài khơi, ngay trong bản đồ của Chương 1: Kael bước lên con tàu đang đậu là cầm lái, máy quay lùi lên cao; lái về bến thì xuống tàu.
-// Lái: WASD hướng nào tàu quay về hướng đó. Ngắm bằng chuột, làn ngắm bám vào tàu cướp ở gần; mạn tàu quay về mục tiêu thì nhiều pháo bắn được hơn.
+// Lái như lái xe: W chạy tới theo mũi tàu, S hãm rồi lùi, A và D bẻ lái (Vessel.drive). Ngắm bằng chuột, làn ngắm bám vào tàu cướp ở gần; mạn tàu quay về mục tiêu thì nhiều pháo bắn được hơn.
 // Mọi thứ nằm trong một nhóm soi gương theo x (bản đồ Chương 1 đang lật trái phải), nên ở đây +x là -x của bản đồ; ra màn hình là trái hay phải thì hỏi `side`.
 import * as THREE from 'three';
 import { edge, floor, shore } from '../bengio/plan.js';
@@ -189,11 +189,15 @@ export class Voyage {
     this.hud.big('Tàu chìm!', 'Dân chài vớt cậu lên và kéo tàu về bến.', 4);
     this.after(3.4, () => this.o.onEnd({ how: 'sunk', hp: 0 }));
   }
-  /** Bấm F ở bến: xuống tàu, máy quay hạ về sau lưng Kael. */
+  /** Bấm F ở bến: tàu tự lướt vào chỗ đậu, gần tới nơi thì máy quay hạ về sau lưng Kael. */
   dock() {
     if (this.over) return;
-    this.over = this.docking = true; this.lane.visible = this.spot.visible = false; this.near = null; this.hud.hide(); this.from = { x: this.me.pos.x, z: this.me.pos.z, h: wrap(this.me.h), t: 0 };
-    if (this.from.h > 1.57) this.from.h -= 6.283;        // xoay mũi ra phía nước, không quét qua bãi cát
+    const { me } = this, b = this.home, d = Math.hypot(b.x - me.pos.x, b.z - me.pos.z), berth = this.o.berth.h;
+    // đậu xuôi hay ngược đều được: lấy chiều gần với mũi tàu lúc này nhất, nên không bao giờ phải quay quá một phần tư vòng
+    this.turned = Math.abs(wrap(berth - me.h)) > Math.PI / 2;
+    const turn = wrap(berth + (this.turned ? Math.PI : 0) - me.h), T = clamp(Math.max(d / 4.5, Math.abs(turn) / 0.3), 1.8, 5.5), v = me.vel.length(), run = Math.min(v * T, d * 1.2 + 2) / (v || 1);
+    this.over = this.docking = true; this.lane.visible = this.spot.visible = false; this.near = null; this.hud.hide();
+    this.from = { x: me.pos.x, z: me.pos.z, h: me.h, turn, T, vx: me.vel.x * run, vz: me.vel.z * run, t: 0 };
   }
 
   // ------------------------------------------------------------ mỗi khung hình
@@ -202,7 +206,7 @@ export class Voyage {
     if (dt) {
       this.t += dt;
       for (const q of this.plans.filter((e) => e.at <= this.t)) { this.plans.splice(this.plans.indexOf(q), 1); q.f(); if (this.dead) return; }
-      this.k = clamp(this.k + (this.docking ? -dt / 1.5 : dt / 1.9), 0, 1);
+      this.k = clamp(this.k + (this.docking ? (this.from.t > this.from.T - 1 ? -dt / 1.5 : 0) : dt / 1.9), 0, 1);
       if (this.docking) this.moor(dt); else this.sail(dt);
       for (const f of [...this.foes]) this.think(f, dt);
       this.bump(); this.fly(dt); this.mortar(dt); this.gather(dt);
@@ -217,7 +221,7 @@ export class Voyage {
     this.view(dt, camera);
     this.sight(camera);
     this.panel(dt);
-    if (this.docking && this.k <= 0) this.o.onEnd({ how: 'home', hp: this.me.hp / this.stat.hp });
+    if (this.docking && this.k <= 0) this.o.onEnd({ how: 'home', hp: this.me.hp / this.stat.hp, turned: this.turned });
   }
   /** Chỗ con chuột đang chỉ trên mặt biển. Phải tính sau view(): trước đó máy quay còn ở chỗ của Chương 1, sát lưng Kael, nên ngắm sẽ lệch hẳn. */
   sight(camera) {
@@ -232,18 +236,22 @@ export class Voyage {
     if (p.velocity) { p.velocity.x = p.velocity.y = p.velocity.z = 0; }
     if (this.spr) this.spr.visible = this.over && !this.docking ? false : true;
   }
-  /** Trôi nốt vào đúng chỗ đậu. */
-  moor(dt) { const { me, from: a, home: b } = this, k = ease(clamp((a.t += dt) / 1.4, 0, 1)); me.v = 0; me.vel.set(0, 0, 0); me.pos.set(a.x + (b.x - a.x) * k, 0, a.z + (b.z - a.z) * k); me.h = a.h + (this.o.berth.h - a.h) * k; me.pose(dt); }
+  /** Thả trôi theo đà, vừa trôi vừa xoay mũi cho song song với bến, rồi áp mạn vào chỗ đậu. */
+  moor(dt) {
+    const { me, from: a, home: b } = this, k = clamp((a.t += dt) / a.T, 0, 1), k2 = k * k, k3 = k2 * k, on = 3 * k2 - 2 * k3, go = k3 - 2 * k2 + k, x = me.pos.x, z = me.pos.z, h = me.h;
+    me.pos.set(a.x + (b.x - a.x) * on + a.vx * go, 0, a.z + (b.z - a.z) * on + a.vz * go); me.h = wrap(a.h + a.turn * ease(clamp(k / 0.8, 0, 1)));
+    const n = Math.max(dt, 1e-4); me.vel.set((me.pos.x - x) / n, 0, (me.pos.z - z) / n); me.v = me.vel.x * Math.cos(me.h) + me.vel.z * Math.sin(me.h);
+    me.tilt += ((wrap(me.h - h) / n) * 0.13 - me.tilt) * Math.min(1, dt * 3); me.pose(dt);
+  }
   /** Trục x của biển ngược với x của bản đồ; side = 1: +x là bên phải màn hình, -1: là bên trái. */
   get side() { return -mirror.k; }
-  /** Hướng lái theo màn hình: D luôn đưa mũi tàu sang phải. */
-  axis() { const a = this.g.axis(); return { x: a.x * this.side, z: a.z }; }
+  /** Bánh lái và ga: D luôn bẻ sang mạn phải của tàu, W luôn chạy tới, dù mũi tàu đang quay đi đâu. */
+  wheel() { const a = this.g.axis(), key = (v) => (pad.on ? v : Math.sign(v)); return { helm: key(a.x) * this.side, gas: -key(a.z) }; }
   sail(dt) {
-    const me = this.me, g = this.g, ax = this.over || this.k < 0.35 ? { x: 0, z: 0 } : this.axis(), on = ax.x || ax.z;
+    const me = this.me, g = this.g, w = this.over || this.k < 0.35 ? { helm: 0, gas: 0 } : this.wheel();
     if (me.sunk !== undefined) { me.sunk += dt; me.move(dt); return; }
-    me.want = on ? Math.atan2(ax.z, ax.x) : me.h;
-    me.gas = on ? 1 : 0.18 * (me.v > 1);
-    const full = g.down('ShiftLeft', 'ShiftRight') && on && this.boost > 0.02;
+    me.helm = w.helm; me.gas = w.gas;
+    const full = g.down('ShiftLeft', 'ShiftRight') && w.gas > 0 && this.boost > 0.02;
     this.boost = clamp(this.boost + dt * (full ? -0.2 : 0.13), 0, 1);
     const hit = me.move(dt, full ? 1.55 : 1), port = me.pos.distanceTo(this.home) < HARBOUR_SAFE;
     if (hit > 4 && this.t > (this.graze ?? 0)) { this.graze = this.t + 1.2; if (!port) this.hurt(me, hit * 1.2, me.at(me.L * 0.4, 0, 2)); seaShot('hit', 0.6); for (let i = 0; i < 3; i++) { const p = me.at(me.L * 0.4, 0, 1); this.fx.chip(p.x, p.y, p.z); } }
@@ -256,11 +264,11 @@ export class Voyage {
     for (const f of this.foes) { if (f.sunk !== undefined) continue; const d = f.pos.distanceTo(me.pos); if (d > 78) continue; const s = this.aimed ? f.pos.distanceTo(this.point) : d; if (this.aimed && s > f.L * 0.75 + 5) continue; if (s < score) { score = s; best = f; } }
     const to = this.aimed ? this.point.clone() : this.point0.copy(best ? best.pos : me.at(40, 0)).clone();
     if (best) { const T = me.pos.distanceTo(best.pos) / BALL; to.copy(best.pos).addScaledVector(best.vel, T); }
-    const a = Math.atan2(to.z - me.pos.z, to.x - me.pos.x), dist = Math.min(70, Math.max(9, Math.hypot(to.z - me.pos.z, to.x - me.pos.x))), { w } = this.broad(me, a);
+    const a = Math.atan2(to.z - me.pos.z, to.x - me.pos.x), dist = Math.min(70, Math.max(9, Math.hypot(to.z - me.pos.z, to.x - me.pos.x))), wide = this.broad(me, a).w + 1.6;
     // trong vịnh toàn nhà và thuyền dân: cất pháo
     this.lane.visible = !port && this.k > 0.9;
-    this.setLane(this.lane, me.pos, a, dist + 5, w + 1.6, me.wait > 0 ? 1 - me.wait / this.stat.reload : 1.1);
-    this.spot.visible = this.lane.visible; this.setSpot(me.pos.x + Math.cos(a) * dist, me.pos.z + Math.sin(a) * dist, a, w + 1.6, me.wait > 0 ? 0.35 : 0.85);
+    this.setLane(this.lane, me.pos, a, dist + 5, wide, me.wait > 0 ? 1 - me.wait / this.stat.reload : 1.1);
+    this.spot.visible = this.lane.visible; this.setSpot(me.pos.x + Math.cos(a) * dist, me.pos.z + Math.sin(a) * dist, a, wide, me.wait > 0 ? 0.35 : 0.85);
     if (this.lane.visible && me.wait <= 0 && (g.mouse.left || g.down('Space'))) { me.wait = this.stat.reload; this.volley(me, a, dist, false); }
   }
   think(f, dt) {

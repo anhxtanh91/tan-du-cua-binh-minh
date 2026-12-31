@@ -29,7 +29,7 @@ export class SeaHud {
     pan.id = 'seap';
     pan.innerHTML = `<div class="boss" style="display:none"><span class="ol"></span><div class="bar"><div class="fill"></div></div></div>
       <div class="hull"><small class="ol"></small><div class="bar hp"><div class="fill"></div><div class="tag ol">VỎ</div><div class="val ol"></div></div><div class="bar rl"><div class="fill"></div></div></div>
-      <div class="tip ol">WASD: lái tàu · Shift: căng buồm<br>Chuột trái / Space: bắn · F: nhặt đồ, cập bến</div>
+      <div class="tip ol">W/S: tới, lùi · A/D: bẻ lái · Shift: căng buồm<br>Chuột trái / Space: bắn · F: nhặt đồ, cập bến</div>
       <div class="map"><canvas width="264" height="264"></canvas><div class="t ol"></div></div><div class="big"></div>`;
     sea.ch.hud.ui.root.prepend(pan);
     const $ = (q) => pan.querySelector(q);

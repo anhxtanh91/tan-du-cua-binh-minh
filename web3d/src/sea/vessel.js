@@ -23,9 +23,21 @@ export class Vessel {
   }
   /** Điểm phía trước d, sang phải s so với mũi. */
   at(d, s = 0, y = 0, o = new THREE.Vector3()) { const c = Math.cos(this.h), n = Math.sin(this.h); return o.set(this.pos.x + c * d - n * s, y, this.pos.z + n * d + c * s); }
+  /** Lái như lái xe (tàu của Kael): gas 1 chạy tới theo mũi, -1 hãm rồi lùi, 0 thả trôi; helm -1..1 bẻ bánh lái, tính theo mũi tàu chứ không theo màn hình. */
+  drive(dt, boost) {
+    const { k, gas } = this, go = Math.abs(this.v) / (k.speed * 0.5);
+    this.rudder = (this.rudder ?? 0) + (this.helm - (this.rudder ?? 0)) * Math.min(1, dt * 4.5);
+    // tàu đứng yên vẫn xoay được chầm chậm để khỏi kẹt; đang lùi thì mũi quay ngược lại như xe
+    const spin = this.rudder * k.turn * 0.82 * (0.32 + 0.68 * Math.min(1, go)) * (this.v < -0.4 ? -1 : 1);
+    this.h = this.want = wrap(this.h + spin * dt);
+    this.tilt += (spin * 0.13 - this.tilt) * Math.min(1, dt * 3);
+    const top = gas * k.speed * (gas < 0 ? 0.4 : boost * (1 - 0.2 * Math.abs(this.rudder))), pull = gas < 0 && this.v > 0 ? 1.3 : !gas ? 0.4 : top > this.v || gas < 0 ? 0.75 : 0.55;
+    this.v += (top - this.v) * Math.min(1, dt * pull);
+  }
   move(dt, boost = 1) {
     const { k } = this;
-    if (this.sunk === undefined) {
+    if (this.sunk === undefined && this.helm !== undefined) this.drive(dt, boost);
+    else if (this.sunk === undefined) {
       const turn = wrap(this.want - this.h), rate = k.turn * (0.35 + 0.65 * Math.min(1, this.v / (k.speed * 0.5))), d = Math.max(-rate * dt, Math.min(rate * dt, turn));
       this.h = wrap(this.h + d);
       this.tilt += ((d / Math.max(dt, 1e-4)) * 0.13 - this.tilt) * Math.min(1, dt * 3);
@@ -58,7 +70,7 @@ export class Vessel {
     mesh.position.set(this.pos.x, 0, this.pos.z); mesh.rotation.y = -this.h;
     body.position.y = y; body.rotation.set(roll, 0, pitch);
     const g = this.glass, b = g.children[0]; g.visible = mesh.visible; g.position.copy(mesh.position); g.rotation.y = mesh.rotation.y; b.position.copy(body.position); b.rotation.copy(body.rotation);
-    this.wake.update(dt, this.pos, this.h, this.sunk === undefined ? Math.min(1, this.v / 10) : 0);
+    this.wake.update(dt, this.pos, this.h, this.sunk === undefined ? Math.min(1, Math.abs(this.v) / 10) : 0);
   }
   /** Điểm (x, z) có nằm trong thân tàu không (bầu dục, nới thêm r). */
   inside(x, z, r = 0.4) { const dx = x - this.pos.x, dz = z - this.pos.z, c = Math.cos(this.h), s = Math.sin(this.h), a = (dx * c + dz * s) / (this.L / 2 + r), b = (-dx * s + dz * c) / (this.W / 2 + r); return a * a + b * b < 1; }

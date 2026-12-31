@@ -84,7 +84,7 @@ export class Harbour {
     if (stage === STEP.RAID && g('gunBack', false)) set(PIECE.pháo(), 2.4, 58.6, 0, 0.4);
     const ship = g('ship', '');
     if (ship) {
-      const [x, z, a] = AT.ship, e = 3.1 - HULLS[ship].W / 2, m = this.moored = set(shipModel(ship, false, this.look()).make(), x - e * 0.48, z + e * 0.88,   // tàu nhỏ thì đậu sát vào cho vừa ván cầu
+      const [x, z, a0] = AT.ship, a = a0 + (g('turned', false) ? Math.PI : 0), e = 3.1 - HULLS[ship].W / 2, m = this.moored = set(shipModel(ship, false, this.look()).make(), x - e * 0.48, z + e * 0.88,   // tàu nhỏ thì đậu sát vào cho vừa ván cầu
          -SEA, -a); m.userData.y = -SEA; this.berth = { x: -m.position.x, z: m.position.z, h: a };
       this.block(8.2, 43.4, 1.8, 3.2, 2);   // khỏi chui dưới ván cầu
       set(PIECE.cầu(), AT.plank[0] + 1.3, AT.plank[1] - 3.4, 0, -0.445);
@@ -323,6 +323,7 @@ export class Harbour {
       p.x = q.x; p.y = 0; p.z = q.z + 0.6;
       ch.hud.el.classList.remove('sail'); ch.g.ui.el.region.style.visibility = ''; ch.g.keys.clear(); ch.g.mouse.left = false; h._cinematic_lock = false;
     };
+    s('turned', !!r.turned);   // tàu nằm đúng chiều mũi lúc cập bến
     s(`hp/${id}`, Math.max(0, Math.round(r.hp * 1000) / 1000));
     if (r.how === 'sunk') {
       await this.black(land);
