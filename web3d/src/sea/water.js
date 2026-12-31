@@ -70,7 +70,7 @@ export function buildWater(scene, field) {
     c = mix(c, vec3(0.16, 0.44, 0.42), 0.4 * smoothstep(4.0, 0.0, e));
     c = mix(c, vec3(0.64, 0.72, 0.71), clamp(max(rim, band * 0.32), 0.0, 0.95));
     diffuseColor = vec4(c, veil); gSoi = 0.45 * veil; gSoiRough = 1.6;`, { transparent: true });
-  m.depthWrite = false;
+  m.depthWrite = false; m.defines = { ...m.defines, BEND_SEA: 1 };      // tấm nước chỉ có bốn góc: một góc trúng đồi thì cả mặt biển nghiêng lên ngập tàu
   // cao hơn đỉnh sóng của bản đồ (cao nhất chừng 0.25 m)
   const x0 = MID.x - HALF_MAP, W = 2 * HALF_MAP + 110, mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, W + 110).rotateX(-Math.PI / 2).translate(x0 + W / 2, 0.28, MID.z), m);
   mesh.receiveShadow = true; mesh.renderOrder = -0.5;
