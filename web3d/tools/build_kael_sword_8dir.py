@@ -35,19 +35,21 @@ AUDIT_DIR = Path(
 )
 
 CELL = 128
-INK = np.array([34, 21, 21, 255], np.uint8)
-LEATHER_UP = [np.array(c, np.uint8) for c in ([116, 77, 56, 255], [86, 55, 39, 255], [58, 36, 26, 255])]
-LEATHER_LO = [np.array(c, np.uint8) for c in ([139, 90, 61, 255], [104, 65, 43, 255], [68, 40, 27, 255])]
-STEEL_UP = [np.array(c, np.uint8) for c in ([114, 108, 106, 255], [82, 76, 76, 255], [52, 46, 48, 255])]
-STEEL_LO = [np.array(c, np.uint8) for c in ([176, 174, 172, 255], [126, 122, 122, 255], [78, 72, 74, 255])]
-CUFF = [np.array(c, np.uint8) for c in ([220, 194, 148, 255], [184, 152, 108, 255], [126, 100, 68, 255])]
-SKIN = [np.array(c, np.uint8) for c in ([242, 188, 142, 255], [212, 150, 106, 255], [156, 94, 62, 255])]
-GOLD = [np.array(c, np.uint8) for c in ([248, 214, 118, 255], [208, 156, 62, 255], [136, 92, 36, 255])]
-BLADE_HI = np.array([250, 253, 255, 255], np.uint8)
-BLADE_MID = np.array([190, 206, 228, 255], np.uint8)
-BLADE_SH = np.array([124, 138, 166, 255], np.uint8)
-GRIP_HI = np.array([154, 100, 62, 255], np.uint8)
-GRIP_LO = np.array([96, 58, 36, 255], np.uint8)
+INK = np.array([28, 17, 17, 255], np.uint8)
+# Matched directly to anim8/kael.png: warm dark brown sleeve + beige linen band + dark leather bracer
+LEATHER_UP = [np.array(c, np.uint8) for c in ([102, 66, 46, 255], [76, 47, 33, 255], [50, 30, 22, 255])]
+LEATHER_LO = [np.array(c, np.uint8) for c in ([122, 78, 52, 255], [88, 54, 37, 255], [56, 33, 24, 255])]
+GLOVE_PAL = [np.array(c, np.uint8) for c in ([98, 62, 42, 255], [68, 41, 29, 255], [44, 26, 20, 255])]
+LINEN_WRAP = [np.array(c, np.uint8) for c in ([194, 166, 128, 255], [156, 128, 94, 255], [108, 86, 62, 255])]
+SKIN = [np.array(c, np.uint8) for c in ([232, 176, 130, 255], [198, 138, 96, 255], [142, 86, 56, 255])]
+# Weathered iron/steel crossguard & pommel with warm antique bronze rim (matches sword on Kael's back!)
+GUARD_PAL = [np.array(c, np.uint8) for c in ([204, 206, 214, 255], [138, 136, 146, 255], [84, 80, 90, 255])]
+BLADE_HI = np.array([246, 251, 255, 255], np.uint8)
+BLADE_MID = np.array([186, 202, 224, 255], np.uint8)
+BLADE_SH = np.array([118, 132, 158, 255], np.uint8)
+BLADE_FULLER = np.array([92, 102, 124, 255], np.uint8)
+GRIP_HI = np.array([138, 84, 52, 255], np.uint8)
+GRIP_LO = np.array([86, 48, 30, 255], np.uint8)
 
 CLOAK_PAL = [
     np.array([104, 110, 56, 255], np.uint8),
@@ -204,19 +206,27 @@ def erase_back_hilt(body, work_d):
         clean_outer_ink(out, (57, 80, 45, hx + 1))
 
     elif work_d in (4, 5):  # N / NE (back): hilt above viewer-RIGHT shoulder x=69..82, y=60..76
-        for y in range(58, 77):
+        def is_blue_steel(px):
+            r, g, b = int(px[0]), int(px[1]), int(px[2])
+            return px[3] > 128 and (is_grey_metal(px) or (b >= r + 6 and max(r, g, b) >= 110))
+
+        for y in range(58, 78):
             for x in range(66, 85):
                 px = out[y, x]
                 if px[3] < 20:
                     continue
+                if is_blue_steel(px) and (y <= 74 or (y == 77 and x >= 70)):
+                    # Erase stray steel crossguard glint pixels (including ones sticking into right hair edge)
+                    out[y, x] = 0
+                    continue
                 # Keep head hair on left (x <= 70 for y <= 69)
-                if x <= 70 and y <= 69 and not is_grey_metal(px):
+                if x <= 70 and y <= 69 and not is_blue_steel(px):
                     continue
                 # Keep green cloak and scabbard below y >= 74, x <= 74
-                if y >= 74 and x <= 73 and not is_grey_metal(px):
+                if y >= 74 and x <= 73 and not is_blue_steel(px):
                     continue
                 # Erase pommel, grip, crossguard, shoulder spike, and blue speck completely
-                if x >= 71 or is_grey_metal(px) or (y <= 73 and x >= 68):
+                if x >= 71 or is_blue_steel(px) or (y <= 73 and x >= 68):
                     out[y, x] = 0
         # Remove any leftover floating pixel right of cloak at y=73..79, x=76..84
         for y in range(73, 79):
@@ -234,10 +244,16 @@ def erase_back_hilt(body, work_d):
         out[74, 69] = BELT_DARK
         out[74, 70] = BELT_DARK
         out[75, 71] = INK
+        # Repair tiny hair notch if crossguard pixel at (68..70, 68..69) left a hole inside hair edge
+        for y in (68, 69):
+            for x in (68, 69, 70):
+                if out[y, x, 3] == 0 and out[y, x - 1, 3] > 128 and not is_blue_steel(out[y, x - 1]):
+                    if x <= 69 and work_d == 4 or x <= 68 and work_d == 5:
+                        out[y, x] = np.array([56, 36, 26, 255], np.uint8)
         # Scrub any tiny isolated pixel above shoulder y=58..73, x=69..85
         for y in range(58, 74):
             for x in range(70, 85):
-                if out[y, x, 3] > 0 and (is_grey_metal(out[y, x]) or x >= 71):
+                if out[y, x, 3] > 0 and (is_blue_steel(out[y, x]) or x >= 71):
                     out[y, x] = 0
         clean_outer_ink(out, (58, 79, 66, 85))
 
@@ -324,10 +340,18 @@ def erase_sword_arm(body, work_d):
         clean_outer_ink(out, (78, 103, 42, 56))
 
     elif work_d in (4, 5):  # N / NE (back): viewer-RIGHT hanging arm x=72..82, y=79..101
+        for y in range(74, 81):
+            for x in range(72, 83):
+                if y == 74 and x in (72, 73) and not is_olive(out[y, x]):
+                    out[y, x] = CLOAK_PAL[2]
+                elif y in (77, 78) and x >= 74:
+                    out[y, x] = 0
+                elif y in (79, 80) and x >= 75:
+                    out[y, x] = 0
         for y in range(79, 102):
             cloak_edge = int(round(73.0 + max(0.0, (y - 80) * 0.10)))
             for x in range(72, 83):
-                if y <= 81 and x <= 75 and is_olive(out[y, x]):
+                if y <= 81 and x <= 74 and is_olive(out[y, x]):
                     continue
                 if x <= cloak_edge:
                     if out[y, x, 3] > 0:
@@ -335,7 +359,7 @@ def erase_sword_arm(body, work_d):
                 else:
                     # Erase protruding hanging arm/sleeve/hand past cloak silhouette completely!
                     out[y, x] = 0
-        clean_outer_ink(out, (77, 103, 70, 84))
+        clean_outer_ink(out, (73, 103, 70, 84))
 
     return out
 
@@ -354,58 +378,154 @@ def make_base_torso(raw_walk, d8, empty_scabbard=True, remove_arm=True):
     return body, work_d, mirror_left
 
 
-def extract_pauldron_cap(sheared, sx, sy, work_d):
-    """Preserve Kael's crisp steel pauldron cap over the shoulder socket on E/SE."""
-    if work_d not in (6, 7):
-        return None
-    p_cap = np.zeros((CELL, CELL, 4), np.uint8)
+def extract_shoulder_drape(sheared, sx, sy, work_d):
+    """Preserve Kael's crisp steel pauldron (E/SE) or olive cloak edge (S/N/NE) over the shoulder socket."""
+    cap = np.zeros((CELL, CELL, 4), np.uint8)
     sh_y, sh_x = int(round(sy)), int(round(sx))
-    y0, y1 = max(0, sh_y - 6), min(CELL, sh_y + 2)
-    x0, x1 = max(0, sh_x - 5), min(CELL, sh_x + 6)
-    patch = sheared[y0:y1, x0:x1]
-    steel = is_grey_metal(patch)
-    p_cap[y0:y1, x0:x1][steel] = patch[steel]
-    return p_cap
+    if work_d in (6, 7):
+        y0, y1 = max(0, sh_y - 6), min(CELL, sh_y + 2)
+        x0, x1 = max(0, sh_x - 6), min(CELL, sh_x + 7)
+        patch = sheared[y0:y1, x0:x1]
+        mask = is_grey_metal(patch) | is_olive(patch)
+        cap[y0:y1, x0:x1][mask] = patch[mask]
+        return cap
+    if work_d in (4, 5):  # back N/NE: olive cloak drapes naturally over top of right shoulder
+        y0, y1 = max(0, sh_y - 5), min(CELL, sh_y + 2)
+        x0, x1 = max(0, sh_x - 4), min(CELL, sh_x + 3)
+        patch = sheared[y0:y1, x0:x1]
+        mask = is_olive(patch)
+        cap[y0:y1, x0:x1][mask] = patch[mask]
+        return cap
+    if work_d == 0:  # front S: olive cloak edge drapes over right shoulder socket
+        y0, y1 = max(0, sh_y - 5), min(CELL, sh_y + 2)
+        x0, x1 = max(0, sh_x - 3), min(CELL, sh_x + 4)
+        patch = sheared[y0:y1, x0:x1]
+        mask = is_olive(patch)
+        cap[y0:y1, x0:x1][mask] = patch[mask]
+        return cap
+    return None
 
 
-def capsule(a, b, r0, r1, pal, cuff=False):
-    layer = np.zeros((CELL, CELL, 4), np.uint8)
+def _seg_sdf(a, b, r0, r1):
     vx, vy = b[0] - a[0], b[1] - a[1]
     len2 = max(1e-6, vx * vx + vy * vy)
     t = np.clip(((X_GRID - a[0]) * vx + (Y_GRID - a[1]) * vy) / len2, 0.0, 1.0)
-    ox = X_GRID - (a[0] + vx * t)
-    oy = Y_GRID - (a[1] + vy * t)
+    px = X_GRID - (a[0] + vx * t)
+    py = Y_GRID - (a[1] + vy * t)
     r = r0 + (r1 - r0) * t
-    m = np.hypot(ox, oy) <= r
-    s = (ox * -0.45 + oy * -0.85) / np.maximum(0.5, r)
-    is_cuff = cuff & (t > 0.70) & (t < 0.88)
-    for mask_pal, col_set in ((~is_cuff, pal), (is_cuff, CUFF)):
-        sub = m & mask_pal
-        layer[sub & (s > 0.36)] = col_set[0]
-        layer[sub & (s <= 0.36) & (s > -0.34)] = col_set[1]
-        layer[sub & (s <= -0.34)] = col_set[2]
+    return np.hypot(px, py) - r, t, px, py, r
+
+
+def draw_unified_arm(sx, sy, ex, ey, hx, hy, is_back=False):
+    """Draw Kael's arm as ONE seamless organic pixel silhouette (no mechanical elbow ink ring).
+
+    Layers along normalized arm progress:
+      - Upper sleeve (dark brown cloth tucked into shoulder/cloak shadow)
+      - Subtle linen bicep/elbow wrap (front/side views matching anim8/kael.png)
+      - Dark leather forearm bracer tapering cleanly to the wrist
+      - Only a tiny soft crease pixel at the inner elbow crook (never a hard ink cut line!)
+    """
+    layer = np.zeros((CELL, CELL, 4), np.uint8)
+    d_up, t_up, px_u, py_u, r_u = _seg_sdf((sx, sy), (ex, ey), 2.55, 2.20)
+    d_lo, t_lo, px_l, py_l, r_l = _seg_sdf((ex, ey), (hx, hy), 2.25, 1.85)
+    d_el = np.hypot(X_GRID - ex, Y_GRID - ey) - 2.15
+
+    m_up = d_up <= 0.0
+    m_lo = d_lo <= 0.0
+    m_el = d_el <= 0.0
+    m = m_up | m_lo | m_el
+
+    # Choose local normal/lighting coordinates from whichever bone is closer
+    use_lo = (d_lo < d_up)
+    px = np.where(use_lo, px_l, px_u)
+    py = np.where(use_lo, py_l, py_u)
+    rr = np.maximum(0.6, np.where(use_lo, r_l, r_u))
+    # Consistent top-left key light matching anim8/kael.png
+    shade = (px * -0.45 + py * -0.85) / rr
+
+    # Normalized position from shoulder (0.0) -> elbow (0.48) -> wrist (1.0)
+    t_arm = np.where(use_lo, 0.48 + 0.52 * t_lo, 0.48 * t_up)
+
+    # Darken slightly under cloak/pauldron shoulder overhang for natural grounding
+    sh_ao = t_arm < 0.16
+
+    if is_back:
+        # Back view shows warm dark brown sleeve -> subtle leather wrist strap (no shiny grey steel!)
+        is_strap = (t_arm >= 0.40) & (t_arm <= 0.50)
+        is_bracer = t_arm > 0.50
+        is_cuff_hi = t_arm >= 0.85
+        for sub, pal in (
+            (m & ~is_bracer & ~is_strap, LEATHER_UP),
+            (m & is_strap, LINEN_WRAP),
+            (m & is_bracer & ~is_cuff_hi, LEATHER_LO),
+            (m & is_cuff_hi, GLOVE_PAL),
+        ):
+            layer[sub & (shade > 0.34)] = pal[0]
+            layer[sub & (shade <= 0.34) & (shade > -0.32)] = pal[1]
+            layer[sub & (shade <= -0.32)] = pal[2]
+    else:
+        # Front/Side view matches anim8/kael.png E(6)/S(0) exact sleeve anatomy:
+        # dark sleeve -> narrow cream linen wrap above elbow -> dark leather bracer -> glove cuff
+        is_linen = (t_arm >= 0.30) & (t_arm <= 0.43)
+        is_bracer = t_arm > 0.43
+        is_wrist = t_arm >= 0.85
+        for sub, pal in (
+            (m & ~is_bracer & ~is_linen, LEATHER_UP),
+            (m & is_linen, LINEN_WRAP),
+            (m & is_bracer & ~is_wrist, LEATHER_LO),
+            (m & is_wrist, GLOVE_PAL),
+        ):
+            layer[sub & (shade > 0.34)] = pal[0]
+            layer[sub & (shade <= 0.34) & (shade > -0.32)] = pal[1]
+            layer[sub & (shade <= -0.32)] = pal[2]
+
+    # Ambient occlusion under cloak/pauldron shoulder edge
+    layer[m & sh_ao] = LEATHER_UP[2]
+
     draw_outline(layer)
     return layer
 
 
-def draw_fist(hx, hy, blade_deg):
+def draw_fist(hx, hy, blade_deg, is_back=False):
+    """Tight fingerless leather-gloved fist wrapping snugly around Kael's sword grip."""
     layer = np.zeros((CELL, CELL, 4), np.uint8)
     a = math.radians(blade_deg)
     ux, uy = math.cos(a), math.sin(a)
     px, py = X_GRID - hx, Y_GRID - hy
-    f = px * ux + py * uy
-    n = -px * uy + py * ux
-    m = (np.abs(f) <= 2.9) & (np.abs(n) <= 2.8) & (np.hypot(f * 0.9, n) <= 3.1)
-    layer[m] = SKIN[1]
-    layer[m & (n < -0.6)] = SKIN[0]
-    layer[m & (n > 1.0)] = SKIN[2]
-    layer[m & ((np.abs(f + 1.0) < 0.35) | (np.abs(f - 0.8) < 0.35)) & (n > -0.2)] = SKIN[2]
+    f = px * ux + py * uy   # along hilt (- back to pommel, + toward crossguard)
+    n = -px * uy + py * ux  # across grip
+
+    # Compact clenched hand (smaller & more realistic than old floating peach oval!)
+    m = (np.abs(f) <= 2.35) & (np.abs(n) <= 2.25) & (np.hypot(f * 0.92, n * 0.96) <= 2.65)
+    # Dark brown leather glove cuff/back of hand
+    layer[m] = GLOVE_PAL[1]
+    layer[m & (n < -0.55)] = GLOVE_PAL[0]
+    layer[m & (n > 0.85)] = GLOVE_PAL[2]
+
+    # Exposed warm-skin curled fingers/knuckles (authentic fingerless adventurer glove!)
+    if is_back:
+        # From behind we mostly see leather back-of-hand + subtle curled fingertips/thumb ridge
+        knuck = m & (f >= 0.35) & (f <= 2.0) & (n >= -0.8) & (n <= 1.5)
+        layer[knuck] = SKIN[2]
+        layer[knuck & (f >= 0.9) & (n < 0.6)] = SKIN[1]
+        # Finger divider shadow tick
+        div = m & (np.abs(f - 0.1) < 0.35) & (n > -0.3)
+        layer[div] = GLOVE_PAL[2]
+    else:
+        fingers = m & (f >= -1.4) & (f <= 1.9) & (n >= -1.5) & (n <= 0.7)
+        layer[fingers] = SKIN[1]
+        layer[fingers & (n < -0.45)] = SKIN[0]
+        layer[fingers & ((np.abs(f + 0.5) < 0.32) | (np.abs(f - 0.7) < 0.32))] = SKIN[2]
+        # Thumb bracing just behind the crossguard
+        thumb = m & (f >= 1.1) & (f <= 2.2) & (n >= 0.4)
+        layer[thumb] = SKIN[1]
+
     draw_outline(layer)
     return layer
 
 
-def draw_sword(hx, hy, blade_deg, length=37.0, exposed=1.0):
-    """Draw Kael's chipped greatsword. exposed in [0..1] clips blade length inside scabbard."""
+def draw_sword(hx, hy, blade_deg, length=36.0, exposed=1.0):
+    """Draw Kael's longsword matching the iron guard, pommel & leather grip on his back scabbard."""
     layer = np.zeros((CELL, CELL, 4), np.uint8)
     a = math.radians(blade_deg)
     ux, uy = math.cos(a), math.sin(a)
@@ -413,32 +533,40 @@ def draw_sword(hx, hy, blade_deg, length=37.0, exposed=1.0):
     f = px * ux + py * uy
     s = -px * uy + py * ux
 
-    pom = (f >= -9.0) & (f <= -6.2) & (np.abs(s) <= 2.2)
-    layer[pom] = GOLD[1]
-    layer[pom & (s < 0)] = GOLD[0]
+    # Octagonal weathered-iron pommel
+    pom = (f >= -8.2) & (f <= -5.6) & (np.abs(s) <= 2.0) & ((np.abs(s) + np.maximum(0.0, -6.5 - f) * 0.9) <= 2.3)
+    layer[pom] = GUARD_PAL[1]
+    layer[pom & (s < -0.2)] = GUARD_PAL[0]
+    layer[pom & (s > 0.9)] = GUARD_PAL[2]
 
-    grip = (f > -6.2) & (f <= 3.8) & (np.abs(s) <= 1.6)
-    wrap = (np.floor(f * 0.8).astype(int) % 2) == 0
+    # Dark wrapped leather hilt
+    grip = (f > -5.6) & (f <= 3.0) & (np.abs(s) <= 1.45)
+    wrap = (np.floor(f * 0.9).astype(int) % 2) == 0
     layer[grip & wrap] = GRIP_HI
     layer[grip & ~wrap] = GRIP_LO
 
-    guard = (f >= 3.2) & (f <= 5.8) & (np.abs(s) <= 6.2)
-    layer[guard] = GOLD[1]
-    layer[guard & (s < -1.0)] = GOLD[0]
-    layer[guard & (f < 4.0)] = GOLD[2]
+    # Weathered iron crossguard with slightly tapered quillons (matching anim8/kael.png back sword!)
+    guard_half = 5.8 - np.maximum(0.0, (f - 4.0) * 1.1)
+    guard = (f >= 2.7) & (f <= 5.0) & (np.abs(s) <= guard_half)
+    layer[guard] = GUARD_PAL[1]
+    layer[guard & (s < -0.9)] = GUARD_PAL[0]
+    layer[guard & ((f < 3.4) | (s > 1.8))] = GUARD_PAL[2]
 
-    vis_len = 5.8 + (length - 5.8) * max(0.0, min(1.0, exposed))
+    # Tapered double-edged steel blade with crisp central ridge/fuller
+    vis_len = 5.0 + (length - 5.0) * max(0.0, min(1.0, exposed))
     if exposed > 0.03:
-        taper = np.minimum(2.75, (length - f) * 0.42)
+        base_w = 2.45 - 0.35 * np.clip((f - 5.0) / max(1.0, length - 12.0), 0.0, 1.0)
+        tip_taper = (length - f) * 0.36
         if exposed < 0.99:
-            # Flat clip right where the blade emerges from the scabbard mouth
-            blade = (f > 5.8) & (f <= vis_len) & (np.abs(s) <= 2.75)
+            blade = (f > 5.0) & (f <= vis_len) & (np.abs(s) <= base_w)
         else:
-            blade = (f > 5.8) & (f <= length) & (np.abs(s) <= taper)
+            blade = (f > 5.0) & (f <= length) & (np.abs(s) <= np.minimum(base_w, tip_taper))
         layer[blade] = BLADE_MID
-        layer[blade & (s < -0.7)] = BLADE_HI
-        layer[blade & (s > 1.2)] = BLADE_SH
-        layer[blade & (np.abs(s) < 0.7) & (f < vis_len - 4.0)] = BLADE_HI
+        layer[blade & (s < -0.55)] = BLADE_HI
+        layer[blade & (s > 0.95)] = BLADE_SH
+        # Crisp fuller groove running ~62% up the blade
+        fuller = blade & (f > 6.8) & (f < min(vis_len - 3.5, length * 0.66)) & (np.abs(s) <= 0.42)
+        layer[fuller] = BLADE_FULLER
 
     draw_outline(layer)
     return layer
@@ -502,33 +630,40 @@ def shear_and_bob(body, lean, bob):
     return out
 
 
+def shoulder_origin(work_d):
+    if work_d in (6, 7):
+        return 61.0, 80.5
+    if work_d == 5:
+        return 71.0, 81.5
+    if work_d == 0:
+        return 49.5, 80.5
+    return 71.0, 81.5  # N (4)
+
+
 def render_ik_pose(body, work_d, hdx, hdy, blade_deg, lean, bob, bend,
                    show_sword=True, exposed=1.0, sword_behind=False,
-                   arm_behind=False, glint=None, arc=None, blade_len=36.0):
-    """Render one articulated 2-bone IK arm pose on top of a clean armless torso."""
-    if work_d in (6, 7):
-        sx0, sy0 = 62.0, 80.0
-    elif work_d == 5:
-        sx0, sy0 = 73.0, 79.0
-    elif work_d == 0:
-        sx0, sy0 = 51.0, 79.0
-    else:  # N (4)
-        sx0, sy0 = 73.0, 79.0
+                   arm_behind=False, glint=None, arc=None, blade_len=32.5, reach=None):
+    """Render one anatomically grounded, seamless 2-bone IK arm pose."""
+    sx0, sy0 = shoulder_origin(work_d)
 
     sheared = shear_and_bob(body, lean, bob)
     k_sh = min(1.0, max(0.0, (112.0 - sy0) / 50.0))
     sx = sx0 + lean * k_sh
     sy = sy0 + bob * min(1.0, max(0.0, (112.0 - sy0) / 40.0))
     hx, hy = sx + hdx, sy + hdy
-    ex, ey = solve_ik(sx, sy, hx, hy, 10.5, 11.2, bend)
 
-    use_steel = work_d in (6, 7) or work_d == 4
-    up_pal = STEEL_UP if use_steel else LEATHER_UP
-    lo_pal = STEEL_LO if use_steel else LEATHER_LO
+    # Proportional bone lengths matching anim8/kael.png (~15px total arm when relaxed).
+    # Automatically scale both segments evenly on extended overhead draws & wide slashes.
+    if reach is None:
+        dist = math.hypot(hdx, hdy)
+        reach = 1.0 if dist <= 14.6 else min(1.24, dist / 14.6)
+    l1 = 7.4 * reach
+    l2 = 7.6 * reach
+    ex, ey = solve_ik(sx, sy, hx, hy, l1, l2, bend)
 
-    upper = capsule((sx, sy), (ex, ey), 3.0, 2.6, up_pal, cuff=False)
-    lower = capsule((ex, ey), (hx, hy), 2.7, 2.2, lo_pal, cuff=True)
-    fist = draw_fist(hx, hy, blade_deg)
+    is_back = work_d in (4, 5)
+    arm = draw_unified_arm(sx, sy, ex, ey, hx, hy, is_back=is_back)
+    fist = draw_fist(hx, hy, blade_deg, is_back=(work_d in (4, 5, 6, 7)))
     blade = draw_sword(hx, hy, blade_deg, length=blade_len, exposed=exposed) if show_sword else None
 
     canvas = np.zeros((CELL, CELL, 4), np.uint8)
@@ -537,8 +672,7 @@ def render_ik_pose(body, work_d, hdx, hdy, blade_deg, lean, bob, bend,
             over(canvas, arc)
         if blade is not None:
             over(canvas, blade)
-        over(canvas, upper)
-        over(canvas, lower)
+        over(canvas, arm)
         over(canvas, fist)
         over(canvas, sheared)
     else:
@@ -547,16 +681,15 @@ def render_ik_pose(body, work_d, hdx, hdy, blade_deg, lean, bob, bend,
             over(canvas, arc)
         if sword_behind and blade is not None:
             over(canvas, blade)
-        over(canvas, upper)
+        over(canvas, arm)
         if not sword_behind and blade is not None:
             over(canvas, blade)
-        over(canvas, lower)
         over(canvas, fist)
 
-    # Re-stamp crisp steel pauldron cap over the shoulder socket on E/SE
-    p_cap = extract_pauldron_cap(sheared, sx, sy, work_d)
-    if p_cap is not None:
-        over(canvas, p_cap)
+    # Re-stamp steel pauldron (E/SE) or olive cloak shoulder drape (S/N/NE) over socket
+    drape = extract_shoulder_drape(sheared, sx, sy, work_d)
+    if drape is not None:
+        over(canvas, drape)
 
     if glint is not None:
         gx, gy, gr = glint
@@ -568,82 +701,81 @@ def render_ik_pose(body, work_d, hdx, hdy, blade_deg, lean, bob, bend,
 # ==============================================================================
 # DRAW (8 frames, ~0.52s) & SHEATHE (8 frames, ~0.50s) CHOREOGRAPHY
 # Tuple: (hdx, hdy, blade_deg, lean, bob, bend, empty_scab, show_sword, exposed, sword_behind, arm_behind, glint_mode)
-# glint_mode: None | 'mouth' | 'tip'
+# Proportional reach: shorter natural arm lengths (l1=7.8, l2=8.0, slightly extended up to ~1.22x on overhead pull)
 # ==============================================================================
 SIDE_DRAW = [
-    (  0,  15,  90,  0.0,  0,  1, False, False, 0.00, False, False, None),      # 0: hand relaxed at side, sword on back
-    ( -7,   1,  45, -1.0,  0,  1, False, False, 0.00, False, False, None),      # 1: reach rises past shoulder
-    (-11, -15, 128, -2.0, -1, -1, False, False, 0.00, True,  False, None),      # 2: hand grips pommel behind shoulder
-    (-13, -19, -124,-1.5, -1, -1, True,  True,  0.34, True,  False, 'mouth'),   # 3: pull starts — steel leaves scabbard!
-    ( -9, -24, -108,-0.5, -2, -1, True,  True,  0.76, True,  False, None),      # 4: blade 3/4 clear upward
-    (  2, -21,  -66,  1.0, -1, -1, True,  True,  1.00, False, False, 'tip'),    # 5: clears mouth with bright tip glint!
-    ( 11,  -2,  -28,  2.0,  1,  1, True,  True,  1.00, False, False, None),     # 6: heavy greatsword arcs down to front
-    ( 12,   9,  -22,  0.5,  0,  1, True,  True,  1.00, False, False, None),     # 7: settled in armed ready guard
+    (  0,  13,  90,  0.0,  0,  1, False, False, 0.00, False, False, None),      # 0: hand relaxed at side
+    ( -4,   1,  45, -1.0,  0,  1, False, False, 0.00, False, False, None),      # 1: hand rises beside shoulder
+    ( -9, -12, 128, -1.5, -1, -1, False, False, 0.00, True,  False, None),      # 2: hand reaches behind shoulder to hilt
+    (-10, -15, -124,-1.0, -1, -1, True,  True,  0.34, True,  False, 'mouth'),   # 3: pull starts — steel leaves scabbard!
+    ( -6, -18, -108,-0.5, -2, -1, True,  True,  0.76, True,  False, None),      # 4: blade 3/4 clear upward
+    (  3, -15,  -62,  0.8, -1, -1, True,  True,  1.00, False, False, 'tip'),    # 5: clears mouth with glint!
+    (  7,   2,   -6,  1.0,  1,  1, True,  True,  1.00, False, False, None),     # 6: greatsword settles down naturally
+    (  4,  13,   22,  0.2,  0,  1, True,  True,  1.00, False, False, None),     # 7: relaxed realistic low carry
 ]
 
 SIDE_SHEATHE = [
-    ( 12,   9,  -22,  0.5,  0,  1, True,  True,  1.00, False, False, None),     # 0: armed ready guard
-    ( 10,  -4,  -44,  1.0,  0,  1, True,  True,  1.00, False, False, None),     # 1: lift sword up
-    (  0, -22,  -88,  0.0, -1, -1, True,  True,  1.00, False, False, 'tip'),    # 2: high arc over shoulder, lining up tip
-    (-10, -23, -116, -1.0, -1, -1, True,  True,  0.72, True,  False, None),     # 3: tip enters scabbard mouth
-    (-13, -18, -126, -1.5, -1, -1, True,  True,  0.30, True,  False, 'mouth'),  # 4: sliding into scabbard
-    (-11, -14, -128, -2.0,  0, -1, False, False, 0.00, True,  False, 'hilt'),   # 5: seated click back in scabbard!
-    ( -6,   2,   45, -1.0,  0,  1, False, False, 0.00, False, False, None),     # 6: hand releases hilt, drops down
-    (  0,  15,   90,  0.0,  0,  1, False, False, 0.00, False, False, None),     # 7: resting cleanly at side
+    (  4,  13,   22,  0.2,  0,  1, True,  True,  1.00, False, False, None),
+    (  7,   2,   -6,  0.8,  0,  1, True,  True,  1.00, False, False, None),
+    (  2, -16,  -84,  0.0, -1, -1, True,  True,  1.00, False, False, 'tip'),
+    ( -7, -18, -114, -0.5, -1, -1, True,  True,  0.72, True,  False, None),
+    (-10, -15, -126, -1.0, -1, -1, True,  True,  0.30, True,  False, 'mouth'),
+    ( -9, -12, -128, -1.5,  0, -1, False, False, 0.00, True,  False, 'hilt'),
+    ( -4,   2,   45, -1.0,  0,  1, False, False, 0.00, False, False, None),
+    (  0,  13,   90,  0.0,  0,  1, False, False, 0.00, False, False, None),
 ]
 
-# Front S(0): viewer-LEFT arm reaches UP across left shoulder (hilt at x=43..50, y=62..72)
+# Front S(0): viewer-LEFT arm hangs naturally beside right hip, sword angled down-left (+158°, chest stays clear!)
 FRONT_DRAW = [
-    ( -3,  16,   90,  0.0,  0,  1, False, False, 0.00, False, False, None),
-    ( -9,   2,  -68, -0.5,  0,  1, False, False, 0.00, False, False, None),
-    (-10, -14, -128, -1.0, -1,  1, False, False, 0.00, True,  False, None),
-    (-12, -19, -128, -1.0, -1,  1, True,  True,  0.36, True,  False, 'mouth'),
-    (-16, -21, -118, -0.5, -2,  1, True,  True,  0.78, True,  False, None),
-    (-15, -14,  -90,  0.5, -1,  1, True,  True,  1.00, False, False, 'tip'),
-    ( -6,   5,  -42,  1.0,  1, -1, True,  True,  1.00, False, False, None),
-    ( -2,  12,  -26,  0.5,  0, -1, True,  True,  1.00, False, False, None),
+    ( -2,  13,   90,  0.0,  0,  1, False, False, 0.00, False, False, None),
+    ( -6,   1,  -68, -0.5,  0,  1, False, False, 0.00, False, False, None),
+    ( -7, -12, -128, -1.0, -1,  1, False, False, 0.00, True,  False, None),
+    ( -9, -15, -128, -1.0, -1,  1, True,  True,  0.36, True,  False, 'mouth'),
+    (-11, -17, -118, -0.5, -2,  1, True,  True,  0.78, True,  False, None),
+    (-11, -10, -108,  0.0, -1,  1, True,  True,  1.00, False, False, 'tip'),
+    ( -8,   4, -172,  0.3,  1,  1, True,  True,  1.00, False, False, None),
+    ( -5,  13,  158,  0.0,  0,  1, True,  True,  1.00, False, False, None),
 ]
 
 FRONT_SHEATHE = [
-    ( -2,  12,  -26,  0.5,  0, -1, True,  True,  1.00, False, False, None),
-    ( -7,   1,  -50,  0.5,  0,  1, True,  True,  1.00, False, False, None),
-    (-15, -15,  -96,  0.0, -1,  1, True,  True,  1.00, False, False, 'tip'),
-    (-15, -21, -120, -0.5, -1,  1, True,  True,  0.70, True,  False, None),
-    (-12, -19, -128, -1.0, -1,  1, True,  True,  0.28, True,  False, 'mouth'),
-    (-10, -14, -128, -1.0,  0,  1, False, False, 0.00, True,  False, 'hilt'),
-    ( -8,   2,  -68, -0.5,  0,  1, False, False, 0.00, False, False, None),
-    ( -3,  16,   90,  0.0,  0,  1, False, False, 0.00, False, False, None),
+    ( -5,  13,  158,  0.0,  0,  1, True,  True,  1.00, False, False, None),
+    ( -8,   4, -172,  0.3,  0,  1, True,  True,  1.00, False, False, None),
+    (-11, -10, -108,  0.0, -1,  1, True,  True,  1.00, False, False, 'tip'),
+    (-11, -17, -118, -0.5, -1,  1, True,  True,  0.70, True,  False, None),
+    ( -9, -15, -128, -1.0, -1,  1, True,  True,  0.28, True,  False, 'mouth'),
+    ( -7, -12, -128, -1.0,  0,  1, False, False, 0.00, True,  False, 'hilt'),
+    ( -6,   1,  -68, -0.5,  0,  1, False, False, 0.00, False, False, None),
+    ( -2,  13,   90,  0.0,  0,  1, False, False, 0.00, False, False, None),
 ]
 
-# Back N(4)/NE(5)/NW(3): viewer-RIGHT arm reaches directly onto visible back hilt (x=73..80, y=63..74)
-# bend=+1 when hdy>=0 keeps elbow tucked naturally DOWN beside hip (no flaring wing!)
+# Back N(4)/NE(5)/NW(3): arm drops naturally from beneath olive cloak beside hip with sword weight angled down (+22°)
 BACK_DRAW = [
-    (  3,  16,   90,  0.0,  0, -1, False, False, 0.00, False, False, None),
-    (  8,   2,  -50,  0.5,  0,  1, False, False, 0.00, False, False, None),
-    (  5, -14,  -46,  1.0, -1, -1, False, False, 0.00, True,  False, None),
-    (  8, -19,  -48,  1.0, -1, -1, True,  True,  0.36, True,  False, 'mouth'),
-    ( 14, -22,  -54,  0.5, -2, -1, True,  True,  0.78, True,  False, None),
-    ( 18, -12,  -64,  0.5, -1, -1, True,  True,  1.00, False, False, 'tip'),
-    ( 14,   4,  -44,  0.0,  1,  1, True,  True,  1.00, False, False, None),
-    (  9,  11,  -30,  0.0,  0,  1, True,  True,  1.00, False, False, None),
+    (  2,  13,   90,  0.0,  0, -1, False, False, 0.00, False, False, None),
+    (  6,   1,  -50,  0.5,  0,  1, False, False, 0.00, False, False, None),
+    (  5, -12,  -46,  0.5, -1, -1, False, False, 0.00, True,  False, None),
+    (  7, -15,  -48,  0.5, -1, -1, True,  True,  0.36, True,  False, 'mouth'),
+    ( 10, -17,  -54,  0.5, -2, -1, True,  True,  0.78, True,  False, None),
+    ( 11,  -8,  -56,  0.0, -1, -1, True,  True,  1.00, False, False, 'tip'),
+    (  8,   4,  -10,  0.0,  1, -1, True,  True,  1.00, False, False, None),
+    (  4,  13,   22,  0.0,  0, -1, True,  True,  1.00, False, False, None),
 ]
 
 BACK_SHEATHE = [
-    (  9,  11,  -30,  0.0,  0,  1, True,  True,  1.00, False, False, None),
-    ( 14,   2,  -48,  0.0,  0,  1, True,  True,  1.00, False, False, None),
-    ( 18, -13,  -66,  0.5, -1, -1, True,  True,  1.00, False, False, 'tip'),
-    ( 13, -21,  -54,  0.5, -1, -1, True,  True,  0.70, True,  False, None),
-    (  8, -18,  -48,  1.0, -1, -1, True,  True,  0.28, True,  False, 'mouth'),
-    (  5, -14,  -46,  1.0,  0, -1, False, False, 0.00, True,  False, 'hilt'),
-    (  8,   2,  -50,  0.5,  0,  1, False, False, 0.00, False, False, None),
-    (  3,  16,   90,  0.0,  0, -1, False, False, 0.00, False, False, None),
+    (  4,  13,   22,  0.0,  0, -1, True,  True,  1.00, False, False, None),
+    (  8,   4,  -10,  0.0,  0, -1, True,  True,  1.00, False, False, None),
+    ( 11,  -8,  -56,  0.0, -1, -1, True,  True,  1.00, False, False, 'tip'),
+    ( 10, -17,  -54,  0.5, -1, -1, True,  True,  0.70, True,  False, None),
+    (  7, -15,  -48,  0.5, -1, -1, True,  True,  0.28, True,  False, 'mouth'),
+    (  5, -12,  -46,  0.5,  0, -1, False, False, 0.00, True,  False, 'hilt'),
+    (  6,   1,  -50,  0.5,  0,  1, False, False, 0.00, False, False, None),
+    (  2,  13,   90,  0.0,  0, -1, False, False, 0.00, False, False, None),
 ]
 
-# Armed idle ready guard (matches final frame of draw & start frame of sheathe!)
+# Armed idle relaxed low carry — natural hanging shoulder & blade weight matching real sword ergonomics!
 ARMED_IDLE_POSE = {
-    'side':  (12,  9, -22, 0.5, 0,  1),
-    'front': (-2, 12, -26, 0.5, 0, -1),
-    'back':  ( 9, 11, -30, 0.0, 0,  1),
+    'side':  ( 4, 13,  22, 0.2, 0,  1),
+    'front': (-5, 13, 158, 0.0, 0,  1),
+    'back':  ( 4, 13,  22, 0.0, 0, -1),
 }
 
 # ==============================================================================
@@ -652,84 +784,84 @@ ARMED_IDLE_POSE = {
 SIDE_COMBOS = [
     # Combo 1: high-to-low golden cleave
     [
-        (-10, -10, -126, -1.5,  0, -1),
-        (-16, -17, -150, -3.5, -1, -1),
-        ( 19,  -2,  -26,  4.5,  2,  1),
-        ( 24,   8,   12,  6.0,  3,  1),
-        ( 17,  17,   46,  4.0,  2,  1),
-        ( 12,   9,  -22,  0.5,  0,  1),
+        ( -8,  -9, -126, -1.5,  0, -1),
+        (-12, -14, -148, -3.0, -1, -1),
+        ( 15,  -2,  -26,  3.8,  2,  1),
+        ( 18,   7,   12,  4.8,  3,  1),
+        ( 13,  14,   46,  2.8,  2,  1),
+        (  4,  13,   22,  0.2,  0,  1),
     ],
     # Combo 2: low-to-high cyan backhand cut
     [
-        (-11,   9,  152, -1.5,  1,  1),
-        (-16,  15,  168, -3.5,  2,  1),
-        ( 20,   4,   18,  4.5,  1,  1),
-        ( 24, -10,  -20,  6.0,  0, -1),
-        ( 15, -18,  -56,  3.5, -1, -1),
-        ( 12,   9,  -22,  0.5,  0,  1),
+        ( -9,   8,  152, -1.5,  1,  1),
+        (-12,  12,  168, -3.0,  2,  1),
+        ( 15,   4,   18,  3.8,  1,  1),
+        ( 18,  -8,  -20,  4.8,  0, -1),
+        ( 12, -13,  -56,  2.8, -1, -1),
+        (  4,  13,   22,  0.2,  0,  1),
     ],
     # Combo 3: heavy overhead amber slam
     [
-        ( -6, -18, -112, -1.0, -1, -1),
-        (-10, -26, -134, -3.0, -2, -1),
-        ( 20,  -6,  -12,  5.0,  2,  1),
-        ( 24,  12,   30,  6.5,  4,  1),
-        ( 16,  20,   56,  4.5,  3,  1),
-        ( 12,   9,  -22,  0.5,  0,  1),
+        ( -5, -14, -112, -1.0, -1, -1),
+        ( -8, -17, -134, -2.5, -2, -1),
+        ( 16,  -5,  -12,  4.2,  2,  1),
+        ( 18,  10,   30,  5.0,  3,  1),
+        ( 13,  15,   56,  3.2,  2,  1),
+        (  4,  13,   22,  0.2,  0,  1),
     ],
 ]
 
 FRONT_COMBOS = [
     [
-        (-14, -12, -138, -2.0,  0,  1),
-        (-19, -18, -158, -3.5, -1,  1),
-        (  2,   6,   48,  2.0,  2,  1),
-        ( 18,  11,   18,  3.5,  3, -1),
-        ( 19,  16,   34,  2.0,  2, -1),
-        ( -2,  12,  -26,  0.5,  0, -1),
+        (-11, -10, -138, -1.5,  0,  1),
+        (-14, -14, -158, -2.8, -1,  1),
+        (  2,   6,   48,  1.5,  2,  1),
+        ( 14,  10,   18,  2.8,  3, -1),
+        ( 14,  13,   34,  1.8,  2, -1),
+        ( -5,  13,  158,  0.0,  0,  1),
     ],
     [
-        ( 16,   8,   24,  2.0,  1, -1),
-        ( 21,  12,   10,  3.5,  2, -1),
-        (  0,  10,  124, -1.0,  2,  1),
-        (-18,  -6, -148, -3.0,  0,  1),
-        (-16, -16, -126, -2.0, -1,  1),
-        ( -2,  12,  -26,  0.5,  0, -1),
+        ( 12,   8,   24,  1.5,  1, -1),
+        ( 16,  10,   10,  2.8,  2, -1),
+        (  0,   9,  124, -1.0,  2,  1),
+        (-14,  -5, -148, -2.5,  0,  1),
+        (-12, -12, -126, -1.5, -1,  1),
+        ( -5,  13,  158,  0.0,  0,  1),
     ],
     [
-        ( -8, -20, -108, -1.0, -1,  1),
-        (-10, -26, -124, -2.0, -2,  1),
-        (  6,  -2,   54,  1.5,  2, -1),
-        ( 10,  14,   78,  2.5,  3, -1),
-        (  8,  19,   92,  1.5,  3, -1),
-        ( -2,  12,  -26,  0.5,  0, -1),
+        ( -7, -15, -108, -1.0, -1,  1),
+        ( -8, -17, -124, -1.8, -2,  1),
+        (  5,  -2,   54,  1.5,  2, -1),
+        (  8,  11,   78,  2.0,  3, -1),
+        (  7,  15,   92,  1.5,  2, -1),
+        ( -5,  13,  158,  0.0,  0,  1),
     ],
 ]
 
 BACK_COMBOS = [
     [
-        ( 15, -14,  -56,  1.5,  0, -1),
-        ( 19, -20,  -36,  3.0, -1, -1),
-        (  0, -21, -108, -1.0,  1,  1),
-        (-19,  -8, -158, -3.0,  2,  1),
-        (-18,   6,  166, -2.0,  1,  1),
-        (  9,  11,  -30,  0.0,  0,  1),
+        ( 12, -10,  -56,  1.5,  0, -1),
+        ( 14, -14,  -36,  2.5, -1, -1),
+        (  0, -15, -108, -1.0,  1,  1),
+        (-14,  -6, -158, -2.5,  2,  1),
+        (-13,   6,  166, -1.5,  1,  1),
+        (  4,  13,   22,  0.0,  0, -1),
     ],
     [
-        (-15,  -4, -152, -1.5,  1,  1),
-        (-20,   4,  174, -3.0,  1,  1),
-        ( -2, -18, -104,  1.0,  0, -1),
-        ( 19, -16,  -32,  3.0, -1, -1),
-        ( 18, -22,  -52,  2.0, -1, -1),
-        (  9,  11,  -30,  0.0,  0,  1),
+        (-12,  -4, -152, -1.5,  1,  1),
+        (-15,   4,  174, -2.5,  1,  1),
+        ( -2, -14, -104,  1.0,  0, -1),
+        ( 14, -12,  -32,  2.5, -1, -1),
+        ( 14, -15,  -52,  2.0, -1, -1),
+        (  4,  13,   22,  0.0,  0, -1),
     ],
     [
-        (  8, -20,  -76,  1.0, -1, -1),
-        ( 12, -26,  -62,  2.0, -2, -1),
-        ( -4, -20, -118, -1.0,  1,  1),
-        (-14, -10, -144, -2.5,  2,  1),
-        (-16,   4,  168, -2.0,  2,  1),
-        (  9,  11,  -30,  0.0,  0,  1),
+        (  7, -15,  -76,  1.0, -1, -1),
+        (  9, -17,  -62,  2.0, -2, -1),
+        ( -4, -15, -118, -1.0,  1,  1),
+        (-11,  -8, -144, -2.0,  2,  1),
+        (-12,   4,  168, -1.5,  2,  1),
+        (  4,  13,   22,  0.0,  0, -1),
     ],
 ]
 
@@ -778,21 +910,17 @@ def graft_walk_legs(clean_upper, walk_frame):
 def render_glint_for_mode(mode, work_d, hx, hy, blade_deg, blade_len):
     if mode is None:
         return None
+    a = math.radians(blade_deg)
     if mode == 'mouth':
-        if work_d == 0:
-            return (49, 73, 5.0)
-        if work_d in (6, 7):
-            return (54, 73, 5.0)
-        return (70, 74, 5.0)
+        return (hx + math.cos(a) * 8.0, hy + math.sin(a) * 8.0, 4.2)
     if mode == 'hilt':
         if work_d == 0:
-            return (46, 67, 4.8)
+            return (44, 65, 4.0)
         if work_d in (6, 7):
-            return (52, 67, 4.8)
-        return (74, 68, 4.8)
+            return (51, 66, 4.0)
+        return (75, 67, 4.0)
     # 'tip'
-    a = math.radians(blade_deg)
-    return (hx + math.cos(a) * (blade_len - 2.0), hy + math.sin(a) * (blade_len - 2.0), 6.0)
+    return (hx + math.cos(a) * (blade_len - 2.0), hy + math.sin(a) * (blade_len - 2.0), 5.6)
 
 
 def main():
@@ -829,7 +957,7 @@ def main():
         draw_tbl = {'side': SIDE_DRAW, 'front': FRONT_DRAW, 'back': BACK_DRAW}[kind]
         sheathe_tbl = {'side': SIDE_SHEATHE, 'front': FRONT_SHEATHE, 'back': BACK_SHEATHE}[kind]
         idle_pose = ARMED_IDLE_POSE[kind]
-        blade_len = 36.0 if work_d == 6 else 33.5
+        blade_len = 35.0 if work_d == 6 else 32.5
 
         # Rows 0..7: DRAW (8 frames)
         for f, spec in enumerate(draw_tbl):
@@ -898,7 +1026,7 @@ def main():
                 hdx, hdy, bdeg, lean, bob, bend = combo_tbl[combo_idx][f]
                 prev_deg = combo_tbl[combo_idx][max(0, f - 1)][2]
                 # Pre-compute tip position for exact slash arc alignment
-                sx0, sy0 = (62.0, 80.0) if work_d in (6, 7) else ((51.0, 79.0) if work_d == 0 else (73.0, 79.0))
+                sx0, sy0 = shoulder_origin(work_d)
                 k_sh = min(1.0, max(0.0, (112.0 - sy0) / 50.0))
                 sx_e = sx0 + lean * k_sh
                 sy_e = sy0 + bob * min(1.0, max(0.0, (112.0 - sy0) / 40.0))
