@@ -3,6 +3,7 @@
 // Thành phố, xóm nhà, ruộng nằm trọn trên một mặt bằng; đồng cỏ của đàn ngựa nghiêng thoải. Đất đã nặn xong thì sửa bằng cọ "Cao độ" của F2.
 // Độ cao tính theo bậc (relief.js, TALL mét một bậc).
 import { TRACKS, STABLES } from '../horse/data.js';
+import { isStage } from '../ch2/places.js';
 import { BLUFFS, dressing } from './bluffs.js';
 import { COAST } from './frontier.js';
 import { isClimb, span } from './climb.js';
@@ -317,7 +318,7 @@ export function settleRelief(d, p = plan(d)) {
   const way = new Set(), trees = [];
   if (inVale(d)) {
     for (let i = 0; i + 5 < a.length; i += 6) if (a[i + 4] >= 0 || Math.floor(a[i + 5] / 32) % 32 > 11) way.add(key(a[i] >> 2, a[i + 1] >> 2));
-    trees.push(...grove(relief, (x, z) => { let m = 9; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const e = Math.hypot(i, j) * 2; if (e < m && way.has(key(Math.floor(x / 2) + i, Math.floor(z / 2) + j))) m = e; } return m; }));
+    trees.push(...grove(relief, (x, z) => { let m = 9; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const e = Math.hypot(i, j) * 2; if (e < m && way.has(key(Math.floor(x / 2) + i, Math.floor(z / 2) + j))) m = e; } return m; }).filter((o) => !isStage(o.x, o.z)));
   }
   return { ...d, cao: 2, hills: p.hills, spawns: mom ? (d.spawns ?? []).map(pull) : d.spawns, relief: p.relief, terrain: { ...d.terrain, a }, objects: [...old.filter((o) => !off(o)), ...p.objects, ...trees] };
 }

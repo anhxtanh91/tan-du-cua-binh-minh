@@ -5,7 +5,7 @@ const CSS = /* css */`
 #brg .top { position: absolute; left: 140px; top: 6px; width: 200px; }
 #brg .line { left: 0; top: 4px; width: 200px; height: 9px; } #brg .line .fill { background: linear-gradient(#a6ecd3, #3f9a82); transition: width .25s; } #brg .line.low .fill { background: linear-gradient(#ef6a4a, #a3281a); } #brg .line.hurt { animation: brg .3s; } @keyframes brg { 30% { transform: translateX(-3px); } 70% { transform: translateX(3px); } }
 #brg .horn { position: absolute; right: 8px; bottom: 34px; width: 84px; text-align: right; font-size: 7px; color: #f2ebdb; } #brg .horn .bar { right: 0; left: auto; top: 11px; width: 84px; height: 5px; } #brg .horn .fill { background: #6f7f8a; } #brg .horn.ok .fill { background: #bff4e4; } #brg .horn.ok { color: #d6fff2; }
-#c1.brg #c1-map, #c1.brg #c1-clock, #ui:has(#c1.brg) #ui-obj, #c1.cut #c1-items, #c1.cut #c1-skills { display: none; } #ui:has(#c1.brg) #ui-toast { top: 58px !important; } #ui:has(#c1.brg) #ui-boss { top: 40px; } #ui.boxed #brg .horn { visibility: hidden; }
+#c1.brg #c1-map, #c1.brg #c1-clock, #ui:has(#c1.brg) #ui-obj, #c1.cut #c1-gold, #c1.cut #c1-items, #c1.cut #c1-skills { display: none; } #ui:has(#c1.brg) #ui-toast { top: 58px !important; } #ui:has(#c1.brg) #ui-boss { top: 40px; } #ui.boxed #brg .horn { visibility: hidden; }
 `;
 export class BattleHud {
   constructor(root) {

@@ -213,7 +213,7 @@ export class Chapter2 {
   /** Bảng lựa chọn y như Chương 1: tên Kael, nằm dưới màn hình, mỗi dòng là một câu Kael nói. Trả về số thứ tự. */
   ask(...opts) { return this.h._side._choose(opts); }
   /** Kael chọn trái ý người có mã id: đánh nhau với người ấy, xem ch1/duel.js. */
-  async duel(id, o) { const c = this.cast.find((q) => q.id === id), was = c.acting; c.acting = true; try { return await duel(this.h, c.a, o); } finally { c.acting = was; } }
+  async duel(id, o) { const c = this.cast.find((q) => q.id === id), was = c.acting; c.acting = true; if (!c.a.node) c.a.make(); try { return await duel(this.h, c.a, o); } finally { c.acting = was; } }
   anim(dur, f) { return new Promise((done) => this.anims.push({ t: 0, dur, f, done })); }
   wait(t) { return this.anim(t, () => {}); }
   sfx(k, db = -6, pitch = 1) { this.h._play_sfx(k, db, pitch); }

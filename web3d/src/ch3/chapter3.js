@@ -11,19 +11,21 @@ import { Arrows } from './arrows.js';
 import { Battle } from './battle.js';
 import { COURT_CAST, COURT_PIECE, COURT_THINGS, courtTick, gossip } from './court.js';
 import { OPEN_CAST, OPEN_PIECE, OPEN_THINGS, hosts, openTick } from './opening.js';
+import { GARDEN_CAST, GARDEN_NAMES, GARDEN_PIECE, GARDEN_THINGS, gardenTick } from './garden.js';
 import { Companion } from './companion.js';
-import { AT, BRIDGE, chose, g, opened3, s, stage } from './quest.js';
+import { Film } from './film.js';
+import { AT, BRIDGE, chose, g, opened3, s, sat, stage } from './quest.js';
 import { ROOMS3 } from './rooms.js';
 
-export const CH3_SHEETS = ['seraphina', 'elf_king', 'elf_king_old', 'oriel', 'maelor', 'aelion', 'walker', 'porter', 'farmer', 'hanna', 'kid', 'boy2', 'grandma', 'lady'];
-const NAMES = { eiran: 'Eiran, người bán Elf', sera: 'Seraphina (nhóm trinh sát)', taniel: 'Taniel', lioren: 'Lioren', bertram: 'Bertram', l1: 'Người đốn củi 1', l2: 'Người đốn củi 2', l3: 'Người đốn củi 3', l4: 'Bé ở trại đốn củi', wife: 'Vợ Bertram', mother: 'Người mẹ Elf', girl: 'Con gái Oriel', farewell: 'Seraphina ở cổng đông' };
+export const CH3_SHEETS = ['seraphina', 'elf_king', 'elf_king_old', 'oriel', 'maelor', 'aelion', 'walker', 'porter', 'faelar', 'farmer', 'hanna', 'kid', 'boy2', 'grandma', 'lady'];
+const NAMES = { eiran: 'Eiran, người bán Elf', sera: 'Seraphina (nhóm trinh sát)', taniel: 'Taniel', lioren: 'Lioren', bertram: 'Bertram', l1: 'Người đốn củi 1', l2: 'Người đốn củi 2', l3: 'Người đốn củi 3', l4: 'Bé ở trại đốn củi', wife: 'Vợ Bertram', mother: 'Người mẹ Elf', girl: 'Con gái Oriel', farewell: 'Seraphina ở cổng đông', ...GARDEN_NAMES };
 const BARK = Object.fromEntries(['dân', 'nàng', 'tuần', 'quý'].map((k) => [k, TALK[k].bark]));
 
 export class Chapter3 extends Chapter2 {
   constructor(ch) {
-    super(ch, { tag: 'ch3', note: 'Chương 3', names: NAMES, main: [...OPEN_CAST, ...COURT_CAST], side: [], things: [...OPEN_THINGS, ...COURT_THINGS], pieces: { ...OPEN_PIECE, ...COURT_PIECE }, rooms: ROOMS3 });
+    super(ch, { tag: 'ch3', note: 'Chương 3', names: NAMES, main: [...OPEN_CAST, ...COURT_CAST], side: GARDEN_CAST, things: [...OPEN_THINGS, ...COURT_THINGS, ...GARDEN_THINGS], pieces: { ...OPEN_PIECE, ...COURT_PIECE, ...GARDEN_PIECE }, rooms: ROOMS3 });
     this.arrows = new Arrows(ch.scene);
-    this.battle = new Battle(this); this.pal = new Companion(this);
+    this.battle = new Battle(this); this.pal = new Companion(this); this.film = new Film(this);
   }
   opened() { return opened3(); }
 
@@ -32,7 +34,7 @@ export class Chapter3 extends Chapter2 {
   /** Cách tâm thành Sylvalen dx mét về đông, dz mét về nam. */
   city(dx, dz) { if (!this.elf) this.anchor(); return { x: this.elf.x + dx, z: this.elf.z + dz }; }
   door(zone) { return zone === 'elf_library' ? this.city(-45.5, -75.6) : this.city(34.5, -73.1); }
-  sign() { return [stage(), ...['pip', 'scout', 'camp', 'memory', 'moss'].map(chose), step(4), g('taniel'), this.key].join(); }
+  sign() { return [stage(), ...['pip', 'scout', 'camp', 'memory', 'moss'].map(chose), step(4), g('taniel'), ...['cây', 'tên', 'vườn'].map(sat), ...['theron', 'faelar', 'torn', 'postClear'].map((k) => g(k)), this.key].join(); }
   build(sign) { super.build(sign); const n = gossip(); for (const k in BARK) TALK[k].bark = n?.[k] ?? BARK[k]; }
 
   // ------------------------------------------------------------ người của làng
@@ -42,15 +44,15 @@ export class Chapter3 extends Chapter2 {
   gone(name) { const a = this.folk(name); if (a && a.x < 1e5) { a.x = a.z = 1e6; a.home = { x: 1e6, z: 1e6 }; a.ends = null; a.goal = null; } }
 
   // ------------------------------------------------------------ mỗi khung hình
-  update(dt, pos, out, busy) { super.update(dt, pos, out, busy); this.arrows.update(dt); this.battle.update(dt, pos); this.pal.update(dt, pos, out, busy); if (this.battle.on) this.near = null; }
+  update(dt, pos, out, busy) { super.update(dt, pos, out, busy); this.arrows.update(dt); this.battle.update(dt, pos); this.pal.update(dt, pos, out, busy); this.film.update(dt); if (this.battle.on) this.near = null; }
   run(dt, pos, out, busy, room, sail) {
     if (!g('mới')) this.migrate();
     if (chose('pip') === 'NAMED') this.gone('Thợ gặt Wim');
     if (chose('moss') === 'BARRED' && stage() > AT.cầu) { this.gone('Ông Cador'); this.gone('Thợ săn Merrin'); }
     if (this.fighting) this.press();
     if (!dt || busy || sail) return;
-    openTick(this, pos, dt, out); courtTick(this, pos, dt, room);
-    if (room?.id === BRIDGE && !this.battle.on && !this.live) this.battle.start();
+    openTick(this, pos, dt, out); courtTick(this, pos, dt, room); gardenTick(this, pos, dt, out);
+    if (room?.id === BRIDGE && !this.battle.on && !this.live && !this.ch.gallery) this.battle.start();
   }
   /** Bản lưu cũ đang làm nhiệm vụ đường số 5 theo kiểu trước Chương 3: bỏ hai bước đầu (ấn bị cướp, gặp sứ giả). */
   migrate() { s('mới', 1); const k = step(5); if (k > 0) setStep(5, Math.max(0, k - 2)); }
@@ -70,9 +72,16 @@ export class Chapter3 extends Chapter2 {
     this.foes.push({ node, row: h._side._enemies.at(-1) });
     return node;
   }
+  // show: đang xem lại cảnh phim (gallery.js) {ans: câu Kael chọn, fast: đang tua}
+  anim(dur, f) { return super.anim(this.show?.fast ? 0.001 : dur, f); }
+  async say(...l) { if (!this.show?.fast) await super.say(...l); }
+  async ask(...o) { if (!this.show) return super.ask(...o); const i = Math.min(this.show.ans, o.length - 1); await this.say(['Kael', o[i]]); return i; }
+  /** Đang xem lại cảnh phim thì coi như đã thắng. */
+  async duel(id, o) { return this.show ? true : super.duel(id, o); }
   frame() { return this.h.get_tree().process_frame; }
   /** Đánh lần lượt từng đợt quái ([[loại, x, z]…]). Trả về false nếu Kael bỏ chạy xa quá r mét khỏi at. Gục thì đánh lại đợt đang dở. shot: đồng đội bắn đỡ, gọi mỗi khung hình. */
   async waves(list, at, r = 45, shot = null) {
+    if (this.show) return true;      // đang xem lại cảnh phim (gallery.js): bỏ qua phần đánh nhau
     const { h } = this, lock = h._cinematic_lock; this.fighting = true; h._cinematic_lock = false;
     try {
       for (let i = 0; i < list.length; i++) {
@@ -99,18 +108,19 @@ export class Chapter3 extends Chapter2 {
   /** Đang đánh theo đợt thì không bắt chuyện. */
   press() { this.near = null; }
   /** Dời Kael tới (x, z) trên bản đồ sau màn đen, chờ khu ấy dựng xong; f: việc làm lúc màn hình còn đen. */
-  async carry(x, z, f) {
+  async carry(x, z, f, always = false) {
+    if (this.show && !always) return;
     const { h, ch } = this, p = h._player, fade = (a, t) => h.create_tween().tween_property(h._fade_rect, 'color:a', a, t).finished;
     await fade(1, 0.6); if (ch.horses.riding.on) ch.horses.riding.dismount(true);
     if (!h.OUTDOOR_ZONES.includes(h._cur_zone)) await h._enter_zone('village', new Vector3(x, 0.1, z), false);
     const to = this.land(x, z);
     p.position.x = x; p.position.z = z; p.position.y = 0.3; ch.map.stream(p.position, 400);
-    for (let i = 0; i < 600 && !ch.towns.list.some((t) => t.ready && Math.hypot(t.group.position.x - x, t.group.position.z - z) < 160); i++) await this.frame();
+    for (let i = 0; i < (always ? 40 : 600) && !ch.towns.list.some((t) => t.ready && Math.hypot(t.group.position.x - x, t.group.position.z - z) < 160); i++) await this.frame();
     Object.assign(to, this.land(x, z)); p.position.x = to.x; p.position.z = to.z; p.position.y = (ch.physics.groundAt(to.x, to.z, 3, 4) ?? 0) + 0.05; p.velocity.x = p.velocity.y = p.velocity.z = 0;
     h._cur_zone = h._safe_zone = 'village'; h._safe_floor = p.position.copy(); h._update_view(true);
     h._cam_target = h._compute_cam_desired(); h._cam.position.x = h._cam_target.x + h._cam_offset.x; h._cam.position.y = h._cam_target.y + h._cam_offset.y; h._cam.position.z = h._cam_target.z + h._cam_offset.z;
     f?.(); await fade(0, 0.8);
   }
   rot(n) { S.s('kael_status/rot_corruption', Math.min(100, S.g('kael_status/rot_corruption', 0) + n)); this.h._sync_hud(); }
-  dispose() { super.dispose(); this.battle.dispose(); this.pal.dispose(); for (const k in BARK) TALK[k].bark = BARK[k]; }
+  dispose() { super.dispose(); if (this.film.on) this.film.end(); this.battle.dispose(); this.pal.dispose(); for (const k in BARK) TALK[k].bark = BARK[k]; }
 }

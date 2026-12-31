@@ -41,6 +41,7 @@ import { GATE_SHEETS, Gates } from '../map/gates.js';
 import { QuestMarks } from '../map/questMarks.js';
 import { SHOT_IMG, Shots } from '../ch1/shots.js';
 import { CH2_SHEETS, Chapter2 } from '../ch2/chapter2.js';
+import { Gallery } from '../ch3/gallery.js';
 import { CH3_SHEETS, Chapter3 } from '../ch3/chapter3.js';
 import { DEER_IMGS } from '../ch3/companion.js';
 import { HORSE_IMGS } from '../horse/sprite.js';
@@ -154,12 +155,12 @@ export class Chapter1 {
     setMirror(g.renderer.domElement, false);
     window.__ch1 = this; this.save = SaveManager;
     this.save = SaveManager;
-    SaveManager.frozen = !!this.args.edit;
-    host.begin(!!(this.args.resume || this.args.edit));
+    SaveManager.frozen = !!(this.args.edit || this.args.view);
+    host.begin(!!(this.args.resume || this.args.edit || this.args.view));
     this.map.stream(host._player.position);
     this.coast(this.map.terrain);
     drawChart(this, mapKey);
-    if (this.args.edit) this.openEditor(true); else this.map.spawnMobs();
+    if (this.args.edit) this.openEditor(true); else if (this.args.view) this.gallery = new Gallery(this); else this.map.spawnMobs();
     // ảnh boss khá nặng và chỉ cần về sau: tải ngầm khi đã vào game
     setTimeout(() => preload([...manifest].filter((n) => BOSS_ART.test(n))).catch(() => {}), 4000);
   }
@@ -220,6 +221,7 @@ export class Chapter1 {
   /** Bộ nút tay cầm hợp với việc đang làm (engine/gamepad.js). */
   padMode() {
     if (this.editor.on) return 'off';
+    if (this.gallery) return this.gallery.listing ? 'list' : 'talk';
     const m = this.hud.menu;
     if (m.visible) return m.tab === 0 && !m.confirm ? 'map' : 'list';
     if (this.fishing.visible) return 'fish';
@@ -398,6 +400,7 @@ export class Chapter1 {
       u.vignette_strength.value = 0.2;
       this.scene.background.setRGB(0, 0, 0); // trong nhà: ngoài phòng đen tuyền
     }
+    if (this.ch3.film.on) u.dof_strength.value = 0.12;      // máy quay của cảnh phim nhìn chỗ khác Kael thì đừng làm nhoè
     sun.target.position.copy(pos);
     sun.position.copy(pos).addScaledVector(sun.userData.dir, -50);
     if (out) { this.ch2.shade(fog, u); this.ch3.shade(fog, u); } else this.ch3.battle.shade(fog, u);
@@ -414,6 +417,7 @@ export class Chapter1 {
       list.push([q.distanceToSquared(pos) - o.omni_range ** 2, q.clone(), [c.r, c.g, c.b], o.light_energy, o.omni_range, o.omni_attenuation]);
     }
     if (out && h.light) this.towns.light(list, pos, h.light.day, h._minutes, fog.color);
+    for (const q of this.ch3.film.lamps) list.push([-1e6, q.pos, q.col, q.e * (0.93 + 0.07 * Math.sin(shared.uTime.value * 9.3)), q.r, 1]);
     list.sort((a, b) => a[0] - b[0]);
     this.pool.forEach((pl, i) => {
       const it = list[i];
@@ -438,7 +442,7 @@ export class Chapter1 {
     this.gates?.dispose();
     this.weather?.dispose(); this.ambience?.dispose();
     this.surf?.stop();
-    SaveManager.frozen = false;
+    SaveManager.frozen = false; this.gallery?.dispose();
     setMirror(this.g.renderer.domElement, false);
     removeEventListener('keydown', this.onKey);
     this.g.renderer.domElement.removeEventListener('mousedown', this.onMouse);
