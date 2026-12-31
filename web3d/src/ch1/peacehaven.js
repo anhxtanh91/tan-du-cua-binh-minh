@@ -47,6 +47,8 @@ const EDGE_EXITS = ['west_gate', 'woods_to_village', 'sq_to_grove', 'sq_to_well'
 // Direction out of the current area. The opposite side uses the same plane.
 const CROSSINGS = new Dict({ west_gate: Vector2.LEFT.copy(), woods_to_village: Vector2.RIGHT.copy(), sq_to_grove: Vector2.LEFT.copy(), sq_grove_exit: Vector2.RIGHT.copy(), sq_to_camp: Vector2.RIGHT.copy(), sq_camp_exit: Vector2.LEFT.copy(), sq_to_wagon: Vector2.UP.copy(), sq_wagon_exit: Vector2.DOWN.copy(), mq_to_cliff: Vector2.UP.copy(), mq_cliff_exit: Vector2.DOWN.copy(), sq_to_well: Vector2.DOWN.copy(), sq_well_exit: Vector2.UP.copy(), mq_to_den: Vector2.DOWN.copy(), mq_den_exit: Vector2.UP.copy() });
 const SEAM = 170;
+const SHEATHE_AFTER = 1.2;      // giây kể từ đòn, lần đỡ hoặc vết thương cuối; chạy tiếp là tự tra kiếm
+const SHEATHE_IDLE = 5;         // giây đứng yên không làm gì thì tự tra kiếm
 // Playable clearings, in metres around each quest origin. The same plan
 // controls both scenery placement and the visibility of neighbouring regions.
 const EXTENTS = new Dict({ woods: new Vector2(57, 36), village: new Vector2(44.5, 44.5), grove: new Vector2(12, 10), well: new Vector2(22, 10), camp: new Vector2(12, 10), den: new Vector2(13, 9.9), cliff: new Vector2(12, 10), wagon: new Vector2(12, 10) });
@@ -119,6 +121,10 @@ export class Peacehaven extends Node3D {
   _sword_draw_t = 0;
   _sword_sheathe_t = 0;
   _sword_stance_tex = null;
+  _sword_run_tex = null;       // vừa chạy vừa tra kiếm, xem tools/kael/sheathe_run.py
+  _sword_run = false;          // lần tra kiếm này là tự tra lúc đang chạy
+  _sword_still_t = 0;          // đã đứng yên, không đánh bao lâu
+  _sword_rest_t = 0;           // đã bao lâu không đánh, đỡ, trúng đòn
   _strike_dir = 0;
   _diagonal_tex = null;
   _slash_row = 1;
@@ -1685,12 +1691,25 @@ export class Peacehaven extends Node3D {
     this._sword_drawn = false;
     this._sword_draw_t = 0;
     this._sword_sheathe_t = 0.50;
+    this._sword_run = false;
     this._slash_t = 0;
     this._p_combo = 0;
     this._p_guarding = false;
     this._play_sfx('clang', -13, 0.62);
     this._update_sword_stance_frame();
     return true;
+  }
+
+  /** Tự tra kiếm: đang chạy mà đã thôi giao chiến một lúc (chân vẫn chạy), hoặc đứng yên đủ lâu. */
+  _auto_sheathe(delta) {
+    const busy = this._slash_t > 0 || this._p_atk_cd > 0 || this._p_hurt_t > 0 || this._p_guarding || this._sword_draw_t > 0;
+    this._sword_rest_t = busy ? 0 : this._sword_rest_t + delta;
+    this._sword_still_t = busy || this._p_moving ? 0 : this._sword_still_t + delta;
+    if (this._sword_drawn && this._p_moving && this._p_sprinting && this._p_dash_t <= 0 && this._sword_rest_t >= SHEATHE_AFTER) {
+      this._sword_run = this._sheathe_sword(false);
+    } else if (this._sword_drawn && this._sword_still_t >= SHEATHE_IDLE) {
+      this._sheathe_sword(false);
+    }
   }
 
   _update_sword_stance_frame() {
@@ -1707,13 +1726,14 @@ export class Peacehaven extends Node3D {
       this._player_spr.flip_h = false;
       this._player_spr.frame_coords = new Vector2i($int(clampf(1 - this._sword_draw_t / 0.52, 0, 0.999) * 8), d8);
     } else if (this._sword_sheathe_t > 0) {
-      if (!$eq(this._player_spr.texture, this._sword_stance_tex)) {
-        this._player_spr.texture = this._sword_stance_tex;
+      const run = this._sword_run && this._p_moving && this._sword_run_tex != null, tex = run ? this._sword_run_tex : this._sword_stance_tex;
+      if (!$eq(this._player_spr.texture, tex)) {
+        this._player_spr.texture = tex;
         this._player_spr.hframes = 8;
-        this._player_spr.vframes = 32;
+        this._player_spr.vframes = run ? 8 : 32;
       }
       this._player_spr.flip_h = false;
-      this._player_spr.frame_coords = new Vector2i($int(clampf(1 - this._sword_sheathe_t / 0.50, 0, 0.999) * 8), 8 + d8);
+      this._player_spr.frame_coords = new Vector2i($int(clampf(1 - this._sword_sheathe_t / 0.50, 0, 0.999) * 8), (run ? 0 : 8) + d8);
     } else if (!this._sword_drawn && this._kael_walk_tex != null) {
       if (!$eq(this._player_spr.texture, this._kael_walk_tex)) {
         this._player_spr.texture = this._kael_walk_tex;
@@ -1728,6 +1748,10 @@ export class Peacehaven extends Node3D {
   _player_attack() {
     if (!this._sword_picked || this._p_atk_cd > 0 || this._p_dash_t > 0) {
       return;
+    }
+    if (this._sword_sheathe_t > 0 && this._sword_run) {   // tự tra dở tay thì chém được ngay
+      this._sword_sheathe_t = 0;
+      this._sword_drawn = true;
     }
     if (this._sword_draw_t > 0 || this._sword_sheathe_t > 0) {
       return;
@@ -2219,7 +2243,7 @@ export class Peacehaven extends Node3D {
       }
       this._p_sprinting = Input.is_key_pressed(KEY_SHIFT) && !this._p_guarding;
       let spd = this._p_sprinting ? 5.6 : 3.6;
-      if (this._sword_draw_t > 0 || this._sword_sheathe_t > 0) {
+      if (this._sword_draw_t > 0 || (this._sword_sheathe_t > 0 && !this._sword_run)) {
         spd *= 0.30;
       }
       if (this._p_slow_t > 0) { // dính tơ nhện
@@ -2248,6 +2272,7 @@ export class Peacehaven extends Node3D {
     this._player.velocity.y = $t(this._player.is_on_floor()) ? -0.1 : (this._player.velocity.y - 18 * delta);
     this._player.move_and_slide();
     this._keep_on_ground();
+    this._auto_sheathe(delta);
     this._update_player_anim(delta);
   }
 
