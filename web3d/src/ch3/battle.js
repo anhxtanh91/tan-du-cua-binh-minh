@@ -177,7 +177,7 @@ export class Battle {
     const { h, o, arena: A } = this; this.time += dt; if (h._cur_zone !== BRIDGE) { if (!this.leaving) this.stop(); return; }
     A.update(dt); this.look = (this.look ?? 0) + ((this.moonTo ?? 0) - (this.look ?? 0)) * Math.min(1, dt * 0.8); A.moon(this.look);
     if (dt) { for (const a of this.allies) a.update(dt); for (const q of this.folk) { q.step(dt); q.draw(dt, true); } if (this.fighting) { this.watch(dt); } this.fly(dt); if (this.king) this.king.draw(dt, true); }
-    this.cool = Math.max(0, this.cool - (this.fighting ? dt : 0)); this.hud.set({ moon: this.look, line: Math.max(0, this.line), horn: 1 - this.cool / this.fate.horn });
+    this.cool = Math.max(0, this.cool - (this.fighting ? dt : 0)); this.hud.set({ line: Math.max(0, this.line), horn: 1 - this.cool / this.fate.horn });
     if (this.marks && dt) { const m = this.marks; m.t += dt; if (m.t < 1.4) this.ch.shots.warn(m.key, m.to, 3.3, Math.min(1, m.t / 1.2)); else this.marks = null; }
     // thỉnh thoảng một loạt tên lửa vụt qua đầu sang sườn đồi, cho thấy cả thành đang đánh
     if (this.fighting && (this.far = (this.far ?? 4) - dt) < 0) { this.far = rnd(5, 9); const x = rnd(-24, 24); for (let i = 0; i < 34; i++) { const z = -50 - rnd(0, 26), X = x + rnd(-9, 9); this.c.arrows.shoot({ x: o.x + rnd(-24, 24), y: o.y + 8, z: o.z + 26 }, { x: o.x + X, y: o.y + 4 + (-z - 50) * 0.16, z: o.z + z }, { T: rnd(1.3, 1.7), lift: 13, wait: rnd(0, 0.7), stick: 0.4, k: 1.6 }); } h._play_sfx('hiss', -20, 1.6); }
@@ -219,7 +219,7 @@ export class Battle {
     await this.back(1.2);
   }
   async before(p) {
-    const { c, arena: A, h } = this, U = A.U, NAME = ['', 'Đợt một: lũ goblin', 'Đợt hai: orc', 'Đợt ba: tất cả', 'Ghazrak Nanh Gãy', 'Trăng gần lên đỉnh'];
+    const { c, arena: A, h } = this, U = A.U;
     if (p < 3) { this.wood = this.fate.stakes ? (this.wood > 0 ? this.wood : p === 1 ? 160 : 90) : 0; if (A.stakes) A.stakes.visible = this.wood > 0; } else { this.wood = 0; if (A.stakes) A.stakes.visible = false; } this.sync(); A.douse();
     if (p === 1) h._toast('Đừng để chúng lọt qua đầu cầu. Bấm T để thổi tù và, tên sẽ rơi xuống chỗ con trỏ chuột.');
     if (p === 2) { this.drum(6); await c.say([SERA, 'Goblin chỉ là để thử hàng. Orc xuống đấy.'], ...(this.fate.blue ? [[LIOREN, 'Lửa xanh? Chúng lấy đâu ra thứ dầu ấy?'], [K, '...']] : [[LIOREN, 'Đá lửa! Nhìn bóng của nó trên mặt cầu mà tránh!']])); if (this.fate.axes && !this.axemen) await this.help(); }
@@ -229,7 +229,7 @@ export class Battle {
     }
     if (p === 4) await this.duelScene();
     if (p === 5) await c.say([LIOREN, 'Hắn gục rồi! Ghazrak gục rồi!'], [SERA, 'Đừng mừng. Nhìn lên đồi kìa.'], [K, 'Chúng ùa xuống hết.'], [SERA, 'Một lúc nữa thôi. Trăng sắp chạm ngọn cây rồi. Giữ thêm một lúc nữa thôi!']);
-    this.hud.big(NAME[p]); this.drum(5); c.sfx('horn', -8, 0.55 + p * 0.05); if (p === 5 || p === 3) U.uMarch.value = 1;
+    this.drum(5); c.sfx('horn', -8, 0.55 + p * 0.05); if (p === 5 || p === 3) U.uMarch.value = 1;
   }
   loggers() {
     if (this.axemen) return; this.axemen = []; const S = ['porter', 'farmer', 'hanna', 'porter', 'farmer', 'walker', 'walker'], P = [[0, 1], [-2.7, 1.4], [2.7, 1.6], [-1.3, 2.8], [1.4, 3], [-3, 5.6], [3, 5.8]];

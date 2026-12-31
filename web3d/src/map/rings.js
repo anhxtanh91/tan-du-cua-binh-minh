@@ -5,11 +5,15 @@ import { CLEAR } from '../ch2/places.js';
 import { HERDS, RARES, STABLES, TRACKS } from '../horse/data.js';
 import { nearest as around, clamp, hash, noise, soft } from './field.js';
 import { COAST, CORE } from './frontier.js';
-import { HAMLETS, LAIRS } from './realm.js';
+import { HAMLETS, LAIRS as DENS } from './realm.js';
+import { OLD } from './wreckCove.js';
 import { ROADS } from './roads.js';
 import { H, H2, W, W2, X0, Z0, relief } from './relief.js';
 import { inlet, seaside } from './south.js';
 import { PLANS } from './towns.js';
+
+// đồi đã nặn theo chỗ cũ của Bãi Xác Tàu: giữ nguyên để đồi núi khắp lục địa không đổi theo
+const LAIRS = DENS.map((l) => (l.id === 'xac_tau' ? { ...l, ...OLD } : l));
 
 const S = 2, N = W2 * H2, near = (on) => around(on, W2, H2, S), X = (k) => X0 + (k % W2) * S, Z = (k) => Z0 + Math.floor(k / W2) * S;
 const cell = (x, z) => { const i = Math.round((x - X0) / S), j = Math.round((z - Z0) / S); return i < 1 || j < 1 || i >= W2 - 1 || j >= H2 - 1 ? -1 : j * W2 + i; };

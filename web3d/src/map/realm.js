@@ -145,8 +145,8 @@ export const LAIRS = [
   { id: 'don_do', name: 'Đồn Biên Đổ Nát', x: 2330, z: -1010, soil: 5, R: 25, trail: [[2010, -950], [2070, -968], [2160, -990], [2240, -1012], [2312, -1006]],
     put: [['tường thành', -12, -16], ['tường thành đổ', 0, -16], ['tháp thành', -20, -15], ['tháp thành', 20, -15], ['tường thành đổ', 12, -16], ['tường thành đổ', -20, 0, 90], ['tường thành', 20, -3, 90], ['cổng đổ', 0, 16], ['tường thành đổ', -12, 16], ['tường thành', 13, 16], ['cột cờ', 0, -10], ['máy bắn đá', -11, 6], ['lều lính', 10, -7], ['lều lính', 13, 2], ['lửa trại', 4, 3], ['hình nộm', -9, -4], ['bia tập', -14, -9], ['cọc nhọn', -6, 21], ['cọc nhọn', 7, 21]],
     mobs: [['deserter', 3, 5, -7, 8], ['deserter', 3, 5, 9, -2], ['raider', 2, 4, 0, 20]] },
-  { id: 'xac_tau', name: 'Bãi Xác Tàu', x: 750, z: 104, soil: 3, R: 16, trail: [[750, 84], [750, 96]],
-    put: [['tàu lớn cuộn', 6, 14, 62], ['thuyền buồm', -14, 10, 30], ['chồng thùng', -8, 1], ['chồng hòm', 8, 1], ['lều lính', -13, -4], ['lều lính', 13, -5], ['lửa trại', 0, -1], ['mỏ neo', 5, 5], ['giá lưới', -4, 6], ['cọc nhọn', -18, 0], ['đuốc', -5, -8], ['đuốc', 6, -8]],
+  { id: 'xac_tau', name: 'Bãi Xác Tàu', x: -156, z: 20, soil: 3, R: 16, trail: [],
+    put: [['tàu lớn cuộn', 6, 14, 62], ['thuyền buồm', -14, 10, 30], ['chồng thùng', -8, 1], ['chồng hòm', 8, 1], ['lều lính', -13, -4], ['lều lính', 13, -5], ['lửa trại', 0, -1], ['mỏ neo', 5, 5], ['giá lưới', -4, 6], ['cọc nhọn', -18, 0], ['đuốc', -5, -5], ['đuốc', 6, -5]],
     mobs: [['bandit', 3, 5, -7, 0], ['raider', 3, 5, 8, 0]] },
   { id: 'trai_cay_co', name: 'Trại Bạt Rừng Săn Trộm', x: 330, z: -742, soil: 7, R: 14, trail: [[350, -790], [342, -770], [334, -754]],
     put: [['lều lính', -8, -5], ['lều lính', 8, -5], ['lửa trại', 0, 2], ['cũi sắt', -9, 4], ['cũi sắt', 9, 4], ['giá phơi vải', 0, -8], ['đống củi', 6, 8], ['cọc nhọn', -5, 10]],
@@ -195,6 +195,10 @@ export const WAYS = [
   ...SIGNS,
 ];
 
+/** Như FOLK, nhưng đứng hẳn ở (x, z) vì quanh đó không có đường cái. */
+export const SHORE_FOLK = [
+  { name: 'Dân chài Muối', sheet: 'porter', x: -128, z: -146, boss: 'dorn', pay: 90, say: ['Bọn Dorn Cá Mập đốt đèn giả cho tàu mắc cạn rồi cướp hàng. Bãi của chúng ở mỏm cát phía nam, men bờ biển mà xuống là thấy cột buồm.'] },
+];
 /**
  * Người đi đường. at: chỗ gần đó trên đường, off: cách tim đường (âm là bên kia); walk: đi qua lại dọc đường bao nhiêu mét.
  * say: mỗi lần hỏi một câu theo lượt. boss: việc nhờ (hạ trùm ấy thì được thưởng thêm pay vàng). sell: bán bình máu giá này. rest: ngồi nghỉ hồi máu.
@@ -228,7 +232,6 @@ export const FOLK = [
   { name: 'Thợ săn Brannoch', sheet: 'ranger', at: [390, -783], off: -4.6, boss: 'rang_bang', pay: 110, say: ['Vua Sói Răng Băng. Tôi bắn trúng nó hai lần, tên gãy cả hai.', 'Nó nằm ở mũi đá dưới chân Photonic, theo lối mòn phía bắc đường này.'] },
   { name: 'Bà cụ hái nấm', sheet: 'oldwoman', at: [214, -870], off: 4, walk: 16, say: ['Rừng này nhiều nấm lắm. Nấm sáng thì đừng ăn, nấm sáng thì để soi đường.', 'Hồ Sương buổi sớm chẳng thấy bờ đâu.'] },
   { name: 'Người hành hương', sheet: 'orin', at: [60, -560], off: 3.4, walk: 24, say: ['Tôi đi bộ từ bờ nam lên Sylvalen để xin một chiếc lá.', 'Cứ gặp biển gỗ thì dừng lại nhớ đường. Nhớ rồi thì đi đâu cũng gần.'] },
-  { name: 'Dân chài Muối', sheet: 'porter', at: [624, 82], off: -4.6, boss: 'dorn', pay: 90, say: ['Bọn Dorn Cá Mập đốt đèn giả cho tàu mắc cạn rồi cướp hàng. Bãi của chúng ở phía đông, đi dọc bờ là thấy cột buồm.'] },
   { name: 'Người bán rong', sheet: 'merchant', at: [430, -517], off: 3.4, walk: 40, sell: 28, say: ['Kim chỉ, muối, bình máu đây!', 'Tôi đi đi về về giữa Dawnlight với quán Ngã Ba, chân này chưa đau bao giờ.'] },
   { name: 'Lính tuần đường', sheet: 'guard', at: [760, -598], off: 2.6, walk: 40, say: ['Đoạn này tới kinh đô thì yên tâm. Quá Hồ Gương thì tự lo lấy.'] },
   { name: 'Người khuân vác', sheet: 'porter', at: [1110, -1200], off: 2.6, walk: 40, say: ['Muối từ cảng, vải từ Aurelia. Lưng tôi biết cả hai con đường.'] },
