@@ -3,12 +3,12 @@
 import { $add } from '../ch1/gd.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import { Actor, dist } from '../map/actor.js';
-import { STEP, TALE, g, s, seaQuest } from './quest.js';
+import { CAMP, STEP, TALE, g, s, seaQuest } from './quest.js';
 
 export const TORVIN = 'Ông cụ Torvin', MIEN = 'Bà cụ Mộc Miên';
 const K = 'Kael', ROWAN = 'Rowan', LEDGER = 'Sổ Nợ Của Răng Vàng', HELM = 'Thuyền trưởng Hắc Kình', FISHER = 'Dân chài', LOOK = 60;
 /** Toạ độ riêng của làng. */
-const SPOT = { note: [-7, 59.4], bell: [-46, 28.2], frame: [5, 59.6], rowan: [3.4, 58.8], mien: [1.2, 56.9], kael: [1, 59.8], men: [[-9.6, 60.4], [11, 59.4]] };
+const SPOT = { note: [-7, 59.4], bell: [CAMP[0] + 1, CAMP[1] + 1.2], frame: [5, 59.6], rowan: [3.4, 58.8], mien: [1.2, 56.9], kael: [1, 59.8], men: [[-9.6, 60.4], [11, 59.4]] };
 const DIGGERS = [['cướp', -2, 1.6], ['rìu', 1.6, 2.4], ['cướp', 3, -0.6]];
 
 export class Tale {
@@ -97,7 +97,7 @@ export class Tale {
   }
   ledger() {
     return this.scene(async () => {
-      await this.say([TORVIN, 'Cậu đọc đi. Mắt ta kém rồi.'], [LEDGER, 'Tàu Sao Mai, bốn mươi thủy thủ, bị quỵt lương hai năm. Chủ nợ trả thay bằng vàng cổ. Mỗi người nhận lại một mảnh tinh thể dưới da.'], [LEDGER, 'Thuyền trưởng Rowan xin gánh cả bốn mươi mảnh. Chủ nợ đồng ý. Từ nay người và tàu là một. Tàu còn nổi thì người còn phải lái.'], [K, 'Anh ta nhận thay cho cả tàu.'], [TORVIN, 'Vậy mà đêm đó ta không hỏi nó lấy một câu.'], [K, 'Vàng này đúc từ năm trăm năm trước. Cuối trang có con dấu đen của chủ nợ, không đề tên.'], [TORVIN, 'Kẻ đó để sau. Gỗ có dấu sao, buồm trắng, khẩu pháo cũ... Nó đang dựng lại Sao Mai. Thằng bé muốn về nhà.'], [TORVIN, 'Đêm đó nó tháo cái chuông tàu, đặt lại trên bậc cửa. Ta đem chôn ở bãi cát phía đông bắc. Thủy thủ mê tới đâu, nghe chuông tàu mình cũng phải ngoái đầu lại. Cậu đào nó lên đi.']);
+      await this.say([TORVIN, 'Cậu đọc đi. Mắt ta kém rồi.'], [LEDGER, 'Tàu Sao Mai, bốn mươi thủy thủ, bị quỵt lương hai năm. Chủ nợ trả thay bằng vàng cổ. Mỗi người nhận lại một mảnh tinh thể dưới da.'], [LEDGER, 'Thuyền trưởng Rowan xin gánh cả bốn mươi mảnh. Chủ nợ đồng ý. Từ nay người và tàu là một. Tàu còn nổi thì người còn phải lái.'], [K, 'Anh ta nhận thay cho cả tàu.'], [TORVIN, 'Vậy mà đêm đó ta không hỏi nó lấy một câu.'], [K, 'Vàng này đúc từ năm trăm năm trước. Cuối trang có con dấu đen của chủ nợ, không đề tên.'], [TORVIN, 'Kẻ đó để sau. Gỗ có dấu sao, buồm trắng, khẩu pháo cũ... Nó đang dựng lại Sao Mai. Thằng bé muốn về nhà.'], [TORVIN, 'Đêm đó nó tháo cái chuông tàu, đặt lại trên bậc cửa. Ta đem chôn ở vịnh cát phía đông bắc. Thủy thủ mê tới đâu, nghe chuông tàu mình cũng phải ngoái đầu lại. Cậu đào nó lên đi.']);
       SaveManager.add_codex('RELIC_CORSAIR_LEDGER'); s('dug', false); this.to(TALE.BELL);
     });
   }

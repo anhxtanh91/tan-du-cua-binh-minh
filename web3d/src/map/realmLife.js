@@ -7,7 +7,7 @@ import { GS } from '../ch1/gameState.js';
 import { WildBosses, beaten } from '../ch1/wildBoss.js';
 import { Actor, dist } from './actor.js';
 import { RoadEvents } from './roadEvents.js';
-import { PATHS, BOSSES, FOLK, WAYS } from './realm.js';
+import { PATHS, BOSSES, FOLK, SHORE_FOLK, WAYS } from './realm.js';
 import { XOM_FOLK } from './hamlets.js';
 import { FARMERS } from './farmVillage.js';
 import { TravelMap } from './travelMap.js';
@@ -38,7 +38,7 @@ export class RealmLife {
       const a = new Actor(this.h, { ...f, x, z, speed: 1.1 });
       return Object.assign(a, { f, home: { x, z }, ends: f.walk ? [[x, z], [x + c.tx * f.walk, z + c.tz * f.walk]] : null, wait: 2, turn: 0 });
     });
-    for (const f of [...FARMERS, ...XOM_FOLK]) this.folk.push(Object.assign(new Actor(this.h, { speed: 1.1, ...f }), { f, home: { x: f.x, z: f.z }, ends: f.to ? [[f.x, f.z], f.to] : null, wait: 2, turn: 0 }));
+    for (const f of [...FARMERS, ...XOM_FOLK, ...SHORE_FOLK]) this.folk.push(Object.assign(new Actor(this.h, { speed: 1.1, ...f }), { f, home: { x: f.x, z: f.z }, ends: f.to ? [[f.x, f.z], f.to] : null, wait: 2, turn: 0 }));
     for (const a of this.folk) { a.id = `dân/${a.name}`; a.base = { x: a.x, z: a.z, ends: a.ends }; }
     this.events = new RoadEvents(this);
   }

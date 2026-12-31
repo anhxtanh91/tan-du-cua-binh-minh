@@ -60,6 +60,8 @@ const ease = (trans, mode, t) => {
 const mix = (a, b, k) => (typeof a === 'number' ? a + (b - a) * k : a.lerp(b, k));
 class Tweener {
   constructor(o) { Object.assign(this, o); this.t = 0; }
+  /** tween_property(…).finished cũng chờ được, như chờ cả tween. */
+  get finished() { return this.tw.finished; }
   set_trans(v) { this.trans = v; return this; }
   set_ease(v) { this.ez = v; return this; }
   set_delay(v) { this.delay = v; return this; }
@@ -91,7 +93,7 @@ export class Tween extends GdObject {
   set_pause_mode(m) { this.always = m === 2; return this; }
   parallel() { this.next = true; return this; }
   chain() { this.brk = true; return this; }
-  add(t) { if (this.groups.length && !this.brk && (this.par || this.next)) this.groups.at(-1).push(t); else this.groups.push([t]); this.next = this.brk = false; return t; }
+  add(t) { t.tw = this; if (this.groups.length && !this.brk && (this.par || this.next)) this.groups.at(-1).push(t); else this.groups.push([t]); this.next = this.brk = false; return t; }
   tween_property(obj, path, to, dur) { return this.add(new Tweener({ obj, prop: path.split(':'), to: $c(to), dur })); }
   tween_callback(fn) { return this.add(new Tweener({ fn })); }
   tween_interval(dur) { return this.add(new Tweener({ dur })); }

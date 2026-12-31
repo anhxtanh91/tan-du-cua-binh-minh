@@ -14,7 +14,7 @@ import { defineTex } from '../map/townTex.js';
 import { LANDMARKS } from '../city/landmarks.js';
 import { FOES, LAIRS as SEA_LAIRS, PARTS, LAIR_WAIT, ROAM, SHIPS, UPGRADES, fitted, partsFor, repairCost, shipOf, upgradeCost } from './data.js';
 import { HULLS, shipModel } from './ships.js';
-import { CHAIN, CLOTH, STEP, TALE, WOOD, g, s, seaQuest } from './quest.js';
+import { CAMP, CHAIN, CLOTH, STEP, TALE, WOOD, g, s, seaQuest } from './quest.js';
 import { GS } from '../ch1/gameState.js';
 import { MIEN, TORVIN, Tale } from './tale.js';
 import { Voyage } from './voyage.js';
@@ -22,7 +22,7 @@ import { YardPanel } from './yardPanel.js';
 
 const PI = Math.PI, LOOK = 60;
 /** Toạ độ riêng của làng (+x đông, +z nam, như bengio/plan.js). */
-const AT = { yard: [-2, 50], torvin: [-1, 56.6], mien: [-21, 38.2], ship: [11.6, 36.4, 0.5], plank: [7.4, 45.2], step: [7.8, 47], camp: [-47, 27] };
+const AT = { yard: [-2, 50], torvin: [-1, 56.6], mien: [-21, 38.2], ship: [11.6, 36.4, 0.5], plank: [7.4, 45.2], step: [7.8, 47], camp: CAMP };
 const LAIR = LAIRS.find((l) => l.id === 'xac_tau'), GUN = { x: LAIR.x + 3.5, z: LAIR.z - 1 };
 const model = (f) => { let m; return () => { if (!m) { const k = new Props(); f(k); m = k.build(); } return m.make(); }; };
 defineTex({ 'bảng xưởng': [340, 95, (p, r, c) => { p('4a3020', 0, 0, 340, 95); p('7a5434', 5, 6, 330, 83); for (const y of [30, 58]) p('6b482c', 5, y, 330, 3); c.font = '700 36px "Segoe UI","Noto Sans",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#2a170c'; c.fillText('Xưởng Đóng Tàu', 172, 50); c.fillStyle = '#ffe9b4'; c.fillText('Xưởng Đóng Tàu', 170, 48); }, 3] });
@@ -213,14 +213,14 @@ export class Harbour {
       if (await h._side._choose(['Tôi sẽ lấy lại gỗ cho ông.', 'Để khi khác.']) === 0) this.to(STEP.WOOD);
       return;
     }
-    if (stage === STEP.WOOD) { await say('Bãi cát phía đông bắc, đi qua chân cầu ván rồi cứ men theo mép nước. Chúng đốt lửa ở đó, dễ thấy lắm.'); return; }
+    if (stage === STEP.WOOD) { await say('Vịnh cát phía đông bắc. Ra khỏi làng rồi men bờ biển lên hướng bắc, chưa tới Xóm Lưới Gió đâu. Chúng đốt lửa ở đó, dễ thấy lắm.'); return; }
     if (stage === STEP.BRING) { await say('Đúng gỗ sồi của ta. Khô, thẳng, không một vết mọt.', ['Kael', 'Chúng chỉ chọn những khúc có khắc ngôi sao. Dấu gì vậy?'], 'Dấu xưởng cũ. Lâu rồi ta không dùng nữa.', 'Giờ tới buồm. Bà Mộc Miên may buồm ở chân cầu ván vào làng. Bảo bà ấy là Torvin lại đóng tàu. Đừng nói gì thêm.', 'Cầm chút vàng này, công cậu đánh bọn kia.'); this.give(60); this.to(STEP.CLOTH); return; }
     if (stage === STEP.CLOTH) { await say('Bà Mộc Miên ở chân cầu ván, chỗ lối từ bãi cát lên làng.'); return; }
     if (stage === STEP.SEWN) {
-      await say('Buồm đẹp thật. Tay bà ấy chưa hề run.', ['Kael', 'Bà ấy kể chuyện Rowan.'], 'Chuyện đó cũ rồi. Nói việc trước mắt đi.', 'Còn khẩu pháo đồng. Kẻ mua lại nó là Dorn Cá Mập, ở Bãi Xác Tàu bờ biển phía nam, gần Xóm Muối.', ...(beaten('dorn') ? [['Kael', 'Dorn chết rồi. Khẩu pháo chắc vẫn nằm lại ngoài bãi.']] : ['Hắn chặt cả cột buồm bằng một nhát. Chuẩn bị cho kỹ rồi hãy đi.']));
+      await say('Buồm đẹp thật. Tay bà ấy chưa hề run.', ['Kael', 'Bà ấy kể chuyện Rowan.'], 'Chuyện đó cũ rồi. Nói việc trước mắt đi.', 'Còn khẩu pháo đồng. Kẻ mua lại nó là Dorn Cá Mập, ở Bãi Xác Tàu, mỏm cát phía nam.', ...(beaten('dorn') ? [['Kael', 'Dorn chết rồi. Khẩu pháo chắc vẫn nằm lại ngoài bãi.']] : ['Hắn chặt cả cột buồm bằng một nhát. Chuẩn bị cho kỹ rồi hãy đi.']));
       this.to(STEP.GUN); return;
     }
-    if (stage === STEP.GUN) { await say('Bãi Xác Tàu ở bờ biển phía nam. Có biển gỗ dịch chuyển ở Xóm Muối, từ đó đi sang phía đông là thấy cột buồm.'); return; }
+    if (stage === STEP.GUN) { await say('Bãi Xác Tàu ở mỏm cát phía nam. Từ xưởng cứ men bờ biển mà xuống, qua hang đá một quãng nữa là thấy cột buồm.'); return; }
     if (stage === STEP.RAID) {
       if (!g('gunBack', false)) { await say('Nó đây rồi! Sáu trăm cân đồng, tiếng nổ nghe tới tận Peacehaven.', ['Kael', 'Dưới nòng có chữ Sao Mai. Tên một con tàu à?'], 'Để sau. Nghe tiếng tù và không? Chúng thấy ta dựng xưởng nên quay lại rồi.', ['Kael', 'Ông vào trong nhà cưa đi. Để đó cho tôi.']); s('gunBack', true); this.wave = 0; this.won = false; return; }
       await say('Chúng còn ở ngoài kia!'); return;
@@ -240,7 +240,7 @@ export class Harbour {
     await say('Xong. Đường kim này chịu được bão.', 'Hồi trước cánh buồm nào ta cũng thêu một ngôi sao mai ở góc. Cánh cuối cùng là cho Rowan, con trai ta. Tàu nó chìm trong bão, lão Torvin về báo như vậy. Từ đó ta thôi thêu.', 'Buồm ta cho người mang qua xưởng. Cậu báo lão ấy một tiếng.');
     this.give(60); this.to(STEP.SEWN);
   }
-  async takeGun() { await this.h._say([['Kael', 'Khẩu pháo đồng của Torvin. Dưới nòng có hàng chữ bị ai lấy đục phá đi, chỉ còn đọc được hai chữ Sao Mai.'], ['Kael', 'Nặng thật, phải nhờ dân Xóm Muối chở về bằng thuyền.']]); this.h._play_sfx('clang', -6, 0.6); this.to(STEP.RAID); }
+  async takeGun() { await this.h._say([['Kael', 'Khẩu pháo đồng của Torvin. Dưới nòng có hàng chữ bị ai lấy đục phá đi, chỉ còn đọc được hai chữ Sao Mai.'], ['Kael', 'Nặng thật, phải nhờ thuyền chài trong làng chở về.']]); this.h._play_sfx('clang', -6, 0.6); this.to(STEP.RAID); }
   /** Màn đen một nhịp, giữa chừng làm f. */
   async black(f) {
     const { h } = this; h._cinematic_lock = true;

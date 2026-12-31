@@ -8,8 +8,8 @@ const TIDE = 'Lão ngư Tide', HANNA = 'Thợ làm đèn Isolde', VEX = 'Kẻ bu
 const step = (k, n) => { S.set_stage(SQ[k], n); S.set_quest(SQ[k], n >= 4 ? 'COMPLETED' : 'ACTIVE'); };
 const end = (c, k, i, o, name) => { S.set_flag(`sq02_0${i}_outcome`, o); step(k, 4); c.save(); c.h._toast(`Hoàn thành: ${name}`); };
 const over = (k, o) => at(k) >= 4 && outcome(k) === o;
-/** Vũng cát phía nam xưởng tàu, nơi xác tàu của Tide mắc lại. */
-const WRECK = { x: -121, z: -129.5 };
+/** Dải cát phía bắc làng, trên đường ra hải đăng, nơi xác tàu của Tide mắc lại. */
+const WRECK = { x: -66, z: -306 };
 
 /** Lena đứng gần mép mỏm, nhìn ra biển. */
 const lenaAt = (c) => c.wide ? { x: c.lh.x + 9, z: c.lh.z + 13.4 } : { x: c.lh.x + 12.5, z: c.lh.z + 17 };
@@ -45,7 +45,7 @@ export function sideTick(c, pos, dt, room) {
   if (c.live) return;
   if (!room && at('chuông') === 1 && !g('bell')) {
     const W = c.thing('xác tàu'), d = dist(W, pos);
-    if (!c.foes.length && d < 26) for (const [x, z] of [[-3.2, 3.6], [1.2, 4.6], [5, 3.2]]) c.foe('san hô', W.x + x, W.z + z);
+    if (!c.foes.length && d < 26) for (const [x, z] of [[-0.4, 4], [2.6, 5.2], [6, 3.6]]) c.foe('san hô', W.x + x, W.z + z);
     if (c.foes.length && !c.alive) { s('bell', true); c.h._toast('Bãi đá đã yên. Mở hòm sắt cạnh xác tàu.'); }
     if (c.foes.length && d > 55) c.clear();
   }
@@ -62,10 +62,10 @@ async function tide(c) {
   const n = at('chuông');
   if (n === 0) {
     await c.say([TIDE, 'Này người lạ... ngoài kia có xác tàu cũ của ta. Khi nước rút, chiếc La Bàn Hắc Thiết vẫn còn trong hòm sắt. Lão già cụt tay này không lội ra được nữa... lấy giúp ta kỷ vật cuối cùng của anh em đoàn tàu được không?']);
-    if (await c.ask('Tôi sẽ lấy nó về cho ông.', 'Để khi khác.') === 0) { step('chuông', 1); await c.say([TIDE, 'Nó mắc ở vũng cát phía nam xưởng tàu của Torvin. Coi chừng lũ san hô, chúng biết đi đấy.']); c.save(); }
+    if (await c.ask('Tôi sẽ lấy nó về cho ông.', 'Để khi khác.') === 0) { step('chuông', 1); await c.say([TIDE, 'Nó mắc ở dải cát phía bắc, trên đường ra hải đăng. Coi chừng lũ san hô, chúng biết đi đấy.']); c.save(); }
     return;
   }
-  if (n === 1) return c.say([TIDE, 'Vũng cát phía nam xưởng tàu. Khi nước rút là thấy cột buồm.']);
+  if (n === 1) return c.say([TIDE, 'Dải cát phía bắc, trên đường ra hải đăng. Khi nước rút là thấy cột buồm.']);
   if (n >= 4) return c.say([TIDE, 'Ta với ngươi không quen nhau. Đi đi.']);
   await c.say([TIDE, 'Ngươi lấy được la bàn rồi? Đưa đây... còn cuốn sổ đó, ngươi chưa đọc chứ?']);
   const i = await c.ask('Ta đọc rồi. Người nhà sáu thủy thủ kia cũng phải được đọc.', 'Cuốn sổ đây. Chuyện này chỉ ông và ta biết.', 'Để ta nghĩ thêm đã.');

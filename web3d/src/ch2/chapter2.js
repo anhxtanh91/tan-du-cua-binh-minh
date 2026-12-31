@@ -6,7 +6,7 @@ import { SaveManager as S } from '../ch1/saveManager.js';
 import { duel } from '../ch1/duel.js';
 import { Actor, dist } from '../map/actor.js';
 import { shiftOf, spots } from '../map/spots.js';
-import { MQ, at, g, opened, outcome, route, s } from './quest.js';
+import { MQ, at, g, opened, outcome, route } from './quest.js';
 import { PIECE, ROOMS, buildRoom, lightCone, model, prop } from './rooms.js';
 import { MAIN_CAST, MAIN_THINGS, mainTick } from './mainline.js';
 import { SIDE_CAST, SIDE_THINGS, sideTick } from './sides.js';
@@ -23,16 +23,20 @@ const NAMES = { cap: 'Đội trưởng chốt lính', young: 'Lính trẻ ở ch
 /** Hai dáng của cùng một món, dời thì đi cùng nhau. */
 const SAME = { 'cổng mở': 'cổng' };
 
+/** Phần riêng của mỗi chương: tag: tên trường trên host và đầu mã các chỗ dời được; rooms: các phòng của chương. Chương 3 (ch3/chapter3.js) dùng chung khung này. */
+const KIT = { tag: 'ch2', note: 'Chương 2', names: NAMES, main: MAIN_CAST, side: SIDE_CAST, things: [...MAIN_THINGS, ...SIDE_THINGS], rooms: ROOMS };
+
 export class Chapter2 {
-  constructor(ch) {
-    this.ch = ch; this.h = ch.host; this.near = null; this.boxes = []; this.foes = []; this.anims = []; this.bark = 3; this.fogK = 0;
-    this.root = new THREE.Group(); this.root.name = 'chương 2'; ch.world.zoneGroup('').add(this.root);
-    this.rooms = {}; for (const id in ROOMS) this.rooms[id] = buildRoom(ch, id);
-    this.cast = [...MAIN_CAST, ...SIDE_CAST].map((d) => ({ ...d, side: SIDE_CAST.includes(d), a: new Actor(this.h, { ...d, x: 0, z: 0 }) }));
-    this.things = [...MAIN_THINGS, ...SIDE_THINGS].map((d) => Object.create(d));      // giữ nguyên các get goal()
+  constructor(ch, kit = KIT) {
+    this.kit = kit; this.ch = ch; this.h = ch.host; this.near = null; this.boxes = []; this.foes = []; this.anims = []; this.bark = 3; this.fogK = 0;
+    this.root = new THREE.Group(); this.root.name = kit.tag; ch.world.zoneGroup('').add(this.root);
+    this.rooms = {}; for (const id in kit.rooms) this.rooms[id] = buildRoom(ch, id, kit.rooms[id]);
+    this.cast = [...kit.main, ...kit.side].map((d) => ({ ...d, side: kit.side.includes(d), a: new Actor(this.h, { ...d, x: 0, z: 0 }) }));
+    this.things = kit.things.map((d) => Object.create(d));      // giữ nguyên các get goal()
     this.pin = model((k) => { k.lathe('gilt', 0, 0, 0, [[0, 0], [0.2, 0.32], [0, 0.72]], { n: 4 }); })(); this.pin.scale.setScalar(0.8); ch.scene.add(this.pin); this.pin.visible = false;
-    this.h.ch2 = this;
+    this.h[kit.tag] = this;
   }
+  opened() { return opened(); }
   /** Người có mã id. */
   who(id) { return this.cast.find((c) => c.id === id).a; }
   thing(id) { return this.things.find((t) => t.id === id); }
@@ -58,19 +62,21 @@ export class Chapter2 {
     } finally { ph.curY = keep; }
     return { x, z };
   }
+  /** Các mốc mà chỗ đứng của chương tính theo; đổi thì đặt lại hết. */
+  anchor() { const t = this.ch.harbour.town.group.position, l = this.lh = this.light(); return [t.x, t.z, l.x, l.z, l.p].join(); }
   /** Đặt chỗ cho mọi người và vật ở ngoài trời; làm lại khi làng hay hải đăng bị dời. */
   settle() {
-    const t = this.ch.harbour.town.group.position, l = this.light(), key = [t.x, t.z, l.x, l.z, l.p, spots.version].join();
+    const key = [this.anchor(), spots.version].join();
     if (key === this.key) return;
-    this.key = key; this.lh = l; this.built = null;
+    this.key = key; this.built = null;
     for (const c of this.cast) { if (c.zone) { const o = this.h.ZONE_OFFSETS[c.zone], [x, z] = c.at; Object.assign(c, { x: o.x + x, z: o.z + z, ready: true }); c.a.y = c.a.afloat = o.y; Object.assign(c.a, { x: c.x, z: c.z }); } else { Object.assign(c, this.home('người', c)); c.ready = false; } }
     for (const q of this.things) { if (q.zone) { const o = this.h.ZONE_OFFSETS[q.zone], [x, z] = q.at; Object.assign(q, { x: o.x + x, z: o.z + z, y: o.y + (q.up ?? 0) }); } else Object.assign(q, { y: 0, ...this.home('đồ', q) }); }
   }
   /** Chỗ của người hay đồ vật d ngoài trời, cộng phần đã dời trong F2 (map/spots.js). */
-  home(kind, d) { const p = d.at(this), [dx, dz] = shiftOf(`ch2/${kind}/${SAME[d.id] ?? d.id}`); return { ...p, x: p.x + dx, z: p.z + dz }; }
+  home(kind, d) { const p = d.at(this), [dx, dz] = shiftOf(`${this.kit.tag}/${kind}/${SAME[d.id] ?? d.id}`); return { ...p, x: p.x + dx, z: p.z + dz }; }
   places() {
-    this.lh ??= this.light();
-    const out = (kind, l) => l.filter((d) => !d.zone && !SAME[d.id] && (kind === 'người' || d.piece || d.act)).map((d) => { const p = d.at(this); return { id: `ch2/${kind}/${d.id}`, name: NAMES[d.id] ?? (typeof d.text === 'string' ? d.text : d.id), sheet: d.sheet, tint: d.tint, piece: d.piece, x: p.x, z: p.z, note: 'Chương 2' }; });
+    this.anchor();
+    const out = (kind, l) => l.filter((d) => !d.zone && !SAME[d.id] && (kind === 'người' || d.piece || d.act)).map((d) => { const p = d.at(this); return { id: `${this.kit.tag}/${kind}/${d.id}`, name: this.kit.names[d.id] ?? (typeof d.text === 'string' ? d.text : d.id), sheet: d.sheet, tint: d.tint, piece: d.piece, x: p.x, z: p.z, note: this.kit.note }; });
     return [...out('người', this.cast), ...out('đồ', this.things)];
   }
 
@@ -79,7 +85,7 @@ export class Chapter2 {
     this.built = sign; this.root.clear(); this.boxes = [];
     for (const q of this.things) {
       if (!q.piece || q.zone || !(q.show ?? q.when)?.(this)) continue;
-      const m = q.m = (PIECE[q.piece] ?? (() => prop(q.piece)))(); m.position.set(q.x, q.y ?? 0, q.z); m.rotation.y = q.ry ?? 0; if (q.scale) m.scale.setScalar(q.scale); this.root.add(m);
+      const m = q.m = (this.kit.pieces?.[q.piece] ?? PIECE[q.piece] ?? (() => prop(q.piece)))(); m.position.set(q.x, q.y ?? 0, q.z); m.rotation.y = q.ry ?? 0; if (q.scale) m.scale.setScalar(q.scale); this.root.add(m);
       for (const [x, z, w, d, hh] of q.solid ?? []) { const c = Math.cos(q.ry ?? 0), n = Math.sin(q.ry ?? 0); this.boxes.push({ inv: new THREE.Matrix4().makeRotationY(q.ry ?? 0).setPosition(q.x + x * c + z * n, hh / 2, q.z - x * n + z * c).invert(), half: { x: w / 2, y: hh / 2, z: d / 2 } }); }
     }
     this.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -90,21 +96,23 @@ export class Chapter2 {
   update(dt, pos, out, busy) {
     this.near = null;
     for (const a of [...this.anims]) { a.t += dt; const u = Math.min(1, a.t / a.dur); a.f(u); if (u >= 1) { this.anims.splice(this.anims.indexOf(a), 1); a.done(); } }
-    if (!opened()) { this.root.visible = this.pin.visible = false; for (const c of this.cast) c.a.draw(0, false); return; }
+    if (!this.opened()) { this.root.visible = this.pin.visible = false; for (const c of this.cast) c.a.draw(0, false); return; }
     if (out) this.settle();
     if (!this.key) this.settle();
     const sail = !!this.ch.harbour.voyage, room = this.rooms[this.h._cur_zone];
     this.root.visible = out;
     const sg = this.sign(); if (sg !== this.built) this.build(sg);
     this.pos = pos; let best = 2.4, goal = null, gd = 1e9;
-    const offer = (o, y, text, act, r = 2.4) => { const d = dist(o, pos); if (d < r && d < best) { best = d; this.near = { x: o.x, y, z: o.z, text, act }; } };
+    const offer = (o, y, text, act, r = 2.4, pull = 1) => { const d = dist(o, pos); if (d < r && d * pull < best) { best = d * pull;   // pull: người đang có việc được ưu tiên hơn kẻ đứng cạnh
+      this.near = { x: o.x, y, z: o.z, text, act }; } };
     for (const c of this.cast) {
       const here = c.zone ? c.zone === room?.id : out && !sail, d = here ? dist(c.acting ? c.a : c, pos) : 1e9, on = here && d < FAR && (c.acting || !!c.when(this));
       if (on && !c.ready) { if (d < FAR && !c.fixed) Object.assign(c, c.deck ? {} : this.land(c.x, c.z)); c.ready = true; Object.assign(c.a, { x: c.x, z: c.z }); if (c.face) c.a.look({ x: c.x + c.face[0], z: c.z + c.face[1] }); }
       c.on = on;
-      if (on && c.act && !c.acting) { if (d < 3 && !c.still) c.a.look(pos); offer(c.a, c.a.y + 2.05, c.text ?? 'Nói chuyện', c.act); }
+      if (on && c.act && !c.acting) { if (d < 3 && !c.still) c.a.look(pos); offer(c.a, c.a.y + 2.05, c.text ?? 'Nói chuyện', c.act, c.r, c.goal?.(this) ? 0.45 : 1); }
       c.a.draw(dt, on);
     }
+    if (out && !sail) for (const q of this.guests()) if (q.act) offer(q.a, q.a.y + 2.05 * q.a.big, 'Nói chuyện', q.act);
     for (const q of this.things) {
       if (q.zone ? q.zone !== room?.id : !out || sail) continue;
       if (!q.act || !q.when(this)) continue;
@@ -114,18 +122,29 @@ export class Chapter2 {
     }
     this.pin.visible = !!goal && gd < FAR && !busy;
     if (this.pin.visible) { const t = this.ch.g.time; this.pin.position.set(goal[0], goal[1] + Math.sin(t * 3) * 0.1, goal[2]); this.pin.rotation.y = t * 2; }
+    if (dt && out && !sail) this.fight(pos);
+    this.run(dt, pos, out, busy, room, sail);
+    if (dt && !busy && !sail) this.chatter(dt, pos, out);
+    if (busy) this.near = null;
+  }
+  /** Việc riêng của chương ở mỗi khung hình. */
+  run(dt, pos, out, busy, room, sail) {
     if (room?.sea) room.sea.update(this.ch.g.time);
     if (room?.id === 'lh_top') this.dress(room);
     this.lamp();
-    if (dt && out && !sail) { this.fight(pos); this.breeze(dt, pos); }
+    if (dt && out && !sail) this.breeze(dt, pos);
     this.h._night_glow.omni_range = S.has_item('item_old_bronze_lantern') ? 7.5 : 5;
-    if (dt && !busy && !sail) { mainTick(this, pos, dt, room); sideTick(this, pos, dt, room); this.chatter(dt, pos, out); }
-    if (busy) this.near = null;
+    if (dt && !busy && !sail) { mainTick(this, pos, dt, room); sideTick(this, pos, dt, room); }
   }
-  /** Người đang có việc cho Kael (map/questMarks.js). Ai ở trong nhà thì dấu trên bản đồ nằm ở ngọn hải đăng. */
+  /** Người của bản đồ (map/realmLife.js) đang có vai trong chương: {a, act, goal, fresh}. */
+  guests() { return []; }
+  /** Người ở trong nhà thì dấu trên bản đồ nằm ở cửa nào. */
+  door() { return this.lh; }
+  /** Người đang có việc cho Kael (map/questMarks.js). Ai ở trong nhà thì dấu trên bản đồ nằm ở cửa (door). */
   givers() {
-    if (!opened() || !this.key) return [];
-    return this.cast.filter((c) => c.act && c.goal?.(this) && c.when(this)).map((c) => ({ x: c.zone ? this.lh.x : c.x, z: c.zone ? this.lh.z : c.z, mark: `${c.side ? 'phụ' : 'chính'}${c.fresh?.(this) ? '?' : '!'}`, who: { on: c.on && !c.acting, x: c.a.x, y: c.a.y, z: c.a.z } }));
+    if (!this.opened() || !this.key) return [];
+    const guests = this.guests().filter((q) => q.goal).map((q) => ({ x: q.a.x, z: q.a.z, mark: q.fresh ? 'chính?' : 'chính!', who: { on: !!q.a.node?.visible, x: q.a.x, y: q.a.y, z: q.a.z, big: q.a.big } }));
+    return this.cast.filter((c) => c.act && c.goal?.(this) && c.when(this)).map((c) => ({ x: c.zone ? this.door(c.zone).x : c.x, z: c.zone ? this.door(c.zone).z : c.z, mark: `${c.side ? 'phụ' : 'chính'}${c.fresh?.(this) ? '?' : '!'}`, who: { on: c.on && !c.acting, x: c.a.x, y: c.a.y, z: c.a.z } })).concat(guests);
   }
   prompt() { const n = this.near; if (n) this.ch.g.ui.setHeadPrompt(this.ch.realm.project(n.x, n.y, n.z), n.text); }
   act() { const n = this.near; if (!n) return false; n.act(this); return true; }
@@ -176,15 +195,15 @@ export class Chapter2 {
 
   // ------------------------------------------------------------ phòng
   atmosphere(zone, env, sun) {
-    const q = ROOMS[zone], h = this.h; if (!q) return false;
+    const q = this.kit.rooms[zone], h = this.h; if (!q) return false;
     env.background_color = new Color(0, 0, 0); env.ambient_light_color = new Color(...q.amb.slice(0, 3)); env.ambient_light_energy = q.amb[3]; env.fog_enabled = false;
     sun.light_color = new Color(...q.sun.slice(0, 3)); sun.light_energy = q.sun[3]; sun.rotation_degrees = new Vector3(-55, -30, 0);
     h._cam_offset = new Vector3(0, ...q.cam); h._cam_look_add = new Vector3(0, 1, -1.2);
     h._dof_mat.set_shader_parameter('grade_tint', new Vector3(1, 1, 1.03));
     return true;
   }
-  region_name(zone) { return ROOMS[zone]?.name ?? ''; }
-  enter(id) { const [x, z] = ROOMS[id].enter; return this.h._enter_zone(id, new Vector3(x, 0.05, z)); }
+  region_name(zone) { return this.kit.rooms[zone]?.name ?? ''; }
+  enter(id) { const [x, z] = this.kit.rooms[id].enter; return this.h._enter_zone(id, new Vector3(x, 0.05, z)); }
   async leave(q, name) { await this.h._enter_zone('village', new Vector3(q.x, 0.1, q.z)); this.ch.g.ui.showRegion(name); }
 
   // ------------------------------------------------------------ đồ nghề diễn cảnh

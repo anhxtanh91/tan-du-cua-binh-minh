@@ -27,10 +27,10 @@ function puddle(blobs, col, rim, glow = 0) {
   for (let i = 0; i < P.count; i++) uv.setXY(i, P.getX(i), 1 - P.getZ(i));      // vUv0 = (x, z) trong phòng
   const o = new THREE.Mesh(g, m); o.receiveShadow = true; return o;
 }
-const rocks = (k, list, t = 0.6) => list.forEach(([x, y, z, r, h = r], i) => k.lump('boulder', x, y, z, r, h, r * 0.9, { rough: 0.5, seed: i + 3, n: 2, t: t * (0.88 + (i % 3) * 0.1) }));
+export const rocks = (k, list, t = 0.6) => list.forEach(([x, y, z, r, h = r], i) => k.lump('boulder', x, y, z, r, h, r * 0.9, { rough: 0.5, seed: i + 3, n: 2, t: t * (0.88 + (i % 3) * 0.1) }));
 /** Bốn bức tường thấp quanh phòng chữ nhật, mặt trước để hở. */
-const shell = (k, w, d, h, floor, wall, t = 0.8) => { k.box(floor, 0, -0.3, 0, w, 0.3, d, { t }); k.box(wall, 0, 0, -d / 2 - 0.15, w + 0.6, h, 0.3, { t }); for (const e of [-1, 1]) k.box(wall, e * (w / 2 + 0.15), 0, 0, 0.3, h, d, { t: t * 0.92 }); };
-const shelf = (k, x, z, ry, full = true) => k.at(x, 0, z, ry, () => {
+export const shell = (k, w, d, h, floor, wall, t = 0.8) => { k.box(floor, 0, -0.3, 0, w, 0.3, d, { t }); k.box(wall, 0, 0, -d / 2 - 0.15, w + 0.6, h, 0.3, { t }); for (const e of [-1, 1]) k.box(wall, e * (w / 2 + 0.15), 0, 0, 0.3, h, d, { t: t * 0.92 }); };
+export const shelf = (k, x, z, ry, full = true) => k.at(x, 0, z, ry, () => {
   for (const e of [-1, 1]) k.box('beam', e * 0.85, 0, 0, 0.1, 2.1, 0.42, { grain: 1, t: 0.7 });
   for (let i = 0; i < 4; i++) { k.box('plank', 0, 0.12 + i * 0.6, 0, 1.7, 0.06, 0.42, { grain: 1, t: 0.72 }); if (i < 3) for (let j = 0; j < 9; j++) if ((i * 7 + j * 5) % (full ? 9 : 3) !== 0) k.box(['#5a2f2a', '#3b4a3c', '#6d5a34', '#33405a', '#74634a'][(i + j * 3) % 5], -0.72 + j * 0.18, 0.18 + i * 0.6, 0.02, 0.12, 0.3 + ((i + j) % 3) * 0.05, 0.26, { rz: j % 4 ? 0 : 0.12 }); }
 });
@@ -145,8 +145,8 @@ export const ROOMS = {
 };
 
 /** Dựng một phòng vào thế giới; trả về {node, group, boxes, lights, …}. */
-export function buildRoom(ch, id) {
-  const q = ROOMS[id], h = ch.host, o = h.ZONE_OFFSETS[id], r = { id, q, o, boxes: [], lights: {} };
+export function buildRoom(ch, id, q = ROOMS[id]) {
+  const h = ch.host, o = h.ZONE_OFFSETS[id], r = { id, q, o, boxes: [], lights: {} };
   const node = r.node = new Node3D(); node.name = id; node.position = o; node.visible = false; h.add_child(node); h._zone_roots[id] = node;
   const root = r.group = new THREE.Group(); root.position.set(o.x, o.y, o.z); root.add(q.make()); ch.world.zoneGroup(id).add(root);
   const box = (x, y, z, w, hh, d, ry = 0) => r.boxes.push({ inv: new THREE.Matrix4().makeRotationY(ry).setPosition(o.x + x, o.y + y, o.z + z).invert(), half: { x: w / 2, y: hh / 2, z: d / 2 } });

@@ -133,8 +133,15 @@ export class WildBosses {
     await h._say([['Kael', 'Chưa... ta chưa thể gục ở đây được.']]);
     h._p_hp = h._p_max_hp; h._p_st = h._p_max_st;
     // lùi ra ngoài hang theo hướng đã đi vào
-    const l = Math.hypot(e.back.x - e.x, e.back.z - e.z) || 1, k = (e.R + 3) / l;
-    h._player.position = new Vector3(e.x + (e.back.x - e.x) * k, 0.1, e.z + (e.back.z - e.z) * k);
+    const l = Math.hypot(e.back.x - e.x, e.back.z - e.z) || 1, ph = h._player.physics, q = { ...e.back, y: 0.1 };
+    // hang sát biển, sát vách thì chỉ lùi tới chỗ còn đứng được
+    for (let r = e.R + 3; r > l; r -= 1) {
+      const x = e.x + ((e.back.x - e.x) * r) / l, z = e.z + ((e.back.z - e.z) * r) / l, y = ph.groundAt(x, z, 14, 20), keep = ph.curY;
+      if (y === null || y < -0.5) continue;
+      ph.curY = y; const shut = ph.blocked({ x, y: z }); ph.curY = keep;
+      if (!shut) { Object.assign(q, { x, y: y + 0.1, z }); break; }
+    }
+    h._player.position = new Vector3(q.x, q.y, q.z);
     h._player.velocity = new Vector3(0, 0, 0);
     this.drop(e); this.make(e); e.wary = true;
     h._cinematic_lock = false;

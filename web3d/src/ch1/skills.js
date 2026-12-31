@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mirror } from '../engine/mirror.js';
 import { BaseMaterial3D, Color, Input, MeshInstance3D, Node3D, OmniLight3D, QuadMesh, StandardMaterial3D, Vector2, Vector3, $add, $mul } from './gd.js';
 import { GS } from './gameState.js';
+import { pad } from '../engine/gamepad.js';
 
 export const Q_COOLDOWN = 5, E_COOLDOWN = 8;
 const Q_COST = 20, E_COST = 15;
@@ -27,7 +28,8 @@ export class Skills {
 
   /** Hướng bắn: từ Kael tới chỗ con chuột chỉ, đo ở độ cao ngang người nên chỉ vào thân quái là trúng. Kael cũng quay mặt theo. */
   _aim() {
-    const h = this.h, m = Input.mouse?.at;
+    const h = this.h, m = Input.mouse?.at, a = pad.aim;
+    if (a) { const n = new Vector2(mirror.k * a.x, a.z).normalized(); h._p_facing_vec = n; h._p_dir_idx = h._vec_to_dir8(n); h._p_face_left = n.x < 0; return n; }
     if (m) {
       const { origin: o, direction: d } = (this.ray ??= new THREE.Raycaster(), this.ray.setFromCamera(new THREE.Vector2(((m.x / innerWidth) * 2 - 1) * mirror.k, 1 - (m.y / innerHeight) * 2), h._cam.three), this.ray.ray);
       const p = h._player.position, t = (p.y + 0.8 - o.y) / d.y, v = t > 0 ? new Vector2(o.x + d.x * t - p.x, o.z + d.z * t - p.z) : new Vector2(d.x, d.z);      // chỉ lên trời thì lấy hướng nhìn ra xa

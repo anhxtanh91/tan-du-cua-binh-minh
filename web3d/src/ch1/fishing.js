@@ -7,6 +7,7 @@ import { RARITY, TONE, bite, cm, keep, sizeOf } from './fishData.js';
 import { STAGE, drawFish } from './fishMotion.js';
 import { SaveManager } from './saveManager.js';
 import * as audio from '../engine/audio.js';
+import { keyText } from '../engine/padLabels.js';
 
 // Trong lúc câu không được để lộ món đang cắn: mọi món chung một hình cá, một màu, một cỡ vùng xanh; kéo lên rồi mới biết.
 /** Nửa vùng xanh. */
@@ -92,7 +93,7 @@ export class Fishing extends CanvasLayer {
   }
 
   rect(x, y, w, h, c) { this.panel.draw_rect(new Rect2(x, y, w, h), new Color(c)); }
-  caption(txt, y, size, c) { this.panel.draw_string(null, new Vector2(40, y), txt, 1, 400, size, new Color(c)); }
+  caption(txt, y, size, c) { this.panel.draw_string(null, new Vector2(40, y), keyText(txt), 1, 400, size, new Color(c)); }
 
   spawnRipple(x, y, maxR, life = 0.95, col = '#c8f8f0') {
     this.ripples.push({ x, y, r: 2, maxR, life, age: 0, col });

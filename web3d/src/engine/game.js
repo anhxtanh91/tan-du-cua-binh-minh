@@ -1,4 +1,5 @@
 // Lõi game: renderer, hậu kỳ Octopath, vòng lặp, đồng hồ game (chờ / tween), chuyển cảnh.
+import { pad } from './gamepad.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -62,6 +63,7 @@ class Game {
     addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse.left = false; if (e.button === 2) this.mouse.right = false; });
     addEventListener('resize', () => this.resize());
     this.resize();
+    pad.init(this);
   }
 
   resize() {
@@ -206,6 +208,7 @@ class Game {
   down(...codes) { return codes.some((c) => this.keys.has(c)); }
   hit(...codes) { return codes.some((c) => this.pressed.has(c)); }
   axis() {
+    if (pad.move.x || pad.move.z) return { x: pad.move.x, z: pad.move.z };
     return {
       x: (this.down('KeyD', 'ArrowRight') ? 1 : 0) - (this.down('KeyA', 'ArrowLeft') ? 1 : 0),
       z: (this.down('KeyS', 'ArrowDown') ? 1 : 0) - (this.down('KeyW', 'ArrowUp') ? 1 : 0),

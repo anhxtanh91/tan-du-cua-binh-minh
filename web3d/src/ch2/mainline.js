@@ -202,9 +202,12 @@ function orin(c) {
 function archive(c) {
   return c.scene(async () => {
     S.give_item('item_plague_treatise'); S.add_codex('RELIC_PLAGUE_TREATISE');
-    await c.say(['Hồ Sơ Y Thuật Cổ', 'Giống Lúa Mì Kháng Độc, trồng ở vùng Đồi Windswept gần Trấn Dawnlight. Ăn đều thì kìm được sự ăn mòn của Hư Không.'], [K, 'Đồi Windswept. Vậy là vẫn còn một con đường.']);
+    await c.say([K, 'Tôi không đọc được chữ nào. Nhưng cánh tay đen trong hình này giống hệt tay tôi. Bên cạnh là một bông lúa với một chiếc lá bạc.']);
+    c.sfx('clang', -20, 0.6); await c.wait(0.5);
+    await c.say([ORIN, 'Đưa đây, để ta sờ. Nét lún, không có góc. Chữ Elf cổ. Cả đời ta chưa gặp người nào đọc được thứ này.'], [K, 'Vậy tôi đi tìm người Elf.'],
+      [ORIN, 'Sương Blackmist đóng kín rừng rồi. Ai vào cũng quay ra đúng chỗ cũ. Nhưng bên kia cây cầu gãy, ở Làng Lúa Vàng, có một thằng bán Elf.'], [ORIN, 'Đừng hỏi dân làng về nó. Hỏi là họ nhổ nước bọt.']);
     to(4); S.set_quest(MQ, 'COMPLETED'); c.save();
     c.ch.g.ui.showRegion('Hết Chương 2');
-    c.h._toast('Hoàn thành: Ngọn Hải Đăng Mù. Tìm thợ đá Odo ở cầu đá phía đông Peacehaven.');
+    c.h._toast('Hoàn thành: Ngọn Hải Đăng Mù. Muốn sang Làng Lúa Vàng thì tìm thợ đá Odo ở cầu đá phía đông Peacehaven.');
   });
 }

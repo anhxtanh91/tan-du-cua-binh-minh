@@ -10,6 +10,24 @@ Khúc dạo đầu và Chương 1 chạy trên web bằng three.js, ảnh và â
 ## Phím
 WASD đi, Shift chạy, F tương tác, J hoặc chuột trái chém, Q kiếm khí, E bùa trói, Space né, L hoặc chuột phải đỡ, 1–4 dùng đồ, N tới đêm, T tới mốc giờ kế tiếp, Esc/M/C mở menu.
 
+### Tay cầm
+Cắm tay cầm (Xbox, PlayStation, Switch Pro hay loại nào trình duyệt nhận là "standard") rồi bấm một nút là dùng được; chạm phím hay chuột thì trở về bàn phím.
+
+| Nút (tên theo Xbox) | Lúc chơi | Trong bảng |
+|---|---|---|
+| Cần trái, mũi tên | đi; mũi tên là bình thuốc ▲1 ►2 ▼3 ◄4 | chọn, dời bản đồ |
+| Cần phải | ngắm Q, E, pháo tàu, mưa tên (để yên thì theo hướng mặt) | dời bản đồ |
+| A / B | tương tác / lướt, nhảy ngựa | chọn / quay lại |
+| X / Y | chém, bắn pháo / gọi ngựa, tù và ở trận cầu | |
+| LB, RB, RT | đỡ, kiếm khí, bùa trói | LB, RB: đổi mục |
+| LT, bấm cần trái | chạy | LT, RT: phóng bản đồ |
+| Menu / View | menu / nhật ký (giữ View: chờ tới đêm, phím N) | đóng |
+| Bấm cần phải | cất kiếm | |
+
+- `src/engine/gamepad.js`: mỗi nút phát ra một phím giả nên bảng mới chỉ cần nghe phím là chạy với tay cầm. Bộ nút theo tình huống ở `MAPS`, cảnh khai tình huống bằng `padMode()`. Hướng đi đọc `pad.move` (đã có sẵn trong `KaelDiagonal.input_axis()` và `game.axis()`), hướng ngắm đọc `pad.aim`.
+- `src/engine/padLabels.js`: lời nhắc trong mã cứ viết theo phím ("F: mở", "Bấm T để…"), lúc cầm tay cầm thì tự đổi sang tên nút. Chữ vẽ trên canvas phải gọi `keyText()`.
+- Chưa dùng được bằng tay cầm: chế độ xây dựng (F2). Trình duyệt chỉ cho phát tiếng và mở toàn màn hình sau khi bấm chuột hoặc phím một lần.
+
 ## Cấu trúc
 - `src/scenes/prologue.js`: Khúc dạo đầu. `src/scenes/chapter1.js`: khung cảnh, ánh sáng và phím của Chương 1.
 - `src/ch1/`: logic Chương 1, chuyển từ `scripts/hd2d/*.gd` và giữ nguyên tên hàm, tên biến để đối chiếu với bản Godot.
@@ -23,7 +41,7 @@ WASD đi, Shift chạy, F tương tác, J hoặc chuột trái chém, Q kiếm k
 Bản đang có được nướng kèm hai sửa đổi của PR 16 (`village_levels.gd`, `woods_big.gd`): nhảy xuống được từ mép tầng làng, vá lỗ thủng lộ nước suối.
 
 ## Chưa chuyển
-Từ Chương 3 trở đi.
+Từ Chương 4 trở đi.
 
 ## Cầu cũ, bờ biển của Bến Thuyền Gió
 - Cầu gỗ nướng sẵn trong rừng (`deck_walk`) giữ mặt đi được dù lòng sông dưới nó đã đào lại (`WorldMap.span`).
@@ -178,6 +196,14 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 - `src/map/roadEvents.js`: 16 sự kiện dọc đường; đi 110 tới 210 m trên đường thì xảy ra một chuyện. Thử ngay: `__ch1.realm.events.choose = () => 'đoàn buôn'; __ch1.realm.events.walked = 999` rồi đi vài bước trên đường.
 - `Wildlife` trong `src/animals.js`: chim, quạ, vịt, sóc, thỏ, nai, bướm mọc ra quanh Kael ngoài đồng, tới gần thì bay hoặc chạy.
 
+## Chương 3, Lá Bạc Trong Sương
+Theo `docs/chapter3/04.Chuong-3.md`, mở khi xong Chương 2 và vùng 3. Mã ở `src/ch3/`, dựng trên khung của Chương 2 (`Chapter2` nhận bộ người, vật, phòng riêng của từng chương):
+- `quest.js`: các bước (`AT`), khoá lưu `ch3/…`, năm lựa chọn (`choose/chose`), `old` đọc lại lựa chọn Chương 1 và 2, `fate()` cộng tất cả thành độ khó của trận cầu.
+- `opening.js`: Eiran, Làng Lúa Vàng, cứu nhóm trinh sát. `court.js`: vua Caelor, trại đốn củi, thư viện, hội đồng, sáng hôm sau, lời đồn trong thành. `rooms.js`: Cung Lá Bạc, Thư Viện Rễ Già, Cầu Rễ Bạc (khu riêng ở y −120 và −200).
+- `battle.js` (năm đợt, đồng đội, gọi mưa tên bằng phím T, trùm Ghazrak, phép của vua; màn hình cố ý không báo đang ở đợt mấy, còn bao lâu), `arena.js` (cầu, đạo quân, đuốc, rừng, vòng phép; tất cả vẽ bằng instancing), `arrows.js`, `battleHud.js`.
+- `companion.js`: Seraphina đi cùng sau Chương 3. Đi đúng vệt chân Kael, chỉ bắn quái đã để ý tới Kael, Kael lên ngựa thì cưỡi tuần lộc (`tools/ch3/reindeer.py`). Kael vào nhà thì cô chờ ngoài.
+- Hình: `tools/ch3/art.py` và `tools/ch3/reindeer.py` ghép từ hình đã có, không sửa hình gốc.
+
 ## Chương 2, Ngọn Hải Đăng Mù
 Theo `docs/chapter2/03.Chuong-2.md`, mở khi xong nhiệm vụ chính Chương 1. Mã ở `src/ch2/`:
 - `quest.js`: khoá lưu (`ch2/…`), dòng mục tiêu, nhật ký. `chapter2.js`: dàn cảnh, nhân vật, phím F, quái san hô. `mainline.js`: chốt lính, bến cảng, hải đăng, 3 kết cục. `sides.js`: 4 nhiệm vụ phụ (Tide, Isolde, Doran, Lena), mỗi nhiệm vụ 2 kết cục. `rooms.js`: đỉnh tháp, phòng lưu trữ, kho ngầm, hang biển.
@@ -205,7 +231,7 @@ Theo `docs/chapter2/03.Chuong-2.md`, mở khi xong nhiệm vụ chính Chương 
 - **Chỗ ở**: `src/map/warbands.js` đặt một lần hai mươi ba trại và các bầy ven đường (khoá JSON `quai`), dễ ở vùng đầu, khó dần về miền tây. Trại chỉ dọn cây cỏ lẻ dưới sân, không đụng vật khác; đã đặt rồi thì sửa xoá bằng F2 như mọi thứ khác. Sự kiện đường xa có thêm goblin vây xe hàng, goblin phục kích, bộ xương thức giấc.
 
 ## Xưởng tàu và hải chiến
-- Chuỗi nhiệm vụ "Cờ Đen Ngoài Khơi" bắt đầu ở Ông cụ Torvin, bãi thuyền phía nam Bến Thuyền Gió: lấy lại gỗ sồi, gom vải buồm cho bà Mộc Miên, lấy khẩu pháo đồng ở chỗ Dorn Cá Mập (Bãi Xác Tàu), giữ xưởng trước bọn cướp đổ bộ. Xong thì xưởng mở. Phần sau (`src/sea/tale.js`, các bước `TALE`, khoá lưu `sea/tale`) là chuyện Rowan, con trai Torvin và bà Mộc Miên, người đang cầm lái Hắc Kình: túi da của Móc Sắt, lời thú nhận của Torvin, sổ nợ trong rương Răng Vàng, chuông Sao Mai, cờ sao, rồi nói chuyện với Rowan ngoài khơi (`parley()`). Hai lựa chọn: có nói thật với bà Mộc Miên không (`told`), đưa Rowan về hay để anh ở lại với tàu (`end`: `nhà`, `biển`). Bản lưu cũ đã mở xưởng thì bắt đầu từ túi da. Các bước (`STEP`) và lời nhật ký ở `src/sea/quest.js`; cảnh, người, đồ nhặt, cửa hàng và lối lên tàu ở `src/sea/harbour.js` (toạ độ trong `AT` là toạ độ của làng).
+- Chuỗi nhiệm vụ "Cờ Đen Ngoài Khơi" bắt đầu ở Ông cụ Torvin, bãi thuyền phía nam Bến Thuyền Gió: lấy lại gỗ sồi, gom vải buồm cho bà Mộc Miên, lấy khẩu pháo đồng ở chỗ Dorn Cá Mập (Bãi Xác Tàu, mỏm cát phía nam xưởng; `src/map/wreckCove.js` dời bãi từ chỗ cũ ở bờ xa về đây cho cả bản nháp cũ), giữ xưởng trước bọn cướp đổ bộ. Xong thì xưởng mở. Phần sau (`src/sea/tale.js`, các bước `TALE`, khoá lưu `sea/tale`) là chuyện Rowan, con trai Torvin và bà Mộc Miên, người đang cầm lái Hắc Kình: túi da của Móc Sắt, lời thú nhận của Torvin, sổ nợ trong rương Răng Vàng, chuông Sao Mai, cờ sao, rồi nói chuyện với Rowan ngoài khơi (`parley()`). Hai lựa chọn: có nói thật với bà Mộc Miên không (`told`), đưa Rowan về hay để anh ở lại với tàu (`end`: `nhà`, `biển`). Bản lưu cũ đã mở xưởng thì bắt đầu từ túi da. Các bước (`STEP`) và lời nhật ký ở `src/sea/quest.js`; cảnh, người, đồ nhặt, cửa hàng và lối lên tàu ở `src/sea/harbour.js` (toạ độ trong `AT` là toạ độ của làng).
 - Giá tàu, nâng cấp, tàu cướp, hang trùm: `src/sea/data.js`, chỉnh độ khó và giá ở đó là đủ.
 - Không có cảnh riêng: `harbour.board()` tạo `Voyage` (`src/sea/voyage.js`) ngay trong Chương 1, con tàu đang đậu thành tàu lái được, máy quay lùi lên cao; lái về bến bấm F thì `harbour.ashore()` trả lại như cũ. Mọi thứ trên biển nằm trong một nhóm soi gương (x biển = −x bản đồ, y 0 = mặt nước), biển rộng 1600 × 1600 m quanh `MID` (đổi `HALF_MAP`, `MID` trong `islands.js`). `survey()` đo bờ thật của bản đồ và làng chài một lần để tàu không đâm lên cạn.
 - `islands.js` đảo và độ sâu, `water.js` mặt nước (trong suốt sát đất liền để lộ sóng của bản đồ) , vệt sóng, bóng tàu soi nước, `vessel.js` cách tàu chạy và chìm, `fx.js` khói lửa, đồ trôi, rương, `gulls.js` hải âu, `seaHud.js` chữ và hải đồ (theo khung 480 × 270 của `engine/ui.js`), `ships.js` dựng tàu từ `HULLS`.
