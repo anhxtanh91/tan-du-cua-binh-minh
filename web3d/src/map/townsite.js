@@ -1,6 +1,7 @@
 // Các thành phố đứng trong bản đồ lớn của Chương 1 (Dawnlight, Sylvalen, Aurelia, Bến Thuyền Gió, Aethelport). Mọi thứ của một nơi (nhà, đất, dân, đèn, va chạm) tính theo toạ độ riêng, gốc ở tâm;
 // cả nơi đó là một THREE.Group nên dời đi đâu cũng được. Khung hình của Chương 1 soi gương trái phải (engine/mirror.js) nên nhóm này cũng lật x (SIDE = -1): hai lần lật thành ra đúng như trang riêng. Bộ dựng là src/city, chung với các trang riêng dawnlight.html, sylvalen.html.
 // src/city đọc số liệu của nơi đang mở (city/site.js), nên hàm nào của TownSite đụng tới nó cũng phải gọi open(this.site) trước.
+import { fed } from '../ch4/quest.js';
 import * as THREE from 'three';
 import { Batch, night } from '../city/batch.js';
 import { TexArray } from '../city/cityTex.js';
@@ -222,8 +223,8 @@ export class TownSite {
   /** Hỏi giấy ở cổng: thư của vua Elf đổi được giấy thông hành. */
   papers(q) {
     const who = site.TALK[q.talk].who, say = (l, then) => { this.crowd.talking = q; this.ch.hud.show_dialog(l.map((t) => [who, t]), () => { this.crowd.talking = null; then?.(); }); };
-    if (this.mayPass) say(['Giấy còn hạn. Vào đi, nhớ đừng lang thang sau khi tối trời.']);
-    else if (SaveManager.has_item(LETTER)) say(['Dấu lá bạc… đúng là chữ của Vua Caelor. Đã lâu lắm rồi mới có người mang thư từ Sylvalen tới.', 'Đợi chút, tôi viết giấy thông hành cho. Giữ kỹ, cổng nào cũng hỏi.'], () => { SaveManager.take_item(LETTER); SaveManager.give_item(PASS); });
+    if (this.mayPass) say(fed() ? ['Đứng lại. Tên gì? ...Lạ nhỉ, hình như hôm qua tôi hỏi rồi.', 'Giấy thì đúng. Vào đi.'] : ['Giấy còn hạn. Vào đi, nhớ đừng lang thang sau khi tối trời.']);
+    else if (SaveManager.has_item(LETTER)) say(['Dấu lá bạc… đúng là chữ của Vua Caelor. Đã lâu lắm rồi mới có người mang thư từ Sylvalen tới.', 'Đợi chút, tôi viết giấy thông hành cho. Vào Toà Thị Chính ghi tên trước khi trời tối. Ở đây ai cũng phải có tên trong sổ.'], () => { SaveManager.take_item(LETTER); SaveManager.give_item(PASS); });
     else say(['Đứng lại. Muốn vào trấn phải có giấy thông hành.', 'Giấy chỉ cấp cho người được Vua Caelor của Sylvalen viết thư giới thiệu. Không có thư thì quay về đi.'], () => { if (!SaveManager.flag('dawnlight_refused')) { SaveManager.set_flag('dawnlight_refused', true); this.ch.hud.toast('Nhật ký: Giấy vào Trấn Dawnlight'); } });
   }
   /** Chế độ xây dựng: nhìn từ trên cao, không hạ nhà, dân đứng yên. */

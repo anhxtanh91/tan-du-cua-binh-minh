@@ -2,6 +2,7 @@
 // Phần diễn ở chapter2.js (dàn cảnh), mainline.js (nhiệm vụ chính), sides.js (4 nhiệm vụ phụ).
 import { SaveManager as S } from '../ch1/saveManager.js';
 import { roadJournal, roadObjective } from '../map/roads.js';
+import { ch4Journal, ch4Objective } from '../ch4/quest.js';
 import { ch3Journal, ch3Objective } from '../ch3/quest.js';
 
 export const MQ = 'MQ_02_BLIND_LIGHTHOUSE';
@@ -18,7 +19,7 @@ export const at = (k) => S.stage(SQ[k]);
 export function ch2Objective() {
   if (!opened()) return '';
   const n = S.stage(MQ);
-  if (n >= 4) return ch3Objective() || roadObjective();
+  if (n >= 4) return ch3Objective() || ch4Objective() || roadObjective();
   if (n === 3) return outcome('mq') ? 'Tìm trong phòng lưu trữ ở góc sau tầng đỉnh Hải đăng Bình Minh' : 'Quyết định ở Hải đăng Bình Minh';
   if (n === 2) return 'Quyết định số phận con tàu tị nạn ở Hải đăng Bình Minh';
   if (n === 1) return g('gate') ? 'Leo lên đỉnh Hải đăng Bình Minh' : 'Men theo bờ vịnh lên mỏm phía bắc, mở cổng đá chân Hải đăng Bình Minh';
@@ -41,5 +42,5 @@ export function ch2Journal() {
   if (!opened()) return [];
   const done = S.stage(MQ) >= 4, rows = [['Ngọn Hải Đăng Mù', 'Nhiệm vụ chính · Chương 2', done, done ? 'Đã hoàn thành.' : ch2Objective()]];
   for (const k in SIDE) if (at(k)) { const [name, steps, ends] = SIDE[k], end = at(k) >= 4; rows.push([name, 'Nhiệm vụ phụ · Chương 2', end, end ? ends[outcome(k)] : steps[at(k)]]); }
-  return [...rows, ...ch3Journal(), ...roadJournal()];
+  return [...rows, ...ch3Journal(), ...ch4Journal(), ...roadJournal()];
 }

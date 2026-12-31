@@ -7,6 +7,8 @@ const SAVE_KEY = 'tan-du-cua-binh-minh/save';
 
 /** Mục Codex: [loại, tên hiển thị, nội dung]. */
 export const CODEX = {
+  "RELIC_NAME_LEDGER": ["RELIC", "Tờ Giấy Trong Tay Áo", "Tờ giấy dài của thư lại Ambrose, chữ li ti kín cả hai mặt. Ba năm, mỗi sáng một cái tên chép lại trước khi quên. Mấy chục dòng đầu toàn tên Elf và tên Lùn."],
+  "RELIC_STAKE_CONTRACT": ["RELIC", "Khế Ước Cây Cọc", "\"Mỗi đêm một cái. Đổi lại không thứ gì qua được rào.\" Viết trên mặt sau tờ hiệp ước ba tộc. Người bán ký một chữ: KAEL. Nét móc của chữ K giống hệt trên tấm thẻ Kael đeo ở cổ."],
   "ORAL_PEACEHAVEN_NURSERY": ["ORAL", "Đồng dao Peacehaven",
     "\"Đêm xuống đóng chặt cửa, đừng nhìn qua khe rèm, Nữ Tu đi gõ cửa, tìm người đổi bình yên...\"\n(Đứa trẻ hát bên giếng nước Làng Peacehaven.)"],
   "RELIC_OLD_WATCHTOWER": ["RELIC", "Ghi chú của lính tuần tra",
@@ -87,6 +89,9 @@ export const ITEM_NAMES = {
   "item_durinor_letter": "Thư của Vua Caelor gửi Vua Durinor (Dãy Iron-Soul)",
   "item_sera_feather": "Lông tên của Seraphina",
   "item_dawnlight_pass": "Giấy thông hành Trấn Dawnlight",
+  "item_dawnlight_seal": "Giấy có dấu trấn Dawnlight (đưa cho lính Aurelia ở cầu Sông Gương)",
+  "item_vault_key": "Chìa khoá hầm Toà Thị Chính Dawnlight",
+  "item_lorcan_lute": "Cây đàn đứt dây của Lorcan",
   "key_crypt_iron": "Chìa Khóa Sắt Khắc Mặt Trời",
 };
 

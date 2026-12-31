@@ -5,7 +5,7 @@ import { MQ } from '../ch2/quest.js';
 import { freed } from './zones.js';
 
 const K = 'Kael', ODO = 'Thợ đá Odo', YSOLDE = 'Bà đồng Ysolde', FAELAN = 'Sứ giả Faelan', DURGA = 'Thợ mìn Durga', EDRIC = 'Đội trưởng Edric';
-const LETTER = 'item_caelor_letter', PASS = 'item_dawnlight_pass';
+const LETTER = 'item_caelor_letter', SEAL = 'item_dawnlight_seal';
 
 /**
  * giver: người giao việc, đứng ở (x, z). ask: lời giao việc; busy: lời nhắc khi đang làm; steps: các bước lần lượt:
@@ -40,8 +40,8 @@ export const ROADS = [
     wait: ['Người lạ, rừng này không giữ khách lâu.', 'Ta từng mang thư của Vua Caelor ra ngoài rừng. Lần cuối là hai trăm năm trước. Không ai trả lời.'],
     busy: 'Dấu lá bạc ấy là thật. Trấn Dawnlight và lính ở Sông Gương đều phải nể.',
     steps: [
-      { text: 'Đưa thư của Vua Caelor cho lính gác cổng Trấn Dawnlight để lấy giấy thông hành', has: PASS },
-      { text: 'Đưa giấy thông hành cho lính Aurelia ở cầu qua Sông Gương', guard: true, say: 'Giấy của Dawnlight, có chữ của Vua Caelor nữa. Được, mở rào!' }],
+      { text: 'Vào Trấn Dawnlight xin giấy có dấu trấn', has: SEAL },
+      { text: 'Đưa giấy có dấu trấn cho lính Aurelia ở cầu qua Sông Gương', guard: true, say: 'Dấu trấn Dawnlight, mực còn mới. Được, mở rào!' }],
     after: 'Rừng nhớ ơn ngươi.' },
   { n: 6, name: 'Đá Lở Trên Đèo', giver: { name: DURGA, sheet: 'thrain', x: 1174.5, z: -1068.5 }, pay: 120, end: 'nổ', done: 'Đèo đã thông. Đường sang miền đông mở.',
     wait: ['Đèo lấp rồi, thợ mỏ chúng tôi ngồi chơi cả tháng nay.'],

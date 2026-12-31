@@ -41,7 +41,7 @@ Cắm tay cầm (Xbox, PlayStation, Switch Pro hay loại nào trình duyệt nh
 Bản đang có được nướng kèm hai sửa đổi của PR 16 (`village_levels.gd`, `woods_big.gd`): nhảy xuống được từ mép tầng làng, vá lỗ thủng lộ nước suối.
 
 ## Chưa chuyển
-Từ Chương 4 trở đi.
+Từ Chương 5 trở đi.
 
 ## Cầu cũ, bờ biển của Bến Thuyền Gió
 - Cầu gỗ nướng sẵn trong rừng (`deck_walk`) giữ mặt đi được dù lòng sông dưới nó đã đào lại (`WorldMap.span`).
@@ -195,6 +195,13 @@ Trên bản đồ lớn (`TOWNS` trong `src/map/towns.js`):
 - `src/map/realmLife.js`: biển gỗ (tới gần thì mở khoá, cờ `way_<mã>`; biển trong vùng còn bị chặn thì khoá lại, cả với bản lưu cũ; F để mở bản đồ `src/map/travelMap.js`, chỉ hiện các biển đã mở khoá, bấm vào biển hoặc chọn bằng WASD rồi F là tới), người đi đường, việc nhờ hạ trùm (`bounty_<mã>`). `src/ch1/wildBoss.js`: trùm ngoài đồng, hạ rồi thì cờ `wild_<mã>`, quân canh cùng sào huyệt (khoá `l` của chỗ ra quái) cũng thôi quay lại.
 - `src/map/roadEvents.js`: 16 sự kiện dọc đường; đi 110 tới 210 m trên đường thì xảy ra một chuyện. Thử ngay: `__ch1.realm.events.choose = () => 'đoàn buôn'; __ch1.realm.events.walked = 999` rồi đi vài bước trên đường.
 - `Wildlife` trong `src/animals.js`: chim, quạ, vịt, sóc, thỏ, nai, bướm mọc ra quanh Kael ngoài đồng, tới gần thì bay hoặc chạy.
+
+## Chương 4, Thị Trấn Quên Tên
+Kịch bản: `docs/chapter4/05.Chuong-4.md`. Mã ở `src/ch4/`, chạy trong Trấn Dawnlight trên bản đồ lớn, dùng chung khung của Chương 2 và cách dàn cảnh của Chương 3.
+- `quest.js`: các chặng, lựa chọn, dòng mục tiêu, nhật ký, danh sách tên gọi được trong trận cuối. `town.js`: cảnh 1 tới 9. `ending.js`: cây cọc, buổi sáng, dấu trấn, đêm quái vào Xóm Nam. `sides.js`: hai nhiệm vụ phụ. `rooms.js`: sáu phòng. `props.js`: đạo cụ. `clips.js`: cảnh cho trang `?xem`.
+- `eater.js`: trận Kẻ Ăn Tên. Giáp kín thì kiếm không ăn; phím T gọi một cái tên, bóng người ấy giằng giáp ra. Gọi hết thì chờ một lúc rồi gọi lại được. Không báo thời gian. Hình trùm ghép từ giáp có sẵn bằng `tools/ch4/art.py`.
+- Vùng 5 mở bằng giấy có dấu trấn (`item_dawnlight_seal`). Bản lưu đã đổi thư lấy giấy mà chưa qua Sông Gương thì lùi về bước xin dấu.
+- Chữ trên sổ, trên vách, trên cọc vẽ bằng canvas (`written` trong `rooms.js`).
 
 ## Chương 3, Lá Bạc Trong Sương
 Theo `docs/chapter3/04.Chuong-3.md`, mở khi xong Chương 2 và vùng 3. Mã ở `src/ch3/`, dựng trên khung của Chương 2 (`Chapter2` nhận bộ người, vật, phòng riêng của từng chương):

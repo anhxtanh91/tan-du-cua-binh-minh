@@ -14,7 +14,7 @@ export const quiet = (lair) => BOSSES.some((b) => b.lair === lair && beaten(b.id
 const rgb = (l, a = 1) => new Color(l[0], l[1], l[2], a);
 
 /** Trùm phụ / trùm ngoài đồng: dùng bảng boss_hd8 12×24 (đủ 8 hướng idle / đi / đánh + khung xương riêng cho từng trùm). */
-class Foe extends Boss {
+export class Foe extends Boss {
   setup(h) {
     super.setup(h);
     if (this.boss_id) {
