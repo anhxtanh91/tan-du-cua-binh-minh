@@ -8,7 +8,7 @@ import { setVolume } from '../engine/audio.js';
 import { GS, ITEMS } from './gameState.js';
 import { SaveManager, CODEX, ITEM_NAMES } from './saveManager.js';
 import { SHEET, STAGE, drawFish } from './fishMotion.js';
-import { CATCH, FISH, RARITY, caught, cm, hoursText, inBag, placesText, record } from './fishData.js';
+import { CATCH, FISH, RARITY, SKY_TEXT, caught, cm, hoursText, inBag, placesText, record } from './fishData.js';
 import { CHART, DETAIL, chartAt, lookAt, lookAway } from '../map/chart.js';
 import { mirror } from '../engine/mirror.js';
 import { pad } from '../engine/gamepad.js';
@@ -71,12 +71,11 @@ const two = (n) => String(Math.floor(n)).padStart(2, '0');
 const time = (s) => `${String(Math.floor(s / 3600)).padStart(3, '0')}:${two((s / 60) % 60)}:${two(s % 60)}`;
 
 const fishPic = (f, w) => { const s = w / SHEET.w; return `<i class="fishpic${caught(f) ? '' : ' no'}" style="width:${w}px;height:${SHEET.h * s}px;background-size:${SHEET.w * SHEET.cols * s}px auto;background-position:${-(f.i % SHEET.cols) * w}px ${-Math.floor(f.i / SHEET.cols) * SHEET.h * s}px"></i>`; };
-/** Lời ghi trong sổ cá; loài chưa câu được vẫn cho biết chỗ và giờ để đi tìm. */
+/** Lời ghi trong sổ cá; loài chưa câu được vẫn cho biết chỗ, giờ và trời để đi tìm. */
 function fishNote(f) {
   const n = caught(f);
   if (f.trash) return n ? `${f.name}\n${f.note}\nĐã vớt: ${n}  ·  1 vàng` : '???\nRác vướng lưỡi câu, chỗ nào có nước cũng gặp.';
-  const rain = f.rain === 2 ? '\nChỉ cắn câu khi trời mưa' : f.rain ? '\nDễ gặp khi trời mưa' : '';
-  return `${n ? f.name : '???'}  ·  ${RARITY[f.rare]}\nỞ: ${placesText(f)}\nGiờ: ${hoursText(f)}${rain}` + (n ? `\nĐã câu: ${n}  ·  Dài nhất ${record(f) ? cm(record(f)) : 'chưa đo'}  ·  ${f.price} vàng` : '');
+  return `${n ? f.name : '???'}  ·  ${RARITY[f.rare]}\nỞ: ${placesText(f)}\nGiờ: ${hoursText(f)}${f.sky ? '\n' + SKY_TEXT[f.sky] : ''}` + (n ? `\nĐã câu: ${n}  ·  Dài nhất ${record(f) ? cm(record(f)) : 'chưa đo'}  ·  ${f.price} vàng` : '');
 }
 
 export class GameMenu {
