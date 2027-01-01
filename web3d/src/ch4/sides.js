@@ -5,13 +5,13 @@ import { CAMP4, HI, K, PI, SE, TINT, camp, city } from './town.js';
 
 const FE = 'Ông Fergus', PUB = 'Chủ quán', DAN = 120, KHO = 150, on = () => stage() >= AT.trọ, gone = () => ends4('rào') === 'WAITED', inTown = () => ends4('rào') === 'OPENED';
 export const SONG_CAST = [
-  { id: 'pia', sheet: 'girl', at: city(-3.4, 9.6), face: [0.4, 1], when: () => stage() >= AT.sáng, fresh: () => at4('hát') === 0, goal: () => [0, 2].includes(at4('hát')), act: (c) => pia(c), say: () => (ends4('hát') === 'SILENCED' ? null : ends4('hát') === 'GIVEN' ? ['Hỡi cô Elf bán lụa... hỡi chú Lùn bán chuông...', 'Lorcan ơi, Lorcan ơi, Lorcan là ai...'] : ['Hỡi cô Elf bán lụa... hỡi chú Lùn bán chuông...', 'Bài này cháu tự nghĩ ra đấy.']) },
+  { id: 'pia', sheet: 'pia', at: city(-3.4, 9.6), face: [0.4, 1], when: () => stage() >= AT.sáng, fresh: () => at4('hát') === 0, goal: () => [0, 2].includes(at4('hát')), act: (c) => pia(c), say: () => (ends4('hát') === 'SILENCED' ? null : ends4('hát') === 'GIVEN' ? ['Hỡi cô Elf bán lụa... hỡi chú Lùn bán chuông...', 'Lorcan ơi, Lorcan ơi, Lorcan là ai...'] : ['Hỡi cô Elf bán lụa... hỡi chú Lùn bán chuông...', 'Bài này cháu tự nghĩ ra đấy.']) },
 ];
 export const SONG_THINGS = [
   { id: 'cửa quán rượu', at: city(14.7, 36.6), when: () => at4('hát') === 1, r: 2.8, text: 'Hỏi chuộc cây đàn', act: (c) => pub(c) },
 ];
 export const FENCE_CAST = [
-  { id: 'fergus', sheet: 'oldman1', tint: [0.8, 0.76, 0.72], at: camp(1.5, 0.9), face: [-1, 0.3], when: () => on() && !gone(), fresh: () => at4('rào') === 0, goal: () => at4('rào') < 4, act: (c) => fergus(c), say: () => (at4('rào') >= 4 ? null : ['Đêm nay lạnh hơn đêm qua.', 'Đơn của tôi viết lần thứ chín rồi.']) },
+  { id: 'fergus', sheet: 'fergus', at: camp(1.5, 0.9), face: [-1, 0.3], when: () => on() && !gone(), fresh: () => at4('rào') === 0, goal: () => at4('rào') < 4, act: (c) => fergus(c), say: () => (at4('rào') >= 4 ? null : ['Đêm nay lạnh hơn đêm qua.', 'Đơn của tôi viết lần thứ chín rồi.']) },
   ...[['ngoài 1', 'grandma', -2.3, 0.4], ['ngoài 2', 'farmer', 2.6, 0.2], ['ngoài 3', 'boy2', 0.6, -1.7]].map(([id, sheet, x, z], i) => ({ id, sheet, tint: [0.76, 0.73, 0.7], at: camp(x, z), when: on, act: (c) => c.say(['Người ngoài rào', inTown() ? 'Trong này ấm. Người ta không nhìn chúng tôi. Thế cũng được.' : old.burned ? 'Tay cậu là cái tay thắp đèn hôm ấy. Tối nay cậu cần thì gọi, chúng tôi cầm gậy được.' : old.plague ? 'Khụ... Đứng xa ra. Cả trại ho từ hôm xuống tàu.' : old.sunk ? 'Tàu ba mươi mốt người. Lên bờ được sáu.' : ['Chúng nó không vào trấn. Chúng nó vào đây.', 'Đứng sát rào thì đỡ gió. Lính cho đứng sát tới chín giờ.', 'Có giấy thì cháu được học chữ.'][i]]) })),
 ];
 export const FENCE_THINGS = [
@@ -71,7 +71,7 @@ const fergus = (c) => c.scene(async () => {
     await c.say([HI, 'Mở kho thì được. Nhưng bột trong ấy là của cả trấn. Một trăm năm mươi vàng, tôi mới ăn nói được với hội đồng.'], [K, 'Tôi không có đủ.']);
   }
   if (i === 0) {
-    c.gold(-KHO); await c.play(c.city(0, -57), async (f) => { const hi = f.extra('guard2', 2, -0.6, { tint: TINT.hild, dir: [-0.4, -1] }); f.kael(-2.6, 0.8, 0.6, -1); f.shot([0, 1.0, -2.0], { zoom: 0.92, look: 'night', instant: true }); f.lamp(0.6, 2, 0.6, 2, 9); const l = [['grandma', 0.4, -9], ['farmer', -0.5, -10], ['oldman1', 0.5, -11], ['lady', -0.4, -12], ['boy2', 0.4, -13]].map(([q, x, z]) => f.extra(q, x, z, { tint: [0.8, 0.77, 0.74], dir: [0, 1] })); await Promise.all(l.map((a, k) => f.walk(a, -0.5 + (k % 2) * 0.9, 3.6 - k * 1.1, 2))); await c.wait(0.4); f.face(hi, -1, 0.3); f.turn(1, -0.3); await f.focus([0.0, 1.0, 0.2], 0.9, 0.82); await c.say([HI, 'Nửa tháng lương của tôi đấy. Đi nhanh lên, đừng để ai đếm.']); });
+    c.gold(-KHO); await c.play(c.city(0, -57), async (f) => { const hi = f.extra('hild', 2, -0.6, { dir: [-0.4, -1] }); f.kael(-2.6, 0.8, 0.6, -1); f.shot([0, 1.0, -2.0], { zoom: 0.92, look: 'night', instant: true }); f.lamp(0.6, 2, 0.6, 2, 9); const l = [['grandma', 0.4, -9], ['farmer', -0.5, -10], ['fergus', 0.5, -11], ['runa', -0.4, -12], ['boy2', 0.4, -13]].map(([q, x, z]) => f.extra(q, x, z, { dir: [0, 1] })); await Promise.all(l.map((a, k) => f.walk(a, -0.5 + (k % 2) * 0.9, 3.6 - k * 1.1, 2))); await c.wait(0.4); f.face(hi, -1, 0.3); f.turn(1, -0.3); await f.focus([0.0, 1.0, 0.2], 0.9, 0.82); await c.say([HI, 'Nửa tháng lương của tôi đấy. Đi nhanh lên, đừng để ai đếm.']); });
   } else {
     await c.black(() => c.h._set_clock(5.4 * 60)); await c.play(c.city(...CAMP4), async (f) => { const fe = f.take('fergus'); f.lie(fe, true, { blood: true, breathe: false }); f.kael(0.4, 1.9, 1, -0.6); f.prop('giấy vò', 1.9, 0.03, 1.3).scale.setScalar(0.5); f.shot([1.1, 0.65, 1.1], { zoom: 0.72, look: 'dawn', instant: true }); await c.wait(1.6); await f.focus([1.8, 0.35, 1.1], 2.0, 0.46); await c.wait(1.6); f.lie(fe, false); });      // tay còn nắm tờ đơn
   }

@@ -97,12 +97,13 @@ export class Film {
   }
 
   resetPose(a, lies = false) {
-    a.lift = lies ? 0.08 : 0;
+    a.lift = 0;
     if (a.node) {
-      a.node._floor = !lies;
-      a.node.rotation = new Vector3(lies ? -Math.PI / 2 + 0.30 : 0, 0, 0);
+      a.node._floor = true;
+      a.node.rotation = new Vector3(0, 0, 0);
       a.node.scale = new Vector3(1, 1, 1);
     }
+    a.setPose?.(lies ? 'lie' : null, lies ? { loop: true, speed: 4.5 } : {});
     if (a.spr) a.spr.modulate = new Color(...(a.tint ?? [1, 1, 1]), 1);
   }
 
@@ -210,83 +211,69 @@ export class Film {
     return c.a;
   }
   face(a, dx, dz) { a.dir = this.h._vec_to_dir8(new Vector2(dx, dz)); }
-  /** Đặt nhân vật nằm phẳng theo mặt đất (có tấm áo choàng lót, không xoay ngang 90°). */
+  /** Đặt nhân vật nằm bằng animation xương thật (không co kéo scale hay lật phẳng billboard). */
   lie(a, on = true, { blood = false, pad = true, breathe = true } = {}) {
     if (!on) {
       if (a._pad) { this.dropSilent(a._pad); a._pad = null; }
       if (a._blood) { this.dropSilent(a._blood); a._blood = null; }
-      const bi = this.breathers.indexOf(a); if (bi >= 0) this.breathers.splice(bi, 1);
       this.resetPose(a, false); return;
     }
     if (!a.node) a.draw(0, true);
     const lx = a.x - this.o.x, lz = a.z - this.o.z;
     if (pad && !a._pad) a._pad = this.prop('thảm nằm', lx, 0, lz - 0.18, 0.18);
     if (blood && !a._blood) a._blood = this.prop('vũng máu', lx + 0.16, 0, lz + 0.25, 0.2);
-    a.node._floor = false;
-    a.node.rotation = new Vector3(-Math.PI / 2 + 0.30, 0, 0);
-    a.node.scale = new Vector3(1.02, 0.94, 1);
-    a.lift = 0.08;
-    if (breathe && !this.breathers.includes(a)) this.breathers.push(a);
+    a.node._floor = true;
+    a.node.rotation = new Vector3(0, 0, 0);
+    a.node.scale = new Vector3(1, 1, 1);
+    a.lift = 0;
+    a.setPose?.('lie', breathe ? { loop: true, speed: 4.5 } : { loop: false, frame: 0 });
   }
-  /** Quỳ / hạ thấp người giữ hai chân trên mặt đất (không chìm -0.42m xuống sàn). */
-  kneel(a, on = true, { bow = 0.18, sfx = true } = {}) {
+  /** Quỳ gối bằng animation xương thật (không co kéo scale Y). */
+  kneel(a, on = true, { sfx = true } = {}) {
     if (!a.node) a.draw(0, true);
     a.lift = 0;
+    a.node.rotation = new Vector3(0, 0, 0);
+    a.node.scale = new Vector3(1, 1, 1);
     if (on) {
-      a.node.rotation = new Vector3(bow, 0, 0);
-      a.node.scale = new Vector3(1.08, 0.76, 1);
+      a.setPose?.('kneel', { loop: true, speed: 9 });
       if (sfx) { this.sfx('cloth', 0.45, 0.95); this.puff(a.x - this.o.x, 0.08, a.z - this.o.z, [0.45, 0.42, 0.34], 4, 0.45); }
     } else {
-      a.node.rotation = new Vector3(0, 0, 0);
-      a.node.scale = new Vector3(1, 1, 1);
+      a.setPose?.(null);
       if (sfx) this.sfx('cloth', 0.35, 1.15);
     }
   }
-  /** Ngã gục có nhịp: loạng choạng -> khuỵu gối -> ngã xuống áo/đất. */
+  /** Ngã gục bằng khung xương thật: loạng choạng -> khuỵu gối -> ngã xuống đất (không co kéo). */
   async collapse(a, dur = 0.78, { blood = false, pad = true, breathe = false } = {}) {
     if (!a.node) a.draw(0, true);
     const lx = a.x - this.o.x, lz = a.z - this.o.z;
     if (pad && !a._pad) a._pad = this.prop('thảm nằm', lx, 0, lz - 0.18, 0.14);
+    a.node._floor = true;
+    a.node.rotation = new Vector3(0, 0, 0);
+    a.node.scale = new Vector3(1, 1, 1);
+    a.lift = 0;
     await this.c.anim(dur, (u) => {
-      if (!a.node) return;
-      if (u < 0.3) {
-        const k = u / 0.3;
-        a.node.rotation = new Vector3(0.08 * Math.sin(k * Math.PI * 2), 0, -0.09 * Math.sin(k * Math.PI));
-        a.node.scale = new Vector3(1 + 0.04 * k, 1 - 0.08 * k, 1);
-      } else if (u < 0.58) {
-        const k = (u - 0.3) / 0.28;
-        a.node.rotation = new Vector3(0.24 * k, 0, 0);
-        a.node.scale = new Vector3(1 + 0.08 * k, 0.92 - 0.18 * k, 1);
-      } else {
-        const k = EASE.in((u - 0.58) / 0.42);
-        a.node._floor = false;
-        a.node.rotation = new Vector3(0.24 + (-Math.PI / 2 + 0.30 - 0.24) * k, 0, 0);
-        a.node.scale = new Vector3(1.08 - 0.06 * k, 0.74 + 0.20 * k, 1);
-        a.lift = 0.08 * k;
-      }
+      a.setPose?.('collapse', { loop: false, frame: Math.min(11, Math.floor(u * 12)) });
     });
+    a.setPose?.('lie', breathe ? { loop: true, speed: 4.5 } : { loop: false, frame: 0 });
     if (blood && !a._blood) a._blood = this.prop('vũng máu', lx + 0.16, 0, lz + 0.24, 0.2);
     this.sfx('thud', 0.65, 0.95); this.puff(lx, 0.12, lz, [0.46, 0.42, 0.34], 8, 0.8); this.shake(0.07, 0.22);
-    if (breathe && !this.breathers.includes(a)) this.breathers.push(a);
   }
-  /** Run nhẹ (đau yếu/kiệt sức) mà không dịch toàn thân sprite ngang qua ngai. */
-  tremble(a, dur = 0.9, amp = 0.04) {
+  /** Run rẩy / ôm ngực bằng khung xương thật (không co kéo scale). */
+  tremble(a, dur = 0.9) {
+    if (!a.node) a.draw(0, true);
+    const prev = a.pose;
+    a.setPose?.('tremble', { loop: true, speed: 12 });
     return this.c.anim(dur, (u) => {
-      if (!a.node) return;
-      const env = Math.sin(u * Math.PI), s = Math.sin(u * 48) * amp * env;
-      a.node.rotation = new Vector3(0.06 * env + Math.abs(s) * 0.4, 0, s * 0.7);
-      a.node.scale = new Vector3(1 + s * 0.18, 1 - Math.abs(s) * 0.28, 1);
-      if (u >= 1) { a.node.rotation = new Vector3(0, 0, 0); a.node.scale = new Vector3(1, 1, 1); }
+      if (u >= 1) a.setPose?.(prev, prev === 'kneel' ? { loop: true, speed: 9 } : {});
     });
   }
-  /** Cúi đầu / gật nhẹ (giữ nguyên tư thế đứng hoặc đang quỳ). */
-  nod(a, dur = 0.45) {
-    const rx0 = a.node?.rotation?.x ?? 0, sx0 = a.node?.scale?.x ?? 1, sy0 = a.node?.scale?.y ?? 1;
+  /** Cúi đầu / gật đầu bằng khớp cổ xương thật (giữ nguyên tư thế đứng hoặc đang quỳ). */
+  nod(a, dur = 0.48) {
+    if (!a.node) a.draw(0, true);
+    const wasKneel = a.pose === 'kneel', poseName = wasKneel ? 'kneel_nod' : 'nod';
     return this.c.anim(dur, (u) => {
-      if (!a.node) return;
-      const k = Math.sin(u * Math.PI);
-      a.node.rotation = new Vector3(rx0 + 0.22 * k, 0, 0);
-      a.node.scale = new Vector3(sx0 + 0.03 * k, sy0 - 0.08 * k, 1);
+      a.setPose?.(poseName, { loop: false, frame: Math.min(11, Math.floor(u * 12)) });
+      if (u >= 1) a.setPose?.(wasKneel ? 'kneel' : null, wasKneel ? { loop: true, speed: 9 } : {});
     });
   }
   /** Mờ dần (xuất hiện hoặc tan biến mượt bằng alpha của Sprite3D). */
@@ -309,6 +296,7 @@ export class Film {
   }
   /** Đi tới (x, z) của cảnh. */
   walk(a, x, z, speed = 1.7) {
+    a.setPose?.(null);
     const to = { x: this.o.x + x, z: this.o.z + z }, d = Math.hypot(to.x - a.x, to.z - a.z);
     if (d < 0.05) return Promise.resolve();
     const T = d / speed + 0.04; a.speed = speed; a.go(to.x, to.z); let last = 0, st = 0;
@@ -441,9 +429,8 @@ export class Film {
     const k = Math.min(1, dt * 3.5), mc = this.moodCur, mt = this.moodTo;
     for (const key of ['dof', 'fy', 'fb', 'vig', 'warm', 'bloom', 'mote']) mc[key] += (mt[key] - mc[key]) * k;
     for (let i = 0; i < 3; i++) mc.tint[i] += (mt.tint[i] - mc.tint[i]) * k;
-    // diễn viên & nhịp thở
+    // diễn viên (nhịp thở và dáng nằm/quỳ đều chạy trực tiếp trên khung xương)
     for (const a of this.actors) a.draw(dt, true);
-    for (const a of this.breathers) if (a.node && !a.hidden) { const b = Math.sin(t * 2.1 + a.x) * 0.025; a.node.scale = new Vector3(1.02 + b, 0.94 - b * 0.6, 1); }
     for (const q of this.torches) if (q.m) { const ry = this.ground(q.a.x - o.x + q.dx, q.a.z - o.z + q.dz); q.m.position.set(q.a.x + q.dx, ry + q.dy, q.a.z + q.dz); }
     // đạo cụ động (lửa đuốc, đèn dầu, sa bàn, hào quang, mồi lửa)
     for (const m of this.props) m.userData.tick?.(dt, t);

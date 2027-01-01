@@ -25,20 +25,20 @@ const back = (c, f, a, x, z, T, dx, dz) => { const x0 = a.x, z0 = a.z, X = f.o.x
 
 // ------------------------------------------------------------ người
 export const TOWN_CAST = [
-  { id: 'ambrose', sheet: 'aldous', zone: HALL, at: [0, -2.35], r: 3, face: [0, 1], still: true, when: () => on(AT.sổ) && !(chose('ambrose') === 'EXPOSED' && on(AT.phòng, AT.dấuTrấn)), fresh: () => n() === AT.sổ, goal: () => [AT.sổ, AT.sáng, AT.thư].includes(n()) || (n() === AT.dấuTrấn && chose('adela') === 'TOLD'), act: ambrose },
-  { id: 'halric_hall', sheet: 'lord', zone: HALL, at: [3.7, -2.95], r: 2.6, face: [0, 1], still: true, when: () => on(AT.sổ, AT.phòng) || (over() && chose('adela') === 'KEPT'), goal: () => n() === AT.dấuTrấn, act: (c) => (n() === AT.dấuTrấn ? c.stamp() : c.say([HA, halricSays()])) },
-  { id: 'tied', sheet: 'aldous', at: city(4.6, 11.4), face: [0, 1], still: true, when: () => chose('ambrose') === 'EXPOSED' && on(AT.phòng, AT.dấuTrấn), act: (c) => c.say([AM, 'Đi đi. Họ ném mỏi tay thì thôi.'], [AM, 'Tôi vẫn còn nhớ được mười một cái. Tôi đang đọc thầm.']) },
-  { id: 'lorcan', sheet: 'bard', at: city(0.8, 9.4), face: [0, 1], when: () => n() === AT.trọ, fresh: () => true, goal: () => true, act: minstrel, say: () => ['Hỡi cô Elf bán lụa, hỡi chú Lùn bán chuông...', 'Đứt mất một dây rồi. Không sao, hát to lên là được.'] },
-  { id: 'nessa', sheet: 'hanna', tint: TINT.nessa, zone: INN, at: [2.3, -2.1], r: 2.6, when: () => on(AT.trọ) && !(over() && pulled()), goal: () => n() === AT.dấu && !chose('joric'), act: ring },
-  { id: 'colm_in', sheet: 'kid', scale: 0.7, tint: [0.9, 0.86, 0.82], zone: INN, at: [-2.6, -0.6], when: () => chose('colm') === 'IN' && on(AT.trọ, AT.giày), act: (c) => c.say([CO, old.burned ? 'Chú là cái tay trên ngọn hải đăng. Con không kể ai đâu.' : old.plague ? 'Khụ... Ở đây ấm. Mẹ con vào được không?' : 'Ở đây có cháo. Con để phần mẹ nửa bát.']) },
-  { id: 'garrod', sheet: 'smith', tint: TINT.garrod, zone: 'dl_forge', at: [-0.4, 0.3], r: 2.4, when: () => on(AT.sổ) && !(over() && pulled()), goal: () => n() === AT.dấu && !chose('dorgrin'), act: anvil },
-  { id: 'garrod_out', sheet: 'smith', tint: TINT.garrod, at: city(-2.4, 9.2), face: [0.3, -1], still: true, when: () => over() && pulled(), act: (c) => c.say([GA, chose('dorgrin') === 'SAID' ? 'Hai mươi năm, tôi với ông ấy chung một cái lò. Đèn này ông ấy đúc.' : 'Cậu thấy cái đe rồi mà không nói. Tôi không trách. Tôi chỉ không muốn nhìn cậu.']) },
-  { id: 'nessa_out', sheet: 'hanna', tint: TINT.nessa, at: city(5.4, 8), face: [0, 1], still: true, when: () => over() && pulled(), act: (c) => c.say([NE, chose('joric') === 'SAID' ? 'Tôi ngồi đây cho thoáng. Ở nhà cái ghế nào cũng là của anh ấy.' : 'Chiếc nhẫn này, cậu đã đọc mặt trong. Cậu đọc rồi cậu im.']) },
-  { id: 'hild', sheet: 'guard2', tint: TINT.hild, zone: 'dl_guard', at: [0.4, -0.9], r: 2.6, when: () => on(AT.sổ), goal: () => n() === AT.dấu && !chose('ilven'), act: helmet },
-  { id: 'runa', sheet: 'lady', tint: TINT.runa, at: camp(-1.2, 1.3), face: [0.7, -0.6], when: () => on(AT.trọ), goal: () => n() === AT.giày, act: runa, say: () => (n() < AT.giày ? null : pulled() ? null : ['Giày của ai mà bé thế này.']) },
-  { id: 'colm_out', sheet: 'kid', scale: 0.7, tint: [0.9, 0.86, 0.82], at: camp(-0.4, 1.9), when: () => (chose('colm') === 'OUT' && on(AT.trọ)), act: (c) => c.say([CO, n() < AT.sáng ? 'Lạnh thì mẹ con bảo đếm. Con đếm tới hai trăm rồi.' : 'Hai ngón chân của con đen rồi rụng. Không đau đâu. Mẹ con khóc thôi.']) },
-  { id: 'hild_manor', sheet: 'guard2', tint: TINT.hild, zone: 'dl_manor', at: [1.7, 1.2], still: true, when: () => n() === AT.phòng && chose('ambrose') === 'USED' && (!!g('duel') || !!g('hild')), act: (c) => c.say([HI, 'Cậu hỏi ông ấy đi. Tôi cũng muốn nghe.']) },
-  { id: 'halric', sheet: 'lord', zone: 'dl_manor', at: [-1.35, -1.5], r: 3.4, still: true, face: [1, 0.6], when: () => n() === AT.phòng, goal: () => true, act: nursery },
+  { id: 'ambrose', sheet: 'ambrose', zone: HALL, at: [0, -2.35], r: 3, face: [0, 1], still: true, when: () => on(AT.sổ) && !(chose('ambrose') === 'EXPOSED' && on(AT.phòng, AT.dấuTrấn)), fresh: () => n() === AT.sổ, goal: () => [AT.sổ, AT.sáng, AT.thư].includes(n()) || (n() === AT.dấuTrấn && chose('adela') === 'TOLD'), act: ambrose },
+  { id: 'halric_hall', sheet: 'halric', zone: HALL, at: [3.7, -2.95], r: 2.6, face: [0, 1], still: true, when: () => on(AT.sổ, AT.phòng) || (over() && chose('adela') === 'KEPT'), goal: () => n() === AT.dấuTrấn, act: (c) => (n() === AT.dấuTrấn ? c.stamp() : c.say([HA, halricSays()])) },
+  { id: 'tied', sheet: 'ambrose', at: city(4.6, 11.4), face: [0, 1], still: true, when: () => chose('ambrose') === 'EXPOSED' && on(AT.phòng, AT.dấuTrấn), act: (c) => c.say([AM, 'Đi đi. Họ ném mỏi tay thì thôi.'], [AM, 'Tôi vẫn còn nhớ được mười một cái. Tôi đang đọc thầm.']) },
+  { id: 'lorcan', sheet: 'lorcan', at: city(0.8, 9.4), face: [0, 1], when: () => n() === AT.trọ, fresh: () => true, goal: () => true, act: minstrel, say: () => ['Hỡi cô Elf bán lụa, hỡi chú Lùn bán chuông...', 'Đứt mất một dây rồi. Không sao, hát to lên là được.'] },
+  { id: 'nessa', sheet: 'nessa', zone: INN, at: [2.3, -2.1], r: 2.6, when: () => on(AT.trọ) && !(over() && pulled()), goal: () => n() === AT.dấu && !chose('joric'), act: ring },
+  { id: 'colm_in', sheet: 'colm', scale: 0.78, zone: INN, at: [-2.6, -0.6], when: () => chose('colm') === 'IN' && on(AT.trọ, AT.giày), act: (c) => c.say([CO, old.burned ? 'Chú là cái tay trên ngọn hải đăng. Con không kể ai đâu.' : old.plague ? 'Khụ... Ở đây ấm. Mẹ con vào được không?' : 'Ở đây có cháo. Con để phần mẹ nửa bát.']) },
+  { id: 'garrod', sheet: 'garrod', zone: 'dl_forge', at: [-0.4, 0.3], r: 2.4, when: () => on(AT.sổ) && !(over() && pulled()), goal: () => n() === AT.dấu && !chose('dorgrin'), act: anvil },
+  { id: 'garrod_out', sheet: 'garrod', at: city(-2.4, 9.2), face: [0.3, -1], still: true, when: () => over() && pulled(), act: (c) => c.say([GA, chose('dorgrin') === 'SAID' ? 'Hai mươi năm, tôi với ông ấy chung một cái lò. Đèn này ông ấy đúc.' : 'Cậu thấy cái đe rồi mà không nói. Tôi không trách. Tôi chỉ không muốn nhìn cậu.']) },
+  { id: 'nessa_out', sheet: 'nessa', at: city(5.4, 8), face: [0, 1], still: true, when: () => over() && pulled(), act: (c) => c.say([NE, chose('joric') === 'SAID' ? 'Tôi ngồi đây cho thoáng. Ở nhà cái ghế nào cũng là của anh ấy.' : 'Chiếc nhẫn này, cậu đã đọc mặt trong. Cậu đọc rồi cậu im.']) },
+  { id: 'hild', sheet: 'hild', zone: 'dl_guard', at: [0.4, -0.9], r: 2.6, when: () => on(AT.sổ), goal: () => n() === AT.dấu && !chose('ilven'), act: helmet },
+  { id: 'runa', sheet: 'runa', at: camp(-1.2, 1.3), face: [0.7, -0.6], when: () => on(AT.trọ), goal: () => n() === AT.giày, act: runa, say: () => (n() < AT.giày ? null : pulled() ? null : ['Giày của ai mà bé thế này.']) },
+  { id: 'colm_out', sheet: 'colm', scale: 0.78, at: camp(-0.4, 1.9), when: () => (chose('colm') === 'OUT' && on(AT.trọ)), act: (c) => c.say([CO, n() < AT.sáng ? 'Lạnh thì mẹ con bảo đếm. Con đếm tới hai trăm rồi.' : 'Hai ngón chân của con đen rồi rụng. Không đau đâu. Mẹ con khóc thôi.']) },
+  { id: 'hild_manor', sheet: 'hild', zone: 'dl_manor', at: [1.7, 1.2], still: true, when: () => n() === AT.phòng && chose('ambrose') === 'USED' && (!!g('duel') || !!g('hild')), act: (c) => c.say([HI, 'Cậu hỏi ông ấy đi. Tôi cũng muốn nghe.']) },
+  { id: 'halric', sheet: 'halric', zone: 'dl_manor', at: [-1.35, -1.5], r: 3.4, still: true, face: [1, 0.6], when: () => n() === AT.phòng, goal: () => true, act: nursery },
 ];
 const halricSays = () => over() ? (pulled() ? 'Rào thủng ba chỗ. Tôi ký giấy xin gỗ rồi. Đừng nhìn tôi, tôi không ngủ được.' : 'Trấn yên. Sổ sạch. Cậu còn cần gì nữa không?') : n() < AT.sáng ? 'Cầu Sông Gương nay phải có dấu trấn. Sáng mai tôi mới đóng dấu.' : 'Dấu trấn khoá trong hầm. Hôm nay hầm không mở. Mai cậu quay lại.';
 
@@ -78,7 +78,7 @@ const register = (c) => c.scene(async () => {
     for (let k = 0; k < 3; k++) { f.puff(-0.35, 0.95, -0.95, [0.8, 0.72, 0.5], 6, 0.35); c.sfx('hiss', -22, 1.5); await c.wait(0.45); } await c.wait(0.8);      // rắc cát, cát trôi, chữ vẫn ướt
     f.face(am, 0.5, 1); await f.focus([0.15, 0.95, -1.2], 1.2, 0.56); await c.wait(1.0);      // hai cột Elf, Lùn trắng từ trên xuống dưới
     await f.focus([0.35, 1.05, -0.8], 0.9, 0.72); await c.say([AM, 'Người Elf thì... để trống. Lệnh thế.']); f.face(se, -1, -0.2); await c.wait(0.8);
-    const ru = f.extra('lady', 2.7, 2.7, { tint: [0.8, 0.76, 0.8], dir: [-0.6, -1] }), co = f.extra('kid', 2, 2.9, { scale: 0.7, tint: [0.9, 0.86, 0.82], dir: [-0.6, -1] }), gu = f.extra('guard1', 2.9, 1.4, { dir: [0, 1] }); f.lamp(1.9, 1.9, 2.4, 1.7, 5.5); f.turn(0.8, 0.7); f.face(se, 0.7, 0.8); await f.focus([2.2, 0.85, 2.2], 0.9, 0.76);
+    const ru = f.extra('runa', 2.7, 2.7, { dir: [-0.6, -1] }), co = f.extra('colm', 2, 2.9, { scale: 0.78, dir: [-0.6, -1] }), gu = f.extra('guard1', 2.9, 1.4, { dir: [0, 1] }); f.lamp(1.9, 1.9, 2.4, 1.7, 5.5); f.turn(0.8, 0.7); f.face(se, 0.7, 0.8); await f.focus([2.2, 0.85, 2.2], 0.9, 0.76);
     await c.wait(0.5); c.sfx('clang', -20, 0.7); await f.walk(gu, 2.75, 1.95, 1.4); f.face(gu, 0, 1); await f.walk(ru, 2.6, 3.1, 0.9); f.face(ru, -1, -1); await c.wait(0.5); f.kneel(ru); await f.focus([2.1, 0.75, 2.7], 0.8, 0.62); await c.wait(0.6);
     await c.say([RU, 'Ghi nó thôi cũng được. Nó nhỏ lắm, tốn có một dòng.']);
     i = await c.ask('Đứa bé đi với tôi. Ghi nó vào.', 'Giấy này chỉ có tên tôi thôi.');
@@ -95,7 +95,7 @@ async function minstrel(c) {
   await c.scene(async () => {
     const O = c.city(0, 3);
     await c.play(O, async (f) => {
-      const lo = f.take('lorcan'), P = (a, x, z) => { a.x = f.o.x + x; a.z = f.o.z + z; }; P(lo, 0.8, 6.2); f.face(lo, 0, 1); f.kael(-2.6, 9.6, 0.7, -0.7); const se = f.extra('seraphina', -3.7, 9.9, { dir: [0.8, -0.7] }), pi = f.extra('girl', 2.6, 7.4, { speed: 2 });
+      const lo = f.take('lorcan'), P = (a, x, z) => { a.x = f.o.x + x; a.z = f.o.z + z; }; P(lo, 0.8, 6.2); f.face(lo, 0, 1); f.kael(-2.6, 9.6, 0.7, -0.7); const se = f.extra('seraphina', -3.7, 9.9, { dir: [0.8, -0.7] }), pi = f.extra('pia', 2.6, 7.4, { speed: 2 });
       c.sfx('clang', -22, 2 + (1.2) * 0.6); f.shot([-0.3, 2.4, 0.5], { zoom: 0.75 }); await f.focus([0.5, 1.2, 5.8], 2.4, 0.82);      // tay tượng Elf gãy, rồi xuống người đang hát
       for (const [x, z] of [[1.9, 8.2], [0.4, 8.3], [-0.5, 7.3], [1.2, 7.7]]) { await f.walk(pi, x, z, 2.6); c.sfx('clang', -24, 2 + (1 + x * 0.1) * 0.6); } f.face(pi, 0, -1); await c.wait(0.5); f.face(lo, -0.7, 0.7); await f.focus([0.2, 1.0, 6.8], 0.9, 0.68); await c.wait(0.4);
       await c.say([LO, 'Tôi là Lorcan. Lor-can. Nhớ giùm nhé, đời này ít người nhớ tên thằng hát rong lắm.']);
@@ -108,7 +108,7 @@ const FOOD = [[-1.5, 0.45, 0, -1], [-0.45, 0.5, 0, -1], [-1.4, -1.45, 0, 1]];
 async function dinner(c) {
   c.h._set_clock(20 * 60);
   await cut(c, INN, [-1.5, 0.45], async (f) => {
-    const ne = f.take('nessa'), P = (a, x, z) => { a.x = f.o.x + x; a.z = f.o.z + z; }; f.kael(-1.5, 0.5, 0.3, -1); f.extra('seraphina', -0.4, 0.55, { dir: [-0.3, -1] }); const lo = f.extra('bard', -1.4, -1.5, { dir: [0.2, 1] }); P(ne, 0.9, -1.3); f.face(ne, -1, 0.6);
+    const ne = f.take('nessa'), P = (a, x, z) => { a.x = f.o.x + x; a.z = f.o.z + z; }; f.kael(-1.5, 0.5, 0.3, -1); f.extra('seraphina', -0.4, 0.55, { dir: [-0.3, -1] }); const lo = f.extra('lorcan', -1.4, -1.5, { dir: [0.2, 1] }); P(ne, 0.9, -1.3); f.face(ne, -1, 0.6);
     f.shot([-0.6, 0.8, -0.5], { zoom: 0.84, look: 'dusk', instant: true }); f.open(); await c.wait(1.4); await f.focus([-0.65, 0.78, -0.6], 1.8, 0.64); await c.wait(0.7);      // bốn người, năm cái bát
     await f.focus([0.05, 0.85, -0.9], 1.0, 0.56); await f.walk(ne, 0.45, -1.45, 0.8); f.face(ne, -0.6, 0.7); await c.wait(1.2); c.sfx('hiss', -26, 1.4); for (let k = 0; k < 6; k++) { f.puff(0, 0.98 + k * 0.03, -0.82, [0.75, 0.75, 0.78], 3, 0.3); await c.wait(0.32); } await c.wait(1.0);      // chị vẫn múc đầy cái bát thứ năm; hơi bốc lên rồi tắt
     f.face(lo, 1, 0.4); await c.wait(1);
@@ -123,7 +123,7 @@ async function night(c) {
   l.forEach((q, i) => { q.light_energy = e[i]; });
   await cut(c, INN, [4.7, 1.3], async (f) => {
     c.h._player_spr.visible = false; f.take('nessa').hidden = true; for (const d of c.cast) if (d.id === 'colm_in') f.take('colm_in').hidden = true;
-    const lo = f.extra('bard', -2.7, -0.95, { dir: [0.5, 1] }), lute = f.prop('đàn', -2.45, 0.7, -0.7); lute.rotation.z = -1; lute.visible = false; f.shot([-2.6, 0.95, -0.95], { zoom: 0.68, look: 'night', instant: true }); f.open(); await c.wait(1.4); f.face(lo, 0.7, 0.7); await c.wait(0.8);
+    const lo = f.extra('lorcan', -2.7, -0.95, { dir: [0.5, 1] }), lute = f.prop('đàn', -2.45, 0.7, -0.7); lute.rotation.z = -1; lute.visible = false; f.shot([-2.6, 0.95, -0.95], { zoom: 0.68, look: 'night', instant: true }); f.open(); await c.wait(1.4); f.face(lo, 0.7, 0.7); await c.wait(0.8);
     await f.focus([-2.6, 1.0, -0.9], 1.0, 0.50); const tint = (u) => { lo.spr.modulate = new Color(1 - 0.35 * u, 1 - 0.1 * u, 1 + 0.5 * u, 1 - u * 0.92); lo.spr.alpha_cut = 0; };
     c.sfx('hiss', -14, 0.5); await c.anim(1.8, (u) => tint(u * 0.5)); f.face(lo, 0, 1); await c.anim(1.6, (u) => tint(0.5 + u * 0.35)); await c.anim(0.9, (u) => { tint(0.85 + u * 0.15); }); lo.hidden = true; lute.visible = true;      // anh ta há miệng gọi, không có tiếng
     await c.anim(0.35, (u) => { lute.position.y = f.o.y + 0.7 - 0.56 * u * u; lute.rotation.x = u * 1.3; }); c.sfx('clang', -8, 2.4); c.sfx('clang', -16, 2 + (0.6) * 0.6); f.puff(-2.45, 0.15, -0.7, [0.5, 0.45, 0.35], 6, 0.6); await c.wait(1.4);
@@ -230,7 +230,7 @@ const paper = (c) => c.scene(async () => {
 async function stoned(c) {
   const p = c.city(4.6, 14); await c.carry(p.x, p.z, null, true); c.settle?.();
   await c.play(c.city(4.6, 11), async (f) => {
-    const am = f.take('tied'); am.x = f.o.x; am.z = f.o.z + 0.35; f.face(am, 0, 1); f.prop('cọc trói', 0, 0, 0); f.kael(4.4, 3.2, -1, -0.7); const hi = f.extra('guard2', 3.4, 1.8, { tint: TINT.hild, dir: [-1, 0] }), mob = [['farmer', -2.6, 3.4], ['grandma', -1.2, 4.3], ['maren', 0.4, 4.6], ['farmer', 1.8, 4.2], ['hanna', -3.4, 2.2]].map(([q, x, z], i) => f.extra(q, x, z, { dir: [-x, -z], tint: [0.9 - i * 0.04, 0.86, 0.8] }));
+    const am = f.take('tied'); am.x = f.o.x; am.z = f.o.z + 0.35; f.face(am, 0, 1); f.prop('cọc trói', 0, 0, 0); f.kael(4.4, 3.2, -1, -0.7); const hi = f.extra('hild', 3.4, 1.8, { dir: [-1, 0] }), mob = [['farmer', -2.6, 3.4], ['grandma', -1.2, 4.3], ['maren', 0.4, 4.6], ['farmer', 1.8, 4.2], ['hanna', -3.4, 2.2]].map(([q, x, z], i) => f.extra(q, x, z, { dir: [-x, -z], tint: [0.9 - i * 0.04, 0.86, 0.8] }));
     f.shot([0.4, 0.95, 1.6], { zoom: 0.84, look: 'dusk', instant: true }); await c.wait(1); const fling = async (a) => { const st = f.prop('đá ném', a.x - f.o.x, 1.1, a.z - f.o.z), s0 = st.position.clone(); await c.anim(0.42, (u) => { st.position.x = s0.x + (am.x - s0.x) * u; st.position.z = s0.z + (am.z - s0.z) * u; st.position.y = s0.y + sin(u * P2) * 0.7; }); c.sfx('clang', -14, 0.5); f.puff(0, 1.1, 0.5, [0.6, 0.5, 0.45], 5, 0.7); st.position.y = f.o.y + 0.06; };
     await fling(mob[0]); await f.focus([0, 1.05, 0.5], 0.8, 0.62); await fling(mob[3]); await fling(mob[1]); await c.wait(0.8);
     await f.focus([3.6, 1.05, 2.3], 1.0, 0.64); const li = f.prop('danh sách', 3, 1.05, 2.1); li.rotation.x = -0.6; li.scale.setScalar(0.45); f.face(hi, -0.3, 1); await c.wait(1.8); f.face(hi, 0.7, 1); f.turn(-0.7, -1); await c.say([HI, 'Nửa đầu toàn chữ của hội đồng. Có chữ của bố tôi.'], [HI, 'Nhà thị trưởng ở trên thềm bắc. Lính của tôi đêm nay nhìn đi chỗ khác.']); await f.focus([0, 1.0, 0.4], 0.9, 0.66); fling(mob[4]); await c.wait(1.4);
@@ -242,7 +242,7 @@ async function nursery(c) {
   if (c.live) return;
   await c.scene(async () => {
     if (chose('ambrose') === 'USED' && !g('hild')) {
-      await c.play('dl_manor', async (f) => { f.take('halric'); f.kael(0.4, 0.4, 1, 0.75); f.shot([1.2, 1.0, 1.1], { zoom: 0.76, look: 'night', instant: true }); const hi = f.extra('guard2', 2.4, 2.6, { tint: TINT.hild, dir: [-1, -0.6] }); c.sfx('clang', -4, 0.6); c.h._shake(0.08, 0.2); await c.wait(0.8); await f.walk(hi, 1.7, 1.4, 1.6); f.face(hi, -1, -0.75); c.sfx('clang', -6, 1.8); await c.say([HI, chose('ilven') === 'SAID' ? 'Cậu gọi được tên anh ấy cho tôi. Giờ cậu trèo cửa sau nhà thị trưởng. Bỏ kiếm xuống.' : 'Trộm vào nhà thị trưởng trong ca của tôi. Bỏ kiếm xuống.']); });
+      await c.play('dl_manor', async (f) => { f.take('halric'); f.kael(0.4, 0.4, 1, 0.75); f.shot([1.2, 1.0, 1.1], { zoom: 0.76, look: 'night', instant: true }); const hi = f.extra('hild', 2.4, 2.6, { dir: [-1, -0.6] }); c.sfx('clang', -4, 0.6); c.h._shake(0.08, 0.2); await c.wait(0.8); await f.walk(hi, 1.7, 1.4, 1.6); f.face(hi, -1, -0.75); c.sfx('clang', -6, 1.8); await c.say([HI, chose('ilven') === 'SAID' ? 'Cậu gọi được tên anh ấy cho tôi. Giờ cậu trèo cửa sau nhà thị trưởng. Bỏ kiếm xuống.' : 'Trộm vào nhà thị trưởng trong ca của tôi. Bỏ kiếm xuống.']); });
       s('duel', 1); const won = await c.duel('hild_manor', { name: HI, hp: 190, dmg: 13, speed: 2.9, toast: 'Đội trưởng Hild rút kiếm!' }); s('duel', false); if (!won) return;
       s('hild', 1); await c.say([HI, 'Thôi. Tôi già rồi hay cậu nhanh quá.'], [HI, 'Căn phòng này... tôi gác nhà này mười năm. Tôi chưa từng thấy căn phòng này.']); c.save();
     }

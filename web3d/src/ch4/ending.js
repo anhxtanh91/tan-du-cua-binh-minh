@@ -21,7 +21,7 @@ async function vault(c) {
     if (!chose('stake')) {
       let i = 0;
       await c.play(PIT, async (f) => {
-        f.kael(0.2, 1.9, 0, -1); const se = f.extra('seraphina', 1.3, 2.4, { dir: [-0.2, -1] }), ha = told ? f.extra('lord', -1.5, 2.3, { dir: [0.4, -1] }) : null; f.lamp(0, 1.2, 1.4, 1.2, 6);
+        f.kael(0.2, 1.9, 0, -1); const se = f.extra('seraphina', 1.3, 2.4, { dir: [-0.2, -1] }), ha = told ? f.extra('halric', -1.5, 2.3, { dir: [0.4, -1] }) : null; f.lamp(0, 1.2, 1.4, 1.2, 6);
         f.shot([0, 1.3, -2.6], { zoom: 0.84, look: 'night', instant: true }); await f.focus([0, 1.6, -3.5], 2.4, 0.62); c.sfx('hiss', -14, 0.4); await f.focus([0, 1.4, -3.4], 2.0, 0.48);      // chữ nọ đè chữ kia
         if (old.arm) { c.h._shake(0.12, 0.8); c.sfx('clang', -8, 0.4); await f.focus([0.2, 1.05, 1.6], 0.8, 0.66); f.puff(0.2, 1, 1.9, [0.5, 0.2, 0.9], 12, 1.2); await c.wait(1); }      // cọc đen nhận ra cánh tay
         if (ha) { f.lamp(-0.2, 1.8, 1.2, 1.4, 5); await f.focus([-0.9, 1.0, 0.8], 0.9, 0.74); await f.walk(ha, -0.9, 0.4, 0.8); f.face(ha, 0.6, -1); await c.say([HA, 'Adela.']); c.sfx('clang', -10, 0.5); c.h._shake(0.08, 0.5); await c.wait(0.8); }
@@ -45,7 +45,7 @@ const feed = (c) => c.play(PIT, async (f) => {
   // buổi sáng đầu tiên: bát cháo, người ngồi bên giường. Ký ức tan từng thứ một.
   const den = c.rooms[PIT].group; den.visible = false; const z = 40, hole = chose3('memory') === 'KAEL', warm = { tint: [1.15, 1.02, 0.82], glow: true }; f.prop('giường ký ức', 0, 0, z); f.lamp(0.5, 2.2, z + 1.6, 2.4, 8, [1, 0.8, 0.5]); f.shot([0.1, 0.85, z], { zoom: 0.68, look: 'memoryWarm', instant: true });
   if (hole) { c.sfx('hiss', -10, 0.5); await c.wait(2.0); await f.focus([-0.3, 0.7, z - 0.2], 2.0, 0.50); c.h._shake(0.25, 0.8); c.sfx('clang', -4, 0.4); await c.wait(0.8); }      // cái giường đã trống sẵn: cọc cắn vào chỗ khuyết mà nghẹn
-  else { const bowl = f.prop('bát cháo', 0.55, 0.6, z + 0.15), me = f.extra('kael', -0.5, z - 0.35, { ...warm, dir: [1, 0.2] }), her = f.extra('maren', 0.95, z + 0.3, { ...warm, dir: [-1, 0] }); me.lift = 0.1; f.kneel(her, true, { bow: 0.08, sfx: false }); await c.wait(1.8); f.puff(0.95, 0.9, z + 0.3, [1.2, 1, 0.6], 16, 1.4); c.sfx('hiss', -14, 1.2); await f.dissolve(her, 1.1); await c.wait(0.6); f.puff(0.55, 0.7, z + 0.15, [1.2, 1, 0.6], 8, 0.8); f.drop(bowl); f.face(me, 0, 1); await c.wait(0.8); f.puff(-0.5, 0.9, z - 0.35, [1.2, 1, 0.6], 16, 1.4); c.sfx('clang', -20, 2 + (0.5) * 0.6); await f.dissolve(me, 1.1); await c.wait(1.0); }
+  else { const bowl = f.prop('bát cháo', 0.55, 0.6, z + 0.15), me = f.extra('kael', -0.5, z - 0.35, { ...warm, dir: [1, 0.2] }), her = f.extra('maren', 0.95, z + 0.3, { ...warm, dir: [-1, 0] }); me.lift = 0.1; f.kneel(her, true, { sfx: false }); await c.wait(1.8); f.puff(0.95, 0.9, z + 0.3, [1.2, 1, 0.6], 16, 1.4); c.sfx('hiss', -14, 1.2); await f.dissolve(her, 1.1); await c.wait(0.6); f.puff(0.55, 0.7, z + 0.15, [1.2, 1, 0.6], 8, 0.8); f.drop(bowl); f.face(me, 0, 1); await c.wait(0.8); f.puff(-0.5, 0.9, z - 0.35, [1.2, 1, 0.6], 16, 1.4); c.sfx('clang', -20, 2 + (0.5) * 0.6); await f.dissolve(me, 1.1); await c.wait(1.0); }
   den.visible = true; f.flash([0.3, 0.1, 0.5], 0.9, 1); f.shot([0, 1.4, -3.5], { zoom: 0.76, look: 'night', instant: true }); c.sfx('horn', -4, 0.4); c.h._shake(0.4, 1); for (let k = 0; k < 5; k++) { f.puff(0, 0.5 + k * 0.5, -3.3, [0.4, 0.2, 0.7], 12, 1.4); c.sfx('clang', -8, 0.4 + k * 0.05); await c.wait(0.2); } await c.wait(0.5);
 });
 
@@ -57,17 +57,17 @@ async function fight(c) {
   return c.eater.run();
 }
 const fall = (c) => c.play(PIT, async (f) => {
-  f.kael(-2.4, 1.5, 1, -0.5); f.prop('sắt vụn', 0, 0.01, 0.1); f.shot([0, 0.9, -0.2], { zoom: 0.76, look: 'silver', instant: true }); const l = [['bard', -1.6, -0.4], ['aelion', 1.6, -0.4], ['thrain', 0, -1.3]].map(([q, x, z]) => f.extra(q, x, z, { glow: true, tint: [0.75, 0.95, 1.7], dir: [0, 1] })); await c.wait(1.4); await f.focus([0, 1.0, -0.8], 0.9, 0.64); await c.wait(1.2);
+  f.kael(-2.4, 1.5, 1, -0.5); f.prop('sắt vụn', 0, 0.01, 0.1); f.shot([0, 0.9, -0.2], { zoom: 0.76, look: 'silver', instant: true }); const l = [['lorcan', -1.6, -0.4], ['aelion', 1.6, -0.4], ['thrain', 0, -1.3]].map(([q, x, z]) => f.extra(q, x, z, { glow: true, tint: [0.75, 0.95, 1.7], dir: [0, 1] })); await c.wait(1.4); await f.focus([0, 1.0, -0.8], 0.9, 0.64); await c.wait(1.2);
   for (const a of l) a.spr.alpha_cut = 0; c.sfx('clang', -16, 2 + (0.8) * 0.6); await c.anim(1.8, (u) => { for (const a of l) a.spr.modulate = new Color(0.75, 0.95, 1.7, 1 - u); }); l.forEach((a) => { a.hidden = true; });
-  if (chose('adela') === 'TOLD') { const ha = f.extra('lord', -0.9, -2.6, { dir: [0.5, -1] }); f.kneel(ha); await f.focus([-0.7, 0.9, -2.6], 1.0, 0.64); await c.wait(1.2); await c.say([HA, 'Cậu lên trước đi. Tôi ngồi với con bé thêm một lát.']); await c.wait(1); }      // ông không lên nữa
+  if (chose('adela') === 'TOLD') { const ha = f.extra('halric', -0.9, -2.6, { dir: [0.5, -1] }); f.kneel(ha); await f.focus([-0.7, 0.9, -2.6], 1.0, 0.64); await c.wait(1.2); await c.say([HA, 'Cậu lên trước đi. Tôi ngồi với con bé thêm một lát.']); await c.wait(1); }      // ông không lên nữa
 });
 
 // ------------------------------------------------------------ Cảnh 12. Buổi sáng
-const FOLK = [['farmer', -4, 9.5], ['hanna', 3.2, 10.2], ['grandma', -1.4, 11.4], ['maren', 5.6, 8.6], ['farmer', 1.2, 12.6], ['guard1', -5.8, 11.8], ['lady', 6.8, 11.6], ['smith', -2.6, 7.6]];
-const crowd = (f) => FOLK.map(([q, x, z], i) => f.extra(q, x, z, { dir: [sin(i * 2.2), cos(i * 1.3)], tint: q === 'smith' ? TINT.garrod : [0.92 - (i % 3) * 0.05, 0.88, 0.84] }));
+const FOLK = [['farmer', -4, 9.5], ['hanna', 3.2, 10.2], ['grandma', -1.4, 11.4], ['maren', 5.6, 8.6], ['farmer', 1.2, 12.6], ['hild', -5.8, 11.8], ['lady', 6.8, 11.6], ['garrod', -2.6, 7.6]];
+const crowd = (f) => FOLK.map(([q, x, z], i) => f.extra(q, x, z, { dir: [sin(i * 2.2), cos(i * 1.3)], tint: (q === 'garrod' || q === 'hild') ? undefined : [0.92 - (i % 3) * 0.05, 0.88, 0.84] }));
 async function square(c, f) { const p = c.city(0.4, 14); c.h._set_clock(24 * 60 - 1); c.h._set_clock(7.6 * 60); await c.carry(p.x, p.z, () => { c.h._fade_rect.color.a = 1; }, true); await c.play(c.city(0, 3), (q) => { for (const id of ['nessa_out', 'garrod_out', 'pia']) q.take(id).hidden = true; return f(q); }); }
 const mourn = (c) => square(c, async (f) => {
-  const l = crowd(f), ga = l[7], ne = f.extra('hanna', -0.2, 8.4, { tint: TINT.nessa, dir: [0, 1] }); f.kael(4.4, 13, -0.6, -1); f.extra('seraphina', 5.5, 12.4, { dir: [-0.6, -1] }); f.shot([0, 1.1, 9.2], { zoom: 1.02, look: 'dawn', instant: true }); await c.wait(2.4);      // cả quảng trường đứng im
+  const l = crowd(f), ga = l[7], ne = f.extra('nessa', -0.2, 8.4, { dir: [0, 1] }); f.kael(4.4, 13, -0.6, -1); f.extra('seraphina', 5.5, 12.4, { dir: [-0.6, -1] }); f.shot([0, 1.1, 9.2], { zoom: 1.02, look: 'dawn', instant: true }); await c.wait(2.4);      // cả quảng trường đứng im
   await f.focus([-0.2, 1.0, 8.4], 0.9, 0.64); await c.say([NE, 'Joric?']); f.face(l[2], 0.6, -1); await f.focus([-1.2, 1.0, 11.2], 0.9, 0.66); await c.say(['Bà cụ', 'Sylmae. Sylmae ơi, áo con bà đan xong rồi.']);
   await f.focus([0, 1.1, 9.2], 1.0, 1.08); for (const [i, a] of l.entries()) { f.face(a, cos(i * 2.7), sin(i * 2.7)); c.sfx('clang', -26, 2 + (0.5 + i * 0.07) * 0.6); await c.wait(0.28); } await c.say(['Dân trấn', 'Bofra! ... Naeris! ... Hulda! ... Ilven!']); await c.wait(1.6);      // tiếng gọi lan ra, không ai trả lời
   await f.focus([-1.5, 1.1, 5.8], 1.0, 0.72); const la = f.prop('đèn tượng', -1.7, 0.65, 5.5); la.rotation.z = 1.2; await f.walk(ga, -1.7, 6.0, 0.9); f.face(ga, 0, -1); f.kneel(ga); c.sfx('clang', -16, 1.4); await c.wait(1); f.kneel(ga, false); la.rotation.z = 0; la.position.set(ga.x + 0.05, f.o.y + 0.85, ga.z - 0.3); await f.focus([-0.8, 2.2, 4.2], 2.4, 0.76); await c.wait(1.6);      // tượng Elf không còn tay để treo

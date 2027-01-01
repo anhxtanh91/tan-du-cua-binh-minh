@@ -24,12 +24,12 @@ export const close4 = (k, o) => { S.set_flag(`sq04_${SQ4[k].slice(6, 8)}_outcome
 /** Những cái tên Kael gọi được khi đánh Kẻ Ăn Tên: {ten, sheet, tint, strong: có người thân đang nhớ nên giằng lâu hơn, by: ai gọi cùng}. */
 export function names() {
   const said = (k) => chose(k) === 'SAID', l = [
-    { ten: 'LORCAN', sheet: 'bard', strong: ends4('hát') === 'GIVEN', by: 'Pia' },
+    { ten: 'LORCAN', sheet: 'lorcan', strong: ends4('hát') === 'GIVEN', by: 'Pia' },
     { ten: 'JORIC', sheet: 'porter', strong: said('joric'), by: 'Nessa' },
     { ten: 'DORGRIN', sheet: 'thrain', strong: said('dorgrin'), by: 'Garrod' },
     { ten: 'ILVEN', sheet: 'aelion', strong: said('ilven'), by: 'Hild' },
   ];
-  if (chose('colm') === 'IN') l.push({ ten: 'COLM', sheet: 'kid', strong: false });
+  if (chose('colm') === 'IN') l.push({ ten: 'COLM', sheet: 'colm', strong: false });
   if (chose('adela') === 'TOLD') l.push({ ten: 'ADELA', sheet: 'girl', strong: true, by: 'Halric' });
   if (ends3('vườn') || sat('vườn') >= 4) l.push({ ten: 'MƯỜI HAI NGƯỜI', sheet: 'aelion', strong: false });
   return l;
