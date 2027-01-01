@@ -35,19 +35,30 @@ export function join(head, keys, texts) {
   if (d.relief) d.relief.relief = all.r;
   return d;
 }
+const load = () => turn('readonly', (o, done) => {
+  const q = o.get(DRAFT);
+  q.onsuccess = () => {
+    const s = q.result;
+    if (!s?.parts) { done(s ? { s } : null); return; }
+    const a = o.getAllKeys(range()), b = o.getAll(range());
+    b.onsuccess = () => done({ head: s.head, keys: a.result, texts: b.result });
+  };
+});
 /** {d: bản đồ, text: các đoạn chữ để nhận ra bản nào} hoặc null. */
 export async function read() {
-  const got = await turn('readonly', (o, done) => {
-    const q = o.get(DRAFT);
-    q.onsuccess = () => {
-      const s = q.result;
-      if (!s?.parts) { done(s ? { s } : null); return; }
-      const a = o.getAllKeys(range()), b = o.getAll(range());
-      b.onsuccess = () => done({ head: s.head, keys: a.result, texts: b.result });
-    };
-  });
+  const got = await load();
   if (!got) return null;
   return got.s ? { d: JSON.parse(got.s), text: [got.s] } : { d: join(got.head, got.keys, got.texts), text: [got.head, ...got.texts] };
+}
+/** Bản nháp đang cất, viết thành các đoạn chữ nối lại là một file bản đồ như "Tải bản đồ về", mà không phải dựng lại cả bản đồ trong bộ nhớ. */
+export async function file() {
+  const got = await load();
+  if (!got) return null;
+  if (got.s) return [got.s];
+  const d = JSON.parse(got.head), out = [], list = (c) => { const l = got.texts.filter((_, i) => got.keys[i][DRAFT.length + 1] === c); return l.flatMap((t, i) => (i ? [',', t] : [t])); };
+  d.terrain.run = '@t'; d.hills = '@h'; if (d.relief) d.relief.relief = '@r';
+  for (const s of JSON.stringify(d).split(/("@[thr]")/)) if (/^"@[thr]"$/.test(s)) out.push('[', ...list(s[2]), ']'); else out.push(s);
+  return out;
 }
 
 /** Một dải đất: 16 hàng đỉnh của hàng mảng lưới j, thành các đoạn như `run` trong pack.js. */

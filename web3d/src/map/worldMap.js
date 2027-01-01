@@ -52,7 +52,14 @@ export async function readDraft() {
 /** Bản nháp đọc được: bản bây giờ, hoặc bản hồi đất còn rộng 6,4 km (shrink.js đưa về khung bây giờ). Cũ hơn nữa thì hình thế lục địa đã khác hẳn. */
 export const usable = (d) => !!d && d.version === 3 && d.big >= 1;
 /** Bản đồ kèm theo game. Bản dựng xong đọc map/ch1.bin.gz: vẫn là ch1.json nhưng đã trải sẵn mọi cảnh và nén gọn (tools/pack-map.mjs); lúc phát triển (npm run dev) thì đọc thẳng ch1.json. */
-const raw = async () => { try { return await (await fetch('./map/ch1.json')).json(); } catch { return {}; } };
+const raw = async () => {
+  for (const f of ['ch1.json.gz', 'ch1.json']) try {
+    const r = await fetch(`./map/${f}`); if (!r.ok) continue;
+    const b = await r.blob(), [x, y] = new Uint8Array(await b.slice(0, 2).arrayBuffer());      // máy chủ có khi đã tự giải nén
+    return JSON.parse(x === 0x1f && y === 0x8b ? await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text() : await b.text());
+  } catch { /* thử file kia; npm run dev trả trang HTML cho file không có */ }
+  return {};
+};
 let base = null, plain = {}, origin = 'gốc';
 const shipped = () => base ??= import.meta.env.DEV ? raw() : fetch('./map/ch1.bin.gz').then((r) => { if (!r.ok) throw new Error(r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }).then((b) => { origin = `gốc ${b.byteLength} ${new Uint32Array(b, 0, b.byteLength >> 2).reduce((a, v) => (Math.imul(a, 31) + v) | 0, 7)}`; return decode(b); }).catch(raw);
 export async function loadMapData() {
