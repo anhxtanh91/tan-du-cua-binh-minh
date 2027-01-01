@@ -12,6 +12,8 @@ export const IN = 9, HANDS = ['petra', 'bodin', 'inga'];
 export const at = (id) => g(`at/${id}`), go = (id, n) => s(`at/${id}`, n), aboard = (id) => g(`on/${id}`, false);
 /** Có xưởng, có tàu rồi mới có người tới hỏi chuyện thuê thủy thủ. */
 export const opened = () => sea('stage') >= YARD.OPEN && !!sea('ship', '');
+/** Torvin đã chỉ Kael tới gặp Halvard (cảnh needHands, tale.js), hay Kael tự gặp trước rồi. */
+export const sent = () => g('sent', false) || g('stage') > STEP.NEW;
 export const gathered = () => HANDS.every((id) => at(id) === IN);
 
 /** Thủy thủ đoàn giúp được gì trên biển, và những lựa chọn trên bờ đã đổi gì ngoài khơi. Đọc ở sea/voyage.js, sea/seaHud.js. */
@@ -32,7 +34,8 @@ const WHERE = { petra: 'Petra, thợ pháo, ở lò thuốc súng trên đồng 
 const DOING = { bodin: { 1: 'Tìm ba tấm thẻ tên trôi dạt trên bãi cát cho Bodin', 2: 'Mang ba tấm thẻ tên về cho Bodin' }, petra: { 2: 'Giành lại Leif cho Petra' } };
 /** Dòng trong nhật ký, null khi chưa gặp Halvard. */
 export function crewQuest() {
-  const st = g('stage'); if (!opened() || !st) return null;
+  const st = g('stage'); if (!opened() || !sent()) return null;
+  if (!st) return { name: CREW, text: 'Tàu chưa ra khơi được vì thiếu thủy thủ. Hỏi Halvard, người đội mũ xanh đứng ở bãi cạnh tàu.' };
   if (st >= STEP.DONE) return { name: CREW, done: true, text: ended() };
   if (st === STEP.SAIL) return { name: CREW, text: 'Lên tàu cùng thủy thủ đoàn, ra khơi đánh chìm một tàu cướp.' };
   if (st === STEP.HOME) return { name: CREW, text: 'Lái tàu về bến.' };

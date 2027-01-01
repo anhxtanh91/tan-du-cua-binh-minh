@@ -14,12 +14,13 @@ import { defineTex } from '../map/townTex.js';
 import { LANDMARKS } from '../city/landmarks.js';
 import { FOES, LAIRS as SEA_LAIRS, PARTS, LAIR_WAIT, ROAM, SHIPS, UPGRADES, fitted, partsFor, repairCost, shipOf, upgradeCost } from './data.js';
 import { HULLS, shipModel } from './ships.js';
-import { CAMP, CHAIN, CLOTH, STEP, TALE, WOOD, g, s, seaQuest } from './quest.js';
+import { CAMP, CHAIN, CLOTH, STEP, TALE, WOOD, g, s, seaQuest, shortHanded } from './quest.js';
 import { GS } from '../ch1/gameState.js';
 import { MIEN, TORVIN, Tale } from './tale.js';
 import { Voyage } from './voyage.js';
 import { mirror } from '../engine/mirror.js';
-import { wages } from '../crew/quest.js';
+import { crewQuest, sent, wages } from '../crew/quest.js';
+import { needHands } from '../crew/tale.js';
 import { YardPanel } from './yardPanel.js';
 
 const PI = Math.PI, LOOK = 60;
@@ -227,7 +228,8 @@ export class Harbour {
       if (!g('gunBack', false)) { await say('Nó đây rồi! Sáu trăm cân đồng, tiếng nổ nghe tới tận Peacehaven.', ['Kael', 'Dưới nòng có chữ Sao Mai. Tên một con tàu à?'], 'Để sau. Nghe tiếng tù và không? Chúng thấy ta dựng xưởng nên quay lại rồi.', ['Kael', 'Ông vào trong nhà cưa đi. Để đó cho tôi.']); s('gunBack', true); this.wave = 0; this.won = false; return; }
       await say('Chúng còn ở ngoài kia!'); return;
     }
-    if (this.tale.torvin() === false) this.yard();
+    if (this.tale.torvin() !== false) return;
+    if (shortHanded() && !sent()) await needHands(this.ch.crew); else this.yard();
   }
   async sew() {
     const { h, stage } = this, say = (...l) => h._say(l.map((t) => (Array.isArray(t) ? t : [MIEN, t])));
@@ -279,9 +281,10 @@ export class Harbour {
   async buy(q) {
     if (!this.pay(q.price)) return;
     s(`own/${q.id}`, true); s(`hp/${q.id}`, 1);
+    if (SaveManager.g('crew/stage', 0) < 2 && !sent()) { await needHands(this.ch.crew, () => { s('ship', q.id); this.key = null; }, q.name); return; }
     await this.black(() => s('ship', q.id));
     this.h._toast(`Tàu ${q.name} đã hạ thuỷ, đang đậu cạnh bãi!`);
-    await this.h._say([[TORVIN, `${q.name} của cậu đó. Bước lên ván cầu là cầm lái được ngay. Bến nằm ở đây, lúc nào muốn về thì cứ lái vào. Chĩa mạn tàu vào chúng thì cả dãy pháo mới bắn được, nhớ lấy.`], [TORVIN, 'Tàu cướp chìm thì vớt nòng pháo, ván, cột buồm của chúng về đây. Có đồ, thêm chút vàng công, ta lắp vào tàu cho. Còn mấy món quý thì chỉ tàu trùm mới có.']]);
+    await this.h._say([[TORVIN, shortHanded() ? `${q.name} của cậu đó. Tìm đủ người rồi hãy nhổ neo.` : `${q.name} của cậu đó. Bước lên ván cầu là đi được ngay.`], [TORVIN, 'Tàu cướp chìm thì vớt nòng pháo, ván, cột buồm của chúng về đây. Có đồ, thêm chút vàng công, ta lắp vào tàu cho. Còn mấy món quý thì chỉ tàu trùm mới có.']]);
   }
   use(q) { s('ship', q.id); this.h._toast(`Đã đưa ${q.name} ra bãi đậu.`); }
   mend(q) { if (this.pay(repairCost(q, 1 - this.hp(q.id)))) s(`hp/${q.id}`, 1); }
@@ -301,6 +304,8 @@ export class Harbour {
     if (this.voyage) return;
     if (h._side.boss?.active || this.alive) { h._toast('Đang đánh nhau, chưa nhổ neo được.'); return; }
     if (this.hp(id) < 0.12) { ch.hud.show_dialog([['', `${q.name} thủng nhiều chỗ, chưa ra khơi được. Nhờ Torvin sửa đã.`]]); return; }
+    if (shortHanded()) { this.unmanned(); return; }
+    if (!g('taught', false)) { s('taught', true); this.teach(); return; }
     h._cinematic_lock = true;
     ch.g.keys.clear(); ch.g.mouse.left = false; ch.g.ui.setHeadPrompt(null);
     ch.map.terrain.clearHaze();      // máy quay trên tàu nhìn được rất xa
@@ -315,6 +320,17 @@ export class Harbour {
     });
     this.moored.visible = false;
     ch.hud.el.classList.add('sail'); ch.g.ui.el.region.style.visibility = 'hidden';
+  }
+  /** Chưa đủ người mà bước lên tàu: lần đầu Torvin gọi lại chỉ chỗ Halvard, sau đó Kael chỉ nhắc. */
+  async unmanned() {
+    if (!sent()) { await needHands(this.ch.crew); return; }
+    await this.h._say([['Kael', 'Một mình tôi kéo không nổi cánh buồm này. Phải đủ thủy thủ đã.']]);
+    const q = crewQuest(); if (q) this.h._toast(q.text);
+  }
+  /** Lần đầu ra khơi: Torvin dặn từ trên bãi rồi mới nhổ neo. */
+  async teach() {
+    await this.h._say([[TORVIN, 'Bến nằm ở đây, lúc nào muốn về thì cứ lái vào. Chĩa mạn tàu vào chúng thì cả dãy pháo mới bắn được, nhớ lấy.'], [TORVIN, 'Tàu cướp chìm thì vớt nòng pháo, ván, cột buồm về đây, ta lắp vào tàu cho.']]);
+    this.board();
   }
   /** Mỗi khung hình, sau khi máy quay của Kael đặt xong. */
   helm(dt) { if (this.voyage) { this.h._cinematic_lock = true; this.voyage.update(dt, this.ch.camera); } }

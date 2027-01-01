@@ -9,6 +9,9 @@ export const g = (k, d = 0) => SaveManager.g(`sea/${k}`, d), s = (k, v) => SaveM
 /** Các bước. 7: xưởng đã mở. */
 export const STEP = { NEW: 0, WOOD: 1, BRING: 2, CLOTH: 3, SEWN: 4, GUN: 5, RAID: 6, OPEN: 7 };
 
+/** Có tàu rồi mà chưa đủ thủy thủ thì chưa ra khơi được (crew/quest.js, bước SAIL). */
+export const shortHanded = () => !!g('ship', '') && SaveManager.g('crew/stage', 0) < 2;
+
 /** Các bước của phần sau, chỉ tính khi xưởng đã mở (khoá sea/tale). */
 export const TALE = { NOTE: 0, ASK: 1, GOLD: 2, DEBT: 3, BELL: 4, SAIL: 5, HUNT: 6, HOME: 7, DONE: 8 };
 const TELL = {
@@ -27,7 +30,7 @@ export function seaQuest() {
   if (st >= STEP.OPEN) {
     const at = g('tale');
     if (at >= TALE.DONE) return { name: CHAIN, done: true, text: g('end', '') === 'nhà' ? 'Rowan đã về nhà, ngày ngày đóng thuyền trả cho dân làng. Hắc Kình vẫn còn ngoài khơi, với kẻ khác cầm lái.' : 'Rowan ở lại với Sao Mai, bốn mươi thủy thủ về đủ. Hắc Kình vẫn còn ngoài khơi, với kẻ khác cầm lái.' };
-    return { name: CHAIN, text: TELL[at] + (at === TALE.GOLD ? (g('ship', '') ? '' : ' Mua một con tàu ở xưởng trước đã.') + (g('told', false) && !g('heard12', false) ? ' Kể chuyện Rowan cho bà Mộc Miên ở chân cầu ván.' : '') : '') };
+    return { name: CHAIN, text: TELL[at] + (at === TALE.GOLD ? (g('ship', '') ? '' : ' Mua một con tàu ở xưởng trước đã.') + (g('told', false) && !g('heard12', false) ? ' Kể chuyện Rowan cho bà Mộc Miên ở chân cầu ván.' : '') : '') + (shortHanded() && (at === TALE.GOLD || at === TALE.HUNT) ? ' Tàu còn thiếu thủy thủ, chưa ra khơi được.' : '') };
   }
   if (!st) return g('heard', false) ? { name: CHAIN, text: 'Ông cụ đóng tàu ở bãi thuyền phía nam Bến Thuyền Gió đang cần người giúp.' } : null;
   return { name: CHAIN, text: {

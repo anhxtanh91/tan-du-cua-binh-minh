@@ -18,9 +18,10 @@ import { HALF_MAP, MID, isles, raise, readIsles, seaward, shoreAt, survey } from
 import { SeaHud } from './seaHud.js';
 import { Vessel, wrap } from './vessel.js';
 import { buildWater } from './water.js';
+import { Wind } from './wind.js';
 import { pad } from '../engine/gamepad.js';
 
-const GRAV = 22, BALL = 46, EYE = [0, 62, 47], FOV = 34, HARBOUR_SAFE = 62, ease = (k) => k * k * (3 - 2 * k), clamp = THREE.MathUtils.clamp;
+const GRAV = 22, BALL = 46, EYE = [0, 62, 47], FOV = 34, HARBOUR_SAFE = 62, DASH = { k: 1.6, secs: 4, rest: 12 }, ease = (k) => k * k * (3 - 2 * k), clamp = THREE.MathUtils.clamp;
 
 export class Voyage {
   /** o: {berth: {x, z, h} chỗ tàu đậu (toạ độ biển), ship, up, hp 0..1, onEarn(vàng, vật phẩm, linh kiện), boss(mã trùm) → {n: đã hạ mấy lần, ready: đã trở lại chưa}, onBoss(mã trùm), onEnd(kết quả);
@@ -33,13 +34,13 @@ export class Voyage {
     this.field = Voyage.field ??= this.chart();
     s.add(isles()); raise(o.berth.x, o.berth.z, 190, 99);
     this.water = buildWater(s, this.field);
-    this.fx = new Fx(s);
+    this.fx = new Fx(s); this.wind = new Wind(s, ch.weather); this.dash = 0; this.rest = 0;
     this.stat = fitted(shipOf(o.ship), o.up); this.stat.look += o.flag ?? '';
     const crew = this.crewed = o.crew ?? {}; this.stat.reload *= crew.reload ?? 1; this.stat.turn *= crew.helm ?? 1;      // thủy thủ đoàn (crew/quest.js)
     this.me = new Vessel(s, o.ship, this.stat, o.berth.x, o.berth.z, o.berth.h);
     this.me.hp = Math.max(1, Math.round(this.stat.hp * o.hp)); this.me.wait = 0;
     this.home = new THREE.Vector3(o.berth.x, 0, o.berth.z);
-    this.foes = []; this.balls = []; this.loot = []; this.bombs = []; this.plans = []; this.kills = 0; this.t = 0; this.boost = 1; this.k = 0; this.near = null;
+    this.foes = []; this.balls = []; this.loot = []; this.bombs = []; this.plans = []; this.kills = 0; this.t = 0; this.k = 0; this.near = null;
     this.bands = ROAM.map(([x, z, ids], i) => ({ ...seaSpot(`cướp/${i}`, x, z), ids, gone: -1e3 }));
     this.patrol();
     this.lairs = LAIRS.map((r) => ({ ...seaSpot(`hang/${r.id}`, ...r.at), boss: r, ids: [r.id, ...r.guard] })); this.look4 = 0;
@@ -215,7 +216,8 @@ export class Voyage {
       for (const f of [...this.foes]) if (f.sunk > 5.5) this.scrap(f);
       if ((this.look5 = (this.look5 ?? 0) - dt) < 0) { this.look5 = 0.4; this.patrol(); raise(this.me.pos.x, this.me.pos.z, 260, 1); }
       if ((this.look4 -= dt) < 0) { this.look4 = 4; if (this.k > 0.9 && !this.over) this.revenge(); }
-      this.fx.update(dt, this.look, this.t, this.me);
+      this.fx.update(dt, this.look, this.t, this.me); this.wind.update(dt, this.look, this.docking ? 0 : ease(this.k));
+      if (!this.ch.hud.is_busy()) this.ch.host._update_clock(dt);      // ngoài khơi giờ vẫn trôi như trên bờ
     }
     shared.uCutR.value = 0.001;         // đang ở trên tàu thì không khoét lỗ nhìn xuyên quanh Kael
     this.water.show.value = ease(this.k);
@@ -254,9 +256,13 @@ export class Voyage {
     const me = this.me, g = this.g, w = this.over || this.k < 0.35 ? { helm: 0, gas: 0 } : this.wheel();
     if (me.sunk !== undefined) { me.sunk += dt; me.move(dt); return; }
     me.helm = w.helm; me.gas = w.gas;
-    const full = g.down('ShiftLeft', 'ShiftRight') && w.gas > 0 && this.boost > 0.02;
-    this.boost = clamp(this.boost + dt * (full ? -0.2 : this.crewed.helm ? 0.2 : 0.13), 0, 1);
-    const hit = me.move(dt, full ? 1.55 : 1), port = me.pos.distanceTo(this.home) < HARBOUR_SAFE;
+    // Shift: bung hết buồm lao tới DASH.secs giây, xong phải chờ hồi; Halvard giữ dây thì hồi nhanh hơn
+    const key = g.down('ShiftLeft', 'ShiftRight');
+    if (key && !this.held && !this.dash && !this.rest && w.gas >= 0 && this.k > 0.9 && !this.over) { this.dash = DASH.secs; this.surge(); }
+    this.held = key;
+    if (this.dash) { if (w.gas < 0) this.dash = 0; else { me.gas = 1; this.dash = Math.max(0, this.dash - dt); } if (!this.dash) this.rest = this.restful; } else this.rest = Math.max(0, this.rest - dt);
+    me.air = this.wind.on(me.h);
+    const hit = me.move(dt, this.dash ? DASH.k : 1), port = me.pos.distanceTo(this.home) < HARBOUR_SAFE;
     if (hit > 4 && this.t > (this.graze ?? 0)) { this.graze = this.t + 1.2; if (!port) this.hurt(me, hit * 1.2, me.at(me.L * 0.4, 0, 2)); seaShot('hit', 0.6); for (let i = 0; i < 3; i++) { const p = me.at(me.L * 0.4, 0, 1); this.fx.chip(p.x, p.y, p.z); } }
     if (hit < 0 && this.t > (this.edge ?? 0)) { this.edge = this.t + 8; this.hud.big('Ngoài kia là sương mù', 'Quay lại thôi, chưa có hải đồ cho vùng đó.'); }
     // thợ vá tàu bít lỗ thủng khi đã yên tiếng pháo; thủng to hơn bảy phần thì phải về xưởng
@@ -276,7 +282,14 @@ export class Voyage {
     this.spot.visible = this.lane.visible; this.setSpot(me.pos.x + Math.cos(a) * dist, me.pos.z + Math.sin(a) * dist, a, wide, me.wait > 0 ? 0.35 : 0.85);
     if (this.lane.visible && me.wait <= 0 && (g.mouse.left || g.down('Space'))) { me.wait = this.stat.reload; this.volley(me, a, dist, false); }
   }
+  get restful() { return DASH.rest * (this.crewed.helm ? 0.75 : 1); }
+  /** Nước bắn hai bên mũi lúc tàu lao tới. */
+  surge() {
+    seaShot('splash', 0.7); this.ch.host._play_sfx('hiss', -12, 0.6);
+    for (let i = 0; i < 12; i++) this.after(i * 0.09, () => { const { me } = this, s = i % 2 ? 1 : -1, p = me.at(me.L * 0.44, s * me.W * 0.3, 0.6), n = me.h + s * 1.9; this.fx.puff('white', p.x, p.y, p.z, { life: 0.7, s0: 0.8, s1: 2.6, a: 0.75, v: [Math.cos(n) * 5, 2.4, Math.sin(n) * 5] }); });
+  }
   think(f, dt) {
+    f.air = this.wind.on(f.h);
     if (f.sunk !== undefined) { f.sunk += dt; f.move(dt); if (Math.random() < dt * 5) { const p = f.at((Math.random() - 0.5) * f.L, 0); this.fx.ripple(p.x, p.z, 0.5, 3.5, 1); } return; }
     if (this.truce) { f.gas = 0; f.move(dt); return; }
     const k = f.k, me = this.me, b = f.band, dm = f.pos.distanceTo(me.pos);
@@ -419,6 +432,11 @@ export class Voyage {
     fog.density = m(fog.density, fog.density * 0.12);
     u.forest_depth.value = m(u.forest_depth.value, 0); u.dof_strength.value = m(u.dof_strength.value, 0.2); u.mote_intensity.value = m(u.mote_intensity.value, 0);
   }
+  /** Đèn lồng trên tàu khi trời tối: [cách Kael, vị trí, màu, độ sáng, tầm], cho chapter1.js. day: 0 đêm … 1 ngày. */
+  lamps(day) {
+    const e = (1 - day) * ease(this.k); if (e < 0.05) return [];
+    return [this.me, ...this.foes.filter((f) => f.mesh.visible && f.sunk === undefined)].map((v, i) => { v.lamp ??= new THREE.Vector3(); this.world(v.at(-v.L * 0.1, 0, v.H + 4.5), v.lamp); return [i ? -1e4 + v.pos.distanceTo(this.me.pos) : -1e6, v.lamp, i ? [1, 0.45, 0.28] : [1, 0.74, 0.42], (i ? 2.4 : 3.4) * e, v.L * 0.9 + 6, 1]; });
+  }
   /** Điểm trên biển → điểm của bản đồ. */
   world(p, o) { return o.set(-p.x, p.y - SEA, p.z); }
   panel(dt) {
@@ -430,6 +448,7 @@ export class Voyage {
     if (this.crewed.sight) for (const l of this.loot) if (l.kind === 'chest' && l.m.position.distanceTo(me.pos) < 150) list.push({ key: l, p: l.m.position, f: null, cls: 'loot', way: true });
     if (me.pos.distanceTo(this.home) > 60) list.push({ key: 'bến', p: this.home, f: null, cls: 'port', way: true });
     h.track(this.over ? [] : list, this.ch.camera);
+    h.sails(this.dash ? this.dash / DASH.secs : 1 - this.rest / this.restful, !!this.dash, this.wind, me, this.side);
     h.boss(up.find((f) => f.k.boss && f.mad) ?? null);
     h.update(dt, this.ch.camera);
     h.chart(dt);

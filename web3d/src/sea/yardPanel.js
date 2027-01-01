@@ -45,7 +45,7 @@ export class YardPanel {
   list(q) {
     const { y } = this, own = y.own(q.id), gold = SaveManager.gold(), up = y.up(q.id), have = y.parts(), left = y.hp(q.id), out = [];
     const line = (name, price, on, act, note) => out.push({ html: `<div class="a">${name}</div><div class="b">${price}</div>`, on, act, note });
-    if (!own) line(`Mua tàu ${q.name}`, `${q.price} vàng`, gold >= q.price, () => { this.close(); y.buy(q); }, gold >= q.price ? q.note ?? 'Đóng xong là có thể ra khơi ngay.' : `Còn thiếu ${q.price - gold} vàng.`);
+    if (!own) line(`Mua tàu ${q.name}`, `${q.price} vàng`, gold >= q.price, () => { this.close(); y.buy(q); }, gold >= q.price ? q.note ?? (SaveManager.g('crew/stage', 0) < 2 ? 'Đóng xong còn phải tìm đủ thủy thủ mới ra khơi được.' : 'Đóng xong là có thể ra khơi ngay.') : `Còn thiếu ${q.price - gold} vàng.`);
     for (const u of own ? UPGRADES : []) {
       const lv = up[u.id], top = u.tiers.length, full = lv >= top, need = full ? [] : partsFor(u, lv + 1), c = full ? 0 : upgradeCost(q, lv + 1), has = need.every(([k, n]) => have[k] >= n);
       const pips = u.tiers.map((_, i) => `<i class="${i < lv ? 'on' : ''} ${i + 1 >= u.from ? 'gem' : ''}"></i>`).join('');
