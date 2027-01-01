@@ -13,6 +13,7 @@ import { carve, dress, inTheWay, isClimb } from './climb.js';
 import { Props } from './props.js';
 import { relief } from './relief.js';
 import { decode } from './mapFile.js';
+import { DRAFT, Draft, box, read } from './draft.js';
 import { drape, foot } from './slides.js';
 import { dirOf, standing } from './gateKit.js';
 import { saveZones } from './zones.js';
@@ -33,7 +34,6 @@ import { stableYard } from '../horse/data.js';
 import { quiet } from '../ch1/wildBoss.js';
 import { MOBS, mobCfg } from './mobs.js';
 
-const DRAFT = 'tdbm_map_ch1';
 const spot2 = (p) => `${Math.floor(p.x / 2)},${Math.floor(p.z / 2)}`;
 /** Mặt sàn của mẫu vươn xa gốc nhất bao nhiêu: đứng ngoài tầm đó thì khỏi dò (deckAt). */
 const reach = (pre) => pre.reach ??= Math.max(...pre.decks.map(({ M: { elements: m }, w, d }) => Math.hypot(m[12], m[13], m[14]) + Math.hypot(w, d))) + 1;
@@ -41,18 +41,12 @@ const VIEW = 170;                         // vật xa hơn chừng này (m) chì
 export { MOBS };
 const RESPAWN = 90, FAR = 14, WAKE = 64, SLEEP = 78;
 
-/** Bản nháp để trong IndexedDB: bản đồ nhiều nét vẽ dài quá 5 triệu ký tự, localStorage không chứa nổi. Bản nháp cũ ở localStorage vẫn đọc được. */
-export const box = (mode, f) => new Promise((ok, bad) => {
-  const r = indexedDB.open('tdbm', 1);
-  r.onupgradeneeded = () => r.result.createObjectStore('map');
-  r.onerror = () => bad(r.error);
-  r.onsuccess = () => { const t = r.result.transaction('map', mode), q = f(t.objectStore('map')); t.oncomplete = () => { r.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { r.result.close(); bad(t.error); }; };
-});
 /** Khoá nhận ra bản đồ đang mở, để tấm bản đồ đã chụp (chart.js) lần sau khỏi chụp lại. */
 export let mapKey = 'gốc';
-const stamp = (s) => { let a = 7; for (let i = 0; i < s.length; i += 3) a = (Math.imul(a, 31) + s.charCodeAt(i)) | 0; mapKey = `${s.length} ${a}`; };
+export { box };
+const stamp = (...l) => { let a = 7, n = 0; for (const s of l) { for (let i = 0; i < s.length; i += 3) a = (Math.imul(a, 31) + s.charCodeAt(i)) | 0; n += s.length; } mapKey = `${n} ${a}`; };
 export async function readDraft() {
-  try { const s = await box('readonly', (o) => o.get(DRAFT)); if (s) { stamp(s); return JSON.parse(s); } } catch { /* trình duyệt chặn lưu */ }
+  try { const s = await read(); if (s) { stamp(...s.text); return s.d; } } catch { /* trình duyệt chặn lưu */ }
   try { const s = localStorage.getItem(DRAFT); if (s) stamp(s); return JSON.parse(s); } catch { return null; }
 }
 /** Bản nháp đọc được: bản bây giờ, hoặc bản hồi đất còn rộng 6,4 km (shrink.js đưa về khung bây giờ). Cũ hơn nữa thì hình thế lục địa đã khác hẳn. */
@@ -99,6 +93,7 @@ export class WorldMap {
 
   // ------------------------------------------------------------ dữ liệu
   load(d = {}) {
+    if (this.draft) this.draft.fresh = true;
     d = settleMap(d, plain);
     if (lift.made) { const plan = lift.made; box('readwrite', (o) => o.put({ key: LIFT + mapKey, plan }, 'cao')).catch(() => {}); }
     lift.made = lift.ready = null;
@@ -151,7 +146,9 @@ export class WorldMap {
     for (const e of P.ents.values()) if (e.sprite && !e.off && out(e)) { P.setHidden(e, true, { setRemoved: (l) => gone.push(...l) }); hid.add(e); }
     this.physics.setRemoved(back, false); this.physics.setRemoved(gone, true);
   }
-  toJSON() {
+  /** brief: bỏ các dãy số dài (đất, đồi, cao độ), draft.js cất riêng từng mảnh. */
+  toJSON(brief = false) {
+    brief = brief === true;      // JSON.stringify cũng gọi toJSON(khoá)
     const r = (v) => Math.round(v * 1000) / 1000;
     return {
       version: 3,
@@ -163,19 +160,14 @@ export class WorldMap {
       objects: this.objects.map((o) => ({ p: o.p, x: r(o.x), z: r(o.z), g: r(o.g), dy: r(o.dy), r: r(o.r), s: r(o.s), ...(o.w ? { w: o.w } : {}), ...(o.n ? { n: o.n } : {}) })),
       removed: [...this.removed],
       spawns: this.spawns.map((s) => ({ k: s.k, x: r(s.x), y: r(s.y), z: r(s.z), n: s.n, r: s.r, ...(s.l ? { l: s.l } : {}) })),
-      terrain: this.terrain.toJSON(),
-      ...(relief.on ? { relief: relief.toJSON() } : {}),
-      mesa: this.terrain.mesa.toJSON(),
+      terrain: this.terrain.toJSON(brief),
+      ...(relief.on ? { relief: relief.toJSON(brief) } : {}),
+      ...(brief ? {} : { mesa: this.terrain.mesa.toJSON() }),
       peaks: this.terrain.peaks.toJSON(),
     };
   }
   /** Xong thì trả về true, hoặc false nếu trình duyệt không cho lưu. */
-  async save() {
-    const s = JSON.stringify(pack(this.toJSON()));
-    try { await box('readwrite', (o) => o.put(s, DRAFT)); } catch { try { localStorage.setItem(DRAFT, s); return true; } catch { return false; } }
-    try { localStorage.removeItem(DRAFT); } catch { /* không có bản cũ */ }
-    return true;
-  }
+  save() { return (this.draft ??= new Draft(this)).save(); }
 
   /** Vật ở xa Kael thì gỡ khỏi cảnh cho nhẹ (cả bản đồ có mấy nghìn vật); all: chế độ xây dựng cần thấy hết. */
   gather(p, all) {
@@ -354,13 +346,20 @@ export class WorldMap {
     if (e) { this.prefabs.setHidden(e, false, this.physics); if (e.hill) this.terrain.reland(); }
   }
 
-  /** Sau khi đổi địa hình: vật đứng trên đất nhấp nhô theo, cây cỏ gốc nằm giữa lòng nước thì ẩn. */
+  /** Sau khi đổi địa hình: vật đứng trên đất nhấp nhô theo, cây cỏ gốc nằm giữa lòng nước thì ẩn. Trả về true nếu có vật nhúc nhích (cần rebuild()). */
   settle(area) {
     this.flora.redo(area);
     const inside = (x, z, r = 0) => !area || (x > area.min.x - r && x < area.max.x + r && z > area.min.y - r && z < area.max.y + r);
-    for (const o of this.objects) if (inside(o.x, o.z, o.pre.drape ? 24 * o.s : 0)) this.place(o);
-    if (this.terrain.empty && !this.shifted?.size) return;
+    let moved = false;
+    for (const o of this.objects) {
+      if (!inside(o.x, o.z, o.pre.drape ? 24 * o.s : 0)) continue;
+      const { y, pre, p } = o, was = this.grove.dirty;
+      this.place(o);
+      if (o.y !== y || o.p !== p || o.pre !== pre || !pre.inst) moved ||= o.y !== y || o.p !== p || !!pre.drape; else this.grove.dirty = was;      // cây đứng yên: khỏi xếp lại cả rừng
+    }
+    if (this.terrain.empty && !this.shifted?.size) return moved;
     for (const e of this.prefabs.ents.values()) if (e.sprite && inside(e.at.x, e.at.z)) this.seat(e);
+    return moved;
   }
   /** Cây e đứng theo mặt đất chỗ nó. */
   seat(e) {
@@ -382,21 +381,26 @@ export class WorldMap {
     p.im.instanceMatrix.needsUpdate = true;
   }
 
-  /** Dựng lại va chạm và đèn của các vật đặt thêm. */
+  /** Dựng lại va chạm (lúc có ai hỏi tới, xem bvh) và đèn của các vật đặt thêm. */
   rebuild() {
-    const list = [];
     this.grove.dirty = true;
     this.world.lights = this.world.lights.filter((l) => !l.placed);
     this.rev = (this.rev ?? 0) + 1;
     for (const o of this.objects) {
       if (o.n) continue;      // vật chặn đường: gates.js lo va chạm vì có lúc nó không có mặt
-      for (const { n, M } of o.cols ?? o.pre.cols) list.push({ n, M: M.clone().premultiply(o.obj.matrixWorld) });
       for (const { n, p } of o.pre.lights) this.world.lights.push({ n, placed: true, pos: p.clone().applyMatrix4(o.obj.matrixWorld) });
     }
-    const g = colliderGeometry(list, this.world.d.bin);
-    this.bvh = g && new MeshBVH(g);
+    this._bvh = undefined;
     this.flora.shade();
     this.host.gates?.veil();
+  }
+  /** Khối va chạm của các vật đặt thêm. Trong F2 hầu như không ai hỏi, nên sửa bản đồ liền tay không phải dựng lại mỗi lần. */
+  get bvh() {
+    if (this._bvh !== undefined) return this._bvh;
+    const list = [];
+    for (const o of this.objects) if (!o.n) for (const { n, M } of o.cols ?? o.pre.cols) list.push({ n, M: M.clone().premultiply(o.obj.matrixWorld) });
+    const g = colliderGeometry(list, this.world.d.bin);
+    return this._bvh = g ? new MeshBVH(g) : null;
   }
 
   // ------------------------------------------------------------ va chạm (physics.js hỏi)

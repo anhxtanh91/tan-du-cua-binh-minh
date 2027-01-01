@@ -198,8 +198,8 @@ class Game {
     const loop = (now) => {
       const dt = last === undefined ? 0 : Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
+      requestAnimationFrame(loop);      // hẹn khung sau trước đã: một khung hình lỗi thì cũng không treo cả game
       this.step(dt);
-      requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
