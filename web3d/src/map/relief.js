@@ -74,10 +74,13 @@ class Relief {
     this.at[1] = 1;
     this.bake();
   }
-  toJSON() {
-    const g = new Array(4 * N);
-    for (let k = 0; k < N; k++) { g[k] = Math.round(this.F[k] * 256); g[N + k] = Math.round(this.E[k] * 100); g[2 * N + k] = Math.round(this.U[k] * 20); g[3 * N + k] = Math.round((this.V[k] - this.U[k]) * 20); }
-    return { v: 1, grid: GRID, views: this.views, relief: g };
+  /** Số thứ q của `relief` trong JSON: F, E, U rồi V - U, mỗi thứ N số. */
+  num(q) { const k = q % N, c = (q - k) / N; return Math.round(c === 0 ? this.F[k] * 256 : c === 1 ? this.E[k] * 100 : c === 2 ? this.U[k] * 20 : (this.V[k] - this.U[k]) * 20); }
+  /** Khúc thứ c trong n khúc của dãy số ấy, viết thành chữ. */
+  text(c, n) { const s = []; for (let q = Math.floor((4 * N * c) / n), e = Math.floor((4 * N * (c + 1)) / n); q < e; q++) s.push(this.num(q)); return s.join(); }
+  /** brief: bỏ dãy số dài, draft.js cất riêng. */
+  toJSON(brief = false) {
+    return { v: 1, grid: GRID, views: this.views, ...(brief === true ? {} : { relief: Array.from({ length: 4 * N }, (_, q) => this.num(q)) }) };
   }
   /** Trải lưới gốc sang lưới chạy và ảnh cho card đồ hoạ, trong khung (m) [x0, z0, x1, z1] hoặc tất cả. */
   bake([x0, z0, x1, z1] = [-1e9, -1e9, 1e9, 1e9]) {

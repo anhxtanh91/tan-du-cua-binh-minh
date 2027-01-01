@@ -44,6 +44,8 @@ function rocky(m, rock) {
 const SPAN = 96, PAD = 9, WIDE = SPAN * CELL, FINE = 0.35, ROUGH = 2.2;
 /** Đồi cách người xem trong tầm này (m) thì dựng đủ chi tiết, xa hơn thì dựng thô. */
 const CLOSE = 84, FAR = 190, DROP = 240;
+/** Khung tính viền của một ô: ô ấy và PAD + 1 đỉnh quanh nó. */
+const L = SPAN + 2 * PAD + 3, AROUND = { n: new Uint8Array(L * L), b: new Float32Array(L * L) }, ON = new Uint8Array(L * L), COVER = new Float32Array(L * L);
 const tag = (i, j) => (j + 512) * 4096 + i + 512;
 
 export class Mesa {
@@ -54,6 +56,8 @@ export class Mesa {
     /** Mỗi ô 48 m: n[SPAN²] số tầng, b[SPAN²] độ cao đất gốc, lines: viền các tầng, near / far: hình chi tiết và hình thô. */
     this.tiles = new Map();
     this.size = 0; this.queue = []; this.eye = null; this.wait = new Set();
+    /** marred: ô vừa sửa từ lần flush() trước; late: ô đã sửa, chờ stream() dựng lại hình; touched: hàng ô đổi từ lần lưu trước (draft.js); edits: số lần sửa. */
+    this.marred = new Set(); this.late = new Set(); this.touched = new Set(); this.edits = 0;
   }
   get empty() { return this.size === 0; }
   tile(ix, iz) { return this.tiles.get(tag(Math.floor(ix / SPAN), Math.floor(iz / SPAN))); }
@@ -70,9 +74,9 @@ export class Mesa {
     if (!t) { if (!n) return; this.tiles.set(k, t = { i, j, n: new Uint8Array(SPAN * SPAN), b: new Float32Array(SPAN * SPAN), count: 0 }); }
     const q = w * SPAN + u;
     this.size += (n ? 1 : 0) - (t.n[q] ? 1 : 0); t.count += (n ? 1 : 0) - (t.n[q] ? 1 : 0);
-    t.n[q] = n; t.b[q] = b; t.stale = true;
+    t.n[q] = n; t.b[q] = b; t.stale = t.worn = true; this.marred.add(t); this.touched.add(j); this.edits++;
     // viền của ô bên cạnh nhìn sang đây một quãng PAD
-    if (u < PAD || w < PAD || u >= SPAN - PAD || w >= SPAN - PAD) for (const di of [u < PAD ? -1 : 0, u >= SPAN - PAD ? 1 : 0]) for (const dj of [w < PAD ? -1 : 0, w >= SPAN - PAD ? 1 : 0]) if (di || dj) { const o = this.tiles.get(tag(i + di, j + dj)); if (o) o.stale = true; else if (n) this.tiles.set(tag(i + di, j + dj), { i: i + di, j: j + dj, n: new Uint8Array(SPAN * SPAN), b: new Float32Array(SPAN * SPAN), count: 0, stale: true }); }
+    if (u < PAD || w < PAD || u >= SPAN - PAD || w >= SPAN - PAD) for (const di of [u < PAD ? -1 : 0, u >= SPAN - PAD ? 1 : 0]) for (const dj of [w < PAD ? -1 : 0, w >= SPAN - PAD ? 1 : 0]) if (di || dj) { let o = this.tiles.get(tag(i + di, j + dj)); if (!o && n) this.tiles.set(tag(i + di, j + dj), o = { i: i + di, j: j + dj, n: new Uint8Array(SPAN * SPAN), b: new Float32Array(SPAN * SPAN), count: 0 }); if (o) { o.stale = o.worn = true; this.marred.add(o); } }
   }
   /** Mọi đỉnh đang có đồi: f(ix, iz, số tầng, đất gốc). */
   each(f) { for (const t of this.tiles.values()) if (t.count) for (let q = 0; q < t.n.length; q++) if (t.n[q]) f(t.i * SPAN + (q % SPAN), t.j * SPAN + Math.floor(q / SPAN), t.n[q], t.b[q]); }
@@ -133,12 +137,12 @@ export class Mesa {
    * Viền của tầng k (đất gốc b) trong ô t: các khúc {p: [{x, y, nx, ny}…], loop}, đất nằm bên trái chiều đi. Khúc hở thì hai đầu nằm đúng trên cạnh ô.
    * Hai ô kề nhau tính trên cùng dữ liệu quanh cạnh chung nên điểm và hướng ở đó giống hệt nhau.
    */
-  outline(t, k, b) {
-    const x0 = t.i * SPAN, z0 = t.j * SPAN, L = SPAN + 2 * PAD + 3, on = new Uint8Array(L * L), c = new Float32Array(L * L);
-    let any = false;
-    for (let j = 0; j < L; j++) for (let i = 0; i < L; i++) { const e = this.get(x0 - PAD - 1 + i, z0 - PAD - 1 + j); if (e && e.n >= k && Math.abs(e.b - b) < 0.3) { on[j * L + i] = 1; any = true; } }
-    if (!any) return [];
-    for (let j = 1; j < L - 1; j++) for (let i = 1; i < L - 1; i++) { let s = 0; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) if (on[(j + v) * L + i + u]) s += W3[u + 1] * W3[v + 1]; c[j * L + i] = s / 16; }
+  outline(t, k, b, near = this.around(t)) {
+    const x0 = t.i * SPAN, z0 = t.j * SPAN, on = ON, c = COVER;
+    let any = false, all = true;
+    for (let q = 0; q < L * L; q++) if (on[q] = near.n[q] >= k && Math.abs(near.b[q] - b) < 0.3 ? 1 : 0) any = true; else all = false;
+    if (!any || all) return [];
+    for (let j = 1; j < L - 1; j++) for (let q = j * L + 1, e = q + L - 2; q < e; q++) c[q] = (on[q - L - 1] + on[q - L + 1] + on[q + L - 1] + on[q + L + 1] + 2 * (on[q - L] + on[q + L] + on[q - 1] + on[q + 1]) + 4 * on[q]) / 16;
     const next = new Map(), prev = new Map(), pts = new Map();
     const cut = (a, e) => {               // điểm viền cắt cạnh lưới giữa hai đỉnh a, e
       const lo = Math.min(a, e), hi = Math.max(a, e), id = lo * 2 + (hi - lo === 1 ? 0 : 1);
@@ -146,8 +150,9 @@ export class Mesa {
       return id;
     };
     for (let j = 1; j < L - 2; j++) for (let i = 1; i < L - 2; i++) {
-      const q = j * L + i, P = [q, q + 1, q + L + 1, q + L], h = P.map((a) => c[a] >= 0.5);
-      if (h[0] === h[1] && h[1] === h[2] && h[2] === h[3]) continue;
+      const q = j * L + i, in0 = c[q] >= 0.5;
+      if (in0 === c[q + 1] >= 0.5 && in0 === c[q + L] >= 0.5 && in0 === c[q + L + 1] >= 0.5) continue;
+      const P = [q, q + 1, q + L + 1, q + L], h = P.map((a) => c[a] >= 0.5);
       const out = [], into = [];
       for (let u = 0; u < 4; u++) { const v = (u + 1) % 4; if (h[u] !== h[v]) (h[u] ? out : into).push([u, cut(P[u], P[v])]); }
       // nối mỗi điểm ra với điểm vào kế tiếp theo vòng ô
@@ -165,18 +170,30 @@ export class Mesa {
   /** Viền mọi tầng trong ô: [{k, b, lines}], tính một lần cho tới khi đồi đổi. */
   tiersOf(t) {
     if (t.lines && !t.stale) return t.lines;
-    const base = [];      // các độ cao gốc và số tầng cao nhất quanh ô
-    for (let j = -PAD; j < SPAN + PAD; j++) for (let i = -PAD; i < SPAN + PAD; i++) {
-      if (i > 0 && j > 0 && i < SPAN - 1 && j < SPAN - 1 && !t.count) { i = SPAN - 2; continue; }
-      const n = this.n(t.i * SPAN + i, t.j * SPAN + j);
-      if (!n) continue;
-      const b = this.get(t.i * SPAN + i, t.j * SPAN + j).b, q = base.find((o) => Math.abs(o.b - b) < 0.3);
-      if (!q) base.push({ b, n }); else if (n > q.n) q.n = n;
+    const base = [], near = this.around(t);      // các độ cao gốc và số tầng cao nhất quanh ô
+    let was = null;
+    for (let j = 1; j < L - 2; j++) for (let q = j * L + 1, e = q + L - 3; q < e; q++) {
+      const n = near.n[q], b = near.b[q];
+      if (!n || (was && was.b === b && n <= was.n)) continue;
+      was = base.find((o) => Math.abs(o.b - b) < 0.3);
+      if (!was) base.push(was = { b, n }); else if (n > was.n) was.n = n;
     }
     t.lines = [];
-    for (const { b, n } of base) for (let k = 1; k <= n; k++) { const lines = this.outline(t, k, b), solid = !lines.length && this.solid(t, k, b); if (lines.length || solid) t.lines.push({ k, b, lines, solid }); }
-    t.stale = false; this.toss(t);
+    for (const { b, n } of base) for (let k = 1; k <= n; k++) { const lines = this.outline(t, k, b, near), solid = !lines.length && this.solid(t, k, b); if (lines.length || solid) t.lines.push({ k, b, lines, solid }); }
+    t.stale = false; t.worn = true;
     return t.lines;
+  }
+  /** Chép số tầng, đất gốc của ô t và quãng PAD + 1 quanh nó vào một mảng L x L (dùng chung, chỉ sống tới lần gọi sau). */
+  around(t) {
+    const W = PAD + 1;
+    AROUND.n.fill(0);
+    for (let dj = -1; dj < 2; dj++) for (let di = -1; di < 2; di++) {
+      const o = this.tiles.get(tag(t.i + di, t.j + dj));
+      if (!o?.count) continue;
+      const u0 = Math.max(0, W + di * SPAN), u1 = Math.min(L, W + (di + 1) * SPAN), from = u0 - W - di * SPAN;
+      for (let j = Math.max(0, W + dj * SPAN); j < Math.min(L, W + (dj + 1) * SPAN); j++) { const s = (j - W - dj * SPAN) * SPAN + from; AROUND.n.set(o.n.subarray(s, s + u1 - u0), j * L + u0); AROUND.b.set(o.b.subarray(s, s + u1 - u0), j * L + u0); }
+    }
+    return AROUND;
   }
   /** Không có viền nào chạy qua ô: cả ô nằm trong tầng k, hay nằm ngoài. */
   solid(t, k, b) { return this.cover(t.i * SPAN + SPAN / 2, t.j * SPAN + SPAN / 2, k, b) >= 0.5; }
@@ -197,19 +214,21 @@ export class Mesa {
   }
   texOf(n) { const m = this.world.d.meshes[n.mesh].surfs[0].mat; return this.world.d.materials[m >= 0 ? m : n.mo]?.tex; }
 
-  /** Đồi vừa đổi: các ô đang hiện dựng lại ngay, ô khác chờ stream(). */
+  /** Đồi vừa đổi: ô đang hiện giữ hình cũ tới khi stream() dựng xong hình mới, mỗi khung hình vài ô để kéo cọ không khựng. Ô vừa đổi lại thì xuống cuối hàng. */
   flush() {
     if (!this.dirty) return;
     this.dirty = false;
-    for (const t of this.tiles.values()) if (t.stale) { const was = t.near || t.far ? (t.near ? 'near' : 'far') : null; this.toss(t); t.lines = null; if (was) this.build(t, was); }
-    this.eye = null;
+    for (const t of this.marred) if (t.near || t.far || this.all) this.late.add(t);
+    this.marred.clear(); this.eye = null;
   }
   /** Đất dưới chân đồi vừa đổi cao độ trong khung (m): mặt đồi gập lại theo đất mới. */
-  fold(x0, z0, x1, z1) { for (const t of this.tiles.values()) if ((t.i + 1) * WIDE > x0 && t.i * WIDE < x1 && (t.j + 1) * WIDE > z0 && t.j * WIDE < z1) t.stale = this.dirty = true; }
-  toss(t, which = ['near', 'far']) { for (const w of which) if (t[w]) { for (const m of t[w].children) m.geometry.dispose(); this.group.remove(t[w]); t[w] = null; } }
+  fold(x0, z0, x1, z1) { for (const t of this.tiles.values()) if ((t.i + 1) * WIDE > x0 && t.i * WIDE < x1 && (t.j + 1) * WIDE > z0 && t.j * WIDE < z1) { t.worn = this.dirty = true; this.marred.add(t); } }
+  toss(t) { for (const w of ['near', 'far']) if (t[w]) { this.scrap(t[w]); t[w] = null; } this.late.delete(t); }
   /** Dựng ô t: 'near' đủ chi tiết, 'far' thô (vách phẳng, mặt cỏ, không có mép rủ). */
   build(t, how) {
-    const tiers = this.tiersOf(t), g = { wall: buf(), cap: buf(), lip: buf(), fringe: buf() }, mats = this.mats(), out = t[how] = new THREE.Group();
+    const tiers = this.tiersOf(t), old = [t.near, t.far];
+    this.late.delete(t); t.worn = false; t.near = t.far = null;
+    const g = { wall: buf(), cap: buf(), lip: buf(), fringe: buf() }, mats = this.mats(), out = t[how] = new THREE.Group();
     for (const q of tiers) this.tier(g, t, q, how === 'near');
     for (const [name, d] of Object.entries(g)) {
       if (!d.i.length) continue;
@@ -224,23 +243,27 @@ export class Mesa {
       out.add(m);
     }
     this.group.add(out);
+    for (const o of old) if (o) this.scrap(o);
   }
+  scrap(o) { for (const m of o.children) m.geometry.dispose(); this.group.remove(o); }
   gap(t, x, z) { return Math.hypot(Math.max(t.i * WIDE - x, 0, x - (t.i + 1) * WIDE), Math.max(t.j * WIDE - z, 0, z - (t.j + 1) * WIDE)); }
   /** Hiện ô t ở cỡ nào: dựng xong hình mới thì mới bỏ hình cũ. */
-  show(t, how) { if (!t[how] || t.stale) this.build(t, how); this.toss(t, [how === 'near' ? 'far' : 'near']); }
+  show(t, how) { if (!t[how] || t.worn) this.build(t, how); }
   /** Người xem đang ở p: dựng dần đồi quanh đó, ms: được dùng bao lâu; all: F2 nhìn từ trên cao, dựng thô cả bản đồ. Đồi sát bên thì dựng ngay. */
   stream(p, ms, all = false) {
     if (!this.eye || this.eye.all !== all || Math.hypot(p.x - this.eye.x, p.z - this.eye.z) > 6) {
-      this.eye = { x: p.x, z: p.z, all }; this.queue = [];
+      this.eye = { x: p.x, z: p.z, all }; this.all = all; this.queue = [];
       for (const t of this.tiles.values()) {
         const d = this.gap(t, p.x, p.z), how = d < CLOSE || (t.near && d < CLOSE + 24) ? 'near' : 'far';
         if (d > DROP && !all && this.wait.size) continue;
         if (d > DROP && !all) { if (t.lines) { this.toss(t); t.lines = null; } continue; }
-        if ((d < FAR || all) && !(t[how] && !t.stale)) this.queue.push([d, t, how]);
+        if ((d < FAR || all) && !this.late.has(t) && (!t[how] || t.worn)) this.queue.push([d, t, how]);
       }
       this.queue.sort((a, b) => b[0] - a[0]);
     }
-    for (const t0 = performance.now(); this.queue.length;) {
+    const t0 = performance.now();
+    for (const t of this.late) { this.build(t, this.gap(t, p.x, p.z) < CLOSE ? 'near' : 'far'); if (performance.now() - t0 > ms) break; }
+    while (this.queue.length) {
       const [d, t, how] = this.queue[this.queue.length - 1];
       if (d > 40 && performance.now() - t0 > ms) return;
       this.queue.pop(); this.show(t, how);
@@ -249,7 +272,7 @@ export class Mesa {
   /** Chụp bản đồ quanh (x, z) bán kính r: dựng thô những ô còn thiếu, trong ms mili giây. true: đủ cả rồi. who: ai đang chờ; còn người chờ thì chưa vứt ô ở xa, kẻo dựng mãi không xong. */
   ready(x, z, r, ms, who) {
     const t0 = performance.now();
-    for (const t of this.tiles.values()) if (!t.near && (!t.far || t.stale) && this.gap(t, x, z) < r) { if (performance.now() - t0 > ms) { this.wait.add(who); return false; } this.build(t, 'far'); }
+    for (const t of this.tiles.values()) if (((!t.near && !t.far) || t.worn) && this.gap(t, x, z) < r) { if (performance.now() - t0 > ms) { this.wait.add(who); return false; } this.build(t, t.near ? 'near' : 'far'); }
     this.wait.delete(who); this.eye = null;
     return true;
   }
@@ -306,14 +329,28 @@ export class Mesa {
     });
   }
 
+  /** Các ô ở hàng j viết thành đoạn như `hills` trong pack.js, để lưu từng hàng (draft.js). */
+  rowText(j) {
+    const row = [...this.tiles.values()].filter((t) => t.j === j && t.count).sort((a, b) => a.i - b.i), out = [];
+    for (let w = 0; w < SPAN; w++) {
+      let last = 1e9, n = 0, b = 0, head = 0;
+      for (const t of row) for (let u = 0, q = w * SPAN; u < SPAN; u++, q++) {
+        if (!t.n[q]) continue;
+        const ix = t.i * SPAN + u, y = Math.round(t.b[q] * 100);
+        if (ix === last + 1 && t.n[q] === n && y === b) out[head + 2]++; else { head = out.length; out.push(j * SPAN + w, ix, 1, n = t.n[q], b = y); }
+        last = ix;
+      }
+    }
+    return out.join();
+  }
   toJSON() { const out = []; this.each((ix, iz, n, b) => out.push(ix, iz, n, Math.round(b * 100))); return out; }
   /** a: [ix, iz, số tầng, đất gốc x 100] mỗi đỉnh; runs: [iz, ix, số đỉnh, số tầng, đất gốc x 100] mỗi đoạn. */
   load(a = [], runs = []) {
     for (const t of this.tiles.values()) this.toss(t);
-    this.tiles.clear(); this.size = 0;
+    this.tiles.clear(); this.late.clear(); this.size = 0;
     for (let i = 0; i + 3 < a.length; i += 4) this.put(a[i], a[i + 1], a[i + 2], a[i + 3] / 100);
     for (let i = 0; i + 4 < runs.length; i += 5) for (let n = 0; n < runs[i + 2]; n++) this.put(runs[i + 1] + n, runs[i], runs[i + 3], runs[i + 4] / 100);
-    this.eye = null; this.dirty = false;
+    this.marred.clear(); this.eye = null; this.dirty = false;      // vừa nạp: chưa ô nào hiện, stream() dựng dần từ gần ra xa
   }
 }
 

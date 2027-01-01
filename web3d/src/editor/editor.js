@@ -13,6 +13,7 @@ import { BEACH, FAR, SEA, shapeSea } from '../map/sea.js';
 import { SKIES } from '../map/weather.js';
 import { BARE, CELL, EDGE, REACH, SOILS, WATER, coat, cover, key, unkey } from '../map/terrain.js';
 import { MAX_TIERS } from '../map/mesa.js';
+import { MAKE, dropKey, hasKey, publish, setKey } from '../map/publish.js';
 import { BASE } from '../materials.js';
 import { FALL_W, fallReach, fallWidth, isFall, widen as widenFall } from '../map/falls.js';
 import { CATALOG, SINK } from './catalog.js';
@@ -37,6 +38,7 @@ const CSS = `
 .ed .tabs button { background: #221a13; border: 0; border-bottom: 2px solid #6d5330; padding: 10px 1px; cursor: pointer; white-space: nowrap; font-size: 12.5px; }
 .ed .tabs button.on { background: #4a3620; border-bottom-color: #e8b860; color: #ffe2a0; }
 .ed .body { flex: 1; overflow-y: auto; padding: 10px 12px; scrollbar-color: #6d5330 #17120e; }
+.ed .up { margin-bottom: 8px; } .ed .up .row { margin: 6px 0; } .ed .up input { width: 100%; box-sizing: border-box; background: #221a13; border: 1px solid #6d5330; padding: 6px 8px; user-select: text; }
 .ed h4 { margin: 12px 0 6px; font-size: 14px; color: #e8b860; font-weight: 600; }
 .ed h4:first-child { margin-top: 0; }
 .ed .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -233,8 +235,9 @@ export class Editor {
     };
     const r0 = h('div', 'row');
     btn(r0, 'Lưu (Ctrl+S)', () => this.saveNow()).classList.add('on');
+    this.web = h('div', 'up'); this.upBox();
     this.saved = h('div', 'note', 'Tự lưu sau mỗi thay đổi, nhưng chỉ trên máy và trình duyệt này. Sang máy khác: bấm "Tải bản đồ về", chép file sang rồi bấm "Mở file bản đồ".');
-    foot.append(time, sky, free, r0, r1, r2, this.file, this.saved);
+    foot.append(time, sky, free, r0, this.web, r1, r2, this.file, this.saved);
     side.append(tabs, this.body, foot);
     const bar = h('div', 'bar'); this.hint = h('span'); bar.appendChild(this.hint);
     this.msg = h('div', 'msg'); this.msg.appendChild(h('span'));
@@ -484,7 +487,9 @@ export class Editor {
     a.needsUpdate = true;
     line.visible = true;
   }
-  syncMarks() {
+  /** area: đất chỉ đổi trong khung này, vòng nào ở đó thì vẽ lại cho ôm đất; không thì dựng lại hết. */
+  syncMarks(area) {
+    if (area) { for (const { children: [, ring], userData: { s } } of this.marks.children) if (area.distanceToPoint(new THREE.Vector2(s.x, s.z)) <= s.r) this.drawRing(ring, s.x, s.y, s.z, s.r); return; }
     for (const m of this.marks.children) { m.children.forEach((c) => { c.geometry?.dispose(); c.material.map?.dispose(); c.material.dispose(); }); }
     this.marks.clear();
     for (const s of this.map.spawns) {
@@ -736,10 +741,11 @@ export class Editor {
     if (d.k === 'land' && (d.before.size || d.hills.size || d.peaks.length !== this.map.terrain.peaks.list.length)) {
       const T = this.map.terrain, after = new Map([...d.before.keys()].map((k) => [k, T.v.get(k) ?? null])), before = d.before, box = d.box.expandByScalar(1);
       const hillsBefore = d.hills, hillsAfter = new Map([...d.hills.keys()].map((k) => [k, T.mesa.get(...unkey(k)) ?? null]));
+      const fit = (moved) => { if (this.map.settle(box) || moved || d.thaw.length) this.map.rebuild(); this.syncMarks(box); };      // không vật nào nhúc nhích thì khỏi dựng lại va chạm
       const rockBefore = d.peaks, rockAfter = T.peaks.list.slice();
-      const put = (m, hills, rock) => { T.peaks.replace(rock); for (const [k, v] of m) T.set(...unkey(k), v); for (const [k, v] of hills) T.mesa.set(...unkey(k), v); T.flush(); this.map.settle(box); this.map.rebuild(); this.syncMarks(); this.selBoxSync(); };
+      const put = (m, hills, rock) => { T.peaks.replace(rock); for (const [k, v] of m) T.set(...unkey(k), v); for (const [k, v] of hills) T.mesa.set(...unkey(k), v); T.flush(); fit(); this.selBoxSync(); };
       this.run({ do: () => { for (const o of d.thaw) o.do(); put(after, hillsAfter, rockAfter); }, undo: () => { for (const o of d.thaw) o.undo(); put(before, hillsBefore, rockBefore); } }, true);
-      T.flush(); this.map.settle(box); this.map.rebuild(); this.syncMarks();
+      T.flush(); fit(d.moved);
     } else if (d.k === 'move' && d.moved) {
       const o = this.sel.o, a = d.start, b = { p: o.p, x: o.x, z: o.z, g: o.g, r: o.r }, put = (v) => { Object.assign(o, v); this.map.place(o); this.ride(d.riders, v); this.map.rebuild(); this.selBoxSync(); };
       if (d.op) { const op = d.op; this.run({ do: () => { op.do(); put(b); }, undo: () => { this.ride(d.riders, a); op.undo(); } }, true); } else this.run({ do: () => put(b), undo: () => put(a) }, true);
@@ -954,7 +960,9 @@ export class Editor {
   melt(x, z, r) {
     if (this.brush !== 'mesa' && this.brush !== 'cut') return [];
     const m = this.map, out = [], hit = (b) => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r;
-    const list = [...m.prefabs.ents.values()].filter((e) => e.hill && !m.prefabs.gone(e) && hit(e.box)).map((e) => ({ e })).concat(m.objects.filter((o) => o.pre.hill && hit(this.boxOf({ t: 'obj', o }))).map((o) => ({ o })));
+    // cả một nét chỉ lọc đồi có sẵn một lần; gỡ xong quả nào thì lọc lại
+    const d = this.drag?.k === 'land' ? this.drag : {}, all = d.pool ??= { ents: [...m.prefabs.ents.values()].filter((e) => e.hill), objs: m.objects.filter((o) => o.pre.hill) };
+    const list = all.ents.filter((e) => !m.prefabs.gone(e) && hit(e.box)).map((e) => ({ e })).concat(all.objs.filter((o) => hit(this.boxOf({ t: 'obj', o }))).map((o) => ({ o })));
     for (const s of list) {
       const h = m.hillGrid(s);
       if (!h.cells.some((c) => Math.hypot(c.ix * CELL - x, c.iz * CELL - z) <= r + CELL)) continue;
@@ -967,6 +975,7 @@ export class Editor {
         undo: () => { for (const o of trees) m.remove(o); if (s.e) m.restore(s.e.ref); else { m.objects.push(s.o); m.group.add(s.o.obj); } },
       };
       h.op.do();
+      d.pool = null;
       out.push(h);
     }
     return out;
@@ -975,7 +984,7 @@ export class Editor {
     const d = this.drag, M = this.map.terrain.mesa;
     for (const { b, cells, box, op } of list) {
       for (const { ix, iz, n } of cells) {
-        const k = key(ix, iz), e = M.v.get(k);
+        const k = key(ix, iz), e = M.get(ix, iz);
         if (e && e.n >= n) continue;
         if (!d.hills.has(k)) d.hills.set(k, e ?? null);
         M.set(ix, iz, { n, b });
@@ -1042,7 +1051,9 @@ export class Editor {
       d.box.expandByScalar(0.01);
     }
     T.flush(true);
-    if ((d.f = (d.f || 0) + 1) % 6 === 0) this.map.settle(d.box);
+    // vật đứng trên đất nhấp nhô theo: chỉ quanh chỗ vừa quét, và chỉ khi đất có đổi
+    (d.fresh ??= new THREE.Box2()).union(new THREE.Box2(new THREE.Vector2(Math.min(from.x, g.x) - R - 1, Math.min(from.z, g.z) - R - 1), new THREE.Vector2(Math.max(from.x, g.x) + R + 1, Math.max(from.z, g.z) + R + 1)));
+    if ((d.f = (d.f || 0) + 1) % 6 === 0 && ((b !== 'mesa' && b !== 'cut') || d.sink !== undefined || d.edits !== T.mesa.edits)) { d.edits = T.mesa.edits; if (this.map.settle(d.fresh)) d.moved = true; d.fresh = null; }
   }
 
   /** Biển: trong cọ là nước, quanh cọ là bãi cát dốc; shapeSea nặn lại đáy sau mỗi nét. */
@@ -1166,7 +1177,36 @@ export class Editor {
     else { this.saved.textContent = 'Chưa lưu được'; this.say('Trình duyệt không cho lưu. Hãy bấm "Tải bản đồ về" để giữ lại'); }
     return ok;
   }
-  async saveNow() { if (await this.store()) this.say('Đã lưu bản đồ trên máy này. Lần sau mở game vẫn còn'); }
+  /** Nút Lưu: cất trên máy này, có khoá GitHub thì đẩy luôn lên web chung. */
+  async saveNow() {
+    if (!await this.store()) return;
+    if (hasKey()) this.send(); else this.say('Đã lưu bản đồ trên máy này. Lần sau mở game vẫn còn');
+  }
+  async send(force = false) {
+    if (this.sending) { this.again = true; return; }      // đang đẩy dở: xong thì đẩy tiếp bản mới nhất
+    this.sending = true; this.upBox('Đang đẩy bản đồ lên web…');
+    let text, ask = false;
+    try { text = await publish(force) === 'trùng' ? 'Bản đồ trên web đã giống hệt bản này' : `Đã đẩy lên web lúc ${new Date().toTimeString().slice(0, 5)}. Vài phút nữa mọi người sẽ thấy`; this.say(text); } catch (e) {
+      console.warn('đẩy bản đồ', e);
+      ask = e.kind === 'khác bản'; text = e.kind ? e.message : 'Không đẩy được bản đồ lên web, bấm Lưu để thử lại';
+      if (e.dead) dropKey();
+      this.say(text);
+    }
+    this.sending = false; this.upBox(text, ask);
+    if (this.again) { this.again = false; if (!ask) this.send(); }
+  }
+  /** Khung "đẩy lên web" dưới nút Lưu. text: tình hình; ask: cần bấm thêm để ghi đè bản trên web. */
+  upBox(text, ask = false) {
+    const row = h('div', 'row'), add = (t, f) => { const b = h('button', '', t); b.onclick = f; row.appendChild(b); };
+    this.web.replaceChildren(h('div', 'note', text ?? (hasKey() ? 'Bấm Lưu là bản đồ tự lên web chung.' : 'Chưa tự đẩy lên web. Cần khoá GitHub, chỉ làm một lần.')), row);
+    if (this.sending) return;
+    if (ask) { add('Thay bản trên web', () => this.send(true)); add('Để sau', () => this.upBox()); return; }
+    if (hasKey()) { add('Bỏ khoá GitHub', () => { dropKey(); this.upBox(); }); return; }
+    const i = h('input'); i.onkeydown = i.onkeyup = (e) => e.stopPropagation(); Object.assign(i, { type: 'password', placeholder: 'Dán khoá GitHub vào đây', autocomplete: 'off' });
+    add('1. Tạo khoá', () => open(MAKE, '_blank', 'noopener'));
+    add('2. Dùng khoá', async () => { try { await setKey(i.value); this.upBox('Đã nhận khoá. Bấm Lưu để đẩy bản đồ lên web.'); } catch (e) { this.say(e.message); this.web.firstChild.textContent = e.message; } });
+    this.web.append(i);
+  }
   swap(data) {
     const old = JSON.parse(JSON.stringify(this.map)), set = (d) => { this.select(null); this.map.load(d); this.syncMarks(); this.spots.sync(); this.setTab(this.tab); };
     this.run({ do: () => set(data), undo: () => set(old) });

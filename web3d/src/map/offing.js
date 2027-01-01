@@ -9,7 +9,8 @@ import { FAR, SEA, seaBed, seaMaterial } from './sea.js';
  * Dùng như Map (khoá là key() của gridkey.js), nhưng cất theo từng mảng 16 x 16 đỉnh: cả triệu đỉnh mà nạp, dò vẫn nhanh. Một đoạn đỉnh giống nhau dùng chung một vật, nên không được sửa tại chỗ.
  */
 export class Verts {
-  constructor() { this.rows = new Array(1024).fill(null); this.size = 0; }
+  /** touched: các hàng mảng đổi từ lần lưu trước (draft.js). */
+  constructor() { this.rows = new Array(1024).fill(null); this.size = 0; this.touched = new Set(); }
   span(x0, x1, open) { this.x0 = x0 + COL; this.x1 = x1 + COL; this.open = open; return this; }
   /** Thêm biển tây: hàng mảng lưới cz thì từ mảng edge(cz) trở ra, trong các hàng c0 … c1. */
   beyond(edge, c0, c1) { this.c0 = c0 + ROW / 16; this.edge = Int32Array.from({ length: c1 - c0 + 1 }, (_, i) => edge(c0 + i) * 16 + COL); return this; }
@@ -25,13 +26,13 @@ export class Verts {
   set(k, e) {
     const row = this.rows[k >> 18] ??= new Array(1024).fill(null), p = row[(k >> 4) & 1023] ??= new Array(256).fill(undefined), i = ((k >> 10) & 240) | (k & 15);
     if (p[i] === undefined) this.size++;
-    p[i] = e;
+    p[i] = e; this.touched.add(k >> 18);
     return this;
   }
   delete(k) {
     const p = this.rows[k >> 18]?.[(k >> 4) & 1023], i = ((k >> 10) & 240) | (k & 15);
     if (!p || p[i] === undefined) return false;
-    p[i] = undefined; this.size--;
+    p[i] = undefined; this.size--; this.touched.add(k >> 18);
     return true;
   }
   /** Chép mọi đỉnh riêng của bảng o (bảng này đang trống). */

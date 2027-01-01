@@ -49,6 +49,7 @@ Từ Chương 5 trở đi.
 
 ## Tải nhanh
 - `npm run build` nén thêm sau khi dựng (`vite.config.js`): `tools/pack-map.mjs` trải sẵn mọi cảnh lên `ch1.json` rồi ghi `map/ch1.bin.gz` (game chỉ đọc file này; hỏng thì mới đọc `ch1.json`); `tools/slim.mjs` chuyển ảnh PNG sang WebP không mất nét, giữ nguyên tên `.png`. Cứ sửa `ch1.json` và ảnh PNG như thường.
+- Bấm Lưu trong F2, có khoá GitHub thì `src/map/publish.js` ghi thẳng bản đồ vào `main` thành `public/map/ch1.json.gz` (thay cho `ch1.json`), rồi trang tự dựng lại. Có `ch1.json.gz` thì muốn sửa bằng mã phải `gunzip` nó ra `ch1.json` trước (xoá file nén), hai file cùng có mặt thì lúc dựng báo lỗi. F2 thấy bản trên web đã đổi từ nơi khác thì hỏi trước khi ghi đè. Khoá chỉ nằm trong localStorage của trình duyệt người làm game.
 - Các bước trải cảnh, hợp nhất bản đồ cũ nằm ở `src/map/settle.js`. Thêm bước mới thì thêm cờ vào `DONE`, để bản nháp cũ cũng chạy qua một lần.
 - 5 thành phố dựng ngầm khi đã vào game (`Towns` trong `src/map/townsite.js`), mặt bằng tính ở `planWorker.js`. `towns.list` chỉ có nơi đã dựng xong, `towns.all` là đủ cả 5. Người chơi tới sát nơi chưa xong thì màn hình che lại chờ; F2 chờ đủ cả 5.
 - Bản đồ phím M chụp từng ô trong lúc chơi (`src/map/chart.js`), chụp xong cất trong IndexedDB để lần sau lấy ra ngay.
@@ -88,7 +89,7 @@ Từ Chương 5 trở đi.
 ## Chế độ xây dựng (F2)
 
 - Mở bằng F2 khi đang ở ngoài trời, F2 ở màn hình đầu, hoặc `?scene=chapter1&edit`. Mã ở `src/editor/` (giao diện) và `src/map/` (vật thể, địa hình, quái, lưu).
-- Bản đồ là JSON: bản nháp nằm trong IndexedDB `tdbm`/`map` (bản nháp cũ trong localStorage `tdbm_map_ch1` vẫn đọc được), bản đi kèm game là `public/map/ch1.json`. File người dùng tải về chép đè vào đó là thành bản đồ chung.
+- Bản đồ là JSON: bản nháp nằm trong IndexedDB `tdbm`/`map`, chia mảnh để mỗi lần lưu chỉ ghi phần vừa đổi (`src/map/draft.js`; sửa đất, đồi, cao độ phải đi qua `Verts.set`, `Mesa.put`, `relief.bake` thì mảnh đó mới được lưu). Bản nháp cũ là một chuỗi liền, trong IndexedDB hay localStorage `tdbm_map_ch1`, vẫn đọc được, bản đi kèm game là `public/map/ch1.json`. File người dùng tải về chép đè vào đó là thành bản đồ chung.
 - Vật có sẵn được gọi bằng vị trí (`vùng|x|y|z|số mảnh`), không theo tên nút, vì tên đổi mỗi lần nướng lại. Danh mục đặt được: `src/editor/catalog.js`.
 - Đồi là từng mảng cỏ phẳng, vách đứng, cao 1,4 m mỗi tầng (bằng một thềm làng), tối đa 6 tầng: `src/map/mesa.js`, lưu ở khoá `mesa`, và khoá `hills` (theo từng đoạn thẳng, gọn hơn) khi đóng gói. Đồi dựng theo ô 48 m: gần Kael dựng kỹ, ở xa dựng thô, xa nữa thì bỏ (`stream`); chụp bản đồ thì chờ `ready()`. Số tầng chọn bằng thanh "Đồi cao" (mặc định 1); tô lên đồi có sẵn thì đồi đổi về đúng số tầng đó. Suối, hồ và chất liệu mặt đất nằm ở `src/map/terrain.js`.
 - Suối, hồ: mỗi đỉnh nước có mực nước riêng (thanh "Nước thấp hơn bờ"). Nét suối mới gần nước có sẵn thì dốc dần về mực nước đó; cọ "Nâng hạ mực nước" chỉnh và cọ "Xoá sông" lấp được cả suối nướng sẵn. Lòng suối nướng sẵn đọc từ lưới `stream_water` và `ravine_ledges`.

@@ -50,6 +50,8 @@ export function coat(p, m, c) {
   return p.map((v, i) => (i === m ? c : v * k));
 }
 export { key, unkey };
+/** Bốn số của đỉnh e trong JSON, xem lay(). */
+export const vertex = (e) => [Math.round(e.d * 100), Math.round(e.b * 100), (e.w ? Math.round(e.s * 100) : -1) + (e.q === undefined ? 0 : 1000 * (1 + Math.round(e.q * 20))), e.p.reduce((n, v, i) => n + Math.round(v * 31) * 32 ** i, 0)];
 const isGround = ({ n }) => !/RockSpur/.test(n.path) && (!!n.faces || /ground_body/.test(n.path) || (n.box && n.box[1] <= 0.21 && Math.min(n.box[0], n.box[2]) >= 2.5));
 
 function rep(path) {
@@ -583,12 +585,13 @@ export class Terrain {
   }
 
   // ------------------------------------------------------------ lưu
-  toJSON() {
+  /** brief: bỏ danh sách đỉnh, draft.js cất riêng. */
+  toJSON(brief = false) {
     const a = [];
-    for (const [k, e] of this.v) { if (this.native.get(k) === e) continue; const [x, z] = unkey(k); a.push(x, z, Math.round(e.d * 100), Math.round(e.b * 100), (e.w ? Math.round(e.s * 100) : -1) + (e.q === undefined ? 0 : 1000 * (1 + Math.round(e.q * 20))), e.p.reduce((n, v, i) => n + Math.round(v * 31) * 32 ** i, 0)); }
+    if (!brief) for (const [k, e] of this.v) { if (this.native.get(k) === e) continue; const [x, z] = unkey(k); a.push(x, z, ...vertex(e)); }
     const rim = [];      // nén: [số hàng liền nhau, giá trị, …]
     for (let j = 0; j < this.rim.length; j++) { const q = this.rim[j] ?? -1; if (rim.length && rim[rim.length - 1] === q) rim[rim.length - 2]++; else rim.push(1, q); }
-    return { v: 2, m: 3, rim, a };
+    return { v: 2, m: 3, rim, ...(brief ? {} : { a }) };
   }
   /** Ghi n đỉnh giống nhau từ (ix, iz) trở đi, bốn số như trong JSON. Chỉ dùng lúc nạp: chưa đánh dấu mảng lưới cần dựng lại (spoil lo). */
   lay(ix, iz, n, d, b, w, p) {
