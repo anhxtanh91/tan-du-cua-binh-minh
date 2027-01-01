@@ -12,6 +12,8 @@ import { CATCH, FISH, RARITY, SKY_TEXT, caught, cm, hoursText, inBag, placesText
 import { CHART, DETAIL, chartAt, lookAt, lookAway } from '../map/chart.js';
 import { mirror } from '../engine/mirror.js';
 import { pad } from '../engine/gamepad.js';
+import { MOBILE } from '../engine/touch.js';
+import { LEVELS } from '../engine/quality.js';
 import { padHelp } from '../engine/padLabels.js';
 
 const TABS = [
@@ -29,6 +31,7 @@ const CONFIRM = {
   title: 'Về màn mở đầu? Tiến trình chưa lưu sẽ mất.\nF: đồng ý · Esc: huỷ',
 };
 const OPEN_SEA = '#519faa', ZOOM = 720, CLOSEST = 96, CROWD = 1200, NOOK = 520, MAP = [480, 252], METRE = CHART.k * 2;      // phím M phóng tới đâu; lăn chuột gần nhất tới đâu (96 điểm là 120 m); rộng hơn CROWD thì giấu tên xóm, hang ổ, rộng hơn NOOK thì giấu tên nhà, khu phố; số điểm một mét
+const LINE = MOBILE ? 15.25 : 11, SEEN = MOBILE ? 8 : 11;      // một dòng cao bao nhiêu, khung chứa mấy dòng; điện thoại thì dòng cao cho dễ chạm
 const OPT_KEY = 'tan-du-cua-binh-minh/options';
 
 /** Chỗ Kael trên bản đồ (map/chart.js); đang ở trong nhà thì chỉ vào giữa làng. */
@@ -53,7 +56,7 @@ const css = /* css */`
 #gm .pane { position: absolute; left: 130px; top: 22px; width: 224px; height: 224px; background: url(${BASE}ui/menu/parchment.png) 0 0 / 224px 224px; }
 #gm .pane .title { position: absolute; left: 14px; top: 6px; font-size: 10px; color: #452914; font-weight: 600; }
 #gm .rows { position: absolute; left: 10px; top: 26px; width: 204px; height: 122px; overflow: hidden; }
-#gm .row { height: 11px; line-height: 11px; padding: 0 0 0 10px; display: flex; font-size: 8px; color: #452914; cursor: pointer; }
+#gm .row { height: ${LINE}px; line-height: ${LINE}px; padding: 0 0 0 10px; display: flex; font-size: 8px; color: #452914; cursor: pointer; }
 #gm .row .a { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } #gm .row .b { color: #80331a; padding-right: 2px; }
 #gm .row .tag { width: 20px; margin: 1.5px 4px 1.5px 0; font-size: 6px; line-height: 8px; text-align: center; color: #fbe9bd; background: #80331a; border-radius: 1px; } #gm .row .tag.sub { background: #4d6b52; }
 #gm .row.sel { background: #cc94384d; } #gm .row.off, #gm .row.off .b { color: #8c7861; }
@@ -109,11 +112,11 @@ export class GameMenu {
     hud.ui.root.insertBefore(el, hud.ui.el.fade);
     this.$ = (s) => el.querySelector(s);
     this.tabs = [...el.querySelectorAll('.tab')];
-    this.tabs.forEach((d, i) => { d.onmouseenter = () => { if (this.focus === 'tabs' && this.tab !== i) { this.tab = i; this.row = 0; this.show(); } }; d.onclick = () => { this.tab = i; if (TABS[i][0] === 'map') { this.focus = 'tabs'; this.show(); } else this.enter(); }; });
+    this.tabs.forEach((d, i) => { if (!MOBILE) d.onmouseenter = () => { if (this.focus === 'tabs' && this.tab !== i) { this.tab = i; this.row = 0; this.show(); } }; d.onclick = () => { this.tab = i; if (TABS[i][0] === 'map') { this.focus = 'tabs'; this.show(); } else this.enter(); }; });
     el.oncontextmenu = (e) => { e.preventDefault(); this.back(); };
     for (const ev of ['mousedown', 'mouseup']) el.addEventListener(ev, (e) => e.stopPropagation());
     this.mapMouse(el);
-    this.opts = { volume: 80, fullscreen: false, minimap: true, rumble: true };
+    this.opts = { volume: 80, fullscreen: false, minimap: true, rumble: true, quality: 0 };
     try { Object.assign(this.opts, JSON.parse(localStorage.getItem(OPT_KEY) || '{}'), { fullscreen: false }); } catch { /* thiếu quyền lưu: dùng mặc định */ }
     this.apply();
   }
@@ -137,7 +140,7 @@ export class GameMenu {
     hand.style.display = this.focus === 'tabs' ? '' : 'none';
     hand.style.transform = `translate(${4 + bob}px, ${30 + this.tab * 21}px)`;
     rh.style.display = this.focus === 'pane' && this.rows.length && !this.rows[0].cell ? '' : 'none';
-    rh.style.transform = `translate(${3 + bob}px, ${27 + (this.row - this.top) * 11}px)`;
+    rh.style.transform = `translate(${3 + bob}px, ${27 + (LINE - 11) / 2 + (this.row - this.top) * LINE}px)`;
     this.$('.pin').style.transform = `scale(${1 + 0.08 * Math.sin(this.t * 4)})`;
   }
 
@@ -177,11 +180,14 @@ export class GameMenu {
         break;
       }
       case 'options': {
+        this.opts.fullscreen = !!document.fullscreenElement;
         const o = this.opts, tog = (k) => () => { o[k] = !o[k]; if (k === 'fullscreen') this.fullscreen(o[k]); this.apply(); };
-        out.push({ text: 'Âm lượng', right: o.volume + '%', desc: 'A / D: chỉnh', detail: 'Âm lượng chung của nhạc và tiếng động.', adjust: (d) => { o.volume = Math.min(100, Math.max(0, o.volume + d * 10)); this.apply(); } });
-        out.push({ text: 'Toàn màn hình', right: o.fullscreen ? 'Bật' : 'Tắt', desc: 'F: bật / tắt', detail: 'Phóng trò chơi ra toàn màn hình.', cb: tog('fullscreen'), adjust: tog('fullscreen') });
+        out.push({ text: 'Âm lượng', right: o.volume + '%', desc: MOBILE ? '◄ ►: chỉnh' : 'A / D: chỉnh', detail: 'Âm lượng chung của nhạc và tiếng động.', adjust: (d) => { o.volume = Math.min(100, Math.max(0, o.volume + d * 10)); this.apply(); } });
+        if (!document.documentElement.requestFullscreen) out.push({ text: 'Toàn màn hình', desc: 'Thêm game vào màn hình chính', detail: 'Trình duyệt này không cho game tự mở toàn màn hình. Trên iPhone: bấm Chia sẻ, chọn Thêm vào MH chính rồi mở game từ đó. Bản lưu cũ có thể không theo sang.' });
+        else out.push({ text: 'Toàn màn hình', right: o.fullscreen ? 'Bật' : 'Tắt', desc: 'F: bật / tắt', detail: 'Phóng trò chơi ra toàn màn hình.', cb: tog('fullscreen'), adjust: tog('fullscreen') });
         out.push({ text: 'Bản đồ nhỏ', right: o.minimap ? 'Bật' : 'Tắt', desc: 'F: bật / tắt', detail: 'Hiện bản đồ tròn ở góc màn hình khi chơi.', cb: tog('minimap'), adjust: tog('minimap') });
-        out.push({ text: 'Rung tay cầm', right: o.rumble ? 'Bật' : 'Tắt', desc: 'F: bật / tắt', detail: 'Tay cầm rung khi trúng đòn, khi mặt đất rung.', cb: tog('rumble'), adjust: tog('rumble') });
+        if (MOBILE) out.push({ text: 'Đồ hoạ', right: LEVELS[o.quality], desc: '◄ ►: đổi', detail: 'Tự động: máy chậm thì game tự giảm độ nét để chạy mượt hơn.', cb: () => this.setQuality(1), adjust: (d) => this.setQuality(d) });
+        out.push({ text: MOBILE ? 'Rung' : 'Rung tay cầm', right: o.rumble ? 'Bật' : 'Tắt', desc: 'F: bật / tắt', detail: `${MOBILE ? 'Điện thoại' : 'Tay cầm'} rung khi trúng đòn, khi mặt đất rung.`, cb: tog('rumble'), adjust: tog('rumble') });
         out.push({ text: 'Các nút tay cầm', desc: 'Cắm tay cầm, bấm một nút là dùng được', detail: padHelp() });
         break;
       }
@@ -246,8 +252,12 @@ export class GameMenu {
         if (r.tag) d.insertAdjacentHTML('afterbegin', `<span class="tag ${r.tag === 'phụ' ? 'sub' : ''}">${r.tag}</span>`);
         d.lastChild.textContent = r.right || '';
       }
-      d.onmouseenter = () => { if (this.focus === 'pane' && this.row !== i) { this.row = i; this.sel(); } };
-      d.onclick = () => { this.focus = 'pane'; this.row = i; this.sel(); this.activate(); };
+      if (!MOBILE) d.onmouseenter = () => { if (this.focus === 'pane' && this.row !== i) { this.row = i; this.sel(); } };
+      d.onclick = () => {
+        if (this.confirm) return;
+        const look = MOBILE && !(this.focus === 'pane' && this.row === i);      // điện thoại không có rê chuột: chạm lần đầu để đọc, chạm lần nữa mới dùng
+        this.focus = 'pane'; this.row = i; this.sel(); if (!look) this.activate();
+      };
       box.appendChild(d);
     });
     this.sel();
@@ -256,8 +266,8 @@ export class GameMenu {
     const id = TABS[this.tab][0], r = this.rows[this.row], pane = this.focus === 'pane' && r, set = (d, t, h) => { if (t !== null) this.$('.detail').textContent = t; this.$('.foot .d').textContent = d; this.$('.foot .h').textContent = h; };
     // danh sách dài hơn khung thì cuộn theo dòng đang chọn
     const grid = !!this.rows[0]?.cell;
-    this.top = grid ? 0 : Math.max(0, Math.min(this.row - 5, this.rows.length - 11));
-    this.$('.rows').scrollTop = this.top * 11;
+    this.top = grid ? 0 : Math.max(0, Math.min(this.row - (SEEN >> 1), this.rows.length - SEEN));
+    this.$('.rows').scrollTop = this.top * LINE;
     if (this.rows.length) [...this.$('.rows').children].forEach((d, i) => d.classList.toggle('sel', !!pane && i === this.row));
     this.$('.detail').classList.toggle('fish', !!(pane && r.fish));
     if (this.confirm) return set('Xác nhận', CONFIRM[this.confirm], 'F: Đồng ý   Esc: Huỷ');
@@ -399,11 +409,13 @@ export class GameMenu {
     if (this.visible) this.show();
   }
 
+  setQuality(d) { const n = LEVELS.length; this.opts.quality = (this.opts.quality + d + n) % n; this.apply(); }
   fullscreen(on) { try { (on ? document.documentElement.requestFullscreen() : document.exitFullscreen())?.catch?.(() => {}); } catch { /* trình duyệt không cho */ } }
   apply() {
     setVolume(this.opts.volume / 100);
     this.hud.minimap.visible = this.opts.minimap;
     pad.shake = this.opts.rumble;
+    this.hud.ui.game?.quality.choose(this.opts.quality);
     try { localStorage.setItem(OPT_KEY, JSON.stringify(this.opts)); } catch { /* thiếu quyền lưu */ }
   }
 }

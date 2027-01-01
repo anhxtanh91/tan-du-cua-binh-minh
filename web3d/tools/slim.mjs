@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 
 export async function slim(out) {
-  const files = readdirSync(out, { recursive: true }).filter((n) => /\.png$/i.test(n)).map((n) => join(out, n));
+  const files = readdirSync(out, { recursive: true }).filter((n) => /\.png$/i.test(n) && !/^app-icon/.test(n)).map((n) => join(out, n));
   let was = 0, now = 0;
   const work = async () => {
     for (let f; (f = files.pop());) {

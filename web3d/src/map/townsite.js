@@ -20,6 +20,7 @@ import { BENGIO } from '../bengio/bengio.js';
 import { DAWNLIGHT } from '../dawnlight/dawnlight.js';
 import { SYLVALEN } from '../sylvalen/sylvalen.js';
 import { mirror } from '../engine/mirror.js';
+import { MOBILE } from '../engine/touch.js';
 import { Aprons } from './apron.js';
 import { CELL as GRID } from './terrain.js';
 import { planOf } from './plans.js';
@@ -28,6 +29,7 @@ import { Loose } from './townEdit.js';
 
 const SIDE = -1;
 const SEE = 70, NEAR = 78;                   // nhìn xa về phía bắc; cách hàng rào hơn NEAR mét thì trấn không vẽ, dân đứng yên
+const AHEAD = 240;                          // điện thoại ít bộ nhớ: Kael còn cách một nơi chừng này mét thì mới dựng nơi ấy
 const LETTER = 'item_caelor_letter', PASS = 'item_dawnlight_pass';
 const LAMP = new THREE.Color('#ffc070');
 /** mine: phần mặt bằng mang vào bản đồ lớn, rừng xa hơn đã có bản đồ lo. strict: hỏi giấy ở cổng; rim: nền đất ra ngoài hàng rào mấy mét. */
@@ -276,6 +278,8 @@ export class Towns {
   get list() { return this.all.filter((t) => t.ready); }
   get ready() { return this.all.every((t) => t.ready); }
   get(id) { return this.all.find((t) => t.id === id); }
+  /** Nơi còn xa, bản di động chưa dựng vội. */
+  asleep(t) { const p = this.ch.host._player.position, g = t.group.position; return MOBILE && !t.ready && !this.rush && Math.hypot(Math.max(0, Math.abs(g.x - p.x) - t.A), Math.max(0, Math.abs(g.z - p.z) - t.B)) > AHEAD; }
   /** Lập mặt bằng trước ở luồng nền. */
   plot() { for (const t of this.all) t.plot(); }
   start(ch, towns) {
@@ -296,6 +300,7 @@ export class Towns {
     for (;;) {
       const p = this.ch.host._player.position, far = (t) => Math.hypot(t.group.position.x - p.x, t.group.position.z - p.z), t = this.all.filter((q) => !q.ready).sort((a, b) => far(a) - far(b))[0];
       if (!t) return;
+      if (this.asleep(t)) { await new Promise((r) => { this.wake = r; setTimeout(r, 1000); }); if (this.gone) return; continue; }
       for (let n = 0; ; n++) {
         try { await t.load(this.pace); break; } catch (e) { if (this.gone) return; if (n > 4) throw e; console.warn('tải lại', t.id, e); await new Promise((r) => setTimeout(r, 1500 * (n + 1))); }      // rớt mạng giữa chừng
       }
@@ -339,7 +344,7 @@ export class Towns {
   act() { return this.near?.act() ?? false; }
   survey(mid, min) { for (const t of this.list) t.survey(mid, min); }
   /** Khung w x h mét (nửa cạnh) quanh (x, z) có dính nơi nào chưa dựng xong không. */
-  missing(x, z, w, h) { return this.all.some((t) => !t.ready && Math.abs(x - t.group.position.x) < t.A + 80 + w && Math.abs(z - t.group.position.z) < t.B + 80 + h); }
+  missing(x, z, w, h) { return this.all.some((t) => !t.ready && !this.asleep(t) && Math.abs(x - t.group.position.x) < t.A + 80 + w && Math.abs(z - t.group.position.z) < t.B + 80 + h); }
   showIn(...a) { for (const t of this.list) t.showIn(...a); }
   light(...a) { for (const t of this.list) t.light(...a); }
   dispose() { this.gone = true; for (const t of this.list) t.dispose(); }

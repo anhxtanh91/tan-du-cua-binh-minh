@@ -1,4 +1,5 @@
 // Bảng ở xưởng đóng tàu, cùng khung với menu game (ch1/gameMenu.js): thẻ gỗ bên trái chọn tàu, tờ giấy da giữa màn là việc làm được, cột phải là chỉ số tàu và linh kiện.
+import { MOBILE } from '../engine/touch.js';
 import { tree } from '../ch1/gd.js';
 import { menuCss } from '../ch1/gameMenu.js';
 import { SaveManager } from '../ch1/saveManager.js';
@@ -62,7 +63,7 @@ export class YardPanel {
     this.tabs.forEach((d, i) => { d.classList.toggle('sel', i === this.ship); d.firstChild.src = `${U}tab${i === this.ship ? '_sel' : ''}.png`; const k = SHIPS[i]; if (k) d.querySelector('.own').textContent = k.id === cur ? 'đang dùng' : y.own(k.id) ? 'đã có' : `${k.price} v`; });
     this.$('.gold').textContent = `${SaveManager.gold()} Vàng`; this.$('.title').textContent = `Tàu ${q.name}`;
     this.$('.rows').innerHTML = list.map((l, i) => `${i && l.up === undefined && list[i - 1].up ? '<div class="cut"></div>' : ''}<div class="row ${i === this.row ? 'sel' : ''} ${l.on ? 'can' : 'off'}" data-i="${i}">${l.html}</div>`).join('');
-    for (const d of this.el.querySelectorAll('.row')) { d.onmouseenter = () => { if (this.row !== +d.dataset.i) { this.row = +d.dataset.i; this.said = ''; this.draw(); } }; d.onclick = () => this.act(); }
+    for (const d of this.el.querySelectorAll('.row')) { const look = () => { if (this.row !== +d.dataset.i) { this.row = +d.dataset.i; this.said = ''; this.draw(); } }; if (!MOBILE) d.onmouseenter = look; d.onclick = () => { if (MOBILE && this.row !== +d.dataset.i) look(); else this.act(); }; }
     const l = list[this.row], next = l?.up && up[l.up.id] < l.up.tiers.length ? fitted(q, { ...up, [l.up.id]: up[l.up.id] + 1 }) : f, left = own ? y.hp(q.id) : 1;
     this.$('.detail').innerHTML = l?.note ?? ''; this.$('.foot .d').textContent = this.said || (l?.say || (l?.on ? (l.up ? 'F: Lắp vào tàu' : '') : ''));
     const kv = [['Máu tàu', `${Math.round(f.hp * left)}/${f.hp}`, next.hp - f.hp], ['Sát thương', num(f.dmg), next.dmg - f.dmg], ['Số đạn', `${f.guns} viên`, next.guns - f.guns], ['Tốc độ', num(f.speed), next.speed - f.speed]];
