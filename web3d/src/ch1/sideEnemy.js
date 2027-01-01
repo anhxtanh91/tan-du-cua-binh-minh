@@ -8,6 +8,12 @@ import {
 import { SaveManager } from './saveManager.js';
 import { MOBS, mobCfg } from '../map/mobs.js';
 
+const ATK_SHEETS = new Set([
+  'wolf_grey', 'wolf_silver', 'wolf', 'ghost', 'slime', 'coral', 'thrall', 'knight',
+  'ranger', 'vex', 'smith', 'guard2', 'guard', 'guard1', 'iron_guard', 'porter', 'traitor',
+  'hild', 'thrain', 'aelion', 'seraphina',
+]);
+
 export class SideEnemy extends Node3D {
   died = new Signal();
   host = null;
@@ -34,6 +40,8 @@ export class SideEnemy extends Node3D {
   dead = false;
   _dying = 0;
   _spr = null;
+  _base_tex = null;
+  _atk_tex = null;
   _bar = new Dict();
   _atk_cd = 1;
   _windup = 0;
@@ -76,6 +84,11 @@ export class SideEnemy extends Node3D {
     this._spr = new Sprite3D();
     if (this.sheet_path !== '' && $t(ResourceLoader.exists(this.sheet_path))) {
       this._spr.texture = load(this.sheet_path);
+    }
+    this._base_tex = this._spr.texture;
+    const sm = this.sheet_path.match(/\/([^/]+)\.png$/);
+    if (this.rows <= 16 && sm && ATK_SHEETS.has(sm[1])) {
+      this._atk_tex = load(`res://assets/anim8/atk/${sm[1]}.png`);
     }
     this._spr.hframes = 12;
     this._spr.vframes = this.rows;
@@ -218,8 +231,9 @@ export class SideEnemy extends Node3D {
       }
     } else if (this._windup > 0) {
       this._windup -= delta;
-      // loài có hình ra đòn riêng thì chỉ hơi ửng đỏ
-      col = this.rows > 16 ? new Color(this.tint.r * 1.06, this.tint.g * 0.94, this.tint.b * 0.92) : new Color(this.tint.r * 1.5, this.tint.g * 0.75, this.tint.b * 0.7);
+      // loài có hình ra đòn riêng (24 hàng hoặc tờ atk xương) thì chỉ hơi ửng đỏ
+      const hasAtk = this.rows > 16 || this._atk_tex != null;
+      col = hasAtk ? new Color(this.tint.r * 1.06, this.tint.g * 0.94, this.tint.b * 0.92) : new Color(this.tint.r * 1.5, this.tint.g * 0.75, this.tint.b * 0.7);
       if (this.hit != null) {
         this._take_aim(me, pp, to_p);
       }
@@ -228,7 +242,7 @@ export class SideEnemy extends Node3D {
         this._release(me, pp, dist);
         this._atk_cd = this.cd_base * (this._rage > 0 ? 0.6 : 1);
       } else if (this._windup <= 0) {
-        this._strike = this.rows > 16 ? 0.4 : 0.25;
+        this._strike = hasAtk ? 0.4 : 0.25;
         this._back = this.skit;
         let v2 = dist > 0.01 ? to_p.normalized() : new Vector2(0, 1);
         this.host._spawn_slash_fx_3d(me, v2, this.host._slash_crimson_tex, new Color(1.45, 0.70, 0.78, 1), 2.4, -34, 24, new Color(1, 0.32, 0.36));
@@ -280,11 +294,17 @@ export class SideEnemy extends Node3D {
     if (this.sheet_path === '') {
       this._spr.position.y = 0.1 * Math.sin(this._anim);
       this._spr.scale.y = 1 + 0.09 * Math.sin(4 * this._anim);
-    } else if (this.rows > 16 && (this._windup > 0 || this._strike > 0)) {
+    } else if ((this.rows > 16 || this._atk_tex != null) && (this._windup > 0 || this._strike > 0)) {
       let f = this._windup > 0 ? Math.min(6, $int((1 - this._windup / this.windup_t) * 9)) : this.hit?.kind === 'húc' ? (this._rush > 0 ? 7 + ($int(this._rush * 13) % 4) : 11) : 7 + Math.min(4, $int((1 - this._strike / 0.4) * 5));
       this._spr.flip_h = false;
-      this._spr.frame_coords = new Vector2i(f, this._dir + 16);
+      if (this.rows > 16) {
+        this._spr.frame_coords = new Vector2i(f, this._dir + 16);
+      } else {
+        if (this._spr.texture !== this._atk_tex) { this._spr.texture = this._atk_tex; this._spr.vframes = 8; }
+        this._spr.frame_coords = new Vector2i(f, this._dir);
+      }
     } else {
+      if (this._atk_tex != null && this._spr.texture !== this._base_tex) { this._spr.texture = this._base_tex; this._spr.vframes = this.rows; }
       this._spr.flip_h = false;
       this._spr.frame_coords = new Vector2i($int(this._anim) % 12, this._dir + (moving || this.disguise > 0 ? 8 : 0));
     }

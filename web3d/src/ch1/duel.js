@@ -23,11 +23,13 @@ function body(who) {
  */
 export async function duel(h, who, { name, hp = 100, dmg = 10, speed = 2.6, toast = `${name} lao vào đánh Kael!`, hit = null, windup = 0.5, cd = 1.35, stay = false }) {
   const side = h._side, b = body(who), start = b.at(), kael = h._player.position.copy(), zone = h._cur_zone, o = h.ZONE_OFFSETS[zone], lock = h._cinematic_lock, ph = h.map.physics;
+  const sheet = who.sheet ? `res://assets/anim8/${who.sheet}.png` : '';
   const node = side._spawn_enemy(zone, 'đấu tay đôi', new Dict({
-    display_name: name, max_hp: hp, dmg, speed, hit, windup_t: windup, cd_base: cd, gold_drop: 0, aggro: 60, leash: 60, yields: true, scares: 0,
+    display_name: name, ...(sheet ? { sheet_path: sheet } : {}), max_hp: hp, dmg, speed, hit, windup_t: windup, cd_base: cd, gold_drop: 0, aggro: 60, leash: 60, yields: true, scares: 0,
     px: b.spr.pixel_size, tint: b.spr.modulate.copy(), bar_color: new Color(0.9, 0.62, 0.3), bounds: new Rect2(start.x - o.x - 9, start.z - o.z - 9, 18, 18),
   }), new Vector3(start.x - o.x, start.y - o.y, start.z - o.z)), row = side._enemies.at(-1);
-  node._spr.texture = b.spr.texture; node._spr.offset = b.spr.offset; node._dir = who.dir ?? 0;
+  if (!sheet) { node._spr.texture = b.spr.texture; node._base_tex = b.spr.texture; }
+  node._spr.offset = b.spr.offset; node._dir = who.dir ?? 0;
   /** Chỗ đứng được: không trong tường, không ra khỏi sàn, không rơi xuống nước. */
   const solid = (p) => {
     const y = ph.groundAt(p.x, p.z, p.y + 0.4, 1.4), keep = ph.curY; if (y === null || y < start.y - 1.2) return null;
