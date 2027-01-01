@@ -38,7 +38,8 @@ export class Carpet {
   /** Ô nào nhấp nhô: 0 phẳng, 1 dốc êm, 2 có vách. */
   survey() {
     this.kind = new Uint8Array(this.nx * this.nz); this.version = relief.version;
-    if (relief.on) for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) {
+    // hỏi relief.f chứ không hỏi relief.on: Kael đang trong nhà thì độ cao tạm tắt, mà bảng này còn dùng tiếp lúc ra ngoài
+    if (relief.f) for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) {
       this.kind[j * this.nx + i] = relief.rough(this.x0 + i * SIZE, this.z0 + j * SIZE, SIZE);
     }
   }

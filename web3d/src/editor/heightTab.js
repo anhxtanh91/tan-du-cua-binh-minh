@@ -90,7 +90,7 @@ export class HeightTab {
   }
   settle(box) {
     const m = this.ed.map;
-    relief.bake(box);
+    relief.bake(box); m.footing();
     for (const o of carve(m.objects)) m.place(o);
     m.terrain.mesa.fold(...box); m.terrain.flush();      // mặt đồi đắp gập lại theo vách mới
     m.relaid = performance.now() + 300; m.flora.clear();

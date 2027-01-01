@@ -40,7 +40,8 @@ const read = (F, E, U, V, w, h, s, x, z) => {
   const u = clamp((x - X0) / s, 0, w - 1.001), c = clamp((z - Z0) / s, 0, h - 1.001), i = Math.floor(u), j = Math.floor(c), a = u - i, b = c - j, k = j * w + i;
   const p = (1 - a) * (1 - b), q = a * (1 - b), r = (1 - a) * b, t = a * b;
   const mix = (A) => A[k] * p + A[k + 1] * q + A[k + w] * r + A[k + w + 1] * t;
-  return height(mix(F), mix(E), mix(U), mix(V));
+  const f = mix(F), m = Math.round(f);      // bốn nút cùng bậc mà cộng lại ra 2,9999999 thì là bậc 3, không phải mép trên của bậc 2
+  return height(Math.abs(f - m) < 1e-4 ? m : f, mix(E), mix(U), mix(V));
 };
 
 class Relief {
@@ -51,6 +52,8 @@ class Relief {
     this.views = [];
     /** Lối leo đang khoét: khung [x0, z0, x1, z1] và hàm (x, z) => độ cao, hoặc null ở ngoài lối. */
     this.cuts = [];
+    /** Nền phẳng dưới các thành phố (footing.js): khung box, nút mid làm mẫu, và nodes [i, j, w, y]: nút lưới chạy, 0 theo mẫu..1 theo đất sẵn có, độ cao phải đạt. */
+    this.plates = [];
     this.data = new Uint16Array(4);
     const t = this.tex = new THREE.DataTexture(this.data, 1, 1, THREE.RGBAFormat, THREE.HalfFloatType);
     t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
@@ -89,6 +92,7 @@ class Relief {
       const k = j * W2 + i, a = (j >> 1) * W + (i >> 1), r = i & 1, d = j & 1 ? W : 0;
       f[k] = (F[a] + F[a + r] + F[a + d] + F[a + r + d]) / 4; e[k] = (E[a] + E[a + r] + E[a + d] + E[a + r + d]) / 4; u[k] = (U[a] + U[a + r] + U[a + d] + U[a + r + d]) / 4; v[k] = (V[a] + V[a + r] + V[a + d] + V[a + r + d]) / 4;
     }
+    for (const p of this.plates) this.pave(p, i0, i1, j0, j1);
     for (const { box: [a, b, c, d], at } of this.cuts) {
       const on = [];
       for (let j = Math.max(j0, 2, Math.ceil((b - Z0) / FINE)); j <= Math.min(j1, H2 - 3, (d - Z0) / FINE); j++) for (let i = Math.max(i0, 2, Math.ceil((a - X0) / FINE)); i <= Math.min(i1, W2 - 3, (c - X0) / FINE); i++) {
@@ -107,6 +111,17 @@ class Relief {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * W2 + i, q = k * 4; data[q] = half(f[k]); data[q + 1] = half(e[k]); data[q + 2] = half(u[k]); data[q + 3] = half(v[k]); }
     this.tex.needsUpdate = true; this.version++;
   }
+  /** Kê nền một thành phố: cả nền chung một bộ số phẳng lì, ra ngoài tường thì pha dần sang bộ số của đất ở đó. Bù u và v cùng một lượng thì hai nút kề nhau không sinh gờ ở giữa. */
+  pave({ mid: [mi, mj], nodes }, i0, i1, j0, j1) {
+    const { f, e, u, v, F, U, V } = this, m = (mj >> 1) * W + (mi >> 1), f0 = Math.round(F[m]), u0 = U[m], v0 = V[m];
+    for (const [i, j, w, y] of nodes) {
+      if (i < i0 || i > i1 || j < j0 || j > j1) continue;
+      const k = j * W2 + i;
+      f[k] = f0 + (f[k] - f0) * w; e[k] = 0.5 + (e[k] - 0.5) * w * w; u[k] = u0 + (u[k] - u0) * w; v[k] = v0 + (v[k] - v0) * w;
+      const d = y - height(f[k], e[k], u[k], v[k]);
+      u[k] += d; v[k] += d;
+    }
+  }
   /** Độ cao mặt đất tại (x, z), m. */
   h(x, z) { return this.at[1] ? read(this.f, this.e, this.u, this.v, W2, H2, FINE, x, z) : 0; }
   /** Như h() nhưng chưa khoét lối leo. */
@@ -116,8 +131,27 @@ class Relief {
     const { F, E, U, V } = this, i0 = clamp(Math.floor((x - X0) / STEP), 0, W - 1), i1 = clamp(Math.ceil((x + s - X0) / STEP), 0, W - 1), j0 = clamp(Math.floor((z - Z0) / STEP), 0, H - 1), j1 = clamp(Math.ceil((z + s - Z0) / STEP), 0, H - 1);
     let f0 = 1e9, f1 = -1e9, u0 = 1e9, u1 = -1e9, e = 1, top = 0;
     for (let j = j0; j <= j1; j++) for (let k = j * W + i0; k <= j * W + i1; k++) { const f = F[k], u = U[k]; if (f < f0) f0 = f; if (f > f1) f1 = f; const v = V[k]; if (u < u0) u0 = u; if (v < u0) u0 = v; if (u > u1) u1 = u; if (v > u1) u1 = v; if (E[k] < e) e = E[k]; if (E[k] > top) top = E[k]; }
-    if (f1 - f0 < 0.004 && u1 - u0 < 0.004) return 0;
+    if (f1 - f0 < 0.004 && u1 - u0 < 0.004) return this.paved(x, z, s) ? 1 : 0;
     return top > 0.55 || (Math.floor(f0 - 0.5) !== Math.floor(f1 - 0.5) && e < 0.3) || this.cuts.some(({ box: b }) => b[2] > x && b[0] < x + s && b[3] > z && b[1] < z + s) ? 2 : 1;
+  }
+  /** Nền thành phố (plates) có đổi độ cao trong ô vuông cạnh s góc (x, z) không. */
+  paved(x, z, s) {
+    const i0 = Math.floor((x - X0) / 8), i1 = Math.floor((x + s - X0) / 8), j0 = Math.floor((z - Z0) / 8), j1 = Math.floor((z + s - Z0) / 8);
+    return this.plates.some(({ box: b, moved }) => { if (b[2] > x && b[0] < x + s && b[3] > z && b[1] < z + s) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (moved.has(j * 65536 + i)) return true; return false; });
+  }
+  /** Ô lưới chạy (cạnh FINE, góc (x, z)) cong tới mức bốn góc không tả đủ: có khấc hay mép dốc chạy qua. Tính cả khi độ cao đang tạm tắt. */
+  bent(x, z) {
+    if (!this.f) return false;
+    const h = (a, b) => read(this.f, this.e, this.u, this.v, W2, H2, FINE, x + a * FINE, z + b * FINE), c = [h(0, 0), h(1, 0), h(0, 1), h(1, 1)];
+    for (const a of [0.25, 0.5, 0.75]) for (const b of [0.25, 0.5, 0.75]) if (Math.abs(h(a, b) - (1 - b) * ((1 - a) * c[0] + a * c[1]) - b * ((1 - a) * c[2] + a * c[3])) > 0.02) return true;
+    return false;
+  }
+  /** Ô vuông cạnh s góc (x, z) phẳng lì trên một độ cao. Tính cả khi độ cao đang tạm tắt. */
+  even(x, z, s) {
+    if (!this.f) return true;
+    const h = (a, b) => read(this.f, this.e, this.u, this.v, W2, H2, FINE, a, b), y = h(x, z);
+    for (let b = 0; b <= s; b += FINE) for (let a = 0; a <= s; a += FINE) if (Math.abs(h(x + a, z + b) - y) > 0.01) return false;
+    return true;
   }
   slope(x, z, r = 0.3) { return Math.hypot(this.h(x + r, z) - this.h(x - r, z), this.h(x, z + r) - this.h(x, z - r)) / (2 * r); }
   /** Đi theo hướng (dx, dz) thì đang lên dốc (dương) hay xuống dốc (âm) bao nhiêu mét mỗi mét. */

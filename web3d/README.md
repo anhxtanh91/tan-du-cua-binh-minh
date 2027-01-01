@@ -77,6 +77,8 @@ Từ Chương 5 trở đi.
 - Các mỏm ngắm cảnh (`src/map/summits.js`): mỗi mỏm có một việc để lên, chẳng hạn mở khoá các biển gỗ dịch chuyển nhìn thấy từ trên đó, hay lấy đồ. Hải đăng Chương 2 (`xây:hải đăng lớn`, cao 24 m) đứng trên vách sát biển; cổng, bệ đá, người quanh chân tháp lùi ra theo `Chapter2.wide`. Không nhiệm vụ nào bắt phải leo mỏm.
 - F2, tab "Cao độ" (`src/editor/heightTab.js`): nâng, hạ, san bằng, dựng vách, làm thoải, tính theo tầng.
 - Máy quay ngẩng lên khi có vách ngay phía nam Kael (`Chapter1.rise`). Vách quay lưng về máy quay thì vẽ như cỏ (`bend_away`). Vách đứng của đất có ở các mỏm ngắm cảnh và mọi khấc.
+- Nền thành phố (`src/map/footing.js`): trong tường thì san về một cốt, ngoài tường vuốt êm 14 m. Chỉ tính lúc trải độ cao (`relief.plates`), bản đồ lưu không đổi, dời phố đi thì đất cũ trở lại. Thêm thành phố mới vào `PLANS` là tự có nền.
+- Tấm phẳng lớn phải chia nhỏ mới uốn theo đất: lưới độ cao 2 m, chỗ có khấc thì 0,5 m (`relief.bent`). Ô to hơn thì đất bên dưới chui lên, hoặc góc tấm bị kéo theo đồi ở xa. Kael trong nhà thì `relief.on` tắt: thứ tính một lần rồi giữ lại phải hỏi `relief.f`.
 - Vật mới: vật cứng được nâng nguyên khối theo chỗ đặt, còn tấm trải (đường, rào, bóng) uốn theo đất. Thử vật mới trên một sườn dốc trước khi dùng rộng.
 
 ### Chi tiết trên đồi, vách

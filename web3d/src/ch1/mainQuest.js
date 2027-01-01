@@ -149,6 +149,10 @@ export class MainQuest extends GdObject {
     this._slope_shape.size = new Vector3(len, 0.3, 1.6);
     r.position = new Vector3(mid.x, mid.y - 0.28, mid.z);
     r.scale = new Vector3(len / 6.4, 1, 1);
+    this._seat_herb(top);
+  }
+  /** Bông hoa đứng trên mặt gờ đá đang có, kể cả lúc khúc gỗ chưa được đẩy. */
+  _seat_herb(top = this._ramp_line().top) {
     const herb = this.h._zone_refs.cliff.herb;
     herb.position = new Vector3(herb.position.x, top + 0.13, herb.position.z);
   }
@@ -859,7 +863,7 @@ export class MainQuest extends GdObject {
     if (this._wrath.length && !this._falling && this.h._p_hp <= 1 && this.h._cur_zone === 'crypt_f1') this._wrath_down();
     this._tick_hood(delta);
     this._tick_ledger();
-    if (this._slope && (this._fit_t = (this._fit_t ?? 0) - delta) < 0) { this._fit_t = 1; if (this.h._cur_zone === 'cliff') this._fit_ramp(); }
+    if ((this._fit_t = (this._fit_t ?? 0) - delta) < 0) { this._fit_t = 1; if (this.h._cur_zone === 'cliff') { if (this._slope) this._fit_ramp(); else this._seat_herb(); } }
     // Bông hoa giữa trưa: khép nụ ngoài giờ, nở bung lúc giữa trưa
     if (this.h._cur_zone === 'woods') {
       let herbs = this.h._zone_refs.woods.herbs;

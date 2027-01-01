@@ -33,6 +33,7 @@ import { onTrail } from './turn.js';
 import { stableYard } from '../horse/data.js';
 import { quiet } from '../ch1/wildBoss.js';
 import { MOBS, mobCfg } from './mobs.js';
+import { bed } from './footing.js';
 
 const spot2 = (p) => `${Math.floor(p.x / 2)},${Math.floor(p.z / 2)}`;
 /** Mặt sàn của mẫu vươn xa gốc nhất bao nhiêu: đứng ngoài tầm đó thì khỏi dò (deckAt). */
@@ -99,6 +100,8 @@ export class WorldMap {
   }
 
   // ------------------------------------------------------------ dữ liệu
+  /** San nền dưới các thành phố theo chỗ đang đứng (làng trên mặt biển thì không có nền). */
+  footing() { bed(this.towns.filter((t) => !PLANS[t.id].bay).map((t) => ({ ...PLANS[t.id], x: t.x, z: t.z })), this.terrain); }
   load(d = {}) {
     if (this.draft) this.draft.fresh = true;
     d = settleMap(d, plain);
@@ -126,6 +129,7 @@ export class WorldMap {
     for (const m of d.mend ?? []) this.mend(m);
     for (const t of this.towns) if (PLANS[t.id].shore) fitShore(T, t, PLANS[t.id], home(t));
     T.hold = false; T.flush(); T.hazy = false;
+    this.footing();
     if (this.loaded) T.clearHaze();      // nạp lại trong F2: đang nhìn từ trên cao
     this.loaded = true;
     for (const o of d.objects || []) this.add({ ...o });
