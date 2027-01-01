@@ -161,9 +161,18 @@ export async function buildGround(scene, plan, opt = {}) {
     const pos = [], ix = [], hs = [];
     for (const z of zs) for (const x of xs) { const h = (site.level ?? height)(x, z); hs.push(h); if (h !== hs[0]) flat = false; if (wet && plan.ground[Math.min(NZ - 1, Math.max(0, Math.floor((z - WORLD.z0) / CELL))) * NX + Math.min(NX - 1, Math.max(0, Math.floor((x - WORLD.x0) / CELL)))] !== G.nước) wet = false; }
     if (wet && !site.water) continue;
-    if (flat) { xs = [x0, x0 + CHUNK]; zs = [z0, z0 + CHUNK]; }
-    const n = xs.length;
-    zs.forEach((z, j) => xs.forEach((x, i) => { pos.push(x, flat ? hs[0] : hs[j * n + i], z); if (i < n - 1 && j < zs.length - 1) { const k = j * n + i; ix.push(k, k + n, k + 1, k + 1, k + n, k + n + 1); } }));
+    // trên bản đồ lớn mặt phố uốn theo cao thấp của đất: chia 2 m như lưới độ cao, ô to quá thì đất bên dưới chui lên; mảng nằm gọn trong tường thì nền đã san phẳng (footing.js), một ô là đủ
+    if (flat) { const n = opt.rim && !opt.even?.(x0, z0, CHUNK) ? CHUNK / 2 : 1, step = (a) => Array.from({ length: n + 1 }, (_, i) => a + (i * CHUNK) / n); xs = step(x0); zs = step(z0); }
+    const n = xs.length, quad = (k, n) => ix.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
+    zs.forEach((z, j) => xs.forEach((x, i) => {
+      pos.push(x, flat ? hs[0] : hs[j * n + i], z);
+      if (i < n - 1 && j < zs.length - 1) quad(j * n + i, n);
+    }));
+    // ô có khấc hay mép dốc chạy qua thì chia 0,5 m trùng với lưới của tấm cỏ và nhấc lên 12 cm, trải chồng lên ô gốc cho khỏi hở mép: thô hơn cỏ thì cỏ lòi ra thành vệt
+    if (n > 2 && flat && opt.bent) for (const z of zs.slice(0, -1)) for (const x of xs.slice(0, -1)) if (opt.bent(x, z)) {
+      const k = pos.length / 3;
+      for (let b = 0; b <= 4; b++) for (let a = 0; a <= 4; a++) { pos.push(x + a / 2, hs[0] + 0.12, z + b / 2); if (a < 4 && b < 4) quad(k + b * 5 + a, 5); }
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(ix); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; grp.add(m);
@@ -173,8 +182,10 @@ export async function buildGround(scene, plan, opt = {}) {
   if (!site.sea) return grp;
   if (opt.rim) {
     // trên bản đồ lớn chỉ còn hào nước là của thành phố, biển đã có sẵn
-    const [x0, x1, z] = site.moat, bed = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 2 * z).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, -2.4, 0), bedMaterial());
-    bed.receiveShadow = true; grp.add(bed, sea(x0, x1, 1, false, z));
+    const cells = moatCells(plan), bed = new THREE.Mesh(sheet(cells, -2.4), bedMaterial()), water = new THREE.Mesh(sheet(cells, -site.sea.SEA), seaMaterial()), n = cells.length * 4;
+    for (const [k, v] of [['shore', 40], ['deepness', 1.2], ['calm', 1], ['fresh', 0]]) water.geometry.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(n).fill(v), 1));
+    bed.receiveShadow = water.receiveShadow = true; water.renderOrder = -1;
+    grp.add(bed, water);
     return grp;
   }
   // đáy biển và đáy hào
@@ -183,11 +194,30 @@ export async function buildGround(scene, plan, opt = {}) {
   grp.add(bed, sea(-330, -165, 66, true), sea(-165, 232, 1, false), sea(-560, -330, 1, false));
   return grp;
 }
+/** Các ô vuông WET mét [x, z] có hào nước, bến trong phố chạy qua. Chỉ trải nước ở đó: một tấm lớn phủ cả thành phố thì góc tấm bị kéo theo đồi ngoài thành, nước tràn lên phố. */
+const WET = 4;
+function moatCells(plan) {
+  const [x0, x1, half] = site.moat, out = [], wet = (x, z) => plan.ground[Math.floor((z - WORLD.z0) / CELL) * NX + Math.floor((x - WORLD.x0) / CELL)] === G.nước;
+  for (let z = -half; z < half; z += WET) for (let x = x0; x < x1; x += WET) {
+    let on = false;
+    for (let b = CELL / 2; b < WET && !on; b += CELL) for (let a = CELL / 2; a < WET && !on; a += CELL) on = x + a < x1 && wet(x + a, z + b);
+    if (on) out.push([x, z, Math.min(x + WET, x1), z + WET]);
+  }
+  return out;
+}
+/** Tấm phẳng ở độ cao y ghép từ các ô [x0, z0, x1, z1]. */
+function sheet(cells, y) {
+  const g = new THREE.BufferGeometry(), pos = [], ix = [];
+  cells.forEach(([a, b, c, d], i) => { pos.push(a, y, b, c, y, b, a, y, d, c, y, d); const k = i * 4; ix.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); });
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(cells.length * 8), 2));
+  g.setIndex(ix);
+  return g;
+}
 const bedMaterial = () => customLambert({}, 'float n = vnoise(vWpos.xz * 0.8) * 0.6 + vnoise(vWpos.xz * 4.0) * 0.4; diffuseColor.rgb = vec3(0.035, 0.075, 0.075) * (0.7 + 0.6 * n);');
 /** Mặt nước: trong cảng và hào lặng sóng, hai bãi cát có sóng vỗ. */
-function sea(x0, x1, nx, shore, half = 360) {
+function sea(x0, x1, nx, shore) {
   const { QUAY, SEA, coast } = site.sea;
-  const nz = shore ? 288 : 1, pos = [], a = [], d = [], c = [], ix = [];
+  const half = 360, nz = shore ? 288 : 1, pos = [], a = [], d = [], c = [], ix = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const x = x0 + ((x1 - x0) * i) / nx, z = -half + (2 * half * j) / nz, beach = shore ? Math.min(1, Math.max(0, (Math.abs(z) - QUAY.z - 3) / 14)) : 0, q = coast(z) - x;
     pos.push(x, -SEA, z); a.push(beach > 0 ? Math.max(0, Math.min(40, q + 2)) : 40); d.push(beach > 0 ? -height(x, z) - SEA : 1.2); c.push(1 - beach);

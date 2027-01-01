@@ -1,6 +1,7 @@
 // Các thành phố đứng trong bản đồ lớn của Chương 1 (Dawnlight, Sylvalen, Aurelia, Bến Thuyền Gió, Aethelport). Mọi thứ của một nơi (nhà, đất, dân, đèn, va chạm) tính theo toạ độ riêng, gốc ở tâm;
 // cả nơi đó là một THREE.Group nên dời đi đâu cũng được. Khung hình của Chương 1 soi gương trái phải (engine/mirror.js) nên nhóm này cũng lật x (SIDE = -1): hai lần lật thành ra đúng như trang riêng. Bộ dựng là src/city, chung với các trang riêng dawnlight.html, sylvalen.html.
 // src/city đọc số liệu của nơi đang mở (city/site.js), nên hàm nào của TownSite đụng tới nó cũng phải gọi open(this.site) trước.
+import { relief } from './relief.js';
 import { fed } from '../ch4/quest.js';
 import * as THREE from 'three';
 import { Batch, night } from '../city/batch.js';
@@ -72,7 +73,8 @@ export class TownSite {
     await rest();
     // ngoài cổng: lối đất do apron.js vẽ, ăn theo đường đã tô trên bản đồ
     if (KINDS[id].apron) P.ground.forEach((g, k) => { const x = WORLD.x0 + ((k % NX) + 0.5) * CELL, z = WORLD.z0 + (Math.floor(k / NX) + 0.5) * CELL; if ((g === G.đất || g === G.đáRêu) && t.edge(x, z) > 0.4) P.ground[k] = G.rừng; });
-    if (!site.water) { t.ground = await buildGround(t.group, P, { rim: [A, B, KINDS[id].rim], rest: calm }); await rest(true); t.ground.position.y = 0.02; }
+    const o = t.group.position, left = (x, s) => (SIDE > 0 ? o.x + x : o.x - x - s);      // mép trái trên bản đồ của ô rộng s
+    if (!site.water) { t.ground = await buildGround(t.group, P, { rim: [A, B, KINDS[id].rim], rest: calm, bent: (x, z) => t.edge(x + 1, z + 1) < KINDS[id].rim + 3 && relief.bent(left(x, 2), o.z + z), even: (x, z, s) => [0, 1].every((a) => [0, 1].every((b) => t.edge(x + a * s, z + b * s) < -2)) && relief.even(left(x, s), o.z + z, s) }); await rest(true); t.ground.position.y = 0.02; }
     if (KINDS[id].apron) t.aprons = new Aprons(t, t.ground.userData.tiles);
   }
   /** Bãi biển thật trên bản đồ không khớp hẳn mặt bằng (người chơi đắp, lấp biển): đồ và người trên bãi đứng theo mặt cát thật, chỗ nào đã thành nước thì bỏ. */

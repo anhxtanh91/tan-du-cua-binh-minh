@@ -9,9 +9,10 @@ export const BEND_PARS = /* glsl */`
 uniform highp sampler2D uRelief; uniform vec2 uReliefAt;
 float bend_h(vec2 p) {
   vec4 t = textureLod(uRelief, ((p - vec2(${X0}.0, ${Z0}.0)) / ${FINE}.0 + 0.5) / vec2(${W2}.0, ${H2}.0), 0.0);
+  float m = floor(t.x + 0.5); if (abs(t.x - m) < 0.0001) t.x = m;      // như read() trong relief.js
   float n = floor(t.x), g = clamp(t.y, 0.01, 0.5);
   bool even = mod(n, 2.0) < 0.5;
-  float s = smoothstep(0.5 - g, 0.5 + g, t.x - n), w = clamp(t.y * 2.0 - 1.0, 0.0, 1.0), k = floor(abs(${TALL.toFixed(2)} + (even ? t.w - t.z : t.z - t.w)) / ${TIER.toFixed(2)} + 0.5);
+  float s = smoothstep(0.5 - g, 0.5 + g, t.x - n), w = clamp(t.y * 2.0 - 1.0, 0.0, 1.0), k = max(1.0, floor(abs(${TALL.toFixed(2)} + (even ? t.w - t.z : t.z - t.w)) / ${TIER.toFixed(2)} + 0.5));
   if (w > 0.0) {      // khấc: xem rise() trong relief.js
     float x = clamp((t.x - n - 0.5) / ${RUNG.toFixed(2)} + k * 0.5, 0.0, k - 0.001), r = ${(RISER / RUNG).toFixed(4)} / (1.0 + 4.0 * max(0.0, t.y - 1.0));
     s = mix(s, (floor(x) + smoothstep(0.5 - r, 0.5 + r, fract(x))) / k, w);
