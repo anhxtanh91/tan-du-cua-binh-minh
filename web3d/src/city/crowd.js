@@ -1,5 +1,6 @@
 // Dân thành phố: ai cũng theo lịch (people.js), đi bằng đường tìm trên lưới, vẽ một lượt bằng instancing. Người ở xa Kael chỉ tính giờ tới nơi, không dò đường.
 import * as THREE from 'three';
+import { slimTex } from '../engine/quality.js';
 import { BASE, shared } from '../materials.js';
 import { height, site } from './site.js';
 import { cargoArt } from './port.js';
@@ -87,7 +88,7 @@ async function sheetArray(elves, rest = async () => {}) {
   layers.forEach((d, i) => data.set(d, i * W * H * 4));
   const t = new THREE.DataArrayTexture(data, W, H, layers.length);
   t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
-  return [t, S];
+  return [slimTex(t), S];
 }
 
 export class Crowd {
@@ -336,6 +337,6 @@ export class Crowd {
   }
   /** Người gần nhất Kael bắt chuyện được. */
   nearest(x, z, y, r = 1.7) { let b = null, bd = r; for (const p of this.people) if (!p.hidden && p.talk && Math.abs(p.y - y) < 1.2) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } } return b; }
-  dispose() { this.tex.dispose(); }
+  dispose() { this.tex.dispose(); if (!this.tex.image.data) all = null; }      // bản di động đã bỏ ảnh gốc (slimTex): lần sau phải gộp lại
 }
 export { dir8 };

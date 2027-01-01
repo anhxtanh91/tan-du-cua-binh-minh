@@ -1,5 +1,7 @@
 // Lõi game: renderer, hậu kỳ Octopath, vòng lặp, đồng hồ game (chờ / tween), chuyển cảnh.
 import { pad } from './gamepad.js';
+import { touch } from './touch.js';
+import { Quality } from './quality.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -64,6 +66,8 @@ class Game {
     addEventListener('resize', () => this.resize());
     this.resize();
     pad.init(this);
+    touch.init(this);
+    this.quality = new Quality(this);
   }
 
   resize() {
@@ -72,6 +76,14 @@ class Game {
     this.post.uniforms.px.value.set(1 / innerWidth, 1 / innerHeight);
     shared.uCutR.value = 95 * this.dpr * (innerHeight / 720);
     if (this.cur?.camera) { this.cur.camera.aspect = innerWidth / innerHeight; this.cur.camera.updateProjectionMatrix(); }
+  }
+
+  /** Đổi độ nét khi đang chơi (engine/quality.js). */
+  setDpr(v) {
+    if (v === this.dpr) return;
+    this.dpr = v;
+    this.renderer.setPixelRatio(v); this.composer.setPixelRatio(v);
+    this.resize();
   }
 
   /** Chờ `s` giây đồng hồ game. */
@@ -198,8 +210,10 @@ class Game {
     const loop = (now) => {
       const dt = last === undefined ? 0 : Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
+      if (touch.blocked) { requestAnimationFrame(loop); return; }      // điện thoại đang cầm dọc: đứng yên chờ xoay ngang
       requestAnimationFrame(loop);      // hẹn khung sau trước đã: một khung hình lỗi thì cũng không treo cả game
       this.step(dt);
+      this.quality.tick(now);
     };
     requestAnimationFrame(loop);
   }

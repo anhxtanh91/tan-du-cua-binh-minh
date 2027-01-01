@@ -1,5 +1,6 @@
 // Bảng ngựa, cùng khung với menu game (ch1/gameMenu.js): thẻ gỗ bên trái, giấy da giữa màn, cột phải là con ngựa đang xem.
 // Mở từ mục Ngựa trong menu, từ người giữ ngựa ở các khu chuồng (chỉ ở đó mới đổi, thả ngựa), từ người ghi danh ở trường đua, và để đọc kết quả sau cuộc đua.
+import { MOBILE } from '../engine/touch.js';
 import { tree } from '../ch1/gd.js';
 import { menuCss } from '../ch1/gameMenu.js';
 import { SaveManager } from '../ch1/saveManager.js';
@@ -87,7 +88,7 @@ export class Panel {
     [...this.el.querySelectorAll('.tab')].forEach((d, i) => { d.classList.toggle('sel', i === this.tab); d.firstChild.src = `${U}tab${i === this.tab ? '_sel' : ''}.png`; });
     this.$('.gold').textContent = `${SaveManager.gold()} Vàng`; this.$('.title').textContent = title;
     this.$('.rows').innerHTML = l.map((r, i) => `${r.cut ? '<div class="cut"></div>' : ''}<div class="row ${i === this.row && !note ? 'sel' : ''} ${r.me ? 'me' : ''} ${r.on || r.can ? 'can' : r.plain ? '' : 'off'}" data-i="${i}"><div class="a">${r.a}</div><div class="b">${r.b}</div></div>`).join('') || `<div class="detail" style="top:4px;width:184px;height:118px">${empty ?? ''}</div>`;
-    for (const d of this.el.querySelectorAll('.row')) { d.onmouseenter = () => { if (this.row !== +d.dataset.i) { this.row = +d.dataset.i; this.said = ''; this.draw(); } }; d.onclick = () => this.act(); }
+    for (const d of this.el.querySelectorAll('.row')) { const look = () => { if (this.row !== +d.dataset.i) { this.row = +d.dataset.i; this.said = ''; this.draw(); } }; if (!MOBILE) d.onmouseenter = look; d.onclick = () => { if (MOBILE && this.row !== +d.dataset.i) look(); else this.act(); }; }
     const r = l[this.row], sel = this.$('.row.sel'), box = this.$('.rows');
     if (sel) box.scrollTop = Math.max(0, sel.offsetTop - 100);
     if (r?.see) this.seen = r.see;

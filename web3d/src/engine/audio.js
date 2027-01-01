@@ -11,7 +11,7 @@ const buffers = new Map();
 const resume = () => { if (ctx.state !== 'running') ctx.resume(); };
 addEventListener('keydown', resume);
 addEventListener('mousedown', resume);
-addEventListener('touchstart', resume);
+for (const t of ['touchstart', 'touchend', 'pointerup']) addEventListener(t, resume, true);      // điện thoại chỉ cho phát tiếng lúc nhấc ngón tay; iOS còn tắt tiếng khi chuyển qua ứng dụng khác
 
 const dbToGain = (db) => Math.pow(10, db / 20);
 

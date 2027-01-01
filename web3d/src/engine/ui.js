@@ -155,6 +155,7 @@ export class UI {
   fit() {
     const k = Math.min(innerWidth / 480, innerHeight / 270);
     this.scale = k;
+    this.root.style.setProperty('--k', k);
     // dư 0.5 đơn vị để làm tròn điểm ảnh không hở mép
     this.root.style.setProperty('--ox', `${(innerWidth / k - 480) / 2 + 0.5}px`);
     this.root.style.setProperty('--oy', `${(innerHeight / k - 270) / 2 + 0.5}px`);
@@ -175,7 +176,7 @@ export class UI {
   }
   setObjective(t) { this.el.obj.textContent = t || ''; }
   setBoss(name, v, max) {
-    if (name == null) { this.el.boss.style.display = 'none'; this.el.toast.style.top = '22px'; return; }
+    if (name == null) { this.el.boss.style.display = 'none'; this.el.toast.style.top = ''; return; }
     this.el.boss.style.display = 'block';
     this.el.toast.style.top = '44px';
     this.el.boss.querySelector('.lbl').textContent = name;

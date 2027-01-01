@@ -1,6 +1,7 @@
 // Ảnh vân riêng của thành phố (vẽ bằng mã, 32 điểm ảnh mỗi mét như map/townTex.js) và mảng ảnh gộp mọi vân vào một texture:
 // cả thành phố dùng chung một vật liệu nên mỗi kiểu nhà chỉ tốn một lệnh vẽ dù đứng ở trăm chỗ (city/batch.js).
 import * as THREE from 'three';
+import { slimTex } from '../engine/quality.js';
 import { BASE } from '../materials.js';
 import { defineTex, drawTex, hasTex, leaf, masonry, pane, planks, tiles } from '../map/townTex.js';
 
@@ -144,6 +145,6 @@ export class TexArray {
     t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
     this.list = [];
-    return t;
+    return slimTex(t);
   }
 }

@@ -18,6 +18,7 @@ import { Zoo, ANIMAL_SHEETS } from '../animals.js';
 import { CollisionShape3D, Input, InputEventKey, InputEventMouseButton, manifest, syncTree, tree } from '../ch1/gd.js';
 import { Water } from '../ch1/water.js';
 import { CatchScene } from '../ch1/catchScene.js';
+import { E_COOLDOWN, Q_COOLDOWN } from '../ch1/skills.js';
 import { Ch1Host, SFX } from '../ch1/host.js';
 import { hydrate } from '../ch1/hydrate.js';
 import { Hud } from '../ch1/hud.js';
@@ -233,6 +234,18 @@ export class Chapter1 {
     if (tree.paused) return 'list';      // bảng ngựa, xưởng tàu, bản đồ biển gỗ
     return this.harbour.voyage ? 'sea' : this.ch3.battle.on || this.ch4.eater.on ? 'battle' : 'play';
   }
+  /** Bộ nút của bản di động (engine/touch.js): chưa có kiếm, đang cưỡi ngựa, đang xem phim... thì chỉ hiện nút dùng được. */
+  touchMode() {
+    const m = this.padMode(), h = this.host, { horses } = this;
+    if (this.gallery) return m === 'list' ? 'off' : 'film';
+    if (m !== 'play' && m !== 'battle') return m;
+    if (horses.taming) return 'tame';
+    if (horses.race) return 'race';
+    if (!this.free()) return 'none';
+    return horses.riding.on ? 'ride' : !h._sword_picked ? 'walk' : m;
+  }
+  /** Còn phải chờ bao lâu mới dùng lại được: {nút: [giây còn lại, cả thảy]}. */
+  touchWait() { const { skills: s, _p_dash_cd: d } = this.host; return { wave: [s.q_cd, Q_COOLDOWN], seal: [s.e_cd, E_COOLDOWN], dash: [d, 0.5] }; }
   /** Đang mở danh sách cảnh phim: khỏi vẽ cả bản đồ phía sau, để danh sách hiện ngay cả trên máy có card đồ hoạ yếu. */
   get still() { return !!this.gallery?.still; }
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }

@@ -67,6 +67,8 @@ export class City {
     ui.toast(site.hint);
     window.__city = this;
   }
+  padMode() { return this.hud.open ? 'list' : 'walk'; }
+  touchMode() { return this.hud.open ? 'off' : 'town'; }
   setTime(m) { this.minutes = m; this.crowd.settle(m); }
   travel(x, z) {
     const k = this.world.near(x, z);

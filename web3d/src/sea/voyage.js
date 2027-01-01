@@ -229,7 +229,7 @@ export class Voyage {
   }
   /** Chỗ con chuột đang chỉ trên mặt biển. Phải tính sau view(): trước đó máy quay còn ở chỗ của Chương 1, sát lưng Kael, nên ngắm sẽ lệch hẳn. */
   sight(camera) {
-    if (pad.on || !this.aimed) return;
+    if (pad.analog || !this.aimed) return;
     this.ray.setFromCamera(this.mouse, camera);
     if (this.ray.ray.intersectPlane(this.plane, this.point)) this.point.set(-this.point.x, 0, this.point.z);
   }
@@ -251,7 +251,7 @@ export class Voyage {
   /** Trục x của biển ngược với x của bản đồ; side = 1: +x là bên phải màn hình, -1: là bên trái. */
   get side() { return -mirror.k; }
   /** Bánh lái và ga: D luôn bẻ sang mạn phải của tàu, W luôn chạy tới, dù mũi tàu đang quay đi đâu. */
-  wheel() { const a = this.g.axis(), key = (v) => (pad.on ? v : Math.sign(v)); return { helm: key(a.x) * this.side, gas: -key(a.z) }; }
+  wheel() { const a = this.g.axis(), key = (v) => (pad.analog ? v : Math.sign(v)); return { helm: key(a.x) * this.side, gas: -key(a.z) }; }
   sail(dt) {
     const me = this.me, g = this.g, w = this.over || this.k < 0.35 ? { helm: 0, gas: 0 } : this.wheel();
     if (me.sunk !== undefined) { me.sunk += dt; me.move(dt); return; }
@@ -271,7 +271,7 @@ export class Voyage {
     // ngắm: chuột chỉ đâu bắn đó, gần tàu cướp nào thì đón đầu tàu ấy; không dùng chuột thì tự ngắm tàu gần nhất
     me.wait = Math.max(0, me.wait - dt);
     let best = null, score = 1e9;
-    if (pad.on) { this.aimed = !!pad.aim; if (pad.aim) this.point.set(me.pos.x + pad.aim.x * this.side * 60, 0, me.pos.z + pad.aim.z * 60); }
+    if (pad.analog) { this.aimed = !!pad.aim; if (pad.aim) this.point.set(me.pos.x + pad.aim.x * this.side * 60, 0, me.pos.z + pad.aim.z * 60); }
     for (const f of this.foes) { if (f.sunk !== undefined) continue; const d = f.pos.distanceTo(me.pos); if (d > 78) continue; const s = this.aimed ? f.pos.distanceTo(this.point) : d; if (this.aimed && s > f.L * 0.75 + 5) continue; if (s < score) { score = s; best = f; } }
     const to = this.aimed ? this.point.clone() : this.point0.copy(best ? best.pos : me.at(40, 0)).clone();
     if (best) { const T = me.pos.distanceTo(best.pos) / BALL; to.copy(best.pos).addScaledVector(best.vel, T); }

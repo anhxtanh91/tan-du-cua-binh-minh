@@ -13,12 +13,16 @@ const MAPS = {
   paint: { 0: 'Space', 9: 'Space' },                                                 // tranh mở đầu
   talk: { 0: 'KeyF', 1: 'KeyF' },
   list: LIST, map: { ...LIST, 0: 'KeyM' },
+  walk: { 0: 'KeyF', 6: 'ShiftLeft', 9: 'KeyM' },                                    // trang xem riêng từng thành phố
   off: {},
 };
 const LISTS = ['list', 'map'], ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true }));
 
 export const pad = {
+  touch: false,                    // bản di động (touch.js) cũng đưa hướng vào move, aim
+  /** Hướng đang lấy từ cần gạt, thật hay trên màn hình, chứ không từ phím và chuột. */
+  get analog() { return this.on || this.touch; },
   on: false,                       // đang chơi bằng tay cầm (người chơi chạm phím hay chuột thì thôi)
   move: { x: 0, z: 0 },            // cần trái theo màn hình: x sang phải, z xuống dưới; đã bỏ vùng chết
   aim: null,                       // cần phải {x, z}, null khi để yên
@@ -114,6 +118,7 @@ export const pad = {
     m.focus = 'tabs'; m.move(d);
   },
   rumble(amp, secs) {
+    if (this.touch && !this.on && this.shake && amp > 0.05 && navigator.userActivation?.hasBeenActive) { navigator.vibrate?.(Math.min(90, Math.max(15, secs * 180))); return; }
     if (!this.on || !this.shake) return;
     const k = Math.min(1, amp * 1.7);
     navigator.getGamepads()[this.index]?.vibrationActuator?.playEffect?.('dual-rumble', { duration: Math.min(450, Math.max(70, secs * 700)), strongMagnitude: k, weakMagnitude: k * 0.7 })?.catch?.(() => {});

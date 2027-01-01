@@ -28,6 +28,14 @@ Cắm tay cầm (Xbox, PlayStation, Switch Pro hay loại nào trình duyệt nh
 - `src/engine/padLabels.js`: lời nhắc trong mã cứ viết theo phím ("F: mở", "Bấm T để…"), lúc cầm tay cầm thì tự đổi sang tên nút. Chữ vẽ trên canvas phải gọi `keyText()`.
 - Chưa dùng được bằng tay cầm: chế độ xây dựng (F2). Trình duyệt chỉ cho phát tiếng và mở toàn màn hình sau khi bấm chuột hoặc phím một lần.
 
+### Bản di động
+Cùng một địa chỉ: máy không có chuột (điện thoại, máy tính bảng) thì game tự bật nút cảm ứng; PC không dựng nút nào. Thử trên PC bằng `?mobile`, tắt hẳn bằng `?pc`.
+
+- Nửa trái màn hình: đặt ngón tay vào đâu thì cần điều khiển mọc ở đó, đẩy quá vành thì chạy. Kéo nút kiếm khí, bùa, tù và, pháo tàu để ngắm, thả tay thì ra đòn. Chạm ô thuốc để dùng, chạm bản đồ tròn, dòng nhiệm vụ, đồng hồ thay cho M, C, N. Trong bảng: vuốt dọc để chọn, chụm hai ngón để phóng bản đồ.
+- `src/engine/touch.js`: nút gõ thay phím như tay cầm. Bộ nút theo tình huống ở `SETS`, cảnh khai tình huống bằng `touchMode()` (không có thì dùng `padMode()`). Mọi CSS riêng nằm dưới `html.mob` nên không đụng tới PC. Lời nhắc phím đổi theo `TOUCH` trong `padLabels.js`.
+- `src/engine/quality.js`: chế độ Tự động đo tốc độ thật, chậm hơn 38 hình một giây thì giảm độ nét từng nấc. Để nhẹ bộ nhớ, bản di động chỉ dựng thành phố khi Kael còn cách chừng 240 m (`AHEAD` trong `map/townsite.js`) và bỏ bản sao ảnh lớn sau khi nạp lên card đồ hoạ (`slimTex`).
+- `public/app.webmanifest`: thêm vào màn hình chính thì mở toàn màn hình, nằm ngang. Chưa có chế độ xây dựng (F2) trên di động.
+
 ## Cấu trúc
 - `src/scenes/prologue.js`: Khúc dạo đầu. `src/scenes/chapter1.js`: khung cảnh, ánh sáng và phím của Chương 1.
 - `src/ch1/`: logic Chương 1, chuyển từ `scripts/hd2d/*.gd` và giữ nguyên tên hàm, tên biến để đối chiếu với bản Godot.

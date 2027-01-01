@@ -348,6 +348,7 @@ export class Prologue {
     this.toast('Chuột trái / J: Chém combo 3 đòn  ·  Space / K: Lướt né  ·  L / Chuột phải: Đỡ & Parry');
   }
 
+  touchMode() { return this.painting ? 'paint' : !this.lock && [1, 2, 3].includes(this.stage) ? 'duel' : 'none'; }
   padMode() { return this.painting ? 'paint' : 'play'; }
 
   /** Kiểm tra: nhảy thẳng tới một đợt (?stage=1|2|3). ?stage=0 chỉ bỏ qua tranh. */

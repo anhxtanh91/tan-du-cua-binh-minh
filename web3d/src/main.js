@@ -1,5 +1,6 @@
 // Tàn Dư Của Bình Minh — bản three.js. Mở đầu (Prologue) -> Chương 1.
 import { game, Q } from './engine/game.js';
+import { MOBILE } from './engine/touch.js';
 import { Prologue } from './scenes/prologue.js';
 import { Woods } from './scenes/woods.js';
 import { Chapter1 } from './scenes/chapter1.js';
@@ -26,7 +27,7 @@ async function start() {
     game.ui.root.style.visibility = 'visible';
     game.ui.el.fade.style.opacity = 0;
     game.ui.setVisible(false);
-    resume = await game.ui.choose('Tàn Dư Của Bình Minh', '', ['Tiếp tục hành trình', 'Chơi lại từ đầu', 'Xem lại cảnh phim', 'Chế độ xây dựng (F2)']);
+    resume = await game.ui.choose('Tàn Dư Của Bình Minh', '', ['Tiếp tục hành trình', 'Chơi lại từ đầu', 'Xem lại cảnh phim', ...(MOBILE ? [] : ['Chế độ xây dựng (F2)'])]);
     view = resume === 2; if (resume === 3) edit = true;
     resume = resume === 0;
     game.ui.root.style.visibility = 'hidden';
