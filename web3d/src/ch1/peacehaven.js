@@ -134,6 +134,8 @@ export class Peacehaven extends Node3D {
   _p_dash_dir = Vector2.ZERO;
   _p_parry_t = 0;
   _p_guarding = false;
+  _p_guard_t = 0;
+  _kael_guard_tex = null;
   _p_slow_t = 0;
   _p_hurt_t = 0;
   // Dynamic NPCs, interactables, enemies & VFX
@@ -2209,6 +2211,7 @@ export class Peacehaven extends Node3D {
       this._p_combo = 0;
     }
     this._p_guarding = this._sword_drawn && this._sword_draw_t <= 0 && this._sword_sheathe_t <= 0 && (Input.is_key_pressed(KEY_L) || Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT));
+    this._p_guard_t = (this._p_guarding || this._p_parry_t > 0) ? (this._p_guard_t + delta) : 0;
     this._p_st = Math.min(this._p_max_st, this._p_st + 26 * (this.sea_breeze ? 1.1 : 1) * delta);
     if (this._p_sitting) {
       let any_key = KaelDiagonal.input_axis().length() > 0;
@@ -2338,6 +2341,23 @@ export class Peacehaven extends Node3D {
       this._player_spr.flip_h = false;
       this._p_anim_t += delta * 4;
       this._player_spr.frame_coords = new Vector2i($int(floor(this._p_anim_t)) % 12, Schedule.act_row('sit', 0));
+    } else if ((this._p_guarding || this._p_parry_t > 0) && this._kael_guard_tex != null) {
+      if (!$eq(this._player_spr.texture, this._kael_guard_tex)) {
+        this._player_spr.texture = this._kael_guard_tex;
+        this._player_spr.hframes = 8;
+        this._player_spr.vframes = 8;
+      }
+      this._player_spr.flip_h = false;
+      const d8 = ((this._p_dir_idx % 8) + 8) % 8;
+      let col;
+      if (this._p_parry_t > 0) {
+        col = this._p_parry_t > 0.22 ? 0 : this._p_parry_t > 0.11 ? 1 : 2;
+      } else if (this._p_guard_t < 0.15) {
+        col = Math.min(2, $int(this._p_guard_t / 0.05));
+      } else {
+        col = 3 + ($int(floor((this._p_guard_t - 0.15) * 6.5)) % 5);
+      }
+      this._player_spr.frame_coords = new Vector2i(col, d8);
     } else if (this._sword_drawn && this._sword_stance_tex != null) {
       if (!$eq(this._player_spr.texture, this._sword_stance_tex)) {
         this._player_spr.texture = this._sword_stance_tex;
@@ -2423,19 +2443,24 @@ export class Peacehaven extends Node3D {
       }
       if ($float(e.strike_t) > 0) {
         e.strike_t = $float(e.strike_t) - delta;
-        spr.frame_coords = new Vector2i(2 + $int(clampf(1 - $float(e.strike_t) / 0.30, 0, 0.999) * 4), 1);
+        spr.frame_coords = new Vector2i(2 + $int(clampf(1 - $float(e.strike_t) / 0.42, 0, 0.999) * 4), 1);
       } else if ($float(e.windup) > 0) {
         e.windup = $float(e.windup) - delta;
-        spr.frame_coords = new Vector2i(1, 1);
+        spr.frame_coords = new Vector2i($float(e.windup) > 0.22 ? 0 : 1, 1);
         spr.modulate = new Color(1.35, 0.82, 0.72);
         if ($float(e.windup) <= 0) {
-          e.strike_t = 0.30;
+          e.strike_t = 0.42;
           this._spawn_slash_fx_3d($add(zoff, en.position), v2, this._slash_crimson_tex, new Color(1.45, 0.70, 0.78, 1), 2.6, -34, 24, new Color(1, 0.32, 0.36));
           if (dist < 2.3 && this._p_dash_t <= 0) {
             if (this._p_parry_t > 0) {
               this._play_sfx('clang', -1, 1.55);
               this._spawn_hit_burst_3d($add(this._player.position, new Vector3(0, 1, 0)), new Color(1.6, 1.48, 0.92, 1), 3, new Color(1, 0.92, 0.52), 14);
               this._toast('PARRY HOÀN HẢO!');
+            } else if (this._p_guarding) {
+              this._play_sfx('clang', -4, 1.15);
+              this._p_hp = Math.max(10, this._p_hp - 3.5 * this._side_damage_mult());
+              this._shake(0.10, 0.10);
+              this._spawn_hit_burst_3d($add(this._player.position, new Vector3(0, 1, 0)), new Color(1.35, 1.42, 1.55, 1), 2.2, new Color(0.85, 0.92, 1), 10);
             } else {
               this._p_hp = Math.max(10, this._p_hp - 10 * this._side_damage_mult());
               this._p_hurt_t = 0.22;

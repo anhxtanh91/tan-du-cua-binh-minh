@@ -66,6 +66,7 @@ export class Ch1Host extends Peacehaven {
     this._player_spr.texture = this._kael_walk_tex;
     this._sword_stance_tex = load('res://assets/hd2d/kael_sword.png');
     this._sword_run_tex = load('res://assets/hd2d/kael_sword_run.png');
+    this._kael_guard_tex = load('res://assets/hd2d/kael_guard.png');
     this._sword_drawn = false;
     this._sword_draw_t = 0;
     this._sword_sheathe_t = 0;

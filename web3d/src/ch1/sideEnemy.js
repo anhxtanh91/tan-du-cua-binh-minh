@@ -238,11 +238,11 @@ export class SideEnemy extends Node3D {
         this._take_aim(me, pp, to_p);
       }
       if (this._windup <= 0 && this.hit != null) {
-        this._strike = 0.4;
+        this._strike = 0.50;
         this._release(me, pp, dist);
         this._atk_cd = this.cd_base * (this._rage > 0 ? 0.6 : 1);
       } else if (this._windup <= 0) {
-        this._strike = hasAtk ? 0.4 : 0.25;
+        this._strike = hasAtk ? 0.52 : 0.25;
         this._back = this.skit;
         let v2 = dist > 0.01 ? to_p.normalized() : new Vector2(0, 1);
         this.host._spawn_slash_fx_3d(me, v2, this.host._slash_crimson_tex, new Color(1.45, 0.70, 0.78, 1), 2.4, -34, 24, new Color(1, 0.32, 0.36));
@@ -295,7 +295,11 @@ export class SideEnemy extends Node3D {
       this._spr.position.y = 0.1 * Math.sin(this._anim);
       this._spr.scale.y = 1 + 0.09 * Math.sin(4 * this._anim);
     } else if ((this.rows > 16 || this._atk_tex != null) && (this._windup > 0 || this._strike > 0)) {
-      let f = this._windup > 0 ? Math.min(6, $int((1 - this._windup / this.windup_t) * 9)) : this.hit?.kind === 'húc' ? (this._rush > 0 ? 7 + ($int(this._rush * 13) % 4) : 11) : 7 + Math.min(4, $int((1 - this._strike / 0.4) * 5));
+      let f = this._windup > 0
+        ? Math.min(5, $int(clampf(1 - this._windup / Math.max(0.05, this.windup_t), 0, 0.999) * 6))
+        : this.hit?.kind === 'húc'
+          ? (this._rush > 0 ? 6 + ($int(this._rush * 14) % 4) : 11)
+          : 6 + Math.min(5, $int(clampf(1 - this._strike / 0.52, 0, 0.999) * 6));
       this._spr.flip_h = false;
       if (this.rows > 16) {
         this._spr.frame_coords = new Vector2i(f, this._dir + 16);

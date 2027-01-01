@@ -63,7 +63,7 @@ export class Actor {
     if (this.afloat != null) this.y = this.afloat; else if (y !== null) this.y = y;
     this.node.visible = true; const o = this.host.ZONE_OFFSETS[this.zone]; this.node.position = new Vector3(this.x - o.x, this.y + this.lift - o.y, this.z - o.z);
     if (this.pose && POSE_ROWS[this.pose] != null) {
-      this.spr.flip_h = this.dir === 5 || this.dir === 6 || this.dir === 7;
+      this.spr.flip_h = this.dir === 1 || this.dir === 2 || this.dir === 3;
       let col = 0;
       if (this.poseF != null) col = Math.max(0, Math.min(11, Math.floor(this.poseF)));
       else {

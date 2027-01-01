@@ -68,16 +68,20 @@ def add_pixel_outline(im: Image.Image) -> Image.Image:
     return Image.fromarray(arr)
 
 
-def draw_slash_arc(d: ImageDraw.ImageDraw, cx, cy, rad, a0, a1, col, width=3):
-    pts = []
-    steps = 10
+def draw_slash_arc(d: ImageDraw.ImageDraw, cx, cy, rad, a0, a1, col, width=4):
+    pts_o, pts_i = [], []
+    steps = 12
     for i in range(steps + 1):
-        ang = a0 + (a1 - a0) * (i / steps)
-        pts.append((cx + math.cos(ang) * rad, cy + math.sin(ang) * rad))
-    d.line(pts, fill=shade(col, 1.15, 220), width=width, joint="curve")
-    inner = [(cx + math.cos(a0 + (a1 - a0) * (i / steps)) * (rad - 1.4),
-              cy + math.sin(a0 + (a1 - a0) * (i / steps)) * (rad - 1.4)) for i in range(steps + 1)]
-    d.line(inner, fill=(255, 252, 240, 230), width=max(1, width - 2), joint="curve")
+        u = i / steps
+        ang = a0 + (a1 - a0) * u
+        taper = math.sin(u * math.pi)
+        pts_o.append((cx + math.cos(ang) * (rad + taper * 2.0), cy + math.sin(ang) * (rad + taper * 2.0)))
+        pts_i.append((cx + math.cos(ang) * (rad - max(1.0, width * taper)), cy + math.sin(ang) * (rad - max(1.0, width * taper))))
+    d.polygon(pts_o + list(reversed(pts_i)), fill=shade(col, 1.15, 230))
+    core = [(cx + math.cos(a0 + (a1 - a0) * (i / steps)) * (rad + 0.5),
+             cy + math.sin(a0 + (a1 - a0) * (i / steps)) * (rad + 0.5)) for i in range(1, steps)]
+    if len(core) >= 2:
+        d.line(core, fill=(255, 253, 240, 245), width=max(1, width // 2), joint="curve")
 
 
 # ---------------------------------------------------------------------------
@@ -113,7 +117,8 @@ ENEMY_SPECS = {
     "seraphina":   dict(rig="humanoid", style="sword", skin="#f0c8a8", hair="#c45028", tunic="#3a7c74", cloak="#3b6b4c", shoulder="#7e8890", pants="#423a34", boots="#4d3626", weapon="#d4e4e8", arc="#9cf4dc", ears="elf"),
 }
 
-DIR_VECS = [(0, 1), (0.7, 0.7), (1, 0), (0.7, -0.7), (0, -1), (-0.7, -0.7), (-1, 0), (-0.7, 0.7)]
+# Exact _vec_to_dir8 convention from peacehaven.js: 0=S, 1=SW, 2=W, 3=NW, 4=N, 5=NE, 6=E, 7=SE
+DIR_VECS = [(0, 1), (-0.7, 0.7), (-1, 0), (-0.7, -0.7), (0, -1), (0.7, -0.7), (1, 0), (0.7, 0.7)]
 
 
 # ---------------------------------------------------------------------------
