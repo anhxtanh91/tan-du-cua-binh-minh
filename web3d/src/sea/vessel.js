@@ -12,7 +12,7 @@ export class Vessel {
   /** id: kiểu thân tàu (ships.js), k: chỉ số (data.js). */
   constructor(scene, id, k, x, z, h) {
     this.id = id; this.k = k; this.L = HULLS[id].L; this.W = HULLS[id].W; this.H = HULLS[id].H;
-    this.hp = this.max = k.hp; this.h = h; this.v = 0; this.want = h; this.gas = 0;
+    this.hp = this.max = k.hp; this.h = h; this.v = 0; this.want = h; this.gas = 0; this.air = 1;      // air: gió đẩy hay cản (wind.js)
     this.pos = new THREE.Vector3(x, 0, z); this.vel = new THREE.Vector3(); this.push = new THREE.Vector3();
     this.tilt = 0; this.kick = 0; this.wait = k.reload * (0.4 + Math.random() * 0.6); this.phase = Math.random() * 6;
     this.mesh = new THREE.Group(); this.body = shipModel(id, false, k.look).make(); this.mesh.add(this.body);
@@ -31,7 +31,7 @@ export class Vessel {
     const spin = this.rudder * k.turn * 0.82 * (0.32 + 0.68 * Math.min(1, go)) * (this.v < -0.4 ? -1 : 1);
     this.h = this.want = wrap(this.h + spin * dt);
     this.tilt += (spin * 0.13 - this.tilt) * Math.min(1, dt * 3);
-    const top = gas * k.speed * (gas < 0 ? 0.4 : boost * (1 - 0.2 * Math.abs(this.rudder))), pull = gas < 0 && this.v > 0 ? 1.3 : !gas ? 0.4 : top > this.v || gas < 0 ? 0.75 : 0.55;
+    const top = gas * k.speed * (gas < 0 ? 0.4 * (2 - this.air) : boost * this.air * (1 - 0.2 * Math.abs(this.rudder))), pull = gas < 0 && this.v > 0 ? 1.3 : !gas ? 0.4 : boost > 1 ? 1.6 : top > this.v || gas < 0 ? 0.75 : 0.55;
     this.v += (top - this.v) * Math.min(1, dt * pull);
   }
   move(dt, boost = 1) {
@@ -41,7 +41,7 @@ export class Vessel {
       const turn = wrap(this.want - this.h), rate = k.turn * (0.35 + 0.65 * Math.min(1, this.v / (k.speed * 0.5))), d = Math.max(-rate * dt, Math.min(rate * dt, turn));
       this.h = wrap(this.h + d);
       this.tilt += ((d / Math.max(dt, 1e-4)) * 0.13 - this.tilt) * Math.min(1, dt * 3);
-      const top = this.gas * k.speed * boost * (1 - 0.35 * Math.min(1, Math.abs(turn) / 1.6));
+      const top = this.gas * k.speed * boost * this.air * (1 - 0.35 * Math.min(1, Math.abs(turn) / 1.6));
       this.v += (top - this.v) * Math.min(1, dt * (top > this.v ? 0.75 : 0.55));
     } else this.v *= 1 - Math.min(1, dt * 1.2);
     this.push.multiplyScalar(1 - Math.min(1, dt * 1.8));

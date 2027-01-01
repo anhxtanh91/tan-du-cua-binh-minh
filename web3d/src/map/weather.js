@@ -52,7 +52,7 @@ export class Weather {
   go(kind, secs = rand(...KIND[kind].secs)) { this.kind = kind; this.left = secs; this.wait = rand(4, 8); }
 
   update(dt, pos, out, preview = false) {
-    const h = this.ch.host, busy = !preview && (h._cinematic_lock || this.ch.hud.is_busy());
+    const h = this.ch.host, sail = !!this.ch.harbour?.voyage, busy = !preview && ((h._cinematic_lock && !sail) || this.ch.hud.is_busy());
     if (this.fixed === 'auto' && !preview && !busy && dt > 0 && (this.left -= dt) <= 0) this.go(pick(KIND[this.kind].next));
     // đang xây mà để "Ngẫu nhiên" thì trời quang cho dễ nhìn
     const K = KIND[preview && this.fixed === 'auto' ? 'clear' : this.kind], w = 1 - Math.exp(-dt / (preview ? 0.5 : 3.5));
@@ -70,7 +70,7 @@ export class Weather {
 
     if (this.kind === 'storm' && K === KIND.storm && dt > 0 && this.rain > 0.5 && (this.wait -= dt) <= 0) {
       this.wait = rand(7, 16);
-      const near = out && !busy && Math.random() < 0.6;
+      const near = out && !busy && !sail && Math.random() < 0.6;
       this.pulses = [[0, near ? 1 : 0.45], [0.13, near ? 0.7 : 0.3]].map(([t, a]) => ({ t, a }));
       if (!near || !this.strike(pos)) this.booms.push({ t: rand(0.9, 2.2), near: 0 });
     }

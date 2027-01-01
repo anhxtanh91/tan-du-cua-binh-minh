@@ -10,6 +10,8 @@ const LINE = {
   start: [['halvard', 'Thả dây lái! Buồm ăn gió rồi đấy.'], ['petra', 'Đừng ai đốt đèn gần chỗ tôi.'], ['bodin', 'Ván số bốn kêu. Để tôi coi.'], ['inga', 'Biển trống. Chưa có ai.']],
   see: [['inga', 'Buồm lạ! Mạn trước!'], ['petra', 'Chĩa mạn tàu vào nó. Tôi lo phần còn lại.']],
   hurt: [['bodin', 'Nước vào khoang! Tôi đang bít.'], ['halvard', 'Quay mũi! Đừng phơi mạn ra cho nó.']],
+  tail: [['halvard', 'Xuôi gió! Để nguyên lái, nó tự chạy.'], ['inga', 'Gió đẩy sau lưng rồi.']],
+  head: [['halvard', 'Ngược gió. Chạy chéo đi, đừng chĩa thẳng mũi vào.'], ['bodin', 'Ngược gió thì ván kêu dữ lắm.']],
   kill: [['petra', 'Trúng khoang thuốc rồi.'], ['inga', 'Bảy người dưới nước. Sáu.'], ['bodin', 'Vớt ván đi, còn dùng được.'], ['halvard', 'Hồi xưa tôi được thưởng rượu vì việc này.']],
 };
 
@@ -32,6 +34,7 @@ export class Deck {
     this.wait -= dt;
     if (this.next && this.wait <= 0) { this.say(this.next); this.next = null; }
     if (v.foes.some((f) => f.mad && f.sunk === undefined)) { if (!this.saw) { this.saw = true; this.say('see'); } } else this.saw = false;
+    const a = me.air > 1.1 ? 'tail' : me.air < 0.9 ? 'head' : null; this.calm = (this.calm ?? 20) - dt; if (a && a !== this.air && this.calm < 0 && me.v > 4) { this.air = a; this.calm = 50; this.say(a); }
     if (me.hp < (this.hp ?? me.hp) - 6) this.say('hurt'); this.hp = me.hp;
   }
   /** Một tàu cướp vừa chìm. */
