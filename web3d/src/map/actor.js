@@ -8,7 +8,7 @@ const POSE_SHEETS = new Set([
   'ambrose', 'halric', 'lorcan', 'nessa', 'garrod', 'hild', 'runa', 'colm', 'pia', 'fergus',
   'kael', 'aelion', 'thrain', 'farmer', 'hanna', 'kid', 'boy2', 'grandma', 'lady',
   'porter', 'walker', 'maren', 'guard1', 'guard2', 'orc', 'orc_chief',
-  'oldman1', 'lord', 'shopper', 'elder_f', 'pg2', 'traitor', 'girl',
+  'oldman1', 'lord', 'shopper', 'elder_f', 'pg2', 'traitor', 'girl', 'boy', 'smith',
 ]);
 
 export class Actor {

@@ -23,7 +23,7 @@ class Ally {
   get up() { return this.out <= 0; }
   update(dt) {
     const { a, b } = this;
-    if (this.out > 0) { this.out -= dt; a.draw(0, true); if (a.node) { a.node._floor = false; a.node.rotation = new Vector3(-Math.PI / 2 + 0.30, 0, 0); } a.lift = 0.08; a.moving = false; if (this.out <= 0 && !this.dead) { this.hp = this.full; if (a.node) { a.node._floor = true; a.node.rotation = new Vector3(0, 0, 0); } a.lift = 0; } else if (this.dead) this.out = 9; return; }
+    if (this.out > 0) { this.out -= dt; a.draw(0, true); if (a.pose !== 'lie') { a.setPose('lie', { loop: true, speed: 4.5 }); if (a.node) a.node._floor = false; } a.moving = false; if (this.out <= 0 && !this.dead) { this.hp = this.full; a.setPose(null); if (a.node) a.node._floor = true; } else if (this.dead) this.out = 9; return; }
     if (this.acting) { a.draw(dt, true); return; }
     this.cd -= dt; const l = b.live, e = l.length && l.reduce((m, q) => (flat(q.global_position, a) < flat(m.global_position, a) ? q : m)), d = e ? flat(e.global_position, a) : 1e9;
     if (this.bow) { a.moving = false; if (e && d < 24) { a.look(e.global_position); if (this.cd < 0) { this.cd = this.every * rnd(0.85, 1.2); b.shot(this, e); } } }
@@ -223,24 +223,9 @@ export class Battle {
   }
   async collapseActor(a, dur = 0.78) {
     if (!a.node) a.draw(0, true);
-    await this.c.anim(dur, (u) => {
-      if (!a.node) return;
-      if (u < 0.32) {
-        const k = u / 0.32;
-        a.node.rotation = new Vector3(0.1 * Math.sin(k * Math.PI * 2), 0, -0.09 * Math.sin(k * Math.PI));
-        a.node.scale = new Vector3(1 + 0.04 * k, 1 - 0.08 * k, 1);
-      } else if (u < 0.6) {
-        const k = (u - 0.32) / 0.28;
-        a.node.rotation = new Vector3(0.24 * k, 0, 0);
-        a.node.scale = new Vector3(1 + 0.08 * k, 0.92 - 0.18 * k, 1);
-      } else {
-        const k = (u - 0.6) / 0.4;
-        a.node._floor = false;
-        a.node.rotation = new Vector3(0.24 + (-Math.PI / 2 + 0.30 - 0.24) * k * k, 0, 0);
-        a.node.scale = new Vector3(1.08 - 0.06 * k, 0.74 + 0.2 * k, 1);
-        a.lift = 0.08 * k;
-      }
-    });
+    // ngã bằng khung xương (loạng choạng, khuỵu gối, đổ xuống), không nghiêng và không co kéo tấm hình
+    await this.c.anim(dur, (u) => a.setPose('collapse', { loop: false, frame: Math.min(11, Math.floor(u * 12)) }));
+    a.setPose('lie', { loop: true, speed: 4.5 }); if (a.node) a.node._floor = false;
     filmSound('thud', 0.75, 0.88); this.c.burst({ x: a.x, y: this.o.y + 0.12, z: a.z }, [0.46, 0.42, 0.34], 9, 0.9);
   }
 

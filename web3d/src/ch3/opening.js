@@ -232,7 +232,7 @@ const eiran = (c) => c.scene(async () => {
 export const folkClip = { hobart, eiran };
 
 // ------------------------------------------------------------ những người trong sương
-const lieGrounded = (c, id) => { const a = c.who(id); if (!a || !a.node) return; a.node._floor = false; a.lift = 0.08; a.node.rotation = new Vector3(-Math.PI / 2 + 0.30, 0, 0); };
+const lieGrounded = (c, id) => { const a = c.who(id); if (!a || !a.node) return; if (a.pose !== 'lie') a.setPose('lie', { loop: true, speed: 4.5 }); a.node._floor = false; };
 export function openTick(c, pos, dt, out) {
   const n = stage();
   if (n === AT.đèn && !c.ch.gallery && (zoneOpen(4) || freed.has(4)) && !c.live && !c.fighting) { c.scene(() => lampsLit(c)); return; }

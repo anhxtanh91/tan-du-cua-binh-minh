@@ -215,6 +215,7 @@ Kịch bản: `docs/chapter4/05.Chuong-4.md`. Mã ở `src/ch4/`, chạy trong T
 - Chữ trên sổ, trên vách, trên cọc vẽ bằng canvas (`written` trong `rooms.js`).
 - **Mười chuỗi nhiệm vụ phụ** (`SQ_04_03` tới `SQ_04_12`, kịch bản `docs/chapter4/06.Chuoi-nhiem-vu-phu.md`) ở `src/ch4/chains/`: `west.js` chuỗi 1 tới 5, `east.js` chuỗi 6 tới 10, `kit.js` phần chung, `props.js` đạo cụ, `rooms.js` sáu phòng, `index.js` gom lại (lời đồn, nhật ký, con ngựa đưa thư, trang xem lại). Mỗi chuỗi là một bộ `{steps, ends, cast, things, wilds}`.
   - Luật: trùm, quái, đồ vật luôn có sẵn ngoài đồng (`wilds`, `pick`), làm trước khi nhận việc vẫn tính. Việc đã làm ghi `ch4/có/…`, hỏi lại bằng `has()`, `Wilds.beat()`. Đánh tan một nhóm thì nhóm ấy không ra lại.
+  - Cảnh phim giữ nguyên góc máy từ đầu tới cuối: chỉ dùng `film.shot` và `film.focus` (dời, lại gần), không xoay, không đổi ống kính. Người ngã, nằm, quỳ, gật, nhảy xuống đều chạy tờ dáng có xương (`POSE_SHEETS`), không nghiêng hay bóp tấm hình. Tờ dáng phải cùng màu áo và cùng chiều cao với hình đứng.
   - Trùm là người giữ cỡ người thường, trùm quái được to hơn, tất cả có khung xương. Người nào đánh nhau thì thêm tờ đòn đánh (`tools/build_enemy_skeletal_attacks.py`, `ATK_SHEETS`), người nào quỳ hay ngã thì thêm tờ dáng (`tools/build_skeletal_ch3_ch4.py`, `POSE_SHEETS`).
   - Đất quanh trấn gồ ghề (`map/relief.js`). Bãi diễn phim ngoài rào phải chọn chỗ phẳng, không thì đất phía trước bị khoét lỗ quanh Kael.
   - Đồ vật của nhiệm vụ không được có trường tên `then`, vì `await` sẽ tưởng nó là Promise.
