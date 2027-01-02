@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { SOI, SOI_GLSL } from './engine/soi.js';
 
 export const BASE = './assets/';
+export const ASSET_V = typeof __ASSET_VER__ !== 'undefined' ? `?b=${__ASSET_VER__}` : '';
 const loader = new THREE.TextureLoader();
 const cache = new Map();
 
@@ -46,7 +47,7 @@ export function tex(path, repeat = false) {
   const key = path + (repeat ? '#r' : '');
   if (cache.has(key)) return cache.get(key);
   const image = repeat ? cache.get(path)?.image : null;
-  const t = image?.width ? new THREE.Texture(image) : loader.load(BASE + path);
+  const t = image?.width ? new THREE.Texture(image) : loader.load(BASE + path + ASSET_V);
   if (image?.width) t.needsUpdate = true;
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.NearestFilter;
@@ -62,7 +63,7 @@ export function preload(paths) {
   return Promise.all(paths.map((p) => new Promise((res, rej) => {
     const t = tex(p);
     if (t.image && t.image.width) return res(t);
-    loader.load(BASE + p, (img) => { t.image = img.image; t.needsUpdate = true; res(t); }, undefined, rej);
+    loader.load(BASE + p + ASSET_V, (img) => { t.image = img.image; t.needsUpdate = true; res(t); }, undefined, rej);
   })));
 }
 

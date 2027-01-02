@@ -350,7 +350,7 @@ export class SideEnemy extends Node3D {
       this._spr.flip_h = false;
       if (this.rows > 16) {
         this._spr.frame_coords = new Vector2i(f, this._dir + 16);
-      } else if (this._atk_tex != null) {
+      } else if (this._atk_tex?.t?.image?.width > 0) {
         if (this._spr.texture !== this._atk_tex) { this._spr.texture = this._atk_tex; this._spr.vframes = 8; }
         this._spr.frame_coords = new Vector2i(f, this._dir);
       } else {
