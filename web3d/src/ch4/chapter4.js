@@ -15,7 +15,7 @@ import { AT, MQ4, PASS, SEAL, at4, chose, ends4, fed, g, opened4, pulled, s, sta
 import { ROOMS4 } from './rooms.js';
 import { TOWN_CAST, TOWN_THINGS, townTick } from './town.js';
 
-export const CH4_SHEETS = ['ambrose', 'halric', 'lorcan', 'nessa', 'garrod', 'hild', 'runa', 'colm', 'pia', 'fergus', 'guard', 'guard1', 'guard2', 'lady', 'kid', 'girl', 'porter', 'thrain', 'aelion', 'seraphina', 'boy2', 'farmer', 'grandma', 'maren', 'hanna', ...SHEETS_C];
+export const CH4_SHEETS = ['aldous', 'lord', 'bard', 'smith', 'oldman1', 'guard', 'guard1', 'guard2', 'lady', 'kid', 'girl', 'porter', 'thrain', 'aelion', 'seraphina', 'boy2', 'farmer', 'grandma', 'maren', 'hanna', ...SHEETS_C];
 const NAMES = { lorcan: 'Lorcan', runa: 'Runa', tied: 'Ambrose bị trói', ...FENCE_NAMES, ...NAMES_C };
 /** Cửa ngoài phố của từng phòng: cách tâm trấn bao nhiêu mét, độ cao thềm. */
 export const DOORS = { dl_hall: [-14.4, -13, 0], dl_inn: [38, 13.5, 0], dl_guard: [-43.4, 14.4, 0], dl_forge: [-60.2, 13.3, 0], dl_manor: [-34.2, -35.9, 1.4], dl_vault: [-14.4, -13, 0], ...DOORS_C };

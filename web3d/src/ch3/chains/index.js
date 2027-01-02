@@ -1,5 +1,6 @@
 // Gom mười chuỗi nhiệm vụ phụ của Chương 3 cho chapter3.js: người, đồ vật, quái có sẵn, phòng, nhật ký, cảnh xem lại.
 import { SaveManager as S } from '../../ch1/saveManager.js';
+import { sheetOf } from '../../map/actor.js';
 import { MOBS } from '../../map/mobs.js';
 import { AT, ROWS3, choose, g, to } from '../quest.js';
 import { CITY, cityRun } from './city.js';
@@ -11,7 +12,7 @@ import { DOORS_C, ROOMSC } from './rooms.js';
 export const CHAINS = [...CITY, ...LATE], all = (k) => CHAINS.flatMap((q) => q[k] ?? []);
 export { DOORS_C, PIECEC, ROOMSC };
 export const CAST_C = all('cast'), THINGS_C = all('things'), WILDS_C = all('wilds');
-export const SHEETS_C = [...new Set([...CAST_C.map((q) => q.sheet), 'girl', 'ghost', 'boar', 'spider', 'golem'])];
+export const SHEETS_C = [...new Set([...CAST_C.map((q) => sheetOf(q.sheet)), 'girl', 'ghost', 'boar', 'spider', 'golem'])];
 const many = (n, id, name) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${id} ${i + 1}`, `${name} ${i + 1}`]));
 export const NAMES_C = {
   'gác đài': 'Lính gác đài Aelion', ithil: 'Thợ đá Ithil', 'bóng tượng': 'Bóng ba người', 'bãi đá cũ': 'Bãi đá cũ', 'đài đổ': 'Đài Aelion đã đổ', 'hoa dưới chân tượng': 'Hoa dưới chân tượng',

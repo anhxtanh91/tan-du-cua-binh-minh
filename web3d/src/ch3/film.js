@@ -225,7 +225,7 @@ export class Film {
     if (k?.rows === 24) a.make = function () { Actor.prototype.make.call(this); Object.assign(this.spr, { vframes: 24, pixel_size: k.px }); this.spr.offset = new Vector2(0, 33); };
     if (this.zone !== 'village') a.afloat = this.o.y;
     if (o.dir) this.face(a, ...o.dir);
-    this.actors.push(a); a.warm().draw(0, true);
+    this.actors.push(a); a.draw(0, true);
     if (o.alpha != null && a.spr) a.spr.modulate = new Color(...(a.tint ?? [1, 1, 1]), o.alpha);
     if (o.down) this.lie(a, true, { blood: o.blood, breathe: o.breathe ?? false });
     if (o.kneel) this.kneel(a, true, { sfx: false });
@@ -234,13 +234,13 @@ export class Film {
   }
   take(id) {
     const c = this.c.cast.find((q) => q.id === id);
-    c.a.hidden = false; c.a.warm();
+    c.a.hidden = false;
     if (!this.held.includes(c)) { this.held.push(c); c.keep = c.a.speed; }
     c.acting = true;
     return c.a;
   }
   face(a, dx, dz) { a.dir = this.h._vec_to_dir8(new Vector2(dx, dz)); }
-  /** Đặt nhân vật nằm bằng animation xương thật (không co kéo scale hay lật phẳng billboard). */
+  /** Đặt nhân vật nằm trên hình gốc (không co kéo). */
   lie(a, on = true, { blood = false, pad = true, breathe = true } = {}) {
     if (!on) {
       if (a._pad) { this.dropSilent(a._pad); a._pad = null; }
@@ -257,7 +257,7 @@ export class Film {
     a.lift = 0;
     a.setPose?.('lie', breathe ? { loop: true, speed: 4.5 } : { loop: false, frame: 0 });
   }
-  /** Quỳ gối bằng animation xương thật (không co kéo scale Y). */
+  /** Quỳ gối trên hình gốc (không co kéo). */
   kneel(a, on = true, { sfx = true } = {}) {
     if (!a.node) a.draw(0, true);
     a.lift = 0;
@@ -271,7 +271,7 @@ export class Film {
       if (sfx) this.sfx('cloth', 0.35, 1.15);
     }
   }
-  /** Ngã gục bằng khung xương thật: loạng choạng -> khuỵu gối -> ngã xuống đất (không co kéo). */
+  /** Ngã gục : loạng choạng -> khuỵu gối -> ngã xuống đất (không co kéo). */
   async collapse(a, dur = 0.78, { blood = false, pad = true, breathe = false } = {}) {
     if (!a.node) a.draw(0, true);
     const lx = a.x - this.o.x, lz = a.z - this.o.z;
@@ -287,7 +287,7 @@ export class Film {
     if (blood && !a._blood) a._blood = this.prop('vũng máu', lx + 0.16, 0, lz + 0.24, 0.2);
     this.sfx('thud', 0.65, 0.95); this.puff(lx, 0.12, lz, [0.46, 0.42, 0.34], 8, 0.8); this.shake(0.07, 0.22);
   }
-  /** Run rẩy / ôm ngực bằng khung xương thật (không co kéo scale). */
+  /** Run rẩy / ôm ngực trên hình gốc (không co kéo). */
   tremble(a, dur = 0.9) {
     if (!a.node) a.draw(0, true);
     const prev = a.pose;
@@ -296,7 +296,7 @@ export class Film {
       if (u >= 1) a.setPose?.(prev, prev === 'kneel' ? { loop: true, speed: 9 } : {});
     });
   }
-  /** Cúi đầu / gật đầu bằng khớp cổ xương thật (giữ nguyên tư thế đứng hoặc đang quỳ). */
+  /** Cúi đầu / gật đầu (giữ nguyên tư thế đứng hoặc đang quỳ). */
   nod(a, dur = 0.48) {
     if (!a.node) a.draw(0, true);
     const wasKneel = a.pose === 'kneel', poseName = wasKneel ? 'kneel_nod' : 'nod';

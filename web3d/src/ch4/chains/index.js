@@ -9,7 +9,7 @@ import { WEST, westRun } from './west.js';
 export const CHAINS = [...WEST, ...EAST], all = (k) => CHAINS.flatMap((q) => q[k] ?? []);
 export { PIECEC, ROOMSC };
 export const CAST_C = all('cast'), THINGS_C = all('things'), WILDS_C = all('wilds');
-export const SHEETS_C = ['oldman1', 'aldous', 'elder_f', 'lord', 'pg2', 'traitor', 'guard1', 'fisher_elder_f', 'boy1', 'boy', 'smith', 'porter', 'shopper', 'orin', 'oldman2', 'boatwright', 'fisher_girl', 'necromancer', 'skeleton', 'hild'];
+export const SHEETS_C = ['oldman1', 'aldous', 'elder_f', 'lord', 'pg2', 'traitor', 'guard1', 'fisher_elder_f', 'boy1', 'boy', 'smith', 'porter', 'shopper', 'orin', 'oldman2', 'boatwright', 'fisher_girl', 'necromancer', 'skeleton'];
 export const DOORS_C = { dl_store: [40.4, 35.6, 0], dl_stage: [-38, -4.6, 0], dl_bank: [38, -4.6, 0], dl_grove: [-14, 48.2, 0], dl_clock: [13.6, -13.4, 0], dl_kids: [22.2, 47.9, 0] };
 export const NAMES_C = {
   wilmot: 'Thủ kho Wilmot', elspeth: 'Sơ Elspeth', 'nồi cháo sơ': 'Nồi cháo Nhà Nguyện', 'trẻ 1': 'Đứa trẻ ở quảng trường 1', 'trẻ 2': 'Đứa trẻ ở quảng trường 2', bastian: 'Quý ông Bastian', 'bộ thìa': 'Bộ thìa bạc', 'bị đuổi 1': 'Người bị đuổi nhà 1', 'bị đuổi 2': 'Người bị đuổi nhà 2', 'chăn dưới hiên': 'Chăn dưới hiên Kho Lông Thú',

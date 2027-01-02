@@ -215,7 +215,7 @@ Kịch bản: `docs/chapter4/05.Chuong-4.md`. Mã ở `src/ch4/`, chạy trong T
 - Chữ trên sổ, trên vách, trên cọc vẽ bằng canvas (`written` trong `rooms.js`).
 - **Mười chuỗi nhiệm vụ phụ** (`SQ_04_03` tới `SQ_04_12`, kịch bản `docs/chapter4/06.Chuoi-nhiem-vu-phu.md`) ở `src/ch4/chains/`: `west.js` chuỗi 1 tới 5, `east.js` chuỗi 6 tới 10, `kit.js` phần chung, `props.js` đạo cụ, `rooms.js` sáu phòng, `index.js` gom lại (lời đồn, nhật ký, con ngựa đưa thư, trang xem lại). Mỗi chuỗi là một bộ `{steps, ends, cast, things, wilds}`.
   - Luật: trùm, quái, đồ vật luôn có sẵn ngoài đồng (`wilds`, `pick`), làm trước khi nhận việc vẫn tính. Việc đã làm ghi `ch4/có/…`, hỏi lại bằng `has()`, `Wilds.beat()`. Đánh tan một nhóm thì nhóm ấy không ra lại.
-  - Trùm là người giữ cỡ người thường, trùm quái được to hơn, tất cả có khung xương. Người nào đánh nhau thì thêm tờ đòn đánh (`tools/build_enemy_skeletal_attacks.py`, `ATK_SHEETS`), người nào quỳ hay ngã thì thêm tờ dáng (`tools/build_skeletal_ch3_ch4.py`, `POSE_SHEETS`).
+  - Trùm là người giữ cỡ người thường, trùm quái được to hơn, không co giãn tỉ lệ người. Mọi nhân vật luôn dùng đúng hình gốc trong `assets/anim8/`, kể cả lúc quỳ, nằm, đánh nhau: người chơi đã bỏ các tờ dáng và tờ đòn đánh vẽ riêng kiểu đầu tròn (2027-01-02), đừng vẽ lại. Dáng trong cảnh phim ở `plainPose` (`src/map/actor.js`), đòn đánh ở `src/ch1/sideEnemy.js`.
   - Đất quanh trấn gồ ghề (`map/relief.js`). Bãi diễn phim ngoài rào phải chọn chỗ phẳng, không thì đất phía trước bị khoét lỗ quanh Kael.
   - Đồ vật của nhiệm vụ không được có trường tên `then`, vì `await` sẽ tưởng nó là Promise.
 
