@@ -1,4 +1,5 @@
 // Chuỗi 1 tới 5: Bột Trắng, Vở Diễn Cuối Cùng, Ba Chiếc Chìa Khoá, Người Trực Ba Ca, Sau Cánh Cửa Thép.
+import { end as end3 } from '../../ch3/chains/kit.js';
 import { SaveManager as S } from '../../ch1/saveManager.js';
 import { chose, ends4, fed, g, pulled } from '../quest.js';
 import { Wilds, at, city, close, count, door, early, end, exit, go, got, has, inner, K, look, pick, put, step, till } from './kit.js';
@@ -31,6 +32,8 @@ const WHITE = {
   ],
   wilds: [{ id: 'xe bột', at: (c) => c.city(5, 100), when: early, r: 9, foes: [['goblin', -2.6, 1.4], ['goblin', 2.7, 1.2], ['goblin', 0.4, 2.6], ['goblin_bow', -4.6, -2.4]], clear: (c) => c.h._toast('Xe bột không còn ai canh') }],
 };
+/** Kael đã đốt thửa ruộng hạt đen ở Chương 3. */
+const burnt = () => end3('hạt') === 'BURNED';
 const loc = (k) => at('bột') === k;
 const cart = (c) => c.scene(async () => {
   if (!beat('xe bột')) return c.say([K, 'Bọn goblin còn quanh đây. Chưa đẩy đi được.']);
@@ -45,6 +48,7 @@ const storeDoor = (c) => c.scene(async () => {
 const wilmot = (c) => c.scene(async () => {
   const k = at('bột');
   if (end('bột')) return tell(c, WI, end('bột') === 'OPEN' ? 'Hết rồi. Giờ thì ai cũng biết là hết rồi.' : fed() ? 'Kho còn đầy. Còn đầy mà, đúng không?' : 'Mười bao bột, năm bao vôi. Tôi làm được tới mùa gặt.');
+  if (burnt() && !has('lúa muộn')) { got('lúa muộn'); await c.say([WI, 'Lúa từ Làng Lúa Vàng năm nay về muộn. Nghe nói cháy mất mấy thửa.']); }
   if (k === 0) {
     await c.say(...(has('xe về') ? [[WI, 'Xe này cậu đẩy về à? Để đấy. Đừng ai mở.']] : []), [WI, 'Mỗi tuần kho mất ba bao. Khoá không gãy. Đêm nay cậu đứng đây với tôi.']);
     if (has('gặp sơ')) { const i = await c.ask('Tôi biết ba bao ấy ở đâu. Trong nồi cháo ở Nhà Nguyện.', 'Chuyện của ông, ông lo.'); if (i === 0) { step('bột', 3); c.save(); await report(c); } return; }

@@ -13,7 +13,7 @@ export const HUT = { x: 284, z: 11 }, SCOUT = { x: 140, z: -528 };
 const at = (p, dx, dz, more) => () => ({ x: p.x + dx, z: p.z + dz, ...more });
 const paid = () => chose('pip') === 'PAID', named = () => chose('pip') === 'NAMED';
 /** Eiran còn ở lều: người phải nhận tội thì bỏ đi sau khi ba ngọn đèn cháy. */
-const eiranHere = () => !(paid() && stage() > AT.đèn);
+const eiranHere = () => !(paid() && stage() > AT.đèn) && stage() < AT.sáng;      // sau trận giữ cầu cậu dựng xe ngoài cổng nam Sylvalen (chains/late.js)
 
 const TICH = model((k) => {      // lều của Eiran: vách ván vá víu, mái tranh, vết than trên vách, mũi tên xuyên chiếc lá khô trên cửa
   k.box('rock', 0, 0, 0, 5.2, 0.16, 4.2, { t: 0.7 });

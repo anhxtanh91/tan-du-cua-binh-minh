@@ -119,6 +119,8 @@ ENEMY_SPECS = {
     # Chapter 4 side quest duelists: store keeper Wilmot, gentleman Bastian, seal cutter Merle
     "oldman1":     dict(rig="humanoid", head=4.4, style="heavy_axe", skin="#dfb28c", hair="#8c8880", beard="#98948c", tunic="#a89a7c", apron="#6a4e34", pants="#6a5638", boots="#3c2c20", weapon="#b0b4b8", arc="#ecdcb8"),
     "lord":        dict(rig="humanoid", head=4.4, style="sword", skin="#dfb28c", hair="#46342a", beard="#46342a", tunic="#74242c", cloak="#521c24", pants="#3e3028", boots="#33251e", weapon="#dce4f0", arc="#ffe0a8"),
+    # Chapter 3 side quest duelist: elder Maelor
+    "maelor":      dict(rig="humanoid", head=4.4, style="sword", skin="#ecd0b6", hair="#dcd8cc", tunic="#5a4a72", cloak="#3e3454", shoulder="#a8a088", pants="#3e3850", boots="#3a3030", weapon="#d4e4e8", arc="#c8e8ff", ears="elf"),
     "shopper":     dict(rig="humanoid", head=4.4, style="sword", skin="#ecc4a4", hair="#5c3826", tunic="#6c2c34", apron="#d8c4a0", pants="#5a3438", boots="#3c2820", weapon="#c8d0dc", arc="#dce8ff"),
 }
 

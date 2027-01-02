@@ -227,6 +227,9 @@ Theo `docs/chapter3/04.Chuong-3.md`, mở khi xong Chương 2 và vùng 3. Mã �
 - `film.js`, `filmProps.js`: đạo diễn cảnh phim (máy quay, diễn viên, đạo cụ, đèn `lamp`). Luật của người chơi: cho thấy, đừng kể. Toạ độ trong cảnh tính từ gốc truyền cho `play()`.
 - `gallery.js`: trang xem lại cảnh, mở bằng `?xem` hoặc mục "Xem lại cảnh phim Chương 3" ở màn hình đầu. Không ghi đè bản lưu. Thêm cảnh mới vào `CLIPS`.
 - `garden.js`: chuỗi nhiệm vụ phụ "Vườn Tên" (`SQ_03_01` tới `SQ_03_03`). Chỗ diễn khai trong `CLEAR3` (`ch2/places.js`) để không có cây to mọc vào. Đất trong khung của thành phố vẽ bằng ô 30 m nên sát rìa thung lũng có thể nổi cao hơn chân người: đừng đặt đồ ở đó. `tools/ch3/faelar.py` tạo hình Faelar.
+- **Mười chuỗi nhiệm vụ phụ** (`SQ_03_04` tới `SQ_03_13`, kịch bản `docs/chapter3/05.Chuoi-nhiem-vu-phu.md`) ở `src/ch3/chains/`, cùng khung với Chương 4: `city.js` chuỗi 1 tới 5 (mở khi vào Sylvalen), `late.js` chuỗi 6 tới 10 (Làng Lúa Vàng và sau trận giữ cầu), `kit.js`, `props.js`, `rooms.js` (bốn phòng), `index.js` (lời đồn, nhật ký, pho tượng đổ, ruộng cháy, trang xem lại). Khoá `ch3/có/…`.
+  - `film.moon` (bật trong `Chapter3.play`): ban đêm có ánh trăng đi theo điểm nhìn; cây của Sylvalen chen trước ống kính thì ẩn trong lúc diễn. Máy nhìn xa chỗ Kael thì gọi `film.peep(false)`.
+  - Người đứng trên khối chắn (`solid`) sẽ bị nâng lên theo khối ấy: đặt `afloat` hoặc hạ chiều cao khối. Hai cổng bắc, nam có mặt đường vẽ cao hơn chân người ở khoảng 130 tới 140 m, dựng cảnh ở phía trong cổng.
 - `companion.js`: Seraphina đi cùng sau Chương 3. Đi đúng vệt chân Kael, chỉ bắn quái đã để ý tới Kael, Kael lên ngựa thì cưỡi tuần lộc (`tools/ch3/reindeer.py`). Kael vào nhà thì cô chờ ngoài.
 - Hình: `tools/ch3/art.py` và `tools/ch3/reindeer.py` ghép từ hình đã có, không sửa hình gốc.
 

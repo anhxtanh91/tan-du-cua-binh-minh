@@ -46,13 +46,6 @@ export class Chapter4 extends Chapter2 {
   build(sign) {
     super.build(sign); this.furnish(); const n = opened4() ? gossip() : null, r = opened4() ? rumours() : {}; for (const k in BARK) TALK[k].bark = [...(n?.[k] ?? BARK[k]), ...(r[k] ?? [])];
   }
-  /** Đồ vật đặt trong phòng theo tiến độ. */
-  furnish() {
-    for (const m of this.inside) m.removeFromParent(); this.inside = [];
-    for (const q of this.things) if (q.piece && q.zone && (q.show ?? q.when)(this)) { const m = this.kit.pieces[q.piece](); m.position.set(q.at[0], q.up ?? 0, q.at[1]); m.rotation.y = q.ry ?? 0; if (q.scale) m.scale.setScalar(q.scale); this.rooms[q.zone].group.add(m); this.inside.push(m); }
-  }
-  /** Cánh cửa có việc (things có giver) cũng mang dấu như người giao việc. */
-  givers() { const l = super.givers(); return !this.opened() || !this.key ? l : l.concat(this.things.filter((q) => q.giver && q.when(this) && q.wants(this)).map((q) => ({ x: q.x, z: q.z, mark: q.fresh(this) ? 'phụ?' : 'phụ!', who: { on: !!this.pos && !this.live && Math.hypot(q.x - this.pos.x, q.z - this.pos.z) < 40, x: q.x, y: (q.y ?? 0) + 0.2, z: q.z } }))); }
   places() { return [...super.places(), ...WILDS_C.map((q) => { const p = q.at(this), k = MOBS[(typeof q.foes === 'function' ? q.foes(this) : q.foes)[0][0]]; return { id: `ch4/quái/${q.id}`, name: WILD_NAMES[q.id] ?? q.id, sheet: k.sheet, tint: k.tint, x: p.x, z: p.z, note: 'Chương 4, quái có sẵn' }; })]; }
 
   update(dt, pos, out, busy) { super.update(dt, pos, out, busy); this.film.update(dt); this.eater.update(dt); if (this.eater.on) this.near = null; }

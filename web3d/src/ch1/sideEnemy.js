@@ -11,7 +11,7 @@ import { MOBS, mobCfg } from '../map/mobs.js';
 const ATK_SHEETS = new Set([
   'wolf_grey', 'wolf_silver', 'wolf', 'ghost', 'slime', 'coral', 'thrall', 'knight',
   'ranger', 'vex', 'smith', 'guard2', 'guard', 'guard1', 'iron_guard', 'porter', 'traitor',
-  'hild', 'thrain', 'aelion', 'seraphina',
+  'hild', 'thrain', 'aelion', 'seraphina', 'maelor',
   'oldman1', 'lord', 'shopper',
 ]);
 

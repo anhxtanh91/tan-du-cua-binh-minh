@@ -1,5 +1,6 @@
 // Dàn cảnh phim của Chương 3 (đạo diễn 3D HD-2D): hỗ trợ góc quay cố định 3/4 nâng cao giống cảnh đầu game Lyra đem thuốc
 // (chế độ fixed: chỉ trượt điểm nhìn mượt bằng sine, giữ nguyên góc và FOV, không rung tay cầm), đồng thời giữ tương thích cho Chương 4.
+import { shared } from '../materials.js';
 import * as THREE from 'three';
 import { Color, Vector2, Vector3 } from '../ch1/gd.js';
 import { filmSound } from '../engine/audio.js';
@@ -20,6 +21,10 @@ const EASE = {
 const STAGE_OFFSET = {
   elf_library: [0, 4.5, 10.6],
   elf_throne: [0, 6.0, 12.4],
+  elf_tea: [0, 4.8, 9.4],
+  elf_spider: [0, 5.8, 11.4],
+  elf_silk: [0, 5.0, 9.8],
+  elf_mill: [0, 4.8, 9.4],
   dl_hall: [0, 5.4, 10.8],
   dl_inn: [0, 5.6, 11.0],
   dl_manor: [0, 4.6, 9.2],
@@ -60,7 +65,7 @@ export class Film {
     this.moodTo = LOOKS.default;
     this.actors = []; this.props = []; this.held = []; this.motes = []; this.risers = [];
     this.drops = []; this.rings = []; this.deers = []; this.breathers = []; this.torches = [];
-    this.bare = []; this.wild = []; this.shy = []; this.lamps = []; this.kaelStand = null;
+    this.bare = []; this.wild = []; this.felled = []; this.shy = []; this.lamps = []; this.kaelStand = null;
   }
 
   /** Diễn một cảnh. at: gốc {x, z} trên bản đồ, hoặc mã phòng. f(film) là kịch bản. */
@@ -79,12 +84,16 @@ export class Film {
     try { return await f(this); } finally { this.end(); }
   }
 
+  /** Máy nhìn xa chỗ Kael: tắt lỗ nhìn xuyên quanh Kael, không thì mặt đất gần máy bị khoét một đốm. */
+  peep(on) { if (on === !this.cutR) return; if (on) { shared.uCutR.value = this.cutR; this.cutR = null; } else { this.cutR = shared.uCutR.value; shared.uCutR.value = 0.01; } }
   end() {
+    this.peep(true);
     this.on = false; this.cam = null; this.job = null; this.fovJob = null;
     if (this.baseFov != null) { this.ch.camera.fov = this.baseFov; this.ch.camera.updateProjectionMatrix(); this.baseFov = this.fovVal = null; }
     this.syncKaelBack();
     for (const o of this.bare) this.ch.map.grove.hide(o, false); this.bare = [];
     for (const e of this.wild) this.ch.map.prefabs.setHidden(e, false, this.ch.physics); this.wild = [];
+    for (const it of this.felled) it.off = false; if (this.felled.length) { this.felled = []; for (const t of this.ch.towns.list) t.seen = null; }
     for (const a of this.shy) a.hidden = false; this.shy = [];
     for (const a of this.actors) { if (a._pad) this.dropSilent(a._pad); if (a._blood) this.dropSilent(a._blood); a.free(); } this.actors = [];
     for (const m of this.props) m.removeFromParent();
@@ -139,8 +148,14 @@ export class Film {
   // ------------------------------------------------------------ máy quay
   stage(offset) { this.stageOffset = V(offset); this.driftAmp = 0; }
   fixedCam(target, zoom = 1) {
+    if (this.moon && this.ch.host._is_night) this.moonlight(target);
     const l = V(target), off = this.stageOffset ?? V(STAGE_OFFSET[this.zone] ?? STAGE_OFFSET.default);
     return { p: l.clone().addScaledVector(off, zoom), l };
+  }
+  /** Ánh trăng đi theo điểm nhìn, để cảnh đêm vẫn thấy mặt người (chỉ các chuỗi phụ bật moon). */
+  moonlight(t) {
+    if (!this.lamps.includes(this.moonLamp)) this.moonLamp = this.lamp(0, 0, 0, 2.6, 12, [0.78, 0.88, 1]);
+    const q = V(t); this.moonLamp.pos.set(this.o.x + q.x, this.o.y + q.y + 2.4, this.o.z + q.z + 2.2);
   }
   /** Đặt máy ở góc 3/4 cố định (+Z, dx=0) giống cutscene Lyra đem thuốc, giữ nguyên FOV. */
   shot(target, opts = {}) {
@@ -166,7 +181,15 @@ export class Film {
     const far = (q) => { const x = q.x - o.x - p.x, z = q.z - o.z - p.z, t = (x * dx + z * dz) / L2, u = Math.max(-0.1, Math.min(0.95, t)); return [Math.hypot(x - u * dx, z - u * dz), t]; };
     if (this.zone === 'village') for (const q of this.ch.map.objects) if (q.pre.inst && !q.cut && Math.abs(q.x - o.x) < 60 && Math.abs(q.z - o.z) < 60) { const [d, t] = far(q); if (d < 1.9 + Math.max(0, Math.min(1, t)) * 0.9) { this.ch.map.grove.hide(q, true); this.bare.push(q); } }
     if (this.zone === 'village') for (const e of this.ch.map.prefabs.ents.values()) if (e.sprite && !e.off && Math.abs(e.at.x - o.x) < 60 && Math.abs(e.at.z - o.z) < 60) { const [d, t] = far(e.at); if (d < 1.9 + Math.max(0, Math.min(1, t)) * 0.9) { this.ch.map.prefabs.setHidden(e, true, this.ch.physics); this.wild.push(e); } }
+    if (this.moon && this.zone === 'village') this.clearTown(far);
     for (const c of this.c.cast) if (c.on && !c.acting && !c.a.hidden) { const [d, t] = far(c.a); if (d < 1.1 && t < 0.8) { c.a.hidden = true; this.shy.push(c.a); } }
+  }
+  /** Cây trong thành phố Elf chen trước ống kính: không vẽ trong lúc diễn (town.batch bỏ qua món có off). */
+  clearTown(far) {
+    const t = this.ch.towns.list.find((q) => q.id === 'sylvalen' && q.ready); if (!t) return;
+    const c = this.c.elf, k = t.loose.side;
+    for (const K of t.batch.kinds.values()) for (const it of K.items) if (!it.off) { const tree = /^(cây|cổ thụ|thân cây|song thụ|vòm lá|cầu treo)/.test(it.id); if (!tree && it.h < 4) continue; const [d, u] = far({ x: c.x + it.x * k, z: c.z + it.z }); if (tree ? u < 0.92 && d < Math.max(1.6, it.r * 0.95) : u < 0.1 && d < it.r) { it.off = true; this.felled.push(it); } }
+    if (this.felled.length) t.seen = null;
   }
   /** Đưa máy tới (p, l) trong T giây. */
   pan(p, l, T, easeKind = 'smooth') {

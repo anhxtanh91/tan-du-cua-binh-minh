@@ -1,6 +1,6 @@
 // Khung chung của mười chuỗi nhiệm vụ phụ Chương 4 (kịch bản: docs/chapter4/06.Chuoi-nhiem-vu-phu.md): tiến độ, đồ nhặt được, quái có sẵn ngoài đồng.
 // Luật của người chơi: trùm và quái đánh được, đồ vật nhặt được cả khi chưa nhận nhiệm vụ. Vì vậy chúng luôn ở đó, việc đã làm ghi vào bản lưu ("ch4/có/…"), người giao việc đọc lại mà nói khác đi.
-import { Dict, Rect2, Vector2, Vector3 } from '../../ch1/gd.js';
+import { Color, Dict, Rect2, Vector2, Vector3 } from '../../ch1/gd.js';
 import { SaveManager as S } from '../../ch1/saveManager.js';
 import { dist } from '../../map/actor.js';
 import { MOBS, mobCfg } from '../../map/mobs.js';
@@ -41,25 +41,26 @@ const WAKE = 62, SLEEP = 84;
 /**
  * Quái có sẵn ngoài đồng của các chuỗi. Mỗi nhóm: {id, at, when, foes: [[loài, dx, dz, thêm]…], chief: nhóm có trùm, aggro, clear(c): làm gì khi đánh tan}.
  * Kael tới gần thì dựng, đi xa thì cất (và lành lại). Đánh tan thì ghi "ch4/có/đánh <id>", không bao giờ ra lại.
+ * zone: nhóm ở trong một phòng, khi ấy at trả về [x, z] tính từ giữa phòng, box là nửa bề rộng và nửa bề sâu chỗ đánh. Chương 3 dùng chung với kho và mã riêng (o).
  */
 export class Wilds {
-  constructor(c, list) { this.c = c; this.list = list.map((q) => ({ ...q, live: null })); }
+  constructor(c, list, o = {}) { this.c = c; this.tag = o.tag ?? 'ch4'; this.note = o.note ?? 'chương 4'; this.has = o.has ?? has; this.got = o.got ?? got; this.list = list.map((q) => ({ ...q, live: null })); }
   static beat(id) { return has(`đánh ${id}`); }
-  spot(q) { const p = q.at(this.c), [dx, dz] = shiftOf(`ch4/quái/${q.id}`); return { x: p.x + dx, z: p.z + dz }; }
+  spot(q) { if (q.zone) { const o = this.c.h.ZONE_OFFSETS[q.zone], [x, z] = q.at(this.c); return { x: o.x + x, z: o.z + z }; } const p = q.at(this.c), [dx, dz] = shiftOf(`${this.tag}/quái/${q.id}`); return { x: p.x + dx, z: p.z + dz }; }
   make(q) {
-    const { c } = this, { h } = c, zone = h._cur_zone, o = h.ZONE_OFFSETS[zone], p = this.spot(q);
+    const { c } = this, { h } = c, zone = q.zone ?? h._cur_zone, o = h.ZONE_OFFSETS[zone], p = this.spot(q);
     q.live = (typeof q.foes === 'function' ? q.foes(c) : q.foes).map(([kind, dx, dz, more = {}]) => {
-      const k = MOBS[kind], w = c.land(p.x + dx, p.z + dz), y = c.ch.physics.groundAt(w.x, w.z, 3, 3) ?? 0, r = q.r ?? 9;
-      const node = h._side._spawn_enemy(zone, 'chương 4', new Dict({ ...mobCfg(k), aggro: q.aggro ?? k.aggro, leash: r + 4, bounds: new Rect2(p.x - o.x - r, p.z - o.z - r, r * 2, r * 2), ...more }), new Vector3(w.x - o.x, y, w.z - o.z));
+      const k = MOBS[kind], w = q.zone ? { x: p.x + dx, z: p.z + dz } : c.land(p.x + dx, p.z + dz), y = q.zone ? 0 : c.ch.physics.groundAt(w.x, w.z, 3, 3) ?? 0, r = q.r ?? 9, b = q.box;
+      const node = h._side._spawn_enemy(zone, this.note, new Dict({ ...mobCfg(k), aggro: q.aggro ?? k.aggro, leash: r + 4, bounds: b ? new Rect2(-b[0], -b[1], b[0] * 2, b[1] * 2) : new Rect2(p.x - o.x - r, p.z - o.z - r, r * 2, r * 2), ...more, ...(more.dye && { tint: new Color(...more.dye) }) }), new Vector3(w.x - o.x, y, w.z - o.z));
       node._dir = h._vec_to_dir8(new Vector2(-dx || 0.1, 1)); if (more.boss) node.boss = true;
       return { node, row: h._side._enemies.at(-1) };
     });
   }
   drop(q) { const list = this.c.h._side._enemies; for (const f of q.live ?? []) { const i = list.indexOf(f.row); if (i >= 0) list.splice(i, 1); f.node.queue_free(); } q.live = null; }
-  update(pos, out) {
+  update(pos, out, room) {
     const { c } = this, { h } = c, idle = !c.fighting && !c.live;
     for (const q of this.list) {
-      const on = out && !has(`đánh ${q.id}`) && q.when(c);
+      const on = (q.zone ? room?.id === q.zone : out) && !this.has(`đánh ${q.id}`) && q.when(c);
       if (!on) { if (q.live) this.drop(q); continue; }
       const d = dist(this.spot(q), pos);
       if (!q.live) { if (d < WAKE && idle) this.make(q); else continue; } else if (d > SLEEP) { this.drop(q); continue; }
@@ -68,9 +69,11 @@ export class Wilds {
         if (f.node.dead) continue; alive++; f.row.zone = h._cur_zone;
         const p = f.node.global_position, y = c.ch.physics.groundAt(p.x, p.z, p.y, 1.2); if (y !== null) f.node.position.y += y - p.y;
       }
-      if (!alive && idle) { got(`đánh ${q.id}`); this.drop(q); c.save(); q.clear?.(c); }
+      if (!alive && idle) { this.got(`đánh ${q.id}`); this.drop(q); c.save(); q.clear?.(c); }
     }
   }
+  /** Cảnh phim đang diễn: quái có sẵn quanh đó không lọt vào khung hình. */
+  veil(on) { for (const q of this.list) for (const f of q.live ?? []) if (!f.node.dead) f.node.visible = !on; }
   dispose() { for (const q of this.list) this.drop(q); }
 }
 
