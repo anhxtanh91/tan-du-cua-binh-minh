@@ -28,7 +28,7 @@ export async function duel(h, who, { name, hp = 100, dmg = 10, speed = 2.6, toas
     display_name: name, ...(sheet ? { sheet_path: sheet } : {}), max_hp: hp, dmg, speed, hit, windup_t: windup, cd_base: cd, gold_drop: 0, aggro: 60, leash: 60, yields: true, scares: 0,
     px: b.spr.pixel_size, tint: b.spr.modulate.copy(), bar_color: new Color(0.9, 0.62, 0.3), bounds: new Rect2(start.x - o.x - 9, start.z - o.z - 9, 18, 18),
   }), new Vector3(start.x - o.x, start.y - o.y, start.z - o.z)), row = side._enemies.at(-1);
-  if (!sheet) { node._spr.texture = b.spr.texture; node._base_tex = b.spr.texture; }
+  if (!sheet) node._spr.texture = b.spr.texture;
   node._spr.offset = b.spr.offset; node._dir = who.dir ?? 0;
   /** Chỗ đứng được: không trong tường, không ra khỏi sàn, không rơi xuống nước. */
   const solid = (p) => {

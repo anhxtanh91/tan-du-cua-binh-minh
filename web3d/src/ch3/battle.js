@@ -26,7 +26,7 @@ class Ally {
     if (this.out > 0) { this.out -= dt; a.draw(0, true); if (a.node) { a.node._floor = false; a.node.rotation = new Vector3(-Math.PI / 2 + 0.30, 0, 0); } a.lift = 0.08; a.moving = false; if (this.out <= 0 && !this.dead) { this.hp = this.full; if (a.node) { a.node._floor = true; a.node.rotation = new Vector3(0, 0, 0); } a.lift = 0; } else if (this.dead) this.out = 9; return; }
     if (this.acting) { a.draw(dt, true); return; }
     this.cd -= dt; const l = b.live, e = l.length && l.reduce((m, q) => (flat(q.global_position, a) < flat(m.global_position, a) ? q : m)), d = e ? flat(e.global_position, a) : 1e9;
-    if (this.bow) { a.moving = false; if (e && d < 24) { a.look(e.global_position); if (this.cd < 0) { this.cd = this.every * rnd(0.85, 1.2); b.shot(this, e); } } }
+    if (this.bow) { a.moving = false; if (e && d < 24) { a.look(e.global_position); if (this.cd < 0) { this.cd = this.every * rnd(0.85, 1.2); b.loose(this, e); } } }
     else if (e && d < 6.5 && Math.abs(e.position.z - (this.post.z - b.o.z)) < 7.5) {
       if (d > 1.35) { a.go(e.global_position.x, e.global_position.z); a.step(dt); } else { a.moving = false; a.look(e.global_position); }
       if (d < 1.7) {
@@ -159,7 +159,7 @@ export class Battle {
   hurt(e, d) { const { h } = this; h._on_hit = () => {}; try { e.take_hit(d, true); } finally { delete h._on_hit; } }
   /** Sức đánh của orc: giảm dần sau mỗi lần Kael gục ở cùng một đợt. */
   get ease() { return Math.max(0.4, 0.8 - 0.12 * (this.fell ?? 0)); }
-  shot(a, e) { if (a.rest) return; const p = e.global_position; this.c.arrows.shoot({ x: a.a.x, y: a.a.y + 1.25, z: a.a.z }, { x: p.x, y: p.y + 1, z: p.z }, { T: 0.3 + flat(p, a.a) * 0.018, lift: 0.5 + flat(p, a.a) * 0.05, k: a === this.sera ? 1.25 : 0.9, col: a === this.sera ? '#eafff4' : '#bfe8ff', hit: () => { if (!e.dead) this.hurt(e, a.dmg); } }); }
+  loose(a, e) { if (a.rest) return; const p = e.global_position; this.c.arrows.shoot({ x: a.a.x, y: a.a.y + 1.25, z: a.a.z }, { x: p.x, y: p.y + 1, z: p.z }, { T: 0.3 + flat(p, a.a) * 0.018, lift: 0.5 + flat(p, a.a) * 0.05, k: a === this.sera ? 1.25 : 0.9, col: a === this.sera ? '#eafff4' : '#bfe8ff', hit: () => { if (!e.dead) this.hurt(e, a.dmg); } }); }
   /** Chỗ trên mặt cầu mà chuột đang chỉ. */
   aim() {
     const m = this.ch.g.mouse?.at, stick = pad.aim, { o, h } = this, p = h._player.position, y = o.y + 0.1; let x = p.x + h._p_facing_vec.x * 8, z = p.z + h._p_facing_vec.y * 8;
