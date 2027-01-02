@@ -32,6 +32,7 @@ import { Boss } from './boss.js';
 import { KaelDiagonal } from './kaelDiagonal.js';
 import { Schedule } from './schedule.js';
 import { pad } from '../engine/gamepad.js';
+import { Breath, DASH_CD, DASH_COST } from '../engine/stamina.js';
 
 // v0.94: đồng hồ chạy liên tục — 1 giây thực = 2 phút trong game (24h = 12 phút), giống GDD.
 const CLOCK_SPEED = 2;
@@ -110,6 +111,7 @@ export class Peacehaven extends Node3D {
   _p_anim_t = 0;
   _p_moving = false;
   _p_sprinting = false;
+  _p_breath = new Breath();
   _p_hp = 100;
   _p_max_hp = 100;
   _p_st = 100;
@@ -1874,10 +1876,10 @@ export class Peacehaven extends Node3D {
         this._player_attack();
         this.get_viewport().set_input_as_handled();
       } else if (k === KEY_SPACE || k === KEY_K) {
-        if (this._p_dash_cd <= 0 && this._p_st >= 18) {
-          this._p_st -= 18;
+        if (this._p_dash_cd <= 0 && this._p_st >= DASH_COST) {
+          this._p_st -= DASH_COST;
           this._p_dash_t = 0.22;
-          this._p_dash_cd = 0.50;
+          this._p_dash_cd = DASH_CD;
           this._p_dash_dir = this._p_facing_vec.normalized();
           this.get_viewport().set_input_as_handled();
         }
@@ -2214,7 +2216,7 @@ export class Peacehaven extends Node3D {
     }
     this._p_guarding = this._sword_drawn && this._sword_draw_t <= 0 && this._sword_sheathe_t <= 0 && (Input.is_key_pressed(KEY_L) || Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT));
     this._p_guard_t = (this._p_guarding || this._p_parry_t > 0) ? (this._p_guard_t + delta) : 0;
-    this._p_st = Math.min(this._p_max_st, this._p_st + 26 * (this.sea_breeze ? 1.1 : 1) * delta);
+    this._p_st = this._p_breath.step(this._p_st, this._p_max_st, delta, this._p_sprinting && this._p_moving, 26 * (this.sea_breeze ? 1.1 : 1));
     if (this._p_sitting) {
       let any_key = KaelDiagonal.input_axis().length() > 0;
       for (const kk of [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]) {
@@ -2247,7 +2249,7 @@ export class Peacehaven extends Node3D {
           mv = new Vector2(-this._player.position.x, 1.5);
         }
       }
-      this._p_sprinting = Input.is_key_pressed(KEY_SHIFT) && !this._p_guarding;
+      this._p_sprinting = Input.is_key_pressed(KEY_SHIFT) && !this._p_guarding && !this._p_breath.winded;
       let spd = this._p_sprinting ? 5.6 : 3.6;
       if (this._sword_draw_t > 0 || (this._sword_sheathe_t > 0 && !this._sword_run)) {
         spd *= 0.30;

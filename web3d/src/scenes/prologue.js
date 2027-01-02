@@ -12,6 +12,7 @@ import { Q } from '../engine/game.js';
 import { prefetchBake } from '../bake.js';
 import { SaveManager } from '../ch1/saveManager.js';
 import { pad } from '../engine/gamepad.js';
+import { Breath, DASH_CD, DASH_COST } from '../engine/stamina.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -57,7 +58,7 @@ export class Prologue {
     this.torches = [];
     this.accent = [];
     this.p = {
-      hp: 120, maxHp: 120, st: 100, maxSt: 100, dir: 4, face: new THREE.Vector2(0, -1), faceLeft: false, animT: 0, moving: false, sprint: false,
+      hp: 120, maxHp: 120, st: 100, maxSt: 100, dir: 4, face: new THREE.Vector2(0, -1), faceLeft: false, animT: 0, moving: false, sprint: false, breath: new Breath(),
       atkCd: 0, combo: 0, comboReset: 0, dashT: 0, dashCd: 0, dashDir: new THREE.Vector2(), parryT: 0, guard: false, hurtT: 0, ghostCd: 0,
       slashT: 0, slashRow: 1, strikeDir: 0, vel: new THREE.Vector2(),
     };
@@ -616,10 +617,10 @@ export class Prologue {
 
   dash() {
     const P = this.p;
-    if (P.dashCd > 0 || P.st < 18) return;
-    P.st = Math.max(0, P.st - 18);
+    if (P.dashCd > 0 || P.st < DASH_COST) return;
+    P.st = Math.max(0, P.st - DASH_COST);
     P.dashT = 0.24;
-    P.dashCd = 0.52;
+    P.dashCd = DASH_CD;
     P.dashDir.copy(P.face).normalize();
     P.ghostCd = 0;
     if (Math.abs(P.dashDir.x) > 0.15) P.faceLeft = P.dashDir.x < 0;
@@ -679,7 +680,7 @@ export class Prologue {
     P.comboReset = Math.max(0, P.comboReset - dt);
     if (P.comboReset <= 0) P.combo = 0;
     P.guard = g.down('KeyL') || g.mouse.right;
-    P.st = Math.min(P.maxSt, P.st + (P.guard ? 8 : 26) * dt);
+    P.st = P.breath.step(P.st, P.maxSt, dt, P.sprint && P.moving, P.guard ? 8 : 26);
     const mt = (a, b, s) => (a < b ? Math.min(b, a + s) : Math.max(b, a - s));
     if (P.dashT > 0) {
       P.dashT -= dt;
@@ -692,7 +693,7 @@ export class Prologue {
       P.moving = false;
     } else {
       const ax = g.axis();
-      P.sprint = g.down('ShiftLeft', 'ShiftRight') && !P.guard;
+      P.sprint = g.down('ShiftLeft', 'ShiftRight') && !P.guard && !P.breath.winded;
       const spd = P.sprint ? 5.8 : P.guard ? 2.2 : 3.8;
       if (ax.x || ax.z) {
         const l = Math.hypot(ax.x, ax.z);

@@ -8,7 +8,8 @@ Khúc dạo đầu và Chương 1 chạy trên web bằng three.js, ảnh và â
 - Tham số URL khi thử: `?scene=prologue|chapter1|woods`, `?dpr=1`, `?resume` (tiếp tục bản lưu).
 
 ## Phím
-WASD đi, Shift chạy, F tương tác, J hoặc chuột trái chém, Q kiếm khí, E bùa trói, Space né, L hoặc chuột phải đỡ, 1–4 dùng đồ, N tới đêm, T tới mốc giờ kế tiếp, Esc/M/C mở menu. Kael tự tra kiếm khi chạy (Shift) mà đã 1,2 giây không đánh, đỡ hay trúng đòn, hoặc khi đứng yên 5 giây (`SHEATHE_AFTER`, `SHEATHE_IDLE` trong `src/ch1/peacehaven.js`).
+WASD đi, Shift chạy (tốn thể lực), F tương tác, J hoặc chuột trái chém, Q kiếm khí, E bùa trói, Space né, L hoặc chuột phải đỡ, 1–4 dùng đồ, N tới đêm, T tới mốc giờ kế tiếp, Esc/M/C mở menu. Kael tự tra kiếm khi chạy (Shift) mà đã 1,2 giây không đánh, đỡ hay trúng đòn, hoặc khi đứng yên 5 giây (`SHEATHE_AFTER`, `SHEATHE_IDLE` trong `src/ch1/peacehaven.js`).
+Thời gian chờ giữa hai lần lướt và mức tốn thể lực khi chạy chỉnh ở `src/engine/stamina.js`.
 
 ### Tay cầm
 Cắm tay cầm (Xbox, PlayStation, Switch Pro hay loại nào trình duyệt nhận là "standard") rồi bấm một nút là dùng được; chạm phím hay chuột thì trở về bàn phím.
