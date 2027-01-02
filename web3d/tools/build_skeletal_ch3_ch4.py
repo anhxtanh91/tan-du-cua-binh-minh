@@ -14,6 +14,7 @@ Outputs:
 """
 import math
 import os
+import sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw
@@ -153,6 +154,14 @@ SPECS = {
     "maren": dict(skin="#eac6a8", hair="#6a4630", hair_style="bun", tunic="#586e5c", trim="#dcd4c0", apron="#d8d0bc", pants="#425446", boots="#3c2c22", robe=True, height=33, slim=True),
     "guard1": dict(skin="#e2ba98", hair="#443830", hair_style="short_crop", tunic="#7c8694", trim="#b2bcc8", cloak="#465c78", shoulder="#8e98a6", pants="#3c424e", boots="#30343e", height=34),
     "guard2": dict(skin="#e2ba98", hair="#3c342e", hair_style="short_crop", tunic="#707a88", trim="#aab4c0", cloak="#3e5470", shoulder="#848e9c", pants="#383e4a", boots="#2e323c", height=34),
+    # Chapter 4 side quests (pose sheets only)
+    "oldman1": dict(head=4.4, limb=0.94, skin="#dfb28c", hair="#8c8880", hair_style="short_shaggy", beard="#98948c", tunic="#a89a7c", trim="#6a4e34", pants="#6a5638", boots="#3c2c20", height=34),
+    "lord": dict(head=4.4, limb=0.94, skin="#dfb28c", hair="#46342a", hair_style="short_crop", beard="#46342a", tunic="#74242c", trim="#a8843c", pants="#3e3028", boots="#33251e", height=34),
+    "shopper": dict(head=4.4, limb=0.94, skin="#ecc4a4", hair="#5c3826", hair_style="bun", tunic="#6c2c34", trim="#d8c4a0", apron="#d8c4a0", pants="#5a3438", boots="#3c2820", robe=True, height=33, slim=True),
+    "elder_f": dict(head=4.4, limb=0.86, skin="#e4bfa4", hair="#c4c4c8", hair_style="bun", tunic="#70404c", trim="#8c6848", pants="#6a4a34", boots="#3c2c22", robe=True, hunched=True, height=32),
+    "pg2": dict(head=4.4, limb=0.94, skin="#dfb492", hair="#8c969e", hair_style="short_crop", tunic="#2c5a6c", trim="#6a4c34", pants="#33434c", boots="#33281f", shoulder="#8c969e", height=34),
+    "traitor": dict(head=4.4, limb=0.94, skin="#dfb28c", hair="#4c3626", hair_style="short_shaggy", tunic="#5c4230", trim="#8c7858", strap="#3a2a1e", pants="#463a2e", boots="#33251c", height=34),
+    "girl": dict(head=4.1, limb=0.94, skin="#edc8ac", hair="#7c4c2e", hair_style="twin_braids", tunic="#5c88a8", trim="#e0d8c8", pants="#4c6c88", boots="#4c3424", robe=True, child=True, height=29, slim=True),
     "orc": dict(skin="#6e8c42", hair="#262424", hair_style="topknot", eyes="#e85828", tunic="#4e3e34", trim="#7c7a80", shoulder="#585860", pants="#3a322c", boots="#2c2420", orc=True, broad=True, height=35),
     "orc_chief": dict(skin="#6a8a3e", hair="#222020", hair_style="topknot", eyes="#ff5424", tunic="#3e3432", trim="#8c8c96", cloak="#5c5854", shoulder="#64646e", pants="#342c28", boots="#28221e", orc=True, broad=True, height=36),
 }
@@ -235,12 +244,14 @@ def render_skeleton_frame(spec: dict, pose: dict, dir8: int, scale: int = 1) -> 
 
     # Proportions grounded cleanly at foot_y = 59*S (exact match to existing anim8!)
     foot_y = 59.0 * S
-    head_r = (6.2 if not child else 6.0) * S
-    torso_l = (9.2 if not (child or dwarf) else (7.0 if child else 8.2)) * S
-    thigh_l = (5.4 if not (child or dwarf) else (3.6 if child else 4.2)) * S
-    shin_l = (5.4 if not (child or dwarf) else (3.6 if child else 4.2)) * S
-    uarm_l = (4.8 if not child else 3.5) * S
-    farm_l = (4.4 if not child else 3.2) * S
+    # head: bán kính đầu đo theo hình đứng của nhân vật, để lúc quỳ đầu không to hơn lúc đứng
+    head_r = spec.get("head", 6.2 if not child else 6.0) * S
+    k_len = spec.get("limb", 1.0)
+    torso_l = (9.2 if not (child or dwarf) else (7.0 if child else 8.2)) * S * k_len
+    thigh_l = (5.4 if not (child or dwarf) else (3.6 if child else 4.2)) * S * k_len
+    shin_l = (5.4 if not (child or dwarf) else (3.6 if child else 4.2)) * S * k_len
+    uarm_l = (4.8 if not child else 3.5) * S * k_len
+    farm_l = (4.4 if not child else 3.2) * S * k_len
     shoulder_w = (4.8 if broad else (3.4 if (slim or child) else 4.1)) * S
     hip_w = (3.0 if broad else (2.1 if (slim or child) else 2.5)) * S
 
@@ -695,7 +706,7 @@ def build_character_worker(name: str) -> str:
 
 
 if __name__ == "__main__":
-    names = list(SPECS.keys())
+    names = sys.argv[1:] or list(SPECS.keys())
     print(f"Building {len(NEW_WALK_SHEETS)} bespoke 8-dir sheets + {len(names)} skeletal pose sheets...")
     with ProcessPoolExecutor() as ex:
         for done in ex.map(build_character_worker, names):

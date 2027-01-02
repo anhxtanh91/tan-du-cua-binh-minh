@@ -102,8 +102,8 @@ export class Physics {
     if (this.towns?.blocked(p.x, p.y, this.curY)) return true;
     const h = this.groundAt(p.x, p.y, this.curY);
     if (h === null || h - this.curY > STEP || this.map?.blocked(p.x, p.y, this.curY, h)) return true;
-    // bãi biển, cầu cảng thấp hơn mặt đất cũ (y = 0) còn nằm trong lưới gốc: dò lưới gốc từ trên mặt đó
-    const lift = this.curY < -0.4 && this.map?.terrain.sample(p.x, p.y) ? -0.4 - this.curY : 0;
+    // bãi biển, cầu cảng thấp hơn mặt đất cũ (y = 0) còn nằm trong lưới gốc: dò lưới gốc từ trên mặt đó. Nhà, hầm nằm dưới -40 thì không, kẻo vướng đồ vật trên mặt đất
+    const lift = this.curY < -0.4 && this.curY > -30 && this.map?.terrain.sample(p.x, p.y) ? -0.4 - this.curY : 0;
     const base = Math.max(this.curY, h);
     this.sphere.center.set(p.x, base + 0.56, p.y);
     if (this.touches(this.sphere, lift)) return true;

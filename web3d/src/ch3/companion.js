@@ -1,6 +1,7 @@
 // Seraphina đi cùng Kael sau Chương 3: đi theo đúng lối Kael vừa đi, bắn cung vào quái đang đánh Kael, Kael lên ngựa thì gọi con tuần lộc tên Sương mà cưỡi.
 import { horseSound } from '../engine/audio.js';
 import { SheetSprite } from '../engine/sprite.js';
+import { SaveManager as S } from '../ch1/saveManager.js';
 import { Vector2 } from '../ch1/gd.js';
 import { Actor, dist } from '../map/actor.js';
 import { AT, chose, g, old, s, stage } from './quest.js';
@@ -116,7 +117,7 @@ export class Companion {
     return best;
   }
   shoot(dt, foe) {
-    if ((this.cd -= dt) > 0 || !foe) return;
+    if ((this.cd -= dt) > 0 || !foe || S.g('ch4/có/cất cung', -1) >= this.h._side._day()) return;      // sau khi tự tay đốt cây trắng (ch4/chains), cô cất cung ba ngày
     const { a, h } = this, p = foe.global_position, d = dist(a, p); this.cd = (this.up ? 1.9 : 1.45) + Math.random() * 0.4; this.turn = [p.x - a.x, p.z - a.z];
     this.shots = (this.shots ?? 0) + 1; h._play_sfx('hiss', -20, 2.1);
     this.c.arrows.shoot({ x: a.x, y: a.y + (this.up ? 1.9 : 1.15), z: a.z }, { x: p.x, y: p.y + 0.8, z: p.z }, { T: 0.12 + d * 0.022, lift: 0.1 + d * 0.03, k: 0.9, col: '#d8fff0', stick: 0.25, hit: () => { if (!foe.dead && !(foe._dying > 0)) this.wound(foe, foe.boss ? 6 : 9); } });

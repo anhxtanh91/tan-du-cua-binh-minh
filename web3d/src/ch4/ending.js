@@ -4,6 +4,7 @@ import { SaveManager as S } from '../ch1/saveManager.js';
 import { dist } from '../map/actor.js';
 import { chose as chose3 } from '../ch3/quest.js';
 import { AT, KEY, SEAL, TRACES, choose, chose, g, old, pulled, s, stage } from './quest.js';
+import { raided } from './chains/index.js';
 import { AM, GA, HA, HI, K, NE, SE, TINT, book, cut, open, page } from './town.js';
 
 const HALL = 'dl_hall', PIT = 'dl_vault', INN = 'dl_inn', { sin, cos } = Math;
@@ -104,7 +105,7 @@ export function endTick(c, pos, dt, room, out) {
   const p = c.city(0, 46); if (dist(p, pos) > 34) return;
   c.scene(async () => {
     const { x, z } = pos; c.sfx('horn', -6, 0.6); await c.say(['Lính gác', 'Rào thủng rồi! Chúng vào Xóm Nam!']);
-    if (await c.waves([[['goblin', x - 6, z + 5], ['goblin', x + 6, z + 5], ['goblin_bow', x, z + 9]], [['goblin', x - 7, z], ['goblin', x + 7, z], ['orc', x + 2, z + 9]]], { x, z }, 46)) { s('raid', 1); await c.say(['Người phụ nữ', 'Ba năm rồi không ai phải cài then. Nhà bên kia quên cài.'], ['Người phụ nữ', 'Ở đó có ba đứa nhỏ.']); c.save(); }
+    if (await c.waves([[['goblin', x - 6, z + 5], ['goblin', x + 6, z + 5], ['goblin_bow', x, z + 9]], [['goblin', x - 7, z], ['goblin', x + 7, z], ['orc', x + 2, z + 9]]], { x, z }, 46)) { s('raid', 1); raided(); await c.say(['Người phụ nữ', 'Ba năm rồi không ai phải cài then. Nhà bên kia quên cài.'], ['Người phụ nữ', 'Ở đó có ba đứa nhỏ.']); c.save(); }
   });
 }
 export const endClip = { vault, stamp };
