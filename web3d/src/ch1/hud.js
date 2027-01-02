@@ -8,6 +8,7 @@ import { tracked } from './questLog.js';
 import { E_COOLDOWN, Q_COOLDOWN } from './skills.js';
 import { GameMenu, mapCoord, mapSpot } from './gameMenu.js';
 import { CHART, nearAt } from '../map/chart.js';
+import { DASH_CD } from '../engine/stamina.js';
 
 const css = /* css */`
 #c1 { position: absolute; inset: 0; }
@@ -177,7 +178,7 @@ export class Hud {
     if (b !== this._boss) { this._boss = b; if (b) ui.setBoss(this.boss_label.text, this.boss_bar.size.x, 198); else ui.setBoss(null); }
     this._head();
     const s = this.host.skills, set = (k, v, max) => { const o = this.skills[k]; o.cd.style.height = `${(Math.max(0, v) / max) * 18}px`; o.n.text = v > 0.95 ? String(Math.ceil(v)) : ''; };
-    set(0, s.q_cd, Q_COOLDOWN); set(1, s.e_cd, E_COOLDOWN); set(2, this.host._p_dash_cd, 0.5); set(3, 0, 1);
+    set(0, s.q_cd, Q_COOLDOWN); set(1, s.e_cd, E_COOLDOWN); set(2, this.host._p_dash_cd, DASH_CD); set(3, 0, 1);
     // khung thoại, bảng lựa chọn nằm sát đáy: giấu bản đồ tròn và các ô phím; nán lại một chút để không nháy giữa lời thoại và lựa chọn
     this._box_t = ui.boxed ? 0.2 : Math.max(0, (this._box_t ?? 0) - dt);
     ui.root.classList.toggle('boxed', this._box_t > 0);
