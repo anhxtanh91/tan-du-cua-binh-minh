@@ -1,6 +1,7 @@
 // Các cảnh của Chương 4 cho trang xem lại (ch3/gallery.js). t: tên cảnh, sub: các kiểu [nút, câu Kael chọn, chuẩn bị], at: chặng, go: tới chỗ diễn, run: hàm diễn.
 import { SaveManager as S } from '../ch1/saveManager.js';
 import { endClip } from './ending.js';
+import { CLIPSC } from './chains/index.js';
 import { AT, PASS, choose, s, step4, to } from './quest.js';
 import { sideClip } from './sides.js';
 import { CAMP4, page, townClip } from './town.js';
@@ -22,4 +23,5 @@ export const CLIPS4 = [
   { t: 'Dấu trấn', at: AT.dấuTrấn, go: room('dl_hall'), run: (c) => endClip.stamp(c), sub: [['Halric đóng dấu', 0, () => choose('adela', 'KEPT')], ['Ambrose đóng thay', 0, () => choose('adela', 'TOLD')]], set: () => choose('stake', 'PULLED') },
   { t: 'Phụ: cây đàn của Lorcan', at: AT.dấu, go: spot(-3, 12), run: (c) => sideClip.pia(c), sub: [['Đưa cho Pia', 0], ['Đừng hát nữa', 1]], set: () => step4('hát', 2) },
   { t: 'Phụ: ông Fergus', at: AT.dấu, night: true, go: spot(CAMP4[0] + 1, CAMP4[1] + 3), run: (c) => sideClip.fergus(c), sub: [['Mở kho chung', 0, () => S.add('kael_status/gold', 500)], ['Canh tới sáng', 1]], set: () => step4('rào', 2) },
+  ...CLIPSC,
 ];

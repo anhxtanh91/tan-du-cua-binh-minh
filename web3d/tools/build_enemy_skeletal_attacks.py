@@ -10,6 +10,7 @@ Frames 7..11: explosive strike (lunge forward, swing weapon/claws/jaws + crisp m
 """
 import math
 import os
+import sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw
@@ -115,6 +116,10 @@ ENEMY_SPECS = {
     "thrain":      dict(rig="humanoid", style="heavy_axe", skin="#e2b490", hair="#9e4424", beard="#a44824", tunic="#566270", shoulder="#7c8692", pants="#3e3a38", boots="#443024", weapon="#c8ccd4", arc="#ffb868", broad=True, dwarf=True),
     "aelion":      dict(rig="humanoid", style="sword", skin="#efd0b4", hair="#d8c88c", tunic="#446848", cloak="#3e563a", shoulder="#767e82", pants="#3e3a32", boots="#463222", weapon="#d0e8dc", arc="#a8ffdc", ears="elf"),
     "seraphina":   dict(rig="humanoid", style="sword", skin="#f0c8a8", hair="#c45028", tunic="#3a7c74", cloak="#3b6b4c", shoulder="#7e8890", pants="#423a34", boots="#4d3626", weapon="#d4e4e8", arc="#9cf4dc", ears="elf"),
+    # Chapter 4 side quest duelists: store keeper Wilmot, gentleman Bastian, seal cutter Merle
+    "oldman1":     dict(rig="humanoid", head=4.4, style="heavy_axe", skin="#dfb28c", hair="#8c8880", beard="#98948c", tunic="#a89a7c", apron="#6a4e34", pants="#6a5638", boots="#3c2c20", weapon="#b0b4b8", arc="#ecdcb8"),
+    "lord":        dict(rig="humanoid", head=4.4, style="sword", skin="#dfb28c", hair="#46342a", beard="#46342a", tunic="#74242c", cloak="#521c24", pants="#3e3028", boots="#33251e", weapon="#dce4f0", arc="#ffe0a8"),
+    "shopper":     dict(rig="humanoid", head=4.4, style="sword", skin="#ecc4a4", hair="#5c3826", tunic="#6c2c34", apron="#d8c4a0", pants="#5a3438", boots="#3c2820", weapon="#c8d0dc", arc="#dce8ff"),
 }
 
 # Exact _vec_to_dir8 convention from peacehaven.js: 0=S, 1=SW, 2=W, 3=NW, 4=N, 5=NE, 6=E, 7=SE
@@ -182,7 +187,7 @@ def render_humanoid_atk(spec: dict, dir8: int, f: int) -> Image.Image:
         torso_a += 0.22 * flip
 
     foot_y = 59.0
-    head_r = 6.1
+    head_r = spec.get("head", 6.1)
     torso_l = 8.2 if dwarf else 9.2
     thigh_l = 4.2 if dwarf else 5.4
     shin_l = 4.2 if dwarf else 5.4
@@ -478,7 +483,7 @@ def build_one(name: str) -> str:
 
 
 if __name__ == "__main__":
-    names = list(ENEMY_SPECS.keys())
+    names = sys.argv[1:] or list(ENEMY_SPECS.keys())
     print(f"Building {len(names)} 8-direction skeletal enemy attack sheets...")
     with ProcessPoolExecutor() as ex:
         for done in ex.map(build_one, names):

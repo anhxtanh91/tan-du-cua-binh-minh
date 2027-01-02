@@ -5,6 +5,8 @@ import { Chapter3 } from '../ch3/chapter3.js';
 import { Film } from '../ch3/film.js';
 import { TALK } from '../dawnlight/people.js';
 import { setStep, step, zoneOpen } from '../map/roads.js';
+import { CAST_C, ChainTick, DOORS_C, NAMES_C, PIECEC, ROOMSC, SHEETS_C, THINGS_C, WILDS_C, WILD_NAMES, rumours, signC } from './chains/index.js';
+import { MOBS } from '../map/mobs.js';
 import { END_CAST, END_THINGS, endTick, stamp } from './ending.js';
 import { EaterFight } from './eater.js';
 import { FENCE_CAST, FENCE_NAMES, FENCE_THINGS, SONG_CAST, SONG_THINGS } from './sides.js';
@@ -13,10 +15,10 @@ import { AT, MQ4, PASS, SEAL, at4, chose, ends4, fed, g, opened4, pulled, s, sta
 import { ROOMS4 } from './rooms.js';
 import { TOWN_CAST, TOWN_THINGS, townTick } from './town.js';
 
-export const CH4_SHEETS = ['ambrose', 'halric', 'lorcan', 'nessa', 'garrod', 'hild', 'runa', 'colm', 'pia', 'fergus', 'guard', 'guard1', 'guard2', 'lady', 'kid', 'girl', 'porter', 'thrain', 'aelion', 'seraphina', 'boy2', 'farmer', 'grandma', 'maren', 'hanna'];
-const NAMES = { lorcan: 'Lorcan', runa: 'Runa', tied: 'Ambrose bị trói', ...FENCE_NAMES };
+export const CH4_SHEETS = ['ambrose', 'halric', 'lorcan', 'nessa', 'garrod', 'hild', 'runa', 'colm', 'pia', 'fergus', 'guard', 'guard1', 'guard2', 'lady', 'kid', 'girl', 'porter', 'thrain', 'aelion', 'seraphina', 'boy2', 'farmer', 'grandma', 'maren', 'hanna', ...SHEETS_C];
+const NAMES = { lorcan: 'Lorcan', runa: 'Runa', tied: 'Ambrose bị trói', ...FENCE_NAMES, ...NAMES_C };
 /** Cửa ngoài phố của từng phòng: cách tâm trấn bao nhiêu mét, độ cao thềm. */
-export const DOORS = { dl_hall: [-14.4, -13, 0], dl_inn: [38, 13.5, 0], dl_guard: [-43.4, 14.4, 0], dl_forge: [-60.2, 13.3, 0], dl_manor: [-34.2, -35.9, 1.4], dl_vault: [-14.4, -13, 0] };
+export const DOORS = { dl_hall: [-14.4, -13, 0], dl_inn: [38, 13.5, 0], dl_guard: [-43.4, 14.4, 0], dl_forge: [-60.2, 13.3, 0], dl_manor: [-34.2, -35.9, 1.4], dl_vault: [-14.4, -13, 0], ...DOORS_C };
 const BARK = Object.fromEntries(Object.keys(TALK).map((k) => [k, TALK[k].bark]));
 /** Lời dân trấn đổi theo chặng và theo kết cục. */
 function gossip() {
@@ -29,8 +31,8 @@ function gossip() {
 
 export class Chapter4 extends Chapter2 {
   constructor(ch) {
-    super(ch, { tag: 'ch4', note: 'Chương 4', names: NAMES, main: [...TOWN_CAST, ...END_CAST], side: [...SONG_CAST, ...FENCE_CAST], things: [...TOWN_THINGS, ...END_THINGS, ...SONG_THINGS, ...FENCE_THINGS], pieces: PIECE4, rooms: ROOMS4 });
-    this.film = new Film(this, { fixed: true }); this.eater = new EaterFight(this);
+    super(ch, { tag: 'ch4', note: 'Chương 4', names: NAMES, main: [...TOWN_CAST, ...END_CAST], side: [...SONG_CAST, ...FENCE_CAST, ...CAST_C], things: [...TOWN_THINGS, ...END_THINGS, ...SONG_THINGS, ...FENCE_THINGS, ...THINGS_C], pieces: { ...PIECE4, ...PIECEC }, rooms: { ...ROOMS4, ...ROOMSC } });
+    this.film = new Film(this, { fixed: true }); this.eater = new EaterFight(this); this.chains = new ChainTick(this); this.inside = [];
   }
   opened() { return opened4(); }
   anchor() { const t = this.site = this.ch.map.towns.find((q) => q.id === 'dawnlight') ?? { x: 308, z: -379 }; return [t.x, t.z, ends4('rào')].join(); }
@@ -40,14 +42,25 @@ export class Chapter4 extends Chapter2 {
   /** Kael ra khỏi phòng zone, đứng trước cửa nhà. */
   out(zone) { const [x, z] = DOORS[zone], p = this.city(x, z + 0.7); return this.leave(p, 'Trấn Dawnlight'); }
   stamp() { return stamp(this); }
-  sign() { return [stage(), ...['colm', 'joric', 'dorgrin', 'ilven', 'ambrose', 'adela', 'stake'].map(chose), at4('hát'), at4('rào'), g('raid'), g('buried'), this.key].join(); }
-  build(sign) { super.build(sign); const n = opened4() ? gossip() : null; for (const k in BARK) TALK[k].bark = n?.[k] ?? BARK[k]; }
+  sign() { return [stage(), ...['colm', 'joric', 'dorgrin', 'ilven', 'ambrose', 'adela', 'stake'].map(chose), at4('hát'), at4('rào'), g('raid'), g('buried'), signC(this), this.key].join(); }
+  build(sign) {
+    super.build(sign); this.furnish(); const n = opened4() ? gossip() : null, r = opened4() ? rumours() : {}; for (const k in BARK) TALK[k].bark = [...(n?.[k] ?? BARK[k]), ...(r[k] ?? [])];
+  }
+  /** Đồ vật đặt trong phòng theo tiến độ. */
+  furnish() {
+    for (const m of this.inside) m.removeFromParent(); this.inside = [];
+    for (const q of this.things) if (q.piece && q.zone && (q.show ?? q.when)(this)) { const m = this.kit.pieces[q.piece](); m.position.set(q.at[0], q.up ?? 0, q.at[1]); m.rotation.y = q.ry ?? 0; if (q.scale) m.scale.setScalar(q.scale); this.rooms[q.zone].group.add(m); this.inside.push(m); }
+  }
+  /** Cánh cửa có việc (things có giver) cũng mang dấu như người giao việc. */
+  givers() { const l = super.givers(); return !this.opened() || !this.key ? l : l.concat(this.things.filter((q) => q.giver && q.when(this) && q.wants(this)).map((q) => ({ x: q.x, z: q.z, mark: q.fresh(this) ? 'phụ?' : 'phụ!', who: { on: !!this.pos && !this.live && Math.hypot(q.x - this.pos.x, q.z - this.pos.z) < 40, x: q.x, y: (q.y ?? 0) + 0.2, z: q.z } }))); }
+  places() { return [...super.places(), ...WILDS_C.map((q) => { const p = q.at(this), k = MOBS[(typeof q.foes === 'function' ? q.foes(this) : q.foes)[0][0]]; return { id: `ch4/quái/${q.id}`, name: WILD_NAMES[q.id] ?? q.id, sheet: k.sheet, tint: k.tint, x: p.x, z: p.z, note: 'Chương 4, quái có sẵn' }; })]; }
 
   update(dt, pos, out, busy) { super.update(dt, pos, out, busy); this.film.update(dt); this.eater.update(dt); if (this.eater.on) this.near = null; }
   run(dt, pos, out, busy, room, sail) {
     if (!g('mới')) this.migrate();
     if (this.fighting) this.press();
     if (stage() === AT.cổng && S.has_item(PASS) && !this.ch.gallery) to(AT.sổ);
+    if (!this.ch.gallery) this.chains.update(dt, pos, out && !sail, room);
     if (!dt || busy || sail || this.live || this.ch.gallery) return;
     townTick(this, pos, dt, room); endTick(this, pos, dt, room, out);
   }
@@ -62,7 +75,7 @@ export class Chapter4 extends Chapter2 {
   /** Diễn cảnh phim ngoài trời thì cất Seraphina thật đi, trong cảnh có người đóng thay. */
   async play(at, f) { const p = this.ch.ch3.pal; p.a.hidden = true; if (p.deer) p.deer.hide(); try { return await this.film.play(at, f); } finally { p.a.hidden = false; } }
   done(n) { to(n); this.save(); }
-  dispose() { super.dispose(); if (this.film.on) this.film.end(); if (this.eater.on) this.eater.stop(); for (const k in BARK) TALK[k].bark = BARK[k]; }
+  dispose() { super.dispose(); this.chains.dispose(); if (this.film.on) this.film.end(); if (this.eater.on) this.eater.stop(); for (const k in BARK) TALK[k].bark = BARK[k]; }
 }
 for (const k of ['mob', 'waves', 'fallen', 'press', 'carry', 'rot', 'frame', 'anim', 'say', 'ask', 'duel']) Chapter4.prototype[k] = Chapter3.prototype[k];
 export { MQ4 };

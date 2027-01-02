@@ -4,6 +4,8 @@ export const CLEAR = [[33, -130, 8], [25, -128, 6], [27, -135, 4], [16.6, -131, 
 // Chương 3 (ch3/garden.js): để riêng vì CLEAR còn định hình vành đồi (map/rings.js), thêm vào đó là đất đổi theo.
 // Thuê thủy thủ (crew/crew.js): lò thuốc súng, bãi đóng hòm, đống lửa dụ tàu.
 // Chương 4 (ch4/town.js): trại ngoài cổng Sylvalen của Trấn Dawnlight.
-const CLEAR3 = [[133, -757, 12], [155, -905, 8], [151, -907, 5], [182, -625, 8], [288, -454, 9], [-9, -115, 12], [-180, -9, 10], [-50, -273, 10]];
+const CLEAR3 = [[133, -757, 12], [155, -905, 8], [151, -907, 5], [182, -625, 8], [288, -454, 9], [-9, -115, 12], [-180, -9, 10], [-50, -273, 10],
+  // mười chuỗi phụ Chương 4 (ch4/chains): bãi chôn, trại Khăn Đỏ, xe bột, cây của Wick, khe đá, lá phổi, chỗ rình, bìa rừng của thầy gọi hồn
+  [401.2, -384, 8], [466, -424, 10], [313, -279, 7], [336, -271, 7], [190, -405, 8], [214, -349, 4], [420, -361, 7], [436, -413, 7]];
 const STAGES = [...CLEAR, ...CLEAR3];
 export const isStage = (x, z) => inXom(x, z) || STAGES.some(([u, v, r]) => Math.hypot(x - u, z - v) < r);

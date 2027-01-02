@@ -213,6 +213,11 @@ Kịch bản: `docs/chapter4/05.Chuong-4.md`. Mã ở `src/ch4/`, chạy trong T
 - `eater.js`: trận Kẻ Ăn Tên. Giáp kín thì kiếm không ăn; phím T gọi một cái tên, bóng người ấy giằng giáp ra. Gọi hết thì chờ một lúc rồi gọi lại được. Không báo thời gian. Hình trùm ghép từ giáp có sẵn bằng `tools/ch4/art.py`.
 - Vùng 5 mở bằng giấy có dấu trấn (`item_dawnlight_seal`). Bản lưu đã đổi thư lấy giấy mà chưa qua Sông Gương thì lùi về bước xin dấu.
 - Chữ trên sổ, trên vách, trên cọc vẽ bằng canvas (`written` trong `rooms.js`).
+- **Mười chuỗi nhiệm vụ phụ** (`SQ_04_03` tới `SQ_04_12`, kịch bản `docs/chapter4/06.Chuoi-nhiem-vu-phu.md`) ở `src/ch4/chains/`: `west.js` chuỗi 1 tới 5, `east.js` chuỗi 6 tới 10, `kit.js` phần chung, `props.js` đạo cụ, `rooms.js` sáu phòng, `index.js` gom lại (lời đồn, nhật ký, con ngựa đưa thư, trang xem lại). Mỗi chuỗi là một bộ `{steps, ends, cast, things, wilds}`.
+  - Luật: trùm, quái, đồ vật luôn có sẵn ngoài đồng (`wilds`, `pick`), làm trước khi nhận việc vẫn tính. Việc đã làm ghi `ch4/có/…`, hỏi lại bằng `has()`, `Wilds.beat()`. Đánh tan một nhóm thì nhóm ấy không ra lại.
+  - Trùm là người giữ cỡ người thường, trùm quái được to hơn, tất cả có khung xương. Người nào đánh nhau thì thêm tờ đòn đánh (`tools/build_enemy_skeletal_attacks.py`, `ATK_SHEETS`), người nào quỳ hay ngã thì thêm tờ dáng (`tools/build_skeletal_ch3_ch4.py`, `POSE_SHEETS`).
+  - Đất quanh trấn gồ ghề (`map/relief.js`). Bãi diễn phim ngoài rào phải chọn chỗ phẳng, không thì đất phía trước bị khoét lỗ quanh Kael.
+  - Đồ vật của nhiệm vụ không được có trường tên `then`, vì `await` sẽ tưởng nó là Promise.
 
 ## Chương 3, Lá Bạc Trong Sương
 Theo `docs/chapter3/04.Chuong-3.md`, mở khi xong Chương 2 và vùng 3. Mã ở `src/ch3/`, dựng trên khung của Chương 2 (`Chapter2` nhận bộ người, vật, phòng riêng của từng chương):

@@ -26,6 +26,12 @@ const STAGE_OFFSET = {
   dl_guard: [0, 4.8, 9.6],
   dl_forge: [0, 5.0, 9.8],
   dl_vault: [0, 6.0, 11.8],
+  dl_store: [0, 5.2, 10.2],
+  dl_stage: [0, 5.6, 11.0],
+  dl_bank: [0, 5.0, 9.8],
+  dl_grove: [0, 5.3, 10.4],
+  dl_clock: [0, 4.8, 9.4],
+  dl_kids: [0, 4.6, 9.0],
   village: [0, 6.1, 15.3],
   default: [0, 6.0, 12.4],
 };
@@ -196,7 +202,7 @@ export class Film {
     if (k?.rows === 24) a.make = function () { Actor.prototype.make.call(this); Object.assign(this.spr, { vframes: 24, pixel_size: k.px }); this.spr.offset = new Vector2(0, 33); };
     if (this.zone !== 'village') a.afloat = this.o.y;
     if (o.dir) this.face(a, ...o.dir);
-    this.actors.push(a); a.draw(0, true);
+    this.actors.push(a); a.warm().draw(0, true);
     if (o.alpha != null && a.spr) a.spr.modulate = new Color(...(a.tint ?? [1, 1, 1]), o.alpha);
     if (o.down) this.lie(a, true, { blood: o.blood, breathe: o.breathe ?? false });
     if (o.kneel) this.kneel(a, true, { sfx: false });
@@ -205,7 +211,7 @@ export class Film {
   }
   take(id) {
     const c = this.c.cast.find((q) => q.id === id);
-    c.a.hidden = false;
+    c.a.hidden = false; c.a.warm();
     if (!this.held.includes(c)) { this.held.push(c); c.keep = c.a.speed; }
     c.acting = true;
     return c.a;

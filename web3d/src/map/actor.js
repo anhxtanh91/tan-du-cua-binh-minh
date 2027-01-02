@@ -8,6 +8,7 @@ const POSE_SHEETS = new Set([
   'ambrose', 'halric', 'lorcan', 'nessa', 'garrod', 'hild', 'runa', 'colm', 'pia', 'fergus',
   'kael', 'aelion', 'thrain', 'farmer', 'hanna', 'kid', 'boy2', 'grandma', 'lady',
   'porter', 'walker', 'maren', 'guard1', 'guard2', 'orc', 'orc_chief',
+  'oldman1', 'lord', 'shopper', 'elder_f', 'pg2', 'traitor', 'girl',
 ]);
 
 export class Actor {
@@ -42,6 +43,8 @@ export class Actor {
     if (this.pose !== name) this.poseT = 0;
     this.pose = name; this.poseLoop = loop; this.poseSpeed = speed; this.poseF = frame;
   }
+  /** Nạp sẵn tờ dáng, để lúc quỳ hay ngã hình không nháy mất. */
+  warm() { if (POSE_SHEETS.has(this.sheet)) load(`res://assets/anim8/poses/${this.sheet}.png`); return this; }
   /** Quay mặt về p. */
   look(p) { this.dir = this.host._vec_to_dir8(new Vector2(p.x - this.x, p.z - this.z)); }
   go(x, z) { this.goal = { x, z }; }

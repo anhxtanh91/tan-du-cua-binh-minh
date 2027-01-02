@@ -12,6 +12,7 @@ const ATK_SHEETS = new Set([
   'wolf_grey', 'wolf_silver', 'wolf', 'ghost', 'slime', 'coral', 'thrall', 'knight',
   'ranger', 'vex', 'smith', 'guard2', 'guard', 'guard1', 'iron_guard', 'porter', 'traitor',
   'hild', 'thrain', 'aelion', 'seraphina',
+  'oldman1', 'lord', 'shopper',
 ]);
 
 export class SideEnemy extends Node3D {
@@ -84,6 +85,7 @@ export class SideEnemy extends Node3D {
     this.host = $c(h);
     this.hp = this.max_hp;
     this.home = this.position.copy();
+    if (Array.isArray(this.tint)) this.tint = new Color(...this.tint);      // màu viết gọn [đỏ, lục, lam]
     this._spr = new Sprite3D();
     if (this.sheet_path !== '' && $t(ResourceLoader.exists(this.sheet_path))) {
       this._spr.texture = load(this.sheet_path);

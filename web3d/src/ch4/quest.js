@@ -57,9 +57,11 @@ const SIDE = {
   hát: ['Bài Hát Không Ai Viết', ['', 'Chuộc cây đàn của Lorcan ở Quán Bánh Xe Gãy, phía nam Trấn Dawnlight (120 vàng).', 'Mang cây đàn tới cho Pia ở Quảng Trường Ba Ngả.'], { GIVEN: 'Pia giữ cây đàn. Con bé hỏi Lorcan là ai, hỏi mãi.', SILENCED: 'Bài hát mất hẳn. Không còn ai thuộc nó, trừ Kael.' }],
   rào: ['Hàng Người Ngoài Rào', ['', 'Đêm xuống, canh trại ngoài cổng Sylvalen của Trấn Dawnlight cùng ông Fergus.', 'Ông Fergus trúng tên. Quyết định ở trại ngoài cổng.'], { OPENED: 'Người ngoài rào được vào trong. Kho chung thiếu bột tới hết tháng.', WAITED: 'Fergus chết lúc gần sáng, tay còn nắm tờ đơn xin giấy.' }],
 };
+/** Các dòng nhật ký của mười chuỗi nhiệm vụ phụ (chains/index.js tự thêm vào). */
+export const ROWS4 = [];
 export function ch4Journal() {
   if (!opened4()) return [];
   const over = stage() >= AT.xong;
   return [['Thị Trấn Quên Tên', 'Nhiệm vụ chính · Chương 4', over, over ? (pulled() ? 'Cây cọc đã nhổ. Dawnlight nhớ lại tất cả, và rào không còn gì giữ.' : 'Cây cọc đã nghẹn cái tên KAEL. Dawnlight yên, và không nhớ mình đã quên ai.') : ch4Objective()],
-    ...Object.keys(SIDE).filter((k) => at4(k)).map((k) => { const [name, steps, ends] = SIDE[k], end = at4(k) >= 4; return [name, 'Nhiệm vụ phụ · Chương 4', end, end ? ends[ends4(k)] : steps[at4(k)]]; })];
+    ...Object.keys(SIDE).filter((k) => at4(k)).map((k) => { const [name, steps, ends] = SIDE[k], end = at4(k) >= 4; return [name, 'Nhiệm vụ phụ · Chương 4', end, end ? ends[ends4(k)] : steps[at4(k)]]; }), ...ROWS4.flatMap((f) => f())];
 }

@@ -449,6 +449,7 @@ export class WorldMap {
     return p !== null && (y === null || p > y) ? p : y;
   }
   blocked(x, z, y, h) {
+    if (y < -30) return false;      // trong nhà, hầm (đặt sâu dưới lòng đất): mặt đất trên đầu không chắn lối
     const s = this.terrain.sample(x, z);
     if (!s || h > s.y + 0.05) return false;       // đang đứng trên cầu, trên vật
     if (s.wet) return true;                       // mép sàn cao cũng không bước hụt xuống nước

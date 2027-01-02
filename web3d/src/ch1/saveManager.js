@@ -94,6 +94,15 @@ export const ITEM_NAMES = {
   "item_dawnlight_seal": "Giấy có dấu trấn Dawnlight (đưa cho lính Aurelia ở cầu Sông Gương)",
   "item_vault_key": "Chìa khoá hầm Toà Thị Chính Dawnlight",
   "item_lorcan_lute": "Cây đàn đứt dây của Lorcan",
+  "item_script_page": "Tờ kịch bản rách của Sabine",
+  "item_key_elf": "Chìa khoá hầm ngân hàng của người Elf",
+  "item_key_dwarf": "Chìa khoá hầm ngân hàng của người Lùn",
+  "item_forge_coal": "Than lò rèn Garrod",
+  "item_lungwort": "Lá phổi (sắc uống đỡ ho)",
+  "item_mail_bag": "Túi thư của người đưa thư",
+  "item_lute_string": "Sợi dây đàn đứt của Lorcan",
+  "item_dwarf_hammer": "Cây búa nhỏ của Dorgrin",
+  "item_ilven_whistle": "Cái còi của Ilven",
   "key_crypt_iron": "Chìa Khóa Sắt Khắc Mặt Trời",
 };
 
