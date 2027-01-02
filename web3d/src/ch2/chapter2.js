@@ -90,6 +90,11 @@ export class Chapter2 {
     }
     this.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   }
+  /** Đồ vật đặt trong phòng theo tiến độ. */
+  furnish() {
+    for (const m of this.inside) m.removeFromParent(); this.inside = [];
+    for (const q of this.things) if (q.piece && q.zone && (q.show ?? q.when)(this)) { const m = this.kit.pieces[q.piece](); m.position.set(q.at[0], q.up ?? 0, q.at[1]); m.rotation.y = q.ry ?? 0; if (q.scale) m.scale.setScalar(q.scale); this.rooms[q.zone].group.add(m); this.inside.push(m); }
+  }
   sign() { return [S.stage(MQ), route(), g('gate'), outcome('mq'), at('chuông'), at('dầu'), at('sổ'), at('hứa'), outcome('chuông'), outcome('dầu'), outcome('sổ'), outcome('hứa'), g('bell'), g('dug'), g('sword'), this.key].join(); }
 
   // ------------------------------------------------------------ mỗi khung hình
@@ -143,8 +148,9 @@ export class Chapter2 {
   /** Người đang có việc cho Kael (map/questMarks.js). Ai ở trong nhà thì dấu trên bản đồ nằm ở cửa (door). */
   givers() {
     if (!this.opened() || !this.key) return [];
+    // Cánh cửa, gốc cây có việc (things có giver) cũng mang dấu như người giao việc.
     const guests = this.guests().filter((q) => q.goal).map((q) => ({ x: q.a.x, z: q.a.z, mark: q.fresh ? 'chính?' : 'chính!', who: { on: !!q.a.node?.visible, x: q.a.x, y: q.a.y, z: q.a.z, big: q.a.big } }));
-    return this.cast.filter((c) => c.act && c.goal?.(this) && c.when(this)).map((c) => ({ x: c.zone ? this.door(c.zone).x : c.x, z: c.zone ? this.door(c.zone).z : c.z, mark: `${c.side ? 'phụ' : 'chính'}${c.fresh?.(this) ? '?' : '!'}`, who: { on: c.on && !c.acting, x: c.a.x, y: c.a.y, z: c.a.z } })).concat(guests);
+    return this.cast.filter((c) => c.act && c.goal?.(this) && c.when(this)).map((c) => ({ x: c.zone ? this.door(c.zone).x : c.x, z: c.zone ? this.door(c.zone).z : c.z, mark: `${c.side ? 'phụ' : 'chính'}${c.fresh?.(this) ? '?' : '!'}`, who: { on: c.on && !c.acting, x: c.a.x, y: c.a.y, z: c.a.z } })).concat(guests, this.things.filter((q) => q.giver && q.when(this) && q.wants(this)).map((q) => ({ x: q.zone ? this.door(q.zone).x : q.x, z: q.zone ? this.door(q.zone).z : q.z, mark: q.fresh(this) ? 'phụ?' : 'phụ!', who: { on: !!this.pos && !this.live && Math.hypot(q.x - this.pos.x, q.z - this.pos.z) < 40, x: q.x, y: (q.y ?? 0) + (this.kit.tag === 'ch3' ? (q.tip ?? 1.2) - 1.6 : 0.2), z: q.z } })));
   }
   prompt() { const n = this.near; if (n) this.ch.g.ui.setHeadPrompt(this.ch.realm.project(n.x, n.y, n.z), n.text); }
   act() { const n = this.near; if (!n) return false; n.act(this); return true; }

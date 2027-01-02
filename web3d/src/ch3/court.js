@@ -5,6 +5,7 @@ import { model } from '../ch2/rooms.js';
 import { dist } from '../map/actor.js';
 import { setStep, step } from '../map/roads.js';
 import { AT, BRIDGE, choose, chose, old, s, stage, to } from './quest.js';
+import { at, end } from './chains/kit.js';
 
 const K = 'Kael', KING = 'Vua Caelor', MAELOR = 'Trưởng lão Maelor', SERA = 'Seraphina', LIOREN = 'Lioren', ORIEL = 'Oriel', BERTRAM = 'Bertram', LOGGER = 'Người đốn củi', WIFE = 'Vợ Bertram', MOTHER = 'Người mẹ Elf', GIRL = 'Con gái Oriel', TANIEL = 'Taniel';
 export const CAMP = { x: 260, z: -962 };
@@ -16,7 +17,7 @@ const WOE = () => old.plague ? ['Khụ... Tàu vào bờ, cái bệnh cũng theo
 export const COURT_CAST = [
   { id: 'king', sheet: 'elf_king', zone: IN, at: [0, -2.9], r: 3.4, scale: 1.08, still: true, when: () => stage() < AT.sáng && inside(stage()), goal: () => [AT.thành, AT.họp, AT.cầu].includes(stage()), act: king },
   { id: 'king_old', sheet: 'elf_king_old', zone: IN, at: [0, -2.9], r: 3.4, scale: 1.08, still: true, when: () => stage() >= AT.sáng, goal: () => stage() === AT.sáng, act: king },
-  { id: 'elder', sheet: 'maelor', zone: IN, at: [-2.7, -1.7], when: () => inside(stage()), act: (c) => c.say([MAELOR, stage() < AT.sáng ? 'Aelion từng đứng đúng chỗ ngươi, và bảo con người kia đáng tin.' : 'Hôm nay ta vẫn giương cung. Chỉ là bắn chậm hơn một chút.']) },
+  { id: 'elder', sheet: 'maelor', zone: IN, at: [-2.7, -1.7], when: () => inside(stage()) && end('sách') !== 'HANG', act: (c) => c.say([MAELOR, stage() < AT.sáng ? 'Aelion từng đứng đúng chỗ ngươi, và bảo con người kia đáng tin.' : 'Hôm nay ta vẫn giương cung. Chỉ là bắn chậm hơn một chút.']) },
   { id: 'sera_in', sheet: 'seraphina', zone: IN, at: [2.6, -1.3], when: () => inside(stage()) && stage() < AT.sáng, act: (c) => c.say([SERA, stage() === AT.rìu ? 'Trại phía bắc thành, quá Xóm Rêu về đông.' : stage() === AT.sách ? 'Thư viện ở phía tây, dưới gốc cây già nhất.' : 'Chân này đứng được.']) },
   { id: 'lio_in', sheet: 'aelion', tint: [0.84, 1, 0.82], zone: IN, at: [4, 0.2], when: () => inside(stage()), act: (c) => c.say([LIOREN, stage() < AT.sáng ? 'Từ ngày ta giữ cửa, ngươi là người tai tròn đầu tiên.' : 'Sáng nay ta không dám đếm người Elf trở về.']) },
   ...[[-5.2, -0.4], [-5.2, 1.8], [5.2, 1.8], [5.2, -2]].map(([x, z], i) => ({ id: `lính ${i}`, sheet: 'aelion', tint: [0.9, 0.9, 1.05], zone: IN, at: [x, z], still: true, face: [x < 0 ? 1 : -1, 0.2], when: () => inside(stage()) })),
@@ -42,7 +43,7 @@ export const COURT_THINGS = [
   { id: 'cửa cung', at: city(34.5, -73.1), when: () => inside(stage()), r: 2.6, text: 'Vào Cung Lá Bạc', goal: false, act: (c) => c.enter(IN) },
   { id: 'cửa cung đóng', at: city(34.5, -73.1), when: () => !inside(stage()), r: 2.6, text: 'Vào Cung Lá Bạc', goal: false, act: (c) => c.say(['Lính tuần rừng', 'Đức vua không tiếp con người.']) },
   { id: 'ra cung', zone: IN, at: [0, 4], when: () => true, goal: false, text: 'Ra ngoài', act: (c) => c.leave(out(c, 34.5, -72.4), 'Sylvalen') },
-  { id: 'cửa thư viện', at: city(-45.5, -75.6), when: () => inside(stage()), r: 2.6, text: 'Vào Thư Viện Rễ Già', goal: false, act: (c) => stage() < AT.sách ? c.say(['Thư lại', 'Đức vua chưa cho phép.']) : c.enter(LIB) },
+  { id: 'cửa thư viện', at: city(-45.5, -75.6), when: () => inside(stage()), r: 2.6, text: 'Vào Thư Viện Rễ Già', goal: false, act: (c) => stage() < AT.sách && !at('sách') && !c.h._is_night ? c.say(['Thư lại', 'Đức vua chưa cho phép.']) : c.enter(LIB) },
   { id: 'ra thư viện', zone: LIB, at: [0, 3.6], when: () => true, goal: false, text: 'Ra ngoài', act: (c) => c.leave(out(c, -45.5, -74.8), 'Sylvalen') },
   tent(1, -5, -3, 0.3), tent(2, 4.6, -3.4, -0.35), tent(3, -7.4, 2.6, 1.2), tent('lửa', 0, 0, 0, 'lửa trại', [[0, 0, 1, 1, 0.6]]), tent('củi', 6.4, 0.8, 0.4, 'đống củi', [[0, 0, 2, 1, 1]]), tent('xe', -2.6, -6.4, 0.2, 'xe bò', [[0, 0, 2.6, 1.6, 1.2]]),
   { id: 'gốc cây', piece: 'gốc cây chặt', at: camp(0, 0), when: () => inside(stage()) },

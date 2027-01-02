@@ -46,10 +46,12 @@ export function ch3Objective() {
   if (!opened3() || stage() >= AT.xong) return '';
   return stage() === AT.đèn && step(4) ? roadObjective() : TEXT[stage()] || 'Thắp lại ba ngọn đèn Elf dọc bờ đông sông';
 }
+/** Dòng nhật ký của mười chuỗi phụ (chains/index.js). */
+export const ROWS3 = [];
 export function ch3Journal() {
   if (!opened3()) return [];
   const over = stage() >= AT.xong;
-  return [['Lá Bạc Trong Sương', 'Nhiệm vụ chính · Chương 3', over, over ? 'Cầu Rễ Bạc đã giữ được. Sương Blackmist không còn nữa.' : ch3Objective()], ...sideRows()];
+  return [['Lá Bạc Trong Sương', 'Nhiệm vụ chính · Chương 3', over, over ? 'Cầu Rễ Bạc đã giữ được. Sương Blackmist không còn nữa.' : ch3Objective()], ...sideRows(), ...ROWS3.flatMap((f) => f())];
 }
 
 const past = (k) => S.flag(k) ?? '';

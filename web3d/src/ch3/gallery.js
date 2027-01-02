@@ -5,6 +5,7 @@ import { folkClip, lampsLit, rescue, SCOUT, HUT } from './opening.js';
 import { CAMP, courtClip } from './court.js';
 import { GARDEN, POST, WEAVER, gardenClip } from './garden.js';
 import { AT, choose, to } from './quest.js';
+import { CLIPSC } from './chains/index.js';
 import { CLIPS4, ready4 } from '../ch4/clips.js';
 
 const flag = (k, v) => S.set_flag(k, v), crystal = () => flag('mq01_outcome', 'DESTROYED_CRYSTAL'), arm = () => flag('mq01_outcome', 'SACRIFICED_SELF'), stone = () => flag('dawn_woods_state', 'DYING_ROT');
@@ -32,6 +33,7 @@ const CLIPS = [
   { t: 'Phụ: mũi tên lông xanh', at: AT.thành, go: spot((c) => c.city(-30, 30), -1.4, 2), run: garden('theron'), sub: [['Bắt ông ta đọc', 0], ['Giữ kín', 1]], set: () => gardenClip.to('tên', 1) },
   { t: 'Phụ: đọc tên trong đêm', at: AT.thành, night: true, go: spot(POST, 1.7, 3.2), run: garden('rise'), sub: [['Theron tự đọc', 0, () => S.s('ch3/theron', 'GRAVE')], ['Kael đọc một mình', 0]], set: () => gardenClip.to('vườn', 1) },
   { t: 'Phụ: mười hai hạt bạc', at: AT.thành, go: spot(GARDEN, -2, 3.8), run: garden('plant'), sub: [['Trồng trong vườn', 0], ['Trồng ở chốt gác', 1]], set: () => gardenClip.to('vườn', 2) },
+  ...CLIPSC,
 ];
 const ALL = [...CLIPS.map((q) => ({ ...q, ch: 3 })), ...CLIPS4.map((q) => ({ ...q, ch: 4 }))];
 const CSS = `#gal { position: fixed; font-family: Segoe UI, Noto Sans, sans-serif; inset: 0; pointer-events: auto; background: #080b0e; color: #ece3cd; padding: 26px 34px; box-sizing: border-box; overflow: auto; z-index: 40; }

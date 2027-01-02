@@ -9,12 +9,12 @@ export const LEAFY = ['cụm lá', 'cụm hoa', 'cửa lá', 'kính lá', 'kính
 cutouts(LEAFY, { 'kính lá': 0.5, 'kính trăng': 0.8, 'kính tròn': 0.7, 'dây sáng': 1.1, 'hoa chuông': 0.7, 'nấm sáng': 0.8, 'chữ elf': 0.9 });
 const { sin, cos } = Math, MOSS = ['#2c4228', '#33502e', '#273c2a'];
 /** Nền rêu cỏ: thảm sẫm, các đám rêu và dương xỉ rải ở rìa. */
-function floor(k, hw, hd, seed) {
+export function floor(k, hw, hd, seed) {
   k.box('soil', 0, -0.32, 0, hw * 2 + 0.6, 0.3, hd * 2 + 0.6, { t: [0.42, 0.62, 0.4] });
   for (let i = 0; i < 90; i++) { const a = i * 2.4 + seed, q = 0.45 + ((i * 37) % 57) / 100, x = cos(a) * hw * q, z = sin(a) * hd * q; k.lump(MOSS[i % 3], x, -0.05, z, 0.3 + (i % 4) * 0.13, 0.08, 0.24 + (i % 3) * 0.1, { n: 1, rough: 0.3, seed: i }); if (i % 3 === 0 && z < hd * 0.55) k.card(['dương xỉ', 'hoa rừng', 'nấm sáng'][(i / 3) % 3], x * 1.02, 0, z, 0.55, 0.5); }
 }
 /** Vách bằng thân cây sống ken nhau, hở mặt trước. */
-function wall(k, hw, hd, h, mat, seed) {
+export function wall(k, hw, hd, h, mat, seed) {
   const n = Math.round(hw * 1.5); for (let i = 0; i <= n; i++) { const x = -hw - 0.3 + ((hw * 2 + 0.6) * i) / n; trunk(k, mat, x, -hd - 0.55 - (i % 2) * 0.3, 0.72 + ((i * 7 + seed) % 4) * 0.07, h + (i % 3) * 0.3, { seed: i + seed, top: 0.52, bend: 0.12 }); }
   const m = Math.round(hd * 1.5); for (const e of [-1, 1]) for (let i = 0; i <= m; i++) trunk(k, mat, e * (hw + 0.6 + (i % 2) * 0.24), -hd + (hd * 2 * i) / m, 0.62, i > m - 2 ? 0.8 : h * 0.9, { seed: i * 3 + e + seed, top: 0.5, bend: 0.1 });
 }

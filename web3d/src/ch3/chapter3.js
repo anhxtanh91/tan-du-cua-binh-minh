@@ -12,20 +12,21 @@ import { Battle } from './battle.js';
 import { COURT_CAST, COURT_PIECE, COURT_THINGS, courtTick, gossip } from './court.js';
 import { OPEN_CAST, OPEN_PIECE, OPEN_THINGS, hosts, openTick } from './opening.js';
 import { GARDEN_CAST, GARDEN_NAMES, GARDEN_PIECE, GARDEN_THINGS, gardenTick } from './garden.js';
+import { CAST_C, ChainTick, NAMES_C, PIECEC, ROOMSC, SHEETS_C, THINGS_C, doorC, outName, rumours, signC, wildSpots } from './chains/index.js';
 import { Companion } from './companion.js';
 import { Film } from './film.js';
 import { AT, BRIDGE, chose, g, opened3, s, sat, stage } from './quest.js';
 import { ROOMS3 } from './rooms.js';
 
-export const CH3_SHEETS = ['seraphina', 'elf_king', 'elf_king_old', 'oriel', 'maelor', 'aelion', 'walker', 'porter', 'faelar', 'farmer', 'hanna', 'kid', 'boy2', 'grandma', 'lady'];
-const NAMES = { eiran: 'Eiran, người bán Elf', sera: 'Seraphina (nhóm trinh sát)', taniel: 'Taniel', lioren: 'Lioren', bertram: 'Bertram', l1: 'Người đốn củi 1', l2: 'Người đốn củi 2', l3: 'Người đốn củi 3', l4: 'Bé ở trại đốn củi', wife: 'Vợ Bertram', mother: 'Người mẹ Elf', girl: 'Con gái Oriel', farewell: 'Seraphina ở cổng đông', ...GARDEN_NAMES };
+export const CH3_SHEETS = ['seraphina', 'elf_king', 'elf_king_old', 'oriel', 'maelor', 'aelion', 'walker', 'porter', 'faelar', 'farmer', 'hanna', 'kid', 'boy2', 'grandma', 'lady', ...SHEETS_C];
+const NAMES = { eiran: 'Eiran, người bán Elf', sera: 'Seraphina (nhóm trinh sát)', taniel: 'Taniel', lioren: 'Lioren', bertram: 'Bertram', l1: 'Người đốn củi 1', l2: 'Người đốn củi 2', l3: 'Người đốn củi 3', l4: 'Bé ở trại đốn củi', wife: 'Vợ Bertram', mother: 'Người mẹ Elf', girl: 'Con gái Oriel', farewell: 'Seraphina ở cổng đông', ...GARDEN_NAMES, ...NAMES_C };
 const BARK = Object.fromEntries(['dân', 'nàng', 'tuần', 'quý'].map((k) => [k, TALK[k].bark]));
 
 export class Chapter3 extends Chapter2 {
   constructor(ch) {
-    super(ch, { tag: 'ch3', note: 'Chương 3', names: NAMES, main: [...OPEN_CAST, ...COURT_CAST], side: GARDEN_CAST, things: [...OPEN_THINGS, ...COURT_THINGS, ...GARDEN_THINGS], pieces: { ...OPEN_PIECE, ...COURT_PIECE, ...GARDEN_PIECE }, rooms: ROOMS3 });
+    super(ch, { tag: 'ch3', note: 'Chương 3', names: NAMES, main: [...OPEN_CAST, ...COURT_CAST], side: [...GARDEN_CAST, ...CAST_C], things: [...OPEN_THINGS, ...COURT_THINGS, ...GARDEN_THINGS, ...THINGS_C], pieces: { ...OPEN_PIECE, ...COURT_PIECE, ...GARDEN_PIECE, ...PIECEC }, rooms: { ...ROOMS3, ...ROOMSC } });
     this.arrows = new Arrows(ch.scene);
-    this.battle = new Battle(this); this.pal = new Companion(this); this.film = new Film(this, { fixed: true });
+    this.battle = new Battle(this); this.pal = new Companion(this); this.film = new Film(this, { fixed: true }); this.chains = new ChainTick(this); this.inside = [];
   }
   opened() { return opened3(); }
 
@@ -33,9 +34,12 @@ export class Chapter3 extends Chapter2 {
   anchor() { const t = this.elf = this.ch.map.towns.find((q) => q.id === 'sylvalen') ?? { x: -15, z: -783 }; return [t.x, t.z].join(); }
   /** Cách tâm thành Sylvalen dx mét về đông, dz mét về nam. */
   city(dx, dz) { if (!this.elf) this.anchor(); return { x: this.elf.x + dx, z: this.elf.z + dz }; }
-  door(zone) { return zone === 'elf_library' ? this.city(-45.5, -75.6) : this.city(34.5, -73.1); }
-  sign() { return [stage(), ...['pip', 'scout', 'camp', 'memory', 'moss'].map(chose), step(4), g('taniel'), ...['cây', 'tên', 'vườn'].map(sat), ...['theron', 'faelar', 'torn', 'postClear'].map((k) => g(k)), this.key].join(); }
-  build(sign) { super.build(sign); const n = gossip(); for (const k in BARK) TALK[k].bark = n?.[k] ?? BARK[k]; }
+  door(zone) { return doorC(this, zone) ?? (zone === 'elf_library' ? this.city(-45.5, -75.6) : this.city(34.5, -73.1)); }
+  /** Kael ra khỏi phòng zone, đứng trước cửa. */
+  out(zone) { const p = this.door(zone); return this.leave({ x: p.x, z: p.z + 0.7 }, outName[zone] ?? 'Sylvalen'); }
+  sign() { return [stage(), ...['pip', 'scout', 'camp', 'memory', 'moss'].map(chose), step(4), g('taniel'), ...['cây', 'tên', 'vườn'].map(sat), ...['theron', 'faelar', 'torn', 'postClear'].map((k) => g(k)), signC(this), this.key].join(); }
+  build(sign) { super.build(sign); this.furnish(); const n = gossip(), r = n ? rumours() : {}; for (const k in BARK) TALK[k].bark = [...(n?.[k] ?? BARK[k]), ...(r[k] ?? [])]; }
+  places() { return [...super.places(), ...wildSpots(this)]; }
 
   // ------------------------------------------------------------ người của làng
   folk(name) { return (this.known ??= {})[name] ??= this.ch.realm.folk.find((a) => a.name === name); }
@@ -44,12 +48,13 @@ export class Chapter3 extends Chapter2 {
   gone(name) { const a = this.folk(name); if (a && a.x < 1e5) { a.x = a.z = 1e6; a.home = { x: 1e6, z: 1e6 }; a.ends = null; a.goal = null; } }
 
   // ------------------------------------------------------------ mỗi khung hình
-  update(dt, pos, out, busy) { super.update(dt, pos, out, busy); this.arrows.update(dt); this.battle.update(dt, pos); this.pal.update(dt, pos, out, busy); this.film.update(dt); if (this.battle.on) this.near = null; }
+  update(dt, pos, out, busy) { super.update(dt, pos, out, busy); this.arrows.update(dt); this.battle.update(dt, pos); this.pal.update(dt, pos, out, busy); this.film.update(dt); this.chains.pose(); if (this.battle.on) this.near = null; }
   run(dt, pos, out, busy, room, sail) {
     if (!g('mới')) this.migrate();
     if (chose('pip') === 'NAMED') this.gone('Thợ gặt Wim');
     if (chose('moss') === 'BARRED' && stage() > AT.cầu) { this.gone('Ông Cador'); this.gone('Thợ săn Merrin'); }
     if (this.fighting) this.press();
+    if (!this.ch.gallery) this.chains.update(dt, pos, out && !sail, room);
     if (!dt || busy || sail) return;
     openTick(this, pos, dt, out); courtTick(this, pos, dt, room); gardenTick(this, pos, dt, out);
     if (room?.id === BRIDGE && !this.battle.on && !this.live && !this.ch.gallery) this.battle.start();
@@ -122,5 +127,7 @@ export class Chapter3 extends Chapter2 {
     f?.(); await fade(0, 0.8);
   }
   rot(n) { S.s('kael_status/rot_corruption', Math.min(100, S.g('kael_status/rot_corruption', 0) + n)); this.h._sync_hud(); }
-  dispose() { super.dispose(); if (this.film.on) this.film.end(); this.battle.dispose(); this.pal.dispose(); for (const k in BARK) TALK[k].bark = BARK[k]; }
+  /** Diễn một cảnh phim của các chuỗi phụ: cất Seraphina thật đi, trong cảnh có người đóng thay. */
+  async play(at, f) { const p = this.pal; p.a.hidden = true; p.deer?.hide(); this.film.moon = true; this.chains.wilds.veil(true); try { return await this.film.play(at, f); } finally { p.a.hidden = false; this.film.moon = false; this.chains.wilds.veil(false); } }
+  dispose() { super.dispose(); this.chains.dispose(); if (this.film.on) this.film.end(); this.battle.dispose(); this.pal.dispose(); for (const k in BARK) TALK[k].bark = BARK[k]; }
 }
