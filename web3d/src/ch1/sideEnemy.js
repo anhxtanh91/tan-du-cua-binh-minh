@@ -34,6 +34,8 @@ export class SideEnemy extends Node3D {
   dead = false;
   _dying = 0;
   _spr = null;
+  _base_tex = null;
+  _atk_tex = null;
   _bar = new Dict();
   _atk_cd = 1;
   _windup = 0;
@@ -80,6 +82,14 @@ export class SideEnemy extends Node3D {
     this._spr = new Sprite3D();
     if (this.sheet_path !== '' && $t(ResourceLoader.exists(this.sheet_path))) {
       this._spr.texture = load(this.sheet_path);
+    }
+    this._base_tex = this._spr.texture;
+    const sm = this.sheet_path.match(/\/([^/]+)\.png$/);
+    if (this.rows <= 16 && sm) {
+      const atkPath = `res://assets/anim8/atk/${sm[1]}.png`;
+      if ($t(ResourceLoader.exists(atkPath))) {
+        this._atk_tex = load(atkPath);
+      }
     }
     this._spr.hframes = 12;
     this._spr.vframes = this.rows;
@@ -340,13 +350,17 @@ export class SideEnemy extends Node3D {
       this._spr.flip_h = false;
       if (this.rows > 16) {
         this._spr.frame_coords = new Vector2i(f, this._dir + 16);
+      } else if (this._atk_tex != null) {
+        if (this._spr.texture !== this._atk_tex) { this._spr.texture = this._atk_tex; this._spr.vframes = 8; }
+        this._spr.frame_coords = new Vector2i(f, this._dir);
       } else {
-        this._spr.frame_coords = new Vector2i(f, this._dir + 8);      // người và thú 16 hàng: vẫn hình gốc, lùi chân lấy đà rồi lao tới
+        this._spr.frame_coords = new Vector2i(f, this._dir + 8);
       }
     } else {
       this._spr.position.x = 0;
       this._spr.position.z = 0;
       this._spr.position.y = 0;
+      if (this._atk_tex != null && this._spr.texture !== this._base_tex) { this._spr.texture = this._base_tex; this._spr.vframes = this.rows; }
       this._spr.flip_h = false;
       this._spr.frame_coords = new Vector2i($int(this._anim) % 12, this._dir + (moving || this.disguise > 0 ? 8 : 0));
     }
