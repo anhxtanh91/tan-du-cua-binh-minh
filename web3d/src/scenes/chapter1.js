@@ -246,6 +246,7 @@ export class Chapter1 {
   }
   /** Còn phải chờ bao lâu mới dùng lại được: {nút: [giây còn lại, cả thảy]}. */
   touchWait() { const { skills: s, _p_dash_cd: d } = this.host; return { wave: [s.q_cd, Q_COOLDOWN], seal: [s.e_cd, E_COOLDOWN], dash: [d, 0.5] }; }
+  touchDanger() { return (this.host._enemy_danger_t ?? 0) > 0; }
   /** Đang mở danh sách cảnh phim: khỏi vẽ cả bản đồ phía sau, để danh sách hiện ngay cả trên máy có card đồ hoạ yếu. */
   get still() { return !!this.gallery?.still; }
   free() { return !this.fishing.visible && !this.hud.is_busy() && !this.host._cinematic_lock && !tree.paused; }

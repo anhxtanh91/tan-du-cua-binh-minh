@@ -45,11 +45,14 @@ export class SideEnemy extends Node3D {
   _bar = new Dict();
   _atk_cd = 1;
   _windup = 0;
+  _windup_max = 0.70;
   _strike = 0;
   _hurt = 0;
   _anim = 0;
   _dir = 0;
   _label = null;
+  _warn = null;
+  _lunge_dir = new Vector2(0, 1);
   root_t = 0; // giây còn bị trói
   gore = 'máu'; // chảy máu gì khi bị chém (engine/gore.js)
   yields = false; // hết máu thì chịu thua chứ không chết (duel.js)
@@ -113,6 +116,18 @@ export class SideEnemy extends Node3D {
       this._label.position = new Vector3(0, this.tall + 0.25, 0);
       this.add_child(this._label);
     }
+    // Dấu báo đòn đặc trưng trên đầu quái khi gồng để người chơi nhìn rõ nhịp Đỡ / Parry
+    this._warn = new Label3D();
+    this._warn.text = '!';
+    this._warn.pixel_size = 0.011;
+    this._warn.font_size = 56;
+    this._warn.outline_size = 14;
+    this._warn.modulate = new Color(1, 0.35, 0.2);
+    this._warn.billboard = BaseMaterial3D.BILLBOARD_ENABLED;
+    this._warn.no_depth_test = true;
+    this._warn.visible = false;
+    this._warn.position = new Vector3(0, this.tall + 0.56, 0);
+    this.add_child(this._warn);
     if (this.hit != null) {
       this._atk_cd += Math.random() * 0.9; // cả bầy khỏi ra đòn cùng một lúc
     }
@@ -185,6 +200,7 @@ export class SideEnemy extends Node3D {
       return;
     }
     if (this._dying > 0) {
+      if (this._warn) this._warn.visible = false;
       this._dying -= delta;
       this._spr.modulate.a = clampf(this._dying / 0.5, 0, 1);
       this._spr.position.y = (0.5 - this._dying) * -0.4;
@@ -231,20 +247,27 @@ export class SideEnemy extends Node3D {
       }
     } else if (this._windup > 0) {
       this._windup -= delta;
-      // loài có hình ra đòn riêng (24 hàng hoặc tờ atk xương) thì chỉ hơi ửng đỏ
+      if (dist < 10) this.host._enemy_danger_t = 0.14;
+      const parryWin = this._windup <= 0.30;
       const hasAtk = this.rows > 16 || this._atk_tex != null;
-      col = hasAtk ? new Color(this.tint.r * 1.06, this.tint.g * 0.94, this.tint.b * 0.92) : new Color(this.tint.r * 1.5, this.tint.g * 0.75, this.tint.b * 0.7);
+      // Gồng đòn: sáng rực vàng-đỏ ở 0.30s cuối (nhịp Đỡ / Parry hoàn hảo) để người chơi nhận ra ngay
+      col = parryWin
+        ? new Color(this.tint.r * 1.45, this.tint.g * 1.12, this.tint.b * 0.72)
+        : hasAtk
+          ? new Color(this.tint.r * 1.22, this.tint.g * 0.92, this.tint.b * 0.86)
+          : new Color(this.tint.r * 1.5, this.tint.g * 0.75, this.tint.b * 0.7);
       if (this.hit != null) {
         this._take_aim(me, pp, to_p);
       }
       if (this._windup <= 0 && this.hit != null) {
-        this._strike = 0.50;
+        this._strike = 0.52;
         this._release(me, pp, dist);
         this._atk_cd = this.cd_base * (this._rage > 0 ? 0.6 : 1);
       } else if (this._windup <= 0) {
-        this._strike = hasAtk ? 0.52 : 0.25;
+        this._strike = hasAtk ? 0.52 : 0.28;
         this._back = this.skit;
         let v2 = dist > 0.01 ? to_p.normalized() : new Vector2(0, 1);
+        this._lunge_dir = v2;
         this.host._spawn_slash_fx_3d(me, v2, this.host._slash_crimson_tex, new Color(1.45, 0.70, 0.78, 1), 2.4, -34, 24, new Color(1, 0.32, 0.36));
         if (dist < this.reach + 0.75) {
           this._hit_player();
@@ -270,7 +293,11 @@ export class SideEnemy extends Node3D {
           this._atk_cd -= delta;
         }
         if (this._atk_cd <= 0) {
-          this._windup = this.windup_t;
+          const wt = Math.max(0.70, this.windup_t);
+          this._windup = wt;
+          this._windup_max = wt;
+          this._lunge_dir = dist > 0.01 ? to_p.normalized() : new Vector2(0, 1);
+          this._dir = this.host._vec_to_dir8(this._lunge_dir);
           this._aim = null;
         }
       }
@@ -289,17 +316,39 @@ export class SideEnemy extends Node3D {
         moving = true;
       }
     }
+    // Cập nhật dấu báo đòn (!) trên đầu quái khi gồng để người chơi nhìn rõ nhịp Đỡ / Parry
+    if (this._warn) {
+      if (this._windup > 0) {
+        const wk = clampf(1 - this._windup / Math.max(0.05, this._windup_max || this.windup_t), 0, 1);
+        const parryWin = this._windup <= 0.30;
+        this._warn.visible = true;
+        this._warn.position.y = this.tall + 0.50 + 0.14 * wk;
+        this._warn.modulate = parryWin ? new Color(1, 0.94, 0.32) : new Color(1, 0.36, 0.18);
+      } else {
+        this._warn.visible = false;
+      }
+    }
     this._spr.modulate = (this._hurt > 0 ? new Color(1.8, 0.7, 0.7) : col).copy();
     this._anim += delta * (moving ? 20 : 8);
     if (this.sheet_path === '') {
       this._spr.position.y = 0.1 * Math.sin(this._anim);
       this._spr.scale.y = 1 + 0.09 * Math.sin(4 * this._anim);
     } else if ((this.rows > 16 || this._atk_tex != null) && (this._windup > 0 || this._strike > 0)) {
+      const wMax = Math.max(0.05, this._windup_max || this.windup_t);
+      const wk = this._windup > 0 ? clampf(1 - this._windup / wMax, 0, 0.999) : 0;
+      const sk = this._strike > 0 ? clampf(1 - this._strike / 0.52, 0, 0.999) : 0;
       let f = this._windup > 0
-        ? Math.min(5, $int(clampf(1 - this._windup / Math.max(0.05, this.windup_t), 0, 0.999) * 6))
+        ? Math.min(5, $int(wk * 6))
         : this.hit?.kind === 'húc'
           ? (this._rush > 0 ? 6 + ($int(this._rush * 14) % 4) : 11)
-          : 6 + Math.min(5, $int(clampf(1 - this._strike / 0.52, 0, 0.999) * 6));
+          : 6 + Math.min(5, $int(sk * 6));
+      // Động tác lấy đà (lùi chân tích lực) -> lao tới vung đòn -> thu chân (dịch vị trí thuần túy, không co kéo)
+      const shift = this._windup > 0
+        ? -0.28 * wk
+        : (sk < 0.42 ? 0.38 * (sk / 0.42) : 0.38 * (1 - (sk - 0.42) / 0.58));
+      this._spr.position.x = this._lunge_dir.x * shift;
+      this._spr.position.z = this._lunge_dir.y * shift;
+      this._spr.position.y = this._windup > 0 ? 0.04 * Math.sin(wk * Math.PI) : 0.06 * Math.sin(sk * Math.PI);
       this._spr.flip_h = false;
       if (this.rows > 16) {
         this._spr.frame_coords = new Vector2i(f, this._dir + 16);
@@ -308,6 +357,9 @@ export class SideEnemy extends Node3D {
         this._spr.frame_coords = new Vector2i(f, this._dir);
       }
     } else {
+      this._spr.position.x = 0;
+      this._spr.position.z = 0;
+      this._spr.position.y = 0;
       if (this._atk_tex != null && this._spr.texture !== this._base_tex) { this._spr.texture = this._base_tex; this._spr.vframes = this.rows; }
       this._spr.flip_h = false;
       this._spr.frame_coords = new Vector2i($int(this._anim) % 12, this._dir + (moving || this.disguise > 0 ? 8 : 0));

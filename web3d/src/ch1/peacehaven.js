@@ -136,6 +136,7 @@ export class Peacehaven extends Node3D {
   _p_guarding = false;
   _p_guard_t = 0;
   _kael_guard_tex = null;
+  _enemy_danger_t = 0;
   _p_slow_t = 0;
   _p_hurt_t = 0;
   // Dynamic NPCs, interactables, enemies & VFX
@@ -2202,6 +2203,7 @@ export class Peacehaven extends Node3D {
     this._p_atk_cd = Math.max(0, this._p_atk_cd - delta);
     this._p_dash_cd = Math.max(0, this._p_dash_cd - delta);
     this._p_parry_t = Math.max(0, this._p_parry_t - delta);
+    this._enemy_danger_t = Math.max(0, this._enemy_danger_t - delta);
     this._p_hurt_t = Math.max(0, this._p_hurt_t - delta);
     this._slash_t = Math.max(0, this._slash_t - delta);
     this._sword_draw_t = Math.max(0, this._sword_draw_t - delta);
@@ -2441,15 +2443,44 @@ export class Peacehaven extends Node3D {
       if (Math.abs(to_p.x) > 0.1) {
         spr.flip_h = (to_p.x < 0);
       }
+      if (!e.has('warn_lbl')) {
+        let wl = new Label3D();
+        wl.text = '!';
+        wl.pixel_size = 0.011;
+        wl.font_size = 56;
+        wl.outline_size = 14;
+        wl.modulate = new Color(1, 0.35, 0.18);
+        wl.billboard = BaseMaterial3D.BILLBOARD_ENABLED;
+        wl.no_depth_test = true;
+        wl.visible = false;
+        wl.position = new Vector3(0, 2.35, 0);
+        en.add_child(wl);
+        e.warn_lbl = wl;
+      }
+      let wl = e.warn_lbl;
       if ($float(e.strike_t) > 0) {
+        wl.visible = false;
         e.strike_t = $float(e.strike_t) - delta;
-        spr.frame_coords = new Vector2i(2 + $int(clampf(1 - $float(e.strike_t) / 0.42, 0, 0.999) * 4), 1);
+        let sk = clampf(1 - $float(e.strike_t) / 0.45, 0, 0.999);
+        let sh = sk < 0.42 ? 0.34 * (sk / 0.42) : 0.34 * (1 - (sk - 0.42) / 0.58);
+        spr.position.x = v2.x * sh;
+        spr.position.z = v2.y * sh;
+        spr.frame_coords = new Vector2i(2 + $int(sk * 4), 1);
       } else if ($float(e.windup) > 0) {
         e.windup = $float(e.windup) - delta;
-        spr.frame_coords = new Vector2i($float(e.windup) > 0.22 ? 0 : 1, 1);
-        spr.modulate = new Color(1.35, 0.82, 0.72);
+        if (dist < 10) this._enemy_danger_t = 0.14;
+        let wk = clampf(1 - $float(e.windup) / 0.72, 0, 0.999);
+        let parryWin = $float(e.windup) <= 0.30;
+        wl.visible = true;
+        wl.position.y = 2.25 + 0.16 * wk;
+        wl.modulate = parryWin ? new Color(1, 0.94, 0.32) : new Color(1, 0.36, 0.18);
+        spr.position.x = -v2.x * 0.25 * wk;
+        spr.position.z = -v2.y * 0.25 * wk;
+        spr.frame_coords = new Vector2i($float(e.windup) > 0.36 ? 0 : 1, 1);
+        spr.modulate = parryWin ? new Color(1.5, 1.15, 0.72) : new Color(1.35, 0.82, 0.72);
         if ($float(e.windup) <= 0) {
-          e.strike_t = 0.42;
+          wl.visible = false;
+          e.strike_t = 0.45;
           this._spawn_slash_fx_3d($add(zoff, en.position), v2, this._slash_crimson_tex, new Color(1.45, 0.70, 0.78, 1), 2.6, -34, 24, new Color(1, 0.32, 0.36));
           if (dist < 2.3 && this._p_dash_t <= 0) {
             if (this._p_parry_t > 0) {
@@ -2471,16 +2502,22 @@ export class Peacehaven extends Node3D {
           e.atk_cd = 1.25;
         }
       } else if (dist < 7.8 && dist > 1.55) {
+        wl.visible = false;
+        spr.position.x = 0; spr.position.z = 0;
         en.position.x = clampf(en.position.x + v2.x * 2.4 * delta, Woods.RECT.position.x + 1, Woods.RECT.end.x - 1);
         en.position.z = clampf(en.position.z + v2.y * 2.4 * delta, Woods.RECT.position.y + 1, Woods.RECT.end.y - 1);
         e.anim_t = $float(e.anim_t) + delta * 9;
         spr.frame_coords = new Vector2i($int(floor($float(e.anim_t))) % 6, 0);
       } else if (dist <= 1.55) {
+        wl.visible = false;
+        spr.position.x = 0; spr.position.z = 0;
         e.atk_cd = $float(e.atk_cd) - delta;
         if ($float(e.atk_cd) <= 0) {
-          e.windup = 0.45;
+          e.windup = 0.72;
         }
       } else {
+        wl.visible = false;
+        spr.position.x = 0; spr.position.z = 0;
         e.anim_t = $float(e.anim_t) + delta * 5;
         spr.frame_coords = new Vector2i($int(floor($float(e.anim_t))) % 6, 0);
       }

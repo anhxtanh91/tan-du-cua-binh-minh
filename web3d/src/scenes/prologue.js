@@ -349,6 +349,7 @@ export class Prologue {
   }
 
   touchMode() { return this.painting ? 'paint' : !this.lock && [1, 2, 3].includes(this.stage) ? 'duel' : 'none'; }
+  touchDanger() { return this.enemies.some((e) => !e.dead && !e.dying && e.windup > 0) || (this.malakor && !this.malakor.dead && String(this.malakor.state || '').startsWith('windup_')); }
   padMode() { return this.painting ? 'paint' : 'play'; }
 
   /** Kiểm tra: nhảy thẳng tới một đợt (?stage=1|2|3). ?stage=0 chỉ bỏ qua tranh. */

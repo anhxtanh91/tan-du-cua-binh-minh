@@ -2,22 +2,25 @@
 import { MOBILE } from './touch.js';
 
 export const LEVELS = ['Tự động', 'Cao', 'Vừa', 'Thấp'];
-/** Từng nấc: [số điểm ảnh vẽ cho một điểm màn hình, cỡ bóng đổ]. */
-const STEPS = [[1.5, 2048], [1.25, 2048], [1, 2048], [1, 1024], [0.8, 1024], [0.65, 1024]], FIXED = [0, 0, 2, 4];
-const SLOW = 1000 / 38, SPAN = 2500, WARM = 6000;       // trung bình chậm hơn 38 hình một giây suốt SPAN mili giây thì giảm; cảnh vừa mở thì chờ WARM cho máy dịch xong hình
+/** Từng nấc di động: [DPR, cỡ shadowMap, bật phản chiếu nước]. */
+const STEPS = [[1.15, 1024, true], [1.0, 1024, true], [0.9, 512, true], [0.8, 512, false], [0.7, 512, false], [0.6, 0, false]], FIXED = [0, 0, 2, 4];
+const SLOW = 1000 / 42, SPAN = 1600, WARM = 2800;       // trung bình chậm hơn 42 hình/giây suốt 1.6s thì giảm ngay để giữ mượt
 
 export class Quality {
-  constructor(g) { this.g = g; this.at = 0; this.auto = true; this.t0 = 0; this.n = 0; g.ui.game = g; }
+  constructor(g) { this.g = g; this.at = 0; this.auto = true; this.t0 = 0; this.n = 0; g.ui.game = g; if (MOBILE) this.set(0); }
   choose(i) { if (!MOBILE || this.picked === i) return; this.picked = i; this.auto = !i; this.set(FIXED[i] ?? 0); }
   set(i) {
     this.at = i; this.t0 = 0;
     const { g } = this, want = new URLSearchParams(location.search).get('dpr');
     if (!want) g.setDpr(Math.min(devicePixelRatio, STEPS[i][0]));
+    if (g.echo) g.echo.enabled = STEPS[i][2];
     this.shade();
   }
   shade() {
     const sun = this.g.cur?.sun, n = STEPS[this.at][1];
-    if (!sun?.shadow || sun.shadow.mapSize.x === n) return;
+    if (!sun) return;
+    sun.castShadow = n > 0;
+    if (n <= 0 || !sun.shadow || sun.shadow.mapSize.x === n) return;
     sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null;
   }
   tick(now) {

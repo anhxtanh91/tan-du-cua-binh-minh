@@ -1,6 +1,6 @@
 // Lõi game: renderer, hậu kỳ Octopath, vòng lặp, đồng hồ game (chờ / tween), chuyển cảnh.
 import { pad } from './gamepad.js';
-import { touch } from './touch.js';
+import { MOBILE, touch } from './touch.js';
 import { Quality } from './quality.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -25,11 +25,11 @@ class Game {
   slow = 1; real = 0;
   init() {
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: Q.has('shot') });
-    this.dpr = Number(Q.get('dpr')) || Math.min(devicePixelRatio, 1.5);
+    this.dpr = Number(Q.get('dpr')) || Math.min(devicePixelRatio, MOBILE ? 1.1 : 1.5);
     renderer.setPixelRatio(this.dpr);
     renderer.setSize(innerWidth, innerHeight);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = MOBILE ? THREE.BasicShadowMap : THREE.PCFShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     document.body.appendChild(renderer.domElement);
     renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
